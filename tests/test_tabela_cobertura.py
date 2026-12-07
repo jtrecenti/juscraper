@@ -117,8 +117,8 @@ def test_heranca_e_stubs_na_cobertura():
     assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
-    # TRF1 recebe o cpopg da base ``_trf``.
-    assert grupos["tribunais"]["trf1"] == ["cpopg"]
+    # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
+    assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
 
 
@@ -156,7 +156,17 @@ def test_json(capsys):
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
     metodos_tse = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
-    assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": ["cjsg"]}
+    metodos_stm = [
+        "cjsg",
+        "baixar_inteiro_teor",
+        "baixar_inteiros_teores",
+        "baixar_modais",
+        "listar_processos",
+        "listar_sessoes",
+        "movimentacoes",
+        "pautas",
+    ]
+    assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": ["cpopg", "cposg", "cjsg"]} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]

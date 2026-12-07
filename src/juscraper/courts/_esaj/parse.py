@@ -23,7 +23,8 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from ...core.parse_utils import juntar_tabelas, normalizar_texto
+from ...core.failures import descrever_erro
+from ...core.parse_utils import juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
@@ -50,14 +51,6 @@ _TYPO_FIXES = {
 
 # "Relator(a):" vira ``relator``, e não ``relatora`` (#713).
 _GENDER_MARKER_RE = re.compile(r"\s*\(a\)")
-
-# O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
-# como o byte 0x96, que o latin-1 lê como o caractere de controle U+0096.
-_C1_PARA_CP1252 = {
-    byte: bytes([byte]).decode("cp1252")
-    for byte in range(0x80, 0xA0)
-    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)  # sem caractere no windows-1252
-}
 
 _ERROR_CLASS_RE = re.compile(r"error|erro|mensagem.*erro", re.I)
 _FORM_ID_RE = re.compile(r"form|consulta", re.I)
@@ -280,17 +273,25 @@ def _normalize_key(label: str) -> str:
 
 
 def _read_html(path: str | Path) -> str:
-    r"""Lê o HTML salvo com os caracteres do windows-1252 (ver ``_C1_PARA_CP1252``).
+    r"""Lê o HTML salvo com os caracteres do windows-1252.
+
+    O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
+    como o byte 0x96, que o latin-1 lê como o controle U+0096, e
+    :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252` o devolve.
 
     O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
     aplicada à ementa e aos demais campos.
     """
-    raw = Path(path).read_bytes()
+    return _texto_do_html(Path(path).read_bytes())
+
+
+def _texto_do_html(raw: bytes) -> str:
+    """Os bytes da página em texto: UTF-8, ou latin1 com os caracteres do windows-1252 (:func:`_read_html`)."""
     try:
         texto = raw.decode("utf-8")
     except UnicodeDecodeError:
         texto = raw.decode("latin1")
-    return texto.translate(_C1_PARA_CP1252)
+    return traduzir_c1_cp1252(texto)
 
 
 def _extract_process_metadata(details_table: Tag, data: dict) -> None:
@@ -378,9 +379,22 @@ def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
     return dataframe[[*columns, "ementa"]]
 
 
-def _parse_single_page(path: str | Path) -> pd.DataFrame:
-    content = _read_html(path)
+def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
+    return _parse_html(_read_html(path))
 
+
+def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
+    """As páginas do cjsg como chegam do portal (o texto decodificado em latin1), lidas como o arquivo gravado.
+
+    É a tabela que a retomada grava de cada página: a mesma do
+    :meth:`~juscraper.courts._esaj.base.EsajSearchScraper.cjsg_parse` da
+    página salva em disco, que é o texto em latin1.
+    """
+    tabelas = [_parse_html(_texto_do_html(pagina.encode("latin1"))) for pagina in paginas]
+    return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
+
+
+def _parse_html(content: str) -> pd.DataFrame:
     soup = BeautifulSoup(content, "html.parser")
     processos: list[dict] = []
 
@@ -511,13 +525,13 @@ def ler_diretorio(
     if not resultados:
         raise ValueError(
             f"Nenhum dos {len(arquivos)} arquivo(s) em {pasta} pôde ser "
-            f"processado. Primeiro erro, em {perdidas[0]}: {erro}"
+            f"processado. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}"
         ) from erro
     # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
         f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) em {pasta} falharam: "
-        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {erro}. "
+        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
         resultado=resultado,
@@ -548,4 +562,4 @@ def ler_arquivo_ou_diretorio(
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
     """Lê os HTMLs baixados pelo ``cjsg``; ver :func:`ler_diretorio`."""
-    return ler_arquivo_ou_diretorio(path, _parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")
+    return ler_arquivo_ou_diretorio(path, cjsg_parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")

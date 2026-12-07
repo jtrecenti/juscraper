@@ -311,11 +311,14 @@ def test_auto_chunk_false_para_no_teto_com_aviso(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_auto_chunk_false_com_o_tipo_zerado_no_teto_avisa_do_teto(mocker):
-    """As monocráticas zeradas na escolha no teto não são "Nenhum documento encontrado": o aviso é o do teto."""
+    """As monocráticas zeradas na escolha no teto não são "Nenhum documento encontrado": o aviso é o do teto.
+
+    Sem lista a pedir, nada é pedido depois da escolha.
+    """
     mocker.patch("time.sleep")
     _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
 
-    with pytest.warns(UserWarning, match="teto de 1000 documentos") as avisos:
+    with pytest.warns(UserWarning, match="pelo menos 1000 resultados.*nenhum deles está nas listas") as avisos:
         df = _cjsg("monocraticas", auto_chunk=False)
 
     assert df.empty

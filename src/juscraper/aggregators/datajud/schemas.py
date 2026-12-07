@@ -12,9 +12,9 @@ from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
 from ...utils.params import converter_intervalo_usuario
-from .mappings import TIPOS_MOVIMENTACAO
+from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -53,9 +53,9 @@ class _InputFiltrosDataJud(BaseModel):
 
     A API do DataJud e baseada em Elasticsearch. A escolha do alias-indice
     acontece automaticamente a partir de ``tribunal`` (sigla) ou dos
-    digitos identificadores do ``numero_processo`` (CNJ). Quando nenhum
-    dos dois e fornecido, o client atual levanta ``ValueError`` em vez de
-    consultar tudo.
+    digitos identificadores do ``numero_processo`` (CNJ). O schema recusa
+    a sigla sem alias mapeado e a busca sem nenhum dos dois, que
+    consultaria tudo.
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
@@ -146,6 +146,16 @@ class _InputFiltrosDataJud(BaseModel):
             )
         return self
 
+    @field_validator("tribunal")
+    @classmethod
+    def _tribunal_mapeado(cls, tribunal: str | None) -> str | None:
+        if tribunal and tribunal.upper() not in TRIBUNAL_TO_ALIAS:
+            raise ValueError(
+                f"Tribunal {tribunal!r} não encontrado nos mappings do DataJud. "
+                "Verifique a sigla (ex: TJSP, TRT2, TRE-SP)."
+            )
+        return tribunal
+
     @model_validator(mode="after")
     def _validar_query_exclusiva(self) -> Self:
         if self.query is None:
@@ -179,6 +189,13 @@ class _InputFiltrosDataJud(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def _exige_tribunal_ou_numero(self) -> Self:
+        """Depois das regras de ``query``, que dizem o que falta com ``query`` informado."""
+        if not self.tribunal and not self.numero_processo:
+            raise ValueError("É necessário especificar 'tribunal' (sigla) ou 'numero_processo' (CNJ).")
+        return self
+
 
 # Filtros amigaveis constroem partes da query Elasticsearch. Quando ``query``
 # (override total) e fornecido, nenhum deles pode coexistir — o validator gera
@@ -191,7 +208,7 @@ _FILTROS_AMIGAVEIS = tuple(
 )
 
 
-class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin):
+class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMixin):
     """Accepted input for :meth:`DatajudScraper.listar_processos`.
 
     Filtros de :class:`_InputFiltrosDataJud` mais a paginacao. ``paginas`` herda o contrato de :class:`PaginasMixin`

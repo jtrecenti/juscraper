@@ -49,6 +49,7 @@ class TestCJSGTJRN(CJSGComum):
             data_julgamento_fim="2026-11-20",
             **filtros,
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {h["_source"]["tipo_teor"] for h in hits} == {decisoes}
@@ -151,6 +152,7 @@ class TestCJSGTJRN(CJSGComum):
             data_julgamento_inicio="2026-11-01",
             data_julgamento_fim="2026-11-20",
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {str(h["_source"]["grau"]) for h in hits} == {grau}
@@ -164,6 +166,7 @@ class TestCJSGTJRN(CJSGComum):
         brutos = scraper.cjsg_download(
             "dano moral", paginas=1, buscar_em="inteiro_teor", decisoes="Sentença",
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {h["_source"]["tipo_teor"] for h in hits} == {"Sentença"}

@@ -18,9 +18,10 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
-from ...utils.texto import para_ascii
+from ...utils.texto import chave_de_comparacao
 
 #: Coluna do ``cjsg`` com o código que cada filtro espera.
 _COLUNA_DO_CODIGO = {
@@ -31,7 +32,7 @@ _COLUNA_DO_CODIGO = {
 }
 
 
-class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJRS ``cjsg`` / ``cjsg_download``.
 
     Endpoint GSA (Google Search Appliance) com paginacao por offset.
@@ -82,7 +83,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
         if not valor.strip():
             return None
         # Só símbolos sem equivalente ASCII: segue como veio, e o ``Literal`` recusa.
-        return para_ascii(valor).strip().lower() or valor
+        return chave_de_comparacao(valor) or valor
 
 
 class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

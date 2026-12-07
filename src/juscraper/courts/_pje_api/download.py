@@ -1,8 +1,8 @@
 """Camada HTTP da consulta pública do PJe que consome a API JSON ``/v1``.
 
 A consulta pública nova do PJe é uma aplicação Angular que consome uma API
-JSON. O TRF3 (1º e 2º grau) e o TRF1 (1º grau) usam a mesma API; muda a raiz
-de cada instalação, descrita por :class:`AplicacaoPJe`. Todas as rotas são
+JSON. O TRF1 e o TRF3, nos dois graus, usam a mesma API; muda a raiz de cada
+instalação, descrita por :class:`AplicacaoPJe`. Todas as rotas são
 ``GET`` e respondem no envelope
 ``{"status", "code", "messages", "result", "pageInfo"}``.
 
@@ -35,11 +35,11 @@ from typing import Any, TypeGuard
 
 import requests
 
+from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
-from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,9 @@ class AplicacaoPJe:
     #: Raiz da tela que vai no cabeçalho ``x-pagina-origem``; ``None`` quando a
     #: aplicação não manda esse cabeçalho.
     origem_url: str | None = None
+    #: Se a API só responde a TLS de navegador. O raspador monta para ela o
+    #: transporte de :mod:`juscraper.core.tls_navegador` (extra ``juscraper[tls]``).
+    tls_navegador: bool = False
 
     @property
     def logger(self) -> logging.Logger:
@@ -142,21 +145,20 @@ def documento_download_url(api_url: str, id_documento: str) -> str:
     return f"{api_url}{DOCUMENTOS_PATH}/{id_documento}/download"
 
 
-# Marca do 403 que o Akamai devolveu à API do TRF3 em 15/11/2026, quando o
-# sensor de bot não liberou o cliente: a página ``403 Forbidden`` do nginx com
-# os scripts do sensor e o contêiner do desafio. Não traz ``Access Denied``,
-# então :func:`_check_bot_challenge` não a reconhece.
-_MARCA_SENSOR_AKAMAI = b'id="sec-overlay"'
+def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
+    """Levanta :class:`BotChallengeBlockedError` no 403 do anti-bot da frente da API.
 
-
-def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
-    """Levanta :class:`BotChallengeBlockedError` no 403 do Akamai.
-
-    Reconhece o ``Access Denied`` e a página do sensor de bot. Um 403 com
+    Reconhece o ``Access Denied`` e a página do sensor de bot do Akamai (TRF3),
+    por :func:`~juscraper.core.anti_bot.guarda_akamai`, e o desafio do
+    Cloudflare (2º grau do TRF1), que vem com o cabeçalho
+    ``cf-mitigated: challenge`` e a página "Just a moment...". O cabeçalho
+    vale em qualquer status: o Cloudflare também desafia com 503. Um 403 com
     outro corpo segue para o retry do ``HTTPScraper``.
     """
-    _check_bot_challenge(resp, tribunal)
-    if resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content:
+    guarda_akamai(resp, tribunal)
+    # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
+    # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
+    if resp.headers.get("cf-mitigated") == "challenge":
         raise BotChallengeBlockedError(tribunal, resp.url)
 
 
@@ -171,7 +173,7 @@ def _get_json(
     """Faz um ``GET`` na API e devolve o envelope JSON.
 
     Raises:
-        BotChallengeBlockedError: 403 do Akamai (``Access Denied`` ou sensor de bot).
+        BotChallengeBlockedError: 403 do anti-bot (:func:`guarda_anti_bot`).
         ValueError: Envelope com ``status`` diferente de ``"ok"``.
     """
     resp = request_fn(
@@ -180,7 +182,7 @@ def _get_json(
         params=params,
         headers=build_pagina_origem_headers(app, rota),
         perfil="api",
-        on_response=lambda r: guarda_akamai(r, app.tribunal),
+        on_response=lambda r: guarda_anti_bot(r, app.tribunal),
     )
     data: dict[str, Any] = exigir_json(resp, dict)
     if data.get("status") != "ok":
@@ -373,7 +375,7 @@ def baixar_documento(
     anexados (``binario=True``) saem em PDF pela mesma rota.
 
     Raises:
-        BotChallengeBlockedError: 403 do Akamai (``Access Denied`` ou sensor de bot).
+        BotChallengeBlockedError: 403 do anti-bot (:func:`guarda_anti_bot`).
         ValueError: Token recusado por :func:`token_valido` (nenhuma
             requisição é feita) ou resposta sem ``Content-Type`` de PDF.
     """
@@ -387,7 +389,7 @@ def baixar_documento(
         "Accept": "application/pdf",
     }
     resp = request_fn(
-        "GET", url, headers=headers, perfil="documento", on_response=lambda r: guarda_akamai(r, app.tribunal)
+        "GET", url, headers=headers, perfil="documento", on_response=lambda r: guarda_anti_bot(r, app.tribunal)
     )
     content_type = resp.headers.get("Content-Type", "")
     if "application/pdf" not in content_type:

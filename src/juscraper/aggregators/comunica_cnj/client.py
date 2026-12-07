@@ -22,18 +22,18 @@ from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_iso, tabela
-from ...utils.cnj import clean_cnj
 from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
     Contagem,
-    ContagemComTeto,
     PaginaEsperada,
-    avisar_contagem_no_teto,
+    Retomada,
+    baixar_com_retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
     menor_pagina,
+    tabela_da_retomada,
 )
-from ...utils.params import converter_intervalo_usuario, informado, normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 # real não é informado, e a busca para na página que fecha os 10000. A página
 # além dela só responde logo depois da anterior; o salto direto até ela dá
 # HTTP 500 ("O sistema está muito ocupado").
-_TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
+_TETO = 10000
 # Início das janelas da busca dividida sem data inicial. Medido em 28/11/2026:
 # "resolucao" e "intimação" não têm comunicação antes de 2020 (18 no primeiro
 # semestre de 2020, milhares no último trimestre). O piso fica em 2000, com
@@ -58,20 +58,6 @@ _LISTA = PaginaEsperada(
     descricao="a lista de comunicações (JSON com 'items')",
     motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
 )
-
-
-def _exigir_pesquisa_ou_numero(pesquisa: str | None, numero_processo: str | None) -> None:
-    """Levanta antes do schema e da rede quando falta o filtro principal.
-
-    O schema aceita os dois vazios (``pesquisa`` tem o tipo canônico ``str``,
-    com ``""`` como ausência), então a exigência de um dos dois mora aqui.
-    """
-    # Número sem dígitos iria como ``numeroProcesso=""``, e termo só com espaços
-    # como ``texto=   ``: as duas, uma consulta sem filtro.
-    if not informado(pesquisa) and not (numero_processo and clean_cnj(numero_processo)):
-        raise ValueError(
-            "ComunicaCNJScraper.listar_comunicacoes(): informe pesquisa, numero_processo ou os dois."
-        )
 
 
 class ComunicaCNJScraper(HTTPScraper):
@@ -161,6 +147,11 @@ class ComunicaCNJScraper(HTTPScraper):
                   ``ColetaParcialError`` com o que foi baixado em
                   ``.resultado`` e, na mensagem, o intervalo que falta. Sem
                   efeito com ``paginas`` explícito.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por comunicação. As colunas refletem
@@ -169,9 +160,8 @@ class ComunicaCNJScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` são
-                informados.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou quando
+                nem ``pesquisa`` nem ``numero_processo`` são informados.
             ValueError: Quando o intervalo de datas é inválido (fim antes
                 de início, formato divergente do backend).
             PaginaInesperadaError: Quando uma resposta não traz a lista
@@ -197,7 +187,6 @@ class ComunicaCNJScraper(HTTPScraper):
             :class:`InputListarComunicacoesComunicaCNJ` -- schema pydantic
             e a fonte da verdade dos filtros aceitos.
         """
-        _exigir_pesquisa_ou_numero(pesquisa, kwargs.get("numero_processo"))
         # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
         # espera o ``BACKEND_DATE_FORMAT`` do schema (ISO ``YYYY-MM-DD``).
         converter_intervalo_usuario(
@@ -218,9 +207,13 @@ class ComunicaCNJScraper(HTTPScraper):
             )
             raise
 
-        if inp.paginas_normalizadas is None and inp.auto_chunk:
-            return _comunicacoes(baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp)))
-        return _comunicacoes(self._baixar_paginas(inp))
+        def baixar(retomada: Retomada | None) -> list:
+            if inp.paginas_normalizadas is None and inp.auto_chunk:
+                return baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp), retomada=retomada)
+            return self._baixar_paginas(inp, retomada)
+
+        brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
+        return tabela_da_retomada(brutos, _comunicacoes)
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
@@ -232,33 +225,39 @@ class ComunicaCNJScraper(HTTPScraper):
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
             **leitores_json(RESPOSTA),
-            tribunal=_TETO.tribunal,
-            rotulo=_TETO.rotulo,
-            teto=_TETO.teto,
+            tribunal="ComunicaCNJ",
+            rotulo="data_disponibilizacao",
+            teto=_TETO,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
             buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
-            contagem_para_no_teto=True,
+            teto_da_contagem=_TETO,
             data_do_item=_data_disponibilizacao,
         )
 
-    def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
-        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``."""
+    def _baixar_paginas(
+        self, inp: InputListarComunicacoesComunicaCNJ, retomada: Retomada | None = None
+    ) -> list[object]:
+        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``.
+
+        Com ``retomada``, cada página vai para a pasta e a lista volta vazia.
+        """
         _buscar = functools.partial(self._buscar, inp)
+        busca = self._busca_com_teto(inp)  # o teto e o aviso da contagem parada, como na divisão
 
         def _contagem(dados: object) -> Contagem[int]:
             contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
-            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
+            busca.avisar_contagem_no_teto(inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
         # só separa a contagem no teto, que avisa, da busca menor, cujas pedidas só vão para o log.
-        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > _TETO.ultima_pagina(inp.itens_por_pagina)
+        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > busca.ultima_pagina
         return baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
@@ -269,6 +268,7 @@ class ComunicaCNJScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             itens_da_pagina=RESPOSTA.itens_da_pagina,
             itens="comunicações",
+            retomada=retomada,
         )
 
 

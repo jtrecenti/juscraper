@@ -2,7 +2,7 @@
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
 injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/trf3/conftest.py`` desliga o adapter no raspador; os testes que o
+``tests/conftest.py`` desliga o adapter no raspador; os testes que o
 querem montado pedem ``tls_real``.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
-from juscraper.courts.trf3._tls import TLSNavegadorAdapter
+from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from tests.trf3._cjsg_mock import add_search, corpo_busca

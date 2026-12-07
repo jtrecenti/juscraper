@@ -6,7 +6,6 @@ import re
 import pytest
 
 from juscraper.courts.tjpe.download import (
-    _INDICE_DO_DOCUMENTO,
     extract_submit_id,
     extract_total_docs,
     is_escolha_page,
@@ -141,15 +140,6 @@ def test_is_escolha_page_reconhece_a_tabela_de_escolha(sample, esperado):
 def test_is_escolha_page_exige_a_tabela_e_nao_o_texto():
     """O texto "N documentos encontrados" sem a tabela de escolha não é a escolha."""
     assert is_escolha_page("<html><body>5 DOCUMENTOS ENCONTRADOS</body></html>") is False
-
-
-def test_indice_do_documento_independe_da_ordem_dos_atributos():
-    """O índice de cada documento vale com os atributos do ``input`` em qualquer ordem."""
-    original = '<input type="hidden" value="1" class="resultadoIndexHid" />'
-    html = _sample("simples_resultado.html")
-    assert original in html
-    html = html.replace(original, '<input class="resultadoIndexHid" type="hidden" value="1" />')
-    assert _INDICE_DO_DOCUMENTO.findall(html) == ["1", "2", "3", "4", "5"]
 
 
 @pytest.mark.parametrize(

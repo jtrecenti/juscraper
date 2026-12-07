@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from ...schemas import AutoChunkMixin, DataJulgamentoMixin, OutputCJSGBase, SearchBase
+from ...schemas import AutoChunkMixin, DataJulgamentoMixin, OutputCJSGBase, RetomadaMixin, SearchBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
 IdOrigem = Literal["8", "2", "8,2"]
 
 
-class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
+class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPB ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpb.client.TJPBScraper.cjsg_download`

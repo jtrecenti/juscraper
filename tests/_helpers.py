@@ -75,6 +75,7 @@ def classes_publicadas() -> dict[type, bool]:
 
 
 _T = TypeVar("_T")
+_Erro = TypeVar("_Erro", bound=BaseException)
 
 
 def subclasses(classe: type[_T]) -> list[type[_T]]:
@@ -437,6 +438,10 @@ AKAMAI_ACCESS_DENIED = (
 """403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
 
 
+AKAMAI_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
+"""403 do sensor de bot do Akamai à API do TRF3 (15/11/2026): nginx com os scripts do sensor, sem ``Access Denied``."""
+
+
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
@@ -514,13 +519,24 @@ class PortalComTeto:
         self.pedidos.append(pedido)
 
 
+def com_nota(erro: _Erro, nota: str | None) -> _Erro:
+    """O próprio ``erro``, com ``nota`` (``add_note``) quando há nota; para os testes das notas nas mensagens."""
+    if nota:
+        erro.add_note(nota)
+    return erro
+
+
 def falhar_leitura_em(
-    monkeypatch: pytest.MonkeyPatch, modulo: object, nome: str, *ruins: str, erro: type[Exception] = AttributeError
+    monkeypatch: pytest.MonkeyPatch,
+    modulo: object,
+    nome: str,
+    *ruins: str,
+    erro: Callable[[str], Exception] = AttributeError,
 ) -> None:
-    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro`` nos arquivos ``ruins``.
+    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro(mensagem)`` nos arquivos ``ruins``.
 
     O default é o ``AttributeError`` da marcação ilegível, que perde só o
-    arquivo. Cada item de ``ruins`` é o fim do caminho, como
+    arquivo; ``erro`` pode ser outra classe ou uma fábrica. Cada item de ``ruins`` é o fim do caminho, como
     ``cjsg_00002.html`` ou ``janela_2/cjsg_00002.html``.
     """
     ler = getattr(modulo, nome)

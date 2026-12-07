@@ -416,7 +416,7 @@ def test_cjsg_busca_de_pagina_unica_sem_documentos_levanta(mocker):
     """Contagem 3 (uma página) e lista sem documentos: a página 1 deveria trazê-los."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_busca_html(_resultado_com_contagem(3).replace('class="resultadoIndexHid"', 'class="outro"'))
+    _add_busca_html(_resultado_com_contagem(3).replace("Processo</label>", "Outro</label>"))
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
@@ -439,7 +439,7 @@ def test_cjsg_resultado_sem_contagem_levanta_erro(mocker):
         content_type="text/html; charset=UTF-8",
     )
 
-    with pytest.raises(ValueError, match="TJPE cjsg: a página lida não traz a contagem"):
+    with pytest.raises(ValueError, match="TJPE: a página lida não traz a contagem"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
 
@@ -503,7 +503,7 @@ def test_cjsg_todos_monocraticas_que_falham_guardam_os_acordaos(mocker, resposta
     _add_post_escolha("cjsg/step_03_resultado.html")
     responses.add(responses.POST, ESCOLHA_URL, **resposta)
 
-    with pytest.raises(ColetaParcialError, match="tipo_decisao='monocraticas'") as erro:
+    with pytest.raises(ColetaParcialError, match="da lista 'Decisões Monocráticas'") as erro:
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
     assert len(erro.value.resultado) == 5

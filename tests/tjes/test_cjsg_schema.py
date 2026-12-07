@@ -28,3 +28,14 @@ def test_tjes_cjsg_ordenacao_cobre_as_opcoes_de_todos_os_cores():
     opcoes = {v for valores in ORDENACOES_POR_CORE.values() for v in valores}
     assert opcoes == set(get_args(OrdenacaoCJSG))
     assert set(ORDENACOES_POR_CORE["pje1g"]) == set(get_args(OrdenacaoCJPG))
+
+
+@pytest.mark.parametrize("core", ["pje1g", "outro"])
+def test_tjes_cjsg_core_fora_do_segundo_grau_aponta_o_cjpg(core):
+    with pytest.raises(ValidationError, match=rf"cjsg nao suporta core='{core}'.*use cjpg\(\)"):
+        InputCJSGTJES(pesquisa="x", core=core)
+
+
+@pytest.mark.parametrize("core", sorted(ORDENACOES_POR_CORE.keys() - {"pje1g"}))
+def test_tjes_cjsg_core_de_segundo_grau_passa(core):
+    assert InputCJSGTJES(pesquisa="x", core=core).core == core

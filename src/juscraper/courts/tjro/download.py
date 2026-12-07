@@ -8,7 +8,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
-from juscraper.utils.pagination import RespostaJson, contagem_json
+from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
@@ -132,6 +132,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw results from the TJRO jurisprudence search.
 
@@ -147,6 +148,8 @@ def cjsg_download_manager(
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Raises:
         BotChallengeBlockedError: O WAF do portal serviu a página "Página
@@ -182,4 +185,5 @@ def cjsg_download_manager(
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
         auto_chunk=inp.auto_chunk,
+        retomada=retomada,
     )

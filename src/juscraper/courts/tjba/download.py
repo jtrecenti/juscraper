@@ -5,7 +5,7 @@ from datetime import date
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
+from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJBA
@@ -121,7 +121,9 @@ def _chave_da_decisao(decisao: dict) -> tuple:
 _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
 
 
-def cjsg_download(inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list:
+def cjsg_download(
+    inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+) -> list:
     """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA (várias páginas).
 
     Args:
@@ -139,6 +141,8 @@ def cjsg_download(inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: floa
             429/5xx.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Returns:
         Lista dos dicionários brutos da resposta GraphQL, um por página.
@@ -183,4 +187,5 @@ def cjsg_download(inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: floa
         inp.data_publicacao_inicio,
         inp.data_publicacao_fim,
         auto_chunk=inp.auto_chunk,
+        retomada=retomada,
     )

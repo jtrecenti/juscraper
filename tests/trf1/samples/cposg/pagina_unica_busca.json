@@ -1,0 +1,35 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "idProcesso": "n5v6upr-_Ind3jB9VK08DPlcUs89tb9tWMpGK7EwOl_jhBNIy7YKsxDpv3v9AvbggQ",
+   "numeroProcesso": "1045907-05.2026.4.01.0000",
+   "classe": "AGRAVO DE INSTRUMENTO",
+   "classeSigla": "AI",
+   "assunto": "Multas e demais Sanções",
+   "ultimaMovimentacao": "Expedida/certificada a intimação eletrônica (26/11/2026 12:38:02)",
+   "partes": {
+    "poloAtivo": {
+     "nomeParte": "COSTA & TAVARES TRANSPORTES RODOVIARIOS DE CARGAS LTDA",
+     "qntOutros": 0,
+     "sigiloso": false,
+     "suspenso": false
+    },
+    "poloPassivo": {
+     "nomeParte": "AGÊNCIA NACIONAL DE TRANSPORTES TERRESTRES- ANTT",
+     "qntOutros": 0,
+     "sigiloso": false,
+     "suspenso": false
+    }
+   }
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 30,
+  "count": 1
+ }
+}

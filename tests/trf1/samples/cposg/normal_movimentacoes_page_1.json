@@ -1,0 +1,163 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "movimento": "Prejudicado o recurso",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "11/04/2025 15:36:05 - Acórdão (Acórdão)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "14/04/2025 14:46:30",
+   "idDocumento": "hRjPzMXOUCXi6qWcBWI5jFv6vJyG6K0sP6EbzOgPwEkdsK0nN__y8TOwNHjcIBvJAk9x"
+  },
+  {
+   "movimento": "Deliberado em Sessão - Julgado - Mérito",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "01/04/2025 18:56:41",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de certidão de julgamento colegiado",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "01/04/2025 18:55:42 - Certidão de julgamento (Certidão de Julgamento Colegiado)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "01/04/2025 18:55:52",
+   "idDocumento": "QZHUcKW5uLF2kltXlY3RppXFxLLNmTgZNvuk9GrMiXzB9iEPn0vc7lt8KiQeDfLCKK6t"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "12/02/2025 19:07:03",
+   "idDocumento": "CKOF-SaKmoYdM6VNrIjKGbALv0dd9NEj2VnaDzr0IAphsU9UNRgj5EIXhal3a0YKLSOe"
+  },
+  {
+   "movimento": "Inclusão do processo para julgamento eletrônico de mérito",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "12/02/2025 19:04:48",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Conclusos para decisão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "01/07/2024 08:15:07",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de Certidão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "01/07/2024 08:15:01",
+   "idDocumento": "JxlNCPfGRk7tz5ZDS3ib8Q2xZX5p9fYSbgAaJJDGhgOzTsgDGQcO89hCVG5ANV0b4vI8"
+  },
+  {
+   "movimento": "Decorrido prazo de HIDERALDO LUIZ SILVA em 27/06/2024 23:59.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "28/06/2024 00:08:48",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Expedida/certificada a comunicação eletrônica",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "10/06/2024 07:56:45",
+   "idDocumento": "Jh9OPogiSac0iv9XQtgJWJsapXuutY-bHds6cSp6DnJquFagXk5UeIRGQH0X2UB95xfD"
+  },
+  {
+   "movimento": "Proferido despacho de mero expediente",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "08/06/2024 20:14:40 - Despacho (Despacho)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "08/06/2024 20:14:40",
+   "idDocumento": "a2MK4-DMMTYuv_BIY3PD5NETgRiGwRfmxd3Bhki9PCSIvlWK3TTh4SFx7ihE3Ww3gVqV"
+  },
+  {
+   "movimento": "Juntada de petição intercorrente",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "01/12/2023 15:58:28",
+   "idDocumento": "98JWOGKvbehPrfwUY03xKgShgo69jbxhvCozW--vN4HL80LjF64YGMKcTXxhCpSiszpS"
+  },
+  {
+   "movimento": "Conclusos para decisão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "01/12/2023 15:58:27",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Expedida/certificada a intimação eletrônica",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "30/11/2023 11:59:19",
+   "idDocumento": "C05Zyf2zSDF0oPUak3cEQMr8cZFvcifaFSNA7FF__i6iYPtPN8JxpJaHufldNbK7MnfH"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "30/11/2023 11:59:19",
+   "idDocumento": "UMUlSctQp5XlFIck3actc8oHudO2W7nzHZB8Qz7ZtiYfXvV0FoAjaTEeOz01klu3ILRW"
+  },
+  {
+   "movimento": "Remetidos os Autos (em diligência) da Distribuição ao 5ª Turma",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "29/11/2023 20:20:39",
+   "idDocumento": null
+  }
+ ],
+ "pageInfo": {
+  "current": 2,
+  "last": 3,
+  "size": 15,
+  "count": 34
+ }
+}

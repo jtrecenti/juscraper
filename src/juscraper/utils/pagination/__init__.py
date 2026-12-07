@@ -6,7 +6,9 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.selecao`: a seleção opaca :class:`Paginas` e os helpers que a leem;
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
-- :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum.
+- :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
+- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
+- :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -22,11 +24,20 @@ from .contagem import (
     parse_page_number,
     resolve_total_pages,
 )
+from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
+from .retomada import (
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    identidade_da_busca,
+    tabela_da_retomada,
+)
 from .selecao import (
     Paginas,
     SelecaoBruta,
     descrever_paginas,
+    identificar_selecao,
     maior_pagina,
     menor_pagina,
     pagina_pedida,
@@ -34,18 +45,20 @@ from .selecao import (
     paginas_unicas,
     selecao_de_paginas,
 )
-from .teto import ContagemComTeto, avisar_contagem_no_teto, recusar_alem_do_teto
+from .teto import recusar_alem_do_teto
 
 __all__ = [
     "AvisoVazio",
+    "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
-    "ContagemComTeto",
     "PaginaEsperada",
     "Paginas",
+    "PastaDeRetomada",
     "RespostaJson",
+    "Retomada",
     "SelecaoBruta",
-    "avisar_contagem_no_teto",
+    "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "contagem_json",
     "contagem_pelos_resultados",
@@ -54,6 +67,8 @@ __all__ = [
     "exigir_pagina",
     "exigir_pagina_cheia",
     "extract_count_with_cascade",
+    "identidade_da_busca",
+    "identificar_selecao",
     "itens_json",
     "maior_pagina",
     "menor_pagina",
@@ -66,4 +81,5 @@ __all__ = [
     "recusar_alem_do_teto",
     "resolve_total_pages",
     "selecao_de_paginas",
+    "tabela_da_retomada",
 ]

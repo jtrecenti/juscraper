@@ -28,6 +28,13 @@ def test_contar_nao_aceita_tamanho_pagina():
         InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
 
 
+@pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])
+def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
+    """O client os resolve antes do schema (``resolver_checkpoint_deprecado``)."""
+    with pytest.raises(ValidationError, match=antigo):
+        InputListarDecisoesSTF.model_validate({"pesquisa": "*", antigo: True})
+
+
 def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
     extra_ausente("playwright.sync_api")
     with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[waf\]"):

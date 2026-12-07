@@ -289,7 +289,7 @@ def test_download_pecas_confere_que_o_arquivo_fica_no_diretorio_do_processo(tmp_
 
 @responses.activate
 def test_download_pecas_erro_de_gravacao_encerra_as_pecas_do_processo(tmp_path, mocker) -> None:
-    """Disco cheio: as peças do processo param, a linha mantém o detalhe e sai ``resposta_inesperada``.
+    """Disco cheio: as peças do processo param, a linha mantém o detalhe e sai ``erro_de_gravacao``.
 
     Como na família ``_trf``: o erro tende a se repetir, então a peça e as
     seguintes entram em ``pecas_falhas`` sem novo pedido, e nada fica truncado.
@@ -300,16 +300,16 @@ def test_download_pecas_erro_de_gravacao_encerra_as_pecas_do_processo(tmp_path, 
     _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", valido["id"], body=_pdf(), content_type="application/pdf")
     mocker.patch.object(Path, "write_bytes", side_effect=OSError(errno.ENOSPC, "No space left on device"))
 
-    with pytest.warns(UserWarning, match="resposta_inesperada"):
+    with pytest.warns(UserWarning, match="erro_de_gravacao"):
         df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
     row = df.iloc[0]
     assert row["processo"] == "5003536-21.2025.4.03.6342"
-    assert row["motivo_falha"] == "resposta_inesperada"
+    assert row["motivo_falha"] == "erro_de_gravacao"
     assert row["pecas"] == []
     assert row["pecas_falhas"] == [
-        {"id": valido["id"], "motivo_falha": "resposta_inesperada"},
-        {"id": outro["id"], "motivo_falha": "resposta_inesperada"},
+        {"id": valido["id"], "motivo_falha": "erro_de_gravacao"},
+        {"id": outro["id"], "motivo_falha": "erro_de_gravacao"},
     ]
     assert _arquivos(tmp_path) == []
     assert not any(outro["id"] in url for url in urls_enviadas())

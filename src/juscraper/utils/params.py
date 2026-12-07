@@ -12,8 +12,9 @@ from pydantic import BaseModel, ValidationError
 from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
-from ..core.failures import resumir_falhas
+from ..core.failures import descrever_erro, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
+from .pagination.retomada import fins_abertos_da_pasta
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
@@ -341,6 +342,8 @@ def fill_open_ended_dates(
     *,
     formato: str = "%d/%m/%Y",
     rotulo: str = "data_julgamento",
+    fim_da_retomada: str | None = None,
+    aviso: bool = True,
 ) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
@@ -362,6 +365,12 @@ def fill_open_ended_dates(
         formato: ``strftime`` format do backend (``"%d/%m/%Y"`` para eSAJ,
             ``"%Y-%m-%d"`` para backends ISO). Default eSAJ.
         rotulo: ``"data_julgamento"`` (default) ou ``"data_publicacao"``.
+        fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de
+            ``retomada`` preencheu, usado no lugar de hoje: a retomada em
+            outro dia repete a mesma busca.
+        aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
+            eSAJ completa o par só para decidir as janelas, e o aviso sai de
+            quem o preenche de fato.
     """
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
@@ -372,19 +381,25 @@ def fill_open_ended_dates(
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
         floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
-        avisar(
-            f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
-            f"restringir a busca, passe '{key_inicio}' explicitamente.",
-            UserWarning,
-        )
+        if aviso:
+            avisar(
+                f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
+                f"restringir a busca, passe '{key_inicio}' explicitamente.",
+                UserWarning,
+            )
     elif val_fim is None and val_inicio is not None:
-        hoje = datetime.now().astimezone().strftime(formato)
-        datas[key_fim] = hoje
-        avisar(
-            f"'{key_fim}' não foi informada -- assumindo {hoje!r} (data atual). "
-            f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
-            UserWarning,
-        )
+        if fim_da_retomada is not None:
+            datas[key_fim] = fim_da_retomada
+            origem = "a data atual na primeira sessão desta retomada"
+        else:
+            datas[key_fim] = datetime.now().astimezone().strftime(formato)
+            origem = "data atual"
+        if aviso:
+            avisar(
+                f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
+                f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
+                UserWarning,
+            )
 
 
 def _limite_exclusivo_janela(inicio: datetime, max_dias: int, max_anos: int | None) -> datetime:
@@ -446,6 +461,31 @@ def iter_date_windows(
         win_end = min(_limite_exclusivo_janela(cursor, max_dias, max_anos) - one_day, dt_fim)
         yield (cursor.strftime(formato), win_end.strftime(formato))
         cursor = win_end + one_day
+
+
+def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos: int | None = None) -> None:
+    """Levanta ``ValueError`` para ``paginas`` na busca dividida em janelas: por janela ou no total, seria ambíguo.
+
+    Raises:
+        ValueError: ``paginas`` não é ``None``.
+    """
+    if paginas is not None:
+        raise ValueError(
+            "auto_chunk=True não pode ser combinado com 'paginas' quando o "
+            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
+            "Reduza a janela."
+        )
+
+
+def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
+    """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
+
+    A regra da divisão em janelas do eSAJ, com e sem ``retomada``
+    (:func:`run_chunked_search` e ``_esaj/retomada.py::JanelasNaRetomada``).
+    """
+    if chave not in tabela.columns:
+        return tabela
+    return tabela.drop_duplicates(subset=[chave], keep="first").reset_index(drop=True)
 
 
 def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
@@ -518,12 +558,7 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
 
     # Multi-window from here. Reject paginas before iterating — multi-window
     # semantics for paginas are ambiguous (per-window? aggregated budget?).
-    if paginas is not None:
-        raise ValueError(
-            "auto_chunk=True não pode ser combinado com 'paginas' quando o "
-            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
-            "Reduza a janela."
-        )
+    recusar_paginas_na_divisao(paginas, max_dias=max_dias, max_anos=max_anos)
 
     # Todas as janelas rodam antes de levantar: o erro carrega o que já foi
     # baixado, e a lista de falhas diz quais janelas repetir.
@@ -538,13 +573,10 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
             if isinstance(exc, ColetaParcialError):
                 frames.append(exc.resultado)
 
-    df = juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key]))
-    if dedup_key in df.columns:
-        df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
+    df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
     if falhas:
-        # As notas entram no resumo, porque ``repr`` não as mostra (como a da pasta que ficou).
         resumo = resumir_falhas(
-            [f"{i} a {f}: {exc!r} {' '.join(getattr(exc, '__notes__', []))}".rstrip() for i, f, exc in falhas],
+            [f"{i} a {f}: {descrever_erro(exc)}" for i, f, exc in falhas],
             f"de {len(windows)} janela(s)",
         )
         raise ColetaParcialError(
@@ -792,14 +824,23 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
-    # e confere a janela. O preenchimento é idempotente: na família eSAJ e no cjpg do TJSP,
-    # ``run_auto_chunk`` já completou o par de julgamento antes.
+    # e confere a janela. Na família eSAJ, a busca de uma janela só chega aqui com o fim aberto:
+    # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``run_auto_chunk``
+    # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
     schema_field_names = set(schema_cls.model_fields.keys())
+    # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
+    fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))
+    fins_abertos: dict[str, str] = {}
     for rotulo in ("data_julgamento", "data_publicacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
             continue
         converter_intervalo_usuario(datas, rotulo, date_format)
-        fill_open_ended_dates(datas, formato=date_format, rotulo=rotulo)
+        aberto = datas.get(f"{rotulo}_fim") is None and datas.get(f"{rotulo}_inicio") is not None
+        fill_open_ended_dates(
+            datas, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim")
+        )
+        if aberto:
+            fins_abertos[f"{rotulo}_fim"] = datas[f"{rotulo}_fim"]
         validate_intervalo_datas(
             datas[f"{rotulo}_inicio"],
             datas[f"{rotulo}_fim"],
@@ -816,7 +857,10 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         canonical_filters,
         kwargs,
     )
-    return _validate_pipeline_schema(schema_cls, method_name, schema_sources)
+    modelo = _validate_pipeline_schema(schema_cls, method_name, schema_sources)
+    if fins_abertos and callable(registrar := getattr(modelo, "registrar_fins_abertos", None)):
+        registrar(fins_abertos)  # o RetomadaMixin leva os fins preenchidos ao manifesto da pasta
+    return modelo
 
 
 __all__ = [
@@ -838,7 +882,9 @@ __all__ = [
     "normalize_pesquisa",
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
+    "recusar_paginas_na_divisao",
     "run_chunked_search",
+    "sem_repetidos",
     "to_br_date",
     "validate_intervalo_datas",
 ]

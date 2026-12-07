@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -20,12 +20,14 @@ from ...schemas import (
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
+    RetomadaMixin,
     SearchBase,
 )
+from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML com captcha numerico de 5 digitos decodificado via
@@ -33,6 +35,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
     ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
     portal recusa por passar de 5.000 resultados ("muitos resultados").
+    ``retomada`` (de :class:`RetomadaMixin`) é a pasta da coleta retomável.
     ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
     do captcha: o formulario exige as palavras ou um campo que a biblioteca
     nao envia (orgao julgador, relator, referencia legislativa).
@@ -71,13 +74,25 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     proc_numero: str | None = None
 
 
-class InputCPOSGTJMG(CnjInputBase):
+class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`TJMGScraper.cposg` / :meth:`TJMGScraper.cposg_download`.
 
     ``id_cnj`` aceita CNJ (20 digitos) ou numero TJMG (17 digitos, ex.:
     ``1.0000.26.408376-7/001`` — a coluna ``processo_interno`` do ``cjsg``).
     Mascara e opcional.
     """
+
+    @field_validator("id_cnj")
+    @classmethod
+    def _vinte_ou_dezessete_digitos(cls, id_cnj: str | list[str]) -> str | list[str]:
+        numeros = [clean_cnj(numero) for numero in ([id_cnj] if isinstance(id_cnj, str) else id_cnj)]
+        invalidos = [numero for numero in numeros if len(numero) not in (17, 20)]
+        if invalidos:
+            raise ValueError(
+                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
+                f"recebido: {invalidos}"
+            )
+        return id_cnj
 
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):
