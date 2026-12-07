@@ -315,7 +315,7 @@ def test_id_fora_da_forma_sai_entrada_invalida_sem_pedido():
 def test_lote_encerrado_guarda_o_id_das_sessoes_nao_pedidas(mocker):
     """O bloqueio encerra o lote; a sessão seguinte sai com o motivo e com o id da entrada, e não ``None``."""
     mocker.patch(
-        "juscraper.courts.stm.sessoes_download._consultar",
+        "juscraper.courts.stm.sessoes_download._consultar_pauta",
         side_effect=lambda _fn, id_sessao, _sleep: ConsultaDePauta(id_sessao, None, MOTIVO_BLOQUEIO_ANTI_BOT),
     )
     outra = "1" * 30
@@ -356,6 +356,23 @@ def test_pautas_com_retomada_pedem_so_a_sessao_que_falhou(tmp_path):
 
     assert [f["idSessao"] for f in _forms()] == [OUTRA_SESSAO]
     pd.testing.assert_frame_equal(df, sem_retomada)
+
+
+@responses.activate
+def test_pauta_vazia_com_retomada_e_pedida_de_novo(tmp_path):
+    """A sessão marcada sem pauta ainda pode ganhar processos: a retomada pede de novo a pauta que veio vazia."""
+    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/sessao_desconhecida.json"))
+    with pytest.warns(UserWarning, match="não trouxe processo pautado"):
+        vazia = _stm().pautas(SESSAO_GRANDE, retomada=tmp_path)
+    assert vazia.empty
+    responses.reset()
+
+    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/pauta_38_processos.json"))
+    df = _stm().pautas(SESSAO_GRANDE, retomada=tmp_path)
+
+    assert [f["idSessao"] for f in _forms()] == [SESSAO_GRANDE]
+    assert len(df) == 38
+    assert df["motivo_falha"].isna().all()
 
 
 def test_id_sessao_aceita_a_coluna_e_recusa_o_que_nao_e_colecao():

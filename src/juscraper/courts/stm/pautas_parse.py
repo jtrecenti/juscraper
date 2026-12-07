@@ -8,7 +8,7 @@ import pandas as pd
 
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from ...utils.cnj import format_cnj
-from .listar_sessoes_parse import registros_da_pagina
+from .listar_sessoes_parse import linha_do_registro, registros_da_pagina
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.pautas`, na ordem.
 COLUNAS = [
@@ -50,6 +50,8 @@ class ConsultaDePauta(NamedTuple):
         id_sessao: O id da sessão, como veio na entrada.
         paginas: As respostas JSON da pauta; ``None`` na falha.
         motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
+            A pauta vazia (``paginas`` ``[]``) leva o motivo interno ``resposta_vazia``, que só vai para o
+            índice da pasta de ``retomada`` e não sai na tabela.
     """
 
     id_sessao: Any
@@ -62,18 +64,10 @@ def _inteiro(valor: object) -> int | None:
 
 
 def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
-    linha: dict[str, Any] = dict.fromkeys(COLUNAS)
-    outros = {}
-    for chave, valor in registro.items():
-        coluna = _COLUNA_DA_CHAVE.get(chave)
-        if coluna is not None:
-            linha[coluna] = valor.strip() or None if isinstance(valor, str) else valor
-        elif chave not in _IGNORADAS:
-            outros[chave] = valor
+    linha = linha_do_registro(registro, COLUNAS, _COLUNA_DA_CHAVE, _IGNORADAS)
     linha["ordem"] = _inteiro(linha["ordem"])
     linha["sigilo"] = _inteiro(linha["sigilo"])
     linha["processo"] = format_cnj(linha["processo"], strict=False)
-    linha["outros_campos"] = outros
     return linha
 
 

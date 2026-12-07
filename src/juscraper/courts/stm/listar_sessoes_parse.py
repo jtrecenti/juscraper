@@ -118,15 +118,27 @@ def registros_da_pagina(pagina: object, *, etapa: str) -> tuple[int, list[dict[s
     )
 
 
-def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
-    linha: dict[str, Any] = dict.fromkeys(COLUNAS)
+def linha_do_registro(
+    registro: Mapping[str, Any], colunas: list[str], coluna_da_chave: Mapping[str, str], ignoradas: frozenset[str]
+) -> dict[str, Any]:
+    """A linha de um registro do DataTables: cada chave na sua coluna (texto vazio vira ``None``).
+
+    A chave sem coluna e fora de ``ignoradas`` vai para ``outros_campos``, em vez de sumir.
+    """
+    linha: dict[str, Any] = dict.fromkeys(colunas)
     outros = {}
     for chave, valor in registro.items():
-        coluna = _COLUNA_DA_CHAVE.get(chave)
+        coluna = coluna_da_chave.get(chave)
         if coluna is not None:
             linha[coluna] = _texto(valor)
-        elif chave not in _IGNORADAS:
+        elif chave not in ignoradas:
             outros[chave] = valor
+    linha["outros_campos"] = outros
+    return linha
+
+
+def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
+    linha = linha_do_registro(registro, COLUNAS, _COLUNA_DA_CHAVE, _IGNORADAS)
     linha["data_sessao"] = ler_data_br(linha["data_sessao"])
     linha["hora_prevista"] = ler_data_hora_br(linha["hora_prevista"])
     linha["hora_inicio"] = ler_data_hora_br(linha["hora_inicio"])
@@ -134,7 +146,6 @@ def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
     linha["participantes"] = list(linha["participantes"] or [])
     linha["url_pauta"] = url_do_link(linha["url_pauta"])
     linha["url_ata"] = url_do_link(linha["url_ata"])
-    linha["outros_campos"] = outros
     return linha
 
 

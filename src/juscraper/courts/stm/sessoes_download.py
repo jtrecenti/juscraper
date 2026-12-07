@@ -30,6 +30,7 @@ from ...core.failures import (
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
+from .movimentacoes_parse import MOTIVO_RESPOSTA_VAZIA
 from .pautas_parse import ConsultaDePauta, pautas_parse_manager
 
 logger = logging.getLogger("juscraper.stm")
@@ -145,14 +146,15 @@ def baixar_pauta(request_fn: Callable[..., Any], id_sessao: str, *, sleep_time: 
     return paginas
 
 
-def _consultar(request_fn: Callable[..., Any], id_sessao: object, sleep_time: float) -> ConsultaDePauta:
+def _consultar_pauta(request_fn: Callable[..., Any], id_sessao: object, sleep_time: float) -> ConsultaDePauta:
     """A consulta da pauta de uma sessão, com a falha no motivo; o id fora da forma sai sem pedido."""
     if not id_sessao_valido(id_sessao):
         return ConsultaDePauta(id_sessao, None, MOTIVO_ENTRADA_INVALIDA)
     paginas, motivo = consultar_processo(
         lambda i: baixar_pauta(request_fn, i, sleep_time=sleep_time), id_sessao, tribunal="STM", logger=logger
     )
-    return ConsultaDePauta(id_sessao, paginas, motivo)
+    # A pauta vazia leva o motivo interno, como a resposta vazia das movimentações: a retomada a pede de novo.
+    return ConsultaDePauta(id_sessao, paginas, MOTIVO_RESPOSTA_VAZIA if paginas == [] else motivo)
 
 
 def _tabela_do_item(_id_sessao: object, consulta: ConsultaDePauta) -> pd.DataFrame:
@@ -177,10 +179,14 @@ def pautas_download_manager(
 
     Com ``retomada`` (unidade ``item``), a pauta de cada sessão vai para a
     pasta como a sua tabela, e o retorno traz só as consultas desta sessão.
+    A pauta vazia fica no índice com o motivo interno
+    :data:`~juscraper.courts.stm.movimentacoes_parse.MOTIVO_RESPOSTA_VAZIA`:
+    uma nova chamada com a mesma pasta a pede outra vez, porque a sessão
+    marcada pode ganhar processos depois.
     """
     consultas = consultar_em_lote(
         tqdm(ids, desc="STM pautas"),
-        lambda id_sessao: _consultar(request_fn, id_sessao, sleep_time),
+        lambda id_sessao: _consultar_pauta(request_fn, id_sessao, sleep_time),
         lambda motivo: ConsultaDePauta(None, None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
@@ -189,7 +195,7 @@ def pautas_download_manager(
     if retomada is None:
         # A sessão que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
         consultas = [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]
-    falhas = [f"sessão {c.id_sessao}: {c.motivo}" for c in consultas if c.motivo]
+    falhas = [f"sessão {c.id_sessao}: {c.motivo}" for c in consultas if c.motivo and c.paginas != []]
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")
     vazias = [str(c.id_sessao) for c in consultas if c.paginas == []]
     if vazias:
