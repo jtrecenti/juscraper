@@ -95,10 +95,13 @@ def impressao_dos_itens(itens: Iterable[object]) -> str:
 
 
 def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
-    """A impressão de cada campo de ``inp`` com :class:`ImpressaoNaIdentidade`; o texto só é a lista de um item."""
+    """A impressão de cada campo de ``inp`` com :class:`ImpressaoNaIdentidade` (e sem ``exclude``).
+
+    O texto só entra como a lista de um item.
+    """
     impressoes: dict[str, str | None] = {}
     for nome, campo in type(inp).model_fields.items():
-        if any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata):
+        if not campo.exclude and any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata):
             valor = getattr(inp, nome)
             itens = [valor] if isinstance(valor, str) else valor
             impressoes[nome] = None if valor is None else impressao_dos_itens(itens)

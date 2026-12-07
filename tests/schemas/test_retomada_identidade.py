@@ -13,18 +13,20 @@ import contextlib
 import json
 import re
 import warnings
+from collections import abc
 from collections.abc import Callable, Iterator
 from types import UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
 
 import jwt
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from requests.adapters import HTTPAdapter
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.pagination import ImpressaoNaIdentidade
+from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
 
 _FILTRO = "filtro de busca com poucos valores, que identificam a busca"
@@ -51,8 +53,12 @@ IMPRESSAO_A_MAO: dict[str, str] = {
 }
 
 
+# Os tipos de coleção que um campo de ids pode ter: lista, tupla, conjunto ou as ABCs de ``collections.abc``.
+_COLECOES = (list, tuple, set, frozenset, abc.Sequence, abc.Iterable, abc.Collection, abc.Set)
+
+
 def _tem_lista(anotacao: object) -> bool:
-    if anotacao is list or get_origin(anotacao) is list:
+    if anotacao in _COLECOES or get_origin(anotacao) in _COLECOES:
         return True
     return get_origin(anotacao) in (Union, UnionType) and any(_tem_lista(arg) for arg in get_args(anotacao))
 
@@ -97,8 +103,15 @@ def test_a_guarda_reprova_o_campo_de_ids_sem_a_marca():
     class InputSemRetomada(BaseModel):
         id_cnj: list[str]
 
+    class InputComSequencia(RetomadaMixin):
+        id_cnj: str | abc.Sequence[str]
+        id_processo: tuple[str, ...]
+
     assert _campos_de_lista_sem_marca([InputComMarca, InputSemRetomada]) == []
     assert _campos_de_lista_sem_marca([InputSemMarca]) == [f"{__name__}.InputSemMarca.id_cnj"]
+    assert _campos_de_lista_sem_marca([InputComSequencia]) == [
+        f"{__name__}.InputComSequencia.id_cnj", f"{__name__}.InputComSequencia.id_processo"
+    ]
 
 
 # --- O manifesto de cada endpoint com campo marcado ------------------------------------------------
@@ -113,6 +126,10 @@ _AUTENTICAR: dict[str, Callable[[Any], None]] = {
     "jusbr": lambda raspador: raspador.auth(jwt.encode({"sub": "t", "exp": 9999999999}, _HMAC, algorithm="HS256")),
     "pdpj": lambda raspador: raspador.auth(_TOKEN_PDPJ),
 }
+
+
+def _so_digitos(id_: str) -> str:
+    return re.sub(r"\D", "", id_)
 
 
 class _SemRede(Exception):
@@ -148,11 +165,26 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
     raspador = jus.scraper(mapeado.sigla, sleep_time=0)
     _AUTENTICAR.get(mapeado.sigla, lambda _r: None)(raspador)
 
-    with warnings.catch_warnings(), contextlib.suppress(Exception):
+    with warnings.catch_warnings(), contextlib.suppress(_SemRede, ColetaParcialError, ExtraAusenteError):
         warnings.simplefilter("ignore")
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
     manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
     texto = json.dumps(manifesto)
-    assert not [id_ for id_ in _IDS if id_ in texto]
-    assert re.fullmatch(r"[0-9a-f]{64}", manifesto["identidade"]["busca"][campo])
+    assert not [id_ for id_ in [*_IDS, *map(_so_digitos, _IDS)] if id_ in texto]
+    assert manifesto["identidade"]["busca"][campo] == impressao_dos_itens(_IDS)
+
+
+def test_identidade_da_busca_le_a_marca():
+    """O id só entra como a lista de um item, ``None`` fica ``None``, e o campo marcado com ``exclude`` não entra."""
+    class InputMarcado(RetomadaMixin):
+        id_cnj: Annotated[str | list[str] | None, ImpressaoNaIdentidade()] = None
+        fora: Annotated[list[str], ImpressaoNaIdentidade()] = Field(default_factory=list, exclude=True)
+
+    def busca(**kwargs: Any) -> dict[str, Any]:
+        busca: dict[str, Any] = identidade_da_busca(InputMarcado(**kwargs), tribunal="T", metodo="m")["busca"]
+        return busca
+
+    assert busca(id_cnj="1", fora=["x"]) == {"id_cnj": impressao_dos_itens(["1"]), "paginas": None}
+    assert busca(id_cnj=["1"]) == busca(id_cnj="1")
+    assert busca()["id_cnj"] is None
