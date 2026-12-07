@@ -110,13 +110,7 @@ EXCECOES_LEITURA_JSON = {
     ),
 }
 
-EXCECOES_INDICE_FORA_DO_COMUM = {
-    "courts/tjpe/download.py": (
-        2,
-        "a migração do cjsg para baixar_com_teto espera a sessão \"TJPE cjsg: fechamento\", que mexe no mesmo "
-        "arquivo; sai daqui no PR seguinte",
-    ),
-}
+EXCECOES_INDICE_FORA_DO_COMUM: dict[str, tuple[int, str]] = {}
 
 #: Os laços que contornam ``baixar_com_teto`` no módulo que declara um índice de listas.
 _LACOS_FORA_DO_COMUM = ("baixar_dividindo_por_data", "baixar_paginas_pedidas")

@@ -168,11 +168,15 @@ class _LacoComum(Generic[_Pagina]):
             recusar_alem_do_teto(paginas, self.teto, tribunal=busca.tribunal)
         # O total que o índice informou, que decide o teto; ``None`` sem índice, e a lista informa o seu.
         self.total_do_indice = total_do_indice
+        # O aviso da contagem no teto sai uma vez por busca, e não uma vez por lista do índice: a lista é
+        # compartilhada com as cópias de ``_na_parte`` (uma por lista, com ``retomada``).
+        self._avisou_do_teto = [False]
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
         total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
-        self.busca.avisar_contagem_no_teto(self.paginas, total, lida.n_pags)
+        if not self._avisou_do_teto[0]:
+            self._avisou_do_teto[0] = self.busca.avisar_contagem_no_teto(self.paginas, total, lida.n_pags)
         return lida
 
     def baixar_lista(
