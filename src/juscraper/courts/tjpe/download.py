@@ -623,9 +623,8 @@ def cjsg_download(
             devolve a lista do outro. Herda de ``ValueError``, o erro
             levantado antes dela.
         ColetaParcialError: Uma página falha depois de outra pedida já
-            baixada, também quando a lista das monocráticas falha depois da
-            dos acórdãos em ``"todos"``, ou uma requisição falha depois da
-            divisão por data.
+            baixada, com a busca dividida por data ou não, também quando a
+            lista das monocráticas falha depois da dos acórdãos em ``"todos"``.
         Exception: A falha da primeira lista, sem página a guardar, sobe
             como veio (``requests.HTTPError``, ``PaginaInesperadaError`` etc.).
     """

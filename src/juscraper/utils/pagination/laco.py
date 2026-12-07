@@ -233,28 +233,52 @@ class _Parcial(Generic[_Pagina]):
         """Levanta o ``ColetaParcialError`` da falha da página ``restantes[0]``, se houver o que guardar.
 
         A página da primeira requisição, se ainda viria em ``restantes``, entra
-        no fim das baixadas e sai das que faltam. Sem página baixada, ou
-        quando ``ler`` falha ao ler as baixadas, volta sem levantar, e quem
-        chamou relança ``exc`` (no segundo caso, com uma nota da falha da
-        leitura): a falha da página não fica escondida atrás da do parse.
+        no fim das baixadas e sai das que faltam. O resto é
+        :func:`levantar_coleta_parcial`.
 
         Raises:
             ColetaParcialError: Com alguma página baixada, lida por ``ler``.
         """
         baixadas = [*resultados, self.first] if self.inicial in restantes else resultados
-        if not baixadas:
-            return
-        try:
-            resultado = self.ler(baixadas)
-        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
-            exc.add_note(
-                f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas "
-                f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
-            )
-            return
         faltando = [pagina for pagina in restantes if pagina != self.inicial]
-        mensagem = self.mensagem(faltando, len(baixadas), exc)
-        raise ColetaParcialError(mensagem, resultado=resultado, falhas=[(None, None, exc)]) from exc
+        levantar_coleta_parcial(self.ler, baixadas, exc, lambda: self.mensagem(faltando, len(baixadas), exc))
+
+
+def levantar_coleta_parcial(
+    ler: Callable[[list[_Pagina]], pd.DataFrame],
+    baixadas: list[_Pagina],
+    exc: Exception,
+    mensagem: Callable[[], str],
+    falhas: Sequence[tuple[str | None, str | None, Exception]] = (),
+) -> None:
+    """Levanta o ``ColetaParcialError`` da falha ``exc`` com as ``baixadas``, lidas por ``ler``, se houver alguma.
+
+    A regra da coleta parcial, comum ao laço de páginas e à divisão por data:
+    sem página baixada, ou quando ``ler`` falha ao ler as baixadas, volta sem
+    levantar, e quem chamou relança ``exc`` (no segundo caso, com uma nota da
+    falha da leitura): a falha da página não fica escondida atrás da do parse.
+
+    Args:
+        ler: Lê as páginas baixadas no DataFrame do ``resultado``.
+        baixadas: As páginas baixadas antes da falha.
+        exc: A falha, ``__cause__`` do erro.
+        mensagem: O texto do erro, pedido só quando ele é levantado.
+        falhas: O ``falhas`` do erro; vazio, o padrão, vira ``[(None, None, exc)]``.
+
+    Raises:
+        ColetaParcialError: Com alguma página baixada, lida por ``ler``.
+    """
+    if not baixadas:
+        return
+    try:
+        resultado = ler(baixadas)
+    except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
+        exc.add_note(
+            f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas "
+            f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
+        )
+        return
+    raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
 
 
 @dataclass
