@@ -504,7 +504,7 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_janelas = 0
         # A soma das contagens das listas baixadas: o que veio, e não o que o índice contou.
         self.soma_das_listas = 0
-        self.n_listas = 0  # as listas baixadas: com uma só, a mensagem parcial sem divisão diz as páginas que faltam
+        self.n_listas = 0  # as listas baixadas (sem retomada): com uma só, a mensagem sem divisão diz as páginas
         self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         # Os dias que sozinhos passam do alcance, com a contagem de cada um, para o aviso do fim da coleta.
         self.dias_cortados: list[tuple[date, int]] = []
@@ -543,9 +543,7 @@ class _Coleta(Generic[_Pagina]):
                 "listas seguintes não foram baixados."
             )
 
-        falhas: list[tuple[str | None, str | None, Exception]] | None = None
-        if self.dividiu:
-            falhas = [(str(janela[0]), str(janela[1]), exc)]
+        falhas = [(str(janela[0]), str(janela[1]), exc)] if self.dividiu else []
         levantar_coleta_parcial(busca.parse, baixadas, exc, mensagem, falhas=falhas)
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:

@@ -249,7 +249,7 @@ def levantar_coleta_parcial(
     baixadas: list[_Pagina],
     exc: Exception,
     mensagem: Callable[[], str],
-    falhas: list[tuple[str | None, str | None, Exception]] | None = None,
+    falhas: Sequence[tuple[str | None, str | None, Exception]] = (),
 ) -> None:
     """Levanta o ``ColetaParcialError`` da falha ``exc`` com as ``baixadas``, lidas por ``ler``, se houver alguma.
 
@@ -263,7 +263,7 @@ def levantar_coleta_parcial(
         baixadas: As páginas baixadas antes da falha.
         exc: A falha, ``__cause__`` do erro.
         mensagem: O texto do erro, pedido só quando ele é levantado.
-        falhas: O ``falhas`` do erro; o padrão é ``[(None, None, exc)]``.
+        falhas: O ``falhas`` do erro; vazio, o padrão, vira ``[(None, None, exc)]``.
 
     Raises:
         ColetaParcialError: Com alguma página baixada, lida por ``ler``.
@@ -278,7 +278,7 @@ def levantar_coleta_parcial(
             f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
         )
         return
-    raise ColetaParcialError(mensagem(), resultado=resultado, falhas=falhas or [(None, None, exc)]) from exc
+    raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
 
 
 @dataclass

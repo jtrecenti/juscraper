@@ -295,7 +295,6 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
     assert "faltam as páginas range(3, " in str(erro.value)
     assert "que podem ser pedidas de novo com paginas=." in str(erro.value)
-    assert not erro.value.resultado.empty
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
 
 

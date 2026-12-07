@@ -586,13 +586,9 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     mocker.patch("time.sleep")
     pagina_1 = json.loads(load_sample("comunica_cnj", "listar_comunicacoes/results_normal_page_01.json"))
     pagina_1["count"] = 30
-
-    def params(pagina: int) -> dict[str, str]:
-        filtros = _params(pesquisa="resolucao", pagina=pagina, itens_por_pagina=10)
-        return {chave: str(valor) for chave, valor in filtros.items()}
-
-    responses.add(responses.GET, BASE_URL, json=pagina_1, match=[query_param_matcher(params(1))])
-    responses.add(responses.GET, BASE_URL, status=500, match=[query_param_matcher(params(2))])
+    filtros = {"pesquisa": "resolucao", "itens_por_pagina": 10}
+    _add_corpo(json.dumps(pagina_1), pagina=1, **filtros)
+    _add_page("listar_comunicacoes/results_normal_page_02.json", status=500, pagina=2, **filtros)
 
     with pytest.raises(ColetaParcialError, match=r"^ComunicaCNJ: a página 2 falhou") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
