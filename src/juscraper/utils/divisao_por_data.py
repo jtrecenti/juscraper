@@ -418,7 +418,7 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
             resultado de fora dela.
         PaginaInesperadaError: Quando a primeira página de uma janela não traz
             a contagem, ou nos casos de ``ConferenciaDePaginas.conferir``;
-            depois de a busca ter sido dividida, como causa do
+            depois de outra página baixada, como causa do
             ``ColetaParcialError``.
         Exception: A falha de ``busca.buscar``, como veio, quando ainda não há
             página baixada.
@@ -504,6 +504,7 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_janelas = 0
         # A soma das contagens das listas baixadas: o que veio, e não o que o índice contou.
         self.soma_das_listas = 0
+        self.n_listas = 0  # as listas baixadas: com uma só, a mensagem parcial sem divisão diz as páginas que faltam
         self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         # Os dias que sozinhos passam do alcance, com a contagem de cada um, para o aviso do fim da coleta.
         self.dias_cortados: list[tuple[date, int]] = []
@@ -519,7 +520,7 @@ class _Coleta(Generic[_Pagina]):
         """O ``ColetaParcialError`` da falha ``exc`` na ``janela``, se há página baixada (``levantar_coleta_parcial``).
 
         Dividida, a mensagem diz o intervalo que falta, de ``mais_antiga`` ao fim da ``janela``; sem divisão, as
-        páginas que faltam, como no laço comum, ou, com ``busca.listas_da_janela``, que o resto do índice não veio.
+        páginas que faltam, como no laço comum, ou, com mais de uma lista do índice, que o resto dele não veio.
         """
         busca, baixadas = self.busca, _sem_repetidos(self.busca, self.janelas)
 
@@ -532,9 +533,10 @@ class _Coleta(Generic[_Pagina]):
                     f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os "
                     "resultados, retirando as linhas repetidas."
                 )
-            if busca.listas_da_janela is None:  # uma lista só, parada na página seguinte às baixadas
-                faltando = range(len(baixadas) + 1, busca.paginas_ao_alcance(self.soma_das_listas) + 1)
-                return mensagem_de_coleta_parcial(busca.tribunal, list(faltando), len(baixadas), exc)
+            # Com uma lista só, a coleta parou nela, na página seguinte às baixadas.
+            faltando = list(range(len(baixadas) + 1, busca.paginas_ao_alcance(self.soma_das_listas) + 1))
+            if self.n_listas == 1 and faltando:
+                return mensagem_de_coleta_parcial(busca.tribunal, faltando, len(baixadas), exc)
             return (
                 f"{busca.tribunal}: a busca parou numa lista do índice ({descrever_erro(exc)}). As {len(baixadas)} "
                 "página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; o resto dessa lista e as "
@@ -612,7 +614,7 @@ class _Coleta(Generic[_Pagina]):
 
     @contextlib.contextmanager
     def avisando_dias_cortados(self) -> Iterator[None]:
-        """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (:func:`_aviso_dos_dias_cortados`).
+        """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (``aviso_dos_dias_cortados``).
 
         O aviso sai também quando a coleta para, por erro ou interrupção, antes
         de o erro subir; com os avisos virando erro (``-W error``), ele não
@@ -679,6 +681,7 @@ class _Coleta(Generic[_Pagina]):
         """Confere a primeira página de uma lista da janela e baixa as demais, até a última ao alcance."""
         busca = self.busca
         self.soma_das_listas += total
+        self.n_listas += 1
         conferencia = ConferenciaDePaginas(
             busca.tribunal,
             n_pags=busca.paginas_ao_alcance(total),

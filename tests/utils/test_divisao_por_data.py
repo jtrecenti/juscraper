@@ -535,6 +535,19 @@ def test_falha_numa_lista_do_indice_da_busca_que_nao_foi_dividida_guarda_as_ante
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
 
 
+def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_paginas_que_faltam():
+    """Com uma lista só (o TJPE no dia único no teto), a mensagem é a do laço comum, com as páginas da lista."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=0), teto=20, pedidas=("a",))
+    portal.falhar_na_lista = ("a", 3)
+
+    with pytest.raises(ColetaParcialError, match="TJXX: a página 3 falhou") as erro:
+        baixar_dividindo_por_data(portal.busca(), None, None)
+
+    assert "faltam as páginas range(3, 6), que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6]
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+
+
 def test_intervalo_entre_todas_as_requisicoes_menos_antes_da_primeira(mocker):
     sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
     mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
