@@ -10,7 +10,6 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
-from ...utils.params import normalize_pesquisa
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
@@ -20,9 +19,9 @@ from .cpopg_download import cpopg_download_html, validar_download_pecas
 from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager
-from .exceptions import QueryTooLongError, validate_pesquisa_length
+from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
-from .schemas import InputCJSGTJSP
+from .schemas import InputCJPGTJSP, InputCJSGTJSP
 
 logger = logging.getLogger("juscraper.tjsp")
 
@@ -68,6 +67,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     CPOSG_PATH = "cposg/"
     MOVIMENTACOES_AJAX = True
     INPUT_CJSG = InputCJSGTJSP
+    INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
     PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
 
@@ -275,27 +275,6 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
         return resultado
 
-    def _cjsg_count_only(
-        self,
-        pesquisa: str,
-        paginas: int | np.integer | list | range | None,
-        **kwargs: Any,
-    ) -> int:
-        """Override TJSP — valida limite de 120 chars antes do probe (#92).
-
-        O caminho normal de cjsg em TJSP passa por :meth:`cjsg_download`
-        (override), que roda :func:`validate_pesquisa_length` antes de
-        delegar para a base. Com ``count_only=True``, o ramo na base desvia
-        direto para :meth:`_cjsg_count_only` e pula esse check — entao
-        replicamos a validacao aqui antes de delegar para
-        :meth:`EsajSearchScraper._cjsg_count_only`.
-        """
-        pesquisa = normalize_pesquisa(pesquisa)
-        validate_pesquisa_length(pesquisa, endpoint="CJSG")
-        return super()._cjsg_count_only(
-            pesquisa=pesquisa, paginas=paginas, **kwargs,
-        )
-
     def cjsg_download(
         self,
         pesquisa: str = "",
@@ -305,8 +284,6 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     ) -> str:
         """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
-        Roda :func:`validate_pesquisa_length` antes do pydantic para que
-        ``QueryTooLongError`` propague limpo (em vez de virar ``ValidationError``).
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Args:
@@ -328,15 +305,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        pesquisa = normalize_pesquisa(pesquisa)
-        validate_pesquisa_length(pesquisa, endpoint="CJSG")
         return super().cjsg_download(
             pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs,
         )
-
-    def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
-        """Aplica o limite de 120 chars antes de o auto-chunk dividir a busca em janelas."""
-        validate_pesquisa_length(pesquisa, endpoint=endpoint.upper())
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))

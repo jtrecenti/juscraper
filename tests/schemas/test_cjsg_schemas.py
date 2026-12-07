@@ -35,7 +35,7 @@ from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
-from juscraper.courts.tjsp.schemas import InputCJSGTJSP
+from juscraper.courts.tjsp.schemas import InputCJPGTJSP, InputCJSGTJSP
 from juscraper.schemas.mixins import AutoChunkMixin
 from tests.schemas._registro import payload_minimo, schemas_mapeados
 
@@ -210,6 +210,7 @@ class TestAutoChunkMixin:
             InputCJSGEsajPuro,
             InputCJSGTJSP,
             InputCJPGEsaj,
+            InputCJPGTJSP,
             InputCJSGTJBA,
             InputCJSGTJMG,
             InputCJSGTJMT,
