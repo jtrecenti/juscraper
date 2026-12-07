@@ -707,10 +707,13 @@ What to expect from a split search:
   number of requests. Narrow the search by date when you do not need everything: a
   TJBA decision takes about 35 KB of memory with its full text (measured on
   1,299 decisions), so a search with a million results does not fit in RAM.
-- If a request fails after the split, the collection stops and raises
-  `ColetaParcialError`. `.resultado` holds the DataFrame of what was
-  downloaded (also in `cjsg_download`), and the message gives the interval
-  still missing, to resume with `data_*_inicio` and `data_*_fim`. In
+- If a request fails after a page was downloaded, the collection stops and
+  raises `ColetaParcialError`, whether the search was split or not.
+  `.resultado` holds the DataFrame of what was downloaded (also in
+  `cjsg_download`). After a split, the message gives the interval still
+  missing, to resume with `data_*_inicio` and `data_*_fim`; without one (a
+  search under the cap, or a single day at it), it gives the missing pages,
+  to request with `paginas=`, as with explicit `paginas`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
 - Falcão also splits with `retomada`, in the shared folder format (see
@@ -761,10 +764,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - Each page is stored as a Parquet table with pyarrow, a dependency of
   juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
 - It works in every method whose pages go through the shared page loop or
-  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
-  TRF3, the `cjpg` of TJES and TJTO, ComunicaCNJ `listar_comunicacoes` and
-  Falcão `listar_decisoes` and `listar_decisoes_download`.
+  TRF3, the `cjpg` of TJES and TJTO, STM `listar_sessoes`, ComunicaCNJ
+  `listar_comunicacoes` and Falcão `listar_decisoes` and
+  `listar_decisoes_download`.
   It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
   and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
   pages go to the folder as Parquet tables instead of HTML files, and with
@@ -789,6 +793,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   Falcão, the old `checkpoint_dir` is a deprecated alias of `retomada`, and
   `resume` is deprecated and ignored: a folder holding the same search
   always resumes.
+  STM `baixar_modais` stores one item per modal (a decision × modal pair, by
+  its position in the input) instead of a page: a modal already stored is not
+  requested again, unless it failed for a passing reason (network, status,
+  blocking, unexpected answer); `nao_encontrado` is kept.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a
@@ -857,9 +865,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TRF6, JusBR and PDPJ; the `cposg` of TJMG, TRF1 and TRF3; PDPJ
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
-  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE
-  `baixar_inteiros_teores`; and the `download_documents` of JusBR and PDPJ.
-  Each case number or code (in `download_documents`, each case of the input
+  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
+  `baixar_inteiros_teores`; STM `pautas`; and the `download_documents` of
+  JusBR and PDPJ. Each case number, session id or code (in `download_documents`, each case of the input
   table) is stored as the rows the method returns for it. A resume skips the
   items stored without a failure or with a final one (`nao_encontrado`,
   `sem_acordao`, `entrada_invalida`) and asks again for those with a
@@ -1160,14 +1168,14 @@ partial Elasticsearch response.
 | `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE and STM `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
 (TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
 following rows get the same reason without a request, and the rows already
 read stay in the result. In `baixar_acordaos`, `baixar_acordaos_por_processo`,
-`baixar_sentencas` and TSE
+`baixar_sentencas` and TSE and STM
 `baixar_inteiros_teores`, an `erro_de_gravacao` ends the batch the same way,
 because a disk error tends to repeat on the next file: fix the folder and ask
 again only for the failed rows. The JusBR and PDPJ batch methods go on with the next

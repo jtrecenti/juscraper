@@ -108,6 +108,26 @@ def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
     assert pedidos == ["a", "b", "b"]
 
 
+def test_tabela_sem_motivo_nao_apaga_o_da_consulta(tmp_path):
+    """O parse acrescenta motivo, não apaga: a consulta que falhou volta a ser pedida, mesmo com a tabela sem motivo."""
+    inp = _Lote(processos=["a", "b"], retomada=tmp_path / "r")
+    pedidos: list[str] = []
+
+    def consultar(processo: str) -> LinhasDoItem:
+        pedidos.append(processo)
+        return LinhasDoItem(None, MOTIVO_CONEXAO if processo == "b" else None)
+
+    def baixar(retomada):
+        return consultar_em_lote(
+            inp.processos, consultar, _falha, sleep_time=0, retomada=retomada,
+            tabela_do_item=lambda p, _c: pd.DataFrame([{"processo": p, "motivo_falha": None}]),
+        )
+
+    for _ in range(2):
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=baixar)
+    assert pedidos == ["a", "b", "b"]
+
+
 def test_itens_com_coluna_nula_e_com_texto_se_juntam(tmp_path):
     """O item sem falha grava ``motivo_falha`` nula (tipo ``null`` no Arrow); o seguinte, texto."""
     inp = _Lote(processos=["a", "b"], retomada=tmp_path / "r")

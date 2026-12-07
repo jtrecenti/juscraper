@@ -25,7 +25,7 @@ from .contagem import (
     resolve_total_pages,
 )
 from .cursor import ColetaPorCursor
-from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
+from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .retomada import (
     PastaDeRetomada,
     Retomada,
@@ -70,6 +70,7 @@ __all__ = [
     "identidade_da_busca",
     "identificar_selecao",
     "itens_json",
+    "levantar_coleta_parcial",
     "maior_pagina",
     "menor_pagina",
     "mensagem_de_coleta_parcial",

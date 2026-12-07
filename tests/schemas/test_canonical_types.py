@@ -109,6 +109,9 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
         "OutputCJSGTJPR",
         "processo",
     ): "TJPR: linhas da Corte IDH (incluir_corte_idh=True) nao tem processo",
+    # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
+    # a falha vem antes de saber os processos. Excecao permanente.
+    ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
 }
 
 

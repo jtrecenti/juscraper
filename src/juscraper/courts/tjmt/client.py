@@ -14,7 +14,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
-from .schemas import InputCJSGTJMT, TipoConsulta
+from .schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 
 class TJMTScraper(HTTPScraper):
@@ -74,7 +74,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
@@ -150,7 +150,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
@@ -269,10 +269,11 @@ class TJMTScraper(HTTPScraper):
                 ``InvalidJSONResponseError`` (``json_invalido`` em
                 ``motivo_falha``), quando o corpo não é JSON, também depois
                 das novas tentativas, ou é JSON que não é objeto.
-            ColetaParcialError: Quando uma requisição falha depois de a busca
-                ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, também em ``cjsg_download``, e a mensagem
-                diz o intervalo que falta.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não.
+                ``.resultado`` traz o DataFrame do que foi baixado, também em
+                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
+                páginas que faltam.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais

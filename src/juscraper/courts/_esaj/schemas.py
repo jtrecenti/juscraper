@@ -10,6 +10,7 @@ e :mod:`~juscraper.courts._esaj.sentenca`.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 import pandas as pd
@@ -177,13 +178,12 @@ class InputBaixarAcordaosEsaj(RetomadaMixin):
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
     ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
-    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O schema
-    documenta a assinatura pública; o client o valida só com ``retomada``, para a
-    busca da pasta.
+    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
+    valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
@@ -212,12 +212,11 @@ class InputBaixarSentencasEsaj(RetomadaMixin):
     """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
 
     Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
-    schema documenta a assinatura pública; o client o valida só com
-    ``retomada``, para a busca da pasta.
+    método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjpg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

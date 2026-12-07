@@ -1,11 +1,25 @@
 """Schemas pydantic do raspador do STM."""
 from __future__ import annotations
 
-from datetime import date
-from typing import ClassVar, Literal
+from collections.abc import Iterable, Mapping
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, ClassVar, Literal
 
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+
+from ...core.parse_utils import FORMATO_DATA_BR
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
+from ...schemas.mixins import (
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    OutputDataPublicacaoMixin,
+    PaginasMixin,
+    RetomadaMixin,
+)
+from ...utils.params import converter_intervalo_usuario
+from .modais import TIPOS_MODAL, TipoModal
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -47,3 +61,344 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     assunto: str | None = None
     data_autuacao: date | str | None = None
     url_inteiro_teor: str | None = None
+    modais: list[str] | None = None
+    """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""
+
+
+class InputBaixarInteirosTeoresSTM(RetomadaMixin):
+    """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
+
+    O método valida a entrada por este schema antes do primeiro pedido.
+    """
+
+    cjsg: pd.DataFrame
+    diretorio: str | Path | None = None
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
+    """Colunas de ``STMScraper.baixar_inteiros_teores``: as do :class:`OutputCJSGSTM`, o caminho do PDF e o motivo.
+
+    Descreve o retorno quando a entrada é o DataFrame do ``cjsg``; com outra
+    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
+    ``cjsg`` podem faltar.
+    """
+
+    caminho_inteiro_teor: str | None = None
+    motivo_falha: str | None = None
+
+
+class AcordaoComModais(BaseModel):
+    """Um acórdão da entrada de ``STMScraper.baixar_modais``.
+
+    ``modais`` é a coluna de mesmo nome do ``cjsg``; ``None`` quando a entrada
+    não a traz (lista de ids), e então todos os tipos pedidos são baixados.
+    """
+
+    id_documento: str
+    modais: list[str] | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+def _modais_da_celula(valor: object) -> list[str] | None:
+    """A célula ``modais`` do DataFrame: lista (ou array, da pasta de retomada) vira lista; o resto, ``None``."""
+    if isinstance(valor, str) or not isinstance(valor, Iterable):
+        return None
+    return [str(tipo) for tipo in valor]
+
+
+def _id_documento(valor: object) -> str:
+    """O ``id_documento`` sem espaços nas pontas; o vazio ou o que não é texto levanta ``ValueError``."""
+    if not isinstance(valor, str) or not valor.strip():
+        raise ValueError(f"id_documento vazio ou inválido na entrada de baixar_modais: {valor!r}.")
+    return valor.strip()
+
+
+def _acordao(item: object) -> object:
+    """O item da entrada como :class:`AcordaoComModais`; o que não é texto segue para o pydantic recusar."""
+    return {"id_documento": _id_documento(item), "modais": None} if isinstance(item, str) else item
+
+
+class InputBaixarModaisSTM(RetomadaMixin):
+    """Assinatura pública de ``STMScraper.baixar_modais``.
+
+    ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
+    se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
+    guardado como lista de :class:`AcordaoComModais`. ``tipos`` ``None`` pede
+    os três modais; a lista é guardada na ordem de ``TIPOS_MODAL``, sem
+    repetição, e a dos três vira ``None``, para a mesma coleta ter a mesma
+    identidade na pasta de ``retomada``. A lista vazia é recusada.
+    """
+
+    acordaos: list[AcordaoComModais]
+    tipos: list[TipoModal] | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("tipos")
+    @classmethod
+    def _normalizar_tipos(cls, valor: list[TipoModal] | None) -> list[TipoModal] | None:
+        if valor is None:
+            return None
+        if not valor:
+            raise ValueError("tipos vazio não pede modal nenhum; use None para os três.")
+        tipos = [tipo for tipo in TIPOS_MODAL if tipo in valor]
+        return None if len(tipos) == len(TIPOS_MODAL) else tipos
+
+    @field_validator("acordaos", mode="before")
+    @classmethod
+    def _normalizar_acordaos(cls, valor: object) -> object:
+        if isinstance(valor, pd.DataFrame):
+            if valor.shape == (0, 0):
+                return []
+            if "id_documento" not in valor.columns:
+                raise ValueError("O DataFrame de baixar_modais precisa da coluna id_documento (a do cjsg).")
+            modais: Iterable[object] = valor["modais"] if "modais" in valor.columns else [None] * len(valor)
+            return [
+                {"id_documento": _id_documento(id_documento), "modais": _modais_da_celula(celula)}
+                for id_documento, celula in zip(valor["id_documento"], modais, strict=True)
+            ]
+        if isinstance(valor, str):
+            return [_acordao(valor)]
+        if isinstance(valor, Iterable) and not isinstance(valor, Mapping):
+            return [_acordao(item) for item in valor]
+        return valor
+
+
+class OutputBaixarModaisSTM(BaseModel):
+    """Colunas de ``STMScraper.baixar_modais``, uma linha por acórdão × modal.
+
+    Reflete ``stm.modais.tabela_de_modais``. ``texto`` é o modal sem HTML, um
+    item por linha; ``html`` é o fragmento bruto. ``vazio`` é ``True`` no modal
+    que o portal serve sem texto, também na segunda tentativa, e ``None`` na
+    falha, que tem o motivo em ``motivo_falha``. ``tipo`` é um de
+    ``stm.modais.TIPOS_MODAL``.
+    """
+
+    id_documento: str
+    tipo: str
+    texto: str | None = None
+    html: str | None = None
+    vazio: bool | None = None
+    motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputListarProcessosSTM(SearchBase, RetomadaMixin):
+    """Filtros aceitos por ``STMScraper.listar_processos`` / ``listar_processos_download``.
+
+    ``pesquisa`` é o número do processo, completo ou parcial; vazia, lista o
+    que os filtros selecionam (sem filtro, o portal inteiro). Os filtros são
+    os da coluna "Filtrar por" da aba de processos e casam com o valor exato
+    que o portal exibe, em maiúsculas (``"AUDITORIA DA 5ª CJM"``,
+    ``"ARQUIVADO"``).
+    """
+
+    meio: Literal["ELETRÔNICO", "FÍSICO"] | None = None
+    cjm: str | None = None
+    orgao: str | None = None
+    conselho: str | None = None
+    classe: str | None = None
+    assunto: str | None = None
+    situacao: str | None = None
+
+
+class OutputListarProcessosSTM(BaseModel):
+    """Colunas de uma linha do DataFrame de ``STMScraper.listar_processos``.
+
+    Reflete ``stm.listar_processos_parse.processos_parse_manager``. ``processo``,
+    ``classe``, ``orgao``, ``meio`` e ``situacao`` vêm em todo processo; os
+    demais campos da capa só quando o portal os publica (``relator`` e
+    ``revisor`` nos do STM, ``juiz`` e ``conselho`` nos das Auditorias,
+    ``data_autuacao`` nos eletrônicos e em parte dos em papel).
+    """
+
+    processo: str
+    classe: str | None = None
+    orgao: str | None = None
+    meio: str
+    conselho: str | None = None
+    relator: str | None = None
+    relator_acordao: str | None = None
+    revisor: str | None = None
+    juiz: str | None = None
+    situacao: str | None = None
+    data_autuacao: datetime | None = None
+    data_crime: str | None = None
+    decisao: str | None = None
+    observacao: str | None = None
+    autos_findos: str | None = None
+    origem: str | None = None
+    cidade_origem: str | None = None
+    encarregado: str | None = None
+    requerente: str | None = None
+    requerido: str | None = None
+    titulo: str | None = None
+    assunto: list[str] = []
+    partes: list[dict[str, Any]] = []
+    representantes: list[dict[str, Any]] = []
+    feitos_relacionados: list[dict[str, Any]] = []
+    outros_campos: dict[str, Any] | None = None
+    id_processo: str | None = None
+    url_processo: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputMovimentacoesSTM(RetomadaMixin):
+    """Entrada de ``STMScraper.movimentacoes`` / ``movimentacoes_download``.
+
+    ``id_processo`` é um id ou qualquer coleção deles (lista, a coluna
+    ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
+    são conferidos aqui: o id fora da forma do portal, como a célula vazia de
+    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido.
+    """
+
+    id_processo: list[Any]
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("id_processo", mode="before")
+    @classmethod
+    def _lista(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return [valor]
+        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
+            # A célula vazia (``None``, ``NaN``, ``pd.NA``) vira ``None``: ``pd.NA`` não vai para o manifesto.
+            return [None if not isinstance(item, str) and pd.isna(item) else item for item in valor]
+        raise TypeError("id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos).")
+
+
+class OutputMovimentacoesSTM(BaseModel):
+    """Colunas de ``STMScraper.movimentacoes``, uma linha por movimentação.
+
+    Reflete ``stm.movimentacoes_parse.movimentacoes_parse_manager``. O
+    processo sem movimentação (ou cuja resposta continuou vazia na segunda
+    rodada) sai numa linha com ``vazio`` ``True``; o que falhou, numa linha
+    com ``motivo_falha``. Nessas linhas, ``ordem`` e ``data`` saem nulos.
+    ``ordem`` conta de 1 a partir da movimentação mais recente, a primeira do
+    portal; ``complemento`` traz as quebras de linha do portal como fim de linha, e
+    ``url_documento`` o PDF anexado à movimentação, quando há.
+    """
+
+    id_processo: Any
+    ordem: int | None = None
+    data: datetime | None = None
+    descricao: str | None = None
+    complemento: str | None = None
+    url_documento: str | None = None
+    vazio: bool = False
+    motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
+    """Filtros aceitos por ``STMScraper.listar_sessoes`` / ``listar_sessoes_download``.
+
+    ``data_julgamento_inicio`` / ``data_julgamento_fim`` recortam a data da
+    sessão. O eproc aceita o intervalo aberto de um lado ou dos dois (sem
+    data, todas as sessões); o lado que falta não é preenchido.
+    """
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = FORMATO_DATA_BR
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _converter_datas(cls, dados: object) -> object:
+        """Lê ``data_julgamento_*`` nos formatos de toda a biblioteca e as reescreve em ``DD/MM/AAAA``."""
+        if not isinstance(dados, dict):
+            return dados
+        convertidos = dict(dados)
+        try:
+            converter_intervalo_usuario(convertidos, "data_julgamento", cls.BACKEND_DATE_FORMAT)
+        except ValueError:
+            # Com campo desconhecido, o ``extra_forbidden`` sai antes, como ``TypeError``, e a data espera.
+            if dados.keys() <= cls.model_fields.keys():
+                raise
+            return dados
+        return convertidos
+
+
+class OutputListarSessoesSTM(BaseModel):
+    """Colunas de ``STMScraper.listar_sessoes``, uma linha por sessão de julgamento.
+
+    Reflete ``stm.listar_sessoes_parse.sessoes_parse_manager``. ``hora_inicio``
+    fica nula na sessão que não começou; ``url_pauta`` e ``url_ata`` são os
+    relatórios do eproc, nulos quando ele não os publica. As chaves do eproc
+    sem coluna própria vão para ``outros_campos``.
+    """
+
+    id_sessao: str
+    data_sessao: date | None = None
+    hora_prevista: datetime | None = None
+    hora_inicio: datetime | None = None
+    orgao: str | None = None
+    sigla_orgao: str | None = None
+    tipo: str | None = None
+    virtual: bool | None = None
+    cod_status: str | None = None
+    sala: str | None = None
+    local: str | None = None
+    presidente: str | None = None
+    participantes: list[str] = []
+    url_pauta: str | None = None
+    url_ata: str | None = None
+    id_orgao_julgador: str | None = None
+    outros_campos: dict[str, Any] = {}
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputPautasSTM(RetomadaMixin):
+    """Entrada de ``STMScraper.pautas`` / ``pautas_download``.
+
+    ``id_sessao`` é um id ou qualquer coleção deles (a coluna ``id_sessao`` de
+    ``listar_sessoes``), guardada como lista. O id fora da forma do eproc (30
+    dígitos) vira linha ``entrada_invalida``, sem pedido.
+    """
+
+    id_sessao: list[Any]
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("id_sessao", mode="before")
+    @classmethod
+    def _lista(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return [valor]
+        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
+            return list(valor)
+        raise TypeError("id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes).")
+
+
+class OutputPautasSTM(BaseModel):
+    """Colunas de ``STMScraper.pautas``, uma linha por processo pautado.
+
+    Reflete ``stm.pautas_parse.pautas_parse_manager``. ``processo`` sai no
+    formato CNJ com máscara; ``ordem`` é a posição na pauta; ``sigilo``, o
+    nível de sigilo do processo no eproc (``0`` sem sigilo). A sessão cuja
+    consulta falhou sai numa linha com ``motivo_falha`` e os demais campos
+    nulos.
+    """
+
+    id_sessao: Any
+    ordem: int | None = None
+    processo: str | None = None
+    assunto: str | None = None
+    sigilo: int | None = None
+    sigla_orgao: str | None = None
+    cod_status: str | None = None
+    url_processo: str | None = None
+    url_acompanhar: str | None = None
+    id_item: str | None = None
+    id_processo_eproc: str | None = None
+    outros_campos: dict[str, Any] | None = None
+    motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")

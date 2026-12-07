@@ -1,10 +1,9 @@
 """Pydantic schemas for the JusBR aggregator.
 
-Ainda nao wired em :mod:`juscraper.aggregators.jusbr.client` — este
-arquivo e documentacao executavel da API publica ate o agregador ser
-refatorado para o pipeline canonico da #93. A lista de campos bate
-byte-a-byte com as assinaturas publicas dos metodos de
-:class:`JusbrScraper`.
+Wired em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
+``cpopg`` e ``download_documents`` validam a entrada pelo schema (atributos
+``INPUT_*`` de :class:`JusbrScraper`). ``auth_firefox`` não recebe
+argumentos, e :class:`InputAuthFirefoxJusBR` só documenta a assinatura.
 """
 from __future__ import annotations
 

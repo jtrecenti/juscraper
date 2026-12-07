@@ -314,7 +314,7 @@ def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     filtros = {
         "fqRelator": _nome_da_api(inp.relator),
         "fqOrgaoJulgador": _nome_da_api(inp.orgao_julgador),
-        "tipoProcesso": CODIGOS_TIPO_PROCESSO.get(inp.tipo_processo or ""),
+        "tipoProcesso": CODIGOS_TIPO_PROCESSO[inp.tipo_processo] if inp.tipo_processo else None,
         # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
         # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
         # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
@@ -490,9 +490,9 @@ def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Reto
         PaginaInesperadaError: Quando uma página dentro do total vem sem
             resultado ou com os resultados de outra, ou quando a primeira
             traz mais resultados que a contagem.
-        ColetaParcialError: Quando uma requisição falha depois de a busca ter
-            sido dividida por data; ``resultado`` traz a tabela do que foi
-            baixado.
+        ColetaParcialError: Quando uma requisição falha depois de outra
+            página baixada, com a busca dividida por data ou não;
+            ``resultado`` traz a tabela do que foi baixado.
     """
     return baixar_com_teto(
         busca,
