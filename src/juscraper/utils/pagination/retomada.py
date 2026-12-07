@@ -59,6 +59,7 @@ from .selecao import identificar_selecao
 if TYPE_CHECKING:
     import pandas as pd
     from pydantic import BaseModel
+    from pydantic.fields import FieldInfo
 
     from .conferencia import ItensDaPagina
 
@@ -84,6 +85,11 @@ class ImpressaoNaIdentidade:
     filtros de busca da guarda (``tests/schemas/test_retomada_identidade.py``).
     """
 
+    @staticmethod
+    def no_campo(campo: FieldInfo) -> bool:
+        """``True`` se o campo do schema leva a marca."""
+        return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
+
 
 def impressao_dos_itens(itens: Iterable[object]) -> str:
     """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
@@ -101,7 +107,7 @@ def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
     """
     impressoes: dict[str, str | None] = {}
     for nome, campo in type(inp).model_fields.items():
-        if not campo.exclude and any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata):
+        if not campo.exclude and ImpressaoNaIdentidade.no_campo(campo):
             valor = getattr(inp, nome)
             itens = [valor] if isinstance(valor, str) else valor
             impressoes[nome] = None if valor is None else impressao_dos_itens(itens)

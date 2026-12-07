@@ -44,8 +44,7 @@ class InputCnjPdpj(RetomadaMixin):
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
     :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista. ``retomada`` só vale com a lista,
-    que entra na pasta pela impressão (``ImpressaoNaIdentidade``).
+    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
     """
 
     id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]

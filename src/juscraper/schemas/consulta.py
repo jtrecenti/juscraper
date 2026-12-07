@@ -17,11 +17,7 @@ from ..utils.pagination import ImpressaoNaIdentidade
 
 
 class CnjInputBase(BaseModel):
-    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``).
-
-    Na pasta de ``retomada``, ``id_cnj`` entra pela impressao da lista
-    (:class:`~juscraper.utils.pagination.ImpressaoNaIdentidade`).
-    """
+    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
 
     id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 

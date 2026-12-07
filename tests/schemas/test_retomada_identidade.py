@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import re
 import warnings
 from collections import abc
 from collections.abc import Callable, Iterator
@@ -26,6 +25,7 @@ from requests.adapters import HTTPAdapter
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
+from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
 
@@ -63,10 +63,6 @@ def _tem_lista(anotacao: object) -> bool:
     return get_origin(anotacao) in (Union, UnionType) and any(_tem_lista(arg) for arg in get_args(anotacao))
 
 
-def _marcado(campo: Any) -> bool:
-    return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
-
-
 def _campos_de_lista_sem_marca(schemas: list[type]) -> list[str]:
     return sorted(
         f"{schema.__module__}.{schema.__name__}.{nome}"
@@ -75,7 +71,7 @@ def _campos_de_lista_sem_marca(schemas: list[type]) -> list[str]:
         for nome, campo in schema.model_fields.items()
         if _tem_lista(campo.annotation)
         and not campo.exclude
-        and not _marcado(campo)
+        and not ImpressaoNaIdentidade.no_campo(campo)
         and nome not in FILTROS_DE_BUSCA
         and f"{schema.__name__}.{nome}" not in IMPRESSAO_A_MAO
     )
@@ -128,10 +124,6 @@ _AUTENTICAR: dict[str, Callable[[Any], None]] = {
 }
 
 
-def _so_digitos(id_: str) -> str:
-    return re.sub(r"\D", "", id_)
-
-
 class _SemRede(Exception):
     """O pedido HTTP do teste: fora das falhas por linha, derruba a coleta depois de a pasta abrir."""
 
@@ -142,7 +134,7 @@ def _endpoints_com_ids() -> Iterator[Any]:
         if not issubclass(schema, RetomadaMixin):
             continue
         for nome, campo in schema.model_fields.items():
-            if _marcado(campo):
+            if ImpressaoNaIdentidade.no_campo(campo):
                 yield pytest.param(mapeado, nome, id=f"{mapeado.id}.{nome}")
 
 
@@ -171,7 +163,7 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
 
     manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
     texto = json.dumps(manifesto)
-    assert not [id_ for id_ in [*_IDS, *map(_so_digitos, _IDS)] if id_ in texto]
+    assert not [id_ for id_ in [*_IDS, *map(clean_cnj, _IDS)] if id_ in texto]
     assert manifesto["identidade"]["busca"][campo] == impressao_dos_itens(_IDS)
 
 

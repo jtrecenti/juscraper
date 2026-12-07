@@ -80,7 +80,6 @@ class _InputFiltrosDataJud(BaseModel):
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    # Na pasta de ``retomada``, a lista de CNJs entra pela impressão (``ImpressaoNaIdentidade``).
     numero_processo: Annotated[str | list[str] | None, ImpressaoNaIdentidade()] = None
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
