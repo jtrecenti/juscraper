@@ -15,8 +15,8 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, PastaRecusadaError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params
-from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL, build_modal_params
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params
+from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL
 from juscraper.courts.stm.parse import cjsg_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 
@@ -33,7 +33,7 @@ def _modal(id_documento: str, tipo: str, sample: str | None = None, **kwargs) ->
         responses.GET,
         MODAL_URL,
         content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_modal_params(id_documento, tipo))],
+        match=[query_param_matcher(build_modal_params("jurisprudencia", id_documento, tipo))],
         **kwargs,
     )
 
@@ -315,14 +315,25 @@ def test_cjsg_vazio_nao_pede_nada(stm):
     ("acordaos", "tipos"),
     [
         (pd.DataFrame({"processo": ["x"]}), None),
-        (pd.DataFrame({"id_documento": [None]}), None),
-        (["  "], None),
         ([ID], ["ementa"]),
         ([ID], []),
     ],
-    ids=["sem-id_documento", "id-vazio-no-dataframe", "id-vazio-na-lista", "tipo-desconhecido", "tipos-vazio"],
+    ids=["sem-id_documento", "tipo-desconhecido", "tipos-vazio"],
 )
-def test_entrada_invalida_levanta_antes_de_pedir(stm, acordaos, tipos):
+def test_entrada_sem_a_coluna_ou_com_tipo_invalido_levanta_antes_de_pedir(stm, acordaos, tipos):
     with responses.RequestsMock() as rsps, pytest.raises(ValidationError):
         stm.baixar_modais(acordaos, tipos=tipos)
     assert not rsps.calls
+
+
+def test_id_documento_invalido_vira_linha_entrada_invalida_sem_pedido(stm):
+    """A célula vazia e o id fora da forma do portal não derrubam o lote: saem ``entrada_invalida``, sem pedido."""
+    acordaos = pd.DataFrame({"id_documento": [None, float("nan"), "  ", "nao-e-id"], "modais": [["notas"]] * 4})
+
+    with responses.RequestsMock() as rsps, pytest.warns(UserWarning, match="entrada_invalida"):
+        df = stm.baixar_modais(acordaos)
+
+    assert not rsps.calls
+    assert df["id_documento"].tolist() == [None, None, "", "nao-e-id"]
+    assert df["motivo_falha"].tolist() == ["entrada_invalida"] * 4
+    assert df["texto"].isna().all()

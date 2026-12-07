@@ -50,8 +50,9 @@ class ConsultaDePauta(NamedTuple):
         id_sessao: O id da sessão, como veio na entrada.
         paginas: As respostas JSON da pauta; ``None`` na falha.
         motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
-            A pauta vazia (``paginas`` ``[]``) leva o motivo interno ``resposta_vazia``, que só vai para o
-            índice da pasta de ``retomada`` e não sai na tabela.
+            A pauta vazia (``paginas`` ``[]``) leva o motivo interno
+            :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, que só vai para o índice da pasta
+            de ``retomada`` e não sai na tabela.
     """
 
     id_sessao: Any

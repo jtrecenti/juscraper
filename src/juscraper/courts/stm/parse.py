@@ -7,7 +7,7 @@ import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.core.parse_utils import coerce_br_date_columns, traduzir_c1_cp1252
+from juscraper.core.parse_utils import coerce_br_date_columns, desfazer_mojibake, traduzir_c1_cp1252
 
 COLUNAS = [
     "processo",
@@ -68,6 +68,18 @@ def levantar_se_bloqueio(html: str, url: str | None = None) -> None:
             "O bloqueio depende do IP de origem; tente de outra conexão, como uma residencial no Brasil."
         ),
     )
+
+
+def desfazer_windows_1252(texto: str) -> str:
+    r"""O texto sem o mojibake da origem e com as aspas e os travessões do windows-1252 como caracteres.
+
+    O mojibake (:func:`~juscraper.core.parse_utils.desfazer_mojibake`) sai
+    antes, porque o controle C1 cru pode ser o segundo byte de um par
+    (``"GALVÃ\x83O"``); os controles soltos (``"ALÍNEA \x93E\x94"``) saem
+    depois, por :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252`. É o
+    texto da aba de processos e das movimentações.
+    """
+    return traduzir_c1_cp1252(desfazer_mojibake(texto))
 
 
 def _texto(tag: Tag | None) -> str | None:

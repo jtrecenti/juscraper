@@ -22,6 +22,9 @@ pedida mais uma vez, depois de ``sleep_time``. Se uma das duas veio com corpo
 ``vazio=True``; se as duas vieram sem corpo, sai com o motivo
 ``nao_encontrado``.
 
+O ``id_documento`` fora da forma do portal (32 dígitos hexadecimais), como a
+célula vazia, sai com o motivo ``entrada_invalida``, sem pedido.
+
 O texto do modal traz as aspas do windows-1252 como controles C1 (U+0093 e
 U+0094 no lugar de ``“l”``), como a ementa do ``cjsg``; ``texto`` sai com os
 caracteres, e ``html``, como veio.
@@ -32,13 +35,14 @@ import logging
 import re
 import time
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 from urllib.parse import urlencode
 
 import pandas as pd
 from tqdm import tqdm
 
 from juscraper.core.failures import (
+    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
     avisar_falhas,
@@ -50,7 +54,8 @@ from juscraper.core.parse_utils import html_para_texto, traduzir_c1_cp1252
 from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
-from .download import BASE_URL, baixar_pagina
+from .download import BASE_URL, baixar_pagina, build_modal_params
+from .lote import id_do_portal_valido
 
 if TYPE_CHECKING:
     from .schemas import AcordaoComModais
@@ -89,9 +94,9 @@ class ModalAusenteError(ValueError, ErroComMotivo):
 
 
 class PedidoDeModal(NamedTuple):
-    """Um modal de um acórdão: o item do lote de :func:`baixar_modais`."""
+    """Um modal de um acórdão: o item do lote de :func:`baixar_modais`; ``id_documento`` como veio na entrada."""
 
-    id_documento: str
+    id_documento: Any
     tipo: str
 
 
@@ -127,11 +132,6 @@ def pedidos_de_modal(
     ]
 
 
-def build_modal_params(id_documento: str, tipo: str) -> dict[str, str]:
-    """A query string do modal, como a manda o botão do painel (``carregarModal``)."""
-    return {"search_filter_option": "jurisprudencia", "uuid": id_documento, "doc_type": tipo}
-
-
 def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: float) -> str:
     """O fragmento HTML de um modal; a resposta sem texto é pedida mais uma vez, depois de ``sleep_time``.
 
@@ -153,7 +153,7 @@ def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: fl
 
 
 def _pedir_modal(request_fn: RequestFn, pedido: PedidoDeModal) -> str:
-    params = build_modal_params(*pedido)
+    params = build_modal_params("jurisprudencia", pedido.id_documento, pedido.tipo)
     html = baixar_pagina(request_fn, params, "modais", url=MODAL_URL)
     return exigir_pagina(html, _FRAGMENTO, url=f"{MODAL_URL}?{urlencode(params)}")
 
@@ -187,13 +187,16 @@ def baixar_modais(
 ) -> list[ConsultaDeModal]:
     """A consulta de cada pedido, pelo laço de itens comum (``consultar_em_lote``).
 
-    A falha de um modal fica no motivo dele, e o lote segue; o bloqueio do WAF
+    O ``id_documento`` fora da forma do portal sai ``entrada_invalida``, sem
+    pedido. A falha de um modal fica no motivo dele, e o lote segue; o bloqueio do WAF
     encerra o lote, e os pedidos seguintes saem ``bloqueio_anti_bot``, sem
     requisição. Com ``retomada``, cada modal vai para a pasta na posição dele
     em ``pedidos``.
     """
 
     def consultar(pedido: PedidoDeModal) -> ConsultaDeModal:
+        if not id_do_portal_valido(pedido.id_documento):
+            return ConsultaDeModal(None, MOTIVO_ENTRADA_INVALIDA)
         rotulo = f"modal {pedido.tipo} de {pedido.id_documento}"
         return ConsultaDeModal(*consultar_processo(
             lambda _: baixar_modal(request_fn, pedido, sleep_time=sleep_time), rotulo, tribunal="STM", logger=logger
