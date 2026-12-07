@@ -184,10 +184,11 @@ class TJPAScraper(HTTPScraper):
                 datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
                 aviso, porque a contagem no teto não permite conferir a soma
                 das janelas. A decisão que reaparece em outra janela sai uma
-                vez só. Se uma requisição falha depois da divisão, levanta
-                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do que
-                foi baixado (também em ``cjsg_download``), e a mensagem diz o
-                intervalo que falta. Com ``False``, ``None`` baixa as 400
+                vez só. Se uma requisição falha depois de outra página
+                baixada, levanta ``ColetaParcialError``, com a busca dividida
+                ou não: ``.resultado`` traz o DataFrame do que foi baixado
+                (também em ``cjsg_download``), e a mensagem diz o intervalo de
+                datas ou as páginas que faltam. Com ``False``, ``None`` baixa as 400
                 primeiras páginas e emite ``UserWarning`` quando a contagem
                 chega ao teto. Sem efeito com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
@@ -211,8 +212,8 @@ class TJPAScraper(HTTPScraper):
                 lista de decisões, ou quando o portal sinaliza um teto
                 diferente de 10.000 resultados. Subclasse de ``ValueError``.
             ColetaParcialError: Quando uma requisição falha depois de outra
-                página baixada, ou depois da divisão por data de
-                ``auto_chunk``; ``.resultado`` traz o que foi baixado.
+                página baixada, com a busca dividida por data ou não;
+                ``.resultado`` traz o que foi baixado.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão

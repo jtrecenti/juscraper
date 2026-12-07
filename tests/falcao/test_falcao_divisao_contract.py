@@ -243,3 +243,29 @@ def test_data_juntada_le_o_formato_dos_samples(colecao):
 
 def test_precedentes_nao_tem_data_juntada():
     assert {data_juntada(doc) for doc in _sample("precedentes")["documentos"]} == {None}
+
+
+@responses.activate
+def test_falha_no_dia_unico_no_teto_que_nao_se_divide_guarda_as_paginas_baixadas(falcao, temporarios):
+    """O dia só no teto não se divide: a falha segue a regra do laço comum, e antes subia crua.
+
+    É o único caso em que a divisão do Falcao não divide a busca: ela só
+    começa com a contagem no teto, e a busca de mais de um dia é partida.
+    """
+    dia = "2024-01-03"
+    responder = _registrar({(dia, dia): _TETO})
+
+    def falhar_na_terceira(request):
+        return (404, {}, "") if _consulta(request.url)["page"] == "2" else responder(request)
+
+    responses.reset()
+    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_terceira)
+    with (
+        pytest.warns(UserWarning, match=f"o dia {dia} tem pelo menos 20 resultados"),
+        pytest.raises(ColetaParcialError, match=r"^Falcao: a página 3 falhou") as captura,
+    ):
+        falcao.listar_decisoes("dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=dia, data_juntada_fim=dia)
+
+    assert "faltam as páginas [3, 4], que podem ser pedidas de novo com paginas=." in str(captura.value)
+    assert len(captura.value.resultado) == 10
+    assert len(list(temporarios.rglob("*.json"))) == 2

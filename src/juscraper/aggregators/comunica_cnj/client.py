@@ -157,10 +157,12 @@ class ComunicaCNJScraper(HTTPScraper):
                   um termo amplo pode ser muito longa. O dia que sozinho fica
                   no teto vem até 10000, com ``UserWarning``. A comunicação
                   que reaparece em outra janela sai uma vez só. Se uma
-                  requisição falha depois da divisão, levanta
+                  requisição falha depois de outra página lida, levanta
                   ``ColetaParcialError`` com o que foi baixado em
-                  ``.resultado`` e, na mensagem, o intervalo que falta. Sem
-                  efeito com ``paginas`` explícito.
+                  ``.resultado``, com a busca dividida ou não; a mensagem
+                  diz o intervalo de datas que falta ou, sem divisão, as
+                  páginas para ``paginas=``. Sem efeito com ``paginas``
+                  explícito.
 
         Returns:
             DataFrame com uma linha por comunicação. As colunas refletem
@@ -180,7 +182,7 @@ class ComunicaCNJScraper(HTTPScraper):
                 do total vem sem comunicações ou repete os ``id`` de outra.
                 Herda de ``ValueError``; depois de outra página lida, vem no ``ColetaParcialError``.
             ColetaParcialError: Quando uma requisição falha depois de outra
-                página lida, ou depois da divisão por data de ``auto_chunk``;
+                página lida, com a busca dividida por data ou não;
                 ``.resultado`` traz o que foi baixado.
 
         Examples: Exemplo

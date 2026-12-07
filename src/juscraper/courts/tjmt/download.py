@@ -438,9 +438,9 @@ def cjsg_download(
         PaginaInesperadaError: Quando uma página dentro do total vem sem
             resultado ou com os resultados de outra, ou quando a primeira
             traz mais resultados que a contagem.
-        ColetaParcialError: Quando uma requisição falha depois de a busca ter
-            sido dividida por data; ``resultado`` traz a tabela do que foi
-            baixado.
+        ColetaParcialError: Quando uma requisição falha depois de outra
+            página baixada, com a busca dividida por data ou não;
+            ``resultado`` traz a tabela do que foi baixado.
     """
     quantidade = inp.tamanho_pagina
 

@@ -238,8 +238,8 @@ REGISTRO_NORMAL: dict[str, Callable[[], None]] = {
 }
 
 
-def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
-    """Registra a busca do portal com a ``pagina_que_falha`` respondendo 500."""
+def _registrar_com_falha(tribunal: str, pagina_que_falha: int, registrar: Callable[[], None] | None = None) -> None:
+    """Registra a busca do portal (``registrar``, ou a normal) com a ``pagina_que_falha`` respondendo 500."""
     pagina_de = PORTAIS[tribunal][1]
     add_callback = responses.add_callback
 
@@ -250,7 +250,7 @@ def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
         add_callback(metodo, url, callback=responder, **kwargs)
 
     with patch.object(responses, "add_callback", com_falha):
-        REGISTRO_NORMAL[tribunal]()
+        (registrar or REGISTRO_NORMAL[tribunal])()
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
@@ -275,6 +275,28 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
     so_a_2 = scraper.cjsg("dano moral", paginas=[2])
     assert not so_a_2.empty
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
+
+
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum(tribunal, mocker):
+    """Com ``paginas=None`` e ``auto_chunk``, a busca que cabe no teto não é dividida e segue a mesma regra.
+
+    Antes, a falha da página 3 subia crua e perdia as páginas 1 e 2; com
+    ``paginas`` explícito ou ``auto_chunk=False``, o laço comum já as guardava.
+    """
+    mocker.patch("time.sleep")
+    _registrar_com_falha(tribunal, 3, PORTAIS[tribunal][0])
+    scraper = jus.scraper(tribunal)
+
+    with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
+        scraper.cjsg_download("dano moral")
+
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert "faltam as páginas range(3, " in str(erro.value)
+    assert "que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert not erro.value.resultado.empty
+    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
 
 
 @responses.activate

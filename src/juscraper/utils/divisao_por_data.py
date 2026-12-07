@@ -35,7 +35,9 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
+    levantar_coleta_parcial,
     menor_pagina,
+    mensagem_de_coleta_parcial,
     pagina_pedida,
     recusar_alem_do_teto,
 )
@@ -415,10 +417,10 @@ class _LacoComum(Generic[_Pagina]):
         except ColetaParcialError:
             raise
         except Exception as exc:  # vai para ColetaParcialError se uma lista anterior já trouxe páginas
-            if not anteriores or (pagina == 1 and isinstance(exc, busca.recusas)):
-                raise
-            texto = mensagem(pagina, None, len(anteriores), exc)
-            raise ColetaParcialError(texto, resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
+            if not (pagina == 1 and isinstance(exc, busca.recusas)):
+                texto = functools.partial(mensagem, pagina, None, len(anteriores), exc)
+                levantar_coleta_parcial(busca.parse, anteriores, exc, texto)
+            raise
 
 
 def _nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
@@ -463,11 +465,22 @@ def baixar_dividindo_por_data(
       durante a coleta: a soma das janelas pode passar do total que a
       primeira página informou.
 
+    A coleta parcial segue a regra do laço comum
+    (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), haja
+    divisão ou não: a falha com página já baixada levanta
+    ``ColetaParcialError`` com elas; sem página baixada, a falha sobe como
+    veio.
+
     Raises:
-        ColetaParcialError: Quando uma requisição falha depois de a busca ter
-            sido dividida e já haver página baixada. A coleta para ali;
-            ``resultado`` traz ``busca.parse`` das páginas baixadas e a
-            mensagem diz o intervalo que falta.
+        ColetaParcialError: Quando uma requisição falha depois de alguma
+            página baixada. A coleta para ali; ``resultado`` traz
+            ``busca.parse`` das páginas baixadas. Na busca dividida, a
+            mensagem diz o intervalo de datas que falta, e ``falhas`` tem a
+            janela que parou; na busca que não foi dividida, as páginas que
+            faltam, que podem ser pedidas com ``paginas=``, como no laço
+            comum, e ``falhas`` tem um item ``(None, None, excecao)``. Se
+            ``busca.parse`` falha ao ler as baixadas, sobe a falha da página,
+            com uma nota.
         RespostaInesperadaDaDivisaoError: Como causa do ``ColetaParcialError``,
             quando as janelas somam mais que o dobro do total da busca (salvo com
             ``busca.contagem_para_no_teto``), ou quando, com
@@ -477,8 +490,8 @@ def baixar_dividindo_por_data(
             a contagem, ou nos casos de ``ConferenciaDePaginas.conferir``;
             depois de a busca ter sido dividida, como causa do
             ``ColetaParcialError``.
-        Exception: A falha de ``busca.buscar``, como veio, quando a busca não
-            foi dividida ou ainda não há página baixada.
+        Exception: A falha de ``busca.buscar``, como veio, quando ainda não há
+            página baixada.
     """
     coleta = _Coleta(busca, primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
@@ -486,19 +499,9 @@ def baixar_dividindo_por_data(
         janela = pendentes.pop()
         try:
             pendentes.extend(coleta.visitar(janela))
-        except Exception as exc:
-            if not coleta.dividiu or not any(coleta.janelas):
-                raise
-            mais_antiga = (pendentes[0] if pendentes else janela)[0]
-            raise ColetaParcialError(
-                f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                f"{janela[1]}: {exc!r}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
-                f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a "
-                f"busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
-                "retirando as linhas repetidas.",
-                resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
-                falhas=[(str(janela[0]), str(janela[1]), exc)],
-            ) from exc
+        except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+            coleta.levantar_parcial(janela, (pendentes[0] if pendentes else janela)[0], exc)
+            raise
 
     if coleta.soma_das_janelas < coleta.total_da_busca:
         # As duas contagens são as do índice; as listas baixadas dele podem somar menos (``listas_da_janela``).
@@ -530,11 +533,58 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_listas = 0
         self._intervalo = IntervaloEntrePedidos()
         self._primeira = primeira
+        # As páginas que faltam da lista em que a coleta parou, da que falhou à última ao alcance: a mensagem da
+        # busca que não foi dividida. Sem índice, só há página baixada quando a falha é numa página seguinte.
+        self._faltando: list[int] = []
 
     @property
     def dividiu(self) -> bool:
         """Se a busca já passou do alcance do portal e foi dividida."""
         return self.total_da_busca > 0
+
+    def levantar_parcial(self, janela: IntervaloDeDatas, mais_antiga: date | None, exc: Exception) -> None:
+        """Levanta o ``ColetaParcialError`` da falha ``exc`` na ``janela``, se já há página baixada.
+
+        Na busca dividida, a mensagem diz o intervalo que falta, de
+        ``mais_antiga`` (o início da janela pendente mais antiga) ao fim da
+        ``janela``; na que não foi dividida, as páginas que faltam, como no
+        laço comum (:func:`~juscraper.utils.pagination.mensagem_de_coleta_parcial`).
+        Volta sem levantar quando não há o que guardar
+        (:func:`~juscraper.utils.pagination.levantar_coleta_parcial`).
+        """
+        busca = self.busca
+        baixadas = _sem_repetidos(busca, self.janelas)
+        if not self.dividiu:
+            levantar_coleta_parcial(busca.parse, baixadas, exc, lambda: self._mensagem_sem_divisao(len(baixadas), exc))
+            return
+
+        def mensagem() -> str:
+            return (
+                f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
+                f"{janela[1]}: {exc!r}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
+                f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a "
+                f"busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
+                "retirando as linhas repetidas."
+            )
+
+        levantar_coleta_parcial(busca.parse, baixadas, exc, mensagem, falhas=[(str(janela[0]), str(janela[1]), exc)])
+
+    def _mensagem_sem_divisao(self, n_baixadas: int, exc: Exception) -> str:
+        """O texto do ``ColetaParcialError`` da busca que não foi dividida: as páginas que faltam, como no laço comum.
+
+        Com ``busca.listas_da_janela``, as páginas são de uma lista, e o texto
+        diz só que o resto dela e as listas seguintes não vieram. Quem chama
+        com o índice (:func:`baixar_com_teto`, o TJPE) só chega aqui acima do
+        teto, e a busca é dividida; o caso fica coberto sem depender disso.
+        """
+        busca = self.busca
+        if busca.listas_da_janela is None:
+            return mensagem_de_coleta_parcial(busca.tribunal, self._faltando, n_baixadas, exc)
+        return (
+            f"{busca.tribunal}: a busca parou numa lista do índice ({exc!r}). As {n_baixadas} página(s) baixadas "
+            "antes estão, já lidas, no atributo .resultado do erro; o resto dessa lista e as listas seguintes não "
+            "foram baixados."
+        )
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
         with self._intervalo.pedido(self.busca.sleep_time):
@@ -611,9 +661,14 @@ class _Coleta(Generic[_Pagina]):
         )
         _conferir(busca, conferencia, 1, primeira)
         self.janelas[-1].append(primeira)
-        for pagina in _barra(busca, janela, total):
-            conteudo = self._pedir(buscar, pagina)
-            _conferir(busca, conferencia, pagina, conteudo)
+        paginas = range(2, busca.paginas_ao_alcance(total) + 1)
+        for pagina in _barra(busca, janela, paginas):
+            try:
+                conteudo = self._pedir(buscar, pagina)
+                _conferir(busca, conferencia, pagina, conteudo)
+            except Exception:
+                self._faltando = list(range(pagina, paginas.stop))
+                raise
             self.janelas[-1].append(conteudo)
 
 
@@ -738,10 +793,10 @@ def _janelas_filhas(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -
     return []
 
 
-def _barra(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> tqdm:
-    """Barra de progresso sobre as páginas da janela a partir da segunda, até a última que o portal entrega."""
+def _barra(busca: BuscaComTeto, janela: IntervaloDeDatas, paginas: range) -> tqdm:
+    """Barra de progresso sobre as ``paginas`` da janela: da segunda à última que o portal entrega."""
     legenda = "" if janela[0] is None or janela[1] is None else f" ({janela[0]} a {janela[1]})"
-    return tqdm(range(2, busca.paginas_ao_alcance(total) + 1), desc=f"Baixando páginas {busca.tribunal}{legenda}")
+    return tqdm(paginas, desc=f"Baixando páginas {busca.tribunal}{legenda}")
 
 
 def _sem_repetidos(busca: BuscaComTeto[_Pagina], janelas: list[list[_Pagina]]) -> list[_Pagina]:

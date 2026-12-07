@@ -22,7 +22,7 @@ from .contagem import (
     parse_page_number,
     resolve_total_pages,
 )
-from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
+from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .selecao import (
     Paginas,
     SelecaoBruta,
@@ -55,6 +55,7 @@ __all__ = [
     "exigir_pagina_cheia",
     "extract_count_with_cascade",
     "itens_json",
+    "levantar_coleta_parcial",
     "maior_pagina",
     "menor_pagina",
     "mensagem_de_coleta_parcial",

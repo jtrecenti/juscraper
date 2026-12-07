@@ -280,9 +280,11 @@ class FalcaoScraper(HTTPScraper):
                   vem até 10000, com ``UserWarning``, e o documento que
                   reaparece em outra janela sai uma vez só. A coleta para
                   com erro se uma janela trouxer documento juntado fora
-                  dela. Se uma requisição falha depois da divisão, levanta
-                  ``ColetaParcialError`` com o que foi baixado em
-                  ``.resultado`` e, na mensagem, o intervalo que falta; com
+                  dela. Se uma requisição falha depois de outra página
+                  baixada (também no dia único no teto, que não se divide),
+                  levanta ``ColetaParcialError`` com o que foi baixado em
+                  ``.resultado`` e, na mensagem, o intervalo ou as páginas
+                  que faltam; com
                   ``checkpoint_dir``, ``resume=True`` continua a divisão
                   sem requisitar as páginas já recebidas (ver os limites do
                   checkpoint, acima). Sem efeito com ``paginas`` explícito
@@ -322,8 +324,9 @@ class FalcaoScraper(HTTPScraper):
                 ``PaginaInesperadaError``, com a página e a URL.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
                 requisição.
-            ColetaParcialError: Quando uma requisição falha depois da
-                divisão por data de ``auto_chunk`` e de uma janela baixada;
+            ColetaParcialError: Quando uma requisição falha na coleta de
+                ``auto_chunk`` depois de outra página baixada, com a busca
+                dividida por data ou não (o dia único no teto);
                 ``.resultado`` traz o que foi baixado, e a causa pode ser
                 :class:`~juscraper.utils.divisao_por_data.RespostaInesperadaDaDivisaoError`
                 (documento de fora da janela).

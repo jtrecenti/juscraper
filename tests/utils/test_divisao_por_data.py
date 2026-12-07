@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import re
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -346,12 +347,50 @@ def test_falha_sem_pagina_baixada_sobe_como_veio(falha):
         _baixar(portal)
 
 
-def test_falha_na_busca_que_nao_foi_dividida_sobe_como_veio():
+def test_falha_na_busca_que_nao_foi_dividida_levanta_coleta_parcial_como_o_laco_comum():
+    """Antes, a falha subia crua e perdia a página 1; com ``auto_chunk=False``, o laço comum já a guardava."""
     portal = _Portal(_um_por_dia(5), teto=6)
     portal.falhar_em = (None, None, 2)
+    with pytest.raises(ColetaParcialError) as no_laco_comum:
+        baixar_com_teto(_busca(portal), None, None, None, auto_chunk=False)
 
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ColetaParcialError, match=r"^TJXX: a página 2 falhou") as erro:
         _baixar(portal)
+
+    assert str(erro.value) == str(no_laco_comum.value)
+    assert "faltam as páginas [2, 3], que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert isinstance(erro.value.__cause__, ConnectionError)
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    pd.testing.assert_frame_equal(erro.value.resultado, no_laco_comum.value.resultado)
+    assert erro.value.resultado["id"].tolist() == [4, 3]
+
+
+@pytest.mark.parametrize("dividida", [False, True], ids=["sem divisão", "com divisão"])
+def test_parse_que_falha_no_parcial_deixa_subir_a_falha_da_pagina_com_nota(dividida):
+    """Como no laço comum: a falha da página não fica escondida atrás da do parse."""
+    portal = _Portal(_um_por_dia(25 if dividida else 5), teto=6)
+    portal.falhar_em = (date(2024, 1, 1), date(2024, 1, 6), 2) if dividida else (None, None, 2)
+
+    def parse(_paginas: list[dict]) -> pd.DataFrame:
+        raise ValueError("parse quebrado")
+
+    with pytest.raises(ConnectionError, match="portal caiu") as erro:
+        baixar_dividindo_por_data(replace(_busca(portal), parse=parse), None, None)
+
+    assert any("não puderam ser lidas (ValueError('parse quebrado'))" in nota for nota in erro.value.__notes__)
+
+
+def test_falha_numa_lista_do_indice_da_busca_que_nao_foi_dividida_guarda_as_anteriores():
+    """Quem chama com o índice só divide acima do teto; chamada direta abaixo dele segue a mesma regra."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 1)
+
+    with pytest.raises(ColetaParcialError, match="TJXX: a busca parou numa lista do índice") as erro:
+        baixar_dividindo_por_data(portal.busca(), None, None)
+
+    assert "o resto dessa lista e as listas seguintes não foram baixados" in str(erro.value)
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6, 5]  # a lista "a" inteira
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
 
 
 def test_intervalo_entre_todas_as_requisicoes_menos_antes_da_primeira(mocker):
@@ -420,10 +459,15 @@ def test_primeira_pagina_sem_contagem_levanta():
     ids=["sem a lista", "lista vazia dentro do total", "repete a página 1"],
 )
 def test_pagina_seguinte_conferida(troca, mensagem):
+    """A página reprovada depois da primeira é uma falha como a do pedido: vem com a página 1 já baixada."""
     portal = _PortalQueErra(_um_por_dia(5), teto=6, trocadas={2: troca})
 
-    with pytest.raises(PaginaInesperadaError, match=mensagem):
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as erro:
         _baixar(portal)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert re.search(mensagem, str(erro.value.__cause__))
+    assert erro.value.resultado["id"].tolist() == [4, 3]
 
 
 @pytest.mark.filterwarnings("ignore:.*o dia .* tem pelo menos:UserWarning")

@@ -255,10 +255,11 @@ class TJMTScraper(HTTPScraper):
                 ``InvalidJSONResponseError`` (``json_invalido`` em
                 ``motivo_falha``), quando o corpo não é JSON, também depois
                 das novas tentativas, ou é JSON que não é objeto.
-            ColetaParcialError: Quando uma requisição falha depois de a busca
-                ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, também em ``cjsg_download``, e a mensagem
-                diz o intervalo que falta.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não.
+                ``.resultado`` traz o DataFrame do que foi baixado, também em
+                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
+                páginas que faltam.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais

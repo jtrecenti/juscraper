@@ -135,10 +135,11 @@ class TJROScraper(HTTPScraper):
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ColetaParcialError: Quando uma requisição falha depois de a busca
-                ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, também em ``cjsg_download``, e a mensagem
-                diz o intervalo que falta.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não.
+                ``.resultado`` traz o DataFrame do que foi baixado, também em
+                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
+                páginas que faltam.
 
         Returns:
             DataFrame com as decisões. ``id_documento`` traz a chave do

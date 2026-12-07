@@ -182,10 +182,11 @@ class TJBAScraper(HTTPScraper):
                 segue indexando. A primeira divisão emite ``UserWarning`` com o
                 total e o número aproximado de requisições (~1 s cada). O dia que
                 sozinho passa do teto vem até o teto, com ``UserWarning``. Se uma
-                requisição falha depois da divisão, levanta
-                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do que foi
-                baixado (também em ``cjsg_download``), e a mensagem diz o
-                intervalo que falta. Com ``False``, ``None`` baixa as páginas até
+                requisição falha depois de outra página baixada, levanta
+                ``ColetaParcialError``, com a busca dividida ou não:
+                ``.resultado`` traz o DataFrame do que foi baixado (também em
+                ``cjsg_download``), e a mensagem diz o intervalo de datas ou as
+                páginas que faltam. Com ``False``, ``None`` baixa as páginas até
                 o teto e emite ``UserWarning``. Sem efeito com ``paginas``
                 explícito.
             **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
@@ -198,8 +199,9 @@ class TJBAScraper(HTTPScraper):
             ValidationError: Para os demais erros de validação do schema.
             ValueError: Quando uma página pedida passa do teto de 10.000 resultados
                 do portal, ou quando a API GraphQL responde com erros.
-            ColetaParcialError: Quando uma requisição falha depois da divisão por
-                data de ``auto_chunk``; ``.resultado`` traz o que foi baixado.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não;
+                ``.resultado`` traz o que foi baixado.
 
         Returns:
             Resultados de jurisprudência, uma linha por decisão.
