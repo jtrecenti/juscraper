@@ -7,7 +7,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjes.test_cjsg_contract import _add_page
 
 
@@ -88,32 +88,6 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_deprecated_relator_and_classe_aliases_emit_warnings(mocker):
-    """Deprecated raw Solr aliases map to canonical public names before the request."""
-    mocker.patch("time.sleep")
-    _add_page(
-        "dano moral",
-        1,
-        "cjsg/no_results.json",
-        relator="FULANO DE TAL",
-        classe="APELACAO",
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjes").cjsg(
-            "dano moral",
-            paginas=1,
-            magistrado="FULANO DE TAL",
-            classe_judicial="APELACAO",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("magistrado" in m and "deprecado" in m for m in messages)
-    assert any("classe_judicial" in m and "deprecado" in m for m in messages)
 
 
 @responses.activate
@@ -230,49 +204,6 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-# --- Aliases deprecados de tamanho_pagina (refs #211) ------------------------
-
-
-@responses.activate
-def test_cjsg_per_page_alias_emits_deprecation_warning(mocker):
-    """``per_page`` e alias deprecado de ``tamanho_pagina`` em cjsg (refs #211)."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/no_results.json", tamanho_pagina=5)
-
-    with pytest.warns(DeprecationWarning, match="per_page.*deprecado"):
-        df = jus.scraper("tjes").cjsg("dano moral", paginas=1, per_page=5)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_per_page_alias_emits_deprecation_warning(mocker):
-    """``per_page`` e alias deprecado de ``tamanho_pagina`` em cjpg (refs #211)."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjpg/no_results.json", core="pje1g", tamanho_pagina=5)
-
-    with pytest.warns(DeprecationWarning, match="per_page.*deprecado"):
-        df = jus.scraper("tjes").cjpg("dano moral", paginas=1, per_page=5)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-def test_cjsg_tamanho_pagina_collision_raises():
-    """Passar canonico + alias simultaneamente levanta ValueError (refs #211)."""
-    with pytest.raises(ValueError, match=r"tamanho_pagina.*per_page"):
-        jus.scraper("tjes").cjsg(
-            "dano moral", paginas=1, tamanho_pagina=5, per_page=10
-        )
-
-
-def test_cjpg_tamanho_pagina_collision_raises():
-    """Mesmo que cjsg, mas para cjpg (refs #211)."""
-    with pytest.raises(ValueError, match=r"tamanho_pagina.*per_page"):
-        jus.scraper("tjes").cjpg(
-            "dano moral", paginas=1, tamanho_pagina=5, per_page=10
-        )
-
-
 @responses.activate
 def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` chegam coercidas em ISO ao backend Solr.
@@ -332,3 +263,19 @@ def test_cjpg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download", "cjpg", "cjpg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
+
+    ``per_page`` virou ``tamanho_pagina`` (refs #211); ``magistrado`` e
+    ``classe_judicial`` (0.3.0), ``relator`` e ``classe``.
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjes"), metodo),
+        [*ALIASES_REMOVIDOS, "magistrado", "classe_judicial", "per_page"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJESScraper.{metodo}()",
+    )

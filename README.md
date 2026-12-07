@@ -10,16 +10,19 @@ Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasil
 
 ## 📦 Instalação
 
-### Via PyPI (Recomendado)
+### Com uv (recomendado)
+
+O [uv](https://docs.astral.sh/uv/) instala o juscraper e as dependências em poucos segundos, bem mais rápido que o `pip`.
+
+```bash
+uv add juscraper           # em um projeto gerenciado pelo uv
+uv pip install juscraper   # em um ambiente virtual já existente
+```
+
+### Com pip
 
 ```bash
 pip install juscraper
-```
-
-### Com uv
-
-```bash
-uv add juscraper
 ```
 
 ### Versão de Desenvolvimento
@@ -55,7 +58,9 @@ dados.head()
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
 | STF      | contar_decisoes, listar_decisoes |
-| TJAC     | cjsg, baixar_acordao, baixar_acordaos |
+| TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
+| STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
+| TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
 | TJAP     | cjsg ⚠️ |
@@ -78,9 +83,9 @@ dados.head()
 | TJRR     | cjsg |
 | TJRS     | cjsg |
 | TJSC     | cjsg |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
 | TJTO     | cjsg, cjpg, cjsg_ementa |
-| TRF1     | cpopg |
+| TRF1     | cpopg, cposg |
 | TRF3     | cpopg, cposg, cjsg |
 | TRF5     | cpopg |
 | TRF6     | cpopg |
@@ -101,7 +106,9 @@ dados.head()
 
 > ⚠️ **TJGO — `cjsg` sem resultados:** desde 12/11/2026 (Projudi 3.194.1) a busca de jurisprudência do TJGO valida no servidor o token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), que o raspador não envia. Sem ele, o portal devolve a busca vazia, sem mensagem de erro, e `cjsg`/`cjsg_download` emitem `UserWarning` explicando o bloqueio. O portal responde do mesmo jeito a uma busca que de fato não tem resultados, por isso o aviso sai em toda busca vazia.
 
-> ⚠️ **TJPE — `cjsg` sem resultados:** em 15/11/2026, a pesquisa da [Consulta Jurisprudência Web](https://www.tjpe.jus.br/consultajurisprudenciaweb/xhtml/consulta/consulta.xhtml) do TJPE respondia "Nenhum documento encontrado" a qualquer termo, também numa busca feita no navegador. A falha é do portal, não do raspador: `cjsg`/`cjsg_download` devolvem vazio e emitem `UserWarning`. A consulta processual (`cpopg`) não é afetada.
+> ⚠️ **TSE — sem busca de jurisprudência:** a pesquisa do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/) exige um token de CAPTCHA validado no servidor, que o raspador, por fazer requisições HTTP puras (sem navegador), não tem como gerar; sem ele, a API responde `"Falha na verificação antirrobô."` (sonda de 16/11/2026). O raspador cobre o que o portal entrega sem CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão pelo código dela, `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários códigos, e os catálogos do formulário (`listar_classes`, `listar_relatores`, `listar_eleicoes` e `listar_normas`). O portal dos TREs usa os mesmos serviços, com o mesmo CAPTCHA na busca: o inteiro teor de uma decisão de TRE baixa pelo código dela, e os catálogos aceitam `tribunal="tre-sp"` (ou `"tres"`, os 27 juntos). `cjsg` levanta `NotImplementedError` com essa explicação. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+
+> ⚠️ **STM — bloqueio por IP:** o [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica atrás de um WAF que recusou todos os pedidos de um IP de datacenter fora do Brasil, com uma página "Request Rejected" em HTTP 200 (sonda de 16/11/2026). Nesse caso `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam `BotChallengeBlockedError`, e `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` encerram o lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levanta `ColetaParcialError`); tente de outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes`, `pautas`) vêm do eproc de 2º grau, que não fica atrás desse WAF.
 
 #### Autenticação no JusBR e no PDPJ
 
@@ -119,6 +126,8 @@ jusbr.auth_govbr()
 ```
 
 O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`), legível só pelo dono do arquivo, e as próximas instâncias do JusBR e do PDPJ o carregam sem novo login. Quando o portal entrega refresh token, o access token é renovado sozinho antes de vencer. Se o navegador não for encontrado, informe o executável em `auth_govbr(navegador=...)`. O login exige navegador com janela e não roda no Google Colab nem em CI; nesses ambientes, passe o token em `auth(token)` ou na variável de ambiente `PDPJ_JWT` (o JusBR também aceita `JUSBR_JWT`).
+
+No JusBR, `auth_firefox()` aproveita a sessão do SSO já aberta no Firefox e exige o extra `firefox` (`pip install 'juscraper[firefox]'`).
 
 ### Notebooks de Exemplo
 
@@ -153,6 +162,8 @@ O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/j
 - [Exemplo TRF3](docs/notebooks/trf3.ipynb)
 - [Exemplo TRF5](docs/notebooks/trf5.ipynb)
 - [Exemplo TRF6](docs/notebooks/trf6.ipynb)
+- [Exemplo TSE](docs/notebooks/tse.ipynb)
+- [Exemplo STM](docs/notebooks/stm.ipynb)
 - [Exemplo Datajud](docs/notebooks/datajud.ipynb)
 - [Exemplo Falcao](docs/notebooks/falcao.ipynb)
 - [Exemplo JusBR](docs/notebooks/jusbr.ipynb)

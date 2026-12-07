@@ -12,7 +12,6 @@ no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 """
 
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
 import pytest
@@ -21,9 +20,9 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.courts._esaj.parse import _parse_single_page
+from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
-from tests._helpers import PDF_FALSO, load_sample_bytes
+from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 
 GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "122903", "0"
@@ -32,7 +31,8 @@ RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
 
 def _cjsg():
     """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
-    return _texto_ausente_como_none(_parse_single_page(str(Path(__file__).parent / "samples/cjsg/single_page.html")))
+    caminho = Path(__file__).parent / "samples/cjsg/single_page.html"
+    return _texto_ausente_como_none(cjsg_parse_single_page(str(caminho)))
 
 
 def _registrar(cd_acordao=CD_ACORDAO, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
@@ -67,7 +67,7 @@ def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{CD_ACORDAO}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
     (chamada,) = responses.calls
-    assert dict(parse_qsl(urlsplit(chamada.request.url).query)) == {"cdAcordao": CD_ACORDAO, "cdForo": CD_FORO}
+    assert params_enviados(chamada.request) == {"cdAcordao": CD_ACORDAO, "cdForo": CD_FORO}
 
 
 @responses.activate

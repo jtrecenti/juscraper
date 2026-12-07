@@ -3,10 +3,18 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...schemas import (
+    AutoChunkMixin,
+    DataJulgamentoMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 
 
-class InputCJSGTJRO(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJRO ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjro.client.TJROScraper.cjsg_download`
@@ -15,10 +23,8 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin):
     (``download → parse``).
 
     Endpoint Elasticsearch do JURIS (juris-back.tjro.jus.br) com paginacao
-    por offset. ``pesquisa`` aceita os aliases deprecados ``query`` /
-    ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`, que
-    roda *antes* deste modelo. Apos a normalizacao, os kwargs que sobram
-    caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
+    por offset. Os kwargs que sobram caem aqui e sao rejeitados por
+    ``extra="forbid"`` herdado de
     :class:`SearchBase`. Filtro de data de julgamento herdado de
     :class:`DataJulgamentoMixin`. Backend espera ``YYYY-MM-DD``.
     """
@@ -48,3 +54,4 @@ class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     assunto: str | None = None
     grau_jurisdicao: str | None = None
     sistema_origem: str | None = None
+    id_documento: str | None = None

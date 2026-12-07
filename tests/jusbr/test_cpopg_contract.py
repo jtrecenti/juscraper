@@ -6,7 +6,8 @@ Fluxo real do ``cpopg`` (de ``aggregators/jusbr/client.py``):
    a. ``clean_cnj`` reduz a 20 digitos. Se vazio, fallback ``CNJ Invalido``
       (sem HTTP).
    b. ``GET /api/v2/processos/?numeroProcesso=<cnj_limpo>`` -> lista.
-      Se ``content`` vazio, fallback ``Nao encontrado na lista inicial``.
+      Se HTTP 404 (CNJ inexistente) ou ``content`` vazio, fallback
+      ``Nao encontrado na lista inicial``.
    c. Para cada item na lista, ``GET /api/v2/processos/<numeroProcesso>``
       -> detalhes; row e ``parse_process_details_response``.
 2. ``processo`` (canonico do projeto) aparece em **toda** linha — happy
@@ -29,6 +30,7 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.aggregators.jusbr.download import USER_AGENT
 from tests._helpers import load_sample
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
@@ -99,6 +101,8 @@ def test_cpopg_typical_single_processo(mocker):
     # ``processo`` (insertion order do dict do parser).
     assert df.columns[0] == "processo"
     assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1_DIGITS
+    # A PDPJ recusa User-Agent que não é de navegador, e o default do core é ``juscraper/<versão>``.
+    assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {USER_AGENT}
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -151,16 +155,15 @@ def test_cpopg_lista_de_cnjs(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_no_results(mocker):
-    """Lista vazia (``content: []``) -> fallback com ``processo_pesquisado``."""
+    """CNJ inexistente: a API responde 404 -> fallback com ``processo_pesquisado``."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
 
     responses.add(
         responses.GET,
         LIST_URL,
-        body=load_sample("jusbr", "cpopg/no_results.json"),
-        status=200,
-        content_type="application/json",
+        json={"erro": "Processo não encontrado"},
+        status=404,
         match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
     )
 

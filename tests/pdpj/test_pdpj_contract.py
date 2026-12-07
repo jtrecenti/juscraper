@@ -15,10 +15,12 @@ import jwt
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.aggregators.pdpj.client import _to_query_params
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.aggregators.pdpj.params import _QUERY_PARAM_MAP, _to_query_params
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
     build_movimento_rows,
@@ -26,11 +28,17 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, query_param_subset_matcher
+from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
 # decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
 # os testes mockam a rede e nunca enviam ele para fora.
+#: Processo dos samples, como a API o pesquisa e como ela o formata.
+CNJ = "10029886420194014100"
+NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
+
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
     "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
@@ -172,14 +180,16 @@ def test_documentos_lista_normal():
 
 @responses.activate
 def test_documentos_lista_vazia():
+    """Processo sem documentos: a resposta real com ``documentos`` vazio."""
+    resposta = json.loads(load_sample("pdpj", "documentos/lista_normal.json"))
+    resposta["documentos"] = []
     responses.add(
         responses.GET,
-        f"{BASE_URL}/processos/00000000000000000000/documentos",
-        body=load_sample("pdpj", "documentos/lista_vazia.json"),
+        f"{BASE_URL}/processos/10029886420194014100/documentos",
+        json=resposta,
         status=200,
-        content_type="application/json",
     )
-    df = _mk_scraper().documentos("00000000000000000000")
+    df = _mk_scraper().documentos("10029886420194014100")
     assert df.empty
 
 
@@ -224,13 +234,23 @@ def test_pesquisa_single_page():
         body=sample,
         status=200,
         content_type="application/json",
-        match=[query_param_subset_matcher({
-            "numeroProcesso": "10029886420194014100",
-        })],
+        # Querystring exata: o filtro e o tamanho da página, sem ``paginas`` nem nome interno.
+        match=[query_param_matcher({"numeroProcesso": CNJ, "maxElementsSize": "100"})],
     )
-    df = _mk_scraper().pesquisa(numero_processo="10029886420194014100", paginas=1)
-    assert {"numero_processo", "id", "sigla_tribunal"} <= set(df.columns)
-    assert len(df) == 1
+    df = _mk_scraper().pesquisa(numero_processo=CNJ, paginas=1)
+    assert df["numero_processo"].tolist() == [NUMERO_PROCESSO]
+
+
+@responses.activate
+def test_pesquisa_envia_itens_por_pagina_como_max_elements_size():
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos",
+        json={"total": 0, "content": [], "searchAfter": None},
+        status=200,
+        match=[query_param_matcher({"tribunal": "TRF1", "maxElementsSize": "20"})],
+    )
+    _mk_scraper().pesquisa(tribunal="TRF1", itens_por_pagina=20, paginas=1)
 
 
 @responses.activate
@@ -255,9 +275,58 @@ def test_pesquisa_lista_orgao_julgador_vira_csv():
 
 
 @responses.activate
+@pytest.mark.parametrize("paginas", [0, -1, [], [0], [2, -1], range(3, 0, -1)])
+def test_pesquisa_rejeita_paginas_invalidas_sem_requisicao(paginas):
+    """``paginas`` fora do contrato de ``PaginasMixin`` falha antes da API.
+
+    Sem mock registrado, qualquer requisicao levantaria ``ConnectionError``.
+    """
+    with pytest.raises(ValidationError, match="paginas"):
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=paginas)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
+    """``range(1, 10, 3)`` segue o cursor até a página 7, não até a 9, e guarda só as páginas 1, 4 e 7."""
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    pagina["searchAfter"] = pagina.get("searchAfter") or ["cursor"]
+    for n in range(9):
+        # Cada página com processos e cursor próprios: a que devolve o cursor que recebeu levanta.
+        conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
+        cursor = [*pagina["searchAfter"][:-1], f"{pagina['searchAfter'][-1]}-{n}"]
+        responses.add(
+            responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo, "searchAfter": cursor},
+            status=200,
+        )
+
+    df = _mk_scraper().pesquisa(tribunal="TRF1", paginas=range(1, 10, 3))
+
+    assert len(responses.calls) == 7
+    assert len(df) == 3 * len(pagina["content"])
+    # Cada página leva o cursor da anterior como CSV ``timestamp,id``; a primeira vai sem cursor.
+    cursores = [params_enviados(call.request).get("searchAfter") for call in responses.calls]
+    timestamp, id_processo = pagina["searchAfter"]
+    assert cursores == [None, *(f"{timestamp},{id_processo}-{n}" for n in range(6))]
+
+
+@pytest.mark.parametrize("paginas", [True, [True], [1, True]])
+def test_input_pesquisa_rejeita_paginas_bool(paginas):
+    """Usado direto, o schema nao coage ``True`` para a pagina 1."""
+    with pytest.raises(ValidationError, match="paginas"):
+        InputPesquisaPdpj(paginas=paginas)
+
+
+@responses.activate
 def test_pesquisa_kwarg_desconhecido_raises_typeerror():
     s = _mk_scraper()
-    assert_unknown_kwarg_raises(s.pesquisa, "parametro_inventado", paginas=1)
+    assert_unknown_kwarg_raises(s.pesquisa, "parametro_inventado", rotulo="PdpjScraper.pesquisa()", paginas=1)
+
+
+@pytest.mark.parametrize("metodo", ["pesquisa", "contar"])
+def test_kwarg_com_erro_de_digitacao_sugere_o_nome_certo(metodo):
+    with pytest.raises(TypeError, match=r"'numero_processso' \(você quis dizer 'numero_processo'\?\)"):
+        getattr(_mk_scraper(), metodo)(numero_processso=CNJ)
 
 
 @responses.activate
@@ -268,8 +337,9 @@ def test_contar_returns_int():
         body="42",
         status=200,
         content_type="application/json",
+        match=[query_param_matcher({"numeroProcesso": CNJ})],
     )
-    total = _mk_scraper().contar(numero_processo="10029886420194014100")
+    total = _mk_scraper().contar(numero_processo=CNJ)
     assert total == 42
 
 
@@ -283,6 +353,12 @@ def test_contar_aceita_resposta_json_dict():
         status=200,
     )
     assert _mk_scraper().contar(tribunal="TRF1") == 7
+
+
+@pytest.mark.parametrize("filtro", ["fase", "situacao_atual", "tipo_operacao"])
+def test_contar_rejeita_filtros_so_da_pesquisa(filtro):
+    """Motivo no comentario de ``InputContarPdpj``."""
+    assert_unknown_kwarg_raises(_mk_scraper().contar, filtro, rotulo="PdpjScraper.contar()")
 
 
 # ---------------------------------------------------------------------
@@ -367,40 +443,108 @@ def test_auth_que_falha_mantem_o_token_anterior(recusado):
 
 def test_build_processo_row_extrai_top_level_e_mantem_detalhes_completos():
     sample = json.loads(load_sample("pdpj", "cpopg/processo_encontrado.json"))[0]
-    row = build_processo_row(sample, "10029886420194014100")
-    assert row["processo"] == "10029886420194014100"
-    assert row["sigla_tribunal"] == sample["siglaTribunal"]
+    row = build_processo_row(sample, CNJ)
+    assert row == {
+        "processo": CNJ,
+        "numero_processo": NUMERO_PROCESSO,
+        "id": "10029886420194014100",
+        "sigla_tribunal": "TRF1",
+        "segmento_justica": "JUSTICA_FEDERAL",
+        "nivel_sigilo": 0,
+        "data_atualizacao": "2026-04-28T04:11:48.852",
+        "detalhes": sample,
+    }
     assert row["detalhes"] is sample
 
 
 def test_build_documento_rows_achata_arquivo_e_tipo():
     sample = json.loads(load_sample("pdpj", "documentos/lista_normal.json"))
-    rows = build_documento_rows(sample, "10029886420194014100")
-    assert len(rows) == len(sample["documentos"])
-    primeiro = rows[0]
-    assert primeiro["arquivo_id"] is not None
-    assert primeiro["tipo_codigo"] is not None
+    rows = build_documento_rows(sample, CNJ)
+    assert len(rows) == len(sample["documentos"]) == 2
+    assert rows[1] == {
+        "processo": CNJ,
+        "numero_processo": NUMERO_PROCESSO,
+        "id_documento": "d5b2fe52-8747-59c8-9953-8f320971a492",
+        "id_codex": 5960188812,
+        "id_origem": "68993546",
+        "sequencia": 8,
+        "data_juntada": "2019-07-17T09:32:26.372",
+        "nome": "[REDIGIDO]",
+        "nivel_sigilo": "PUBLICO",
+        "tipo_codigo": 404,
+        "tipo_nome": "[REDIGIDO]",
+        "arquivo_id": "357f60d9-8094-52e0-bf4d-02f2fe139c1c",
+        "arquivo_tipo": "TEXT_HTML",
+        "arquivo_tamanho": 46442,
+        "arquivo_tamanho_texto": 3747,
+        "arquivo_paginas": 1,
+        "_raw": sample["documentos"][1],
+    }
 
 
 def test_build_movimento_rows_achata_classe_e_tipo():
     sample = json.loads(load_sample("pdpj", "movimentos/lista_normal.json"))
-    rows = build_movimento_rows(sample, "10029886420194014100")
-    assert len(rows) == len(sample["movimentos"])
-    assert all("classe_codigo" in r for r in rows)
+    rows = build_movimento_rows(sample, CNJ)
+    assert len(rows) == len(sample["movimentos"]) == 13
+    assert rows[0] == {
+        "processo": CNJ,
+        "numero_processo": NUMERO_PROCESSO,
+        "sequencia": 13,
+        "data_hora": "2020-04-22T19:28:49.17",
+        "id_codex": 6829068641,
+        "id_origem": "258979860",
+        "descricao": "Baixa Definitiva - declaração de competência - órgão vinculado a Tribunal diferente",
+        "tipo_id": 22,
+        "tipo_nome": "[REDIGIDO]",
+        "tipo_hierarquia": "/Serventuário/Distribuidor/Baixa Definitiva",
+        "classe_codigo": 7,
+        "classe_descricao": "Procedimento Comum Cível",
+        "_raw": sample["movimentos"][0],
+    }
 
 
 def test_build_parte_rows_extrai_documento_principal():
+    """O primeiro de ``documentosPrincipais`` vira ``documento_*``; a parte com vários CNPJs também."""
     sample = json.loads(load_sample("pdpj", "partes/lista_normal.json"))
-    rows = build_parte_rows(sample, "10029886420194014100")
-    assert all("documento_numero" in r for r in rows)
+    rows = build_parte_rows(sample, CNJ)
+    comuns = {"processo": CNJ, "numero_processo": NUMERO_PROCESSO, "situacao": "ATIVO", "nome": "[REDIGIDO]"}
+    assert rows == [
+        {
+            **comuns,
+            "polo": "ATIVO",
+            "tipo_parte": "AUTOR",
+            "tipo_pessoa": "FISICA",
+            "documento_numero": "00000000000",
+            "documento_tipo": "CPF",
+            "_raw": sample["partes"][0],
+        },
+        {
+            **comuns,
+            "polo": "PASSIVO",
+            "tipo_parte": "RÉU",
+            "tipo_pessoa": "JURIDICA",
+            "documento_numero": "00000000000000",
+            "documento_tipo": "CNPJ",
+            "_raw": sample["partes"][1],
+        },
+    ]
 
 
 def test_parse_pesquisa_response_extrai_search_after():
     sample = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
     rows, search_after, total = parse_pesquisa_response(sample)
-    assert len(rows) == 1
-    assert search_after == sample["searchAfter"]
-    assert total == sample["total"]
+    assert rows == [{
+        "numero_processo": NUMERO_PROCESSO,
+        "id": "10029886420194014100",
+        "sigla_tribunal": "TRF1",
+        "segmento_justica": "JUSTICA_FEDERAL",
+        "data_atualizacao": "2026-04-28T04:11:48.852",
+        "data_ultimo_movimento": "2020-04-22T19:28:49.17",
+        "data_primeiro_ajuizamento": "2019-07-10T17:26:36.247",
+        "_raw": sample["content"][0],
+    }]
+    assert search_after == [1587583729170, "10029886420194014100"]
+    assert total == 1
 
 
 def test_parse_pesquisa_response_lida_com_none():
@@ -408,6 +552,13 @@ def test_parse_pesquisa_response_lida_com_none():
     assert rows == []
     assert search_after is None
     assert total is None
+
+
+def test_query_param_map_cobre_todos_os_filtros():
+    """Filtro fora do mapa iria a API em snake_case, que ela ignora sem erro."""
+    # InputContarPdpj aceita um subconjunto destes campos.
+    filtros = set(InputPesquisaPdpj.model_fields) - {"paginas", "itens_por_pagina", "retomada"}
+    assert filtros - set(_QUERY_PARAM_MAP) == set()
 
 
 def test_to_query_params_filtra_none_e_serializa_lista():
@@ -443,3 +594,32 @@ def test_parse_pesquisa_response_pula_item_que_nao_e_objeto():
         {"content": [42, {"numeroProcesso": "N", "id": "a"}], "searchAfter": None, "total": 1}
     )
     assert [row["id"] for row in rows] == ["a"]
+
+
+@responses.activate
+def test_pagina_vazia_com_o_mesmo_cursor_encerra_a_coleta():
+    """A página seguinte à última sem processos encerra a coleta, mesmo devolvendo o cursor que recebeu."""
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    responses.add(responses.GET, f"{BASE_URL}/processos", json=pagina, status=200)
+    responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": []}, status=200)
+
+    df = _mk_scraper().pesquisa(tribunal="TRF1")
+
+    assert len(df) == len(pagina["content"])
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_pagina_que_repete_a_anterior_levanta():
+    """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
+    sample = load_sample("pdpj", "pesquisa/single_page.json")
+    for _ in range(2):
+        responses.add(responses.GET, f"{BASE_URL}/processos", body=sample, status=200,
+                      content_type="application/json")
+
+    with pytest.raises(ColetaParcialError, match="página 2 da busca devolveu o mesmo cursor") as erro:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[1, 2])
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 2
+    assert len(responses.calls) == 2

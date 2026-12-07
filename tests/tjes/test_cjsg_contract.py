@@ -4,6 +4,7 @@ import datetime
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -106,10 +107,14 @@ def test_cjsg_no_results(mocker):
     assert df.empty
 
 
-def test_cjsg_rejects_pje1g_core():
-    """Public cjsg rejects first-instance core; use cjpg instead."""
-    with pytest.raises(ValueError, match="cjpg"):
-        jus.scraper("tjes").cjsg("direito", core="pje1g", paginas=1)
+def test_cjsg_rejects_pje1g_core(mocker):
+    """Public cjsg rejects first-instance core, before the network; use cjpg instead."""
+    scraper = jus.scraper("tjes")
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+    with pytest.raises(ValidationError, match=r"core='pje1g'.*use cjpg\(\)"):
+        # Core de 1º grau de propósito.
+        scraper.cjsg("direito", core="pje1g", paginas=1)  # type: ignore[arg-type]
+    pedido.assert_not_called()
 
 
 @responses.activate

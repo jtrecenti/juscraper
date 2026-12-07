@@ -45,14 +45,14 @@ def split_cnj(numero: str) -> dict:
 
 
 @overload
-def format_cnj(numero: str, strict: Literal[True] = ...) -> str: ...
+def format_cnj(numero: str, *, strict: Literal[True] = ...) -> str: ...
 
 
 @overload
-def format_cnj(numero: str | None, strict: bool = ...) -> str | None: ...
+def format_cnj(numero: str | None, *, strict: bool = ...) -> str | None: ...
 
 
-def format_cnj(numero: str | None, strict: bool = True) -> str | None:
+def format_cnj(numero: str | None, *, strict: bool = True) -> str | None:
     """Formata um número de processo CNJ para o padrão NNNNNNN-DD.AAAA.J.TR.OOOO.
 
     Args:

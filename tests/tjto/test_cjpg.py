@@ -1,15 +1,13 @@
-"""Integração do ``cjpg`` do TJTO: 2 POSTs (o limite do WAF está em ``test_cjsg.py``)."""
+"""Integração do ``cjpg`` do TJTO: 1 POST (o limite do WAF está em ``test_cjsg.py``)."""
 import pytest
 
 from juscraper.courts.tjto.client import TJTOScraper
 
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
-@pytest.mark.integration
-def test_cjpg_duas_paginas():
-    scraper = TJTOScraper()
-    brutos = scraper.cjpg_download("dano moral", paginas=range(1, 3))
-    df = scraper.cjpg_parse(brutos)
-    assert len(brutos) == 2
+
+def test_cjpg_primeira_pagina():
+    df = TJTOScraper().cjpg("dano moral", paginas=1)
     assert {"processo", "classe", "relator", "data_julgamento"}.issubset(df.columns)
-    assert len(df) == 40
+    assert len(df) == 20
     assert df["uuid"].is_unique

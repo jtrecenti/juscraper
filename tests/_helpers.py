@@ -7,20 +7,93 @@ and granular tests.
 Examples
 --------
 >>> from tests._helpers import load_sample
->>> html = load_sample("tjsp", "cjsg/results_normal.html")
+>>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
+import json
 import re
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
+from importlib import import_module
 from pathlib import Path
+from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
+import requests
 import responses
+import yaml
+from requests import PreparedRequest
 from responses import matchers
 
-from juscraper.courts._esaj.acordao import parse_cursor
+from juscraper import _SCRAPERS
+from juscraper.courts._esaj.processo import parse_cursor
+from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
+
+
+def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:
+    """Recusa opção do quartodoc que mudaria os membros publicados e que os testes não reproduzem.
+
+    Os testes leem a referência pelo griffe e reproduzem só ``include_inherited``;
+    com ``members``, ``exclude`` ou ``include_private``, por exemplo, passariam a
+    conferir um conjunto de métodos diferente do que as páginas mostram.
+    """
+    outras = set(opcoes) - {"include_inherited"}
+    assert not outras, f"docs/_quarto.yml usa {sorted(outras)}, que tests/_helpers.py não reproduz"
+    return opcoes
+
+
+def entradas_publicadas() -> list[tuple[str, bool]]:
+    """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
+
+    O caminho é o completo (``juscraper.courts.tjsp.client.TJSPScraper``).
+    ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
+    ``options`` da seção, senão o das ``options`` globais.
+    """
+    config = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
+    padrao = _opcoes_suportadas(config.get("options", {})).get("include_inherited", False)
+    entradas = []
+    for secao in config["sections"]:
+        da_secao = _opcoes_suportadas(secao.get("options", {})).get("include_inherited", padrao)
+        for alvo in secao["contents"]:
+            entrada = alvo if isinstance(alvo, dict) else {"name": alvo}
+            _opcoes_suportadas({chave: valor for chave, valor in entrada.items() if chave != "name"})
+            entradas.append((f"juscraper.{entrada['name']}", bool(entrada.get("include_inherited", da_secao))))
+    return entradas
+
+
+def classes_publicadas() -> dict[type, bool]:
+    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados."""
+    classes = {}
+    for caminho, herdados in entradas_publicadas():
+        modulo, _, nome = caminho.rpartition(".")
+        objeto = getattr(import_module(modulo), nome)
+        if isinstance(objeto, type):
+            classes[objeto] = herdados
+    return classes
+
+
+_T = TypeVar("_T")
+_Erro = TypeVar("_Erro", bound=BaseException)
+
+
+def subclasses(classe: type[_T]) -> list[type[_T]]:
+    """``classe`` e todas as subclasses dela, em qualquer nível."""
+    return [classe, *(sub for direta in classe.__subclasses__() for sub in subclasses(direta))]
+
+
+def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
+    """``base`` e as subclasses dela definidas em ``juscraper``, com o pacote inteiro importado."""
+    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
+    return [classe for classe in subclasses(base) if classe.__module__.startswith("juscraper.")]
+
+
+def classe_da_sigla(sigla: str) -> type:
+    """Classe do raspador que ``jus.scraper(sigla)`` instancia, pelo mapa ``_SCRAPERS``."""
+    modulo, nome = _SCRAPERS[sigla].split(":")
+    classe: type = getattr(import_module(modulo), nome)
+    return classe
 
 
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
@@ -31,7 +104,7 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     tribunal : str
         Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
     relative_path : str
-        Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal.html"``).
+        Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
     encoding : str
         File encoding. Defaults to ``"utf-8"``.
 
@@ -63,17 +136,121 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     return path.read_bytes()
 
 
-def corpo_form_enviado(request) -> dict[str, str]:
+# Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
+# id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+_ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
+
+
+def _marcar_ids(dados: Any, pagina: int) -> Any:
+    if isinstance(dados, dict):
+        return {
+            chave: f"{valor}-p{pagina}" if chave in _CAMPOS_DE_ID and isinstance(valor, str | int)
+            else _marcar_ids(valor, pagina)
+            for chave, valor in dados.items()
+        }
+    if isinstance(dados, list):
+        return [_marcar_ids(item, pagina) for item in dados]
+    return dados
+
+
+def corpo_da_pagina(corpo: str | bytes, pagina: int) -> str | bytes:
+    """O sample com o id de cada item marcado com ``pagina``, para servir a várias páginas.
+
+    A conferência de páginas (``chaves`` de ``baixar_paginas_pedidas``) recusa
+    a página com os mesmos itens de outra, e por isso o contrato que responde o
+    mesmo sample a toda página o passa por aqui. No JSON, os campos de
+    ``_CAMPOS_DE_ID`` ganham o sufixo ``-p<pagina>``; no HTML, o id do documento
+    ganha a página na frente (continua só dígitos).
+    """
+    if isinstance(corpo, bytes):
+        return cast(str, corpo_da_pagina(corpo.decode("latin-1"), pagina)).encode("latin-1")
+    if corpo.lstrip().startswith(("{", "[")):
+        return json.dumps(_marcar_ids(json.loads(corpo), pagina), ensure_ascii=False)
+    return _ID_NO_HTML.sub(lambda m: f"{m.group(1)}{pagina}0{m.group(2)}", corpo)
+
+
+def url_enviada(request: PreparedRequest) -> str:
+    """URL de uma requisição já enviada (``responses.calls[i].request``).
+
+    O ``PreparedRequest`` tipa ``url`` como ``str | None``; depois do envio
+    ela sempre existe, e o helper falha alto se não existir.
+    """
+    if request.url is None:
+        raise AssertionError("requisição registrada sem URL")
+    return request.url
+
+
+def urls_enviadas() -> list[str]:
+    """URLs das requisições registradas em ``responses.calls``, na ordem de envio."""
+    return [url_enviada(chamada.request) for chamada in responses.calls]
+
+
+def _sem_query(url: str) -> str:
+    return url.split("?", 1)[0]
+
+
+def rotas_enviadas() -> list[str]:
+    """Último segmento do caminho de cada requisição registrada, na ordem de envio.
+
+    ``https://esaj.tjsp.jus.br/cpopg/search.do?x=1`` vira ``"search.do"``.
+    """
+    return [_sem_query(url).rsplit("/", 1)[-1] for url in urls_enviadas()]
+
+
+def chamadas_para(rota: str) -> list[PreparedRequest]:
+    """Requisições registradas cuja URL, sem a query, termina em ``rota``.
+
+    ``rota`` pode ser o fim do caminho (``"search.do"``) ou a URL inteira sem
+    query, quando o último segmento não basta para separar os endpoints.
+    """
+    return [
+        chamada.request
+        for chamada in responses.calls
+        if _sem_query(url_enviada(chamada.request)).endswith(rota)
+    ]
+
+
+def corpo_enviado(request: PreparedRequest) -> str:
+    """Corpo de uma requisição já enviada como texto; vazio quando não há corpo."""
+    body = request.body or ""
+    return body.decode("utf-8") if isinstance(body, bytes) else body
+
+
+def corpo_json_enviado(request: PreparedRequest) -> Any:
+    """Corpo JSON de uma requisição já enviada, decodificado."""
+    return json.loads(corpo_enviado(request))
+
+
+def corpo_form_enviado(request: PreparedRequest) -> dict[str, str]:
     """Corpo ``application/x-www-form-urlencoded`` de uma requisição já enviada.
 
     Para contratos que conferem os nomes de campo do backend contra um
     dicionário literal, sem depender do builder que o raspador usa (#514).
     Campos vazios ficam no resultado.
     """
-    body = request.body or ""
-    if isinstance(body, bytes):
-        body = body.decode("utf-8")
-    return dict(parse_qsl(body, keep_blank_values=True))
+    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+
+
+def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:
+    """Query string de uma requisição já enviada, como o ``responses`` a registrou.
+
+    O ``responses`` acrescenta ``params`` ao ``PreparedRequest`` em tempo de
+    execução, fora dos stubs do ``requests``: chave com um valor vira ``str``,
+    chave repetida em sequência vira lista, e campos vazios ficam.
+    """
+    return cast("dict[str, str | list[str]]", cast("Any", request).params)
+
+
+def timeout_enviado(request: PreparedRequest) -> Any:
+    """``timeout`` que o ``requests`` passou ao adaptador ao enviar a requisição.
+
+    Lido de ``req_kwargs``, que o ``responses`` acrescenta ao
+    ``PreparedRequest`` em tempo de execução, fora dos stubs do ``requests``.
+    ``None`` quando o raspador não definiu timeout.
+    """
+    return cast("Any", request).req_kwargs.get("timeout")
 
 
 def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
@@ -90,10 +267,7 @@ def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
     historico, preservado para os chamadores existentes.
     """
     def matcher(request):
-        body = request.body or b""
-        if isinstance(body, bytes):
-            body = body.decode("utf-8")
-        parsed_raw = parse_qs(body, keep_blank_values=True)
+        parsed_raw = parse_qs(corpo_enviado(request), keep_blank_values=True)
         missing: dict = {}
         for k, expected_v in expected.items():
             actual = parsed_raw.get(k, [])
@@ -110,13 +284,44 @@ def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
     return matcher
 
 
+def corpo_form_parcial_matcher(esperado: Mapping[str, str]):
+    """Matcher do ``responses`` que confere só alguns campos de um corpo de formulário.
+
+    Cada campo de ``esperado`` precisa estar no corpo com exatamente aquele
+    valor; os demais campos (ViewState, tokens) ficam livres. Difere de
+    :func:`urlencoded_body_subset_matcher` em dois pontos: campo ausente não
+    casa com ``""``, e campo repetido vale pela última ocorrência, como em
+    :func:`corpo_form_enviado`.
+    """
+    def matcher(request: PreparedRequest) -> tuple[bool, str]:
+        enviado = corpo_form_enviado(request)
+        for campo, valor in esperado.items():
+            if enviado.get(campo) != valor:
+                return False, f"expected {campo!r}={valor!r}, got {enviado.get(campo)!r}"
+        return True, ""
+    return matcher
+
+
+#: Aliases de busca e de data removidos na 0.7.0; desde então levantam ``TypeError`` em todo endpoint.
+ALIASES_REMOVIDOS: tuple[str, ...] = (
+    "query",
+    "termo",
+    "data_inicio",
+    "data_fim",
+    "data_julgamento_de",
+    "data_julgamento_ate",
+    "data_publicacao_de",
+    "data_publicacao_ate",
+)
+
+
 def assert_unknown_kwarg_raises(
     method: Callable,
     kwarg: str | Sequence[str],
     *args,
     valor: str = "x",
     rotulo: str | None = None,
-    exata: bool = False,
+    sugestao: str | Literal[False] | None = None,
     **extra_kwargs,
 ) -> None:
     """Confirma que ``kwarg`` dispara ``TypeError`` canonico no endpoint.
@@ -143,7 +348,9 @@ def assert_unknown_kwarg_raises(
         kwarg (str | Sequence[str]): Nome do kwarg que deve ser rejeitado
             (e.g., ``"data_publicacao_inicio"`` para datas,
             ``"parametro_bobo"`` para typos genericos), ou uma sequencia de
-            nomes, que a mensagem deve listar na mesma ordem.
+            nomes, que a mensagem deve listar na mesma ordem. Cada nome pode
+            vir seguido da sugestão ``(você quis dizer 'X'?)``, salvo com
+            ``sugestao=False``.
         *args: Argumentos posicionais propagados para ``method``
             (tipicamente ``"pesquisa"``).
         valor (str): Valor passado em cada ``kwarg``. Cosmetico — o
@@ -153,19 +360,26 @@ def assert_unknown_kwarg_raises(
         rotulo (str | None): Rotulo do metodo que deve abrir a mensagem
             (ex.: ``"TJPIScraper.cjsg()"``). Default ``None`` (confere so o
             sufixo canonico).
-        exata (bool): Se ``True``, a mensagem termina nos nomes, sem sugestao
-            ``(você quis dizer ...)`` nem outro sufixo. Default ``False``.
+        sugestao (str | Literal[False] | None): Nome que a sugestao
+            ``(você quis dizer 'X'?)`` deve trazer depois de cada ``kwarg``; com
+            ele, a sugestao passa a ser obrigatoria. ``False``: a mensagem
+            termina nos nomes, sem sugestao nem outro sufixo. Default ``None``
+            (sugestao opcional, com qualquer nome).
         **extra_kwargs: Kwargs extras propagados para ``method`` — util
             para cenarios que precisam de filtros adicionais (ex.: TJSP
             auto_chunk exige uma janela longa de ``data_julgamento_*``
             para acionar o sniff; eSAJ exige ``paginas=1``).
     """
     nomes = [kwarg] if isinstance(kwarg, str) else list(kwarg)
-    listados = ", ".join(re.escape(repr(nome)) for nome in nomes)
+    if sugestao is None:
+        sufixo = r"(?: \(você quis dizer '[^']*'\?\))?"
+    else:
+        sufixo = rf" \(você quis dizer {re.escape(repr(sugestao))}\?\)" if sugestao else ""
+    listados = ", ".join(re.escape(repr(nome)) + sufixo for nome in nomes)
     pattern = rf"got unexpected keyword argument\(s\): {listados}"
     if rotulo is not None:
         pattern = rf"^{re.escape(rotulo)} {pattern}"
-    if exata:
+    if sugestao is False:
         pattern += r"\Z"
     with pytest.raises(TypeError, match=pattern):
         method(*args, **{**dict.fromkeys(nomes, valor), **extra_kwargs})
@@ -215,6 +429,17 @@ def query_param_subset_matcher(expected: dict[str, str]):
             return False, f"query params mismatch: {missing}"
         return True, ""
     return matcher
+
+
+AKAMAI_ACCESS_DENIED = (
+    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
+    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
+)
+"""403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
+
+
+AKAMAI_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
+"""403 do sensor de bot do Akamai à API do TRF3 (15/11/2026): nginx com os scripts do sensor, sem ``Access Denied``."""
 
 
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
@@ -269,3 +494,56 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
                     content_type=html,
                 )
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
+
+
+class PortalComTeto:
+    """O estado do portal de mentira dos contratos de ``auto_chunk``: os pedidos recebidos e a falha programada.
+
+    O construtor prepara a coleta: sem espera entre pedidos, com ``teto``
+    no lugar do ``MAX_RESULTS`` do ``modulo`` do raspador e ``hoje`` como a data de
+    hoje da divisão por data. ``falhar`` é um predicado do filtro do pedido:
+    o pedido que o satisfaz cai sem resposta (``requests.ConnectionError``).
+    """
+
+    def __init__(self, mocker, modulo: object, teto: int, hoje: str) -> None:
+        mocker.patch("time.sleep")
+        mocker.patch.object(modulo, "MAX_RESULTS", teto)
+        mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=date.fromisoformat(hoje))
+        self.pedidos: list = []
+        self.falhar: Callable[[Any], bool] | None = None
+
+    def receber(self, pedido: object, filtro: object = None) -> None:
+        """Registra o ``pedido``, ou levanta se ``falhar`` aceita o ``filtro`` (o próprio pedido, sem ele)."""
+        if self.falhar and self.falhar(pedido if filtro is None else filtro):
+            raise requests.ConnectionError("portal caiu")
+        self.pedidos.append(pedido)
+
+
+def com_nota(erro: _Erro, nota: str | None) -> _Erro:
+    """O próprio ``erro``, com ``nota`` (``add_note``) quando há nota; para os testes das notas nas mensagens."""
+    if nota:
+        erro.add_note(nota)
+    return erro
+
+
+def falhar_leitura_em(
+    monkeypatch: pytest.MonkeyPatch,
+    modulo: object,
+    nome: str,
+    *ruins: str,
+    erro: Callable[[str], Exception] = AttributeError,
+) -> None:
+    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro(mensagem)`` nos arquivos ``ruins``.
+
+    O default é o ``AttributeError`` da marcação ilegível, que perde só o
+    arquivo; ``erro`` pode ser outra classe ou uma fábrica. Cada item de ``ruins`` é o fim do caminho, como
+    ``cjsg_00002.html`` ou ``janela_2/cjsg_00002.html``.
+    """
+    ler = getattr(modulo, nome)
+
+    def ler_ou_falhar(caminho: str | Path) -> Any:
+        if any(Path(caminho).as_posix().endswith(f"/{ruim}") for ruim in ruins):
+            raise erro("'NoneType' object has no attribute 'find'")
+        return ler(caminho)
+
+    monkeypatch.setattr(modulo, nome, ler_ou_falhar)

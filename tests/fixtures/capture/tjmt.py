@@ -4,25 +4,42 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjmt
 """
+import json
+import logging
 from typing import cast
 
 import requests
 
 from juscraper.courts.tjmt.download import (
     _build_params,
+    _filtros_da_api,
     _get_api_config,
-    _normalize_text_filter,
-    _normalize_tipo_processo,
     _to_end_of_day,
-    _to_tjmt_date,
 )
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 from ._util import dump, samples_dir_for
+
+logger = logging.getLogger(__name__)
+
+# O parser lê só ``conteudo`` (a ementa); ``documento`` traz o inteiro teor, ~56 KB por acórdão.
+_TRUNCAR = {"documento": 500, "conteudo": 1500}
+
+
+def _minify(raw: bytes) -> bytes:
+    """Corta os textos longos de cada resultado, para o sample com muitos resultados."""
+    data = json.loads(raw)
+    for item in data["value"]["resultados"]:
+        for campo, limite in _TRUNCAR.items():
+            if isinstance(item.get(campo), str) and len(item[campo]) > limite:
+                item[campo] = item[campo][:limite] + "..."
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _capture_config(session: requests.Session) -> dict:
     def request_fn(method: str, url: str, **kwargs):
         kwargs.pop("expect_json", None)
+        kwargs.pop("perfil", None)
         response = session.request(method, url, **kwargs)
         response.raise_for_status()
         return response
@@ -38,31 +55,41 @@ def _capture(
     pagina: int,
     filename: str,
     *,
-    tipo_consulta: str = "Acordao",
+    tipo_consulta: TipoConsulta = "Acordao",
     quantidade: int = 10,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
     relator: str | None = None,
     orgao_julgador: str | None = None,
-    tipo_processo: str | None = None,
+    tipo_processo: TipoProcesso | None = None,
+    classe: str | list[str] | None = None,
     thesaurus: bool = False,
+    truncar: bool = False,
 ) -> None:
-    params = _build_params(
+    # As datas já em ISO, como ``apply_input_pipeline_search`` as entrega ao download.
+    inp = InputCJSGTJMT(
         pesquisa=pesquisa,
-        pagina=pagina - 1,
-        quantidade=quantidade,
         tipo_consulta=tipo_consulta,
-        data_publicacao_inicio=_to_tjmt_date(data_publicacao_inicio),
-        data_publicacao_fim=_to_end_of_day(data_publicacao_fim),
-        relator=_normalize_text_filter(relator, "relator"),
-        orgao_julgador=_normalize_text_filter(orgao_julgador, "orgao_julgador"),
-        tipo_processo=_normalize_tipo_processo(tipo_processo),
+        tamanho_pagina=quantidade,
+        data_publicacao_inicio=data_publicacao_inicio,
+        data_publicacao_fim=data_publicacao_fim,
+        relator=relator,
+        orgao_julgador=orgao_julgador,
+        tipo_processo=tipo_processo,
+        classe=classe,
         thesaurus=thesaurus,
+    )
+    params = _build_params(
+        inp,
+        _filtros_da_api(inp),
+        pagina=pagina - 1,
+        inicio=data_publicacao_inicio,
+        fim=_to_end_of_day(data_publicacao_fim),
     )
     response = session.get(f"{api_url}/consulta", params=params, timeout=60)
     response.raise_for_status()
-    dump(dest / filename, response.content)
-    print(f"[tjmt] wrote {filename}")
+    dump(dest / filename, _minify(response.content) if truncar else response.content)
+    logger.info("[tjmt] wrote %s", filename)
 
 
 def main() -> None:
@@ -111,6 +138,42 @@ def main() -> None:
         session,
         dest,
         cfg["api_url"],
+        "dano moral",
+        1,
+        "filtro_classe.json",
+        quantidade=2,
+        data_publicacao_inicio="2025-03-10",
+        data_publicacao_fim="2025-03-10",
+        classe="Apelação Cível",
+    )
+    _capture(
+        session,
+        dest,
+        cfg["api_url"],
+        "suspeição",
+        1,
+        "filtro_classe_com_virgula.json",
+        quantidade=2,
+        classe=["Exceção de Incompetência, Suspeição e Impedimento"],
+    )
+    # Contrato do auto_chunk: 20 acórdãos de dias diferentes, filtrados por
+    # data de publicação pelo portal de mentira.
+    _capture(
+        session,
+        dest,
+        cfg["api_url"],
+        "dano moral",
+        1,
+        "janela_publicacao.json",
+        quantidade=20,
+        data_publicacao_inicio="2025-03-10",
+        data_publicacao_fim="2025-03-21",
+        truncar=True,
+    )
+    _capture(
+        session,
+        dest,
+        cfg["api_url"],
         "juscraper_probe_zero_hits_xyzqwe",
         1,
         "no_results.json",
@@ -119,4 +182,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

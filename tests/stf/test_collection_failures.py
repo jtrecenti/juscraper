@@ -17,7 +17,7 @@ from tests.stf._collection_helpers import Source, make_rows
 
 @pytest.fixture
 def stf():
-    return jus.scraper("stf", waf_token="test", sleep_time=0, max_retries=0)
+    return jus.scraper("stf", waf_token="test", sleep_time=0)
 
 
 def intercept(source, transform):
@@ -115,13 +115,13 @@ def test_mutations_across_partitions_fail(stf, monkeypatch, failure):
 @responses.activate
 def test_checkpoint_lock_rejects_parallel_resume_before_http(stf, tmp_path):
     source = Source(make_rows(2)).install()
-    stf.listar_decisoes(checkpoint_dir=tmp_path)
+    stf.listar_decisoes(retomada=tmp_path)
     state = json.loads((tmp_path / "manifest.json").read_text())
-    store = Checkpoint(tmp_path, True, state["identity"])
+    store = Checkpoint(tmp_path, identity=state["identity"])
     source.payloads.clear()
     try:
         with pytest.raises(ValueError, match="em uso"):
-            stf.listar_decisoes(checkpoint_dir=tmp_path, resume=True)
+            stf.listar_decisoes(retomada=tmp_path)
         assert not source.payloads
     finally:
         store.close()
@@ -141,18 +141,18 @@ def test_manifest_replace_failure_keeps_previous_progress(stf, tmp_path, monkeyp
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail_after_page)
         with pytest.raises(OSError, match="replace failed"):
-            stf.listar_decisoes(checkpoint_dir=tmp_path)
+            stf.listar_decisoes(retomada=tmp_path)
     state = json.loads((tmp_path / "manifest.json").read_text())
     assert not state["root"]["attempts"][-1]["pages"]
     assert list(tmp_path.glob("manifest-*.tmp"))
-    assert len(stf.listar_decisoes(checkpoint_dir=tmp_path, resume=True)) == 3
+    assert len(stf.listar_decisoes(retomada=tmp_path)) == 3
 
 
 @pytest.mark.parametrize("corruption", ["duplicate", "content", "symlink", "window_total", "missing_attempt"])
 @responses.activate
 def test_checkpoint_structural_corruption_before_http(stf, tmp_path, corruption):
     source = Source(make_rows(4)).install()
-    stf.listar_decisoes(checkpoint_dir=tmp_path, tamanho_pagina=2)
+    stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
     state = json.loads((tmp_path / "manifest.json").read_text())
     attempt = state["root"]["attempts"][-1]
     page = attempt["pages"][0]
@@ -174,7 +174,7 @@ def test_checkpoint_structural_corruption_before_http(stf, tmp_path, corruption)
     (tmp_path / "manifest.json").write_text(json.dumps(state))
     source.payloads.clear()
     with pytest.raises(ValueError, match="corrompido"):
-        stf.listar_decisoes(checkpoint_dir=tmp_path, tamanho_pagina=2, resume=True)
+        stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
     assert not source.payloads
 
 
@@ -189,7 +189,7 @@ def test_paginacao_excessiva_falha_antes_de_materializar(stf, mocker, tmp_path, 
     )
     diretorio = tmp_path / "checkpoint"
     with pytest.raises(ValueError, match="10000 primeiros registros"):
-        stf.listar_decisoes(paginas=paginas, tamanho_pagina=tamanho, checkpoint_dir=diretorio)
+        stf.listar_decisoes(paginas=paginas, tamanho_pagina=tamanho, retomada=diretorio)
     materializar.assert_not_called()
     assert not responses.calls
     assert not diretorio.exists()
@@ -211,7 +211,44 @@ def test_range_valido_preserva_ultima_pagina_e_passo(stf, paginas, tamanho, inic
     assert (corpos[0]["from"], corpos[0]["size"]) == (inicio, fim - inicio)
 
 
-@pytest.mark.parametrize("kwargs", [{"paginas": [1, 1]}, {"tamanho_pagina": 251}, {"resume": []}])
+@responses.activate
+def test_pagina_repetida_baixada_uma_vez_na_ordem_pedida(stf):
+    """Como nos demais raspadores, a página repetida sai uma vez só, sem ``ValueError``."""
+    fonte = Source(make_rows(5)).install()
+
+    resultado = stf.listar_decisoes(paginas=[2, 1, 2], tamanho_pagina=2)
+
+    assert resultado.id.tolist() == [registro["id"] for registro in fonte.rows[2:4] + fonte.rows[0:2]]
+    assert [corpo["from"] for corpo in fonte.payloads if corpo["size"]] == [2, 0]
+
+
+@responses.activate
+def test_pagina_alem_do_total_vai_para_o_log_sem_requisicao(stf, caplog):
+    """A contagem vem antes das páginas: a pedida além do total não é requisitada."""
+    fonte = Source(make_rows(5)).install()
+
+    with caplog.at_level("WARNING", logger="juscraper.stf"):
+        resultado = stf.listar_decisoes(paginas=[3, 9], tamanho_pagina=2)
+
+    assert resultado.id.tolist() == [fonte.rows[4]["id"]]
+    assert [corpo["from"] for corpo in fonte.payloads if corpo["size"]] == [4]
+    assert "STF: página 9 fora do intervalo 1-3" in caplog.text
+
+
+@responses.activate
+def test_busca_vazia_com_paginas_nao_avisa_pagina_fora(stf, caplog):
+    """Sem resultados não há página a pedir: nada de "página 1 fora do intervalo 1-0"."""
+    fonte = Source([]).install()
+
+    with caplog.at_level("WARNING", logger="juscraper.stf"):
+        resultado = stf.listar_decisoes(paginas=1, tamanho_pagina=2)
+
+    assert resultado.empty
+    assert not [corpo for corpo in fonte.payloads if corpo["size"]]
+    assert "fora do intervalo" not in caplog.text
+
+
+@pytest.mark.parametrize("kwargs", [{"tamanho_pagina": 251}, {"retomada": []}])
 @responses.activate
 def test_invalid_input_fails_before_request(stf, kwargs):
     with pytest.raises((ValueError, ValidationError)):

@@ -1,6 +1,4 @@
-"""
-Base scraper class for court data extraction.
-"""
+"""Base scraper class for court data extraction."""
 import datetime
 import functools
 import inspect
@@ -8,13 +6,16 @@ import logging
 import tempfile
 import threading
 from abc import ABC
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
+from numbers import Integral
 from pathlib import Path
 from typing import Any, ClassVar, ParamSpec, TypeVar, cast
 
 import pandas as pd
+from pydantic import BaseModel
 
+from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError
 
 logger = logging.getLogger("juscraper.core.base")
@@ -30,7 +31,7 @@ def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
         return tipo.na_value is not pd.NA
-    if tipo == object:
+    if pd.api.types.is_object_dtype(tipo):
         ausentes = coluna.isna()
         if not ausentes.any() or all(valor is None for valor in coluna[ausentes]):
             return False
@@ -65,7 +66,8 @@ def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
     tabela = tabela.copy()
     for posicao in posicoes:
         coluna = tabela.iloc[:, posicao].astype(object)
-        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))
+        # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
+        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))  # type: ignore[arg-type]
     return tabela
 
 
@@ -113,8 +115,8 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
         try:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
-            # O parcial que sobe no erro sai no mesmo formato do retorno completo.
-            erro.resultado = _normalizar_saida(erro.resultado)
+            # O parcial que sobe no erro sai normalizado como o retorno tabular.
+            erro.ajustar_resultado(_texto_ausente_como_none)
             raise
         finally:
             if token is not None:
@@ -138,6 +140,53 @@ def _embrulhar_atributo(atributo: object) -> object | None:
     if inspect.isfunction(atributo) and not getattr(atributo, _MARCA_SAIDA_NORMALIZADA, False):
         return _com_saida_normalizada(atributo)
     return None
+
+
+def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], dica: str = "") -> None:
+    """Levanta ``TypeError`` quando o construtor de ``classe`` recebeu argumento que não conhece.
+
+    Um nome digitado errado (``sleep_tim=``) passaria calado se fosse guardado.
+    ``dica`` entra depois da mensagem, com a opção a usar no lugar.
+    """
+    if kwargs:
+        nomes = ", ".join(repr(nome) for nome in kwargs)
+        raise TypeError(f"{classe.__name__}() não aceita o(s) argumento(s) {nomes}.{dica}")
+
+
+def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
+    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
+
+    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
+    """
+    if aceita_none and valor is None:
+        return
+    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
+    if isinstance(valor, bool) or not isinstance(valor, Integral):
+        raise TypeError(esperado)
+    if valor < 1:
+        raise ValueError(esperado)
+
+
+def mensagem_de_kwargs_inesperados(metodo: str, nomes: list[str]) -> str:
+    """O texto canônico do ``TypeError`` de kwarg desconhecido; ``nomes`` já vêm formatados."""
+    return f"{metodo} got unexpected keyword argument(s): {', '.join(nomes)}"
+
+
+def recusar_kwargs_sem_efeito(
+    kwargs: Mapping[str, Any], schema: type[BaseModel], campos: tuple[str, ...], metodo: str, dica: str
+) -> None:
+    """``TypeError`` de kwarg desconhecido para campo do ``schema`` que este método ignoraria.
+
+    Serve aos ``*_download`` que validam pelo schema do método composto, em que
+    ``campos`` só têm efeito no composto; sem isto, o pedido some em silêncio.
+    O default do campo no ``schema``, que não pede nada, continua aceito.
+    ``dica`` diz onde o campo tem efeito e fecha a mensagem, entre parênteses.
+    """
+    recusados = [
+        repr(nome) for nome, valor in kwargs.items() if nome in campos and valor != schema.model_fields[nome].default
+    ]
+    if recusados:
+        raise TypeError(f"{mensagem_de_kwargs_inesperados(metodo, recusados)} ({dica})")
 
 
 class BaseScraper(ABC):
@@ -184,7 +233,12 @@ class BaseScraper(ABC):
             if embrulhado is not None:
                 setattr(dono, nome, embrulhado)
 
-    def __init__(self, tribunal_name: str):
+    def __init__(self, tribunal_name: str) -> None:
+        """Guarda o nome do tribunal; o nível de log começa em ``0`` e a pasta de download, vazia.
+
+        Args:
+            tribunal_name: Sigla do tribunal ou nome do agregador.
+        """
         self.tribunal_name = tribunal_name
         self.verbose = 0
         self._download_path = None
@@ -215,16 +269,52 @@ class BaseScraper(ABC):
     def download_path(self, path: str) -> None:
         self._download_path = path
 
-    def set_verbose(self, verbose: int):
-        """Set the verbosity level of the scraper.
+    def _pasta_das_pecas(self, metodo: str, *, diretorio: str | None, download_pecas: bool) -> str | None:
+        """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
+
+        ``diretorio`` vale sobre :attr:`download_path`, que só é lido (e, sem
+        caminho informado, criado) quando há peças a baixar. Sem
+        ``download_pecas=True`` nada é baixado, e um ``diretorio`` informado
+        sumiria em silêncio: sai um ``UserWarning`` que cita ``metodo``. É
+        aviso, e não erro, porque o resultado (os dados do processo) continua
+        usável.
+        """
+        if not download_pecas:
+            if diretorio is not None:
+                avisar(
+                    f"{metodo}: diretorio={diretorio!r} só tem efeito com download_pecas=True, "
+                    "e as peças não foram baixadas. Para baixá-las, passe download_pecas=True."
+                )
+            return None
+        pasta = diretorio if diretorio is not None else self.download_path
+        Path(pasta).mkdir(parents=True, exist_ok=True)
+        return pasta
+
+    def set_verbose(self, verbose: int) -> None:
+        """Define o nível de detalhe das mensagens do raspador.
 
         Args:
-            verbose (int): Verbosity level.
+            verbose: Nível de detalhe; ``0`` não registra nada.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_verbose(1)
         """
         self.verbose = verbose
 
     def set_download_path(self, path: str | None) -> None:
-        """Set the download path. If None, a temporary directory is created on first use."""
+        """Define a pasta dos downloads.
+
+        Args:
+            path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
+                uma pasta temporária é criada no primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_download_path("dados/tjrs")
+        """
         if path is None:
             self._download_path = None
             return

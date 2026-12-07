@@ -3,70 +3,103 @@
 TJSP has a divergent public API from the 5 eSAJ-puros:
 
 - ``cjsg``: uses ``baixar_sg: bool`` instead of ``origem: Literal["T","R"]``;
-  drops ``numero_recurso`` and ``data_publicacao_*``.
+  drops ``data_publicacao_*``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
-  (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` e
-  ``OutputCJPGTJSP`` continuam aqui como aliases.
+  (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
+  limite de ``pesquisa``, e ``OutputCJPGTJSP`` continua aqui como alias.
 - ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
   unico aceito (o ``"api"`` foi removido).
 
-``cjsg`` e ``cjpg`` reforcam um limite de 120 caracteres em ``pesquisa``.
-A verificacao de tamanho acontece em ``client.py`` **antes** de construir
-o modelo pydantic para que o ``QueryTooLongError`` canonico propague
-limpo em vez de ser embrulhado em ``pydantic.ValidationError``.
+``cjsg`` e ``cjpg`` reforcam um limite de 120 caracteres em ``pesquisa``, no
+validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, ClassVar, Literal
 
-from ...schemas import (
-    AutoChunkMixin,
-    CnjInputBase,
-    CountOnlyMixin,
-    DataJulgamentoMixin,
-    IdFiltro,
-    IdFiltroUnico,
-    OutputCnjConsultaBase,
-    SearchBase,
+from pydantic import BaseModel, ValidationError, field_validator
+
+from ...schemas import CnjInputBase, OutputCnjConsultaBase
+from .._esaj.schemas import (
+    InputCJPGEsaj,
+    InputCJSGEsajBase,
+    OutputBaixarAcordaosBase,
+    OutputCJPGEsaj,
+    OutputCJSGEsajBase,
 )
-from ...schemas.cjsg import OutputCJSGBase
-from .._esaj.schemas import InputCJPGEsaj, OutputCJPGEsaj
+from .exceptions import QueryTooLongError, validate_pesquisa_length
 
 
-class InputCJSGTJSP(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class _PesquisaAte120(BaseModel):
+    """``pesquisa`` de no maximo 120 caracteres, o limite do backend do TJSP.
+
+    O pydantic embrulha em ``ValidationError`` o ``QueryTooLongError`` que o
+    validator levanta; o ``__init__`` o desembrulha, para que quem monta o modelo
+    (os metodos publicos, o auto-chunk antes de dividir a busca) receba a
+    excecao publica. ``model_validate`` nao passa pelo ``__init__`` e devolve o
+    ``ValidationError``, com o ``QueryTooLongError`` em ``ctx["error"]``.
+    """
+
+    ENDPOINT_TJSP: ClassVar[str]
+
+    def __init__(self, **data: Any) -> None:
+        try:
+            super().__init__(**data)
+        except ValidationError as exc:
+            for erro in exc.errors():
+                causa = erro.get("ctx", {}).get("error")
+                if isinstance(causa, QueryTooLongError):
+                    raise causa from exc
+            raise
+
+    @field_validator("pesquisa", check_fields=False)
+    @classmethod
+    def _pesquisa_ate_120(cls, pesquisa: str) -> str:
+        validate_pesquisa_length(pesquisa, endpoint=cls.ENDPOINT_TJSP)
+        return pesquisa
+
+
+class InputCJSGTJSP(InputCJSGEsajBase, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
     """Accepted input for TJSP ``cjsg``. Unknown kwargs raise via ``extra='forbid'``.
 
-    Herda filtro de data de julgamento via :class:`DataJulgamentoMixin`.
-    TJSP **nao** suporta ``data_publicacao_*`` nem ``numero_recurso``.
+    Herda filtro de data de julgamento via :class:`InputCJSGEsajBase`.
+    TJSP **nao** suporta ``data_publicacao_*``.
 
-    ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (single-value, backend ``cdComarca``).
+    ``numero_recurso`` vai em ``dados.nuProcOrigem``, como no resto da
+    familia eSAJ, e filtra pelo numero do recurso (a coluna ``processo``),
+    nao pelo de 1o grau (conferido ao vivo em 27/11/2026).
+
+    ``classe``/``assunto``/``comarca``/``orgao_julgador`` e os demais
+    filtros do formulario vem de :class:`InputCJSGEsajBase`.
     """
 
-    ementa: str | None = None
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
-    comarca: IdFiltroUnico = None
-    orgao_julgador: IdFiltro = None
+    ENDPOINT_TJSP: ClassVar[str] = "CJSG"
+
     baixar_sg: bool = True
-    tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
 
 
-class OutputCJSGTJSP(OutputCJSGBase):
+class OutputCJSGTJSP(OutputCJSGEsajBase):
     """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cjsg`.
 
-    Herda ``processo``, ``ementa`` e ``data_julgamento`` de
-    :class:`OutputCJSGBase` e acrescenta colunas canonicas do parser
-    eSAJ compartilhado (``cd_acordao``, ``relator``, ``orgao_julgador``).
+    Sao as colunas do parser eSAJ compartilhado, herdadas de
+    :class:`OutputCJSGEsajBase`. As paginas do TJSP trazem
+    ``"Classe/Assunto:"`` num rotulo so, entao nao ha coluna ``classe``.
     """
 
-    cd_acordao: str | None = None
-    relator: str | None = None
-    orgao_julgador: str | None = None
+
+class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
+    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`.
+
+    As do :class:`OutputCJSGTJSP`, mais as da base.
+    """
 
 
-InputCJPGTJSP = InputCJPGEsaj
+class InputCJPGTJSP(InputCJPGEsaj, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
+    """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` de ate 120 caracteres."""
+
+    ENDPOINT_TJSP: ClassVar[str] = "CJPG"
+
+
 OutputCJPGTJSP = OutputCJPGEsaj
 
 

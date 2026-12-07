@@ -1,44 +1,65 @@
 """Contratos offline do ``cpopg`` do TJPE (PJe ConsultaPública + AWS WAF).
 
-O fluxo de busca, detalhe e parse é o da família ``_trf``, já coberto pelos
-contratos do TRF1/TRF5; aqui ficam o que o TJPE tem de próprio: o host,
-o formulário capturado do TJPE e o cookie do AWS WAF obtido só quando o
-desafio aparece. As respostas de busca e de detalhe reaproveitam os samples
-do TRF1, porque o HTML do PJe é o mesmo e nenhum dado de processo do TJPE
-precisa entrar no repositório.
+O fluxo de busca, detalhe e parse é o da família ``_trf``, também coberto
+pelos contratos do TRF1/TRF5; aqui ficam o que o TJPE tem de próprio: o host,
+os IDs JSF do formulário do TJPE e o cookie do AWS WAF obtido só quando o
+desafio aparece. Todas as respostas são do PJe de 1º grau do TJPE, gravadas
+por ``tests/fixtures/capture/tjpe_cpopg.py``: o processo encontrado é uma
+execução fiscal pública de um município contra uma pessoa jurídica.
 """
 from __future__ import annotations
 
 import errno
 import itertools
 from pathlib import Path
-from urllib.parse import parse_qsl
 
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
+from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    chamadas_para,
+    corpo_form_enviado,
+    corpo_form_parcial_matcher,
+    load_sample,
+    load_sample_bytes,
+    urls_enviadas,
+)
 
 BASE = "https://pje.cloud.tjpe.jus.br/1g/"
 LIST_URL = BASE + "ConsultaPublica/listView.seam"
 DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-CNJ = "00000011220248170001"
-CNJ_FORMATADO = "0000001-12.2024.8.17.0001"
+# Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
+# qualquer HTML serve.
+DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
+# O processo de ``search_one_result.html`` e ``detail_normal.html``
+# (``FOUND_CNJ`` do script de captura).
+CNJ = "00147006920218172370"
+CNJ_FORMATADO = "0014700-69.2021.8.17.2370"
+# Segundo CNJ dos lotes; a busca devolve o mesmo sample.
 OUTRO_CNJ = "00000021220248170001"
+# O processo de ``detail_paginated.html`` e ``movs_page_2.html``
+# (``PAGINATED_CNJ`` do script de captura): 16 movimentações, 15 no detalhe e
+# 1 na página 2 do paginador.
+CNJ_PAGINADO = "00450700820208172001"
+CNJ_PAGINADO_FORMATADO = "0045070-08.2020.8.17.2001"
+# O campo do slider das movimentações em ``detail_paginated.html``, com a página pedida.
+SLIDER_PAGINA_2 = {"j_id147:j_id562:j_id563": "2"}
 
 
 @pytest.fixture
-def tjpe(mocker):
-    """``TJPEScraper`` com a consulta pública sem pausa entre requisições."""
-    scraper = jus.scraper("tjpe")
-    mocker.patch.object(scraper, "_consulta_publica", TJPEConsultaPublicaScraper(sleep_time=0))
-    return scraper
+def tjpe():
+    """``TJPEScraper`` sem pausa entre requisições."""
+    return jus.scraper("tjpe", sleep_time=0)
 
 
 @pytest.fixture
@@ -58,11 +79,11 @@ def _form(status: int = 200):
     )
 
 
-def _desafio(method: str = responses.GET, url: str = LIST_URL):
+def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str = ""):
     responses.add(
         method,
         url,
-        body=load_sample("tjpe", "cpopg/waf_challenge.html"),
+        body=load_sample("tjpe", "cpopg/waf_challenge.html").replace("<head>", "<head>" + head_extra, 1),
         status=202,
         content_type="text/html; charset=UTF-8",
     )
@@ -72,17 +93,34 @@ def _busca(sample: str = "cpopg/search_one_result.html"):
     responses.add(
         responses.POST,
         LIST_URL,
-        body=load_sample("trf1", sample),
+        body=load_sample("tjpe", sample),
         content_type="text/xml; charset=utf-8",
     )
 
 
-def _detalhe():
+def _detalhe(sample: str = "cpopg/detail_normal.html"):
     responses.add(
         responses.GET,
         DETAIL_URL,
-        body=load_sample_bytes("trf1", "cpopg/detail_normal.html"),
+        body=load_sample_bytes("tjpe", sample),
         content_type="text/html",
+    )
+
+
+def _ate_o_detalhe_paginado():
+    """Formulário, busca e o detalhe com o paginador das movimentações."""
+    _form()
+    _busca()
+    _detalhe("cpopg/detail_paginated.html")
+
+
+def _pagina_2(sample: str = "cpopg/movs_page_2.html"):
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("tjpe", sample),
+        content_type="text/xml;charset=UTF-8",
+        match=[corpo_form_parcial_matcher(SLIDER_PAGINA_2)],
     )
 
 
@@ -99,15 +137,72 @@ def test_cpopg_sem_desafio_nao_chama_o_playwright(tjpe, obter):
     assert len(df) == 1
     row = df.iloc[0]
     assert row["id_cnj"] == CNJ
-    assert row["processo"] is not None
+    assert row["processo"] == CNJ_FORMATADO
+    assert row["documentos"]
     assert {"classe", "polo_ativo", "movimentacoes", "documentos"} <= set(df.columns)
-    enviado = dict(parse_qsl(responses.calls[1].request.body, keep_blank_values=True))
+    enviado = corpo_form_enviado(responses.calls[1].request)
     assert enviado[
         "fPP:numProcesso-inputNumeroProcessoDecoration:numProcesso-inputNumeroProcesso"
     ] == CNJ_FORMATADO
-    # IDs JSF do formulário capturado do TJPE, não os do TRF1.
+    # IDs JSF do formulário do TJPE, não os do TRF1; ao recapturar, conferir se mudaram.
     assert enviado["fPP:j_id245"] == "fPP:j_id245"
     assert "fPP:j_id163:processoReferenciaInput" in enviado
+
+
+@responses.activate
+def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes(tjpe, obter):
+    """As 16 movimentações do detalhe paginado: 15 do detalhe e 1 da página 2 do paginador do TJPE."""
+    _ate_o_detalhe_paginado()
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    obter.assert_not_called()
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["processo"] == CNJ_PAGINADO_FORMATADO
+    movimentacoes = row["movimentacoes"]
+    assert len(movimentacoes) == 16
+    assert len({(m["data"], m["descricao"]) for m in movimentacoes}) == 16
+    # A linha da página 2 é a mais antiga, a distribuição.
+    assert movimentacoes[-1]["descricao"] == "Distribuído por sorteio"
+
+
+@responses.activate
+def test_desafio_na_pagina_2_repete_o_mesmo_post_do_paginador(tjpe, obter):
+    """O desafio do WAF no POST do paginador renova o cookie e repete o pedido da página 2, sem perder linhas."""
+    _ate_o_detalhe_paginado()
+    _desafio(responses.POST, DETAIL_URL)
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    obter.assert_called_once()
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 16
+    paginas = [r for r in chamadas_para(DETAIL_URL) if r.method == "POST"]
+    assert len(paginas) == 2
+    assert paginas[0].body == paginas[1].body
+    assert f"{WAF_COOKIE}=token-novo" in paginas[1].headers["Cookie"]
+
+
+@responses.activate
+def test_pagina_2_com_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter):
+    """A página 2 redirecionada para o login refaz o CNJ desde o formulário, com o ``aws-waf-token``."""
+    _desafio()
+    _ate_o_detalhe_paginado()
+    _pagina_2("cpopg/movs_page_sessao_expirada.html")
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 16
+    obter.assert_called_once()
+    # O desafio; depois formulário, busca, detalhe e página 2, duas vezes.
+    assert [c.request.method for c in responses.calls] == ["GET"] + ["GET", "POST", "GET", "POST"] * 2
+    assert len(chamadas_para(DETAIL_URL)) == 4
+    assert all(f"{WAF_COOKIE}=token-novo" in c.request.headers["Cookie"] for c in responses.calls[1:])
 
 
 @responses.activate
@@ -122,9 +217,11 @@ def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe, obter):
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
 
 
+# O desafio real tem 2,4 KB; o ``<head>`` alongado leva as marcas para além dos 4 KB.
+@pytest.mark.parametrize("head_extra", ["", "<meta name='x' content='y'>" * 200], ids=["real", "head longo"])
 @responses.activate
-def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter):
-    _desafio()
+def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter, head_extra):
+    _desafio(head_extra=head_extra)
     _form()
     _busca()
     _detalhe()
@@ -136,6 +233,28 @@ def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter):
     assert "Cookie" not in responses.calls[0].request.headers
     assert responses.calls[1].request.headers["Cookie"] == f"{WAF_COOKIE}=token-novo"
     assert responses.calls[1].request.url == LIST_URL
+
+
+@responses.activate
+def test_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter):
+    """A busca que volta como o redirecionamento para o login refaz o formulário e mantém o ``aws-waf-token``.
+
+    A renovação não apaga os cookies: sem o do WAF, o desafio voltaria e o
+    Playwright seria lançado de novo a cada sessão expirada.
+    """
+    _desafio()
+    _form()
+    _busca("cpopg/search_sessao_expirada.html")
+    _busca()
+    _detalhe()
+
+    df = tjpe.cpopg(CNJ)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert df.iloc[0]["processo"] == CNJ_FORMATADO
+    obter.assert_called_once()
+    assert [c.request.method for c in responses.calls] == ["GET", "GET", "POST", "GET", "POST", "GET"]
+    assert responses.calls[3].request.headers["Cookie"] == f"{WAF_COOKIE}=token-novo"
 
 
 @responses.activate
@@ -189,12 +308,12 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
 def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _desafio()
 
-    # Sem a propagação, o ImportError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -202,7 +321,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
 def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mocker, tmp_path):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _form()
     _busca()
@@ -210,7 +329,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -238,7 +357,7 @@ def test_cookie_fica_restrito_ao_host_do_pje(tjpe, obter):
 
     tjpe.cpopg(CNJ)
 
-    (cookie,) = [c for c in tjpe._consulta().session.cookies if c.name == WAF_COOKIE]
+    (cookie,) = [c for c in tjpe._consulta_publica.session.cookies if c.name == WAF_COOKIE]
     assert cookie.domain == "pje.cloud.tjpe.jus.br"
 
 
@@ -247,73 +366,160 @@ def test_sessao_usa_o_user_agent_do_navegador_que_resolve_o_desafio():
     assert scraper.session.headers["User-Agent"] == USER_AGENT
 
 
-def test_cjsg_continua_em_sessao_propria():
-    # Instância sem a fixture: ela já troca a consulta pública por outra.
-    tjpe = jus.scraper("tjpe")
-    consulta = tjpe._consulta()
+def test_cjsg_continua_em_sessao_propria(tjpe):
+    consulta = tjpe._consulta_publica
     assert isinstance(consulta, TJPEConsultaPublicaScraper)
-    assert tjpe._consulta() is consulta
     assert tjpe.session is not consulta.session
     assert tjpe.session.headers["User-Agent"] != USER_AGENT
 
 
+@pytest.mark.parametrize(
+    "falha",
+    [
+        pytest.param(1, id="1a_peca-as-seguintes-nao-sao-pedidas"),
+        pytest.param(2, id="2a_peca-a-anterior-fica"),
+    ],
+)
+@pytest.mark.usefixtures("obter")
 @responses.activate
-def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, obter, mocker, tmp_path, caplog):
-    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo; o 2º CNJ sai completo."""
-    detalhe = load_sample_bytes("trf1", "cpopg/detail_normal.html")
+def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker, tmp_path, caplog, falha):
+    """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
+
+    O 2º CNJ sai completo. O processo do sample tem duas peças: falhar na 1ª
+    mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª continua em ``pecas``.
+    """
+    detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html")
     ids = [doc_id for _, doc_id in extract_documento_urls(detalhe.decode("latin-1"))]
-    assert len(ids) > 2
+    assert len(ids) >= 2
     _form()
     for _ in range(2):
         _busca()
         _detalhe()
-    doc = load_sample_bytes("trf1", "cpopg_pecas/documento_html.html")
-    for _ in range(2 + len(ids)):
-        responses.add(responses.GET, DOC_URL, body=doc, content_type="text/html")
+    for _ in range(falha + len(ids)):
+        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     # Cópia de uma coleta anterior, que a gravação que falha não pode apagar.
-    anterior = tmp_path / CNJ / f"{ids[1]}.html"
+    anterior = tmp_path / CNJ / f"{ids[falha - 1]}.html"
     anterior.parent.mkdir()
     anterior.write_bytes(b"coleta anterior")
 
     gravar = Path.write_bytes
     gravacao = itertools.count(1)
 
-    def disco_cheio_na_segunda(caminho, conteudo):
-        if next(gravacao) == 2:
+    def disco_cheio(caminho, conteudo):
+        if next(gravacao) == falha:
             gravar(caminho, conteudo[:10])  # o disco enche no meio da escrita
             raise OSError(errno.ENOSPC, "No space left on device")
         return gravar(caminho, conteudo)
 
-    mocker.patch.object(Path, "write_bytes", autospec=True, side_effect=disco_cheio_na_segunda)
+    mocker.patch.object(Path, "write_bytes", autospec=True, side_effect=disco_cheio)
 
     with (
         caplog.at_level("WARNING", logger="juscraper._trf"),
-        pytest.warns(UserWarning, match="resposta_inesperada") as avisos,
+        pytest.warns(UserWarning, match="erro_de_gravacao") as avisos,
     ):
         df = tjpe.cpopg([CNJ, OUTRO_CNJ], download_pecas=True, diretorio=str(tmp_path))
 
     primeiro, segundo = df.iloc[0], df.iloc[1]
     assert primeiro["processo"] is not None
-    assert primeiro["motivo_falha"] == "resposta_inesperada"
-    assert [Path(p).stem for p in primeiro["pecas"]] == ids[:1]
-    assert primeiro["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in ids[1:]]
+    assert primeiro["motivo_falha"] == "erro_de_gravacao"
+    assert [Path(p).stem for p in primeiro["pecas"]] == ids[: falha - 1]
+    assert primeiro["pecas_falhas"] == [
+        {"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[falha - 1 :]
+    ]
     assert anterior.read_bytes() == b"coleta anterior"
     assert not list(anterior.parent.glob("*.tmp"))
     assert segundo["motivo_falha"] is None
     assert [Path(p).stem for p in segundo["pecas"]] == ids
     assert segundo["pecas_falhas"] == []
     # As peças seguintes do 1º CNJ não são pedidas.
-    assert sum(c.request.url.startswith(DOC_URL) for c in responses.calls) == 2 + len(ids)
+    assert sum(url.startswith(DOC_URL) for url in urls_enviadas()) == falha + len(ids)
     assert "No space left on device" in caplog.text
     # Um aviso só, o dos processos: as peças que o erro encerrou não se repetem no das peças.
     (aviso,) = avisos
     assert "consulta(s) de processo" in str(aviso.message)
-    assert f"processo {CNJ}: resposta_inesperada" in str(aviso.message)
+    assert f"processo {CNJ}: erro_de_gravacao" in str(aviso.message)
 
 
-def test_cpopg_rejeita_kwarg_desconhecido(tjpe):
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        tjpe.cpopg(CNJ, filtro_inexistente="x")
+@responses.activate
+def test_cpopg_download_devolve_o_html_e_cpopg_parse_monta_a_linha_do_cpopg(tjpe, obter):
+    """Baixar e parsear em duas etapas dá a mesma tabela do ``cpopg``, sem ``motivo_falha``."""
+
+    def _encontrado_e_ausente():
+        _form()
+        _busca()
+        _detalhe()
+        _busca("cpopg/search_no_results.html")
+
+    _encontrado_e_ausente()
+    htmls = tjpe.cpopg_download([CNJ, OUTRO_CNJ])
+
+    obter.assert_not_called()
+    assert htmls == [load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1"), None]
+    df = tjpe.cpopg_parse(htmls, [CNJ, OUTRO_CNJ])
+    assert df.iloc[0]["documentos"]
+
+    responses.reset()
+    _encontrado_e_ausente()
+    completo = tjpe.cpopg([CNJ, OUTRO_CNJ])
+    pd.testing.assert_frame_equal(df, completo.drop(columns="motivo_falha"))
+
+
+@responses.activate
+def test_cpopg_download_bloqueado_pelo_waf_sai_none_com_aviso_do_metodo(tjpe, obter):
+    _desafio()
+    _desafio()
+
+    with pytest.warns(BloqueioAntiBotWarning, match=r"TJPEScraper\.cpopg_download: 2 consulta"):
+        htmls = tjpe.cpopg_download([CNJ, OUTRO_CNJ])
+
+    assert htmls == [None, None]
+    obter.assert_called_once()
+
+
+@responses.activate
+def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
+    mocker.patch(
+        "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
+        side_effect=SEM_PLAYWRIGHT,
+    )
+    _desafio()
+
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+        tjpe.cpopg_download(CNJ)
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download"])
+def test_rejeita_kwarg_desconhecido_citando_o_metodo_publico(tjpe, metodo):
+    assert_unknown_kwarg_raises(
+        getattr(tjpe, metodo), "filtro_inexistente", CNJ, rotulo=f"TJPEScraper.{metodo}"
+    )
+
+
+def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
+    """``cpopg_download`` não baixa peças: o pedido vira ``TypeError``, em vez de sumir."""
+    assert_unknown_kwarg_raises(
+        tjpe.cpopg_download, ["download_pecas", "diretorio"], CNJ, rotulo="TJPEScraper.cpopg_download"
+    )
+    with pytest.raises(TypeError, match=r"use cpopg\(\.\.\., download_pecas=True\)"):
+        tjpe.cpopg_download(CNJ, download_pecas=True)
+
+
+def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
+    """``diretorio`` sem ``download_pecas=True`` vira aviso que cita o ``TJPEScraper``, sem baixar peças."""
+    consultar = mocker.patch.object(tjpe._consulta_publica, "_consultar", return_value=_Consulta(None, None, [], []))
+    diretorio = tmp_path / "pecas"
+    with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
+        df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
+    # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
+    assert avisos[0].filename == __file__
+    consultar.assert_called_once_with(CNJ, None)
+    assert "pecas" not in df.columns
+    assert not diretorio.exists()
+
+
+def test_cpopg_parse_recusa_listas_de_tamanhos_diferentes(tjpe):
+    with pytest.raises(ValueError, match="same length"):
+        tjpe.cpopg_parse([None], [CNJ, OUTRO_CNJ])
 
 
 def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
@@ -321,3 +527,109 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 
     with pytest.raises(RuntimeError, match=r"^TJPE: could not locate"):
         extract_form_field_ids("<html></html>", tribunal="TJPE")
+
+
+@responses.activate
+def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
+    """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
+    mocker.patch("juscraper.courts._trf.base.time.sleep")
+    _form()
+    _busca("cpopg/search_sessao_expirada.html")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("tjpe", max_renovacoes_falhas_seguidas=1).cpopg([CNJ, OUTRO_CNJ])
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 2
+    # A renovação do 1º CNJ volta expirada e encerra o lote: o 2º não é pedido.
+    assert [c.request.method for c in responses.calls] == ["GET", "POST", "GET", "POST"]
+
+
+@responses.activate
+def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
+    """Antes, o ``cpopg`` pausava 1 s entre os CNJs, o default da consulta pública, qualquer que fosse o ``sleep_time``.
+
+    O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
+    """
+    sleep = mocker.patch("time.sleep")
+    for _ in range(2):
+        _form()
+        _busca()
+        _detalhe()
+
+    jus.scraper("tjpe", sleep_time=0.25).cpopg([CNJ, OUTRO_CNJ])
+
+    assert sleep.call_args_list == [mocker.call(0.25)]
+
+
+@responses.activate
+def test_download_path_do_construtor_recebe_as_pecas(obter, tmp_path):
+    """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor, como nos TRFs."""
+    detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
+    ids = [d for _, d in extract_documento_urls(detalhe)]
+    _form()
+    _busca()
+    _detalhe()
+    for _ in ids:
+        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    df = jus.scraper("tjpe", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJ, download_pecas=True)
+
+    assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ / f"{d}.html") for d in ids]
+
+
+def test_sleep_time_e_pasta_mudados_depois_da_construcao_valem_no_cpopg(tmp_path):
+    """Como nos raspadores sem delegação, ``tjpe.sleep_time = x`` e ``set_download_path`` valem também no ``cpopg``."""
+    tjpe = jus.scraper("tjpe")
+
+    tjpe.sleep_time = 0.25
+    tjpe.set_download_path(str(tmp_path))
+
+    assert tjpe._consulta_publica.sleep_time == 0.25
+    assert tjpe._consulta_publica.download_path == str(tmp_path)
+
+
+def test_teto_invalido_levanta_antes_de_criar_a_pasta(tmp_path):
+    pasta = tmp_path / "novo"
+    with pytest.raises(ValueError, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("tjpe", download_path=str(pasta), max_renovacoes_falhas_seguidas=0)
+    assert not pasta.exists()
+
+
+@responses.activate
+def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tmp_path):
+    """A peça que o PJe leva ao login do SSO renova a sessão, refaz busca e detalhe e é pedida de novo.
+
+    No TJPE, a peça com a sessão expirada vai 302 para ``login.seam`` e dali
+    302 para a página de login do SSO (``peca_sessao_expirada.html``, vista
+    em 28/11/2026), e não para o formulário, como no TRF5. Antes, essa peça e
+    as seguintes iam para ``pecas_falhas`` com ``resposta_inesperada``.
+    """
+    sso = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth"
+    login = BASE + "login.seam;jsessionid=x.pje-1g-62"
+    detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
+    ids = [d for _, d in extract_documento_urls(detalhe)]
+    _form()
+    _busca()
+    _detalhe()
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{login}?cid=41028"})
+    responses.add(responses.GET, login, status=302, headers={"Location": f"{sso}?client_id=pje-tjpe-1g-cloud"})
+    responses.add(
+        responses.GET,
+        sso,
+        body=load_sample_bytes("tjpe", "cpopg/peca_sessao_expirada.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+    _form()
+    _busca()
+    _detalhe()
+    for _ in ids[1:]:
+        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["pecas_falhas"] == []
+    assert [Path(p).name for p in row["pecas"]] == [f"{d}.html" for d in ids]
+    assert len(chamadas_para(LIST_URL)) == 4  # 2 formulários e 2 buscas

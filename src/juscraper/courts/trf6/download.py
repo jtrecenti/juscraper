@@ -9,8 +9,9 @@ A single ``cpopg`` lookup is two requests plus captcha solving:
 2. Solve the captcha with :func:`solve_captcha` (delegates to
    :mod:`txtcaptcha`).
 3. ``POST <same controller URL with action params>`` with the search
-   payload — when the CNJ matches a single process, the response is the
-   detail page directly (``Detalhes do Processo`` in the title); when the
+   payload — when the CNJ matches a single process, the POST answers 302
+   to ``acao=processo_seleciona_publica``, and ``requests`` follows it to
+   the detail page (``Detalhes do Processo`` in the title); when the
    CNJ doesn't match, the response is the form again with no error; when
    the captcha was wrong, the response is the form with a hidden
    ``txaInfraValidacao`` textarea carrying ``"Código da imagem (captcha)
@@ -24,14 +25,15 @@ from __future__ import annotations
 import base64
 import logging
 import re
-import tempfile
-from pathlib import Path
 
+import numpy as np
 import requests
 
 from juscraper import __version__
 
+from ...core.captcha import decifrar_captcha
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
+from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
 
@@ -101,7 +103,7 @@ def _texto(resp: requests.Response) -> str:
     return resp.content.decode("latin-1")
 
 
-def fetch_form(session: requests.Session, timeout: float = 30.0) -> str:
+def fetch_form(session: requests.Session, timeout: float | tuple[float, float] = 30.0) -> str:
     """``GET`` the consulta form. Returns latin-1 text with captcha embedded.
 
     Raises:
@@ -119,31 +121,13 @@ def extract_captcha_b64(form_html: str) -> str:
 
 
 def solve_captcha(captcha_b64: str) -> str:
-    """Decode the captcha PNG and run it through ``txtcaptcha.decrypt``.
+    """Decodifica o PNG do captcha e o lê com :func:`~juscraper.core.captcha.decifrar_captcha`.
 
-    Imports ``txtcaptcha`` lazily so it stays an optional dependency: users
-    who never call :class:`TRF6Scraper` don't pay the import cost (and
-    don't need the package installed).
+    Raises:
+        TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está
+            instalado.
     """
-    try:
-        import txtcaptcha
-    except ImportError as exc:
-        raise ImportError(
-            "TRF6 requires the optional `txtcaptcha` package "
-            "(`uv pip install txtcaptcha`)."
-        ) from exc
-
-    img_bytes = base64.b64decode(captcha_b64)
-    # ``txtcaptcha.decrypt`` accepts a path; write the PNG to a temp file.
-    with tempfile.NamedTemporaryFile(
-        suffix=".png", delete=False
-    ) as tmp:
-        tmp.write(img_bytes)
-        tmp_path = tmp.name
-    try:
-        return str(txtcaptcha.decrypt([tmp_path])[0])
-    finally:
-        Path(tmp_path).unlink()
+    return decifrar_captcha(base64.b64decode(captcha_b64), tribunal="TRF6")
 
 
 def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, str]:
@@ -174,7 +158,7 @@ def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, s
 def submit_search(
     session: requests.Session,
     payload: dict[str, str],
-    timeout: float = 30.0,
+    timeout: float | tuple[float, float] = 30.0,
 ) -> str:
     """``POST`` the search payload and return the response as latin-1 text.
 
@@ -207,6 +191,16 @@ def is_detail_page(response_html: str) -> bool:
     )
 
 
+DETALHE = PaginaEsperada(
+    "TRF6",
+    "cpopg",
+    is_detail_page,
+    "o detalhe do processo",
+    "o portal devolveu outra página, como o formulário, o captcha recusado ou o desafio do F5",
+)
+"""O detalhe do processo, como :func:`is_detail_page` o reconhece; o ``cpopg_parse`` o confere."""
+
+
 def is_search_form(response_html: str) -> bool:
     """``True`` when the response is the search form re-served (CNJ not matched).
 
@@ -220,8 +214,8 @@ def fetch_detail(
     session: requests.Session,
     numero_processo: str,
     *,
-    max_captcha_attempts: int = 3,
-    timeout: float = 30.0,
+    max_captcha_attempts: int | np.integer = 3,
+    timeout: float | tuple[float, float] = 30.0,
 ) -> str | None:
     """Run the full captcha-solving lookup for one CNJ.
 

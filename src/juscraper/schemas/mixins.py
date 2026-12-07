@@ -15,6 +15,8 @@ Atual:
 - :class:`AutoChunkMixin` — flag de Input (familia eSAJ; cjsg + cjpg).
 - :class:`CountOnlyMixin` — flag de Input que muda o tipo de retorno para
   ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
+- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
+  cujo download passa pelo laco de paginas comum ou pela divisao por data).
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -23,10 +25,12 @@ Atual:
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator
 
-from .types import InteiroSemBool
+from ..utils.pagination import selecao_de_paginas
+from .types import InteiroSemBool, PaginasNormalizadas
 
 
 class PaginasMixin(BaseModel):
@@ -35,10 +39,9 @@ class PaginasMixin(BaseModel):
     ``paginas`` e **1-based em todos os raspadores** — ``paginas=3`` equivale
     a ``range(1, 4)`` e baixa as paginas 1, 2 e 3. ``paginas=0`` e invalido.
     ``None`` (default) significa "todas as paginas disponiveis" — o scraper
-    consulta o backend para descobrir o total. Runtime normaliza
-    ``int`` -> ``range`` em :func:`juscraper.utils.params.normalize_paginas`
-    antes do pydantic, mas o schema aceita as 4 formas para refletir a API
-    publica.
+    consulta o backend para descobrir o total. O schema aceita as 4 formas
+    para refletir a API publica; o raspador le
+    :attr:`paginas_normalizadas`, que ja vem sem o ``int``.
 
     Schemas concretos **nao devem redeclarar** ``paginas`` — qualquer
     divergencia por tribunal vira bug a ser corrigido, nao particularidade
@@ -52,6 +55,19 @@ class PaginasMixin(BaseModel):
     paginas: InteiroSemBool | range | list[InteiroSemBool] | None = None
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    @property
+    def paginas_normalizadas(self) -> PaginasNormalizadas:
+        """``paginas`` como :class:`~juscraper.utils.pagination.Paginas`; o ``int`` ``n`` vale ``range(1, n + 1)``.
+
+        E o que o raspador le depois da validacao, e so pelos helpers de
+        ``juscraper.utils.pagination``: o tipo e opaco (sem laco, ``len`` nem
+        indice). ``paginas`` continua devolvendo o valor como validado
+        (inclusive ``int``) para quem usa o schema direto; como propriedade,
+        isto nao entra na validacao, no ``model_dump()`` nem no
+        ``model_json_schema()``.
+        """
+        return selecao_de_paginas(self.paginas)
 
     @field_validator("paginas")
     @classmethod
@@ -126,17 +142,62 @@ class AutoChunkMixin(BaseModel):
 
     Tribunais que aceitam intervalos arbitrarios **nao devem herdar** deste
     mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
-    entende que a busca nao tem teto a contornar. Hoje so a familia eSAJ
-    (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP) usa.
+    entende que a busca nao tem teto a contornar. Usam a familia eSAJ
+    (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
+    teto, o cjsg do TJBA, TJMT, TJPA, TJPB e TJRO, o listar_comunicacoes do
+    ComunicaCNJ e o listar_decisoes do Falcao: la o
+    portal corta a busca (ou a contagem) em 10.000
+    resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
+    busca que passa disso (``juscraper.utils.divisao_por_data``);
+    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJPE tambem,
+    com o teto de 1.000 documentos, somados acordaos e monocraticas. O cjsg
+    do TJMG tambem: o
+    portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
+    resultados"), que e dividida por data de julgamento; com
+    ``auto_chunk=False``, ela levanta ``ValueError``.
 
-    Nota: o flag ``auto_chunk`` e popado pelos metodos publicos
-    (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em runtime
-    o mixin nao bloqueia nada — ele serve como **documentacao executavel**
-    (cobertura via ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``)
-    e como rede de seguranca caso algum chamador interno bypassem o pop.
+    Nota: na familia eSAJ o flag ``auto_chunk`` e popado pelos metodos
+    publicos (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em
+    runtime o mixin nao bloqueia nada — ele serve como **documentacao
+    executavel** (cobertura via
+    ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
+    seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
+    TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e
+    lido dele.
     """
 
     auto_chunk: bool = True
+
+
+class RetomadaMixin(BaseModel):
+    """Pasta opcional ``retomada`` da coleta retomável.
+
+    Com ela, cada página lida vai para a pasta, e repetir a chamada com os
+    mesmos parâmetros e a mesma pasta baixa só o que falta
+    (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
+    download passa pelo laço de páginas comum ou pela divisão por data, o
+    ``cjsg`` e o ``cjpg`` do eSAJ e o ``cjsg`` do TJAP, que gravam pelo mesmo
+    motor, as buscas por cursor (o ``listar_processos`` do DataJud e a
+    ``pesquisa`` do PDPJ) e o ``listar_decisoes`` do STF e do Falcão, que
+    guardam a coleta na pasta em formato próprio.
+    """
+
+    retomada: str | Path | None = None
+    _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @property
+    def fins_abertos(self) -> dict[str, str]:
+        """Os ``*_fim`` que o pipeline preencheu (a busca só com início), com o valor posto.
+
+        A primeira sessão os grava no manifesto, e o pipeline das sessões
+        seguintes os repõe no lugar de hoje: a retomada em outro dia repete
+        a mesma busca.
+        """
+        return self._fins_abertos
+
+    def registrar_fins_abertos(self, fins: dict[str, str]) -> None:
+        """Chamado pelo pipeline de parâmetros com os ``*_fim`` que ele preencheu."""
+        self._fins_abertos = dict(fins)
 
 
 class CountOnlyMixin(BaseModel):

@@ -13,6 +13,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
+from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import load_sample
 
 SLEEP_VALUE = 0.42
@@ -26,7 +27,7 @@ def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
         body=load_sample("tjro", sample_path),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(pesquisa, offset=offset))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset))],
     )
 
 

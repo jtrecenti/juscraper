@@ -6,13 +6,17 @@ module). Fixtures are kept here so pytest picks them up automatically.
 """
 from __future__ import annotations
 
+import functools
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._extra_ausente import simular_extra_ausente
+from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.helpers import DATA_ALVO_BR, DATA_ALVO_FIM_BR, DATA_ALVO_FIM_ISO, DATA_ALVO_ISO
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -60,20 +64,21 @@ def pytest_runtest_makereport(item, call):
     da suíte transforma em exceção, e o hook reconhece pela categoria, não pelo
     texto, que cita só as primeiras falhas. Isso é
     falha *ambiental* — depende do IP do cliente, não é regressão —, então vira
-    xfail em vez de vermelho. Qualquer outra exceção continua falhando
+    xfail em vez de vermelho. Vale também no ``setup``, onde chega o bloqueio
+    de uma busca compartilhada por fixture. Qualquer outra exceção continua falhando
     normalmente, preservando o sinal de regressão real (parser quebrado, schema
     rejeitando input antes válido, coluna renomeada). De IP residencial, sem
     bloqueio, o teste passa de forma limpa. Ver issue #292.
     """
     report = yield
     if (
-        report.when == "call"
+        report.when in ("setup", "call")
         and call.excinfo is not None
         and item.get_closest_marker("anti_bot") is not None
         and call.excinfo.errisinstance((BotChallengeBlockedError, BloqueioAntiBotWarning))
     ):
         report.outcome = "skipped"
-        report.wasxfail = "bloqueio anti-bot (Akamai) — falha ambiental, não regressão"
+        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare) — falha ambiental, não regressão"
     return report
 
 
@@ -88,6 +93,26 @@ def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
+
+
+@pytest.fixture
+def tls_real():
+    """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
+
+
+@pytest.fixture(autouse=True)
+def _sem_tls_navegador(monkeypatch, request):
+    """Nos testes offline, a família ``_pje_api`` não monta o adapter de TLS e o ``responses`` intercepta.
+
+    O adapter (:mod:`juscraper.core.tls_navegador`) sobrescreve
+    ``HTTPAdapter.send``, que é onde o ``responses`` faz o mock. Testes
+    ``integration`` e os que pedem ``tls_real`` usam o adapter real. O ``cjsg``
+    do TRF3 monta o adapter por outro caminho; ``tests/trf3/conftest.py``
+    desliga esse.
+    """
+    if request.node.get_closest_marker("integration") is not None or "tls_real" in request.fixturenames:
+        return
+    monkeypatch.setattr("juscraper.courts._pje_api.base.montar_tls_navegador", lambda *_: None)
 
 
 @pytest.fixture
@@ -121,3 +146,15 @@ def data_alvo_iso() -> str:
 def data_alvo_fim_iso() -> str:
     """End of the reference work week in ISO format (YYYY-MM-DD)."""
     return DATA_ALVO_FIM_ISO
+
+
+@pytest.fixture
+def txtcaptcha_falso(monkeypatch: pytest.MonkeyPatch) -> TxtcaptchaFalso:
+    """``txtcaptcha`` falso em ``sys.modules``, com o registro das leituras; ``.ausente()`` simula o pacote ausente."""
+    return TxtcaptchaFalso(monkeypatch)
+
+
+@pytest.fixture
+def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """``extra_ausente("playwright.sync_api")`` faz o import do módulo falhar até o fim do teste."""
+    return functools.partial(simular_extra_ausente, monkeypatch)

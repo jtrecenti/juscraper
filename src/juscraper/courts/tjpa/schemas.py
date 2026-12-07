@@ -5,16 +5,23 @@ from datetime import date
 from typing import ClassVar, Literal
 
 from ...schemas import (
+    AutoChunkMixin,
+    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPAScraper``.
+SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
+QueryType = Literal["free", "anywords"]
 
-class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+
+class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPA ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpa.client.TJPAScraper.cjsg_download`
@@ -22,11 +29,9 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
     ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
 
-    Endpoint REST JSON (BFF). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Datas aceitam os aliases
-    ``data_inicio``/``data_fim`` via :func:`juscraper.utils.params.normalize_datas`.
-    Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
+    Endpoint REST JSON (BFF). Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
+    a busca cuja contagem chega ao teto de 10.000 resultados.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -38,11 +43,10 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     origem: list | None = None
     tipo: list | None = None
     sort_order: Literal["asc", "desc"] = "desc"
-    # Valores do front do portal; ``"inteiroteor"`` (grafia da docstring antiga)
-    # segue aceito por compatibilidade.
-    sort_by: Literal["datajulgamento", "datapublicacao", "relevancia"] = "datajulgamento"
-    query_type: Literal["free", "anywords"] = "free"
-    query_scope: Literal["ementa", "inteiroTeor", "inteiroteor"] = "ementa"
+    sort_by: SortBy = "datajulgamento"
+    query_type: QueryType = "free"
+    # O portal recebe "ementa" ou "inteiroTeor" em ``queryScope``.
+    buscar_em: BuscarEm = "ementa"
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

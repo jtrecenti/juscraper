@@ -1,33 +1,101 @@
 """Unit tests for the TJSC result-item parser.
 
 Most tests characterize behavior kept from the original parser. The tests on
-the ``/TJSC`` suffix, on ``DECISÃO`` and on the class read from the ``<span>``
-lock fixes: they fail against the parser that predates them.
+``DECISÃO``, on the ``/TJSC`` and ``/SC`` suffixes and on the class read from
+the ``<span>`` lock fixes: they fail against the parser that predates them.
 """
 import datetime
+from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, SoupStrainer, Tag
 
-from juscraper.courts.tjsc.parse import _parse_result_item, cjsg_parse_manager
+from juscraper.courts.tjsc.parse import _parse_result_item, _resolve_field, cjsg_parse_manager
 from tests._helpers import load_sample
 
+# HTML mínimo com variantes de rótulo que as páginas reais gravadas não
+# reproduzem: DECISÃO antes e depois de EMENTA, rótulo sem acento, rótulo
+# desconhecido, rótulo conhecido dentro de texto maior e rótulo sem valor.
+# Não é resposta do portal; por isso fica aqui e não em ``samples/``.
+ITENS_COM_VARIANTES = """\
+  <div class="resultadoItem" id="direct-labels">
+    <div class="resLabel">ÓRGÃO JULGADOR</div>
+    <div class="resValue">Primeira Câmara</div>
+    <div class="resLabel">RELATORA</div>
+    <div class="resValue">Desembargadora Ana</div>
+    <div class="resLabel">EMENTA</div>
+    <div class="resValue">Ementa preferencial</div>
+    <div class="resLabel">DECISÃO</div>
+    <div class="resValue">Decisão posterior</div>
+  </div>
 
-def _sample_items() -> dict[str, object]:
-    soup = BeautifulSoup(
-        load_sample("tjsc", "cjsg/result_item_variants.html"),
-        "html.parser",
-    )
-    return {item["id"]: item for item in soup.find_all("div", class_="resultadoItem")}
+  <div class="resultadoItem" id="normalized-labels">
+    <div class="resLabel">ORGAO JULGADOR</div>
+    <div class="resValue">Segunda Câmara</div>
+    <div class="resLabel">DATA DA PUBLICACAO</div>
+    <div class="resValue">02/07/2025</div>
+    <div class="resLabel">DECISAO</div>
+    <div class="resValue">Decisão usada como ementa</div>
+    <div class="resLabel">CAMPO DESCONHECIDO</div>
+    <div class="resValue">Valor ignorado</div>
+  </div>
+
+  <div class="resultadoItem" id="decision-before-summary">
+    <div class="resLabel">DECISÃO</div>
+    <div class="resValue">Decisão preservada</div>
+    <div class="resLabel">EMENTA</div>
+    <div class="resValue">Ementa preferencial</div>
+  </div>
+
+  <div class="resultadoItem" id="partial-labels">
+    <div class="resLabel">INFORMAÇÃO DO RELATOR</div>
+    <div class="resValue">Desembargador Bruno</div>
+    <div class="resLabel">DATA DO JULGAMENTO DO RECURSO</div>
+    <div class="resValue">01/07/2025</div>
+  </div>
+
+  <div class="resultadoItem" id="truncated-pairs">
+    <div class="resLabel">UF</div>
+    <div class="resLabel">RELATOR</div>
+    <div class="resValue">SC</div>
+  </div>
+"""
 
 
-def test_parse_result_item_strips_tjsc_suffix_and_keeps_later_decision():
-    """The ``/TJSC`` suffix is dropped and a later DECISÃO stays next to EMENTA."""
+def _sample_items() -> dict[str, Tag]:
+    soup = BeautifulSoup(ITENS_COM_VARIANTES, "html.parser")
+    return {str(item["id"]): item for item in soup.find_all("div", class_="resultadoItem")}
+
+
+def test_rotulos_das_paginas_gravadas_resolvem_para_o_campo_certo():
+    """Cada rótulo das páginas gravadas, com e sem acento, cai no campo dele; ``REVISORA`` fica de fora."""
+    pasta = Path(__file__).parent / "samples" / "cjsg"
+    rotulos = {
+        rotulo.get_text(strip=True).upper()
+        for arquivo in pasta.glob("*.html")
+        for rotulo in BeautifulSoup(
+            arquivo.read_text(encoding="latin-1"), "html.parser", parse_only=SoupStrainer("div", class_="resLabel")
+        ).find_all("div", class_="resLabel")
+    }
+    assert {rotulo: _resolve_field(rotulo) for rotulo in rotulos} == {
+        "PROCESSO": "processo",
+        "UF": "uf",
+        "ÓRGÃO JULGADOR": "orgao_julgador",
+        "DATA DO JULGAMENTO": "data_julgamento",
+        "DATA DA PUBLICAÇÃO": "data_publicacao",
+        "RELATOR": "relator",
+        "RELATORA": "relator",
+        "REVISORA": None,
+        "EMENTACONTENT_COPY": "ementa",
+        "DECISÃO": "decisao",
+    }
+
+
+def test_parse_result_item_keeps_later_decision():
+    """A DECISÃO after EMENTA stays next to it."""
     result = _parse_result_item(_sample_items()["direct-labels"])
 
     assert result == {
-        "processo": "5001234-56.2024.8.24.0000",
-        "classe": "Agravo de Instrumento",
         "orgao_julgador": "Primeira Câmara",
         "relator": "Desembargadora Ana",
         "ementa": "Ementa preferencial",
@@ -70,11 +138,15 @@ def test_parse_result_item_preserves_partial_matching():
     }
 
 
-def test_parse_result_item_preserves_zip_truncation():
-    """A label without a corresponding value is ignored by pair truncation."""
+def test_parse_result_item_pareia_cada_rotulo_com_o_valor_seguinte():
+    """Cada rótulo fica com o ``resValue`` que o segue; rótulo sem valor próprio sai.
+
+    Antes, rótulos e valores eram pareados pela posição, e o valor ``SC``, que
+    vem depois de RELATOR, ia para ``uf``.
+    """
     result = _parse_result_item(_sample_items()["truncated-pairs"])
 
-    assert result == {"uf": "SC"}
+    assert result == {"relator": "SC"}
 
 
 def test_cjsg_parse_manager_drops_items_without_ementa_or_processo():
@@ -82,12 +154,12 @@ def test_cjsg_parse_manager_drops_items_without_ementa_or_processo():
 
     ``partial-labels`` and ``truncated-pairs`` are dropped; the other three stay.
     """
-    with pytest.warns(UserWarning, match="2 registro"):
-        df = cjsg_parse_manager([load_sample("tjsc", "cjsg/result_item_variants.html")])
+    with pytest.warns(UserWarning, match=r"3 registro\(s\) sem número de processo"):
+        df = cjsg_parse_manager([ITENS_COM_VARIANTES])
 
     assert len(_sample_items()) == 5
     assert len(df) == 3
-    assert df[["processo", "ementa"]].notna().any(axis=1).all()
+    assert df["ementa"].notna().all()
 
 
 def test_cjsg_parse_manager_reads_process_number_without_link():
@@ -100,6 +172,18 @@ def test_cjsg_parse_manager_reads_process_number_without_link():
 
     assert df["processo"].tolist() == ["0000.14.36.787202-3"]
     assert df["data_julgamento"].tolist() == [datetime.date(2027, 7, 9)]
+
+
+def test_cjsg_parse_manager_drops_sc_suffix_from_linked_process_number():
+    """O link traz ``<número>/SC`` além de ``<número>/TJSC``; nenhum sufixo fica em ``processo``.
+
+    Sample real (16/11/2026): ``0000.20.06.300854-0/SC`` e
+    ``0000.20.06.047047-0/TJSC`` na mesma página, os dois com link.
+    """
+    df = cjsg_parse_manager([load_sample("tjsc", "cjsg/processo_sufixo_sc.html", encoding="latin-1")])
+
+    assert {"0000.20.06.300854-0", "0000.20.06.047047-0"} <= set(df["processo"])
+    assert not df["processo"].str.contains("/").any()
 
 
 def test_cjsg_parse_manager_warns_when_process_number_is_missing():
@@ -164,6 +248,7 @@ def test_parse_result_item_keeps_span_text_without_separator():
     </div>
     """
     item = BeautifulSoup(html, "html.parser").find("div", class_="resultadoItem")
+    assert item is not None
 
     assert _parse_result_item(item)["classe"] == "Apelação"
 

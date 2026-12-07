@@ -2,34 +2,34 @@
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 from juscraper.utils.cnj import format_cnj
-
-from .download import _ACORDAOS, _MONOCRATICAS
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download
 # junta só as linhas (``<tr>``) das duas, sem a tabela em volta; por isso a
 # origem é lida da própria linha, no id dos botões dela
 # (``formPesquisa:j_idtNNN:dataTablePesquisa2:10:j_idt222``), presentes em
-# toda linha dos samples.
+# toda linha dos samples. O download também usa os dois nomes.
+_ACORDAOS = "dataTablePesquisa"
+_MONOCRATICAS = "dataTablePesquisa2"
 _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
 _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 
 
-def _tipo_decisao(div) -> str | None:
+def _tipo_decisao(div: Tag) -> str | None:
     """Diz se a linha veio da tabela de acórdãos ou da de monocráticas."""
     for tag in div.find_all(id=True):
-        match = _TABELA_NO_ID_RE.search(tag["id"])
+        match = _TABELA_NO_ID_RE.search(str(tag["id"]))
         if match:
             return _TIPO_POR_TABELA[match.group(1)]
     return None
 
 
-def _parse_result_div(div) -> dict:
+def _parse_result_div(div: Tag) -> dict:
     """Parse a single result div from the TJRR search page."""
     result = {}
     doc_fields = div.find_all("div", class_="docParagrafo")
@@ -44,8 +44,8 @@ def _parse_result_div(div) -> dict:
         if "PROCESSO" in title.upper():
             # Extract process number and class
             lines = text_div.get_text(separator="\n").strip().split("\n")
-            for line in lines:
-                line = line.strip()
+            for linha in lines:
+                line = linha.strip()
                 if re.match(r"^\d{20}$", line):
                     result["processo"] = format_cnj(line, strict=False)
                 elif re.match(r"^[A-Z]", line) and "Segredo" not in line:
@@ -59,9 +59,17 @@ def _parse_result_div(div) -> dict:
         elif "PUBLICA" in title.upper():
             result["data_publicacao"] = text
         elif "EMENTA" in title.upper():
-            result["ementa"] = text
+            result["ementa"] = normalizar_texto(text)
 
     return result
+
+
+# Colunas principais, na ordem do DataFrame, e as da busca sem resultado. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
+    "data_publicacao", "ementa", "tipo_decisao",
+]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -84,9 +92,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 registro["tipo_decisao"] = _tipo_decisao(div)
                 registros.append(registro)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())
     if sem_tipo:
@@ -95,13 +103,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             "indica se veio da tabela de acórdãos ou da de decisões monocráticas."
         )
 
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
-    principais = [
-        "processo", "classe", "relator", "orgao_julgador",
-        "data_julgamento", "data_publicacao", "ementa", "tipo_decisao",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
+    cols_principais = [c for c in _COLUNAS if c in df.columns]
+    cols_restantes = [c for c in df.columns if c not in _COLUNAS]
     df = df[cols_principais + cols_restantes]
     return df

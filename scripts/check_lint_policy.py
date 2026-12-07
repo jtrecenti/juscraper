@@ -9,6 +9,16 @@ import sys
 import tomllib
 from pathlib import Path, PurePosixPath
 
+# Só os testes têm dispensa temporária. Diretório que já cumpre a régua inteira
+# recusa caminho no ruff.toml atual (a base ainda pode tê-lo, e retirá-lo passa).
+DIRETORIOS_SEM_DISPENSA = {
+    "src/": (
+        "corrija o código ou, se for exceção deliberada, use # noqa: CÓDIGO - justificativa na linha "
+        "(CONTRIBUTING.md > Estado-alvo de src/). Se a branch é anterior ao fim dessas dispensas, "
+        "integre a main (merge ou rebase) e fique com o ruff.toml dela"
+    ),
+}
+
 
 def ler_excecoes(texto: str) -> set[tuple[str, str]]:
     """Lê apenas caminhos literais e códigos completos da configuração central."""
@@ -49,15 +59,14 @@ def executar_git(raiz: Path, *argumentos: str) -> bytes:
     if executavel is None:
         raise FileNotFoundError("Git não está disponível no PATH.")
     # A referência chega como argumento separado; nenhum comando usa shell.
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(
         [executavel, *argumentos], cwd=raiz, check=True, capture_output=True,
     ).stdout
 
 
 def medir_regras(raiz: Path) -> list[dict]:
     """Mede src e tests sem as dispensas temporárias do ruff.toml."""
-    # Executa apenas o Ruff instalado no ambiente deste processo, sem shell.
-    resultado = subprocess.run(  # noqa: S603
+    resultado = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--config", "pyproject.toml",
          "--no-cache", "--output-format", "json", "src", "tests"],
         cwd=raiz, check=False, capture_output=True, text=True,
@@ -75,6 +84,14 @@ def pares_dos_achados(achados: list[dict]) -> set[tuple[str, str]]:
     return {(achado["filename"], achado["code"]) for achado in achados}
 
 
+def recusar_diretorios_sem_dispensa(excecoes: set[tuple[str, str]]) -> None:
+    """Recusa dispensa em diretório que já cumpre a régua inteira, com a orientação dele."""
+    for caminho, _ in sorted(excecoes):
+        for prefixo, orientacao in DIRETORIOS_SEM_DISPENSA.items():
+            if caminho.startswith(prefixo):
+                raise ValueError(f"{prefixo} não tem dispensa no ruff.toml: {orientacao}: {caminho}")
+
+
 def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
     """Lê as dispensas do ruff.toml versionado na base."""
     if "ruff.toml" not in executar_git(raiz, "ls-tree", "--name-only", revisao).decode().splitlines():
@@ -88,6 +105,7 @@ def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
 def conferir(raiz: Path, referencia: str) -> list[str]:
     """Rejeita dispensas novas, obsoletas e violações não dispensadas."""
     excecoes = ler_excecoes((raiz / "ruff.toml").read_text(encoding="utf-8"))
+    recusar_diretorios_sem_dispensa(excecoes)
     revisao = executar_git(raiz, "merge-base", "HEAD", referencia).decode().strip()
     anteriores = excecoes_da_base(raiz, revisao)
     achados = medir_regras(raiz)

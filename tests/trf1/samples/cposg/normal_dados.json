@@ -1,0 +1,17 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": {
+  "numeroProcesso": "1008828-35.2021.4.01.3502",
+  "dataDistribuicao": "2023-11-29T11:29:48.616",
+  "classeJudicial": "APELAÇÃO CÍVEL (198)",
+  "assunto": "DIREITO DA SAÚDE (12480) - Pública (12481) - Fornecimento de medicamentos (12484) - Sem registro na ANVISA (12493)",
+  "jurisdicao": "Tribunal Regional Federal da 1ª Região",
+  "orgaoJulgador": "Gab. 15 - DESEMBARGADOR FEDERAL ALEXANDRE VASCONCELOS",
+  "orgaoJulgadorColegiado": "5ª Turma",
+  "endereco": "Praça dos Tribunais Superiores Bloco A, BRASíLIA - DF - CEP: 70070-900",
+  "enderecoOrgaoJulgadorColegiado": "Praça dos Tribunais Superiores Bloco A, BRASíLIA - DF - CEP: 70070-900",
+  "numeroProcessoReferencia": "1008828-35.2021.4.01.3502"
+ }
+}

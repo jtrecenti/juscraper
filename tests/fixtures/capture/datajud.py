@@ -22,9 +22,10 @@ Cenários capturados:
 O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
-producao. Reexportada como ``build_payload`` aqui apenas pelo nome curto
-e local; capture e contrato compartilham a mesma fonte de verdade
-(regra 12 do CLAUDE.md).
+producao. ``build_payload`` aqui so monta o schema de entrada a partir
+dos filtros; capture e contrato compartilham a mesma fonte de verdade
+(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
+builders públicos").
 """
 from __future__ import annotations
 
@@ -36,13 +37,29 @@ from typing import Any
 import requests
 
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.datajud.download import build_listar_processos_payload as build_payload
+from juscraper.aggregators.datajud.download import build_listar_processos_payload
+from juscraper.aggregators.datajud.paginacao import _descrever_resposta_parcial
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
 API_KEY = DatajudScraper.DEFAULT_API_KEY
 BASE_API_URL = DatajudScraper.BASE_API_URL
+
+
+def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
+    """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``.
+
+    Sem ``tribunal`` nem ``numero_processo``, entra ``tribunal="TJSP"``: o schema exige um dos dois,
+    e a sigla escolhe só o alias da URL, sem entrar no body.
+    """
+    if not filtros.get("tribunal") and not filtros.get("numero_processo"):
+        filtros = {**filtros, "tribunal": "TJSP"}
+    inp = InputListarProcessosDataJud(**filtros)
+    return build_listar_processos_payload(
+        inp, numero_processo=inp.numero_processo, tamanho_pagina=tamanho_pagina, search_after=search_after
+    )
 
 
 def _sanitize(body: dict[str, Any]) -> dict[str, Any]:
@@ -80,13 +97,17 @@ def _capture(
     response = session.post(url, json=payload, headers=headers, timeout=60)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
+    # Com a fila de busca cheia, o DataJud responde 200 com shards falhos e
+    # ``hits`` incompleto (até vazio): gravar isso viraria sample errado.
+    if parcial := _descrever_resposta_parcial(body, "o sample ficaria incompleto; tente mais tarde"):
+        raise SystemExit(f"[datajud] {filename}: {parcial}")
     body = _sanitize(body)
     dump(
         dest / filename,
         json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"),
     )
     n_hits = len(body.get("hits", {}).get("hits") or [])
-    print(f"[datajud] wrote {filename} ({n_hits} hits)")
+    logger.info("[datajud] wrote %s (%s hits)", filename, n_hits)
     return body
 
 
@@ -140,7 +161,7 @@ def main() -> None:
             "[datajud] page 1 hit 0 missing _source.numeroProcesso; "
             "cannot build single_page query."
         )
-    print(f"[datajud] single_page CNJ: {cnj_p1}")
+    logger.info("[datajud] single_page CNJ: %s", cnj_p1)
     payload_sp = build_payload(numero_processo=cnj_p1, tamanho_pagina=1000)
     _capture(session, "api_publica_tjsp", payload_sp, dest, "single_page.json")
 
@@ -158,7 +179,7 @@ def main() -> None:
     # tribunal index we hit.
     _capture(session, "api_publica_tjsp", payload_nr, dest, "no_results.json")
 
-    print(f"[datajud] all samples written to {dest}")
+    logger.info("[datajud] all samples written to %s", dest)
 
 
 if __name__ == "__main__":

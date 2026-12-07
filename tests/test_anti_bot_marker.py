@@ -69,6 +69,37 @@ def test_module_level_block_becomes_xfail():
     raise BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br", reference="9.x")
 '''
 
+# A busca compartilhada numa fixture de módulo roda no ``setup`` de cada teste
+# que a usa: o bloqueio também vira xfail ali, e outro erro continua erro.
+_TEST_MODULE_FIXTURE = '''
+import pytest
+from juscraper.core.exceptions import BotChallengeBlockedError
+
+pytestmark = pytest.mark.anti_bot
+
+
+@pytest.fixture(scope="module")
+def busca_bloqueada():
+    raise BotChallengeBlockedError("Falcão", "https://jurisprudencia.tst.jus.br")
+
+
+@pytest.fixture(scope="module")
+def busca_quebrada():
+    raise ValueError("parser quebrado")
+
+
+def test_primeiro_uso_da_busca_bloqueada(busca_bloqueada):
+    pass
+
+
+def test_segundo_uso_da_busca_bloqueada(busca_bloqueada):
+    pass
+
+
+def test_busca_quebrada_continua_erro(busca_quebrada):
+    pass
+'''
+
 _INI = """
 [pytest]
 filterwarnings = error
@@ -81,12 +112,14 @@ def test_anti_bot_hook_distinguishes_block_from_regression(pytester):
     """Bloqueio+marker vira xfail; regressão real e bloqueio sem marker falham.
 
     Cobre o marker por decorator de função e por ``pytestmark`` de módulo (a
-    forma usada nos TRFs): ambos os bloqueios viram xfail.
+    forma usada nos TRFs): ambos os bloqueios viram xfail. Cobre também o
+    bloqueio numa fixture de módulo, que chega no ``setup`` de cada teste.
     """
     pytester.makeconftest(_CONFTEST)
     pytester.makepyfile(
         test_func_marker=_TEST_MODULE,
         test_module_marker=_TEST_MODULE_PYTESTMARK,
+        test_fixture_de_modulo=_TEST_MODULE_FIXTURE,
     )
     pytester.makeini(_INI)
 
@@ -97,8 +130,9 @@ def test_anti_bot_hook_distinguishes_block_from_regression(pytester):
     # o teste desse ruído de terceiros.
     result = pytester.runpytest("-p", "no:asyncio")
 
-    # xfailed: bloqueio+marker-de-função, bloqueio+pytestmark-de-módulo e o
-    # aviso de linha com bloqueio_anti_bot.
+    # xfailed: bloqueio+marker-de-função, bloqueio+pytestmark-de-módulo, o
+    # aviso de linha com bloqueio_anti_bot e os dois testes da fixture de
+    # módulo bloqueada.
     # failed: regressão real (AssertionError), bloqueio sem marker e aviso de
-    # linha com outro motivo.
-    result.assert_outcomes(xfailed=3, failed=3)
+    # linha com outro motivo. errors: a fixture de módulo com outro erro.
+    result.assert_outcomes(xfailed=5, failed=3, errors=1)

@@ -2,7 +2,9 @@
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
+
+from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
 def _extract_field(text: str, field: str) -> str | None:
@@ -14,7 +16,7 @@ def _extract_field(text: str, field: str) -> str | None:
     return None
 
 
-def _parse_item(item_div) -> dict:
+def _parse_item(item_div: Tag) -> dict:
     """Parse a single result item from the TJPI search page."""
     result = {}
 
@@ -37,12 +39,12 @@ def _parse_item(item_div) -> dict:
         # Get only the direct text, not hidden children
         visible_text = summary_div.find(string=True, recursive=False)
         if visible_text:
-            result["resumo"] = visible_text.strip()
+            result["resumo"] = normalizar_texto(visible_text.strip())
 
     # Get hidden full text (contains the complete decision)
     hidden_div = item_div.select_one("div.d-none")
     if hidden_div:
-        full_text = hidden_div.get_text(strip=True)
+        full_text = normalizar_texto(hidden_div.get_text(strip=True))
         result["inteiro_teor"] = full_text
 
         # Extract structured fields from full text
@@ -62,12 +64,19 @@ def _parse_item(item_div) -> dict:
         ementa_match = re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL)
         if ementa_match:
             result["ementa"] = ementa_match.group(1).strip()
-        else:
+        elif summary_div:
             # Fallback: use visible summary as ementa
-            if summary_div:
-                result["ementa"] = summary_div.get_text(strip=True)[:2000]
+            result["ementa"] = normalizar_texto(summary_div.get_text(strip=True)[:2000])
 
     return result
+
+
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "tipo", "classe", "assunto", "data_publicacao", "ementa", "resumo",
+    "inteiro_teor",
+]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -87,14 +96,11 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             if registro:
                 registros.append(registro)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
-    if "data_publicacao" in df.columns:
-        df["data_publicacao"] = pd.to_datetime(
-            df["data_publicacao"], format="%d/%m/%Y", errors="coerce"
-        ).dt.date
+    coerce_br_date_columns(df, ["data_publicacao"])
 
     principais = [
         "processo", "tipo", "classe", "assunto",

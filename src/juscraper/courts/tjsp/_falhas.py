@@ -11,23 +11,38 @@ parse as lê de lá: assim o fluxo em duas etapas (``cpopg_download`` e depois
 from __future__ import annotations
 
 import json
-from contextlib import suppress
+import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
+from tqdm import tqdm
 
-from ...core.avisos import avisar
-from ...core.exceptions import BloqueioAntiBotWarning
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
+    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVO_RESPOSTA_INESPERADA,
-    motivo_falha,
-    resumir_falhas,
+    avisar_falhas,
+    motivo_falha_ou_inesperada,
 )
 from ...utils.cnj import clean_cnj, format_cnj
+from .._esaj.processo import SINAL_NAO_ENCONTRADO
+from ._tentativas import TentativasEsgotadasError
+
+FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
+"""Exceções do download de um processo que viram falha da linha, as mesmas nos dois graus.
+
+``OSError`` cobre todo erro de ``requests``, que herda dele, e o de disco
+(``ErroDeGravacaoError`` na gravação do processo);
+``ValueError``, a página inesperada (``PaginaInesperadaError``), o código
+impróprio para nome de arquivo e o texto que não decodifica. O motivo de cada
+uma sai de :func:`motivo_do_processo`. O resto (``AttributeError``,
+``KeyError``, ``TypeError``) é erro do raspador, e não da resposta: propaga e
+encerra o lote, como em :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`.
+Esta tupla é mais larga que aquela porque o download do TJSP faz da falha de
+qualquer pedido uma linha, como :data:`~juscraper.core.failures.FALHAS_DE_TRANSPORTE`,
+e confere cada página com ``PaginaInesperadaError``.
+"""
 
 
 def cnj_invalido(id_cnj: object) -> bool:
@@ -38,23 +53,65 @@ def cnj_invalido(id_cnj: object) -> bool:
 def motivo_do_processo(erro: BaseException) -> str:
     """Motivo de falha do processo cujo download falhou.
 
-    O ``RuntimeError`` das tentativas esgotadas traz o último erro em
-    ``__cause__``, e é dele que sai o motivo. Erro sem motivo no vocabulário
-    (página fora do formato, código de processo inválido) vira
-    ``resposta_inesperada``.
+    Sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`. O
+    :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
+    ``__cause__``, e é dele que sai o motivo.
     """
-    for candidato in (erro, erro.__cause__):
-        if candidato is not None and isinstance(candidato, EXCECOES_DE_FALHA_POR_LINHA):
-            with suppress(TypeError):
-                return motivo_falha(candidato)
-    return MOTIVO_RESPOSTA_INESPERADA
+    causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
+    return motivo_falha_ou_inesperada(causa)
+
+
+def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
+    """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
+
+    ``baixar`` devolve ``False`` quando a consulta diz não ter o número
+    (``nao_encontrado``). A entrada sem 20 dígitos sai ``entrada_invalida``
+    sem chamar ``baixar``. As :data:`FALHAS_DO_PROCESSO` saem com o motivo de
+    :func:`motivo_do_processo`, e o lote segue; o erro de cada uma sai em
+    ``logger``, o do módulo do grau. Outra exceção é erro do raspador e
+    propaga, mas antes as falhas dos CNJs já tentados vão para o registro que
+    o parse lê (:func:`registrar_falhas`); se o disco recusar o registro, o
+    erro do raspador continua sendo o que sobe.
+
+    Returns:
+        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo.
+    """
+    falhas: dict[str, str] = {}
+    tentados = 0
+    try:
+        for id_cnj in tqdm(ids, desc="Baixando processos"):
+            motivo = _baixar_um(id_cnj, baixar, logger)
+            if motivo is not None:
+                falhas[chave_do_registro(id_cnj)] = motivo
+            tentados += 1
+    except BaseException:
+        try:
+            registrar_falhas(pasta, ids[:tentados], falhas)
+        except OSError as erro:
+            logger.warning("Falhas do lote não gravadas em %s: %s", pasta, erro)
+        raise
+    registrar_falhas(pasta, ids[:tentados], falhas)
+    return falhas
+
+
+def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
+    """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado."""
+    if not isinstance(id_cnj, str) or cnj_invalido(id_cnj):
+        return MOTIVO_ENTRADA_INVALIDA
+    try:
+        return None if baixar(id_cnj) else MOTIVO_NAO_ENCONTRADO
+    except FALHAS_DO_PROCESSO as erro:
+        # Falha da resposta, e não do código: a mensagem basta, sem traceback.
+        logger.error("Erro ao baixar o processo %s: %s", id_cnj, erro)  # noqa: TRY400 - ver comentário acima
+        return motivo_do_processo(erro)
 
 
 def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str) -> None:
     """Um único ``UserWarning`` com os processos sem arquivo e os arquivos ilegíveis, se houver.
 
-    Sai como :class:`BloqueioAntiBotWarning` quando algum motivo é
-    ``bloqueio_anti_bot``, como em :func:`juscraper.core.failures.avisar_falhas`.
+    É o :func:`juscraper.core.failures.avisar_falhas`, com a descrição das
+    duas fontes de falha e o sinal do ``nao_encontrado`` do eSAJ
+    (:data:`~juscraper.courts._esaj.processo.SINAL_NAO_ENCONTRADO`).
 
     Args:
         sem_arquivo: ``{CNJ formatado: motivo}``, como devolvem os downloads.
@@ -63,20 +120,17 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         onde: Onde as falhas saem com ``motivo_falha``, como
             ``"Eles saem na tabela basicos"``.
     """
-    entradas = [f"{cnj}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis
-    if not entradas:
-        return
     descricao = " ou ".join(
         nome for nome, itens in (("consulta(s) de processo", sem_arquivo), ("leitura(s) de arquivo", ilegiveis))
         if itens
     )
-    mensagem = f"{metodo}: {resumir_falhas(entradas, descricao)} {onde}, com o motivo em motivo_falha."
-    if MOTIVO_NAO_ENCONTRADO in sem_arquivo.values():
-        mensagem += (
-            f" {MOTIVO_NAO_ENCONTRADO}: a consulta pública não mostra o número, que pode não existir "
-            "ou estar em segredo de justiça."
-        )
-    avisar(mensagem, BloqueioAntiBotWarning if MOTIVO_BLOQUEIO_ANTI_BOT in sem_arquivo.values() else UserWarning)
+    avisar_falhas(
+        [f"{cnj}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis,
+        metodo,
+        descricao,
+        f"{onde}, com o motivo em {COLUNA_MOTIVO_FALHA}.",
+        sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
+    )
 
 
 ARQUIVO_FALHAS = "falhas_download.json"

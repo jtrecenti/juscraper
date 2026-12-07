@@ -6,12 +6,14 @@ de alias, página e registros recebidos; ``client.py`` preenche
 """
 import logging
 import math
+from collections.abc import Callable
 from typing import Any, NamedTuple, NoReturn, cast
 
 import pandas as pd
 
-from ...core.exceptions import ColetaParcialError
+from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.failures import exemplos_do_aviso
+from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,12 @@ class _FimPagina(NamedTuple):
     proxima_pagina: int
 
 
+def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
+    """O ``sort`` do último hit, o cursor da busca seguinte; ``None`` sem hits ou sem ``sort`` em lista."""
+    ultimo = hits[-1].get("sort") if hits else None
+    return ultimo if isinstance(ultimo, list) else None
+
+
 def _next_search_after(
     api_response: dict[str, Any],
     *,
@@ -42,8 +50,8 @@ def _next_search_after(
             effective_size,
         )
         return None
-    search_after = hits[-1].get("sort")
-    if not isinstance(search_after, list):
+    search_after = _ultimo_sort(hits)
+    if search_after is None:
         logger.warning(
             "Sort parameters for 'search_after' not found in last hit. "
             "Cannot continue deep pagination."
@@ -148,6 +156,23 @@ def _hits_da_pagina(
     return hits
 
 
+def _verificar_avanco(
+    search_after: list[Any] | None,
+    hits: list[dict[str, Any]],
+    pagina: int,
+    diagnostico: Callable[[], str],
+) -> None:
+    """:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` em cada busca, inclusive nos pedaços do fallback.
+
+    O payload ordena por ``id.keyword`` crescente, daí ``crescente``. A falha
+    vira ``ColetaParcialError`` com ``diagnostico()`` no começo da mensagem.
+    """
+    try:
+        exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
+    except PaginaInesperadaError as causa:
+        _falha_pagina(f"{diagnostico()} {causa}", causa)
+
+
 def _verificar_termino_prematuro(
     hits: list[dict[str, Any]],
     effective_size: int,
@@ -192,7 +217,7 @@ def _verificar_fim_pagina(
 ) -> None:
     """Verifica cursor pendente e término prematuro após consumir a página."""
     total_exato = _total_exato(total_info)
-    cursor_ausente = len(hits) >= effective_size and not isinstance(hits[-1].get("sort"), list)
+    cursor_ausente = len(hits) >= effective_size and _ultimo_sort(hits) is None
     pagina_pendente = contexto.last_page is None or contexto.proxima_pagina <= contexto.last_page
     total_esgotado = total_exato is not None and percorridos >= total_exato
     if cursor_ausente and pagina_pendente and not total_esgotado:

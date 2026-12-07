@@ -1,5 +1,6 @@
 """Filter-propagation contract for TJRS cjsg."""
 from datetime import date, datetime, timezone
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -8,7 +9,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjrs.test_cjsg_contract import _add_page
 
 
@@ -57,7 +58,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
 def test_cjsg_aceita_date_e_datetime_nos_filtros_de_data(mocker):
     """``date`` e ``datetime`` chegam ao body no formato do backend, como a string equivalente."""
     mocker.patch("time.sleep")
-    datas = {
+    datas: dict[str, Any] = {
         "data_julgamento_inicio": date(2024, 1, 1),
         "data_julgamento_fim": datetime(2024, 3, 31, 15, 30, tzinfo=timezone.utc),
         "data_publicacao_inicio": date(2024, 2, 1),
@@ -79,7 +80,7 @@ def test_cjsg_aceita_date_e_datetime_nos_filtros_de_data(mocker):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize(
     ("secao", "no_body"),
-    [("CIVEL", "civel"), ("Cível", "civel"), (" crime ", "crime"), ("", None)],
+    [("CIVEL", "civel"), ("Cível", "civel"), (" crime ", "crime"), ("  CíVel ", "civel"), ("", None)],
 )
 @responses.activate
 def test_cjsg_secao_ignora_caixa_e_acento_e_vazio_nao_filtra(mocker, metodo, secao, no_body):
@@ -93,7 +94,7 @@ def test_cjsg_secao_ignora_caixa_e_acento_e_vazio_nao_filtra(mocker, metodo, sec
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("secao", ["familia", "civil", "todas"])
+@pytest.mark.parametrize("secao", ["familia", "civil", "todas", "☃"])
 @responses.activate
 def test_cjsg_secao_fora_de_civel_e_crime_levanta(metodo, secao):
     """Seção desconhecida falha antes da busca, em vez de cobrir as duas em silêncio."""
@@ -138,59 +139,6 @@ def test_cjsg_filtro_por_nome_levanta_antes_da_busca(metodo, filtro, nome, colun
     assert not responses.calls
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/no_results.json")
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjrs").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/no_results.json")
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjrs").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """Generic ``data_inicio``/``data_fim`` aliases map to
-    ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``
-    and reach the Solr form body as the canonical ``data_julgamento_de/_ate``.
-    """
-    mocker.patch("time.sleep")
-    _add_page(
-        "dano moral",
-        1,
-        "cjsg/no_results.json",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjrs").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 def test_cjsg_unknown_kwarg_raises():
     """Kwargs not declared in :class:`InputCJSGTJRS` raise ``TypeError`` with
     the field name, instead of being silently dropped (refs #84, #93, #165)."""
@@ -199,4 +147,16 @@ def test_cjsg_unknown_kwarg_raises():
         "kwarg_inventado",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjrs"), metodo),
+        ALIASES_REMOVIDOS,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJRSScraper.{metodo}()",
     )

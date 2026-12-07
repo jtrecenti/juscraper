@@ -9,7 +9,6 @@ custom subset matcher so the request shape is locked down.
 from __future__ import annotations
 
 import warnings
-from urllib.parse import parse_qsl
 
 import numpy as np
 import pandas as pd
@@ -18,57 +17,56 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, TxtcaptchaAusenteError
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from tests.trf6._mock import CNJS, GET_URL, POST_URL, busca, form
 
-GET_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 GET_PARAMS = {"acao": "processo_consulta_publica"}
-POST_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 POST_PARAMS = {
     "acao": "processo_consulta_publica",
     "acao_origem": "principal",
     "acao_retorno": "processo_consulta_publica",
 }
 
-FAKE_CAPTCHA = "abc1"
+
+def _com_prazo(timeout: object) -> None:
+    """Registra formulário e detalhe que só casam se a requisição levar ``timeout``."""
+    prazo = responses.matchers.request_kwargs_matcher({"timeout": timeout})
+    responses.add(responses.GET, GET_URL, body=load_sample_bytes("trf6", "cpopg/form_initial.html"), match=[prazo])
+    responses.add(responses.POST, POST_URL, body=load_sample_bytes("trf6", "cpopg/detail_normal.html"), match=[prazo])
 
 
-def _form(sample: str = "cpopg/form_initial.html") -> None:
-    """Registra uma resposta ao GET do formulário."""
-    responses.add(responses.GET, GET_URL, body=load_sample_bytes("trf6", sample))
+@responses.activate
+@pytest.mark.parametrize(
+    ("kwargs", "no_transporte"),
+    [({}, 30.0), ({"timeout": 90}, 90), ({"timeout": (5, 120)}, (5, 120)), ({"timeout": [5, 120]}, (5, 120))],
+)
+def test_timeout_do_construtor_chega_as_duas_requisicoes(fake_captcha_solver, kwargs, no_transporte):
+    _com_prazo(no_transporte)
+
+    df = jus.scraper("trf6", sleep_time=0, **kwargs).cpopg("10052295520234063801")
+
+    assert df["motivo_falha"].tolist() == [None]
+    assert len(responses.calls) == 2
 
 
-def _busca(sample: str) -> None:
-    """Registra uma resposta ao POST da busca, a partir de um sample."""
-    responses.add(responses.POST, POST_URL, body=load_sample_bytes("trf6", sample))
+@pytest.mark.parametrize("timeout", [None, 0, -1, float("inf"), float("nan"), "30", True, (5,), (5, None)])
+def test_timeout_invalido_e_recusado_no_construtor(timeout):
+    with pytest.raises(ValueError, match="timeout"):
+        jus.scraper("trf6", timeout=timeout)
 
 
-def _subset_form_matcher(expected: dict[str, str]):
-    """``responses`` 0.x lacks ``strict_match`` — homemade subset matcher."""
-
-    def _match(request) -> tuple[bool, str]:
-        body = request.body or b""
-        if isinstance(body, bytes):
-            body = body.decode("utf-8")
-        actual = dict(parse_qsl(body, keep_blank_values=True))
-        for key, value in expected.items():
-            if actual.get(key) != value:
-                return False, (
-                    f"expected {key!r}={value!r}, got {actual.get(key)!r}"
-                )
-        return True, ""
-
-    return _match
+def test_politica_e_recusada_em_vez_de_ignorada():
+    # Antes caía em ``**kwargs`` sem efeito, e o prazo seguia em 30 s.
+    with pytest.raises(TypeError, match="timeout="):
+        jus.scraper("trf6", politica={"cpopg": {"timeout": 120}})
 
 
-@pytest.fixture
-def fake_captcha_solver(monkeypatch):
-    """Replace the txtcaptcha-backed solver with a deterministic stub."""
-    from juscraper.courts.trf6 import download
-
-    monkeypatch.setattr(download, "solve_captcha", lambda b64: FAKE_CAPTCHA)
-    return FAKE_CAPTCHA
+def test_argumento_desconhecido_e_recusado_em_vez_de_ignorado():
+    # Antes caía em ``**kwargs`` sem efeito: um nome errado (``max_captcha_attempt=``) passava calado.
+    with pytest.raises(TypeError, match="'max_captcha_attempt', 'proxy'"):
+        jus.scraper("trf6", max_captcha_attempt=5, proxy="http://localhost")
 
 
 @responses.activate
@@ -86,7 +84,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
         body=load_sample_bytes("trf6", "cpopg/detail_normal.html"),
         match=[
             responses.matchers.query_param_matcher(POST_PARAMS),
-            _subset_form_matcher(
+            corpo_form_parcial_matcher(
                 {
                     "txtNumProcesso": "1005229-55.2023.4.06.3801",
                     "txtInfraCaptcha": fake_captcha_solver,
@@ -107,7 +105,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
         "classe",
         "data_autuacao",
         "situacao",
-        "magistrado",
+        "relator",
         "orgao_julgador",
         "assuntos",
         "polo_ativo",
@@ -118,6 +116,8 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
     row = df.iloc[0]
     assert row["id_cnj"] == "10052295520234063801"
     assert row["processo"] == "1005229-55.2023.4.06.3801"
+    assert row["relator"] == "RENATO GRIZOTTI JUNIOR"
+    assert "magistrado" not in df.columns
     assert isinstance(row["polo_ativo"], list) and row["polo_ativo"]
     assert isinstance(row["movimentacoes"], list) and row["movimentacoes"]
 
@@ -257,10 +257,10 @@ def test_cpopg_retries_on_captcha_failure(monkeypatch):
 def test_cpopg_captcha_esgotado_vira_linha_e_o_lote_segue(monkeypatch):
     """Captcha recusado ``max_captcha_attempts`` vezes: a linha sai ``captcha_esgotado``; o 2º CNJ é consultado."""
     for _ in range(3):
-        _form()
-        _busca("cpopg/search_bad_captcha.html")
-    _form()
-    _busca("cpopg/detail_normal.html")
+        form()
+        busca("cpopg/search_bad_captcha.html")
+    form()
+    busca("cpopg/detail_normal.html")
 
     from juscraper.courts.trf6 import download
 
@@ -275,16 +275,13 @@ def test_cpopg_captcha_esgotado_vira_linha_e_o_lote_segue(monkeypatch):
     assert df.iloc[1]["processo"] == "1005229-55.2023.4.06.3801"
 
 
-CNJS = ["00000000020994060000", "00000000030994060000", "00000000040994060000", "10052295520234063801"]
-
-
 @responses.activate
 @pytest.mark.parametrize(("limite", "consultados"), [(2, 2), (3, 3), (None, 4)])
 def test_cpopg_captcha_errando_sempre_encerra_o_lote(fake_captcha_solver, limite, consultados):
     """Após ``max_captcha_esgotado_seguidos`` CNJs com captcha esgotado, os seguintes saem sem consulta."""
     for _ in range(consultados):
-        _form()
-        _busca("cpopg/search_bad_captcha.html")
+        form()
+        busca("cpopg/search_bad_captcha.html")
 
     scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=1, max_captcha_esgotado_seguidos=limite)
     with pytest.warns(UserWarning, match="4 consulta.*captcha_esgotado"):
@@ -298,8 +295,8 @@ def test_cpopg_captcha_errando_sempre_encerra_o_lote(fake_captcha_solver, limite
 def test_cpopg_captcha_que_volta_a_acertar_zera_a_contagem(fake_captcha_solver):
     """O limite conta CNJs seguidos: um acerto no meio zera a contagem, e o lote vai até o fim."""
     for sample in ["search_bad_captcha", "detail_normal", "search_bad_captcha", "detail_normal"]:
-        _form()
-        _busca(f"cpopg/{sample}.html")
+        form()
+        busca(f"cpopg/{sample}.html")
 
     scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=1, max_captcha_esgotado_seguidos=2)
     with pytest.warns(UserWarning, match="2 consulta.*captcha_esgotado"):
@@ -316,7 +313,7 @@ def test_cpopg_sem_polos_avisa_uma_vez_ao_fim(fake_captcha_solver):
         b'<th class="infraTh" colspan="2">EXEQUENTE</th>',
     )
     for _ in range(2):
-        _form()
+        form()
         responses.add(responses.POST, POST_URL, body=detalhe)
 
     scraper = jus.scraper("trf6", sleep_time=0)
@@ -364,8 +361,8 @@ def test_max_captcha_esgotado_seguidos_none_desliga():
 @responses.activate
 def test_cpopg_nao_envia_user_agent_de_navegador(fake_captcha_solver):
     """O F5 do portal desafia user agents ``Mozilla/...``; a sessão usa o padrão do ``requests``."""
-    _form()
-    _busca("cpopg/detail_normal.html")
+    form()
+    busca("cpopg/detail_normal.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     scraper.cpopg("10052295520234063801")
@@ -377,7 +374,7 @@ def test_cpopg_nao_envia_user_agent_de_navegador(fake_captcha_solver):
 @responses.activate
 def test_cpopg_desafio_f5_encerra_o_lote_com_bloqueio_anti_bot(fake_captcha_solver):
     """O desafio do F5 no lugar do formulário: o 1º CNJ e os seguintes saem ``bloqueio_anti_bot``, sem novos pedidos."""
-    _form("cpopg/form_desafio_f5.html")
+    form("cpopg/form_desafio_f5.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with pytest.warns(BloqueioAntiBotWarning, match="2 consulta.*bloqueio_anti_bot"):
@@ -390,8 +387,8 @@ def test_cpopg_desafio_f5_encerra_o_lote_com_bloqueio_anti_bot(fake_captcha_solv
 @responses.activate
 def test_cpopg_desafio_f5_na_busca_tambem_encerra_o_lote(fake_captcha_solver):
     """O desafio do F5 na resposta do POST não passa por processo ausente."""
-    _form()
-    _busca("cpopg/form_desafio_f5.html")
+    form()
+    busca("cpopg/form_desafio_f5.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with pytest.warns(BloqueioAntiBotWarning):
@@ -404,7 +401,7 @@ def test_cpopg_desafio_f5_na_busca_tambem_encerra_o_lote(fake_captcha_solver):
 @responses.activate
 def test_cpopg_pagina_desconhecida_na_busca_vira_resposta_inesperada(fake_captcha_solver):
     """Uma página que não é detalhe nem formulário (manutenção, erro) não passa por processo ausente."""
-    _form()
+    form()
     responses.add(responses.POST, POST_URL, body="<html><body>Sistema em manutenção</body></html>")
 
     scraper = jus.scraper("trf6", sleep_time=0)
@@ -425,19 +422,46 @@ def test_desafio_f5_tem_mensagem_propria():
 
 
 @responses.activate
-def test_cpopg_txtcaptcha_ausente_propaga(monkeypatch):
-    """Sem o ``txtcaptcha``, nenhum CNJ passaria: o ``ImportError`` sobe em vez de virar linha."""
-    _form()
-    from juscraper.courts.trf6 import download
+def test_cpopg_txtcaptcha_ausente_propaga(txtcaptcha_falso):
+    """Sem o ``txtcaptcha``, nenhum CNJ passaria: o erro sobe em vez de virar linha.
 
-    def sem_txtcaptcha(b64):
-        raise ImportError("txtcaptcha")
-
-    monkeypatch.setattr(download, "solve_captcha", sem_txtcaptcha)
+    Ele também é ``ImportError``, o erro que o TRF6 levantava antes.
+    """
+    form()
+    txtcaptcha_falso.ausente()
 
     scraper = jus.scraper("trf6", sleep_time=0)
-    with pytest.raises(ImportError):
-        scraper.cpopg("10052295520234063801")
+    with pytest.raises(ImportError) as erro:
+        scraper.cpopg(["10052295520234063801", "00000000020994060000"])
+
+    assert isinstance(erro.value, TxtcaptchaAusenteError)
+    assert len(responses.calls) == 1  # só o formulário do primeiro CNJ
+
+
+@responses.activate
+def test_cpopg_leitura_vazia_do_captcha_vira_captcha_esgotado(txtcaptcha_falso):
+    """``decrypt`` sem leitura manda o código vazio, que o eproc recusa.
+
+    Antes, o ``IndexError`` virava ``resposta_inesperada``. Ao vivo, em
+    02/12/2026, o eproc respondeu ao código vazio com a mesma página do código
+    errado ("captcha) incorreto"), a do sample ``search_bad_captcha.html``.
+    """
+    for _ in range(3):
+        form()
+        responses.add(
+            responses.POST,
+            POST_URL,
+            body=load_sample_bytes("trf6", "cpopg/search_bad_captcha.html"),
+            match=[corpo_form_parcial_matcher({"txtInfraCaptcha": ""})],
+        )
+    txtcaptcha_falso.resposta = []
+
+    scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=3)
+    with pytest.warns(UserWarning, match="captcha_esgotado"):
+        df = scraper.cpopg("10052295520234063801")
+
+    assert list(df["motivo_falha"]) == ["captcha_esgotado"]
+    assert len(txtcaptcha_falso.chamadas) == 3
 
 
 def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):
@@ -464,8 +488,11 @@ def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):
     assert df.iloc[1]["processo"] == "1005229-55.2023.4.06.3801"
 
 
-def test_cpopg_rejects_unknown_kwargs():
-    """Passing an unknown kwarg surfaces as a friendly ``TypeError``."""
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download"])
+def test_cpopg_rejects_unknown_kwargs(metodo):
+    """Kwarg desconhecido vira ``TypeError`` que cita o método público chamado."""
     scraper = jus.scraper("trf6", sleep_time=0)
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg("10052295520234063801", filtro_inexistente="x")
+    assert_unknown_kwarg_raises(
+        getattr(scraper, metodo), "filtro_inexistente", "10052295520234063801",
+        rotulo=f"TRF6Scraper.{metodo}",
+    )

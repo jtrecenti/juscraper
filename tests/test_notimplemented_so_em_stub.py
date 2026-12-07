@@ -5,7 +5,7 @@ Filtro que o backend não oferece sai do schema pydantic do endpoint, e o
 Schemas pydantic). Um ``NotImplementedError`` levantado no meio do downloader
 quebra esse contrato de dois jeitos: quem consome a API, como o helper dos
 testes de release, só reconhece filtro recusado por ``TypeError``; e
-``tests/schemas/test_schema_coverage.py`` trata como stub todo método cujo
+``tests/schemas/_registro.py`` (``is_stub``) trata como stub todo método cujo
 código contém ``raise NotImplementedError``, então um endpoint implementado
 com esse raise num ramo sai do registro de schemas sem aviso.
 
@@ -14,12 +14,10 @@ sobrescrito pelas subclasses continuam com ``NotImplementedError``.
 """
 
 import ast
-from pathlib import Path
-from typing import TypeGuard
 
 import pytest
 
-RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+from tests._ast_do_pacote import arvores_do_pacote, e_stub, levanta_not_implemented, nos_com_escopo
 
 # (caminho relativo a src/juscraper, nome qualificado da função) -> motivo.
 EXCECOES = {
@@ -29,20 +27,6 @@ EXCECOES = {
 }
 
 
-def _levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
-    if not isinstance(no, ast.Raise):
-        return False
-    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
-    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
-
-
-def _e_stub(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    corpo = funcao.body
-    if isinstance(corpo[0], ast.Expr) and isinstance(corpo[0].value, ast.Constant):
-        corpo = corpo[1:]
-    return len(corpo) == 1 and _levanta_not_implemented(corpo[0])
-
-
 def raises_fora_de_stub(codigo: str) -> list[tuple[int, str]]:
     """Lista ``(linha, função)`` de cada ``raise NotImplementedError`` fora de stub.
 
@@ -50,28 +34,21 @@ def raises_fora_de_stub(codigo: str) -> list[tuple[int, str]]:
     classes e funções que a envolvem; raise fora de função sai como
     ``<módulo>``.
     """
-    achados: list[tuple[int, str]] = []
+    return _raises_fora_de_stub(ast.parse(codigo))
 
-    def visitar(no: ast.AST, nomes: tuple[str, ...], funcao: ast.FunctionDef | ast.AsyncFunctionDef | None) -> None:
-        for filho in ast.iter_child_nodes(no):
-            if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                visitar(filho, (*nomes, filho.name), filho)
-            elif isinstance(filho, ast.ClassDef):
-                visitar(filho, (*nomes, filho.name), funcao)
-            else:
-                if _levanta_not_implemented(filho) and not (funcao is not None and _e_stub(funcao)):
-                    achados.append((filho.lineno, ".".join(nomes) or "<módulo>"))
-                visitar(filho, nomes, funcao)
 
-    visitar(ast.parse(codigo), (), None)
-    return achados
+def _raises_fora_de_stub(arvore: ast.Module) -> list[tuple[int, str]]:
+    return [
+        (no.lineno, escopo)
+        for escopo, no, funcao in nos_com_escopo(arvore)
+        if levanta_not_implemented(no) and not (funcao is not None and e_stub(funcao))
+    ]
 
 
 def _achados_do_pacote() -> dict[tuple[str, str], int]:
     achados: dict[tuple[str, str], int] = {}
-    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
-        caminho = arquivo.relative_to(RAIZ_PACOTE).as_posix()
-        for linha, funcao in raises_fora_de_stub(arquivo.read_text(encoding="utf-8")):
+    for caminho, arvore in arvores_do_pacote().items():
+        for linha, funcao in _raises_fora_de_stub(arvore):
             achados.setdefault((caminho, funcao), linha)
     return achados
 

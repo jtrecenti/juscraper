@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""
-Script para automatizar o processo de release do juscraper.
-"""
+"""Script para automatizar o processo de release do juscraper."""
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
 
-def run_command(cmd: str, check: bool = True) -> subprocess.CompletedProcess:
-    """Execute um comando shell."""
+def run_command(cmd: str, *, check: bool = True) -> subprocess.CompletedProcess:
+    """Executa um comando, sem shell: os argumentos saem de ``shlex.split(cmd)``."""
     print(f"Executando: {cmd}")
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=False)
+    result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, check=False)
     if check and result.returncode != 0:
         print(f"Erro ao executar comando: {cmd}")
         print(f"Stdout: {result.stdout}")
@@ -114,7 +113,7 @@ def preparar_changelog(version: str) -> str:
     """
     try:
         conteudo = Path("CHANGELOG.md").read_text(encoding="utf-8")
-        changelog = promover_unreleased(conteudo, version, datetime.now().strftime("%Y-%m-%d"))
+        changelog = promover_unreleased(conteudo, version, datetime.now().astimezone().strftime("%Y-%m-%d"))
     except (OSError, ValueError) as erro:
         print(f"CHANGELOG.md não pode ser atualizado: {erro}")
         sys.exit(1)
@@ -138,7 +137,7 @@ def tag_existe(tag: str) -> bool:
     return remoto.returncode == 0
 
 
-def main():
+def main() -> None:
     """Entry point for the release script."""
     parser = argparse.ArgumentParser(description="Script de release do juscraper")
     parser.add_argument("version", help="Nova versão (ex: 0.2.0)")
@@ -188,10 +187,10 @@ def main():
     if not args.skip_tests:
         print("Executando linting...")
         # Gate de lint do CI: os hooks do pre-commit; a suíte offline roda no passo seguinte
-        run_command("SKIP=pytest uv run pre-commit run --all-files")
+        run_command("uv run pre-commit run --all-files")
 
         print("Executando testes...")
-        run_command("uv run pytest tests/ -v")
+        run_command("uv run pytest -n 2 tests/ -v")
 
     # Atualiza versão
     update_version(args.version)

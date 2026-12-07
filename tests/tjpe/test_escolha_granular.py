@@ -11,6 +11,7 @@ import re
 
 import pytest
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpe.download import extract_escolha_button_id
 from tests._helpers import load_sample
 
@@ -40,7 +41,8 @@ LINHAS_INVALIDAS: dict[str, list[tuple[str, str]]] = {
         (CELULA_DO_LINK, '<td class="text-right"><label>Ac&oacute;rd&atilde;os</label><a'),
     ],
     "rotulo_que_so_contem_o_tipo": [(ROTULO, "<label>\nAc&oacute;rd&atilde;os e S&uacute;mulas</label>")],
-    "texto_em_outra_caixa": [(TEXTO, "953 Documentos encontrados")],
+    "texto_sem_encontrados": [(TEXTO, "953 documentos listados")],
+    "texto_sem_numero": [(TEXTO, "documentos encontrados")],
     "link_sem_onclick": [(ONCLICK, "")],
     "onclick_sem_par": [(PAR, "{}")],
     "link_fora_de_td": [(CELULA_DO_LINK, '<div class="text-right"><a')],
@@ -103,15 +105,15 @@ def test_escolha_tipo_padrao():
     ["acórdãos", "Acórdãos ", "Acórdão", "Acordaos", "Decisões", "Monocráticas", "Sentenças"],
 )
 def test_escolha_exige_rotulo_exato(tipo):
-    mensagem = f"Could not find escolha button for '{tipo}'"
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
+    mensagem = f"TJPE passo 3: escolha do tipo: a escolha não traz o link de documentos de '{tipo}'."
+    with pytest.raises(PaginaInesperadaError, match=f"^{re.escape(mensagem)}$"):
         extract_escolha_button_id(_pagina(), tipo)
 
 
 @pytest.mark.parametrize("trocas", PARAMETROS_INVALIDAS)
 def test_escolha_linha_invalida_nao_serve(trocas):
     html = _pagina_com(_linha_alterada(trocas))
-    with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
+    with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         extract_escolha_button_id(html)
 
 
@@ -138,6 +140,9 @@ def test_escolha_primeira_linha_valida_vence():
         pytest.param(
             [(TEXTO, "953 <span>documentos</span> encontrados")], ID_ACORDAOS, id="texto_partido_por_tag"
         ),
+        pytest.param([(TEXTO, "953 Documentos encontrados")], ID_ACORDAOS, id="texto_em_outra_caixa"),
+        # O portal escreve assim o tipo com 1 documento (``um_documento_escolha.html``).
+        pytest.param([(TEXTO, "1 documento encontrado")], ID_ACORDAOS, id="texto_no_singular"),
         pytest.param(
             [(ROTULO, "<label>\nAc&oacute;rd&atilde;os&nbsp;</label>")], ID_ACORDAOS, id="rotulo_com_nbsp"
         ),
@@ -182,5 +187,5 @@ def test_escolha_tipo_vazio_aceita_linha_sem_label():
     ],
 )
 def test_escolha_estrutura_incompleta(html):
-    with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
+    with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         extract_escolha_button_id(html)

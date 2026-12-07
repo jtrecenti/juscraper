@@ -2,7 +2,7 @@
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
 injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/trf3/conftest.py`` desliga o adapter no raspador; os testes que o
+``tests/conftest.py`` desliga o adapter no raspador; os testes que o
 querem montado pedem ``tls_real``.
 """
 from __future__ import annotations
@@ -16,7 +16,8 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.trf3._tls import TLSNavegadorAdapter
+from juscraper.core.exceptions import ExtraAusenteError
+from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from tests.trf3._cjsg_mock import add_search, corpo_busca
@@ -130,9 +131,10 @@ def curl_falso(monkeypatch):
     return modulo
 
 
-def _sessao_com_adapter() -> requests.Session:
+def _sessao_com_adapter(prefixo: str = f"{BASE_URL_2G}/") -> requests.Session:
     session = requests.Session()
-    session.mount(f"{BASE_URL_2G}/", TLSNavegadorAdapter())
+    session.trust_env = False  # sem os proxies das variáveis de ambiente de quem roda o teste
+    session.mount(prefixo, TLSNavegadorAdapter())
     session.headers.update({"Connection": "keep-alive", "Accept-Encoding": "gzip", "x-pagina-origem": "origem"})
     return session
 
@@ -181,15 +183,50 @@ def test_caminho_de_ca_segue_para_o_curl(curl_falso):
     assert sessao.chamadas[0][2]["verify"] == "/caminho/ca.pem"
 
 
-def test_reusa_a_sessao_curl_e_fecha_com_a_sessao_requests(curl_falso):
+def test_post_leva_o_corpo_do_formulario(curl_falso):
+    """O formulário do ``POST`` do ``cjsg`` chega ao ``curl_cffi`` como corpo da requisição."""
+    _sessao_com_adapter(SEARCH_URL).post(SEARCH_URL, data={"txtPesquisaLivre": "medicamento", "tema": "3"})
+
+    [(method, url, kwargs)] = curl_falso.sessoes[0].chamadas
+    assert (method, url) == ("POST", SEARCH_URL)
+    assert kwargs["data"] == "txtPesquisaLivre=medicamento&tema=3"
+
+
+def test_proxies_da_sessao_seguem_para_o_curl(curl_falso):
+    """``proxies`` da sessão ``requests`` vão ao ``curl_cffi``; sem eles, nenhum proxy."""
+    session = _sessao_com_adapter()
+    session.get(URL_BUSCA, proxies={"https": "http://proxy.local:3128"})
+    session.get(URL_BUSCA)
+
+    com_proxy, sem_proxy = (kwargs["proxies"] for _, _, kwargs in curl_falso.sessoes[0].chamadas)
+    assert com_proxy == {"https": "http://proxy.local:3128"}
+    assert sem_proxy is None
+
+
+@pytest.mark.usefixtures("curl_falso")
+def test_status_e_reason_do_curl_chegam_ao_erro_http(monkeypatch):
+    """O texto do status (``reason``) chega à resposta ``requests`` e à mensagem do ``raise_for_status``."""
+    monkeypatch.setattr(_RespostaCurl, "status_code", 404)
+    monkeypatch.setattr(_RespostaCurl, "reason", "Not Found")
+    resp = _sessao_com_adapter().get(URL_BUSCA)
+
+    assert (resp.status_code, resp.reason) == (404, "Not Found")
+    with pytest.raises(requests.HTTPError, match=r"^404 Client Error: Not Found for url: "):
+        resp.raise_for_status()
+
+
+def test_reusa_a_sessao_curl_fecha_com_a_sessao_requests_e_reabre_depois(curl_falso):
+    """A sessão ``curl_cffi`` serve as requisições até ``close``; a seguinte abre outra em vez de usar a fechada."""
     session = _sessao_com_adapter()
     session.get(URL_BUSCA)
     session.get(URL_BUSCA)
     session.close()
+    resp = session.get(URL_BUSCA)
 
-    [sessao] = curl_falso.sessoes
-    assert len(sessao.chamadas) == 2
-    assert sessao.fechada
+    assert resp.status_code == 200
+    assert [s.fechada for s in curl_falso.sessoes] == [True, False]
+    assert [len(s.chamadas) for s in curl_falso.sessoes] == [2, 1]
+    assert [s.impersonate for s in curl_falso.sessoes] == ["chrome", "chrome"]
 
 
 @pytest.mark.parametrize(
@@ -220,11 +257,10 @@ def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):
 
 
 @pytest.mark.usefixtures("tls_real")
-def test_sem_o_extra_cposg_levanta_import_error_com_a_instalacao(monkeypatch):
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_sem_o_extra_cposg_levanta_extra_ausente_com_a_instalacao(extra_ausente):
+    extra_ausente("curl_cffi.requests")
 
-    with pytest.raises(ImportError, match=r"juscraper\[tls\]"):
+    with pytest.raises(ExtraAusenteError, match=r"^TRF3: .*`curl_cffi`.*juscraper\[tls\]"):
         jus.scraper("trf3").cposg("5021122-65.2018.4.03.6100")
 
 
@@ -249,10 +285,9 @@ def test_cjsg_usa_o_tls_do_chrome_com_o_extra_e_fecha_a_sessao(curl_falso):
 
 @pytest.mark.usefixtures("tls_real")
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_sem_o_extra_segue_com_requests(monkeypatch):
-    """Sem o extra, o ``cjsg`` não levanta ``ImportError``: a busca sai pelo ``requests``."""
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_cjsg_sem_o_extra_segue_com_requests(extra_ausente):
+    """Sem o extra, o ``cjsg`` não levanta ``ExtraAusenteError``: a busca sai pelo ``requests``."""
+    extra_ausente("curl_cffi.requests")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
     df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)

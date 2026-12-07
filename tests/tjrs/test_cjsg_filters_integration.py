@@ -81,13 +81,17 @@ def scraper() -> TJRSScraper:
 
 @pytest.fixture(scope="module")
 def total_sem_filtro(scraper: TJRSScraper) -> int:
-    return int(scraper.cjsg_download(PESQUISA, paginas=1)[0]["response"]["numFound"])
+    brutos = scraper.cjsg_download(PESQUISA, paginas=1)
+    assert isinstance(brutos, list)
+    return int(brutos[0]["response"]["numFound"])
 
 
 @pytest.mark.parametrize("nome", list(FILTROS))
 def test_filtro_restringe_o_resultado(scraper: TJRSScraper, total_sem_filtro: int, nome: str) -> None:
     filtro, campos = FILTROS[nome]
-    bruto = scraper.cjsg_download(PESQUISA, paginas=1, **filtro)[0]
+    brutos = scraper.cjsg_download(PESQUISA, paginas=1, **filtro)
+    assert isinstance(brutos, list)
+    bruto = brutos[0]
     total_com = int(bruto["response"]["numFound"])
     docs: list[dict[str, Any]] = bruto["response"]["docs"]
     fora = [

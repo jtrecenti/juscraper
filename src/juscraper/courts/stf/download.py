@@ -15,6 +15,10 @@ import json
 import re
 from functools import cache
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
 BASE_URL = "https://jurisprudencia.stf.jus.br/api/search/search"
 
@@ -68,6 +72,10 @@ def _adicionar_filtro_data(consulta_bool: dict, campo: str, data_inicio: str | N
     if data_inicio:
         faixa["from"] = data_inicio
     if data_fim:
+        # ``lte`` com data sem hora cobre o dia final inteiro: o Elasticsearch
+        # completa a hora que falta com o fim do dia. Medido em 29/11/2026, na
+        # base de decisões: julgadas em 14/03/2024, 280; em 15/03, 230; de
+        # 14/03 a 15/03, 510. Publicadas: 226, 391 e 617.
         faixa["lte"] = data_fim
     consulta_bool["filter"].append({"range": {campo: faixa}})
 
@@ -89,17 +97,10 @@ def _aplicar_filtro_classe(corpo: dict, classe: str | list[str]) -> None:
 
 
 def build_payload(
-    pesquisa: str | None = None,
+    filtros: InputListarDecisoesSTF | InputContarDecisoesSTF,
     *,
     pagina: int = 1,
     tamanho_pagina: int = 10,
-    base: str = "decisoes",
-    classe: str | list[str] | None = None,
-    inteiro_teor: bool = False,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
     reference_time: str | None = None,
 ) -> dict:
     """Monta o corpo JSON enviado a ``BASE_URL``.
@@ -107,16 +108,21 @@ def build_payload(
     Compartilhado entre o scraper e o script de captura de samples.
 
     Args:
-        pesquisa (str | None): Termos de busca na sintaxe do portal. ``None`` busca tudo.
-        pagina (int): Pagina 1-based.
-        tamanho_pagina (int): Documentos por pagina. ``0`` pede so total e agregacoes.
-        base (str): ``"decisoes"`` (monocraticas) ou ``"acordaos"``.
-        classe (str | list[str] | None): Sigla(s) da classe processual (ex.: ``"Rcl"``).
-        inteiro_teor (bool): Pesquisa tambem no inteiro teor, como a opcao do portal.
-        data_julgamento_inicio, data_julgamento_fim (str | None): Datas ja no formato ``ddMMyyyy``.
-        data_publicacao_inicio, data_publicacao_fim (str | None): Datas ja no formato ``ddMMyyyy``.
-        reference_time (str | None): Referência UTC fixa para o decaimento do score.
+        filtros: Entrada validada de ``listar_decisoes`` ou ``contar_decisoes``,
+            de que saem ``pesquisa`` (termos na sintaxe do portal; vazio busca
+            tudo), ``base`` (``"decisoes"`` ou ``"acordaos"``), ``classe``
+            (sigla ou siglas, ex.: ``"Rcl"``), ``buscar_em`` e as quatro datas,
+            ja no formato ``ddMMyyyy``. ``buscar_em="ementa"`` busca nos campos
+            que o portal usa por padrao (ementa, texto da decisao, indexacao,
+            partes...); ``"inteiro_teor"`` soma a eles o inteiro teor, como a
+            opcao "pesquisar no inteiro teor".
+        pagina: Pagina 1-based.
+        tamanho_pagina: Documentos por pagina. ``0`` pede so total e agregacoes.
+        reference_time: Referência UTC fixa para o decaimento do score.
             ``None`` mantém o ``now`` do portal.
+
+    Returns:
+        O corpo JSON da busca.
 
     Raises:
         ValueError: Quando a pagina pedida comeca depois do registro 10.000.
@@ -129,7 +135,7 @@ def build_payload(
             "Divida a busca por intervalo de datas."
         )
 
-    body = copy.deepcopy(_template(base))
+    body = copy.deepcopy(_template(filtros.base))
     if reference_time is not None:
         body["query"]["function_score"]["functions"][0]["exp"]["julgamento_data"]["origin"] = reference_time
     # O score empata com frequencia (sem pesquisa, todas as decisoes julgadas no mesmo dia
@@ -141,20 +147,24 @@ def build_payload(
     busca = consulta_bool["filter"][0]["query_string"]
     reforcos = [clausula["query_string"] for clausula in consulta_bool["should"]]
 
-    consulta = traduzir_operadores(pesquisa) if pesquisa else "*"
+    consulta = traduzir_operadores(filtros.pesquisa) if filtros.pesquisa else "*"
     for clausula in [busca, *reforcos]:
         clausula["query"] = consulta
 
-    if inteiro_teor:
+    if filtros.buscar_em == "inteiro_teor":
         # Mesmos campos e pesos que o portal acrescenta com "pesquisar no inteiro teor".
         busca["fields"].append("inteiro_teor_texto.plural")
         reforcos[0]["fields"].append("inteiro_teor_texto.plural")
         reforcos[1]["fields"].append("inteiro_teor_texto.plural^0.5")
 
-    _adicionar_filtro_data(consulta_bool, "julgamento_data", data_julgamento_inicio, data_julgamento_fim)
-    _adicionar_filtro_data(consulta_bool, "publicacao_data", data_publicacao_inicio, data_publicacao_fim)
-    if classe:
-        _aplicar_filtro_classe(body, classe)
+    _adicionar_filtro_data(
+        consulta_bool, "julgamento_data", filtros.data_julgamento_inicio, filtros.data_julgamento_fim
+    )
+    _adicionar_filtro_data(
+        consulta_bool, "publicacao_data", filtros.data_publicacao_inicio, filtros.data_publicacao_fim
+    )
+    if filtros.classe:
+        _aplicar_filtro_classe(body, filtros.classe)
 
     body["from"] = inicio
     body["size"] = min(tamanho_pagina, MAX_REGISTROS - inicio)

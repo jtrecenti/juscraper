@@ -19,9 +19,10 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import ConfigDict, field_validator
+from pydantic import ConfigDict, field_validator, model_validator
 
-from ...schemas import InteiroSemBool, OutputCJSGBase, SearchBase
+from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase
+from .download import DATA_INICIO_PISO
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -43,7 +44,7 @@ TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
 
-class InputListarDecisoesFalcao(SearchBase):
+class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     """Filtros aceitos por :meth:`FalcaoScraper.listar_decisoes`.
 
     Herda ``pesquisa`` (obrigatorio) e ``paginas`` de :class:`SearchBase`
@@ -71,17 +72,28 @@ class InputListarDecisoesFalcao(SearchBase):
         somente_ementa: Busca ``texto`` apenas nas ementas. Backend:
             ``pesquisaSomenteNasEmentas``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
-            ``ordenacao``. Default ``None`` (relevancia).
+            ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
+            na coleta de todas as paginas e com ``retomada``, salvo em
+            ``precedentes``; relevancia do backend nos demais casos.
         data_juntada_inicio: Limite inferior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataInicio``. Opcional.
         data_juntada_fim: Limite superior de ``dataJuntada`` (ISO
-            ``AAAA-MM-DD``). Backend: ``dataFim``. Opcional.
+            ``AAAA-MM-DD``). Backend: ``dataFim``. Opcional; sem
+            ``data_juntada_inicio``, ``dataInicio`` vai como ``1900-01-01``.
+        retomada: Pasta de paginas e manifesto da coleta retomavel
+            (:class:`RetomadaMixin`); a pasta com a coleta da mesma busca e
+            retomada sem requisitar as paginas ja gravadas. Nao vai ao
+            backend. Default ``None``. Os nomes antigos ``checkpoint_dir`` e
+            ``resume`` sao resolvidos no client, antes do schema.
+        auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
+            com mais de 200 documentos, que o backend não entrega inteira
+            (:class:`AutoChunkMixin`).
+            Nao vai ao backend. Default ``True``.
 
     Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra
     por data de juntada do documento (nao julgamento nem publicacao), entao
-    reusar ``data_julgamento_*``/``data_publicacao_*`` ou o alias generico
-    ``data_inicio/fim`` (que ``normalize_datas`` mapeia para julgamento)
-    induziria o usuario a erro. Mesmo racional da excecao do
+    reusar ``data_julgamento_*``/``data_publicacao_*`` induziria o usuario a
+    erro. Mesmo racional da excecao do
     ``DatajudScraper`` (``data_ajuizamento_*``).
     """
 
@@ -135,6 +147,20 @@ class InputListarDecisoesFalcao(SearchBase):
                 f"ordenacao invalida: {v!r}. Aceitas: {', '.join(ORDENACOES)}."
             )
         return v
+
+    @model_validator(mode="after")
+    def _fim_depois_do_piso(self) -> InputListarDecisoesFalcao:
+        """Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
+
+        As duas datas chegam em ISO (o client as converte antes do schema), que ordena como texto.
+        """
+        fim = self.data_juntada_fim
+        if self.data_juntada_inicio is None and fim is not None and fim < DATA_INICIO_PISO:
+            raise ValueError(
+                f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
+                "o início que a busca envia quando só o limite superior é informado."
+            )
+        return self
 
 
 class OutputListarDecisoesFalcao(OutputCJSGBase):

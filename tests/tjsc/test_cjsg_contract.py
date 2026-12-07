@@ -13,6 +13,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL, build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample_bytes
 
 # Page 1 (``listar_resultados``) emits ``ORGAO JULGADOR`` per hit; the AJAX
@@ -40,7 +41,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         status=200,
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
-            build_cjsg_form_body(pesquisa, page=pagina), allow_blank=True
+            build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
         )],
     )
 
@@ -91,16 +92,17 @@ def test_cjsg_single_page(mocker):
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJSG_PAGE1_FIELDS
     assert len(df) > 0
-    # The eproc link text is "<number>/TJSC", including legacy non-CNJ numbers
-    # such as "0000.20.13.007510-0/TJSC"; the suffix must not leak into ``processo``.
-    assert not df["processo"].str.endswith("/TJSC").any()
+    # The eproc link text is "<number>/TJSC" or "<number>/SC", including legacy
+    # non-CNJ numbers such as "0000.20.13.007510-0/TJSC"; the suffix must not
+    # leak into ``processo``.
+    assert not df["processo"].str.contains("/").any()
     hit_urls = {call.request.url for call in responses.calls}
     assert hit_urls == {SEARCH_URL}
 
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample contains "9 documentos encontrados", which
     the regex ``(\d+)\s*documentos?\s*encontrados?`` resolves to 1 page
