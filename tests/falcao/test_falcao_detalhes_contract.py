@@ -16,6 +16,7 @@ from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, timeout_enviado
+from tests.falcao._pasta_antiga import na_pasta_antiga
 from tests.falcao.test_falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
 from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
@@ -108,6 +109,7 @@ _AVISO_DE_ALCANCE = (
 )
 
 
+@na_pasta_antiga
 @responses.activate
 def test_aviso_de_alcance_cita_o_agregador_e_a_divisao(falcao, monkeypatch, tmp_path):
     """O mesmo aviso na coleta e na retomada do checkpoint completo, que lê o total do manifesto."""
@@ -153,6 +155,7 @@ def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
         falcao.listar_decisoes("dano moral", data_juntada_fim="1899-12-31")
 
 
+@na_pasta_antiga
 @responses.activate
 def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, tmp_path):
     reduzir_tetos(monkeypatch)
@@ -169,6 +172,7 @@ def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, 
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=1, **_JANELA)
 
 
+@na_pasta_antiga
 @responses.activate
 def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
     checkpoint = tmp_path / "coleta"

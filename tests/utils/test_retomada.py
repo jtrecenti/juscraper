@@ -298,6 +298,22 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     assert list(df["classe"]) == [198, "198", 198, "198", 198]
 
 
+def test_pagina_em_json_e_pagina_de_texto_nao_se_juntam_em_arrow(tmp_path):
+    """A página de tipos mistos vai em JSON, e a seguinte, só de texto, não: juntas, o texto viraria número."""
+    def _parse_misto(paginas: list[dict]) -> pd.DataFrame:
+        linhas = [{"id": item, "classe": 198 if item == "doc0" else "198"} for p in paginas for item in p["itens"]]
+        return pd.DataFrame(linhas, columns=["id", "classe"])
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(
+            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
+            itens_da_pagina=_itens, retomada=retomada,
+        )
+
+    assert list(tabela_da_retomada(tmp_path, _parse_misto)["classe"]) == [198, "198", "198", "198", "198"]
+
+
 class _EntradaComData(PaginasMixin, RetomadaMixin):
     pesquisa: str = "dano"
     data_julgamento_inicio: str | None = None

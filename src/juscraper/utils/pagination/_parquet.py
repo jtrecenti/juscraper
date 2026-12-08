@@ -69,7 +69,7 @@ def _para_pandas(lida: pa.Table) -> pd.DataFrame:
     metadados do pandas guardam.
     """
     tabela: pd.DataFrame = lida.to_pandas()
-    for coluna in json.loads((lida.schema.metadata or {}).get(COLUNAS_JSON, b"[]")):
+    for coluna in json.loads(_em_json(lida.schema) or b"[]"):
         tabela[coluna] = tabela[coluna].map(lambda valor: None if valor is None else json.loads(valor))
     _repor_unidades(tabela, lida.schema.pandas_metadata or {})
     return tabela
@@ -94,6 +94,11 @@ def _inteiro_com_nulo(um: pa.DataType, outro: pa.DataType) -> bool:
     return any(pa.types.is_null(a) and pa.types.is_integer(b) for a, b in ((um, outro), (outro, um)))
 
 
+def _em_json(schema: pa.Schema) -> bytes | None:
+    """As colunas que a tabela gravou em JSON (:data:`COLUNAS_JSON`), como estão nos metadados."""
+    return (schema.metadata or {}).get(COLUNAS_JSON)
+
+
 def _unificar(grupo: pa.Schema, outra: pa.Schema) -> pa.Schema | None:
     """O schema do grupo com a ``outra`` tabela, se ela se junta a ele em Arrow; ``None`` se não.
 
@@ -105,7 +110,7 @@ def _unificar(grupo: pa.Schema, outra: pa.Schema) -> pa.Schema | None:
     """
     if grupo.names != outra.names:
         return None
-    if (grupo.metadata or {}).get(COLUNAS_JSON) != (outra.metadata or {}).get(COLUNAS_JSON):
+    if _em_json(grupo) != _em_json(outra):
         return None
     if any(_inteiro_com_nulo(a.type, b.type) for a, b in zip(grupo, outra, strict=True)):
         return None
@@ -121,7 +126,9 @@ def _grupos(pasta: Path, arquivos: Iterable[str]) -> list[list[pa.Table]]:
     schema: pa.Schema | None = None  # o do último grupo; muda só quando um item nulo se junta a ele
     for arquivo in arquivos:
         lida = pq.read_table(pasta / arquivo)
-        unificado = None if schema is None else (schema if schema == lida.schema else _unificar(schema, lida.schema))
+        # O ``==`` do Arrow ignora os metadados: a página com a coluna em JSON e a de texto puro seriam iguais.
+        igual = schema is not None and schema == lida.schema and _em_json(schema) == _em_json(lida.schema)
+        unificado = None if schema is None else (schema if igual else _unificar(schema, lida.schema))
         if unificado is None:
             grupos.append([lida])
             schema = lida.schema

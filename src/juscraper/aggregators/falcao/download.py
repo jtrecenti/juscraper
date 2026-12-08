@@ -25,14 +25,17 @@ Guardas do backend descobertas por engenharia reversa (ver ``schemas.py``):
 """
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 import string
 from datetime import date
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import requests
 
+from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from ...core.parse_utils import corpo_json
 
@@ -232,6 +235,11 @@ def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
         raise BuscaRecusadaPeloBackendError(str(mensagem), response=resp, pagina=pagina)
 
 
+def _csv_ordenado(valor: str) -> str:
+    """Os valores do CSV em ordem: a mesma lista em outra ordem é a mesma busca."""
+    return ",".join(sorted(valor.split(",")))
+
+
 def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
     """Parametros que definem a busca de um checkpoint, sem pagina nem sessao.
 
@@ -242,8 +250,40 @@ def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
     identidade = {k: v for k, v in params.items() if k not in ("sessionId", "page")}
     for chave in _FILTROS_CSV.values():
         if chave in identidade:
-            identidade[chave] = ",".join(sorted(identidade[chave].split(",")))
+            identidade[chave] = _csv_ordenado(identidade[chave])
     return identidade
+
+
+def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
+    """Os filtros multivalorados como a pasta de ``retomada`` os identifica: CSV com os valores ordenados.
+
+    A mesma lista em outra ordem, ou o valor único em texto e em lista, é a
+    mesma busca, como em :func:`identidade_da_busca`; a requisição segue a
+    ordem passada. Vai como ``identidade=`` de
+    :func:`~juscraper.utils.pagination.baixar_com_retomada`, no lugar dos
+    campos do schema de mesmo nome.
+    """
+    return {
+        nome: None if valor is None or valor == [] else _csv_ordenado(_as_csv(valor))
+        for nome in _FILTROS_CSV
+        for valor in [getattr(inp, nome)]
+    }
+
+
+def janela_da_busca(inp: InputListarDecisoesFalcao, inicio: str | None, fim: str | None) -> InputListarDecisoesFalcao:
+    """A busca restrita à janela de data de juntada."""
+    return inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
+
+
+def gravar_json(arquivo: Path, conteudo: dict) -> None:
+    """Grava a página JSON por troca atômica: arquivo truncado não passa por página concluída."""
+    gravar_arquivo(json.dumps(conteudo, ensure_ascii=False).encode("utf-8"), arquivo)
+
+
+def apagar_paginas(diretorio: Path, colecao: str) -> None:
+    """Apaga as páginas JSON da coleção gravadas na raiz de ``diretorio``."""
+    for arquivo in diretorio.glob(f"{colecao}_*.json"):
+        arquivo.unlink()
 
 
 def _as_csv(valor: str | list[str]) -> str:
