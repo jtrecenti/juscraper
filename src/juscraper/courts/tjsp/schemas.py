@@ -134,14 +134,11 @@ class _ConsultaPorCnjTJSP(CnjInputBase):
     def _lista(cls, valor: object) -> list[Any]:
         if isinstance(valor, str):
             return [valor]
-        if isinstance(valor, (pd.DataFrame, Mapping)):
-            raise TypeError(
-                f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}; "
-                'para a tabela, passe a coluna dos números, como df["id_cnj"].'
-            )
-        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, bytearray)):
+        tabela = isinstance(valor, (pd.DataFrame, Mapping))
+        if isinstance(valor, Iterable) and not tabela and not isinstance(valor, (bytes, bytearray)):
             return list(valor)
-        raise TypeError(f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}.")
+        dica = '; para a tabela, passe a coluna dos números, como df["id_cnj"]' if tabela else ""
+        raise TypeError(f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}{dica}.")
 
     @field_validator("method", mode="before")
     @classmethod
