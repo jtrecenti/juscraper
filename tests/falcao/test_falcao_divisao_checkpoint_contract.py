@@ -1,4 +1,8 @@
-"""Contratos (offline) da busca dividida por data com ``retomada`` no Falcao.
+"""Contratos (offline) da busca dividida por data na pasta antiga do Falcao (``retomada``).
+
+A pasta gravada até a 0.6.0 segue lida e retomada pelo código antigo até a
+0.8.0, com ``DeprecationWarning``; a fixture ``pasta_antiga`` leva a ele toda
+pasta. A divisão na pasta nova está em ``test_listar_decisoes_retomada_contract.py``.
 
 A coleta que passa do alcance é a que mais precisa do checkpoint: não cabe na cota
 de um dia. Cada janela guarda as próprias páginas em ``janelas/``, e a retomada
@@ -23,6 +27,7 @@ from juscraper.aggregators.falcao.download import DATA_INICIO_PISO, SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import urls_enviadas
+from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM
 from tests.falcao.test_falcao_divisao_contract import (
     _FIM,
@@ -38,6 +43,8 @@ from tests.falcao.test_falcao_divisao_contract import (
 
 _RECENTE, _ANTIGA = ("2024-01-03", "2024-01-04"), ("2024-01-01", "2024-01-02")
 _DIVIDIDA = "dividida por data_juntada"
+
+pytestmark = PASTA_ANTIGA
 
 
 @pytest.fixture
@@ -96,7 +103,7 @@ def test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira(falcao, tmp_path):
     # A página 1 da busca diz que ela passa do teto e é a da primeira janela: não é pedida de novo.
     assert _pedidas() == [(_INICIO, _FIM, 1), (*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
     assert sorted(p.name for p in checkpoint.iterdir()) == [
-        *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
+        ".lock", *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
     ]
     assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": True, "corte": "proporcional"}
 
@@ -418,3 +425,39 @@ def test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim(falcao, tmp_p
             "dano moral", retomada=tmp_path / "coleta", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=inicio,
         )
     assert _pedidas()[:2] == [(inicio, None, 1), (*janela, 1)]
+
+
+@responses.activate
+def test_dia_unico_acima_do_alcance_que_falha_no_meio_aponta_a_pasta_antiga(falcao, tmp_path):
+    """O dia só acima do alcance não se divide, e a mensagem da divisão pediria ``paginas=``, que a pasta recusa."""
+    dia, checkpoint = "2024-01-03", tmp_path / "coleta"
+    responder = _registrar({(dia, dia): _TETO})
+
+    def falhar_na_segunda(request):
+        return (404, {}, "") if _consulta(request.url)["page"] == "1" else responder(request)
+
+    responses.reset()
+    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_segunda)
+    with (
+        pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia}"),
+        pytest.raises(ColetaParcialError, match=r"^Falcao: a coleta parou \(") as captura,
+    ):
+        falcao.listar_decisoes(
+            "dano moral", retomada=checkpoint, tamanho_pagina=_POR_PAGINA, data_juntada_inicio=dia, data_juntada_fim=dia
+        )
+
+    assert "paginas=" not in str(captura.value)
+    assert any(str(checkpoint) in nota and "mesma retomada=" in nota for nota in captura.value.__notes__)
+    assert isinstance(captura.value.__cause__, requests.HTTPError)
+    assert len(captura.value.resultado) == _POR_PAGINA
+
+
+@responses.activate
+def test_falha_na_divisao_da_pasta_antiga_diz_a_janela_e_nao_as_datas_a_pedir(falcao, tmp_path):
+    checkpoint = tmp_path / "coleta"
+    _bloquear_na(_registrar(_metades()), 3)
+    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError) as captura:
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+
+    assert str(captura.value).startswith(f"Falcao: a coleta dividida por data_juntada parou na janela de {_RECENTE[0]}")
+    assert "data_juntada_inicio e data_juntada_fim" not in str(captura.value)
