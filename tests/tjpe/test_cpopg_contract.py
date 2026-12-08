@@ -626,7 +626,7 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tm
     for _ in ids[1:]:
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
 
-    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
+    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=tmp_path)
 
     row = df.iloc[0]
     assert row["motivo_falha"] is None

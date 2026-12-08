@@ -22,6 +22,7 @@ fica em :mod:`.cjsg_download`, :mod:`.cjsg_parse` e :mod:`.cjsg_schemas`.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
@@ -97,7 +98,7 @@ class TRF3Scraper(PJeAPIScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe do TRF3.
@@ -188,7 +189,7 @@ class TRF3Scraper(PJeAPIScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 2º grau na consulta pública do PJe do TRF3.

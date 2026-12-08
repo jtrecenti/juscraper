@@ -26,7 +26,7 @@ from .schemas import InputCJPGTJSP, InputCJSGTJSP
 logger = logging.getLogger("juscraper.tjsp")
 
 
-def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) -> pd.DataFrame:
+def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
     """Leva os PDFs de ``download_pecas`` da pasta de download, que ``cpopg`` apaga, para ``destino``.
 
     Mantém o caminho relativo (``cpopg/<cnj>/documentos/<cdDocumento>.pdf``),
@@ -279,7 +279,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self,
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
@@ -322,7 +322,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         *,
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
     ) -> dict[str, pd.DataFrame]:
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.
 
@@ -414,7 +414,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self,
         id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         *,
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
@@ -447,7 +447,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self.set_method(method)
         validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
         falhas = self._baixar_cpopg(
-            _lista_de_cnjs(id_cnj), diretorio or self.download_path,
+            _lista_de_cnjs(id_cnj), str(diretorio or self.download_path),
             baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
         )
         avisar_falhas_de_processo(
@@ -542,7 +542,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self,
         id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
     ) -> dict[str, str]:
         """Baixa as páginas HTML do CPOSG.
 
@@ -560,7 +560,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 devolve no DataFrame, como o :meth:`cposg`.
         """
         self.set_method(method)
-        falhas = self._baixar_cposg(_lista_de_cnjs(id_cnj), diretorio or self.download_path)
+        falhas = self._baixar_cposg(_lista_de_cnjs(id_cnj), str(diretorio or self.download_path))
         avisar_falhas_de_processo(
             falhas, [], "TJSPScraper.cposg_download",
             "Esses processos ficam sem arquivo; cposg_parse os devolve no DataFrame",

@@ -100,7 +100,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     download_path, diretorio = tmp_path / "download", tmp_path / "destino"
 
     result = jus.scraper("tjsp", download_path=str(download_path)).cpopg(
-        CNJ_INCIDENTE, download_pecas=True, diretorio=str(diretorio)
+        CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio
     )
 
     assert _documentos_pedidos() == list(PUBLICOS)
