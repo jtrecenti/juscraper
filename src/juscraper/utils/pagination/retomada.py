@@ -10,13 +10,14 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
   hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
   na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e a regra de corte delas e, na busca por cursor,
-  as partes que chegaram ao fim;
+  o fim fixado das janelas e a regra de corte delas e as partes que
+  chegaram ao fim (a busca por cursor, a janela conferida);
 - ``indice.jsonl``: uma linha por unidade concluída (com quantos itens e as
   chaves dela, para a conferência de repetição, o motivo do item que falhou
   e o cursor da página seguinte); na busca dividida, uma por janela visitada
   (com o total dela) e, no portal que responde com um índice de listas, uma
-  com as listas da janela e uma com o total de cada lista. O arquivo só
+  com as listas da janela e uma com o total de cada lista; na tentativa que
+  recomeça, uma que descarta as unidades gravadas da parte. O arquivo só
   recebe linhas no fim, e a última linha de uma unidade vale;
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
   do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
@@ -39,7 +40,6 @@ import functools
 import hashlib
 import json
 import os
-import re
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
@@ -53,7 +53,7 @@ from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
-from ..texto import para_ascii
+from .chaves import chave_da_parte
 from .selecao import identificar_selecao
 
 if TYPE_CHECKING:
@@ -152,68 +152,6 @@ def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     except (OSError, ValueError, AttributeError):
         return {}
     return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
-
-
-def chave_canonica(chave: Hashable) -> Hashable:
-    """A chave de um item como ela volta do ``indice.jsonl``: texto e inteiro ficam, o resto vira texto JSON.
-
-    A conferência de repetição e a retirada dos repetidos entre janelas
-    comparam as chaves da página nova com as das páginas gravadas; as duas
-    passam por aqui.
-    """
-    if chave is None or isinstance(chave, (str, int)):
-        return chave
-    return json.dumps(chave, ensure_ascii=False, sort_keys=True, default=str)
-
-
-def chaves_canonicas(lidos: ItensDaPagina | None) -> ItensDaPagina | None:
-    """``(n_itens, chaves)`` com as chaves por :func:`chave_canonica`."""
-    if lidos is None:
-        return None
-    n_itens, chaves = lidos
-    return n_itens, [chave_canonica(chave) for chave in chaves]
-
-
-def chave_da_janela(inicio: str | None, fim: str | None) -> str:
-    """A janela de datas como nome de pasta e chave do índice: ``AAAA-MM-DD_AAAA-MM-DD``, vazio no limite aberto."""
-    return f"{inicio or ''}_{fim or ''}"
-
-
-def chave_da_parte(nome: str) -> str:
-    """O nome de uma parte (lista do índice, meio de tramitação) como nome de pasta, em ASCII.
-
-    Os acentos saem (``"Acórdãos"`` vira ``"Acordaos"``): o sistema de
-    arquivos que grava o nome acentuado em outra forma Unicode (o HFS+ do
-    Mac) devolveria, na listagem da pasta, um nome que o índice não acha. O
-    que não é letra, dígito, ``.`` ou ``-`` vira ``_``; a barra separa as
-    partes na chave, e não pode vir do nome.
-    """
-    return re.sub(r"[^A-Za-z0-9.-]+", "_", para_ascii(nome)).strip("_.") or "_"
-
-
-def chaves_das_listas(nomes: list[str]) -> list[str]:
-    """As chaves (:func:`chave_da_parte`) das listas de um índice, sem repetir.
-
-    Nomes diferentes que dão a mesma chave (``"A/B"`` e ``"A_B"``) levam todos
-    um sufixo tirado do nome, e não da posição: a ordem do índice pode mudar
-    entre sessões, e cada lista tem de voltar à sua parte. Só o nome repetido
-    igual leva a posição.
-    """
-    simples = [chave_da_parte(nome) for nome in nomes]
-    nomes_por_chave: dict[str, set[str]] = {}
-    for nome, chave in zip(nomes, simples, strict=True):
-        nomes_por_chave.setdefault(chave, set()).add(nome)
-    chaves: list[str] = []
-    usadas: set[str] = set()
-    for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
-        chave = simples_do_nome
-        if len(nomes_por_chave[chave]) > 1:
-            chave = f"{chave}-{hashlib.sha256(nome.encode('utf-8')).hexdigest()[:8]}"
-        if chave in usadas:
-            chave = f"{chave}-{posicao + 1}"
-        usadas.add(chave)
-        chaves.append(chave)
-    return chaves
 
 
 UNIDADES: dict[str, tuple[str, str, str]] = {
@@ -349,13 +287,17 @@ class _Indice:
         """Põe no índice em memória uma linha do ``indice.jsonl``, lida da pasta ou acabada de gravar.
 
         O total e as listas de uma janela, e a unidade gravada de novo (o item
-        que falhou e foi pedido outra vez), valem pelo último registro.
+        que falhou e foi pedido outra vez), valem pelo último registro. O
+        registro ``descartar`` tira da parte as unidades gravadas antes dele
+        (:meth:`Retomada.descartar`).
         """
         parte = registro["janela"] or ""
         if "total" in registro:
             self.janelas[parte] = registro["total"]
         elif "listas" in registro:
             self.listas[parte] = registro["listas"]
+        elif registro.get("descartar"):
+            self.paginas.pop(parte, None)  # a tentativa que recomeça: as unidades gravadas antes saem
         else:
             self.paginas.setdefault(parte, {})[registro["pagina"]] = PaginaGravada(
                 registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
@@ -656,6 +598,29 @@ class Retomada:
             registro["cursor"] = cursor
         self._estado.acrescentar(registro)
 
+    def descartar(self, janela: str | None = None) -> int:
+        """Tira do índice e da leitura as unidades gravadas desta parte (ou da ``janela``), sem apagar arquivos.
+
+        Para a coleta cuja tentativa recomeça: a parte incompleta cujo total
+        mudou entre as sessões é baixada de novo desde a primeira unidade, e as
+        unidades da tentativa anterior não entram na tabela, na coleta parcial
+        nem em :meth:`gravadas`. Vai para o ``indice.jsonl`` uma linha, que
+        vale no ponto em que está: as unidades gravadas depois dela são as da
+        nova tentativa. Os arquivos ficam na pasta, e a nova tentativa grava
+        por cima dos de mesmo número; a queda entre o arquivo novo e a linha
+        dele faz a retomada pedir a unidade de novo, como em :meth:`gravar`. O
+        total, as listas e a conclusão da parte não mudam. Sem unidade
+        gravada, não grava nada.
+
+        Returns:
+            Quantas unidades saíram.
+        """
+        chave = self._chave(janela)
+        n_unidades = len(self._indice.paginas.get(chave, {}))
+        if n_unidades:
+            self._estado.acrescentar({"janela": chave, "descartar": True})
+        return n_unidades
+
     def ultima(self) -> tuple[int, PaginaGravada] | None:
         """A maior unidade gravada nesta parte e o registro dela (com o ``cursor``); ``None`` sem nenhuma."""
         gravadas = self._indice.paginas.get(self._chave(), {})
@@ -684,11 +649,15 @@ class Retomada:
 
     @property
     def concluida(self) -> bool:
-        """Se a busca por cursor desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
+        """Se a coleta desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
         return self._chave() in self.manifesto["concluidas"]
 
     def concluir(self) -> None:
-        """Registra que a busca por cursor desta parte chegou ao fim: a retomada não a pede de novo."""
+        """Registra que a coleta desta parte chegou ao fim: a retomada não a pede de novo.
+
+        A busca por cursor a conclui na última página; a coleta que confere
+        cada parte no fim (a contagem de novo, as chaves), depois da conferência.
+        """
         if not self.concluida:
             self.manifesto["concluidas"].append(self._chave())
             self._estado.gravar_manifesto()

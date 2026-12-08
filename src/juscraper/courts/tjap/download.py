@@ -12,7 +12,7 @@ from tqdm import tqdm
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
 from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
-from juscraper.utils.pagination.retomada import chaves_canonicas
+from juscraper.utils.pagination.chaves import chaves_canonicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
 from .schemas import InputCJSGTJAP

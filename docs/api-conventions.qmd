@@ -766,10 +766,15 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   (`cjsg_parse` on the folder returns every row). TJAP does not publish
   the total: a short page already stored ends the resume without a request,
   and there is no warning of a changed total.
-  STF `listar_decisoes` and Falcão `listar_decisoes` and
-  `listar_decisoes_download` take the same `retomada`, with their own folder
-  format (STF: the windows of its split and a checksum per page; Falcão: the
-  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
+  STF `listar_decisoes` uses the same folder format, with each date window
+  of its full collection stored apart (see "STF collection and checkpoints").
+  A folder written by juscraper 0.6.0 or earlier in the old STF format
+  (`manifest.json` with `version` 1 and a checksummed JSON file per page) is
+  still read and resumed, with a `DeprecationWarning`, until 0.8.0, when that
+  support is removed; finish that collection in it, and start new ones in a
+  new folder. Falcão `listar_decisoes` and `listar_decisoes_download` take the
+  same `retomada` with their own folder format (the JSON of each page). In
+  STF and Falcão, the old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
   STM `baixar_modais` stores one item per modal (a decision × modal pair, by
@@ -1079,9 +1084,11 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   PDF path, or `None` without `download_pecas`, for password-protected
   documents and for documents whose download failed.
 - **Where files go.** `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`.
-  `cpopg` deletes its download folder at the end, so `diretorio` is
-  required with `download_pecas=True`, is only accepted with it, and cannot
-  be inside `download_path`. `cpopg_download(..., download_pecas=True)`
+  `cpopg` downloads into a new folder inside `download_path`
+  (`cpopg_composto/<timestamp>_<suffix>`) and deletes that folder at the
+  end, so `diretorio` is required with `download_pecas=True` and is only
+  accepted with it. It may be inside `download_path`: files already there
+  are neither read nor deleted. `cpopg_download(..., download_pecas=True)`
   writes the PDFs next to the process HTML.
 - **Cost.** Two requests per public document (the folder page and the
   PDF), after the movement pages of the process: eSAJ only opens a document

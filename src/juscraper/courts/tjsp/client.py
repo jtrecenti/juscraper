@@ -1,7 +1,6 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
-import logging
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
@@ -13,6 +12,7 @@ import pandas as pd
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.download import pasta_da_chamada
 from .._esaj.schemas import InputCJSGEsajBase
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
@@ -23,11 +23,9 @@ from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import InputCJPGTJSP, InputCJSGTJSP
 
-logger = logging.getLogger("juscraper.tjsp")
-
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
-    """Leva os PDFs de ``download_pecas`` da pasta de download, que ``cpopg`` apaga, para ``destino``.
+    """Leva os PDFs de ``download_pecas`` da pasta da chamada, que ``cpopg`` apaga, para ``destino``.
 
     Mantém o caminho relativo (``cpopg/<cnj>/documentos/<cdDocumento>.pdf``),
     o mesmo de ``cpopg_download(..., diretorio=destino)``. Um documento ligado
@@ -342,16 +340,16 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 Documento com senha do processo fica de fora. Só com
                 ``baixar_movimentacoes=True``. Default ``False``.
             diretorio: Onde ficam os PDFs de ``download_pecas``,
-                que o exige: ``cpopg`` apaga a pasta de download ao terminar.
+                que o exige: ``cpopg`` apaga ao terminar a pasta em que baixou.
                 Os PDFs vão para
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Não
-                pode ficar dentro de :attr:`download_path`. Default ``None``.
+                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
+                Default ``None``.
 
         Raises:
             ValueError: Quando ``method`` não é suportado, quando há
                 arquivos baixados, nenhum pode ser lido e nenhum outro
-                processo do lote falhou no download (nesse caso o diretório
-                de download não é apagado), ou quando
+                processo do lote falhou no download (nesse caso a pasta da
+                chamada não é apagada, e o erro traz o caminho dela), ou quando
                 ``download_pecas`` e ``diretorio`` não combinam com os demais
                 argumentos.
 
@@ -366,9 +364,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 ``download_pecas``, para documento com senha e para o que falhou
                 (as falhas saem num ``UserWarning``).
 
-                Todo CNJ pedido, e só ele, aparece em ``basicos``: o que um
-                ``cpopg_download`` anterior deixou em :attr:`download_path`
-                fica de fora. A coluna ``motivo_falha``
+                Todo CNJ pedido, e só ele, aparece em ``basicos``. O ``cpopg``
+                baixa numa pasta nova, ``<download_path>/cpopg_composto/<data>_<sufixo>``,
+                e ao terminar apaga só ela: o que um ``cpopg_download``
+                anterior ou o usuário deixou em :attr:`download_path` não é
+                lido nem apagado. A coluna ``motivo_falha``
                 e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
                 linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
                 a consulta diz não ter o número, ``entrada_invalida``,
@@ -388,26 +388,26 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         if download_pecas != (diretorio is not None):
             raise ValueError(
                 "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
-                "cpopg apaga a pasta de download ao terminar."
+                "cpopg apaga ao terminar a pasta em que baixou."
             )
-        if diretorio is not None and Path(diretorio).resolve().is_relative_to(Path(self.download_path).resolve()):
-            raise ValueError(f"diretorio {diretorio!r} fica dentro de download_path, que cpopg apaga ao terminar.")
         ids = _lista_de_cnjs(id_cnj)
-        # Sem o aviso do download: o parse lê as falhas que ele gravou na
-        # pasta e avisa uma vez só, junto com as de leitura.
-        self._baixar_cpopg(
-            ids, self.download_path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
-        )
         # Lote vazio: nada foi pedido, e o parse da pasta vazia levantaria.
-        result = (
-            cpopg_parse_manager(self.download_path, metodo="TJSPScraper.cpopg", pedidos=ids)
-            if ids else tabelas_vazias()
-        )
-        if diretorio is not None:
-            result["movimentacoes"] = _mover_documentos(result["movimentacoes"], self.download_path, diretorio)
-        # O lote vazio não cria a pasta de download.
-        if Path(self.download_path).exists():
-            shutil.rmtree(self.download_path)
+        if not ids:
+            return tabelas_vazias()
+
+        # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
+        # ``with``: o erro ou a interrupção mantém a pasta, com os PDFs ainda
+        # não movidos, e o caminho dela vai numa nota.
+        with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
+            # Sem o aviso do download: o parse lê as falhas que ele gravou na
+            # pasta e avisa uma vez só, junto com as de leitura.
+            self._baixar_cpopg(
+                ids, str(pasta), baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
+            )
+            result = cpopg_parse_manager(str(pasta), metodo="TJSPScraper.cpopg", pedidos=ids)
+            if diretorio is not None:
+                result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), diretorio)
+        shutil.rmtree(pasta)
         return result
 
     def cpopg_download(
@@ -499,9 +499,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cposg(self, id_cnj: str | Iterable[str], method: Literal["html"] = "html") -> pd.DataFrame:
         """Consulta processos de segundo grau pelo número CNJ.
 
-        Todo CNJ pedido, e só ele, aparece no DataFrame: o que um
-        ``cposg_download`` anterior deixou em :attr:`download_path` fica de
-        fora. A coluna ``motivo_falha`` é
+        Todo CNJ pedido, e só ele, aparece no DataFrame. O ``cposg`` baixa
+        numa pasta nova, ``<download_path>/cposg_composto/<data>_<sufixo>``, e
+        ao terminar apaga só ela: o que um ``cposg_download`` anterior ou o
+        usuário deixou em :attr:`download_path` não é lido nem apagado. A
+        coluna ``motivo_falha`` é
         ``None`` no processo lido; o CNJ que não foi baixado ganha uma linha
         só com ``processo`` e o motivo (``nao_encontrado`` quando a consulta
         de 2º grau não mostra o número, ``entrada_invalida``,
@@ -527,15 +529,12 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
         self.set_method(method)
-        path = self.download_path
         ids = _lista_de_cnjs(id_cnj)
-        # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
-        self._baixar_cposg(ids, path)
-        result = cposg_parse_manager(path, metodo="TJSPScraper.cposg", pedidos=ids)
-        if Path(path).exists():
-            shutil.rmtree(path)
-        else:
-            logger.warning("[TJSP] Aviso: diretório %s não existe e não pôde ser removido.", path)
+        with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
+            # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
+            self._baixar_cposg(ids, str(pasta))
+            result = cposg_parse_manager(str(pasta), metodo="TJSPScraper.cposg", pedidos=ids)
+        shutil.rmtree(pasta)
         return result
 
     def cposg_download(
