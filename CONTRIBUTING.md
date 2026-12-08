@@ -1089,7 +1089,6 @@ Ficam fora do schema, cada um com o motivo:
 
 Pendente, ainda fora do estado-alvo:
 
-- **TJSP `cpopg`/`cposg`:** `InputCPOPGTJSP` e `InputCPOSGTJSP` não estão ligados aos métodos, e `download_pecas` sem `baixar_movimentacoes` (`validar_download_pecas`) e sem `diretorio` ficam no client. O wiring precisa manter a falha por linha do CNJ inválido, que o `id_cnj: str | list[str]` do schema recusaria no lote inteiro.
 - **STM:** `_clausula_do_termo`, tratado no PR do campo `tudo` (#702).
 
 Pronto, para cada regra de entrada nova ou movida:

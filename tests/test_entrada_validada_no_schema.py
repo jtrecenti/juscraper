@@ -22,7 +22,7 @@ ficam de fora.
 Limites conhecidos: só o nome ``inp`` é seguido. A regra sobre o argumento
 cru do método, antes do schema (o ``core`` do TJES, o ``tribunal`` do
 DataJud até o PR desta regra), e o argumento que nenhum schema declara
-(``diretorio`` do Falcão e do TJSP) não passam por ``inp`` e escapam; o
+(``diretorio`` do Falcão) não passam por ``inp`` e escapam; o
 mesmo vale para o ajudante que recebe o campo já lido como argumento com
 outro nome. A revisão cobre esses casos.
 """

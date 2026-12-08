@@ -112,6 +112,12 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
     # a falha vem antes de saber os processos. Excecao permanente.
     ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
+    # O CNJ invalido (a celula vazia, o numero de uma coluna numerica) vira a
+    # linha ``entrada_invalida`` do lote, e os demais seguem: ``list[str]``
+    # recusaria o lote inteiro. O schema guarda a colecao como ``list[Any]``,
+    # sem conferir os itens. Excecao permanente.
+    ("InputCPOPGTJSP", "id_cnj"): "TJSP: o CNJ invalido vira linha entrada_invalida, sem recusar o lote",
+    ("InputCPOSGTJSP", "id_cnj"): "TJSP: o CNJ invalido vira linha entrada_invalida, sem recusar o lote",
 }
 
 
