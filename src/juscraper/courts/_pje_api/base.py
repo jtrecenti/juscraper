@@ -249,7 +249,7 @@ class PJeAPIScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool,
-        diretorio: str | None,
+        diretorio: str | Path | None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         schema, app = self._alvo(endpoint)
@@ -397,7 +397,7 @@ class PJeAPIScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe.
@@ -517,7 +517,7 @@ class PJeAPIScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 2º grau na consulta pública do PJe.

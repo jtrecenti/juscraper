@@ -16,12 +16,13 @@ validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, ClassVar, Literal, Self
 
+import pandas as pd
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
-from ...schemas import CnjInputBase, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
     InputCJPGEsaj,
@@ -119,8 +120,10 @@ class _ConsultaPorCnjTJSP(CnjInputBase):
     ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
     de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
     número sem 20 dígitos, ou que não é texto (a célula vazia), vira a linha
-    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. O valor que
-    não é número nem coleção levanta ``TypeError``.
+    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
+    inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
+    colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
+    coleção levantam ``TypeError``.
     """
 
     id_cnj: Annotated[list[Any], ImpressaoNaIdentidade()]
@@ -131,7 +134,12 @@ class _ConsultaPorCnjTJSP(CnjInputBase):
     def _lista(cls, valor: object) -> list[Any]:
         if isinstance(valor, str):
             return [valor]
-        if isinstance(valor, Iterable):
+        if isinstance(valor, (pd.DataFrame, Mapping)):
+            raise TypeError(
+                f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}; "
+                'para a tabela, passe a coluna dos números, como df["id_cnj"].'
+            )
+        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, bytearray)):
             return list(valor)
         raise TypeError(f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}.")
 
@@ -163,15 +171,13 @@ class InputCPOPGDownloadTJSP(_ConsultaPorCnjTJSP):
         return self
 
 
-class InputCPOPGTJSP(InputCPOPGDownloadTJSP):
+class InputCPOPGTJSP(InputCPOPGDownloadTJSP, DiretorioMixin):
     """Accepted input for :meth:`TJSPScraper.cpopg`.
 
     Além das regras de :class:`InputCPOPGDownloadTJSP`, ``download_pecas`` e
     ``diretorio`` andam juntos: o ``cpopg`` apaga ao terminar a pasta em que
     baixou, e os PDFs só ficam no ``diretorio``.
     """
-
-    diretorio: str | None = None
 
     @model_validator(mode="after")
     def _diretorio_com_download_pecas(self) -> Self:

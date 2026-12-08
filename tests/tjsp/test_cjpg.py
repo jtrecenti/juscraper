@@ -598,7 +598,7 @@ def test_cjpg_download_usa_diretorio_sem_alterar_download_path(tmp_path, mocker)
         return_value=str(alternativo),
     )
 
-    resultado = scraper.cjpg_download("dano", paginas=1, diretorio=str(alternativo))
+    resultado = scraper.cjpg_download("dano", paginas=1, diretorio=alternativo)
 
     assert resultado == str(alternativo)
     assert scraper.download_path == str(tmp_path / "padrao")

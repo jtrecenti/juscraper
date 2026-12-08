@@ -259,7 +259,7 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
 @responses.activate
 def test_download_nao_guarda_pagina_alem_do_total_real(falcao, tmp_path):
     _register("acordaos", total=5, pagina=2)
-    pasta = falcao.listar_decisoes_download("dano moral", paginas=[2], diretorio=str(tmp_path))
+    pasta = falcao.listar_decisoes_download("dano moral", paginas=[2], diretorio=tmp_path)
     assert not list(Path(pasta).iterdir())
 
 

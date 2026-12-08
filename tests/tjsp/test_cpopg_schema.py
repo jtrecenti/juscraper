@@ -37,9 +37,14 @@ def test_id_cnj_nao_confere_os_itens():
     assert InputCPOPGTJSP.model_validate({"id_cnj": itens}).id_cnj == itens
 
 
-def test_id_cnj_que_nao_e_colecao_levanta_type_error():
+@pytest.mark.parametrize(
+    "id_cnj",
+    [123, None, b"123", pd.DataFrame({"id_cnj": [CNJ]}), {"id_cnj": CNJ}],
+    ids=["numero", "none", "bytes", "tabela", "dicionario"],
+)
+def test_id_cnj_que_nao_e_colecao_de_cnjs_levanta_type_error(id_cnj):
     with pytest.raises(TypeError, match="id_cnj deve ser um número CNJ ou uma coleção"):
-        InputCPOPGTJSP.model_validate({"id_cnj": 123})
+        InputCPOPGTJSP.model_validate({"id_cnj": id_cnj})
 
 
 @pytest.mark.parametrize("schema", [InputCPOPGTJSP, InputCPOPGDownloadTJSP])

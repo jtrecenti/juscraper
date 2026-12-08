@@ -11,9 +11,9 @@ from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro
+from .chaves import chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
-from .retomada import chaves_canonicas
 from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from .teto import limitar_ao_teto, recusar_alem_do_teto
 

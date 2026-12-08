@@ -269,7 +269,7 @@ class BaseScraper(ABC):
     def download_path(self, path: str) -> None:
         self._download_path = path
 
-    def _pasta_das_pecas(self, metodo: str, *, diretorio: str | None, download_pecas: bool) -> str | None:
+    def _pasta_das_pecas(self, metodo: str, *, diretorio: str | Path | None, download_pecas: bool) -> str | None:
         """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
 
         ``diretorio`` vale sobre :attr:`download_path`, que só é lido (e, sem
@@ -288,7 +288,7 @@ class BaseScraper(ABC):
             return None
         pasta = diretorio if diretorio is not None else self.download_path
         Path(pasta).mkdir(parents=True, exist_ok=True)
-        return pasta
+        return str(pasta)
 
     def set_verbose(self, verbose: int) -> None:
         """Define o nível de detalhe das mensagens do raspador.

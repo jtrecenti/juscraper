@@ -1,4 +1,10 @@
-"""Checkpoint de páginas STF: dados duráveis antes do avanço do manifesto."""
+"""Pasta antiga da retomada do STF (``version`` 1), lida e retomada até a 0.8.0.
+
+Legado: a coleta nova grava no formato comum (:mod:`._coleta`, pelo motor de
+:mod:`juscraper.utils.pagination.retomada`). Este módulo só continua a pasta
+gravada antes dele, com ``DeprecationWarning`` (:func:`pasta_legada`), e sai na
+0.8.0 junto de :mod:`._collection`. A trava é a do motor.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +19,35 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...core.exceptions import PastaRecusadaError
+from ...utils.pagination.retomada import MANIFESTO, travar_pasta
 from . import download
+from ._coleta import document_ids
+
+AVISO_PASTA_LEGADA = (
+    "STF: a pasta de retomada {pasta} está no formato antigo do STF, que esta versão ainda lê e retoma, até a "
+    "0.8.0, quando o suporte a ele sai. Conclua nela esta coleta; a próxima, em pasta nova ou vazia, usa o "
+    "formato comum da retomada (Parquet)."
+)
+
+
+def pasta_legada(pasta: str | os.PathLike[str] | None) -> bool:
+    """Se ``pasta`` guarda o checkpoint antigo do STF.
+
+    É o manifesto sem ``formato``, com ``version`` e ``root`` ou
+    ``reference_time``. O manifesto ilegível não é do formato antigo: a pasta vai ao motor comum,
+    que a recusa como corrompida.
+    """
+    if pasta is None:
+        return False
+    try:
+        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(manifesto, dict) or "formato" in manifesto:
+        return False
+    # O manifesto do Falcão também tem ``version``, mas não ``root`` nem ``reference_time``.
+    return "version" in manifesto and ("root" in manifesto or "reference_time" in manifesto)
 
 
 def utc_now() -> str:
@@ -73,18 +107,6 @@ class Manifest(Record):
     root: Window
 
 
-def document_ids(rows: list[dict], base: str) -> list[tuple[str, str]]:
-    """Exige identidade por decisão, sem substituir ID pelo processo."""
-    ids = []
-    for row in rows:
-        if row.get("base") != base or not isinstance(row.get("id"), str) or not row["id"].strip():
-            raise ValueError("Documento STF sem identidade válida (base, id).")
-        ids.append((row["base"], row["id"]))
-    if len(set(ids)) != len(ids):
-        raise ValueError("IDs de documentos STF duplicados na página.")
-    return ids
-
-
 def _sync_directory(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY)
     try:
@@ -111,10 +133,7 @@ class Checkpoint:
 
     def _open(self, directory: Path, *, identity: dict) -> None:
         """Retoma a pasta com o manifesto da mesma busca; a vazia ou ausente começa uma coleta nova."""
-        # O bloqueio termina também quando o processo morre. Só existe em Unix: no topo, quebraria o import no Windows.
-        import fcntl  # noqa: PLC0415 - só em Unix
-
-        path = directory / "manifest.json"
+        path = directory / MANIFESTO
         directory.mkdir(parents=True, exist_ok=True)
         _sync_directory(directory.parent)
         # Antes da trava, para não criar o .lock na pasta alheia.
@@ -122,17 +141,13 @@ class Checkpoint:
             raise ValueError(
                 "A pasta de retomada tem arquivos que não são de uma coleta do STF; use uma pasta vazia ou nova."
             )
-        self._lock = (directory / ".lock").open("a", encoding="utf-8")
-        try:
-            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise ValueError("A pasta de retomada já está em uso.") from exc
+        self._lock = travar_pasta(directory)  # a trava do motor comum: termina também quando o processo morre
         # Com a trava, ninguém mais grava na pasta: o manifesto decide se retoma.
         if path.exists():
             try:
                 self._carregar_manifesto(path, identity)
             except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise ValueError(
+                raise PastaRecusadaError(
                     f"A pasta de retomada guarda outra busca ou tem o checkpoint corrompido: {exc}"
                 ) from exc
         else:
@@ -259,7 +274,7 @@ class Checkpoint:
             return
         temporary = self.directory / f"manifest-{uuid4().hex}.tmp"
         self._write(temporary, self.manifest.model_dump_json(indent=2).encode("utf-8"))
-        temporary.replace(self.directory / "manifest.json")
+        temporary.replace(self.directory / MANIFESTO)
         _sync_directory(self.directory)
 
     def page(self, rows: list[dict], number: int) -> Page:

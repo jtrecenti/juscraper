@@ -91,7 +91,7 @@ def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(caminho))
 
-    scraper.cpopg_download(CNJ, method="html", diretorio=str(alternativo))
+    scraper.cpopg_download(CNJ, method="html", diretorio=alternativo)
 
     assert (alternativo / "cpopg").is_dir()
     assert not (caminho / "cpopg").exists()

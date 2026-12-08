@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, cast
 
 import numpy as np
@@ -15,6 +14,7 @@ from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     OutputDataPublicacaoMixin,
     PaginasMixin,
     RetomadaMixin,
@@ -67,14 +67,13 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""
 
 
-class InputBaixarInteirosTeoresSTM(RetomadaMixin):
+class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
     """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
 
     O método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
