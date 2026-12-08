@@ -27,10 +27,12 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .retomada import (
+    ImpressaoNaIdentidade,
     PastaDeRetomada,
     Retomada,
     baixar_com_retomada,
     identidade_da_busca,
+    impressao_dos_itens,
     tabela_da_retomada,
 )
 from .selecao import (
@@ -52,6 +54,7 @@ __all__ = [
     "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
+    "ImpressaoNaIdentidade",
     "PaginaEsperada",
     "Paginas",
     "PastaDeRetomada",
@@ -69,6 +72,7 @@ __all__ = [
     "extract_count_with_cascade",
     "identidade_da_busca",
     "identificar_selecao",
+    "impressao_dos_itens",
     "itens_json",
     "levantar_coleta_parcial",
     "maior_pagina",

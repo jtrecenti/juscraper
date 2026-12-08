@@ -11,3 +11,4 @@ gravadas por `python -m tests.fixtures.capture.stm` em 06/12/2026.
 | `da_busca_de_processos.html` | `f4e3311f31de48c957f56553e2899029` | 50 movimentações do processo `5/93` de `processos/results_normal_page_02.html` |
 | `vazio.html` | `711353f21c4f5720aa2e6e192358e9e8` | resposta vazia (HTTP 200 sem corpo), que veio vazia nas duas rodadas da coleta de 05/12/2026 |
 | `mojibake.html` | `4f10fc44959c2538eb047cd5e78f085a` | 20 movimentações com mojibake em uma camada (`OfÃ\xadcio`) e em duas (`DecisÃ\x83Â£o`), escritos aqui com o `\x..` no lugar do caractere invisível |
+| `controles_c1.html` | `97c7a02d8f659688f60d4955e9b12f8d` | 27 movimentações do processo de `processos/controles_c1.html`, com aspas do windows-1252 como controles C1 soltos (`alínea \x93e\x94`); gravado em 07/12/2026 |

@@ -253,15 +253,27 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         >>> ler_data_br("1/2/24") is None
         True
     """
-    if not isinstance(valor, str):
+    lido = _data_e_hora_br(valor)
+    if lido is None:
         return None
-    achado = _DATA_BR_RE.fullmatch(valor.strip())
-    if achado is None or (achado["hora"] is not None and not com_hora):
+    dia, hora = lido
+    return dia if hora is None or com_hora else None
+
+
+def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
+    """A data e a hora (``None`` sem hora) de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``None`` fora do formato.
+
+    A leitura única de :func:`ler_data_br` e :func:`ler_data_hora_br`: a data
+    ou a hora impossível também sai ``None``.
+    """
+    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
         return None
     try:
-        if achado["hora"] is not None:
-            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
-        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        if achado["hora"] is None:
+            return dia, None
+        return dia, time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
     except ValueError:
         return None
 
@@ -280,17 +292,9 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         >>> ler_data_hora_br("24/09/2025") is None
         True
     """
-    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
-    if achado is None or achado["hora"] is None:
-        return None
-    try:
-        # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
-        return datetime.combine(
-            date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"])),
-            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0)),
-        )
-    except ValueError:
-        return None
+    dia, hora = _data_e_hora_br(valor) or (None, None)
+    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+    return None if dia is None or hora is None else datetime.combine(dia, hora)
 
 
 #: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.

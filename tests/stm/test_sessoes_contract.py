@@ -335,6 +335,7 @@ def test_erro_em_xml_na_pauta_vira_motivo():
         df = _stm().pautas(SESSAO_GRANDE)
 
     assert df["motivo_falha"].tolist() == ["json_invalido"]
+    assert df["outros_campos"].tolist() == [{}]
 
 
 @responses.activate

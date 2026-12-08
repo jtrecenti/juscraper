@@ -6,7 +6,8 @@ complemento opcional em ``<span class='tab'>`` e o link opcional do documento
 em ``<span class='tab bg-light'><a href='...'>``. O complemento é texto
 digitado com ``<br/>`` nas quebras de linha e ``<`` e ``>`` soltos (``-->``,
 ``<<MPM>>``), e por isso se lê por expressão regular, e não por um parser de
-HTML, que tomaria esses sinais por tags.
+HTML, que tomaria esses sinais por tags. O texto passa por
+:func:`~juscraper.courts.stm.parse.desfazer_windows_1252`.
 """
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
+from ...core.parse_utils import ler_data_hora_br
+from .parse import desfazer_windows_1252
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
 COLUNAS = [
@@ -50,23 +52,14 @@ class ConsultaDeMovimentacoes(NamedTuple):
         id_processo: O id do processo (o ``id_processo`` de ``listar_processos``), como veio na entrada.
         html: O fragmento do modal; ``""`` quando o portal respondeu vazio, ``None`` na falha.
         motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
-            A resposta vazia sai com ``motivo`` :data:`MOTIVO_RESPOSTA_VAZIA` no download, para a
-            retomada pedi-la de novo, e com ``vazio`` ``True`` e sem motivo na tabela.
+            A resposta vazia sai com ``motivo``
+            :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA` no download, para a retomada
+            pedi-la de novo, e com ``vazio`` ``True`` e sem motivo na tabela.
     """
 
     id_processo: Any
     html: str | None
     motivo: str | None
-
-
-MOTIVO_RESPOSTA_VAZIA = "resposta_vazia"
-"""Motivo interno da resposta vazia, que só vai para o índice da pasta de ``retomada``.
-
-O modal responde HTTP 200 vazio tanto ao processo sem movimentação quanto a
-uma falha passageira do portal. Na tabela, a linha sai com ``vazio`` ``True``
-e ``motivo_falha`` ``None``; no índice, o motivo faz a retomada pedir o
-processo de novo, porque não é definitivo.
-"""
 
 
 def _texto(trecho: str) -> str | None:
@@ -90,7 +83,7 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
     """
     movimentacoes = []
     # O mojibake sai antes do ``strip``, que cortaria o par ``"Ã\xa0"`` (o ``à``) no fim de um trecho.
-    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_mojibake(fragmento))):
+    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_windows_1252(fragmento))):
         if not trecho:
             continue
         urls = _DOCUMENTO.findall(trecho)

@@ -16,11 +16,20 @@ O portal responde a esse pedido de três jeitos, sempre com HTTP 200 (medido em
   painel) ou o ``id_documento`` não existe. Nenhum dos 71.597 pares pedidos
   pelo botão veio assim.
 
-Como a resposta sem texto também pode ser erro passageiro do servidor, ela é
-pedida mais uma vez, depois de ``sleep_time``. Se uma das duas veio com corpo
-(só espaços ou só tags, sem texto), o modal existe, e a linha sai com
-``vazio=True``; se as duas vieram sem corpo, sai com o motivo
-``nao_encontrado``.
+Como a resposta sem texto também pode ser erro passageiro do servidor, o
+lote a pede de novo numa segunda rodada, depois de uma pausa, como as
+movimentações e as pautas
+(:func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`). O modal que
+continua sem texto mas com corpo (só espaços ou só tags) existe e está
+vazio: a linha sai com ``vazio=True``, sem ``motivo_falha``, e o índice da
+pasta de ``retomada`` guarda o motivo interno
+:data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, que faz a retomada
+pedi-lo outra vez. O que vem sem corpo nas duas rodadas sai com o motivo
+``nao_encontrado``; se uma delas veio com corpo, o modal existe, e a linha
+sai ``vazio=True``.
+
+O ``id_documento`` fora da forma do portal (32 dígitos hexadecimais), como a
+célula vazia, sai com o motivo ``entrada_invalida``, sem pedido.
 
 O texto do modal traz as aspas do windows-1252 como controles C1 (U+0093 e
 U+0094 no lugar de ``“l”``), como a ementa do ``cjsg``; ``texto`` sai com os
@@ -30,27 +39,28 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 from urllib.parse import urlencode
 
 import pandas as pd
-from tqdm import tqdm
 
+from juscraper.core.avisos import avisar
 from juscraper.core.failures import (
+    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
     avisar_falhas,
-    consultar_em_lote,
     consultar_processo,
+    exemplos_do_aviso,
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import html_para_texto, traduzir_c1_cp1252
 from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
-from .download import BASE_URL, baixar_pagina
+from .download import BASE_URL, baixar_pagina, build_modal_params
+from .lote import MOTIVO_RESPOSTA_VAZIA, SEGUNDA_RODADA_JA_PEDIU, consultar_em_duas_rodadas, id_do_portal_valido
 
 if TYPE_CHECKING:
     from .schemas import AcordaoComModais
@@ -77,21 +87,21 @@ _FRAGMENTO = PaginaEsperada(
 )
 
 SINAL_NAO_ENCONTRADO = (
-    "o portal respondeu sem corpo duas vezes, como responde ao modal que o acórdão não tem "
+    "o portal respondeu sem corpo nas duas rodadas, como responde ao modal que o acórdão não tem "
     "ou ao id_documento que não existe"
 )
 
 
 class ModalAusenteError(ValueError, ErroComMotivo):
-    """O portal respondeu sem corpo ao pedido do modal, também na segunda vez: o motivo ``nao_encontrado``."""
+    """O portal respondeu sem corpo ao pedido do modal, também na segunda rodada: o motivo ``nao_encontrado``."""
 
     motivo = MOTIVO_NAO_ENCONTRADO
 
 
 class PedidoDeModal(NamedTuple):
-    """Um modal de um acórdão: o item do lote de :func:`baixar_modais`."""
+    """Um modal de um acórdão: o item do lote de :func:`baixar_modais`; ``id_documento`` como veio na entrada."""
 
-    id_documento: str
+    id_documento: Any
     tipo: str
 
 
@@ -127,33 +137,30 @@ def pedidos_de_modal(
     ]
 
 
-def build_modal_params(id_documento: str, tipo: str) -> dict[str, str]:
-    """A query string do modal, como a manda o botão do painel (``carregarModal``)."""
-    return {"search_filter_option": "jurisprudencia", "uuid": id_documento, "doc_type": tipo}
+def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, anterior: ConsultaDeModal | None = None) -> str:
+    """O fragmento HTML de um modal, como veio; ``""`` quando o portal respondeu sem corpo.
 
-
-def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: float) -> str:
-    """O fragmento HTML de um modal; a resposta sem texto é pedida mais uma vez, depois de ``sleep_time``.
+    ``anterior`` é a consulta da primeira rodada, na segunda: o modal que já
+    veio com corpo existe, e a resposta sem corpo agora devolve aquele corpo.
 
     Raises:
-        ModalAusenteError: O portal respondeu sem corpo nas duas vezes.
+        ModalAusenteError: Sem corpo também na segunda rodada, depois de uma
+            primeira sem corpo.
         PaginaInesperadaError: A resposta é uma página inteira, e não o
             fragmento do modal.
         BotChallengeBlockedError: O WAF recusou o pedido.
     """
     html = _pedir_modal(request_fn, pedido)
-    if not html_para_texto(html):
-        logger.info("STM: modal %s de %s sem texto; pedido mais uma vez.", pedido.tipo, pedido.id_documento)
-        time.sleep(sleep_time)
-        # A segunda resposta vale, salvo se vier sem corpo depois de uma com corpo: o modal existe.
-        html = _pedir_modal(request_fn, pedido) or html
-    if not html:
-        raise ModalAusenteError(f"STM: modal {pedido.tipo} de {pedido.id_documento} sem corpo nas duas tentativas.")
-    return html
+    if html or anterior is None:
+        return html
+    if anterior.html == "":
+        raise ModalAusenteError(f"STM: modal {pedido.tipo} de {pedido.id_documento} sem corpo nas duas rodadas.")
+    # A primeira rodada falhou (sem resposta) ou veio com corpo: a resposta sem corpo sozinha não decide.
+    return anterior.html or ""
 
 
 def _pedir_modal(request_fn: RequestFn, pedido: PedidoDeModal) -> str:
-    params = build_modal_params(*pedido)
+    params = build_modal_params("jurisprudencia", pedido.id_documento, pedido.tipo)
     html = baixar_pagina(request_fn, params, "modais", url=MODAL_URL)
     return exigir_pagina(html, _FRAGMENTO, url=f"{MODAL_URL}?{urlencode(params)}")
 
@@ -168,7 +175,8 @@ def linha_do_modal(pedido: PedidoDeModal, consulta: ConsultaDeModal) -> dict[str
         "texto": texto or None,
         "html": html,
         "vazio": None if html is None else not texto,
-        "motivo_falha": consulta.motivo,
+        # A resposta vazia só vai para o índice da pasta; na tabela, ``vazio`` a mostra.
+        "motivo_falha": None if consulta.motivo == MOTIVO_RESPOSTA_VAZIA else consulta.motivo,
     }
 
 
@@ -185,32 +193,44 @@ def baixar_modais(
     sleep_time: float,
     retomada: Retomada | None = None,
 ) -> list[ConsultaDeModal]:
-    """A consulta de cada pedido, pelo laço de itens comum (``consultar_em_lote``).
+    """A consulta de cada pedido, em duas rodadas (:func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`).
 
-    A falha de um modal fica no motivo dele, e o lote segue; o bloqueio do WAF
+    O ``id_documento`` fora da forma do portal sai ``entrada_invalida``, sem
+    pedido. O modal sem texto sai com o motivo interno
+    :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, e a segunda
+    rodada o pede de novo; sem corpo nas duas rodadas, sai
+    ``nao_encontrado``. A
+    falha de um modal fica no motivo dele, e o lote segue; o bloqueio do WAF
     encerra o lote, e os pedidos seguintes saem ``bloqueio_anti_bot``, sem
     requisição. Com ``retomada``, cada modal vai para a pasta na posição dele
     em ``pedidos``.
     """
 
-    def consultar(pedido: PedidoDeModal) -> ConsultaDeModal:
+    def consultar(pedido: PedidoDeModal, anterior: ConsultaDeModal | None) -> ConsultaDeModal:
+        if not id_do_portal_valido(pedido.id_documento):
+            return ConsultaDeModal(None, MOTIVO_ENTRADA_INVALIDA)
         rotulo = f"modal {pedido.tipo} de {pedido.id_documento}"
-        return ConsultaDeModal(*consultar_processo(
-            lambda _: baixar_modal(request_fn, pedido, sleep_time=sleep_time), rotulo, tribunal="STM", logger=logger
-        ))
+        html, motivo = consultar_processo(
+            lambda _: baixar_modal(request_fn, pedido, anterior), rotulo, tribunal="STM", logger=logger
+        )
+        if motivo is None and not html_para_texto(html):
+            return ConsultaDeModal(html, MOTIVO_RESPOSTA_VAZIA)
+        return ConsultaDeModal(html, motivo)
 
-    return consultar_em_lote(
-        tqdm(pedidos, desc="STM modais"),
+    consultas, _ = consultar_em_duas_rodadas(
+        pedidos,
         consultar,
         lambda motivo: ConsultaDeModal(None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
         tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
+        descricao="STM modais",
     )
+    return consultas
 
 
 def avisar_falhas_de_modais(tabela: pd.DataFrame) -> None:
-    """Um ``UserWarning`` com os modais cuja consulta falhou."""
+    """Um ``UserWarning`` com os modais cuja consulta falhou e outro com os que continuaram vazios."""
     falhas = [
         f"{linha.tipo} de {linha.id_documento}: {linha.motivo_falha}"
         for linha in tabela.itertuples()
@@ -223,3 +243,11 @@ def avisar_falhas_de_modais(tabela: pd.DataFrame) -> None:
         "As linhas correspondentes saem com texto e html None.",
         sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
     )
+    vazios = [f"{linha.tipo} de {linha.id_documento}" for linha in tabela.itertuples() if linha.vazio is True]
+    if vazios:
+        avisar(
+            f"STMScraper.baixar_modais: o portal respondeu sem texto a {len(vazios)} modal(is) "
+            f"({', '.join(exemplos_do_aviso(vazios))}), e eles saem com vazio=True; {SEGUNDA_RODADA_JA_PEDIU}. "
+            "O modal existe, mas está vazio, ou o portal falhou de passagem. Com retomada=, repetir a chamada "
+            "com a mesma pasta pede só esses e os que falharam por motivo passageiro."
+        )
