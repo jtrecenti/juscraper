@@ -25,10 +25,8 @@ from ...core.parse_utils import ler_data_iso, tabela
 from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
     Contagem,
-    ContagemComTeto,
     PaginaEsperada,
     Retomada,
-    avisar_contagem_no_teto,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
@@ -46,7 +44,7 @@ logger = logging.getLogger(__name__)
 # real não é informado, e a busca para na página que fecha os 10000. A página
 # além dela só responde logo depois da anterior; o salto direto até ela dá
 # HTTP 500 ("O sistema está muito ocupado").
-_TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
+_TETO = 10000
 # Início das janelas da busca dividida sem data inicial. Medido em 28/11/2026:
 # "resolucao" e "intimação" não têm comunicação antes de 2020 (18 no primeiro
 # semestre de 2020, milhares no último trimestre). O piso fica em 2000, com
@@ -145,10 +143,12 @@ class ComunicaCNJScraper(HTTPScraper):
                   um termo amplo pode ser muito longa. O dia que sozinho fica
                   no teto vem até 10000, com ``UserWarning``. A comunicação
                   que reaparece em outra janela sai uma vez só. Se uma
-                  requisição falha depois da divisão, levanta
+                  requisição falha depois de outra página lida, levanta
                   ``ColetaParcialError`` com o que foi baixado em
-                  ``.resultado`` e, na mensagem, o intervalo que falta. Sem
-                  efeito com ``paginas`` explícito.
+                  ``.resultado``, com a busca dividida ou não; a mensagem
+                  diz o intervalo de datas que falta ou, sem divisão, as
+                  páginas para ``paginas=``. Sem efeito com ``paginas``
+                  explícito.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -172,7 +172,7 @@ class ComunicaCNJScraper(HTTPScraper):
                 do total vem sem comunicações ou repete os ``id`` de outra.
                 Herda de ``ValueError``; depois de outra página lida, vem no ``ColetaParcialError``.
             ColetaParcialError: Quando uma requisição falha depois de outra
-                página lida, ou depois da divisão por data de ``auto_chunk``;
+                página lida, com a busca dividida por data ou não;
                 ``.resultado`` traz o que foi baixado.
 
         Examples: Exemplo
@@ -227,15 +227,15 @@ class ComunicaCNJScraper(HTTPScraper):
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
             **leitores_json(RESPOSTA),
-            tribunal=_TETO.tribunal,
-            rotulo=_TETO.rotulo,
-            teto=_TETO.teto,
+            tribunal="ComunicaCNJ",
+            rotulo="data_disponibilizacao",
+            teto=_TETO,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
             buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
-            teto_da_contagem=_TETO.teto,
+            teto_da_contagem=_TETO,
             data_do_item=_data_disponibilizacao,
         )
 
@@ -247,18 +247,19 @@ class ComunicaCNJScraper(HTTPScraper):
         Com ``retomada``, cada página vai para a pasta e a lista volta vazia.
         """
         _buscar = functools.partial(self._buscar, inp)
+        busca = self._busca_com_teto(inp)  # o teto e o aviso da contagem parada, como na divisão
 
         def _contagem(dados: object) -> Contagem[int]:
             contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
-            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
+            busca.avisar_contagem_no_teto(inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
         # só separa a contagem no teto, que avisa, da busca menor, cujas pedidas só vão para o log.
-        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > _TETO.ultima_pagina(inp.itens_por_pagina)
+        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > busca.ultima_pagina
         return baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,

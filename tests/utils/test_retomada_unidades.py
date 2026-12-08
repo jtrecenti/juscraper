@@ -157,6 +157,20 @@ def test_retomada_de_item_exige_a_tabela(tmp_path):
         consultar_em_lote(PROCESSOS, _Fonte(), lambda motivo: _Consulta("?", motivo), sleep_time=0, retomada=retomada)
 
 
+def test_retomar_cursor_diz_de_onde_continuar_e_conclui_a_parte_sem_cursor_seguinte(tmp_path):
+    """Sem unidade, (1, None); com o cursor da última, a seguinte; a última sem cursor caiu antes de concluir."""
+    inp = _Lote(processos=[], retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
+        assert retomada is not None
+        aberta, fim = retomada.parte("aberta"), retomada.parte("fim")
+        assert aberta.retomar_cursor() == (1, None)
+        aberta.gravar(1, pd.DataFrame({"x": [1]}), None, cursor={"search_after": [10]})
+        fim.gravar(1, pd.DataFrame({"x": [2]}), None)
+        assert aberta.retomar_cursor() == (2, {"search_after": [10]})
+        assert fim.retomar_cursor() is None
+        assert fim.concluida
+
+
 def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
     inp = _Lote(processos=[], retomada=tmp_path)
     with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
@@ -267,14 +281,23 @@ def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkey
     assert not pasta.exists()
 
 
-def test_extra_ausente_nao_vira_coleta_parcial(tmp_path):
-    """Repetir a chamada não instala o extra: o ``ExtraAusenteError`` sobe como veio, também com item gravado."""
+@pytest.mark.parametrize(
+    "falha",
+    [
+        ExtraAusenteError("curl_cffi", "tls", uso="a consulta", tribunal="TESTE"),
+        ModuleNotFoundError("No module named 'greenlet'", name="greenlet"),
+    ],
+    ids=["extra ausente", "instalação quebrada"],
+)
+def test_import_que_falha_nao_vira_coleta_parcial(tmp_path, falha):
+    """Repetir a chamada não instala o extra nem conserta a instalação: o erro sobe como veio, com item gravado."""
     _baixar_lote(tmp_path, PROCESSOS, _Fonte({"d": "http_500"}))
     inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
 
     def _sem_extra(_retomada):
-        raise ExtraAusenteError("curl_cffi", "tls", uso="a consulta", tribunal="TESTE")
+        raise falha
 
-    with pytest.raises(ExtraAusenteError) as erro:
+    with pytest.raises(ImportError) as erro:
         baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
+    assert erro.value is falha
     assert not getattr(erro.value, "__notes__", [])

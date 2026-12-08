@@ -219,6 +219,19 @@ class ErroComMotivo(Exception):
     motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
 
 
+class EntradaInvalidaError(ValueError, ErroComMotivo):
+    """Base de "o valor da linha de entrada não serve para o pedido"; nada é pedido à fonte.
+
+    É ``ValueError`` porque é erro de argumento no método de um item; o lote o
+    converte em linha com :data:`MOTIVO_ENTRADA_INVALIDA`. Cada raspador
+    levanta a sua subclasse, com o nome público dele (``CodigoInvalidoError``
+    do TSE, ``EnderecoInvalidoError`` do STM, ``EntradaInvalidaError`` do
+    eSAJ); ``except`` com esta base pega todas.
+    """
+
+    motivo = MOTIVO_ENTRADA_INVALIDA
+
+
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
     # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
@@ -531,12 +544,13 @@ def _motivo_do_item(tabela: pd.DataFrame, motivo: str | None) -> str | None:
 
     O parse pode dar ao item um motivo que a consulta não tinha (o bruto
     recusado sai ``resposta_inesperada``), e é ele que diz se a retomada o
-    pede de novo.
+    pede de novo. O parse acrescenta motivo, não apaga: a tabela sem motivo
+    fica com o da consulta, e o item volta a ser pedido.
     """
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
     motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
-    return str(motivos.iloc[0]) if len(motivos) else None
+    return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
 class _ProximaConsulta(Generic[_Item, _Consulta]):

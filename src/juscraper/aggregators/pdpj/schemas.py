@@ -8,10 +8,13 @@ querystring em :mod:`.params`).
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...utils.pagination import ImpressaoNaIdentidade
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -44,7 +47,7 @@ class InputCnjPdpj(RetomadaMixin):
     — o client itera quando recebe lista. ``retomada`` só vale com a lista.
     """
 
-    id_cnj: str | list[str]
+    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(
         extra="forbid",
@@ -89,11 +92,12 @@ class _InputFiltrosPdpj(BaseModel):
     )
 
 
-class InputPesquisaPdpj(PaginasMixin, _InputFiltrosPdpj):
+class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     """Filtros aceitos por :meth:`PdpjScraper.pesquisa`.
 
     Cobre os parametros documentados em ``GET /api/v1/processos`` (busca
-    profunda). ``paginas`` vem de :class:`PaginasMixin`.
+    profunda). ``paginas`` vem de :class:`PaginasMixin`, e ``retomada``, de
+    :class:`RetomadaMixin`.
     """
 
     fase: str | None = None

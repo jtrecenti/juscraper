@@ -179,6 +179,24 @@ def conferir_bloqueio(resp: requests.Response) -> None:
         levantar_se_bloqueio(resp.text, resp.url)
 
 
+def build_modal_params(aba: str, uuid: str, doc_type: str) -> dict[str, str]:
+    """A query string de um modal do portal, como a manda o botão (``carregarModal``): a aba, o id e o modal."""
+    return {"search_filter_option": aba, "uuid": uuid, "doc_type": doc_type}
+
+
+def baixar_pagina(request_fn: RequestFn, params: dict[str, str], perfil: str, url: str = BASE_URL) -> str:
+    """O HTML de uma página do portal: todo pedido à Consulta Judicial Unificada passa por aqui.
+
+    As abas e os modais dividem o WAF (:func:`conferir_bloqueio`, antes da
+    política de novas tentativas) e o UTF-8, que o modal pode não declarar
+    (sem ``charset``, o ``requests`` leria latin-1); as abas, também o
+    endereço. O PDF do inteiro teor, que não é HTML, é a exceção.
+    """
+    resp = request_fn("GET", url, params=params, perfil=perfil, on_response=conferir_bloqueio)
+    resp.encoding = "utf-8"
+    return resp.text
+
+
 def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     """A contagem de :func:`extract_count_with_cascade` só no trecho que começa em ``ancora``; ``None`` sem ela."""
     inicio = html.find(ancora)
@@ -187,7 +205,7 @@ def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     return extract_count_with_cascade(html[inicio:inicio + _COUNT_TRECHO], **cascata)
 
 
-def cjsg_n_resultados(html: str) -> int | None:
+def total_de_documentos(html: str) -> int | None:
     """Lê o total de documentos de uma página do STM: o contador, ou 0 no aviso de busca vazia.
 
     ``None`` quando a página não traz nem um nem outro. A página de
@@ -214,13 +232,13 @@ _DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
 def cjsg_documentos(html: str) -> tuple[int, list[str]] | None:
     """Documentos de uma página do STM e os ids deles, na ordem; ``None`` sem o contador nem o aviso de busca vazia.
 
-    O contador e o aviso saem do trecho de :func:`cjsg_n_resultados`, e os
+    O contador e o aviso saem do trecho de :func:`total_de_documentos`, e os
     documentos são contados no HTML bruto: a página, que passa de 1 MB, não
     é parseada. Ver o contador só pela abertura do ``div``, ou o aviso em
     qualquer lugar da página, aceitaria a página sem contador cuja ementa
     cita "Nenhum documento encontrado".
     """
-    if cjsg_n_resultados(html) is None:
+    if total_de_documentos(html) is None:
         return None
     return html.count(_DOCUMENTO), _DOCUMENTO_ID.findall(html)
 
@@ -232,7 +250,7 @@ def cjsg_contagem(html: str) -> Contagem:
         ValueError: Quando a página não traz o contador nem o aviso de busca
             vazia; ver :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
-    return contagem_pelos_resultados(cjsg_n_resultados(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
+    return contagem_pelos_resultados(total_de_documentos(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
 
 
 def cjsg_download_manager(
@@ -262,20 +280,9 @@ def cjsg_download_manager(
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
             tabelas ficam na pasta.
     """
-    def buscar(pagina: int) -> str:
-        resp = request_fn(
-            "GET",
-            BASE_URL,
-            params=build_cjsg_params(pesquisa, pagina, **busca),
-            perfil="cjsg",
-            on_response=conferir_bloqueio,
-        )
-        resp.encoding = "utf-8"
-        return resp.text
-
     return baixar_paginas_pedidas(
         paginas,
-        buscar,
+        lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **busca), "cjsg"),
         cjsg_contagem,
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,

@@ -7,7 +7,8 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
 - :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
-- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta.
+- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
+- :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -23,12 +24,15 @@ from .contagem import (
     parse_page_number,
     resolve_total_pages,
 )
-from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
+from .cursor import ColetaPorCursor
+from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .retomada import (
+    ImpressaoNaIdentidade,
     PastaDeRetomada,
     Retomada,
     baixar_com_retomada,
     identidade_da_busca,
+    impressao_dos_itens,
     tabela_da_retomada,
 )
 from .selecao import (
@@ -43,20 +47,20 @@ from .selecao import (
     paginas_unicas,
     selecao_de_paginas,
 )
-from .teto import ContagemComTeto, avisar_contagem_no_teto, recusar_alem_do_teto
+from .teto import recusar_alem_do_teto
 
 __all__ = [
     "AvisoVazio",
+    "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
-    "ContagemComTeto",
+    "ImpressaoNaIdentidade",
     "PaginaEsperada",
     "Paginas",
     "PastaDeRetomada",
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
-    "avisar_contagem_no_teto",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "contagem_json",
@@ -68,7 +72,9 @@ __all__ = [
     "extract_count_with_cascade",
     "identidade_da_busca",
     "identificar_selecao",
+    "impressao_dos_itens",
     "itens_json",
+    "levantar_coleta_parcial",
     "maior_pagina",
     "menor_pagina",
     "mensagem_de_coleta_parcial",

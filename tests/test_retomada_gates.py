@@ -62,7 +62,6 @@ EXCECOES: dict[str, tuple[int, str]] = {
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
 _LOGIN = "login, não coleta"
 _CONTAGEM = "contagem: um número por alias, sem tabela a guardar; repetir custa uma requisição por alias"
-_CURSOR = "cursor: ligado no PR dos cursores da série (#9)"
 
 #: Endpoints do registro de schemas sem ``retomada``, com o motivo. Os pendentes citam o PR da série que os liga.
 SEM_RETOMADA: dict[tuple[str, str], str] = {
@@ -75,7 +74,6 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("jusbr", "auth_govbr"): _LOGIN,
     ("pdpj", "auth"): _LOGIN,
     ("pdpj", "auth_govbr"): _LOGIN,
-    **dict.fromkeys([("datajud", "listar_processos"), ("pdpj", "pesquisa")], _CURSOR),
     ("tjsp", "cpopg"): _TJSP_POR_PROCESSO,
     ("tjsp", "cposg"): _TJSP_POR_PROCESSO,
 }

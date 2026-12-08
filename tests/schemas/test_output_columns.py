@@ -75,6 +75,9 @@ from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
+from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
+from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -121,6 +124,22 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _movimentacoes_stm(arquivo: Path) -> tuple:
+    """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
+    return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
+
+
+def _pagina_json(arquivo: Path) -> tuple:
+    """A página JSON como a única do download; o XML de erro do eproc chega como texto."""
+    return ([_json(arquivo) if arquivo.suffix == ".json" else _texto(arquivo)],)
+
+
+def _pauta_stm(arquivo: Path) -> tuple:
+    """A pauta de uma sessão, como o ``pautas_download`` a entrega ao parse."""
+    pagina = _json(arquivo)
+    return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -171,6 +190,17 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
     return tabela(parse_decisoes([resposta]), COLUNAS_STF)
+
+
+def _modal_stm(arquivo: Path) -> tuple:
+    """O tipo do modal do STM sai do começo do nome do sample (``notas_vazio.html``); o corpo é o fragmento."""
+    tipo = next(t for t in TIPOS_MODAL if arquivo.stem.startswith(t))
+    return (PedidoDeModal("id_do_sample", tipo), _texto(arquivo))
+
+
+def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
+    """A linha que ``baixar_modais`` monta para o modal baixado."""
+    return tabela_de_modais([pedido], [ConsultaDeModal(html, None)])
 
 
 @dataclass(frozen=True)
@@ -304,6 +334,22 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "README.md": "descrição dos samples",
         },
     ),
+    ("stm", "baixar_modais"): Leitura(
+        _modal_stm,
+        _tabela_modal_stm,
+        pasta="modais",
+        ignorar={"README.md": "descrição dos samples"},
+    ),
+    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "movimentacoes"): Leitura(
+        _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
+    ),
+    ("stm", "listar_sessoes"): Leitura(
+        _pagina_json,
+        pasta="sessoes",
+        ignorar={"README.md": "descrição dos samples", "erro_data.xml": f"XML de erro do eproc, {PARSER_LEVANTA}"},
+    ),
+    ("stm", "pautas"): Leitura(_pauta_stm, pasta="pautas", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",
@@ -400,6 +446,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
+#: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
+_SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
+
+
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
@@ -415,7 +465,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
         verbo, plural, *resto = metodo.split("_")
-        singular = "_".join([verbo, plural.removesuffix("s"), *resto])
+        singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
         setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote

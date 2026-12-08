@@ -50,9 +50,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
-from ...core.avisos import avisar
+from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
-from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
+from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
 from ..texto import para_ascii
 from .selecao import identificar_selecao
@@ -60,6 +60,7 @@ from .selecao import identificar_selecao
 if TYPE_CHECKING:
     import pandas as pd
     from pydantic import BaseModel
+    from pydantic.fields import FieldInfo
 
     from .conferencia import ItensDaPagina
 
@@ -75,22 +76,65 @@ CORTE_PROPORCIONAL = "proporcional"
 _Brutos = TypeVar("_Brutos")
 
 
+class ImpressaoNaIdentidade:
+    """Marca do campo que entra na busca da pasta só pela impressão: ``Annotated[list[str], ImpressaoNaIdentidade()]``.
+
+    É a do campo que recebe uma lista de ids (``id_cnj``, ``id_processo``),
+    que vai a dezenas de milhares: :func:`identidade_da_busca` grava o sha256
+    dela (:func:`impressao_dos_itens`), e não a lista. O campo de lista de um
+    schema com ``retomada`` leva a marca, ``exclude`` ou entra na lista dos
+    filtros de busca da guarda (``tests/schemas/test_retomada_identidade.py``).
+    """
+
+    @staticmethod
+    def no_campo(campo: FieldInfo) -> bool:
+        """``True`` se o campo do schema leva a marca."""
+        return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
+
+
+def impressao_dos_itens(itens: Iterable[object]) -> str:
+    """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
+
+    Outra lista (outro item, outra ordem) é outra busca, e a pasta a recusa.
+    O item que o JSON não representa (uma data) entra pelo texto dele.
+    """
+    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+
+
+def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
+    """A impressão de cada campo de ``inp`` com :class:`ImpressaoNaIdentidade` (e sem ``exclude``).
+
+    O texto só entra como a lista de um item.
+    """
+    impressoes: dict[str, str | None] = {}
+    for nome, campo in type(inp).model_fields.items():
+        if not campo.exclude and ImpressaoNaIdentidade.no_campo(campo):
+            valor = getattr(inp, nome)
+            itens = [valor] if isinstance(valor, str) else valor
+            impressoes[nome] = None if valor is None else impressao_dos_itens(itens)
+    return impressoes
+
+
 def identidade_da_busca(
     inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """A busca que a pasta guarda: tribunal, método e os parâmetros validados, sem a própria ``retomada``.
 
     A seleção ``paginas`` entra na forma canônica (``paginas=3`` e
-    ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção.
-    ``extra`` acrescenta à busca o que não está no schema (as chaves dos itens
-    de uma tabela de entrada, por exemplo), em JSON. O campo que guarda uma
-    tabela (``DataFrame``) não entra: quem a recebe põe em ``extra`` as
-    colunas que identificam os itens dela.
+    ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção. O
+    campo com :class:`ImpressaoNaIdentidade` entra pelo sha256 da lista
+    (o id só, como a lista dele). ``extra`` acrescenta à busca o que não
+    está no schema (as chaves dos itens de uma tabela de entrada, por
+    exemplo), em JSON. O campo que guarda uma tabela (``DataFrame``) não
+    entra: quem a recebe põe em ``extra`` as colunas que identificam os itens
+    dela. O campo com o nome de uma chave de ``extra`` também não: o valor de
+    ``extra`` toma o lugar dele.
     """
+    extra = {**_impressoes_marcadas(inp), **(extra or {})}
     tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas})
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
-    busca.update(extra or {})
+    busca.update(extra)
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
 
 
@@ -176,13 +220,14 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
 UNIDADES: dict[str, tuple[str, str, str]] = {
     "pagina": ("página", "páginas", "as"),
     "item": ("item", "itens", "os"),
-    "cursor": ("página", "páginas", "as"),
+    "cursor": ("busca", "buscas", "as"),
 }
 """A unidade de progresso da coleta (o que cada linha do índice grava) e como as mensagens a chamam.
 
 - ``pagina``: a página numerada de uma busca (o laço comum e a divisão por data);
 - ``item``: um processo ou documento de uma lista (:func:`~juscraper.core.failures.consultar_em_lote`);
-- ``cursor``: a página de uma busca por cursor, gravada com o cursor da seguinte.
+- ``cursor``: uma requisição de uma busca por cursor, gravada com o cursor da seguinte (no DataJud,
+  depois do fallback de 504, uma página vem em várias).
 """
 
 
@@ -209,7 +254,8 @@ def _parquet() -> ModuleType:
 
 
 #: As falhas que repetir a chamada não resolve: não viram coleta parcial nem ganham a nota da pasta.
-_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ExtraAusenteError)
+#: ``ImportError`` cobre o extra ausente (``ExtraAusenteError``) e a instalação quebrada.
+_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ImportError)
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:
@@ -388,8 +434,8 @@ def _abrir_pasta(
         raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
     if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
         raise PastaRecusadaError(
-            f"A pasta {pasta} não é de uma retomada: tem {', '.join(alheios[:5])}"
-            f"{f' e mais {len(alheios) - 5}' if len(alheios) > 5 else ''}. Use uma pasta vazia ou nova."
+            f"A pasta {pasta} não é de uma retomada: tem {listar_com_resto(alheios[:5], len(alheios))}. "
+            "Use uma pasta vazia ou nova."
         )
     pasta.mkdir(parents=True, exist_ok=True)
     trava = travar_pasta(pasta)
@@ -645,6 +691,24 @@ class Retomada:
             return None
         pagina = max(gravadas)
         return pagina, gravadas[pagina]
+
+    def retomar_cursor(self) -> tuple[int, object] | None:
+        """Onde a busca por cursor desta parte continua: ``(unidade seguinte, cursor da última gravada)``.
+
+        ``(1, None)`` na parte sem unidade gravada; ``None`` na concluída
+        (:meth:`concluir`), que não se pede de novo, e na que gravou a última
+        unidade sem cursor da seguinte (a sessão caiu entre a gravação e
+        :meth:`concluir`), que esta chamada conclui.
+        """
+        if self.concluida:
+            return None
+        ultima = self.ultima()
+        if ultima is None:
+            return 1, None
+        if ultima[1].cursor is None:
+            self.concluir()
+            return None
+        return ultima[0] + 1, ultima[1].cursor
 
     @property
     def concluida(self) -> bool:

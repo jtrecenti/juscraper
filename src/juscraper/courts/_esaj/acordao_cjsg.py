@@ -15,7 +15,7 @@ e, sem login no CAS, redireciona por JavaScript para ela mesma com
 No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
 ``casChecked`` (sonda de 2026-11-28); o TJAC baixa o acórdão pela movimentação
 do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
-por ``%PDF``.
+por ``%PDF-``.
 """
 
 from __future__ import annotations
@@ -28,10 +28,11 @@ from typing import ClassVar
 
 import pandas as pd
 
-from ...core.lote import DownloadEmLote, baixar_em_lote
+from ...core.download import baixar_pdf
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha
 from .base import EsajSearchScraper
-from .pasta import DocumentoNaoPdfError, conteudo_pdf, gravar_pdf
+from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
 
 logger = logging.getLogger("juscraper._esaj.acordao_cjsg")
@@ -45,7 +46,7 @@ _LOTE_ACORDAO_CJSG = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
-    rotulo=lambda linha: str(getattr(linha, "processo", None) or linha.cd_acordao),
+    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cd_acordao"),
 )
 
 
@@ -60,11 +61,16 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
 
     PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {}
 
-    def baixar_acordao(self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | None = None) -> str:
+    def baixar_acordao(
+        self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | Path | None = None
+    ) -> str:
         """Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
 
         Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
         tribunal o publica; a extração de texto fica com quem usa a biblioteca.
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
+        sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
+        baixado outra vez.
 
         Args:
             cd_acordao: Coluna ``cd_acordao`` do cjsg; o ``float``
@@ -78,7 +84,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         Raises:
             EntradaInvalidaError: Código vazio ou que não é só dígitos. Herda
                 de ``ValueError``.
-            DocumentoNaoPdfError: ``getArquivo.do`` respondeu sem ``%PDF``
+            DocumentoNaoPdfError: ``getArquivo.do`` respondeu sem ``%PDF-``
                 (página "Arquivo não localizado", captcha ou desvio ao login); nada é
                 gravado.
 
@@ -94,13 +100,16 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
         params = {"cdAcordao": acordao, "cdForo": foro, **self.PARAMS_GETARQUIVO}
-        resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
-        conteudo = conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
         destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
-        return str(gravar_pdf(conteudo, destino))
+
+        def pedir() -> bytes:
+            resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
+            return conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
+
+        return baixar_pdf(destino, pedir)
 
     def baixar_acordaos(
-        self, cjsg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
 
@@ -115,6 +124,10 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
 
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None`` quando
@@ -133,13 +146,12 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.cjsg("dano moral", paginas=1)
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
+        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjsg,
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio),
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
             _LOTE_ACORDAO_CJSG,
             f"{type(self).__name__}.baixar_acordaos",
-            inp=None if retomada is None else InputBaixarAcordaosEsaj(
-                cjsg=cjsg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
+from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
     ListaDoIndice,
@@ -487,12 +489,63 @@ def test_falha_sem_pagina_baixada_sobe_como_veio(falha):
         _baixar(portal)
 
 
-def test_falha_na_busca_que_nao_foi_dividida_sobe_como_veio():
+def test_falha_na_busca_que_nao_foi_dividida_levanta_coleta_parcial_como_o_laco_comum():
+    """Antes, a falha subia crua e perdia a página 1; com ``auto_chunk=False``, o laço comum já a guardava."""
     portal = _Portal(_um_por_dia(5), teto=6)
     portal.falhar_em = (None, None, 2)
+    with pytest.raises(ColetaParcialError) as no_laco_comum:
+        baixar_com_teto(_busca(portal), None, None, None, auto_chunk=False)
 
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ColetaParcialError, match=r"^TJXX: a página 2 falhou") as erro:
         _baixar(portal)
+
+    assert str(erro.value) == str(no_laco_comum.value)
+    assert "faltam as páginas [2, 3], que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert isinstance(erro.value.__cause__, ConnectionError)
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    pd.testing.assert_frame_equal(erro.value.resultado, no_laco_comum.value.resultado)
+    assert erro.value.resultado["id"].tolist() == [4, 3]
+
+
+@pytest.mark.parametrize("dividida", [False, True], ids=["sem divisão", "com divisão"])
+def test_parse_que_falha_no_parcial_deixa_subir_a_falha_da_pagina_com_nota(dividida):
+    """Como no laço comum: a falha da página não fica escondida atrás da do parse."""
+    portal = _Portal(_um_por_dia(25 if dividida else 5), teto=6)
+    portal.falhar_em = _FALHA_NO_MEIO if dividida else (None, None, 2)
+
+    def parse(_paginas: list[dict]) -> pd.DataFrame:
+        raise ValueError("parse quebrado")
+
+    with pytest.raises(ConnectionError, match="portal caiu") as erro:
+        baixar_dividindo_por_data(replace(_busca(portal), parse=parse), None, None)
+
+    assert any("não puderam ser lidas (ValueError('parse quebrado'))" in nota for nota in erro.value.__notes__)
+
+
+def test_falha_numa_lista_do_indice_da_busca_que_nao_foi_dividida_guarda_as_anteriores():
+    """Quem chama com o índice só divide acima do teto; chamada direta abaixo dele segue a mesma regra."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 1)
+
+    with pytest.raises(ColetaParcialError, match="TJXX: a busca parou numa lista do índice") as erro:
+        baixar_dividindo_por_data(portal.busca(), None, None)
+
+    assert "o resto dessa lista e as listas seguintes não foram baixados" in str(erro.value)
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6, 5]  # a lista "a" inteira
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+
+
+def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_paginas_que_faltam():
+    """Com uma lista só (o TJPE no dia único no teto), a mensagem é a do laço comum, com as páginas da lista."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=0), teto=20, pedidas=("a",))
+    portal.falhar_na_lista = ("a", 3)
+
+    with pytest.raises(ColetaParcialError, match="TJXX: a página 3 falhou") as erro:
+        baixar_dividindo_por_data(portal.busca(), None, None)
+
+    assert "faltam as páginas range(3, 6), que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6]
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
 
 
 def test_intervalo_entre_todas_as_requisicoes_menos_antes_da_primeira(mocker):
@@ -561,10 +614,15 @@ def test_primeira_pagina_sem_contagem_levanta():
     ids=["sem a lista", "lista vazia dentro do total", "repete a página 1"],
 )
 def test_pagina_seguinte_conferida(troca, mensagem):
+    """A página reprovada depois da primeira é uma falha como a do pedido: vem com a página 1 já baixada."""
     portal = _PortalQueErra(_um_por_dia(5), teto=6, trocadas={2: troca})
 
-    with pytest.raises(PaginaInesperadaError, match=mensagem):
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as erro:
         _baixar(portal)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert re.search(mensagem, str(erro.value.__cause__))
+    assert erro.value.resultado["id"].tolist() == [4, 3]
 
 
 @pytest.mark.filterwarnings("ignore:.*a contagem chega aos 6 resultados:UserWarning")
@@ -637,6 +695,56 @@ def test_teto_da_contagem_diz_onde_a_contagem_para_no_teto_ou_acima_dele(teto_da
     assert [total for total in totais if busca.contagem_parou(total)] == parou
     assert [total for total in totais if busca.passa_do_alcance(total)] == [10, 19, 20]
     assert [busca.descrever(total) for total in (9, 20)] == ["9", "pelo menos 20" if parou else "20"]
+
+
+def _busca_que_para_no_teto(teto: int = 30, por_pagina: int = 10, **campos: Any) -> BuscaComTeto[dict]:
+    """A busca cuja contagem para no próprio teto (ComunicaCNJ, TJPA e TJPE)."""
+    portal = _Portal([], teto=teto)
+    portal.teto_da_contagem = teto
+    return replace(_busca(portal), por_pagina=por_pagina, **campos)
+
+
+@pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
+def test_ultima_pagina_dentro_do_teto(por_pagina, ultima):
+    assert _busca_que_para_no_teto(por_pagina=por_pagina).ultima_pagina == ultima
+
+
+@pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
+def test_contagem_no_teto_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(paginas):
+    """A contagem que para no teto não diz o total real: o aviso sai da busca, em todo laço que a usa."""
+    mensagem = (
+        r"TJXX: a contagem parou no teto de 30 resultados.*para na página 3.*"
+        r"data_julgamento_inicio/data_julgamento_fim"
+    )
+    with pytest.warns(UserWarning, match=mensagem):
+        _busca_que_para_no_teto().avisar_contagem_no_teto(selecao_de_paginas(paginas), 30, 3)
+
+
+@pytest.mark.parametrize(
+    ("campos", "paginas", "n_resultados"),
+    [
+        ({}, [1, 3], 30),  # no teto, mas a seleção cabe nele
+        ({}, range(1, 4), 30),
+        ({}, None, 29),  # abaixo do teto, a contagem é o total real
+        ({}, [5], 29),
+        ({"teto_da_contagem": 40}, None, 40),  # a contagem para acima do teto (Falcão): o aviso é outro
+        ({"teto_da_contagem": None, "data_do_item": None}, None, 30),  # o total inteiro
+    ],
+)
+def test_contagem_no_teto_sem_aviso(campos, paginas, n_resultados, recwarn):
+    _busca_que_para_no_teto(**campos).avisar_contagem_no_teto(selecao_de_paginas(paginas), n_resultados, 3)
+    assert len(recwarn) == 0
+
+
+@pytest.mark.parametrize(
+    ("total", "teto_da_contagem", "texto"),
+    [(9, None, "9"), (20, None, "20"), (19, 20, "19"), (20, 20, "pelo menos 20"), (21, 20, "pelo menos 21")],
+)
+def test_descrever_contagem_e_o_texto_da_busca(total, teto_da_contagem, texto):
+    """O laço próprio que avisa sem montar a busca (Falcão) usa o mesmo texto que ``BuscaComTeto.descrever``."""
+    assert descrever_contagem(total, teto_da_contagem) == texto
+    if teto_da_contagem is not None:
+        assert _busca_que_para_no_teto(teto=10, teto_da_contagem=teto_da_contagem).descrever(total) == texto
 
 
 def test_teto_da_contagem_abaixo_do_teto_levanta():

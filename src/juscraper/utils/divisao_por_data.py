@@ -15,7 +15,6 @@ import contextlib
 import copy
 import functools
 import itertools
-import math
 import time
 from collections.abc import Callable, Hashable, Iterator
 from datetime import date, datetime, timedelta
@@ -27,17 +26,18 @@ from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.avisos_da_divisao import anunciar_divisao, aviso_dos_dias_cortados
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
-    ContagemComTeto,
     Paginas,
     RespostaJson,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     descrever_paginas,
+    levantar_coleta_parcial,
     menor_pagina,
+    mensagem_de_coleta_parcial,
     pagina_pedida,
     recusar_alem_do_teto,
 )
@@ -49,18 +49,6 @@ if TYPE_CHECKING:
     from juscraper.utils.pagination.retomada import Retomada
 
 _Pagina = TypeVar("_Pagina")
-# Acrescentado ao aviso da primeira divisão quando a contagem parou e o total real é desconhecido.
-_SEM_TOTAL = (
-    " A contagem parou e não diz o total: um termo amplo pode render o teto em cada dia do intervalo,"
-    " numa coleta muito longa."
-)
-# Fim do aviso da primeira divisão. Todo método que divide aceita ``retomada=`` (``tests/test_retomada_gates.py``).
-_DICA_DA_RETOMADA = (
-    " Com retomada=<pasta>, a coleta interrompida continua na chamada repetida com a mesma pasta, sem pedir de"
-    " novo as páginas recebidas."
-)
-# Quantos dias acima do teto o aviso do fim da coleta lista; dos demais, só o número.
-_DIAS_NO_AVISO = 10
 
 
 class RespostaInesperadaDaDivisaoError(RuntimeError):
@@ -107,7 +95,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     (``busca.teto_da_contagem`` igual a ``busca.teto``), a contagem no teto
     não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando
     ela chega ao teto
-    (:func:`~juscraper.utils.pagination.avisar_contagem_no_teto`). Sem
+    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem
     ``busca.lista_acima_do_teto``, não há teto de páginas: o portal lista a
     busca inteira ou nada.
 
@@ -175,18 +163,20 @@ class _LacoComum(Generic[_Pagina]):
         self.paginas = paginas
         self.retomada = retomada
         # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
-        self.teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
+        self.teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
         if self.teto is not None:
             recusar_alem_do_teto(paginas, self.teto, tribunal=busca.tribunal)
         # O total que o índice informou, que decide o teto; ``None`` sem índice, e a lista informa o seu.
         self.total_do_indice = total_do_indice
-        self._no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
+        # O aviso da contagem no teto sai uma vez por busca, e não uma vez por lista do índice: a lista é
+        # compartilhada com as cópias de ``_na_parte`` (uma por lista, com ``retomada``).
+        self._avisou_do_teto = [False]
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
-        if self.busca.contagem_para_no_teto:
-            total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
-            avisar_contagem_no_teto(self._no_teto, self.paginas, total, lida.n_pags)
+        total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
+        if not self._avisou_do_teto[0]:
+            self._avisou_do_teto[0] = self.busca.avisar_contagem_no_teto(self.paginas, total, lida.n_pags)
         return lida
 
     def baixar_lista(
@@ -328,8 +318,8 @@ class _LacoComum(Generic[_Pagina]):
         busca = self.busca
         if self.retomada is not None:
             self.retomada.levantar_parcial(exc, lambda: busca.parse([]), f"Parou na lista {nome}.")
-        elif anteriores:
-            raise ColetaParcialError(mensagem(), resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
+        else:
+            levantar_coleta_parcial(busca.parse, anteriores, exc, mensagem)
 
 
 def _nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
@@ -420,10 +410,11 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
       é pedida de novo, nem o índice dela, e a lista completa também não.
 
     Raises:
-        ColetaParcialError: Quando uma requisição falha depois de a busca ter
-            sido dividida e já haver página baixada. A coleta para ali;
-            ``resultado`` traz ``busca.parse`` das páginas baixadas e a
-            mensagem diz o intervalo que falta.
+        ColetaParcialError: Quando uma requisição falha depois de alguma
+            página baixada, com divisão ou não, como no laço comum. A coleta
+            para ali; ``resultado`` traz ``busca.parse`` das baixadas, e a
+            mensagem, o intervalo de datas que falta ou, sem divisão, as
+            páginas para ``paginas=``.
         RespostaInesperadaDaDivisaoError: Como causa do ``ColetaParcialError``,
             quando as janelas somam mais que o dobro do total da busca (salvo
             quando a contagem da busca parou, ``busca.contagem_parou``), ou quando, com
@@ -431,10 +422,10 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
             resultado de fora dela.
         PaginaInesperadaError: Quando a primeira página de uma janela não traz
             a contagem, ou nos casos de ``ConferenciaDePaginas.conferir``;
-            depois de a busca ter sido dividida, como causa do
+            depois de outra página baixada, como causa do
             ``ColetaParcialError``.
-        Exception: A falha de ``busca.buscar``, como veio, quando a busca não
-            foi dividida ou ainda não há página baixada.
+        Exception: A falha de ``busca.buscar``, como veio, quando ainda não há
+            página baixada.
     """
     if retomada is not None:
         _baixar_na_pasta(busca, inicio, fim, retomada, primeira, corte_proporcional=corte_proporcional)
@@ -446,19 +437,9 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
             janela = pendentes.pop()
             try:
                 pendentes.extend(coleta.visitar(janela))
-            except Exception as exc:
-                if not coleta.dividiu or not any(coleta.janelas):
-                    raise
-                mais_antiga = (pendentes[0] if pendentes else janela)[0]
-                raise ColetaParcialError(
-                    f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                    f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
-                    f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
-                    f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os "
-                    "resultados, retirando as linhas repetidas.",
-                    resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
-                    falhas=[(str(janela[0]), str(janela[1]), exc)],
-                ) from exc
+            except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+                coleta.levantar_parcial(janela, (pendentes[0] if pendentes else janela)[0], exc)
+                raise
     _avisar_diferenca(coleta)
     return _sem_repetidos(busca, coleta.janelas)
 
@@ -527,6 +508,7 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_janelas = 0
         # A soma das contagens das listas baixadas: o que veio, e não o que o índice contou.
         self.soma_das_listas = 0
+        self.n_listas = 0  # as listas baixadas (sem retomada): com uma só, a mensagem sem divisão diz as páginas
         self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         # Os dias que sozinhos passam do alcance, com a contagem de cada um, para o aviso do fim da coleta.
         self.dias_cortados: list[tuple[date, int]] = []
@@ -537,6 +519,36 @@ class _Coleta(Generic[_Pagina]):
     def dividiu(self) -> bool:
         """Se a busca já passou do alcance do portal e foi dividida."""
         return self.total_da_busca > 0
+
+    def levantar_parcial(self, janela: IntervaloDeDatas, mais_antiga: date | None, exc: Exception) -> None:
+        """O ``ColetaParcialError`` da falha ``exc`` na ``janela``, se há página baixada (``levantar_coleta_parcial``).
+
+        Dividida, a mensagem diz o intervalo que falta, de ``mais_antiga`` ao fim da ``janela``; sem divisão, as
+        páginas que faltam, como no laço comum, ou, com mais de uma lista do índice, que o resto dele não veio.
+        """
+        busca, baixadas = self.busca, _sem_repetidos(self.busca, self.janelas)
+
+        def mensagem() -> str:
+            if self.dividiu:
+                return (
+                    f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
+                    f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
+                    f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
+                    f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os "
+                    "resultados, retirando as linhas repetidas."
+                )
+            # Com uma lista só, a coleta parou nela, na página seguinte às baixadas.
+            faltando = list(range(len(baixadas) + 1, busca.paginas_ao_alcance(self.soma_das_listas) + 1))
+            if self.n_listas == 1 and faltando:
+                return mensagem_de_coleta_parcial(busca.tribunal, faltando, len(baixadas), exc)
+            return (
+                f"{busca.tribunal}: a busca parou numa lista do índice ({descrever_erro(exc)}). As {len(baixadas)} "
+                "página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; o resto dessa lista e as "
+                "listas seguintes não foram baixados."
+            )
+
+        falhas = [(str(janela[0]), str(janela[1]), exc)] if self.dividiu else []
+        levantar_coleta_parcial(busca.parse, baixadas, exc, mensagem, falhas=falhas)
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
         with self._intervalo.pedido(self.busca.sleep_time):
@@ -568,7 +580,7 @@ class _Coleta(Generic[_Pagina]):
         if filhas and not self.dividiu:
             self.total_da_busca = total
             if contou and busca.anunciar_divisao:  # só a sessão que decide a divisão avisa
-                _anunciar_divisao(busca, total)
+                anunciar_divisao(busca, total)
         self._registrar_total(janela, total)
         # A janela vazia de uma busca dividida não tem o que devolver; a busca vazia devolve a sua página.
         # O dia acima do teto, no portal que não o lista, não tem o que baixar.
@@ -604,7 +616,7 @@ class _Coleta(Generic[_Pagina]):
 
     @contextlib.contextmanager
     def avisando_dias_cortados(self) -> Iterator[None]:
-        """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (:func:`_aviso_dos_dias_cortados`).
+        """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (``aviso_dos_dias_cortados``).
 
         O aviso sai também quando a coleta para, por erro ou interrupção, antes
         de o erro subir; com os avisos virando erro (``-W error``), ele não
@@ -620,7 +632,7 @@ class _Coleta(Generic[_Pagina]):
 
     def _avisar_dias_cortados(self) -> None:
         if self.dias_cortados:
-            avisar(_aviso_dos_dias_cortados(self.busca, sorted(self.dias_cortados)))
+            avisar(aviso_dos_dias_cortados(self.busca, sorted(self.dias_cortados)))
 
     def _somar(self, total: int) -> None:
         """Soma o total da janela baixada; levanta se as janelas passam do dobro da busca dividida."""
@@ -671,6 +683,7 @@ class _Coleta(Generic[_Pagina]):
         """Confere a primeira página de uma lista da janela e baixa as demais, até a última ao alcance."""
         busca = self.busca
         self.soma_das_listas += total
+        self.n_listas += 1
         conferencia = ConferenciaDePaginas(
             busca.tribunal,
             n_pags=busca.paginas_ao_alcance(total),
@@ -683,35 +696,6 @@ class _Coleta(Generic[_Pagina]):
             conteudo = self._pedir(buscar, pagina)
             _conferir(busca, conferencia, pagina, conteudo)
             self.janelas[-1].append(conteudo)
-
-
-def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -> str:
-    """O aviso dos ``dias`` (data e contagem, em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou."""
-    listados = ", ".join(f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO])
-    if len(dias) > _DIAS_NO_AVISO:
-        listados += f" e mais {_n_dias(len(dias) - _DIAS_NO_AVISO)}"
-    desses = "desse dia" if len(dias) == 1 else "desses dias"
-    if busca.contagem_para_no_teto:  # a contagem no teto não diz se o dia tem mais que ele
-        abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
-        perda = f"Os demais {desses}, se houver, não foram baixados: a contagem parou no teto e não diz quantos são."
-    else:
-        if busca.lista_acima_do_teto:
-            passam, entregues = f"dos {busca.alcance} primeiros que o portal entrega de uma busca", busca.alcance
-            quais = f"Os demais {desses} não foram baixados"
-        else:
-            passam, entregues = f"de {busca.alcance}, o máximo com que o portal lista uma busca", 0
-            quais = f"Nenhum resultado {desses} foi baixado"
-        abertura = f"os resultados passam {passam}"
-        pelo_menos = "pelo menos " if any(busca.contagem_parou(total) for _, total in dias) else ""
-        perda = f"{quais}: ficaram de fora {pelo_menos}{sum(total - entregues for _, total in dias)} resultados."
-    return (
-        f"{busca.tribunal}: em {_n_dias(len(dias))}, {abertura}: {listados}. {perda} "
-        "Restrinja a busca por outro filtro para alcançá-los."
-    )
-
-
-def _n_dias(n: int) -> str:
-    return "1 dia" if n == 1 else f"{n} dias"
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:
@@ -866,22 +850,6 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
             itens[:] = [item for item in itens if chave_canonica(busca.chave(item)) not in self._vistas]
         self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, janela=chave)
         return [] if lidos is None else list(lidos[1])
-
-
-def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
-    """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa."""
-    quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_parou(total) else ("cerca de", "")
-    if busca.lista_acima_do_teto:
-        teto = f"o portal só entrega os {busca.alcance} primeiros"
-        sem_divisao = "Para baixar só até o teto, passe auto_chunk=False."
-    else:
-        teto = f"o portal não lista a busca com mais de {busca.alcance}"
-        sem_divisao = "Para não dividir, restrinja a busca; com auto_chunk=False, a busca acima do teto levanta."
-    avisar(
-        f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e {teto}. Ela será dividida por "
-        f"{busca.rotulo} e baixada inteira, em {quantas} {math.ceil(total / busca.por_pagina)} requisições."
-        f"{sem_total} {sem_divisao}{busca.nota_da_divisao}{_DICA_DA_RETOMADA}"
-    )
 
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
