@@ -4,6 +4,7 @@
 import functools
 from collections.abc import Mapping
 from datetime import date
+from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
 import numpy as np
@@ -182,7 +183,7 @@ class TJPEScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe do TJPE.

@@ -461,7 +461,7 @@ class TRFConsultaScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta CPOPG: baixa o detalhe, parseia e (opcional) baixa peças.

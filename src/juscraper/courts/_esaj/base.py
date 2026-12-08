@@ -772,7 +772,7 @@ class EsajSearchScraper(HTTPScraper):
         self,
         pesquisa: str,
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas HTML brutas do CJSG (sem parsear).
@@ -819,7 +819,9 @@ class EsajSearchScraper(HTTPScraper):
             baixar=functools.partial(self._cjsg_baixar, input_model, diretorio=diretorio),
         )
 
-    def _cjsg_baixar(self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | None = None) -> str:
+    def _cjsg_baixar(
+        self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None
+    ) -> str:
         """O download do cjsg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
         body = self._build_cjsg_body(inp)
         if retomada is not None:
@@ -828,7 +830,7 @@ class EsajSearchScraper(HTTPScraper):
             scraper=self,
             inp=inp,
             body=body,
-            download_path=diretorio or self.download_path,
+            download_path=str(diretorio or self.download_path),
             get_n_pags_callback=functools.partial(
                 cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
             ),

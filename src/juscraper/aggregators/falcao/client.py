@@ -439,7 +439,7 @@ class FalcaoScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas cruas (JSON) da busca para um diretório.

@@ -85,7 +85,7 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
 
     scraper = jus.scraper("trf5", sleep_time=0)
     df = scraper.cpopg(
-        "08000350720234058000", download_pecas=True, diretorio=str(tmp_path)
+        "08000350720234058000", download_pecas=True, diretorio=tmp_path
     )
     assert "pecas" in df.columns
     saved = df.iloc[0]["pecas"]

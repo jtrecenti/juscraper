@@ -17,6 +17,8 @@ Atual:
   ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
 - :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
   cujo download passa pelo laco de paginas comum ou pela divisao por data).
+- :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
+  STM, TSE) e das pecas do ``cpopg``/``cposg`` (PJe, TRF5, TJPE).
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -199,6 +201,18 @@ class RetomadaMixin(BaseModel):
     def registrar_fins_abertos(self, fins: dict[str, str]) -> None:
         """Chamado pelo pipeline de parâmetros com os ``*_fim`` que ele preencheu."""
         self._fins_abertos = dict(fins)
+
+
+class DiretorioMixin(BaseModel):
+    """Pasta ``diretorio`` onde o método grava o que baixa (PDFs, peças).
+
+    Aceita texto ou :class:`~pathlib.Path`, como ``retomada``. Os schemas com
+    o campo o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py``
+    confere que nenhum schema nem método público volta a declarar
+    ``diretorio`` sem ``Path``.
+    """
+
+    diretorio: str | Path | None = None
 
 
 class CountOnlyMixin(BaseModel):

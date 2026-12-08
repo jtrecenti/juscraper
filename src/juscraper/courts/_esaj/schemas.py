@@ -10,7 +10,6 @@ e :mod:`~juscraper.courts._esaj.sentenca`.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 
 import pandas as pd
@@ -21,6 +20,7 @@ from ...schemas import (
     CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     IdFiltro,
     IdFiltroUnico,
     OutputDataPublicacaoMixin,
@@ -171,7 +171,7 @@ class OutputCJPGEsaj(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-class InputBaixarAcordaosEsaj(RetomadaMixin):
+class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
     """Assinatura pública dos downloads de acórdão em lote, nas duas rotas.
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
@@ -183,7 +183,6 @@ class InputBaixarAcordaosEsaj(RetomadaMixin):
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
@@ -208,7 +207,7 @@ class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
     """
 
 
-class InputBaixarSentencasEsaj(RetomadaMixin):
+class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
     """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
 
     Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
@@ -216,7 +215,6 @@ class InputBaixarSentencasEsaj(RetomadaMixin):
     """
 
     cjpg: pd.DataFrame
-    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
