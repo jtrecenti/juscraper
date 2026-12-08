@@ -1079,9 +1079,11 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   PDF path, or `None` without `download_pecas`, for password-protected
   documents and for documents whose download failed.
 - **Where files go.** `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`.
-  `cpopg` deletes its download folder at the end, so `diretorio` is
-  required with `download_pecas=True`, is only accepted with it, and cannot
-  be inside `download_path`. `cpopg_download(..., download_pecas=True)`
+  `cpopg` downloads into a new folder inside `download_path`
+  (`cpopg_composto/<timestamp>_<suffix>`) and deletes that folder at the
+  end, so `diretorio` is required with `download_pecas=True` and is only
+  accepted with it. It may be inside `download_path`: files already there
+  are neither read nor deleted. `cpopg_download(..., download_pecas=True)`
   writes the PDFs next to the process HTML.
 - **Cost.** Two requests per public document (the folder page and the
   PDF), after the movement pages of the process: eSAJ only opens a document
