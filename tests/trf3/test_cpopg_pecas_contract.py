@@ -107,7 +107,7 @@ def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     ids = _registrar_pdfs_do_paginado()
 
-    df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+    df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=tmp_path)
 
     salvos = df.iloc[0]["pecas"]
     assert salvos == [str(tmp_path / CNJ_PAGINADO / f"{i}.pdf") for i in ids]

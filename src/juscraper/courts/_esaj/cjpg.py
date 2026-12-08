@@ -308,7 +308,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         self,
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas HTML brutas do CJPG (sem parsear).
@@ -360,13 +360,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
             baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
         )
 
-    def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | None = None) -> str:
+    def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
         return cjpg_download_mod(
             pesquisa=inp.pesquisa,
             session=self.session,
             u_base=self.BASE_URL,
-            download_path=diretorio or self.download_path,
+            download_path=str(diretorio or self.download_path),
             sleep_time=self.sleep_time,
             classe=inp.classe,
             assunto=inp.assunto,

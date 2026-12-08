@@ -7,14 +7,13 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from ...schemas import CnjInputBase, RetomadaMixin
+from ...schemas import CnjInputBase, DiretorioMixin, RetomadaMixin
 
 
-class DownloadPecasMixin(BaseModel):
+class DownloadPecasMixin(DiretorioMixin):
     """Opções de download das peças, aceitas por ``cpopg`` e ``cposg``."""
 
     download_pecas: bool = False
-    diretorio: str | None = None
 
 
 class CnjInputPJe(CnjInputBase, DownloadPecasMixin, RetomadaMixin):

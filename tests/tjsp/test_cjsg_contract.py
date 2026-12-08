@@ -9,6 +9,8 @@ Also covers the pre-request guard that raises ``QueryTooLongError`` when
 interaction.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 import responses
@@ -87,6 +89,23 @@ def test_cjsg_pagina_repetida_baixa_uma_vez_e_alem_do_total_avisa(tmp_path, mock
     assert [(r.name, r.getMessage()) for r in caplog.records if r.name == "juscraper.tjsp"] == [
         ("juscraper.tjsp", "TJSP: página 999999 fora do intervalo 1-128554"),
     ]
+
+
+@responses.activate
+def test_cjsg_download_aceita_path_em_diretorio_so_nesta_chamada(tmp_path, mocker):
+    """``diretorio`` como ``Path`` vale só na chamada, e o caminho devolvido continua texto."""
+    mocker.patch("time.sleep")
+    _add_post("dano moral")
+    _add_get(1, "cjsg/results_normal_page_01.html")
+    alternativo = tmp_path / "alternativo"
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path / "padrao"))
+
+    pasta = scraper.cjsg_download("dano moral", paginas=1, diretorio=alternativo)
+
+    assert isinstance(pasta, str)
+    assert Path(pasta).is_relative_to(alternativo)
+    assert list(Path(pasta).rglob("*.htm*"))
+    assert not (tmp_path / "padrao").exists()
 
 
 @responses.activate

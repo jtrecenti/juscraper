@@ -143,7 +143,7 @@ def test_cposg_download_pecas_pede_o_pdf_ao_2o_grau(tmp_path) -> None:
         content_type="application/pdf",
     )
 
-    df = jus.scraper("trf1", sleep_time=0).cposg(CNJ_AGRAVO, download_pecas=True, diretorio=str(tmp_path))
+    df = jus.scraper("trf1", sleep_time=0).cposg(CNJ_AGRAVO, download_pecas=True, diretorio=tmp_path)
 
     row = df.iloc[0]
     assert row["pecas_falhas"] == []

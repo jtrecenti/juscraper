@@ -7,16 +7,15 @@ from __future__ import annotations
 
 import numbers
 from collections.abc import Iterable, Mapping
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ...schemas.mixins import RetomadaMixin
+from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 
-class InputBaixarInteirosTeoresTSE(RetomadaMixin):
+class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     """Assinatura pública de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`.
 
     ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
@@ -30,7 +29,6 @@ class InputBaixarInteirosTeoresTSE(RetomadaMixin):
 
     # Fora da busca da pasta de retomada: os códigos entram nela pela impressão das linhas da tabela.
     codigos_decisao: list[Any] = Field(exclude=True)
-    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid")
 

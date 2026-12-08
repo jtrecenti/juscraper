@@ -424,7 +424,7 @@ class FalcaoScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas cruas (JSON) da busca para um diretório.
@@ -471,7 +471,7 @@ class FalcaoScraper(HTTPScraper):
             :meth:`listar_decisoes` -- lista completa de filtros aceitos.
         """
         resolver_checkpoint_deprecado(kwargs)
-        base: str | None = diretorio
+        base: str | Path | None = diretorio
         if kwargs.get("retomada") is not None:
             if diretorio is not None:
                 raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
