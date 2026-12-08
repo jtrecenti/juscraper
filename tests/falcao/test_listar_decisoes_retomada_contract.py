@@ -25,7 +25,15 @@ from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from tests._helpers import urls_enviadas
 from tests.falcao._pasta_antiga import AVISO_PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _consulta, _metades, _registrar, reduzir_tetos
+from tests.falcao.test_falcao_divisao_contract import (
+    _JANELA,
+    _POR_PAGINA,
+    _TETO,
+    _consulta,
+    _metades,
+    _registrar,
+    reduzir_tetos,
+)
 
 _DIVIDIDA = "dividida por data_juntada"
 #: A janela dos contratos da divisão, com os tipos que ``listar_decisoes`` recebe em ``**kwargs``.
@@ -227,6 +235,42 @@ def test_aviso_de_alcance_convertido_em_erro_nao_perde_a_pagina_lida(monkeypatch
     # A página 1, a única no alcance, ficou na pasta: a coleta está completa e volta sem requisição nem aviso.
     assert _paginas_pedidas() == []
     assert len(df) == TAMANHO_PADRAO
+
+
+@responses.activate
+def test_dia_unico_acima_do_alcance_que_falha_no_meio_aponta_a_pasta(monkeypatch, tmp_path):
+    """O dia só acima do alcance não se divide: a falha diz a pasta a retomar, e não ``paginas=`` nem as datas."""
+    reduzir_tetos(monkeypatch)
+    falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
+    dia, pasta = "2024-01-03", tmp_path / "coleta"
+    busca: dict[str, Any] = {"tamanho_pagina": _POR_PAGINA, "data_juntada_inicio": dia, "data_juntada_fim": dia}
+    responder = _registrar({(dia, dia): _TETO})
+
+    def falhar_na_segunda(request):
+        return (404, {}, "") if _consulta(request.url)["page"] == "1" else responder(request)
+
+    responses.reset()
+    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_segunda)
+    with (
+        pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia}"),
+        pytest.raises(ColetaParcialError) as captura,
+    ):
+        falcao.listar_decisoes("dano moral", retomada=pasta, **busca)
+
+    mensagem = str(captura.value)
+    assert str(pasta) in mensagem
+    assert "mesma retomada=" in mensagem
+    assert "paginas=" not in mensagem
+    assert "data_juntada_inicio e data_juntada_fim" not in mensagem
+    assert len(captura.value.resultado) == _POR_PAGINA
+
+    responses.reset()
+    _registrar({(dia, dia): _TETO})
+    with pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia}"):
+        df = falcao.listar_decisoes("dano moral", retomada=pasta, **busca)
+
+    assert [int(_consulta(url)["page"]) + 1 for url in urls_enviadas()] == [2]
+    assert len(df) == 2 * _POR_PAGINA
 
 
 # --- pasta antiga (JSON, até a 0.6.0) ---

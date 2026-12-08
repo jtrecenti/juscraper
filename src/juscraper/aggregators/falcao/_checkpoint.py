@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, cast
 
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
+from ...core.failures import descrever_erro
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
 from ...utils import divisao_por_data
@@ -326,16 +327,43 @@ def coletar_na_pasta_antiga(
             _coletar_no_checkpoint(
                 inp, checkpoint, dividir=dividir, coletar=coletar, coletar_dividindo=coletar_dividindo
             )
+        except ColetaParcialError as erro:
+            raise _parcial_na_pasta(erro, destino) from erro.__cause__
         except BaseException as erro:
             # Inclui interrupção manual: a cota já foi gasta nas páginas recebidas.
-            erro.add_note(
-                f"Páginas da coleta gravadas em {destino}. "
-                "Repita a chamada com a mesma retomada= para requisitar só as páginas que faltam."
-            )
+            erro.add_note(_NOTA_DA_PASTA.format(pasta=destino))
             raise
     finally:
         checkpoint.fechar()
     return str(destino)
+
+
+_NOTA_DA_PASTA = (
+    "Páginas da coleta gravadas em {pasta}. Repita a chamada com a mesma retomada= para requisitar só as páginas "
+    "que faltam."
+)
+
+
+def _parcial_na_pasta(erro: ColetaParcialError, destino: Path) -> ColetaParcialError:
+    """O ``ColetaParcialError`` da divisão, com a saída pela pasta.
+
+    A mensagem da divisão sem ``retomada=`` manda pedir de novo por
+    ``paginas=`` (o dia único acima de 200, que não se divide) ou pelas
+    datas que faltam, e a pasta dividida recusa outra busca: a saída é
+    repetir a chamada com a mesma pasta, que a nota diz.
+    """
+    janela = next(((inicio, fim) for inicio, fim, _ in erro.falhas if inicio is not None), None)
+    onde = "a coleta parou" if janela is None else (
+        f"a coleta dividida por data_juntada parou na janela de {janela[0]} a {janela[1]}"
+    )
+    parcial = ColetaParcialError(
+        f"Falcao: {onde} ({descrever_erro(erro.__cause__ or erro)}). As páginas já lidas estão no atributo "
+        ".resultado do erro.",
+        resultado=erro.resultado,
+        falhas=erro.falhas,
+    )
+    parcial.add_note(_NOTA_DA_PASTA.format(pasta=destino))
+    return parcial
 
 
 def _coletar_no_checkpoint(
