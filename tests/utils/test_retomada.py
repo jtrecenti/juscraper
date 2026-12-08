@@ -26,7 +26,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination import _parquet as parquet_mod
-from juscraper.utils.pagination import retomada as retomada_mod
+from juscraper.utils.pagination.chaves import chaves_das_listas
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
@@ -613,13 +613,13 @@ def test_coluna_datetime_com_fuso_volta_como_era(tmp_path):
 
 def test_chaves_das_listas_nao_dependem_da_ordem_entre_nomes_diferentes():
     """``"A/B"`` e ``"A_B"`` dão a mesma chave simples: o sufixo vem do nome, e a ordem do índice não as troca."""
-    chaves = retomada_mod.chaves_das_listas(["A/B", "A_B", "Outra"])
-    trocadas = retomada_mod.chaves_das_listas(["A_B", "A/B", "Outra"])
+    chaves = chaves_das_listas(["A/B", "A_B", "Outra"])
+    trocadas = chaves_das_listas(["A_B", "A/B", "Outra"])
 
     assert len(set(chaves)) == 3
     assert chaves[:2] == trocadas[1::-1]
     assert chaves[2] == "Outra"
-    assert retomada_mod.chaves_das_listas(["", ""]) == ["_", "_-2"]  # nome igual: só a posição separa
+    assert chaves_das_listas(["", ""]) == ["_", "_-2"]  # nome igual: só a posição separa
 
 
 def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
