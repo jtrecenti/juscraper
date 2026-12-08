@@ -15,8 +15,9 @@ import pandas as pd
 from pydantic import BaseModel
 
 from ...core.exceptions import ColetaParcialError
+from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import MANIFESTO, Retomada, baixar_com_retomada, chave_da_janela, tabela_da_retomada
+from ...utils.pagination.retomada import MANIFESTO, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import sem_repetidos
 
 

@@ -41,8 +41,8 @@ from juscraper.utils.pagination import (
     pagina_pedida,
     recusar_alem_do_teto,
 )
+from juscraper.utils.pagination.chaves import chave_canonica, chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.pagination.laco import coleta_completa
-from juscraper.utils.pagination.retomada import chave_canonica, chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.params import IntervaloDeDatas
 
 if TYPE_CHECKING:
