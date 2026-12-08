@@ -5,7 +5,6 @@ HTML. Os samples saem de ``tests/fixtures/capture/stm.py`` (ver
 ``samples/modais/README.md``).
 """
 import re
-import warnings
 
 import pandas as pd
 import pytest
@@ -15,10 +14,10 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, PastaRecusadaError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params
-from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL, build_modal_params
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params
+from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL
 from juscraper.courts.stm.parse import cjsg_parse_manager
-from tests._helpers import load_sample, load_sample_bytes, params_enviados
+from tests._helpers import avisos_de_falha, load_sample, load_sample_bytes, params_enviados
 
 ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 ID_VAZIO = "00a29c68e4e2bb49470a658c15b12c02"
@@ -33,7 +32,7 @@ def _modal(id_documento: str, tipo: str, sample: str | None = None, **kwargs) ->
         responses.GET,
         MODAL_URL,
         content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_modal_params(id_documento, tipo))],
+        match=[query_param_matcher(build_modal_params("jurisprudencia", id_documento, tipo))],
         **kwargs,
     )
 
@@ -139,13 +138,16 @@ def test_tipos_escolhe_os_modais(stm):
 
 @responses.activate
 def test_modal_vazio_e_pedido_de_novo_e_sai_vazio(stm):
-    """O modal só com tabulações é pedido mais uma vez; continuando assim, sai ``vazio``, sem falha nem aviso."""
+    """O modal só com tabulações é pedido de novo na segunda rodada; continuando assim, sai ``vazio``, sem falha.
+
+    O aviso dos vazios sai à parte, como nas movimentações, e não o das falhas.
+    """
     _modal(ID_VAZIO, "notas", "notas_vazio.html")
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with pytest.warns(UserWarning, match=r"sem texto a 1 modal\(is\) \(notas de 00a29c68") as avisos:
         df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
 
+    assert avisos_de_falha(avisos) == []
     assert _pedidos() == [(ID_VAZIO, "notas")] * 2
     linha = df.iloc[0]
     assert linha["vazio"] == True  # noqa: E712 - a coluna é object, e a célula pode ser numpy.bool_
@@ -172,7 +174,8 @@ def test_modal_so_com_tags_tambem_e_pedido_de_novo(stm):
     """``<br/>`` sem texto é modal vazio como o só de tabulações: pedido mais uma vez, sai ``vazio``."""
     _modal(ID_VAZIO, "notas", body="<br/>\t\t")
 
-    df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
+    with pytest.warns(UserWarning, match="sem texto"):
+        df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
 
     assert len(responses.calls) == 2
     assert df["vazio"].tolist() == [True]
@@ -181,18 +184,37 @@ def test_modal_so_com_tags_tambem_e_pedido_de_novo(stm):
 
 @responses.activate
 def test_modal_vazio_que_volta_sem_corpo_continua_vazio(stm):
-    """O modal veio só com espaços e, na segunda vez, sem corpo: ele existe, e a linha sai ``vazio``."""
+    """O modal veio só com espaços e, na segunda rodada, sem corpo: ele existe, e a linha sai ``vazio``."""
     _modal(ID_VAZIO, "notas", "notas_vazio.html")
     _modal(ID_VAZIO, "notas", "notas_ausente.html")
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with pytest.warns(UserWarning, match="sem texto a 1 modal") as avisos:
         df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
 
+    assert avisos_de_falha(avisos) == []
     linha = df.iloc[0]
     assert linha["vazio"] == True  # noqa: E712 - a coluna é object, e a célula pode ser numpy.bool_
     assert linha["motivo_falha"] is None
     assert linha["html"] == "\t" * 12
+
+
+@responses.activate
+def test_falha_passageira_e_uma_resposta_sem_corpo_nao_viram_nao_encontrado(stm):
+    """Uma resposta sem corpo sozinha não decide: depois de uma falha passageira, o modal sai vazio, e não ausente.
+
+    ``nao_encontrado`` é definitivo, e a retomada não pediria mais o modal.
+    """
+    _modal(ID_SEM_NOTAS, "notas", status=503)
+    _modal(ID_SEM_NOTAS, "notas", status=503)
+    _modal(ID_SEM_NOTAS, "notas", status=503)
+    _modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
+
+    with pytest.warns(UserWarning, match="sem texto a 1 modal") as avisos:
+        df = stm.baixar_modais([ID_SEM_NOTAS], tipos=["notas"])
+
+    assert avisos_de_falha(avisos) == []
+    assert df["motivo_falha"].tolist() == [None]
+    assert df["vazio"].tolist() == [True]
 
 
 @responses.activate
@@ -315,14 +337,25 @@ def test_cjsg_vazio_nao_pede_nada(stm):
     ("acordaos", "tipos"),
     [
         (pd.DataFrame({"processo": ["x"]}), None),
-        (pd.DataFrame({"id_documento": [None]}), None),
-        (["  "], None),
         ([ID], ["ementa"]),
         ([ID], []),
     ],
-    ids=["sem-id_documento", "id-vazio-no-dataframe", "id-vazio-na-lista", "tipo-desconhecido", "tipos-vazio"],
+    ids=["sem-id_documento", "tipo-desconhecido", "tipos-vazio"],
 )
-def test_entrada_invalida_levanta_antes_de_pedir(stm, acordaos, tipos):
+def test_entrada_sem_a_coluna_ou_com_tipo_invalido_levanta_antes_de_pedir(stm, acordaos, tipos):
     with responses.RequestsMock() as rsps, pytest.raises(ValidationError):
         stm.baixar_modais(acordaos, tipos=tipos)
     assert not rsps.calls
+
+
+def test_id_documento_invalido_vira_linha_entrada_invalida_sem_pedido(stm):
+    """A célula vazia e o id fora da forma do portal não derrubam o lote: saem ``entrada_invalida``, sem pedido."""
+    acordaos = pd.DataFrame({"id_documento": [None, float("nan"), "  ", "nao-e-id"], "modais": [["notas"]] * 4})
+
+    with responses.RequestsMock() as rsps, pytest.warns(UserWarning, match="entrada_invalida"):
+        df = stm.baixar_modais(acordaos)
+
+    assert not rsps.calls
+    assert df["id_documento"].tolist() == [None, None, "", "nao-e-id"]
+    assert df["motivo_falha"].tolist() == ["entrada_invalida"] * 4
+    assert df["texto"].isna().all()

@@ -50,8 +50,9 @@ class ConsultaDePauta(NamedTuple):
         id_sessao: O id da sessão, como veio na entrada.
         paginas: As respostas JSON da pauta; ``None`` na falha.
         motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
-            A pauta vazia (``paginas`` ``[]``) leva o motivo interno ``resposta_vazia``, que só vai para o
-            índice da pasta de ``retomada`` e não sai na tabela.
+            A pauta vazia (``paginas`` ``[]``) leva o motivo interno
+            :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, que só vai para o índice da pasta
+            de ``retomada`` e não sai na tabela.
     """
 
     id_sessao: Any
@@ -73,7 +74,8 @@ def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
 
 def _linhas(consulta: ConsultaDePauta) -> list[dict[str, Any]]:
     if consulta.paginas is None:
-        return [linha_com_colunas({"id_sessao": consulta.id_sessao, COLUNA_MOTIVO_FALHA: consulta.motivo}, COLUNAS)]
+        falha = {"id_sessao": consulta.id_sessao, "outros_campos": {}, COLUNA_MOTIVO_FALHA: consulta.motivo}
+        return [linha_com_colunas(falha, COLUNAS)]
     return [
         {**_linha(registro), "id_sessao": consulta.id_sessao}
         for pagina in consulta.paginas

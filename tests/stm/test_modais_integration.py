@@ -31,8 +31,11 @@ def test_baixar_modais_do_cjsg_ao_vivo(stm):
 
 
 def test_baixar_modais_vazio_e_ausente_ao_vivo(stm):
-    """O modal de notas vazio sai ``vazio``; o de um acórdão sem o botão de notas, ``nao_encontrado``."""
-    with pytest.warns(UserWarning, match="nao_encontrado"):
+    """O modal de notas vazio sai ``vazio``, num aviso à parte; o do acórdão sem botão de notas, ``nao_encontrado``.
+
+    Os dois são pedidos de novo na segunda rodada.
+    """
+    with pytest.warns(UserWarning, match="nao_encontrado"), pytest.warns(UserWarning, match="sem texto a 1 modal"):
         df = stm.baixar_modais(
             ["00a29c68e4e2bb49470a658c15b12c02", "0005e6ecf99453537a4916ce814ccadd"], tipos=["notas"]
         )

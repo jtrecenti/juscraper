@@ -21,12 +21,11 @@ from typing import Any
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params, conferir_bloqueio
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
-from juscraper.courts.stm.modais import build_modal_params
-from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
 
@@ -88,6 +87,8 @@ CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("processos/mojibake.html", "0000101-87.2014.7.02.0102", 1, {}),
     # Mojibake cujo segundo byte é um controle C1 cru: "GALVÃ\x83O".
     ("processos/mojibake_c1.html", "0000054-45.2016.7.02.0102", 1, {}),
+    # Aspas do windows-1252 como controles C1 soltos, fora de um par de mojibake ("ALÍNEA \x93D\x94").
+    ("processos/controles_c1.html", "0000053-73.2010.7.01.0401", 1, {}),
 ]
 
 # Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
@@ -104,6 +105,8 @@ CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
     ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
     # Mojibake em uma e em duas camadas ("OfÃ\xadcio", "DecisÃ\x83Â£o").
     ("movimentacoes/mojibake.html", "4f10fc44959c2538eb047cd5e78f085a"),
+    # Aspas do windows-1252 como controles C1 soltos, do processo de ``processos/controles_c1.html``.
+    ("movimentacoes/controles_c1.html", "97c7a02d8f659688f60d4955e9b12f8d"),
 ]
 
 
@@ -156,8 +159,12 @@ def main() -> None:
         (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
     ]
-    todos += [(arquivo, MODAL_DO_ACORDAO_URL, build_modal_params(i, tipo)) for arquivo, i, tipo in MODAIS]
-    todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
+    todos += [
+        (arquivo, MODAL_DO_ACORDAO_URL, build_modal_params("jurisprudencia", i, tipo)) for arquivo, i, tipo in MODAIS
+    ]
+    todos += [
+        (arquivo, MODAL_URL, build_modal_params("feitos", i, "movimentacoes")) for arquivo, i in CENARIOS_MOVIMENTACOES
+    ]
     pedidos = set(sys.argv[1:])
     conhecidos = {arquivo for arquivo, _, _ in todos} | {arquivo for _, arquivo, _, _ in CENARIOS_EPROC}
     conhecidos |= {arquivo for arquivo, _ in CENARIOS_INTEIRO_TEOR}

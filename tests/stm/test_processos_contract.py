@@ -206,18 +206,32 @@ def test_sem_resultados_devolve_dataframe_vazio_com_as_colunas(mocker):
 
 @responses.activate
 def test_rotulo_novo_da_capa_vai_para_outros_campos(mocker):
-    """O rótulo que o portal passar a publicar não some: vai para ``outros_campos``."""
+    """O rótulo que o portal passar a publicar não some: vai para ``outros_campos``, sempre como lista de textos.
+
+    O rótulo repetido fica com todos os valores, na ordem; o processo sem
+    rótulo novo fica com ``{}``, e não ``None``.
+    """
     mocker.patch("time.sleep")
     numero = "7000374-06.2020.7.00.0000"
     html = load_sample("stm", "processos/stm_relator.html").replace(
-        "<dt>Classe:</dt>", "<dt>Campo Novo:</dt>\n<dd>VALOR NOVO</dd>\n<dt>Classe:</dt>", 1
+        "<dt>Classe:</dt>",
+        "<dt>Campo Novo:</dt>\n<dd>VALOR NOVO</dd>\n<dt>Outro:</dt>\n<dd>UM</dd>\n<dt>Outro:</dt>\n<dd>DOIS</dd>\n"
+        "<dt>Classe:</dt>",
+        1,
     )
     _add("stm_relator.html", numero, body=html)
 
     linha = jus.scraper("stm").listar_processos(numero).iloc[0]
 
-    assert linha["outros_campos"] == {"Campo Novo": "VALOR NOVO"}
+    assert linha["outros_campos"] == {"Campo Novo": ["VALOR NOVO"], "Outro": ["UM", "DOIS"]}
     assert linha["classe"] == "HABEAS CORPUS CRIMINAL"
+
+
+def test_processo_sem_rotulo_novo_tem_outros_campos_vazio():
+    """``outros_campos`` é sempre um dicionário: ``{}`` quando a capa não traz rótulo novo."""
+    df = processos_parse_manager([load_sample("stm", "processos/stm_relator.html")])
+
+    assert (df["outros_campos"] == {}).all()
 
 
 @responses.activate
@@ -328,3 +342,15 @@ def test_retomada_devolve_os_assuntos_como_lista(mocker, tmp_path):
 
     assert lida["assunto"].tolist() == sem_retomada["assunto"].tolist()
     assert all(isinstance(assuntos, list) for assuntos in lida["assunto"])
+
+
+@responses.activate
+def test_aspas_do_windows_1252_soltas_saem_como_caracteres(mocker):
+    r"""As aspas que o portal põe como controles C1 fora de um par de mojibake ("ALÍNEA \x93E\x94") saem “ ”."""
+    mocker.patch("time.sleep")
+    _add("controles_c1.html", "0000053-73.2010.7.01.0401")
+
+    df = jus.scraper("stm", sleep_time=0).listar_processos("0000053-73.2010.7.01.0401")
+
+    assert df["decisao"].str.endswith("ALÍNEA “E”, DO CPPM.").any()
+    assert not df["decisao"].str.contains("[\x80-\x9f]").any()

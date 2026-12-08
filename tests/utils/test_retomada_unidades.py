@@ -281,14 +281,23 @@ def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkey
     assert not pasta.exists()
 
 
-def test_extra_ausente_nao_vira_coleta_parcial(tmp_path):
-    """Repetir a chamada não instala o extra: o ``ExtraAusenteError`` sobe como veio, também com item gravado."""
+@pytest.mark.parametrize(
+    "falha",
+    [
+        ExtraAusenteError("curl_cffi", "tls", uso="a consulta", tribunal="TESTE"),
+        ModuleNotFoundError("No module named 'greenlet'", name="greenlet"),
+    ],
+    ids=["extra ausente", "instalação quebrada"],
+)
+def test_import_que_falha_nao_vira_coleta_parcial(tmp_path, falha):
+    """Repetir a chamada não instala o extra nem conserta a instalação: o erro sobe como veio, com item gravado."""
     _baixar_lote(tmp_path, PROCESSOS, _Fonte({"d": "http_500"}))
     inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
 
     def _sem_extra(_retomada):
-        raise ExtraAusenteError("curl_cffi", "tls", uso="a consulta", tribunal="TESTE")
+        raise falha
 
-    with pytest.raises(ExtraAusenteError) as erro:
+    with pytest.raises(ImportError) as erro:
         baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
+    assert erro.value is falha
     assert not getattr(erro.value, "__notes__", [])

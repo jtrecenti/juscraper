@@ -11,8 +11,10 @@ Examples
 """
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+import warnings
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
+from http.client import RemoteDisconnected
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
@@ -24,6 +26,7 @@ import responses
 import yaml
 from requests import PreparedRequest
 from responses import matchers
+from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
 from juscraper.courts._esaj.processo import parse_cursor
@@ -547,3 +550,19 @@ def falhar_leitura_em(
         return ler(caminho)
 
     monkeypatch.setattr(modulo, nome, ler_ou_falhar)
+
+
+def avisos_de_falha(avisos: Iterable[warnings.WarningMessage]) -> list[str]:
+    """Os avisos agregados de falha de um lote: ``core.failures.avisar_falhas`` lista cada uma depois de "Falhas:"."""
+    return [str(a.message) for a in avisos if "Falhas:" in str(a.message)]
+
+
+def queda_do_keep_alive(causa: OSError | None = None) -> requests.ConnectionError:
+    """A conexão keep-alive fechada pelo servidor, no formato em que o ``requests`` a entrega.
+
+    É o formato que ``juscraper.core.http.conexao_fechada_pelo_servidor``
+    reconhece (provado com socket real em ``tests/core/test_http.py``);
+    ``requests.ConnectionError("...")`` só com texto não ganha a repetição.
+    """
+    causa = causa or RemoteDisconnected("Remote end closed connection without response")
+    return requests.ConnectionError(ProtocolError("Connection aborted.", causa))

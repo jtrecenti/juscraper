@@ -775,7 +775,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   STM `baixar_modais` stores one item per modal (a decision × modal pair, by
   its position in the input) instead of a page: a modal already stored is not
   requested again, unless it failed for a passing reason (network, status,
-  blocking, unexpected answer); `nao_encontrado` is kept.
+  blocking, unexpected answer) or came back empty; `nao_encontrado` is kept.
+  In STM `baixar_modais`, `movimentacoes` and `pautas`, an empty answer (an
+  empty modal, a case with no docket entries, a session with no agenda) is
+  asked again in a second round within the same call and, if still empty, in
+  the next call with the same folder: the portal answers an empty item and a
+  passing failure alike.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a
@@ -792,6 +797,18 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
   request.
+- A list of ids is stored in `manifest.json` as the sha256 of the list, not
+  the list itself, which can run to tens of thousands of ids: `id_cnj` in
+  `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
+  STM `id_processo` and `id_sessao`. Another list, or the same list in
+  another order, is another search. A single id is stored as the fingerprint
+  of a one-item list. In the input schema, such a field is annotated with
+  `ImpressaoNaIdentidade` (`Annotated[list[str], ImpressaoNaIdentidade()]`,
+  from `juscraper.utils.pagination`), which `identidade_da_busca` reads; a
+  list field of a schema with `retomada` that has neither the marker nor
+  `exclude` fails `tests/schemas/test_retomada_identidade.py`, unless it is a
+  search filter with few values (`classe`, `relator`, `assunto`), listed
+  there.
 - What is stored is the table each page yields, the same rows and columns the
   method returns, not the raw page: a page already stored is not requested
   again, and the result of a resumed collection is the same as an
@@ -851,7 +868,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   items stored without a failure or with a final one (`nao_encontrado`,
   `sem_acordao`, `entrada_invalida`) and asks again for those with a
   transient failure. The folder holds one list: another list, or the same
-  list in another order, raises `PastaRecusadaError`.
+  list in another order, raises `PastaRecusadaError`. In STM `baixar_modais`,
+  `movimentacoes` and `pautas`, the folder keeps a sha256 of the ids instead
+  of the list itself.
 
   ```python
   trf1 = jus.scraper("trf1")
@@ -1325,7 +1344,8 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Retried statuses | `403`, `429`, `500`, `502`, `503`, `504` | constant `RETRYABLE_STATUSES` |
 | Max attempts | `3` (including the first) | `max_retries=` per call |
 | Backoff | `base_backoff ** attempt` → `2s` then `4s` (sleeps run between attempts 1→2 and 2→3; the 3rd failure raises `RetryExhaustedError` without sleeping, so the default `8s` from `2 ** 3` only kicks in with `max_retries >= 4`); each wait is capped at `max_backoff` (300 s) | `base_backoff=` per call; `max_backoff` in `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
-| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only) and TJSC (connection only) |
+| Keep-alive connection closed by the server | A `GET` or `HEAD` that fails because the server closed the reused connection as the request went out (`requests.ConnectionError` wrapping `RemoteDisconnected`, `ConnectionResetError` or `BrokenPipeError`) is repeated once, immediately, without backoff and without using an attempt; a second consecutive failure follows the row below. `POST` is never repeated | not configurable |
+| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised (apart from the single repeat in the row above) | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only) |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
 | Inter-request pause | `sleep_time=1.0` from the scraper constructor | `jus.scraper("tjsp", sleep_time=5.0)` |

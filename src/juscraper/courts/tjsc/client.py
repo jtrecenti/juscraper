@@ -23,7 +23,8 @@ class TJSCScraper(HTTPScraper):
 
     BASE_URL = "https://eprocwebcon.tjsc.jus.br"
 
-    #: O portal derruba às vezes a conexão keep-alive reaproveitada.
+    #: O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o ``HTTPScraper`` não
+    #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_connection_error=True),
     }
