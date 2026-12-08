@@ -1,7 +1,8 @@
 """Laço comum dos downloads em lote.
 
 Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
-``baixar_inteiros_teores`` do TSE.
+``baixar_inteiros_teores`` do TSE e do STM. O rótulo de cada linha no log e no aviso sai de
+:func:`rotulo_da_linha`.
 
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
 motivo da falha. O bloqueio anti-bot vale para a sessão inteira: a primeira
@@ -20,14 +21,13 @@ mesmo jeito, com as linhas já baixadas no retorno.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, NamedTuple, TypeVar
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -42,7 +42,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
 )
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.pagination.retomada import baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination.retomada import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 
 _Item = TypeVar("_Item")
 
@@ -83,6 +83,36 @@ class DownloadEmLote:
     rotulo: Callable[[Any], str]
     encerrar: Callable[[list[str | None]], bool] | None = None
     sinal_nao_encontrado: str | None = None
+
+
+def rotulo_da_linha(linha: object, *colunas: str) -> str:
+    """O primeiro valor preenchido das ``colunas`` da linha (de ``itertuples``), em texto.
+
+    É o :attr:`DownloadEmLote.rotulo` dos lotes, no log e no aviso agregado.
+
+    Pula a coluna ausente e a célula ``None``, ``NaN`` ou de texto em branco,
+    que ``str`` escreveria ``"None"`` ou ``"nan"``. O ``float`` inteiro (o
+    código de uma coluna lida de CSV com célula vazia) sai sem o ``.0``. Sem
+    nenhuma preenchida, sai ``"(sem <colunas>)"``.
+
+    Examples: Exemplo
+        >>> from collections import namedtuple
+        >>> Linha = namedtuple("Linha", ["processo", "cd_acordao"])
+        >>> rotulo_da_linha(Linha(float("nan"), 123.0), "processo", "cd_acordao")
+        '123'
+        >>> rotulo_da_linha(Linha(None, None), "processo", "cd_acordao")
+        '(sem processo nem cd_acordao)'
+    """
+    for coluna in colunas:
+        valor = getattr(linha, coluna, None)
+        if isinstance(valor, str):
+            if valor.strip():
+                return valor
+        elif isinstance(valor, (float, np.floating)) and float(valor).is_integer():
+            return str(int(valor))
+        elif valor is not None and not (pd.api.types.is_scalar(valor) and pd.isna(valor)):
+            return str(valor)
+    return f"(sem {' nem '.join(colunas)})"
 
 
 class _Download(NamedTuple):
@@ -190,8 +220,7 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     pasta a recusa; as demais colunas da tabela não entram.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
-    valores = tabela[presentes].astype(str).to_numpy().tolist()
-    return hashlib.sha256(json.dumps(valores, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return impressao_dos_itens(tabela[presentes].astype(str).to_numpy().tolist())
 
 
 def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema e a sigla da pasta

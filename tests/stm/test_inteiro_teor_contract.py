@@ -311,3 +311,12 @@ def test_lote_pede_so_os_pdfs_que_faltam_na_pasta(tmp_path):
         str(tmp_path / "inteiro_teor" / f"{UUID}.pdf"),
         str(tmp_path / "inteiro_teor" / "2015_50_10022722.pdf"),
     ]
+
+
+@responses.activate
+def test_lote_aceita_diretorio_path_com_retomada(tmp_path):
+    _pdf(URL_EPROC)
+
+    df = _stm().baixar_inteiros_teores(_cjsg(URL_EPROC), tmp_path / "destino", retomada=tmp_path / "pasta")
+
+    assert df["caminho_inteiro_teor"].tolist() == [str(tmp_path / "destino" / "inteiro_teor" / f"{UUID}.pdf")]

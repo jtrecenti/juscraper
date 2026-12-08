@@ -12,11 +12,11 @@ import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 from juscraper.core.base import rotulo_do_metodo_chamado
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 from juscraper.utils.params import (
     DATE_CANONICAL,
     apply_input_pipeline_search,
@@ -26,7 +26,7 @@ from juscraper.utils.params import (
 
 from . import modais
 from .download import avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
-from .inteiro_teor import endereco_e_nome, pdf_da_resposta, pdf_ja_baixado
+from .inteiro_teor import endereco_e_nome, pdf_da_resposta
 from .listar_processos_download import processos_download_manager
 from .listar_processos_parse import processos_parse_manager
 from .listar_sessoes_parse import sessoes_parse_manager
@@ -51,19 +51,13 @@ COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do PDF em :meth:`STMScraper.baixar_inteiros_teores`."""
 
 
-def _rotulo(linha: tuple[object, ...]) -> str:
-    """O processo da linha (de ``itertuples``), ou o endereço quando a célula do processo está vazia ou ``NaN``."""
-    processo = getattr(linha, "processo", None)
-    return str(processo if isinstance(processo, str) and processo else getattr(linha, "url_inteiro_teor", None))
-
-
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="cjsg",
     colunas=("url_inteiro_teor",),
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=_rotulo,
+    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "url_inteiro_teor"),
 )
 
 
@@ -108,6 +102,9 @@ class STMScraper(HTTPScraper):
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
+    # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
+    # conexão reaproveitada cai com ``ConnectionError`` (a 4,9 s, em 07/12/2026), como pode acontecer com um
+    # ``sleep_time`` perto disso. Os quatro perfis dela são GET, que o ``HTTPScraper`` repete uma vez nessa queda.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60),
         "modais": RequestPolicy(timeout=60),
@@ -344,11 +341,13 @@ class STMScraper(HTTPScraper):
         """
         url, nome = endereco_e_nome(url_inteiro_teor)
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / nome
-        if pdf_ja_baixado(destino):
-            return str(destino)
-        with self._intervalo_inteiro_teor.pedido(self.sleep_time):
-            resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
-        return str(gravar_arquivo(pdf_da_resposta(resposta, url), destino))
+
+        def pedir() -> bytes:
+            with self._intervalo_inteiro_teor.pedido(self.sleep_time):
+                resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
+            return pdf_da_resposta(resposta, url)
+
+        return baixar_pdf(destino, pedir)
 
     def baixar_inteiros_teores(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -418,18 +417,22 @@ class STMScraper(HTTPScraper):
         ``id_documento``, são pedidos todos os ``tipos`` de cada acórdão, e os
         que ele não tem saem ``nao_encontrado``.
 
-        A resposta sem texto é pedida mais uma vez. O modal que continua sem
-        texto (só espaços ou tags) sai com ``vazio=True`` e ``texto`` ``None``:
-        o portal oferece o botão e serve o modal vazio (na coleta de
-        05/12/2026, 0,5% dos 71.597 modais, quase todos de notas). O que veio
-        sem corpo nas duas vezes sai ``nao_encontrado``. A falha de um modal
+        A resposta sem texto é pedida de novo numa segunda rodada, depois de
+        uma pausa, como em :meth:`movimentacoes` e :meth:`pautas`. O modal
+        que continua sem texto (só espaços ou tags) sai com ``vazio=True``,
+        ``texto`` ``None`` e sem ``motivo_falha``, num aviso à parte: o
+        portal oferece o botão e serve o modal vazio (na coleta de
+        05/12/2026, 0,5% dos 71.597 modais, quase todos de notas). O que vem
+        sem corpo também na segunda rodada sai ``nao_encontrado``. A falha de um modal
         não interrompe o lote; o bloqueio do WAF, sim, e os modais seguintes
         saem ``bloqueio_anti_bot``, sem pedido (com ``retomada``, o bloqueio
         levanta ``ColetaParcialError``).
 
         Args:
             acordaos: O DataFrame do :meth:`cjsg` (colunas ``id_documento`` e
-                ``modais``), uma lista de ``id_documento`` ou um só.
+                ``modais``), uma lista de ``id_documento`` ou um só. O id fora
+                da forma do portal (32 dígitos hexadecimais), como a célula
+                vazia, sai numa linha ``entrada_invalida``, sem pedido.
             tipos: Os modais pedidos, entre ``"referencia_legislativa"``,
                 ``"notas"`` e ``"thesaurus"`` (a indexação), em qualquer
                 ordem. ``None``, o default, pede os três.
@@ -440,8 +443,9 @@ class STMScraper(HTTPScraper):
                 "Resumable collection".
 
         Raises:
-            ValidationError: Quando ``acordaos`` não tem ``id_documento``, traz
-                um vazio, ou ``tipos`` é vazio ou tem um modal desconhecido.
+            ValidationError: Quando o DataFrame não tem a coluna
+                ``id_documento``, ou ``tipos`` é vazio ou tem um modal
+                desconhecido.
             PastaRecusadaError: Quando a pasta de ``retomada`` é de outra
                 coleta.
             ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
@@ -454,8 +458,9 @@ class STMScraper(HTTPScraper):
                 ``id_documento``, ``tipo``, ``texto`` (o modal sem HTML, um
                 item por linha; ``None`` no vazio e na falha), ``html`` (o
                 fragmento bruto), ``vazio`` e ``motivo_falha`` (``None`` no
-                sucesso, ``nao_encontrado``, ``resposta_inesperada``,
-                ``bloqueio_anti_bot`` ou um motivo de rede de
+                sucesso, ``nao_encontrado``, ``entrada_invalida``,
+                ``resposta_inesperada``, ``bloqueio_anti_bot`` ou um motivo
+                de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`). As falhas
                 saem também num único ``UserWarning`` ao fim.
 
@@ -473,6 +478,7 @@ class STMScraper(HTTPScraper):
             tribunal="STM",
             metodo="baixar_modais",
             unidade="item",
+            identidade={"acordaos": impressao_dos_itens([a.id_documento, a.modais] for a in inp.acordaos)},
             baixar=lambda pasta: modais.baixar_modais(
                 pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
             ),
@@ -558,7 +564,8 @@ class STMScraper(HTTPScraper):
                 ``nome`` e ``partes``, os nomes de quem ele representa),
                 ``feitos_relacionados`` (lista de dicionários com
                 ``descricao`` e ``processo``, nos processos em papel),
-                ``outros_campos`` (rótulo novo da capa, que não tem coluna),
+                ``outros_campos`` (rótulo novo da capa, que não tem coluna:
+                o rótulo e a lista dos valores; ``{}`` sem rótulo novo),
                 ``id_processo`` (identificador das movimentações dos
                 processos em papel) e ``url_processo`` (endereço dos
                 eletrônicos no eproc). O mesmo número aparece em classes e
@@ -709,13 +716,9 @@ class STMScraper(HTTPScraper):
                 motivo da falha; com ``retomada``, a pasta, que
                 :meth:`movimentacoes_parse` lê.
         """
-        try:
-            inp = InputMovimentacoesSTM.model_validate({"id_processo": id_processo, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "STMScraper.movimentacoes_download()", schema_cls=InputMovimentacoesSTM
-            )
-            raise
+        inp = _validar(
+            InputMovimentacoesSTM, "STMScraper.movimentacoes_download()", {"id_processo": id_processo, **kwargs}
+        )
         return baixar_com_retomada(
             inp,
             tribunal="STM",
@@ -792,8 +795,8 @@ class STMScraper(HTTPScraper):
                 ``participantes`` (a lista dos nomes do quórum),
                 ``url_pauta`` e ``url_ata`` (os relatórios do eproc, nulos
                 quando ele não os publica), ``id_orgao_julgador`` e
-                ``outros_campos`` (as chaves do eproc sem coluna própria).
-                Busca sem resultados devolve o DataFrame vazio com as mesmas
+                ``outros_campos`` (as chaves do eproc sem coluna própria;
+                ``{}`` sem chave nova). Busca sem resultados devolve o DataFrame vazio com as mesmas
                 colunas.
 
         Examples: Exemplo
@@ -873,9 +876,10 @@ class STMScraper(HTTPScraper):
 
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada sessão vai para ela, e repetir a chamada
-                  com os mesmos ids e a mesma pasta pede só as que faltam e as
-                  que falharam por motivo passageiro. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+                  com os mesmos ids e a mesma pasta pede só as que faltam, as
+                  que falharam por motivo passageiro e as que vieram sem
+                  pauta. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, ou
@@ -889,9 +893,13 @@ class STMScraper(HTTPScraper):
                 ``sigla_orgao`` (a do órgão julgador, como em
                 :meth:`listar_sessoes`), ``cod_status``, ``url_processo`` (a consulta
                 pública do processo), ``url_acompanhar``, ``id_item``,
-                ``id_processo_eproc``, ``outros_campos`` e ``motivo_falha``.
-                A sessão cuja consulta falhou sai numa linha com
-                ``motivo_falha``; as falhas saem também num ``UserWarning``.
+                ``id_processo_eproc``, ``outros_campos`` (as chaves do eproc
+                sem coluna própria; ``{}`` sem chave nova) e
+                ``motivo_falha``. A sessão cuja consulta falhou sai numa
+                linha com ``motivo_falha``; as falhas saem também num
+                ``UserWarning``. A sessão sem processo pautado é pedida de
+                novo numa segunda rodada, depois de uma pausa, e,
+                continuando assim, não sai linha e sai num aviso à parte.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -1,60 +1,27 @@
-"""Coleta integral STF em janelas disjuntas, sem pressupor snapshot do índice."""
+"""Coleta STF na pasta antiga (``version`` 1), retomada até a 0.8.0.
+
+Legado: a coleta nova é a de :mod:`._coleta`, gravada pelo motor comum da
+retomada. Esta só continua a pasta gravada antes dele (:func:`._checkpoint.pasta_legada`)
+e sai na 0.8.0 junto de :mod:`._checkpoint`.
+"""
 
 from __future__ import annotations
 
 import math
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
 
 import pandas as pd
 
 from ...core.parse_utils import tabela
 from ...utils.divisao_por_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
-from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
+from ._checkpoint import Attempt, Checkpoint, Window, utc_now
+from ._coleta import _bound, bounds_payload, document_ids, exact_total
 from ._input import LimitesDatas
 from .download import MAX_REGISTROS, build_payload
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 from .schemas import InputListarDecisoesSTF
-
-
-def exact_total(response: dict) -> int:
-    """Recusa totais aproximados ou que não representem contagens inteiras."""
-    try:
-        result = response["result"]
-        total = result["hits"]["total"]
-        valor = total["value"]
-        relacao = total["relation"]
-    except (KeyError, TypeError) as exc:
-        raise ValueError("Resposta STF sem contagem exata válida.") from exc
-    if relacao != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-        raise ValueError("A coleta STF exige total exato, com relation='eq'.")
-    return valor
-
-
-def bounds_payload(payload: dict, field: str) -> dict:
-    """Preserva base e classe, pois agregações ignoram post_filter."""
-    payload["aggs"] = {
-        "collection_bounds": {
-            "filter": payload["post_filter"],
-            "aggs": {
-                "lower": {"min": {"field": field, "format": "yyyy-MM-dd"}},
-                "upper": {"max": {"field": field, "format": "yyyy-MM-dd"}},
-                "missing": {"missing": {"field": field}},
-            },
-        },
-    }
-    return payload
-
-
-def _bound(value: dict) -> date:
-    try:
-        if "value_as_string" in value:
-            return date.fromisoformat(value["value_as_string"])
-        return datetime.fromtimestamp(value["value"] / 1000, tz=UTC).date()
-    except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
-        raise ValueError("Limite de data inválido na agregação STF.") from exc
 
 
 class Collection:

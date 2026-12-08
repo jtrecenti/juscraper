@@ -24,7 +24,7 @@ from juscraper.utils.pagination import (
     contagem_pelos_resultados,
 )
 
-from .download import baixar_pagina, cjsg_n_resultados
+from .download import baixar_pagina, total_de_documentos
 from .listar_processos_parse import chave, paineis, processos_parse_manager
 
 # O portal corta em 200 processos por página, mesmo pedindo mais.
@@ -68,7 +68,7 @@ def build_processos_params(pesquisa: str, pagina: int = 1, **filtros: str | None
 
 def processos_da_pagina(html: str) -> tuple[int, list[str]] | None:
     """Processos de uma página e a chave de cada um; ``None`` sem o contador nem o aviso de busca vazia."""
-    if cjsg_n_resultados(html) is None:
+    if total_de_documentos(html) is None:
         return None
     lidos = paineis(html)
     return len(lidos), [chave(painel) for painel in lidos]
@@ -81,7 +81,7 @@ def processos_contagem(html: str) -> Contagem:
         ValueError: Quando a página não traz o contador nem o aviso de busca vazia.
     """
     return contagem_pelos_resultados(
-        cjsg_n_resultados(html), resultados_por_pagina=PROCESSOS_POR_PAGINA, tribunal="STM"
+        total_de_documentos(html), resultados_por_pagina=PROCESSOS_POR_PAGINA, tribunal="STM"
     )
 
 

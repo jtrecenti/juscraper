@@ -6,7 +6,7 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
 ``cjsg/getArquivo.do`` devolve o PDF direto no TJMS (sonda de 2026-10-31); o
-corpo é :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``. A
+corpo é :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A
 resposta que não é PDF é a página real de reCAPTCHA que a mesma rota devolve
 no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 """
@@ -94,3 +94,48 @@ def test_baixar_acordaos_por_linha_com_falhas_num_aviso(tjms, tmp_path):
     assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"), None]
     assert resultado["motivo_falha"].tolist() == [None, "nao_pdf"]
     pd.testing.assert_frame_equal(resultado[cjsg.columns], cjsg)
+
+
+@responses.activate
+def test_aviso_da_linha_sem_processo_cita_o_cd_acordao(tjms):
+    """A célula ``NaN`` do processo (tabela lida de CSV) não vira "nan" no aviso; o ``float`` inteiro sai sem ``.0``."""
+    _registrar(body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
+    cjsg = pd.DataFrame({"processo": [float("nan")], "cd_acordao": [float(CD_ACORDAO)], "cd_foro": [float(CD_FORO)]})
+
+    with pytest.warns(UserWarning, match=f"Falhas: {CD_ACORDAO}: nao_pdf") as avisos:
+        tjms.baixar_acordaos(cjsg)
+
+    assert "nan" not in str(avisos[0].message)
+
+
+@responses.activate
+def test_acordao_ja_baixado_volta_sem_pedido(tjms, tmp_path):
+    destino = tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_FALSO)
+
+    assert tjms.baixar_acordao(CD_ACORDAO, CD_FORO) == str(destino)
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
+@responses.activate
+def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjms, tmp_path, quebrado):
+    _registrar()
+    destino = tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(quebrado)
+
+    tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+
+    assert len(responses.calls) == 1
+    assert destino.read_bytes() == PDF_FALSO
+
+
+@responses.activate
+def test_baixar_acordaos_aceita_diretorio_path_com_retomada(tjms, tmp_path):
+    _registrar()
+
+    resultado = tjms.baixar_acordaos(_cjsg().head(1), tmp_path / "destino", retomada=tmp_path / "pasta")
+
+    assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "destino" / "acordaos" / f"{CD_ACORDAO}.pdf")]

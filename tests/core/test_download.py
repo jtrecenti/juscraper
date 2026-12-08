@@ -1,0 +1,186 @@
+"""Contratos do download de PDF comum (``juscraper.core.download``).
+
+A checagem do cabeçalho roda sobre respostas reais dos três raspadores que
+baixam PDF: o eSAJ (``getPDF.do`` do TJMS e a página de reCAPTCHA do TJAC), o
+TSE (o PDF puro, o envelope ``multipart`` e as recusas em texto) e o STM (o
+visualizador do eproc). As peças do TRF1 e do TRF3 entram como PDF real de
+outro gerador.
+"""
+import ast
+from pathlib import Path
+
+import pytest
+
+from juscraper.core.download import (
+    INICIO_DO_PDF,
+    RespostaSemPdfError,
+    baixar_pdf,
+    gravar_arquivo,
+    pdf_ja_baixado,
+    tem_cabecalho_pdf,
+)
+from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, EntradaInvalidaError
+from juscraper.courts._esaj import acordao as esaj_acordao
+from juscraper.courts._esaj import pasta as esaj_pasta
+from juscraper.courts.stm import inteiro_teor as stm
+from juscraper.courts.tse import download as tse
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._helpers import PDF_FALSO, load_sample_bytes
+
+PDFS_REAIS = [
+    ("tjms", "sentenca/getpdf.pdf"),
+    ("stm", "inteiro_teor/pdf_eproc.pdf"),
+    ("tse", "inteiro_teor/pdf_puro.bin"),
+    ("trf1", "cpopg_pecas/documento.pdf"),
+    ("trf3", "cpopg_pecas/documento.pdf"),
+]
+RESPOSTAS_SEM_PDF = [
+    ("tjac", "acordao/getarquivo_recaptcha.html"),
+    ("tjsp", "acordao/getarquivo_sem_caschecked.html"),
+    ("stm", "inteiro_teor/documento_nao_encontrado.html"),
+    ("tse", "inteiro_teor/codigo_inexistente.txt"),
+    ("tse", "inteiro_teor/excesso_requisicoes.txt"),
+]
+
+
+@pytest.mark.parametrize(("sigla", "sample"), PDFS_REAIS)
+def test_pdf_real_tem_o_cabecalho(sigla, sample):
+    assert tem_cabecalho_pdf(load_sample_bytes(sigla, sample))
+
+
+def test_pdf_real_dentro_do_envelope_do_tse_tem_o_cabecalho():
+    envelope = load_sample_bytes("tse", "inteiro_teor/envelope_multipart.bin")
+
+    assert not tem_cabecalho_pdf(envelope)
+    assert tem_cabecalho_pdf(envelope, envelope.index(INICIO_DO_PDF))
+    assert tse.extrair_pdf(envelope) is not None
+
+
+@pytest.mark.parametrize(("sigla", "sample"), RESPOSTAS_SEM_PDF)
+def test_resposta_real_sem_pdf_nao_tem_o_cabecalho(sigla, sample):
+    assert not tem_cabecalho_pdf(load_sample_bytes(sigla, sample))
+
+
+@pytest.mark.parametrize("corpo", [b"", b"%PDF", b"%PD", b" %PDF-1.4", b"%pdf-1.4"])
+def test_cabecalho_incompleto_ou_fora_do_inicio_nao_e_pdf(corpo):
+    assert not tem_cabecalho_pdf(corpo)
+
+
+def test_pdf_ja_baixado_le_so_o_cabecalho(tmp_path):
+    destino = tmp_path / "a.pdf"
+    assert not pdf_ja_baixado(destino)
+    destino.write_bytes(PDF_FALSO)
+    assert pdf_ja_baixado(destino)
+    for quebrado in (b"", b"%PD", b"<html>erro</html>"):
+        destino.write_bytes(quebrado)
+        assert not pdf_ja_baixado(destino)
+    assert not pdf_ja_baixado(tmp_path)
+
+
+def test_baixar_pdf_volta_o_pdf_do_destino_sem_pedir(tmp_path):
+    destino = tmp_path / "inteiro_teor" / "a.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_FALSO)
+
+    def pedir():
+        raise AssertionError("o PDF já estava no destino")
+
+    assert baixar_pdf(destino, pedir) == str(destino)
+    assert destino.read_bytes() == PDF_FALSO
+
+
+@pytest.mark.parametrize("quebrado", [None, b"", b"<html>erro</html>"], ids=["ausente", "vazio", "html"])
+def test_baixar_pdf_pede_e_grava_quando_o_destino_nao_e_pdf(tmp_path, quebrado):
+    destino = tmp_path / "inteiro_teor" / "a.pdf"
+    if quebrado is not None:
+        destino.parent.mkdir()
+        destino.write_bytes(quebrado)
+    pedidos = []
+
+    def pedir():
+        pedidos.append(destino)
+        return PDF_FALSO
+
+    assert baixar_pdf(destino, pedir) == str(destino)
+    assert pedidos == [destino]
+    assert destino.read_bytes() == PDF_FALSO
+
+
+def test_gravar_arquivo_nao_deixa_temporario_quando_a_troca_falha(tmp_path, mocker):
+    destino = tmp_path / "documentos" / "1.pdf"
+    mocker.patch.object(Path, "replace", side_effect=OSError("disco cheio"))
+
+    with pytest.raises(OSError, match="disco cheio"):
+        gravar_arquivo(PDF_FALSO, destino)
+
+    assert list(destino.parent.iterdir()) == []
+
+
+def test_gravar_arquivo_substitui_o_destino(tmp_path):
+    destino = tmp_path / "1.pdf"
+    destino.write_bytes(b"velho")
+
+    assert gravar_arquivo(PDF_FALSO, destino) == destino
+    assert destino.read_bytes() == PDF_FALSO
+    assert list(tmp_path.iterdir()) == [destino]
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [
+        esaj_pasta.DocumentoNaoPdfError("1", "x"),
+        esaj_acordao.RespostaNaoPdfError("1", "x"),
+        stm.InteiroTeorIndisponivelError("https://x", "x"),
+        tse.InteiroTeorIndisponivelError("1", "x"),
+    ],
+    ids=lambda erro: f"{type(erro).__module__.rsplit('.', 2)[-2]}.{type(erro).__name__}",
+)
+def test_resposta_sem_pdf_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(erro):
+    with pytest.raises(type(erro)) as pelo_nome_antigo:
+        raise erro
+    with pytest.raises(RespostaSemPdfError):
+        raise erro
+    assert pelo_nome_antigo.value.motivo == MOTIVO_NAO_PDF
+
+
+def test_limite_de_requisicoes_do_tse_mantem_o_motivo_proprio():
+    assert issubclass(tse.LimiteDeRequisicoesError, RespostaSemPdfError)
+    assert tse.LimiteDeRequisicoesError.motivo == "limite_de_requisicoes"
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [esaj_acordao.EntradaInvalidaError("x"), stm.EnderecoInvalidoError("x"), tse.CodigoInvalidoError("x")],
+    ids=lambda erro: type(erro).__name__,
+)
+def test_entrada_invalida_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(erro):
+    with pytest.raises(type(erro)) as pelo_nome_antigo:
+        raise erro
+    with pytest.raises(EntradaInvalidaError):
+        raise erro
+    assert isinstance(erro, ValueError)
+    assert pelo_nome_antigo.value.motivo == MOTIVO_ENTRADA_INVALIDA
+
+
+def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
+    resposta = mocker.Mock(content=load_sample_bytes("stm", "inteiro_teor/documento_nao_encontrado.html"), headers={})
+    with pytest.raises(RespostaSemPdfError, match="Documento n"):
+        stm.pdf_da_resposta(resposta, "https://eproc2g.stm.jus.br/x")
+    resposta.content = load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt")
+    with pytest.raises(RespostaSemPdfError):
+        tse.pdf_da_resposta(resposta, "1")
+
+
+def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
+    """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
+
+    Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** > **Download de PDF**.
+    """
+    achados = [
+        f"{rel}:{no.lineno}"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel != "core/download.py"
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, bytes) and no.value.startswith(b"%PDF")
+    ]
+    assert achados == [], "use juscraper.core.download.tem_cabecalho_pdf / baixar_pdf"

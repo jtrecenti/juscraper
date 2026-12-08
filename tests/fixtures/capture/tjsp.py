@@ -32,6 +32,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
 # (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
@@ -546,7 +547,7 @@ def capture_getarquivo_sem_caschecked() -> None:
     r = session.get(
         f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
     )
-    if r.content.startswith(b"%PDF"):
+    if tem_cabecalho_pdf(r.content):
         logger.warning(
             "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
         )

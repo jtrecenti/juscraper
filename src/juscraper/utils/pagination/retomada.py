@@ -10,13 +10,14 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
   hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
   na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e a regra de corte delas e, na busca por cursor,
-  as partes que chegaram ao fim;
+  o fim fixado das janelas e a regra de corte delas e as partes que
+  chegaram ao fim (a busca por cursor, a janela conferida);
 - ``indice.jsonl``: uma linha por unidade concluída (com quantos itens e as
   chaves dela, para a conferência de repetição, o motivo do item que falhou
   e o cursor da página seguinte); na busca dividida, uma por janela visitada
   (com o total dela) e, no portal que responde com um índice de listas, uma
-  com as listas da janela e uma com o total de cada lista. O arquivo só
+  com as listas da janela e uma com o total de cada lista; na tentativa que
+  recomeça, uma que descarta as unidades gravadas da parte. O arquivo só
   recebe linhas no fim, e a última linha de uma unidade vale;
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
   do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
@@ -39,7 +40,6 @@ import functools
 import hashlib
 import json
 import os
-import re
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
@@ -51,14 +51,15 @@ from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
-from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
+from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
-from ..texto import para_ascii
+from .chaves import chave_da_parte
 from .selecao import identificar_selecao
 
 if TYPE_CHECKING:
     import pandas as pd
     from pydantic import BaseModel
+    from pydantic.fields import FieldInfo
 
     from .conferencia import ItensDaPagina
 
@@ -74,22 +75,65 @@ CORTE_PROPORCIONAL = "proporcional"
 _Brutos = TypeVar("_Brutos")
 
 
+class ImpressaoNaIdentidade:
+    """Marca do campo que entra na busca da pasta só pela impressão: ``Annotated[list[str], ImpressaoNaIdentidade()]``.
+
+    É a do campo que recebe uma lista de ids (``id_cnj``, ``id_processo``),
+    que vai a dezenas de milhares: :func:`identidade_da_busca` grava o sha256
+    dela (:func:`impressao_dos_itens`), e não a lista. O campo de lista de um
+    schema com ``retomada`` leva a marca, ``exclude`` ou entra na lista dos
+    filtros de busca da guarda (``tests/schemas/test_retomada_identidade.py``).
+    """
+
+    @staticmethod
+    def no_campo(campo: FieldInfo) -> bool:
+        """``True`` se o campo do schema leva a marca."""
+        return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
+
+
+def impressao_dos_itens(itens: Iterable[object]) -> str:
+    """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
+
+    Outra lista (outro item, outra ordem) é outra busca, e a pasta a recusa.
+    O item que o JSON não representa (uma data) entra pelo texto dele.
+    """
+    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+
+
+def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
+    """A impressão de cada campo de ``inp`` com :class:`ImpressaoNaIdentidade` (e sem ``exclude``).
+
+    O texto só entra como a lista de um item.
+    """
+    impressoes: dict[str, str | None] = {}
+    for nome, campo in type(inp).model_fields.items():
+        if not campo.exclude and ImpressaoNaIdentidade.no_campo(campo):
+            valor = getattr(inp, nome)
+            itens = [valor] if isinstance(valor, str) else valor
+            impressoes[nome] = None if valor is None else impressao_dos_itens(itens)
+    return impressoes
+
+
 def identidade_da_busca(
     inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """A busca que a pasta guarda: tribunal, método e os parâmetros validados, sem a própria ``retomada``.
 
     A seleção ``paginas`` entra na forma canônica (``paginas=3`` e
-    ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção.
-    ``extra`` acrescenta à busca o que não está no schema (as chaves dos itens
-    de uma tabela de entrada, por exemplo), em JSON. O campo que guarda uma
-    tabela (``DataFrame``) não entra: quem a recebe põe em ``extra`` as
-    colunas que identificam os itens dela.
+    ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção. O
+    campo com :class:`ImpressaoNaIdentidade` entra pelo sha256 da lista
+    (o id só, como a lista dele). ``extra`` acrescenta à busca o que não
+    está no schema (as chaves dos itens de uma tabela de entrada, por
+    exemplo), em JSON. O campo que guarda uma tabela (``DataFrame``) não
+    entra: quem a recebe põe em ``extra`` as colunas que identificam os itens
+    dela. O campo com o nome de uma chave de ``extra`` também não: o valor de
+    ``extra`` toma o lugar dele.
     """
+    extra = {**_impressoes_marcadas(inp), **(extra or {})}
     tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas})
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
-    busca.update(extra or {})
+    busca.update(extra)
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
 
 
@@ -108,68 +152,6 @@ def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     except (OSError, ValueError, AttributeError):
         return {}
     return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
-
-
-def chave_canonica(chave: Hashable) -> Hashable:
-    """A chave de um item como ela volta do ``indice.jsonl``: texto e inteiro ficam, o resto vira texto JSON.
-
-    A conferência de repetição e a retirada dos repetidos entre janelas
-    comparam as chaves da página nova com as das páginas gravadas; as duas
-    passam por aqui.
-    """
-    if chave is None or isinstance(chave, (str, int)):
-        return chave
-    return json.dumps(chave, ensure_ascii=False, sort_keys=True, default=str)
-
-
-def chaves_canonicas(lidos: ItensDaPagina | None) -> ItensDaPagina | None:
-    """``(n_itens, chaves)`` com as chaves por :func:`chave_canonica`."""
-    if lidos is None:
-        return None
-    n_itens, chaves = lidos
-    return n_itens, [chave_canonica(chave) for chave in chaves]
-
-
-def chave_da_janela(inicio: str | None, fim: str | None) -> str:
-    """A janela de datas como nome de pasta e chave do índice: ``AAAA-MM-DD_AAAA-MM-DD``, vazio no limite aberto."""
-    return f"{inicio or ''}_{fim or ''}"
-
-
-def chave_da_parte(nome: str) -> str:
-    """O nome de uma parte (lista do índice, meio de tramitação) como nome de pasta, em ASCII.
-
-    Os acentos saem (``"Acórdãos"`` vira ``"Acordaos"``): o sistema de
-    arquivos que grava o nome acentuado em outra forma Unicode (o HFS+ do
-    Mac) devolveria, na listagem da pasta, um nome que o índice não acha. O
-    que não é letra, dígito, ``.`` ou ``-`` vira ``_``; a barra separa as
-    partes na chave, e não pode vir do nome.
-    """
-    return re.sub(r"[^A-Za-z0-9.-]+", "_", para_ascii(nome)).strip("_.") or "_"
-
-
-def chaves_das_listas(nomes: list[str]) -> list[str]:
-    """As chaves (:func:`chave_da_parte`) das listas de um índice, sem repetir.
-
-    Nomes diferentes que dão a mesma chave (``"A/B"`` e ``"A_B"``) levam todos
-    um sufixo tirado do nome, e não da posição: a ordem do índice pode mudar
-    entre sessões, e cada lista tem de voltar à sua parte. Só o nome repetido
-    igual leva a posição.
-    """
-    simples = [chave_da_parte(nome) for nome in nomes]
-    nomes_por_chave: dict[str, set[str]] = {}
-    for nome, chave in zip(nomes, simples, strict=True):
-        nomes_por_chave.setdefault(chave, set()).add(nome)
-    chaves: list[str] = []
-    usadas: set[str] = set()
-    for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
-        chave = simples_do_nome
-        if len(nomes_por_chave[chave]) > 1:
-            chave = f"{chave}-{hashlib.sha256(nome.encode('utf-8')).hexdigest()[:8]}"
-        if chave in usadas:
-            chave = f"{chave}-{posicao + 1}"
-        usadas.add(chave)
-        chaves.append(chave)
-    return chaves
 
 
 UNIDADES: dict[str, tuple[str, str, str]] = {
@@ -209,7 +191,8 @@ def _parquet() -> ModuleType:
 
 
 #: As falhas que repetir a chamada não resolve: não viram coleta parcial nem ganham a nota da pasta.
-_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ExtraAusenteError)
+#: ``ImportError`` cobre o extra ausente (``ExtraAusenteError``) e a instalação quebrada.
+_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ImportError)
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:
@@ -304,13 +287,17 @@ class _Indice:
         """Põe no índice em memória uma linha do ``indice.jsonl``, lida da pasta ou acabada de gravar.
 
         O total e as listas de uma janela, e a unidade gravada de novo (o item
-        que falhou e foi pedido outra vez), valem pelo último registro.
+        que falhou e foi pedido outra vez), valem pelo último registro. O
+        registro ``descartar`` tira da parte as unidades gravadas antes dele
+        (:meth:`Retomada.descartar`).
         """
         parte = registro["janela"] or ""
         if "total" in registro:
             self.janelas[parte] = registro["total"]
         elif "listas" in registro:
             self.listas[parte] = registro["listas"]
+        elif registro.get("descartar"):
+            self.paginas.pop(parte, None)  # a tentativa que recomeça: as unidades gravadas antes saem
         else:
             self.paginas.setdefault(parte, {})[registro["pagina"]] = PaginaGravada(
                 registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
@@ -611,6 +598,29 @@ class Retomada:
             registro["cursor"] = cursor
         self._estado.acrescentar(registro)
 
+    def descartar(self, janela: str | None = None) -> int:
+        """Tira do índice e da leitura as unidades gravadas desta parte (ou da ``janela``), sem apagar arquivos.
+
+        Para a coleta cuja tentativa recomeça: a parte incompleta cujo total
+        mudou entre as sessões é baixada de novo desde a primeira unidade, e as
+        unidades da tentativa anterior não entram na tabela, na coleta parcial
+        nem em :meth:`gravadas`. Vai para o ``indice.jsonl`` uma linha, que
+        vale no ponto em que está: as unidades gravadas depois dela são as da
+        nova tentativa. Os arquivos ficam na pasta, e a nova tentativa grava
+        por cima dos de mesmo número; a queda entre o arquivo novo e a linha
+        dele faz a retomada pedir a unidade de novo, como em :meth:`gravar`. O
+        total, as listas e a conclusão da parte não mudam. Sem unidade
+        gravada, não grava nada.
+
+        Returns:
+            Quantas unidades saíram.
+        """
+        chave = self._chave(janela)
+        n_unidades = len(self._indice.paginas.get(chave, {}))
+        if n_unidades:
+            self._estado.acrescentar({"janela": chave, "descartar": True})
+        return n_unidades
+
     def ultima(self) -> tuple[int, PaginaGravada] | None:
         """A maior unidade gravada nesta parte e o registro dela (com o ``cursor``); ``None`` sem nenhuma."""
         gravadas = self._indice.paginas.get(self._chave(), {})
@@ -639,11 +649,15 @@ class Retomada:
 
     @property
     def concluida(self) -> bool:
-        """Se a busca por cursor desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
+        """Se a coleta desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
         return self._chave() in self.manifesto["concluidas"]
 
     def concluir(self) -> None:
-        """Registra que a busca por cursor desta parte chegou ao fim: a retomada não a pede de novo."""
+        """Registra que a coleta desta parte chegou ao fim: a retomada não a pede de novo.
+
+        A busca por cursor a conclui na última página; a coleta que confere
+        cada parte no fim (a contagem de novo, as chaves), depois da conferência.
+        """
         if not self.concluida:
             self.manifesto["concluidas"].append(self._chave())
             self._estado.gravar_manifesto()

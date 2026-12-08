@@ -32,6 +32,7 @@ from tests._helpers import (
     timeout_enviado,
     url_enviada,
 )
+from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
@@ -91,13 +92,15 @@ def _indices(rota):
     return [i for i, enviada in enumerate(rotas_enviadas()) if enviada == rota]
 
 
+@pytest.mark.parametrize("destino", ["destino", "download/destino"], ids=["fora", "dentro_de_download_path"])
 @responses.activate
-def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, mocker):
+def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, mocker, destino):
+    """``diretorio`` vale também dentro de ``download_path``: o composto só apaga a pasta da chamada."""
     mocker.patch("time.sleep")
     _registrar_processo()
     for cd in PUBLICOS:
         _registrar_documento(cd)
-    download_path, diretorio = tmp_path / "download", tmp_path / "destino"
+    download_path, diretorio = tmp_path / "download", tmp_path / destino
 
     result = jus.scraper("tjsp", download_path=str(download_path)).cpopg(
         CNJ_INCIDENTE, download_pecas=True, diretorio=str(diretorio)
@@ -108,7 +111,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     # pedidos de documento vêm depois da última página de movimentações.
     assert min(_indices(ROTA_DOCUMENTO)) > max(_indices("carregarMovimentacoesAjax.do"))
     assert len(chamadas_para("getPDF.do")) == 2
-    assert not download_path.exists()
+    assert pastas_da_chamada(download_path, "cpopg") == []
 
     movimentacoes = result["movimentacoes"].set_index("cd_documento", drop=False)
     assert len(result["movimentacoes"]) == 14
@@ -160,6 +163,43 @@ def test_reexecucao_pede_so_o_pdf_que_falta(tmp_path, mocker):
     scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
     assert _documentos_pedidos() == [PUBLICOS[1]]
     assert pdfs[PUBLICOS[1]].read_bytes() == PDF_FALSO
+
+
+@pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
+@responses.activate
+def test_reexecucao_pede_de_novo_o_pdf_vazio_ou_html(tmp_path, mocker, quebrado):
+    """O arquivo que não começa com ``%PDF-`` conta como PDF faltando: o processo é refeito, e só ele é pedido."""
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+    quebrado_no_destino = next(p for p in tmp_path.rglob("*.pdf") if p.stem == PUBLICOS[1])
+    quebrado_no_destino.write_bytes(quebrado)
+    responses.calls.reset()
+
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+
+    assert _documentos_pedidos() == [PUBLICOS[1]]
+    assert quebrado_no_destino.read_bytes() == PDF_FALSO
+
+
+@responses.activate
+def test_parse_nao_aponta_para_pdf_vazio(tmp_path, mocker):
+    """O parser segue a regra do download: o arquivo que não começa com ``%PDF-`` não é o PDF do documento."""
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+    next(p for p in tmp_path.rglob("*.pdf") if p.stem == PUBLICOS[1]).write_bytes(b"")
+
+    movimentacoes = scraper.cpopg_parse(str(tmp_path))["movimentacoes"].set_index("cd_documento")
+
+    assert movimentacoes.loc[PUBLICOS[0], "caminho_documento"] is not None
+    assert movimentacoes.loc[PUBLICOS[1], "caminho_documento"] is None
 
 
 @responses.activate
@@ -240,16 +280,6 @@ def test_cpopg_recusa_combinacao_invalida_sem_pedido(tmp_path, kwargs, mensagem)
 
     with pytest.raises(ValueError, match=mensagem):
         scraper.cpopg(CNJ_INCIDENTE, **kwargs)
-
-    assert len(responses.calls) == 0
-
-
-@responses.activate
-def test_cpopg_recusa_diretorio_dentro_de_download_path(tmp_path):
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with pytest.raises(ValueError, match="dentro de download_path"):
-        scraper.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=str(tmp_path / "sub"))
 
     assert len(responses.calls) == 0
 

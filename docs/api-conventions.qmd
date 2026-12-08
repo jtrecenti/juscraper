@@ -779,6 +779,13 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   (`cjsg_parse` on the folder returns every row). TJAP does not publish
   the total: a short page already stored ends the resume without a request,
   and there is no warning of a changed total.
+  STF `listar_decisoes` uses the same folder format, with each date window
+  of its full collection stored apart (see "STF collection and checkpoints").
+  A folder written by juscraper 0.6.0 or earlier in the old STF format
+  (`manifest.json` with `version` 1 and a checksummed JSON file per page) is
+  still read and resumed, with a `DeprecationWarning`, until 0.8.0, when that
+  support is removed; finish that collection in it, and start new ones in a
+  new folder.
   In Falcão, the pages go to the folder as Parquet tables instead of the
   raw JSON of each page: read the folder with `listar_decisoes_parse`. A
   failure with a stored page raises `ColetaParcialError` (not the page's own
@@ -788,15 +795,18 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   each page), is still read and resumed, with a `DeprecationWarning`, until
   0.8.0, when that support is removed; finish that collection in it, and
   start new ones in a new folder.
-  STF `listar_decisoes` takes the same `retomada`, with its own folder
-  format (the windows of its split and a checksum per page). In STF and
-  Falcão, the old `checkpoint_dir` is a deprecated alias of `retomada`, and
-  `resume` is deprecated and ignored: a folder holding the same search
-  always resumes.
+  In STF and Falcão, the old `checkpoint_dir` is a deprecated alias of
+  `retomada`, and `resume` is deprecated and ignored: a folder holding the
+  same search always resumes.
   STM `baixar_modais` stores one item per modal (a decision × modal pair, by
   its position in the input) instead of a page: a modal already stored is not
   requested again, unless it failed for a passing reason (network, status,
-  blocking, unexpected answer); `nao_encontrado` is kept.
+  blocking, unexpected answer) or came back empty; `nao_encontrado` is kept.
+  In STM `baixar_modais`, `movimentacoes` and `pautas`, an empty answer (an
+  empty modal, a case with no docket entries, a session with no agenda) is
+  asked again in a second round within the same call and, if still empty, in
+  the next call with the same folder: the portal answers an empty item and a
+  passing failure alike.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a
@@ -813,6 +823,18 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
   request.
+- A list of ids is stored in `manifest.json` as the sha256 of the list, not
+  the list itself, which can run to tens of thousands of ids: `id_cnj` in
+  `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
+  STM `id_processo` and `id_sessao`. Another list, or the same list in
+  another order, is another search. A single id is stored as the fingerprint
+  of a one-item list. In the input schema, such a field is annotated with
+  `ImpressaoNaIdentidade` (`Annotated[list[str], ImpressaoNaIdentidade()]`,
+  from `juscraper.utils.pagination`), which `identidade_da_busca` reads; a
+  list field of a schema with `retomada` that has neither the marker nor
+  `exclude` fails `tests/schemas/test_retomada_identidade.py`, unless it is a
+  search filter with few values (`classe`, `relator`, `assunto`), listed
+  there.
 - What is stored is the table each page yields, the same rows and columns the
   method returns, not the raw page: a page already stored is not requested
   again, and the result of a resumed collection is the same as an
@@ -872,7 +894,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   items stored without a failure or with a final one (`nao_encontrado`,
   `sem_acordao`, `entrada_invalida`) and asks again for those with a
   transient failure. The folder holds one list: another list, or the same
-  list in another order, raises `PastaRecusadaError`.
+  list in another order, raises `PastaRecusadaError`. In STM `baixar_modais`,
+  `movimentacoes` and `pautas`, the folder keeps a sha256 of the ids instead
+  of the list itself.
 
   ```python
   trf1 = jus.scraper("trf1")
@@ -956,6 +980,15 @@ download the PDF of the acórdão and return its path:
 Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
 `baixar_acordaos_por_processo`), which adds `caminho_acordao` and
 `motivo_falha` to the rows.
+
+**PDF already in the folder.** Every PDF download (these two routes,
+`baixar_sentenca(s)`, TSE and STM `baixar_inteiro(s)_teor(es)`) checks the
+destination first: a file that starts with `%PDF-` comes back with its path
+and no request (in TSE, no 10 s wait either), so running the same call again
+downloads only what is missing. An empty file, or one that does not start with
+`%PDF-` (an HTML page), is downloaded again. In `baixar_acordao_por_processo`
+the process is still searched to find the document; only the folder and the
+PDF are skipped.
 
 TJAL and TJAM have neither route yet: `getArquivo.do` returns a reCAPTCHA
 there even with `casChecked=true`, as in TJAC.
@@ -1072,9 +1105,11 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   PDF path, or `None` without `download_pecas`, for password-protected
   documents and for documents whose download failed.
 - **Where files go.** `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`.
-  `cpopg` deletes its download folder at the end, so `diretorio` is
-  required with `download_pecas=True`, is only accepted with it, and cannot
-  be inside `download_path`. `cpopg_download(..., download_pecas=True)`
+  `cpopg` downloads into a new folder inside `download_path`
+  (`cpopg_composto/<timestamp>_<suffix>`) and deletes that folder at the
+  end, so `diretorio` is required with `download_pecas=True` and is only
+  accepted with it. It may be inside `download_path`: files already there
+  are neither read nor deleted. `cpopg_download(..., download_pecas=True)`
   writes the PDFs next to the process HTML.
 - **Cost.** Two requests per public document (the folder page and the
   PDF), after the movement pages of the process: eSAJ only opens a document
@@ -1084,7 +1119,8 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   not a PDF, network error) does not stop the process: the HTML is saved,
   the PDF is missing, and a single `UserWarning` lists the failures at the
   end. A later `cpopg_download(..., download_pecas=True)` on the same
-  folder downloads the process again only when a public PDF is missing, and
+  folder downloads the process again only when a public PDF is missing (an
+  empty file, or one that does not start with `%PDF-`, counts as missing), and
   requests only the missing PDFs.
 - `download_pecas=True` requires `baixar_movimentacoes=True`; otherwise it
   raises `ValueError` before any request.
@@ -1104,7 +1140,8 @@ df[["cd_processo", "cd_documento", "caminho_sentenca", "motivo_falha"]]
 
 The PDF goes to `<diretorio>/sentencas/<cd_processo>_<cd_documento>.pdf`.
 Each sentence takes two requests (`cjpg/obterArquivo.do`, which redirects
-to the folder, and the PDF), in any session, spaced by `sleep_time`. A code
+to the folder, and the PDF), in any session, spaced by `sleep_time`; a
+sentence whose PDF is already in the folder takes none. A code
 outside the eSAJ format raises `EntradaInvalidaError` before any request;
 in `baixar_sentencas` it becomes `motivo_falha="entrada_invalida"`. The
 other values are `nao_pdf`, `resposta_inesperada`, `erro_de_gravacao` (the
@@ -1335,7 +1372,8 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Retried statuses | `403`, `429`, `500`, `502`, `503`, `504` | constant `RETRYABLE_STATUSES` |
 | Max attempts | `3` (including the first) | `max_retries=` per call |
 | Backoff | `base_backoff ** attempt` → `2s` then `4s` (sleeps run between attempts 1→2 and 2→3; the 3rd failure raises `RetryExhaustedError` without sleeping, so the default `8s` from `2 ** 3` only kicks in with `max_retries >= 4`); each wait is capped at `max_backoff` (300 s) | `base_backoff=` per call; `max_backoff` in `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
-| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only) and TJSC (connection only) |
+| Keep-alive connection closed by the server | A `GET` or `HEAD` that fails because the server closed the reused connection as the request went out (`requests.ConnectionError` wrapping `RemoteDisconnected`, `ConnectionResetError` or `BrokenPipeError`) is repeated once, immediately, without backoff and without using an attempt; a second consecutive failure follows the row below. `POST` is never repeated | not configurable |
+| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised (apart from the single repeat in the row above) | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only) |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
 | Inter-request pause | `sleep_time=1.0` from the scraper constructor | `jus.scraper("tjsp", sleep_time=5.0)` |

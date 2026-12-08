@@ -8,7 +8,7 @@ import pytest
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 
 LOTE = DownloadEmLote(
     origem="tabela",
@@ -141,3 +141,26 @@ def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recw
 def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():
     with pytest.raises(ValueError, match=r"tabela sem as colunas \['codigo'\]"):
         baixar_em_lote(pd.DataFrame(columns=["outra"]), _baixar({}, []), LOTE, "Raspador.baixar")
+
+
+@pytest.mark.parametrize(
+    ("valores", "esperado"),
+    [
+        ({"processo": "0001", "codigo": 7}, "0001"),
+        ({"processo": float("nan"), "codigo": 123.0}, "123"),
+        ({"processo": None, "codigo": "abc"}, "abc"),
+        ({"processo": "  ", "codigo": pd.NA}, "(sem processo nem codigo)"),
+        ({"processo": pd.NaT, "codigo": None}, "(sem processo nem codigo)"),
+        ({"processo": 1.5, "codigo": None}, "1.5"),
+    ],
+)
+def test_rotulo_da_linha_pula_a_celula_vazia(valores, esperado):
+    (linha,) = pd.DataFrame([valores]).astype(object).itertuples(index=False)
+
+    assert rotulo_da_linha(linha, "processo", "codigo") == esperado
+
+
+def test_rotulo_da_linha_sem_a_coluna():
+    (linha,) = pd.DataFrame({"outra": [1]}).itertuples(index=False)
+
+    assert rotulo_da_linha(linha, "processo") == "(sem processo)"
