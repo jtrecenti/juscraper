@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -1478,7 +1478,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    baixar_movimentacoes<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    download_pecas<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.</p>
 <section id="parameters-12" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-12">Parameters</h4>
@@ -1495,13 +1496,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números CNJ.</td>
+<td>Número CNJ ou coleção deles (lista, tupla, a coluna de um DataFrame). O número inválido não derruba o lote: vira a linha <code>entrada_invalida</code> de <code>basicos</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>method</td>
 <td><code>Literal</code>['html']</td>
-<td>Só <code>"html"</code> (páginas do eSAJ), o default. O <code>"api"</code> foi removido e levanta <code>ValueError</code>.</td>
+<td>Só <code>"html"</code> (páginas do eSAJ), o default. O <code>"api"</code> foi removido e levanta <code>pydantic.ValidationError</code>.</td>
 <td><code>'html'</code></td>
 </tr>
 <tr class="odd">
@@ -1522,6 +1523,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Onde ficam os PDFs de <code>download_pecas</code>, que o exige: <code>cpopg</code> apaga ao terminar a pasta em que baixou. Os PDFs vão para <code>&lt;diretorio&gt;/cpopg/&lt;cnj&gt;/documentos/&lt;cdDocumento&gt;.pdf</code>. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
+<tr class="even">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas, assim que consultado, e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
+<td><code>None</code></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -1538,8 +1545,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td>Quando <code>method</code> não é <code>"html"</code>, ou quando <code>download_pecas</code> e <code>diretorio</code> não combinam com os demais argumentos (<code>InputCPOPGTJSP</code>), antes de qualquer pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando <code>id_cnj</code> não é texto nem coleção, ou é a tabela inteira, um dicionário ou <code>bytes</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>method</code> não é suportado, quando há arquivos baixados, nenhum pode ser lido e nenhum outro processo do lote falhou no download (nesse caso a pasta da chamada não é apagada, e o erro traz o caminho dela), ou quando <code>download_pecas</code> e <code>diretorio</code> não combinam com os demais argumentos.</td>
+<td>Quando há arquivos baixados, nenhum pode ser lido e nenhum outro processo do lote falhou no download (nesse caso a pasta da chamada não é apagada, e o erro traz o caminho dela).</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>PastaRecusadaError</code></td>
+<td>Quando <code>retomada</code> guarda outra busca, está corrompida, tem arquivos alheios ou é usada por outra execução, antes de qualquer pedido. Subclasse de <code>ValueError</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Com <code>retomada</code>, quando a coleta para com processo gravado; <code>.resultado</code> traz a tabela <code>basicos</code> da pasta (as quatro saem de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> com a pasta).</td>
 </tr>
 </tbody>
 </table>
@@ -1558,7 +1585,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code>[<code>str</code>, <code>pd</code>.<code>DataFrame</code>]</td>
-<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e <code>movimentacoes</code> traz a lista completa, que o download busca página a página. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>.</td>
+<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e <code>movimentacoes</code> traz a lista completa, que o download busca página a página. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>. Com <code>retomada</code>, as tabelas são as da pasta, com as linhas na ordem de <code>id_cnj</code>, e os PDFs de <code>download_pecas</code> vão direto para <code>diretorio</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1580,7 +1607,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    baixar_movimentacoes<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    download_pecas<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML do CPOPG.</p>
 <section id="parameters-13" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-13">Parameters</h4>
@@ -1597,7 +1625,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números CNJ.</td>
+<td>Número CNJ ou coleção deles, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -1624,6 +1652,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Com <code>True</code>, grava também o PDF de cada documento público das movimentações em <code>&lt;diretorio&gt;/cpopg/&lt;cnj&gt;/documentos/&lt;cdDocumento&gt;.pdf</code>. Ver <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>. Um download com <code>True</code> no mesmo diretório baixa de novo o processo salvo com documento público sem PDF, e pede só os PDFs que faltam. Default <code>False</code>.</td>
 <td><code>False</code></td>
 </tr>
+<tr class="even">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Cada processo vai para ela com as tabelas do <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>, e não em HTML, assim que consultado (os PDFs de <code>download_pecas</code> vão para <code>diretorio</code>), e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
+<td><code>None</code></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -1640,8 +1674,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>dict</code>[<code>str</code>, <code>str</code>]</td>
-<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>, e as falhas também saem num <code>UserWarning</code>. Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> as devolve em <code>basicos</code>, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>.</td>
+<td><code>dict</code>[<code>str</code>, <code>str</code>] | <code>str</code></td>
+<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>, e as falhas também saem num <code>UserWarning</code>. Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> as devolve em <code>basicos</code>, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>. Com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-13" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td>Quando <code>method</code> não é <code>"html"</code>, ou com <code>download_pecas=True</code> e <code>baixar_movimentacoes=False</code> (<code>InputCPOPGDownloadTJSP</code>), antes de qualquer pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando <code>id_cnj</code> não é texto nem coleção, ou é a tabela inteira, um dicionário ou <code>bytes</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1651,7 +1709,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse">cpopg_parse</h3>
 <div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cpopg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.</p>
-<p><code>basicos</code> traz a coluna <code>motivo_falha</code>, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>: o arquivo que não pode ser lido e o processo que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download"><code>cpopg_download</code></a> não baixou nessa pasta saem numa linha com o motivo, e as falhas, num <code>UserWarning</code>.</p>
+<p><code>basicos</code> traz a coluna <code>motivo_falha</code>, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>: o arquivo que não pode ser lido e o processo que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download"><code>cpopg_download</code></a> não baixou nessa pasta saem numa linha com o motivo, e as falhas, num <code>UserWarning</code>. A pasta de <code>retomada</code> se lê sem aviso, que sai no download.</p>
 <section id="parameters-14" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-14">Parameters</h4>
 <table class="caption-top table">
@@ -1666,8 +1724,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>path</td>
-<td><code>str</code></td>
-<td>Arquivo HTML ou diretório com os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download"><code>cpopg_download</code></a>.</td>
+<td><code>str</code> | <code>Path</code></td>
+<td>Arquivo HTML ou diretório com os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download"><code>cpopg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -1692,8 +1750,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-13" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
+<section id="raises-14" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1714,7 +1772,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cposg(id_cnj, method<span class="op">=</span><span class="st">'html'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cposg(id_cnj, method<span class="op">=</span><span class="st">'html'</span>, <span class="op">*</span>, retomada<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos de segundo grau pelo número CNJ.</p>
 <p>Todo CNJ pedido, e só ele, aparece no DataFrame. O <code>cposg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cposg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cposg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> é <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta de 2º grau não mostra o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>.</p>
 <section id="parameters-15" class="level4 doc-section doc-section-parameters">
@@ -1732,7 +1790,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números CNJ.</td>
+<td>Número CNJ ou coleção deles, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -1740,6 +1798,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>Literal</code>['html']</td>
 <td>Só <code>"html"</code>, o default; o <code>"api"</code> foi removido.</td>
 <td><code>'html'</code></td>
+</tr>
+<tr class="odd">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Cada processo vai para ela assim que consultado, e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -1758,13 +1822,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo pedido, com <code>processo</code>, os dados do processo e <code>motivo_falha</code>.</td>
+<td>Uma linha por processo pedido, com <code>processo</code>, os dados do processo e <code>motivo_falha</code>. Com <code>retomada</code>, a tabela da pasta, com as linhas na ordem de <code>id_cnj</code>.</td>
 </tr>
 </tbody>
 </table>
 </section>
-<section id="raises-14" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
+<section id="raises-15" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1776,8 +1840,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando <code>method</code> é diferente de <code>"html"</code>.</td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td>Quando <code>method</code> não é <code>"html"</code> (<code>InputCPOSGTJSP</code>), antes de qualquer pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando <code>id_cnj</code> não é texto nem coleção, ou é a tabela inteira, um dicionário ou <code>bytes</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PastaRecusadaError</code></td>
+<td>Quando <code>retomada</code> guarda outra busca, está corrompida, tem arquivos alheios ou é usada por outra execução, antes de qualquer pedido. Subclasse de <code>ValueError</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Com <code>retomada</code>, quando a coleta para com processo gravado; <code>.resultado</code> traz a tabela da pasta.</td>
 </tr>
 </tbody>
 </table>
@@ -1795,7 +1874,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    id_cnj,</span>
 <span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">'html'</span>,</span>
 <span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML do CPOSG.</p>
 <section id="parameters-16" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-16">Parameters</h4>
@@ -1812,7 +1893,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números CNJ.</td>
+<td>Número CNJ ou coleção deles, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -1825,6 +1906,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>diretorio</td>
 <td><code>str</code> | <code>Path</code> | None</td>
 <td>Sobrescreve <code>download_path</code> para esta chamada. Default <code>None</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Cada processo vai para ela com as linhas do <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>, e não em HTML, assim que consultado, e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -1843,8 +1930,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>dict</code>[<code>str</code>, <code>str</code>]</td>
-<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>, e as falhas também saem num <code>UserWarning</code>. Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse"><code>cposg_parse</code></a> as devolve no DataFrame, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>.</td>
+<td><code>dict</code>[<code>str</code>, <code>str</code>] | <code>str</code></td>
+<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>, e as falhas também saem num <code>UserWarning</code>. Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse"><code>cposg_parse</code></a> as devolve no DataFrame, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>. Com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse"><code>cposg_parse</code></a> lê.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-16" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td>Quando <code>method</code> não é <code>"html"</code>, antes de qualquer pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando <code>id_cnj</code> não é texto nem coleção, ou é a tabela inteira, um dicionário ou <code>bytes</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1854,7 +1965,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cposg_parse">cposg_parse</h3>
 <div class="sourceCode" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cposg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_download"><code>cposg_download</code></a>.</p>
-<p>Com a coluna <code>motivo_falha</code>, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>: o arquivo que não pode ser lido e o processo que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_download"><code>cposg_download</code></a> não baixou nessa pasta saem numa linha com o motivo, e as falhas, num <code>UserWarning</code>.</p>
+<p>Com a coluna <code>motivo_falha</code>, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg"><code>cposg</code></a>: o arquivo que não pode ser lido e o processo que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cposg_download"><code>cposg_download</code></a> não baixou nessa pasta saem numa linha com o motivo, e as falhas, num <code>UserWarning</code>. A pasta de <code>retomada</code> se lê sem aviso, que sai no download.</p>
 <section id="parameters-17" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-17">Parameters</h4>
 <table class="caption-top table">
@@ -1869,8 +1980,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>path</td>
-<td><code>str</code></td>
-<td>Pasta do download (ou a subpasta <code>cposg</code> dela).</td>
+<td><code>str</code> | <code>Path</code></td>
+<td>Pasta do download (ou a subpasta <code>cposg</code> dela), ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -1922,8 +2033,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-15" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
+<section id="raises-17" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-17">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1998,8 +2109,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-16" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
+<section id="raises-18" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-18">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2075,8 +2186,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-17" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-17">Raises</h4>
+<section id="raises-19" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-19">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2151,8 +2262,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-18" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-18">Raises</h4>
+<section id="raises-20" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-20">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2253,8 +2364,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-19" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-19">Raises</h4>
+<section id="raises-21" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-21">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
