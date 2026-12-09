@@ -78,15 +78,12 @@ class IdsDoLote:
         if self.tabela is not None and isinstance(valor, pd.DataFrame):
             return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
-            return [self._item(valor)]
+            valor = [valor]
         if isinstance(valor, Iterable) and not isinstance(valor, (str, *self.recusados)):
-            return [self._item(item) for item in valor]
+            return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
             return valor
         raise TypeError(self.recusa if isinstance(self.recusa, str) else self.recusa(valor))
-
-    def _item(self, valor: object) -> object:
-        return valor if self.item is None else self.item(valor)
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
         """O schema do tipo guardado, com :meth:`validar` antes."""

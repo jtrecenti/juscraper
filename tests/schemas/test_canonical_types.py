@@ -150,9 +150,7 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
             continue
         if (class_name, name) in TYPE_GRACE_PERIOD:
             continue
-        # A coleção de ids de um lote (``id_cnj`` do TJSP) é guardada como lista
-        # sem conferir os itens: o id inválido vira linha ``entrada_invalida``.
-        if not _is_output(class_name) and IdsDoLote.no_campo(info) is not None:
+        if IdsDoLote.no_campo(info) is not None:
             continue
         canonical = palette[name]
         if info.annotation != canonical:

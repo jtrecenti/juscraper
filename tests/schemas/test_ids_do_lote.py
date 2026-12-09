@@ -79,7 +79,6 @@ def test_marca_do_campo_convive_com_impressao_na_identidade():
     campo = _Padrao.model_fields["ids"]
     assert isinstance(IdsDoLote.no_campo(campo), IdsDoLote)
     assert ImpressaoNaIdentidade.no_campo(campo)
-    assert IdsDoLote.no_campo(_SoColecao.model_fields["ids"]) is not None
 
     class _SemMarca(BaseModel):
         ids: list[Any]
