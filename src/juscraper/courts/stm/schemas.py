@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from ...core.parse_utils import FORMATO_DATA_BR
 from ...schemas import OutputCJSGBase, SearchBase
+from ...schemas.lote import IdsDoLote
 from ...schemas.mixins import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -126,16 +127,17 @@ def _celula(valor: object) -> object:
     return None if pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)) else valor
 
 
-def _lista_de_ids(valor: object, campo: str, origem: str) -> list[object]:
-    """Um id ou uma coleção deles (a coluna ``campo`` de ``origem``) como lista, com a célula vazia como ``None``.
+def _ids_do_portal(campo: str, origem: str) -> IdsDoLote:
+    """Um id ou uma coleção deles (a coluna ``campo`` de ``origem``), com a célula vazia como ``None``.
 
     Os itens não são conferidos aqui: o id fora da forma vira linha ``entrada_invalida``, sem pedido.
     """
-    if isinstance(valor, str):
-        return [_celula(valor)]
-    if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
-        return [_celula(item) for item in valor]
-    raise TypeError(f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}).")
+    return IdsDoLote(
+        str | None,
+        recusa=f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}).",
+        item=_celula,
+        recusados=(bytes, Mapping),
+    )
 
 
 def _acordao(item: object) -> object:
@@ -143,6 +145,19 @@ def _acordao(item: object) -> object:
     if isinstance(item, (Mapping, AcordaoComModais)):
         return item
     return {"id_documento": _celula(item), "modais": None}
+
+
+def _acordaos_da_tabela(tabela: pd.DataFrame) -> list[Any]:
+    """O DataFrame do ``cjsg`` como a lista de acórdãos: ``id_documento`` e, se houver, ``modais``."""
+    if tabela.shape == (0, 0):
+        return []
+    if "id_documento" not in tabela.columns:
+        raise ValueError("O DataFrame de baixar_modais precisa da coluna id_documento (a do cjsg).")
+    modais: Iterable[object] = tabela["modais"] if "modais" in tabela.columns else [None] * len(tabela)
+    return [
+        {"id_documento": _celula(id_documento), "modais": _modais_da_celula(celula)}
+        for id_documento, celula in zip(tabela["id_documento"], modais, strict=True)
+    ]
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
@@ -156,7 +171,11 @@ class InputBaixarModaisSTM(RetomadaMixin):
     identidade na pasta de ``retomada``. A lista vazia é recusada.
     """
 
-    acordaos: list[AcordaoComModais]
+    # O que não é DataFrame, id nem coleção segue ao pydantic, que o recusa como lista de acórdãos.
+    acordaos: Annotated[
+        list[AcordaoComModais],
+        IdsDoLote(str, recusa=None, item=_acordao, tabela=_acordaos_da_tabela, recusados=(Mapping,)),
+    ]
     tipos: list[TipoModal] | None = None
 
     model_config = ConfigDict(extra="forbid")
@@ -170,25 +189,6 @@ class InputBaixarModaisSTM(RetomadaMixin):
             raise ValueError("tipos vazio não pede modal nenhum; use None para os três.")
         tipos = [tipo for tipo in TIPOS_MODAL if tipo in valor]
         return None if len(tipos) == len(TIPOS_MODAL) else tipos
-
-    @field_validator("acordaos", mode="before")
-    @classmethod
-    def _normalizar_acordaos(cls, valor: object) -> object:
-        if isinstance(valor, pd.DataFrame):
-            if valor.shape == (0, 0):
-                return []
-            if "id_documento" not in valor.columns:
-                raise ValueError("O DataFrame de baixar_modais precisa da coluna id_documento (a do cjsg).")
-            modais: Iterable[object] = valor["modais"] if "modais" in valor.columns else [None] * len(valor)
-            return [
-                {"id_documento": _celula(id_documento), "modais": _modais_da_celula(celula)}
-                for id_documento, celula in zip(valor["id_documento"], modais, strict=True)
-            ]
-        if isinstance(valor, str):
-            return [_acordao(valor)]
-        if isinstance(valor, Iterable) and not isinstance(valor, Mapping):
-            return [_acordao(item) for item in valor]
-        return valor
 
 
 class OutputBaixarModaisSTM(BaseModel):
@@ -282,14 +282,9 @@ class InputMovimentacoesSTM(RetomadaMixin):
     um processo eletrônico, vira linha ``entrada_invalida``, sem pedido.
     """
 
-    id_processo: Annotated[list[Any], ImpressaoNaIdentidade()]
+    id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(extra="forbid")
-
-    @field_validator("id_processo", mode="before")
-    @classmethod
-    def _lista(cls, valor: object) -> list[object]:
-        return _lista_de_ids(valor, "id_processo", "listar_processos")
 
 
 class OutputMovimentacoesSTM(BaseModel):
@@ -383,14 +378,9 @@ class InputPautasSTM(RetomadaMixin):
     dígitos) vira linha ``entrada_invalida``, sem pedido.
     """
 
-    id_sessao: Annotated[list[Any], ImpressaoNaIdentidade()]
+    id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(extra="forbid")
-
-    @field_validator("id_sessao", mode="before")
-    @classmethod
-    def _lista(cls, valor: object) -> list[object]:
-        return _lista_de_ids(valor, "id_sessao", "listar_sessoes")
 
 
 class OutputPautasSTM(BaseModel):
