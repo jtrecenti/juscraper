@@ -1,16 +1,20 @@
 """Peças do motor usadas pelos raspadores de unidade ``item``.
 
 ``coletar_linhas_por_item`` (o item que vira várias linhas), o motivo que a
-pasta guarda (o da tabela do item), a junção de itens com coluna nula e as
-consultas de peças lidas da tabela do ``cpopg``.
+pasta guarda (o da tabela do item), a junção de itens com coluna nula, as
+consultas de peças lidas da tabela do ``cpopg`` e o item com várias tabelas
+(as quatro do ``cpopg`` do TJSP).
 """
 
 from __future__ import annotations
 
+import functools
 from typing import Any
 
 import pandas as pd
+import pytest
 
+from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -172,3 +176,109 @@ def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
     )
     lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame())
     assert [c if isinstance(c, int) else None for c in lida["codigo"]] == codigos
+
+
+# --- Item com várias tabelas (o ``cpopg`` do TJSP) ----------------------------------------------
+
+
+def tabelas_da_retomada(pasta: str) -> dict[str, pd.DataFrame]:
+    """Cada tabela da pasta por nome (``tabela_da_retomada(..., tabela=nome)``), como o ``cpopg_parse`` do TJSP."""
+    return {
+        nome: tabela_da_retomada(pasta, functools.partial(pd.DataFrame, columns=vazia.columns), nome)
+        for nome, vazia in _vazias().items()
+    }
+
+
+def _vazias(_brutos: object = None) -> dict[str, pd.DataFrame]:
+    return {
+        "basicos": pd.DataFrame(columns=["processo", "motivo_falha"]),
+        "partes": pd.DataFrame(columns=["processo", "nome"]),
+    }
+
+
+def _tabelas_do_item(processo: str, consulta: LinhasDoItem) -> dict[str, pd.DataFrame]:
+    """``basicos`` com o motivo do item e uma linha de ``partes`` por letra do nome do processo lido.
+
+    O processo que começa com ``!`` sai ``resposta_inesperada`` em ``basicos``, o arquivo que o parse recusa.
+    """
+    motivo = MOTIVO_RESPOSTA_INESPERADA if processo.startswith("!") else consulta.motivo
+    if motivo is not None:
+        return {**_vazias(), "basicos": pd.DataFrame([{"processo": processo, "motivo_falha": motivo}])}
+    return {
+        "basicos": pd.DataFrame([{"processo": processo, "motivo_falha": None}]),
+        "partes": pd.DataFrame([{"processo": processo, "nome": letra} for letra in processo]),
+    }
+
+
+def _coletar_tabelas(processos: list[str], falhar: tuple[str, ...], pasta) -> tuple[str, list[str]]:
+    inp = _Lote(processos=processos, retomada=pasta)
+    pedidos: list[str] = []
+
+    def consultar(processo: str) -> LinhasDoItem:
+        pedidos.append(processo)
+        return LinhasDoItem(None, MOTIVO_CONEXAO if processo in falhar else None)
+
+    coletada = baixar_com_retomada(
+        inp, tribunal="TESTE", metodo="cpopg", unidade="item",
+        baixar=lambda retomada: consultar_em_lote(
+            processos, consultar, _falha, sleep_time=0, retomada=retomada, tabela_do_item=_tabelas_do_item,
+        ),
+    )
+    return str(coletada), pedidos
+
+
+def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_path):
+    """Cada tabela num arquivo; a leitura junta cada uma na ordem dos itens, e a principal dá o motivo."""
+    pasta, pedidos = _coletar_tabelas(["ab", "c", "de"], ("c",), tmp_path / "r")
+    lidas = tabelas_da_retomada(pasta)
+
+    assert pedidos == ["ab", "c", "de"]
+    assert list(lidas) == ["basicos", "partes"]
+    assert lidas["basicos"]["processo"].tolist() == ["ab", "c", "de"]
+    assert _motivos(lidas["basicos"]) == [None, MOTIVO_CONEXAO, None]
+    assert lidas["partes"]["nome"].tolist() == ["a", "b", "d", "e"]
+    # A pasta sem as tabelas por nome lê a principal, como a coleta parcial.
+    assert tabela_da_retomada(pasta, lambda _: _vazias()["basicos"])["processo"].tolist() == ["ab", "c", "de"]
+
+    _pasta, pedidos = _coletar_tabelas(["ab", "c", "de"], (), tmp_path / "r")
+    assert pedidos == ["c"]
+    assert tabelas_da_retomada(pasta)["partes"]["nome"].tolist() == ["a", "b", "c", "d", "e"]
+
+
+def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
+    """A queda entre os arquivos de um item deixa a linha do índice sem a tabela, e o item volta a ser pedido."""
+    pasta, _ = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
+    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))
+    assert len(partes) == 2
+    partes[1].unlink()
+
+    _pasta, pedidos = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
+    assert pedidos == ["c"]
+    assert tabelas_da_retomada(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
+
+
+def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
+    """O tamanho e o sha256 de cada tabela vão para a linha do item, e a abertura confere todas."""
+    _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
+    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))[0]
+    conteudo = bytearray(partes.read_bytes())
+    conteudo[len(conteudo) // 2] ^= 0xFF
+    partes.write_bytes(bytes(conteudo))
+
+    with pytest.raises(PastaRecusadaError, match=rf"{partes.name} \(o conteúdo não confere com o sha256 gravado\)"):
+        _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
+
+
+def test_pasta_vazia_le_as_tabelas_vazias_de_cada_nome(tmp_path):
+    pasta, _ = _coletar_tabelas([], (), tmp_path / "r")
+    lidas = tabelas_da_retomada(pasta)
+    assert {nome: list(tabela.columns) for nome, tabela in lidas.items()} == {
+        "basicos": ["processo", "motivo_falha"], "partes": ["processo", "nome"],
+    }
+
+
+def test_item_com_varias_tabelas_guarda_o_motivo_da_principal(tmp_path):
+    """O motivo que o parse dá à tabela principal (``basicos``) vale, e o item volta a ser pedido."""
+    _coletar_tabelas(["ab", "!x"], (), tmp_path / "r")
+    _pasta, pedidos = _coletar_tabelas(["ab", "!x"], (), tmp_path / "r")
+    assert pedidos == ["!x"]

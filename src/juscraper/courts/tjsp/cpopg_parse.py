@@ -1,5 +1,6 @@
 """Parses downloaded files from the first-degree procedural query."""
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -101,22 +102,10 @@ def cpopg_parse_manager(
     if (root / 'cpopg').is_dir():
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
-    parsed, falhas = _ler_arquivos(files)
-    if parsed:
-        result = {
-            key: pd.concat([result[key] for result in parsed], ignore_index=True)
-            for key in parsed[0]
-        }
-    elif sem_arquivo:
-        # Lote em que nenhum processo foi baixado ou lido: as linhas de falha vão em tabelas vazias.
-        result = tabelas_vazias()
-    else:
+    parsed, falhas = _ler_arquivos(tqdm(files, desc="Processando documentos"))
+    if not parsed and not sem_arquivo:
         raise _nothing_parsed_error(root, len(files), falhas)
-    result['basicos'] = com_linhas_de_falha(result['basicos'], [
-        *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
-          for file, _ in falhas),
-        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
-    ])
+    result = _com_falhas(parsed, falhas, sem_arquivo)
     avisar_falhas_de_processo(
         sem_arquivo,
         [f"{file}: {MOTIVO_RESPOSTA_INESPERADA} ({error})" for file, error in falhas],
@@ -126,11 +115,41 @@ def cpopg_parse_manager(
     return result
 
 
-def _ler_arquivos(files: list[Path]) -> tuple[list[dict], list[tuple[Path, Exception]]]:
+def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+    """As quatro tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
+
+    ``sem_arquivo`` é ``{CNJ: motivo}`` do processo que não foi baixado; o
+    arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
+    ``basicos``, como em :func:`cpopg_parse_manager`.
+    """
+    return _com_falhas(*_ler_arquivos(arquivos), sem_arquivo)
+
+
+def _com_falhas(
+    parsed: list[dict], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
+) -> dict[str, pd.DataFrame]:
+    """As tabelas dos arquivos lidos, com a linha de cada falha (de leitura e de download) em ``basicos``."""
+    if parsed:
+        result = {
+            key: pd.concat([result[key] for result in parsed], ignore_index=True)
+            for key in parsed[0]
+        }
+    else:
+        # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
+        result = tabelas_vazias()
+    result['basicos'] = com_linhas_de_falha(result['basicos'], [
+        *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+          for file, _ in falhas),
+        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+    ])
+    return result
+
+
+def _ler_arquivos(files: Iterable[Path]) -> tuple[list[dict], list[tuple[Path, Exception]]]:
     """As tabelas de cada arquivo lido e o erro de cada arquivo que o parser recusou."""
     parsed = []
     falhas: list[tuple[Path, Exception]] = []
-    for file in tqdm(files, desc="Processando documentos"):
+    for file in files:
         try:
             single_result = cpopg_parse_single(str(file))
         except FALHAS_DE_LEITURA as error:

@@ -22,7 +22,7 @@ from typing import Annotated, Any, ClassVar, Literal, Self
 import pandas as pd
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
-from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase, RetomadaMixin
 from ...schemas.lote import IdsDoLote
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
@@ -122,8 +122,8 @@ def _recusa_do_id_cnj(valor: object) -> str:
     return f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}{dica}."
 
 
-class _ConsultaPorCnjTJSP(CnjInputBase):
-    """``id_cnj`` e ``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
+class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
+    """``id_cnj``, ``method`` e ``retomada`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
 
     ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
     de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
