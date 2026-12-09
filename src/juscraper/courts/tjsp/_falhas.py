@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 from tqdm import tqdm
 
+from ...core.download import gravar_textos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
@@ -243,8 +244,8 @@ def registrar_falhas(pasta: Path, pedidos: list, falhas: dict) -> None:
     processo baixado agora não guarda a falha de um download anterior na
     mesma pasta. A entrada que não é texto (``None``, número) entra como
     ``str``, a única chave que o JSON guarda. Registro vazio apaga o arquivo;
-    o arquivo é trocado de uma vez, e um download interrompido não o deixa
-    pela metade.
+    o arquivo é trocado de uma vez (:func:`~juscraper.core.download.gravar_textos`),
+    e um download interrompido não o deixa pela metade.
     """
     arquivo = pasta / ARQUIVO_FALHAS
     registro = _ler_registro(arquivo)
@@ -254,10 +255,7 @@ def registrar_falhas(pasta: Path, pedidos: list, falhas: dict) -> None:
     if not registro:
         arquivo.unlink(missing_ok=True)
         return
-    pasta.mkdir(parents=True, exist_ok=True)
-    temporario = arquivo.with_suffix(".tmp")
-    temporario.write_text(json.dumps(registro, ensure_ascii=False, indent=1), encoding="utf-8")
-    temporario.replace(arquivo)
+    gravar_textos({arquivo: json.dumps(registro, ensure_ascii=False, indent=1)})
 
 
 def processos_sem_arquivo(pasta: Path, arquivos: list[Path]) -> dict[str, str]:

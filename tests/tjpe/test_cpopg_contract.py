@@ -552,6 +552,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
     """
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
     for _ in range(2):
         _form()
         _busca()
