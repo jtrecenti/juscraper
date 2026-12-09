@@ -189,17 +189,24 @@ class PJeAPIScraper(HTTPScraper):
         avisar_falhas_de_processos(cnjs, motivos, f"{type(self).__name__}.{metodo}")
 
     def _parse(
-        self, brutos: list[dict[str, Any] | None] | PastaDeRetomada, id_cnj_list: list[str] | None, metodo: str
+        self,
+        brutos: list[dict[str, Any] | None] | PastaDeRetomada,
+        id_cnj_list: list[str] | None,
+        endpoint: str,
+        metodo: str,
     ) -> pd.DataFrame:
         """DataFrame do fluxo em duas etapas, sem a coluna ``motivo_falha``; o da pasta da retomada, com ela.
 
         Um ``None`` vindo do download pode ser processo ausente ou consulta que
         falhou, e só o método composto sabe qual. O bruto que o parser recusa
         entra no aviso. A pasta (o retorno do ``*_download`` com
-        ``retomada``) guarda as linhas do método composto, com o motivo.
+        ``retomada``) guarda as linhas do método composto, com o motivo, e
+        só se lê pelo ``endpoint`` que a gravou.
         """
         if isinstance(brutos, (str, os.PathLike)):
-            return tabela_da_retomada(brutos, lambda _: self._tabela([], [], pecas=False))
+            return tabela_da_retomada(
+                brutos, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo=endpoint,
+            )
         if id_cnj_list is None:
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
@@ -218,7 +225,7 @@ class PJeAPIScraper(HTTPScraper):
         inp, cnjs = self._validar(schema, metodo, id_cnj, **kwargs)
         if inp.retomada is not None:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, None)
-            avisar_falhas_da_tabela(self._parse(pasta, None, metodo), f"{type(self).__name__}.{metodo}")
+            avisar_falhas_da_tabela(self._parse(pasta, None, endpoint, metodo), f"{type(self).__name__}.{metodo}")
             return pasta
         consultas = self._baixar(cnjs, app, endpoint)
         self._avisar(cnjs, [c.motivo for c in consultas], metodo)
@@ -266,7 +273,12 @@ class PJeAPIScraper(HTTPScraper):
             df = self._tabela(self._baixar(cnjs, app, endpoint, pecas_dir), cnjs, pecas=download_pecas)
         else:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, pecas_dir)
-            df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
+            df = tabela_da_retomada(
+                pasta,
+                lambda _: self._tabela([], [], pecas=download_pecas),
+                tribunal=self.TRIBUNAL_NAME,
+                metodo=endpoint,
+            )
         avisar_falhas_da_tabela(df, f"{type(self).__name__}.{endpoint}")
         return df
 
@@ -393,7 +405,7 @@ class PJeAPIScraper(HTTPScraper):
             Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
                 ``motivo_falha`` (que vem com a pasta).
         """
-        return self._parse(brutos, id_cnj_list, "cpopg_parse")
+        return self._parse(brutos, id_cnj_list, "cpopg", "cpopg_parse")
 
     def cpopg(
         self,
@@ -513,7 +525,7 @@ class PJeAPIScraper(HTTPScraper):
                 ou lista sem ``id_cnj_list``.
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
-        return self._parse(brutos, id_cnj_list, "cposg_parse")
+        return self._parse(brutos, id_cnj_list, "cposg", "cposg_parse")
 
     def cposg(
         self,

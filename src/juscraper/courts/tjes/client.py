@@ -123,7 +123,7 @@ class TJESScraper(HTTPScraper):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJES", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -289,7 +289,7 @@ class TJESScraper(HTTPScraper):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")
 
     def cjpg(
         self,
@@ -343,4 +343,4 @@ class TJESScraper(HTTPScraper):
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
-        return tabela_da_retomada(brutos, cjsg_parse)
+        return tabela_da_retomada(brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")

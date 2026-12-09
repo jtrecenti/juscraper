@@ -173,7 +173,7 @@ class TJTOScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJTO", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -306,7 +306,7 @@ class TJTOScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjpg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJTO", metodo="cjpg")
 
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,

@@ -215,7 +215,7 @@ class ComunicaCNJScraper(HTTPScraper):
             return self._baixar_paginas(inp, retomada)
 
         brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
-        return tabela_da_retomada(brutos, _comunicacoes)
+        return tabela_da_retomada(brutos, _comunicacoes, tribunal="ComunicaCNJ", metodo="listar_comunicacoes")
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""

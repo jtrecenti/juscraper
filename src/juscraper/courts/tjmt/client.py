@@ -141,7 +141,9 @@ class TJMTScraper(HTTPScraper):
                 as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
                 resultados, sai vazio com as mesmas colunas.
         """
-        return tabela_da_retomada(resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta))
+        return tabela_da_retomada(
+            resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta), tribunal="TJMT", metodo="cjsg",
+        )
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,

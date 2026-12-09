@@ -123,7 +123,7 @@ class TJDFTScraper(HTTPScraper):
             O mesmo DataFrame de :meth:`cjsg`, uma linha por registro, com as
                 colunas e as datas descritas lá.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_tabela)
+        return tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJDFT", metodo="cjsg")
 
     def cjsg(
         self,

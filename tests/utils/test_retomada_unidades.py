@@ -95,7 +95,8 @@ def test_item_interrompido_retoma_sem_pedir_o_que_esta_gravado(tmp_path):
     caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
 
     assert fonte.pedidos == ["c", "d"]
-    pd.testing.assert_frame_equal(tabela_da_retomada(caminho, _ler), _ler([_Consulta(c, None) for c in PROCESSOS]))
+    lida = tabela_da_retomada(caminho, _ler, tribunal="TESTE", metodo="cpopg")
+    pd.testing.assert_frame_equal(lida, _ler([_Consulta(c, None) for c in PROCESSOS]))
 
 
 def test_item_com_falha_passageira_e_pedido_de_novo_e_a_definitiva_nao(tmp_path):
@@ -105,7 +106,7 @@ def test_item_com_falha_passageira_e_pedido_de_novo_e_a_definitiva_nao(tmp_path)
     caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
 
     assert fonte.pedidos == ["b"]
-    tabela = tabela_da_retomada(caminho, _ler)
+    tabela = tabela_da_retomada(caminho, _ler, tribunal="TESTE", metodo="cpopg")
     assert list(tabela["id_cnj"]) == PROCESSOS
     assert _motivos(tabela) == [MOTIVO_NAO_ENCONTRADO, None, None, None]
 
@@ -124,7 +125,7 @@ def test_encerramento_deixa_os_seguintes_fora_da_pasta_e_a_retomada_os_pede(tmp_
     caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
 
     assert fonte.pedidos == ["b", "c", "d"]
-    assert _motivos(tabela_da_retomada(caminho, _ler)) == [None] * 4
+    assert _motivos(tabela_da_retomada(caminho, _ler, tribunal="TESTE", metodo="cpopg")) == [None] * 4
 
 
 def test_item_que_o_encerramento_deixou_sem_consulta_volta_mesmo_sem_motivo(tmp_path):
@@ -191,7 +192,7 @@ def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
         assert not retomada.parte("api_publica_tjmg").concluida
         assert retomada.parte("api_publica_tjmg").ultima() == (1, retomada.parte("api_publica_tjmg").gravadas()[1])
         assert retomada.parte("api_publica_tjmg").gravadas()[1].cursor == [5, "c"]
-    assert list(tabela_da_retomada(tmp_path, lambda _: pd.DataFrame())["x"]) == [1, 2, 3]
+    assert list(tabela_da_retomada(tmp_path, lambda _: pd.DataFrame(), tribunal="T", metodo="m")["x"]) == [1, 2, 3]
 
 
 def test_parte_divide_o_estado_e_so_a_pasta_aberta_libera_a_trava(tmp_path):
@@ -214,7 +215,7 @@ def test_manifesto_temporario_que_sobrou_nao_prende_a_pasta(tmp_path):
 
     caminho = _baixar_lote(tmp_path, PROCESSOS, _Fonte())
 
-    assert len(tabela_da_retomada(caminho, _ler)) == 4
+    assert len(tabela_da_retomada(caminho, _ler, tribunal="TESTE", metodo="cpopg")) == 4
 
 
 def test_pasta_com_arquivos_alheios_levanta_com_os_nomes(tmp_path):

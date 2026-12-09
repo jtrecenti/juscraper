@@ -175,7 +175,9 @@ class Coleta:
     def run(self) -> pd.DataFrame:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
-        return tabela_da_retomada(brutos, lambda linhas: tabela(linhas, COLUNAS_BUSCA_VAZIA))
+        return tabela_da_retomada(
+            brutos, lambda linhas: tabela(linhas, COLUNAS_BUSCA_VAZIA), tribunal="STF", metodo="listar_decisoes",
+        )
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
         self.retomada = retomada

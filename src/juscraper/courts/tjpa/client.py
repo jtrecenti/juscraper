@@ -122,7 +122,7 @@ class TJPAScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPA", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,

@@ -346,19 +346,24 @@ def _conferir_mesma_busca(estado: _Pasta, manifesto: dict[str, Any]) -> None:
     corte_proporcional_gravado(manifesto.get("divisao"), estado.caminho)
 
 
+def _ler_manifesto(arquivo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """O manifesto em ``arquivo`` e a identidade, que o de outro formato pode não ter; o ilegível é recusado."""
+    try:
+        manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
+        formato = manifesto["formato"]
+        identidade = dict(manifesto["identidade"]) if formato == FORMATO else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
+    if formato != FORMATO:
+        raise PastaRecusadaError(f"A pasta {arquivo.parent} é de outro formato de retomada ({formato}).")
+    return manifesto, identidade
+
+
 def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
     """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
     arquivo = estado.caminho / MANIFESTO
     if arquivo.exists():
-        try:
-            manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
-            formato, anterior = manifesto["formato"], manifesto["identidade"]
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
-        if formato != FORMATO:
-            raise PastaRecusadaError(
-                f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
-            )
+        manifesto, anterior = _ler_manifesto(arquivo)
         if anterior == estado.identidade:
             _conferir_mesma_busca(estado, manifesto)
             return manifesto
@@ -924,26 +929,57 @@ def baixar_com_retomada(  # noqa: PLR0913 - a busca, o laço e os ganchos da pas
 
 
 def tabela_da_retomada(
-    brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame], tabela: str | None = None
+    brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame], *, tribunal: str, metodo: str
 ) -> pd.DataFrame:
     """O que o ``*_parse`` devolve: ``ler(brutos)`` das unidades brutas, ou as tabelas da pasta de ``retomada``.
 
     Com a pasta (o retorno do ``*_download`` com ``retomada``), junta as
     tabelas gravadas, na ordem da coleta; sem unidade gravada (busca vazia),
-    devolve ``ler([])``. Na pasta cujas unidades dão várias tabelas (o
-    ``cpopg`` do TJSP), junta a de nome ``tabela``, ou a principal com ``None``.
+    devolve ``ler([])``. Na pasta de várias tabelas por unidade, a principal
+    (as outras: :func:`tabelas_da_retomada`). ``tribunal`` e ``metodo`` são os
+    que o ``*_download`` passou a :func:`baixar_com_retomada`.
 
     Raises:
         ValueError: O caminho não é de uma pasta de retomada.
-        PastaRecusadaError: A pasta é de outro formato.
+        PastaRecusadaError: Ver :func:`_pasta_para_ler`.
     """
     if not isinstance(brutos, (str, os.PathLike)):
         return ler(brutos)
-    pasta = Path(brutos)
-    if not (pasta / MANIFESTO).exists():
-        raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
-    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
-    if manifesto.get("formato") != FORMATO:
-        raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({manifesto.get('formato')}).")
-    lida: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"], tabela), lambda: ler([]))
+    pasta, manifesto = _pasta_para_ler(brutos, tribunal=tribunal, metodo=metodo)
+    lida: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"]), lambda: ler([]))
     return lida
+
+
+def tabelas_da_retomada(
+    caminho: PastaDeRetomada, vazias: Mapping[str, Callable[[], pd.DataFrame]], *, tribunal: str, metodo: str
+) -> dict[str, pd.DataFrame]:
+    """Cada tabela por nome (``vazias``: a tabela sem unidade gravada) da pasta de várias, com o índice lido uma vez.
+
+    A conferência e as exceções são as de :func:`tabela_da_retomada`.
+    """
+    pasta, manifesto = _pasta_para_ler(caminho, tribunal=tribunal, metodo=metodo)
+    indice, juntar = Indice(pasta), _parquet().juntar
+    return {nome: juntar(pasta, indice.arquivos(manifesto["ordem"], nome), vazia) for nome, vazia in vazias.items()}
+
+
+def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> tuple[Path, dict[str, Any]]:
+    """A pasta de ``caminho`` e o manifesto dela, conferidos antes da leitura; nada é apagado nem gravado.
+
+    Sem a conferência, a pasta de outra coleta (a do ``cposg`` no ``cpopg_parse``) voltaria vazia.
+
+    Raises:
+        ValueError: Falta o manifesto: não é uma pasta de retomada.
+        PastaRecusadaError: O manifesto é ilegível, de outro formato ou de outra coleta.
+    """
+    pasta = Path(caminho)
+    arquivo = pasta / MANIFESTO
+    if not arquivo.exists():
+        raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
+    manifesto, identidade = _ler_manifesto(arquivo)
+    gravada = (identidade.get("tribunal"), identidade.get("metodo"))
+    if gravada != (tribunal, metodo):
+        raise PastaRecusadaError(
+            f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "
+            f"{tribunal}.{metodo}; leia-a pelo método que a gravou. Nada foi apagado."
+        )
+    return pasta, manifesto

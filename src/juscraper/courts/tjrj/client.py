@@ -122,7 +122,7 @@ class TJRJScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return tabela_da_retomada(raw_pages, _cjsg_parse)
+        return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg")
 
     def cjsg(
         self,

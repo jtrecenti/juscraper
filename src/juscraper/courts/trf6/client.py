@@ -272,7 +272,7 @@ class TRF6Scraper(BaseScraper):
                 diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return tabela_da_retomada(htmls, lambda _: _tabela([], []))
+            return tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
         if id_cnj_list is None:
             raise TypeError("TRF6Scraper.cpopg_parse exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -351,7 +351,9 @@ class TRF6Scraper(BaseScraper):
         if inp.retomada is None:
             df = _tabela(self._baixar(cnjs), cnjs)
         else:
-            df = tabela_da_retomada(self._baixar_na_pasta(inp, cnjs), lambda _: _tabela([], []))
+            df = tabela_da_retomada(
+                self._baixar_na_pasta(inp, cnjs), lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg",
+            )
         _avisar_tabela(df, "cpopg")
         return df
 

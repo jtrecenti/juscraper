@@ -12,7 +12,7 @@ from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
 from .._esaj.parse import FALHAS_DE_LEITURA
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
-from .cpopg_parse import _split_incident_header
+from .cpopg_parse import _split_incident_header, arquivos_candidatos
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -74,7 +74,7 @@ def cposg_parse_manager(
     # <path>/cpopg/, com os mesmos nomes de arquivo. Só a pasta do cposg entra.
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
-    arquivos, sem_arquivo = arquivos_e_falhas(raiz, list(raiz.rglob('*.html')), pedidos)
+    arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
     dados, falhas = _linhas(tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"), sem_arquivo)
     avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)

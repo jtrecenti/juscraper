@@ -85,7 +85,8 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
     ``cjsg``/``cjpg`` que mantém a pasta da leitura que falhou a apagaria com
     a outra. Se o download para depois de gravar alguma página, inclusive
     por ``KeyboardInterrupt``, a pasta fica, e o erro leva o caminho dela
-    numa nota: as páginas custaram pedidos ao portal. Vazia, ela sai.
+    numa nota: as páginas custaram pedidos ao portal. Sem arquivo (vazia, ou
+    só com a pasta de um processo cujo download não chegou a gravar), ela sai.
     """
     raiz = Path(download_path) / endpoint
     raiz.mkdir(parents=True, exist_ok=True)
@@ -95,7 +96,7 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
         yield pasta
     except BaseException as erro:
         # ``is_dir``: se a pasta sumiu no meio, o erro do download segue sendo o levantado.
-        if pasta.is_dir() and any(pasta.iterdir()):
+        if pasta.is_dir() and any(item.is_file() for item in pasta.rglob("*")):
             citar_pasta(erro, pasta)
         else:
             shutil.rmtree(pasta, ignore_errors=True)

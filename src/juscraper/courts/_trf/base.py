@@ -440,7 +440,9 @@ class TRFConsultaScraper(HTTPScraper):
                 diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return tabela_da_retomada(htmls, lambda _: self._tabela([], [], pecas=False))
+            return tabela_da_retomada(
+                htmls, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
+            )
         if id_cnj_list is None:
             raise TypeError(f"{self._rotulo('cpopg_parse')} exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -573,7 +575,12 @@ class TRFConsultaScraper(HTTPScraper):
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:
             pasta = self._baixar_na_pasta(inp, cnjs, pecas_dir)
-            df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
+            df = tabela_da_retomada(
+                pasta,
+                lambda _: self._tabela([], [], pecas=download_pecas),
+                tribunal=self.TRIBUNAL_NAME,
+                metodo="cpopg",
+            )
         avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
 

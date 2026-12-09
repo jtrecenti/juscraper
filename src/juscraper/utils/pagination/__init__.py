@@ -32,6 +32,7 @@ from .retomada import (
     Retomada,
     baixar_com_retomada,
     tabela_da_retomada,
+    tabelas_da_retomada,
 )
 from .selecao import (
     Paginas,
@@ -85,4 +86,5 @@ __all__ = [
     "resolve_total_pages",
     "selecao_de_paginas",
     "tabela_da_retomada",
+    "tabelas_da_retomada",
 ]
