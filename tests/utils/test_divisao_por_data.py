@@ -959,7 +959,7 @@ def test_corte_proporcional_gasta_menos_pedidos_que_o_corte_ao_meio():
     """Com o total real, a janela é cortada de uma vez, sem os níveis intermediários do corte ao meio."""
     ao_meio, proporcional = _Portal(_a_cada(3, 120), teto=6), _Portal(_a_cada(3, 120), teto=6)
 
-    paginas_ao_meio = baixar_dividindo_por_data(_busca(ao_meio), None, None, corte_proporcional=False)
+    paginas_ao_meio = baixar_dividindo_por_data(replace(_busca(ao_meio), corte_proporcional=False), None, None)
     paginas = _baixar(proporcional)
 
     assert sorted(_ids(paginas)) == sorted(_ids(paginas_ao_meio)) == list(range(120))
@@ -1009,13 +1009,11 @@ def _baixar_na_pasta(
     portal: _Portal, pasta, inicio: date | None = None, *, corte_proporcional: bool = True
 ) -> pd.DataFrame:
     """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
-    busca = _busca(portal)
+    busca = replace(_busca(portal), corte_proporcional=corte_proporcional)
     retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
     try:
         inicio_iso = inicio.isoformat() if inicio else None
-        assert baixar_dividindo_por_data(
-            busca, inicio_iso, None, retomada=retomada, corte_proporcional=corte_proporcional
-        ) == []
+        assert baixar_dividindo_por_data(busca, inicio_iso, None, retomada=retomada) == []
     finally:
         retomada.fechar()
     return tabela_da_retomada(pasta, busca.parse, tribunal="TJXX", metodo="cjsg")

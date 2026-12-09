@@ -20,10 +20,12 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.falcao import _checkpoint
+from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.utils.divisao_por_data import baixar_dividindo_por_data
 from juscraper.utils.pagination.retomada import FORMATO
-from tests._helpers import urls_enviadas
+from tests._helpers import pasta_da_retomada, urls_enviadas
 from tests.falcao._pasta_antiga import AVISO_PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
 from tests.falcao.test_falcao_divisao_contract import (
@@ -81,7 +83,7 @@ def test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada(falcao, tm
     _register("acordaos", total=40)
     df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta")
 
-    # A janela da busca está incompleta: a página 1 volta, para contá-la de novo, e depois só as que faltam.
+    # A página 1 volta, para decidir se a busca passou do alcance desde a primeira sessão, e depois só as que faltam.
     assert _paginas_pedidas() == [1, 3, 4]
     pd.testing.assert_frame_equal(df, sem_retomada)
     # Sem o JSON cru de cada página: o manifesto é o único JSON da pasta.
@@ -89,9 +91,68 @@ def test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada(falcao, tm
     assert json.loads((tmp_path / "coleta" / "manifest.json").read_text(encoding="utf-8"))["formato"] == FORMATO
     responses.reset()
 
+    # A pasta completa do laço comum pede só a página 1, que diz se a busca passou do alcance (CHANGELOG, #1013).
+    _register("acordaos", total=40)
     assert falcao.listar_decisoes_download("dano moral", retomada=tmp_path / "coleta") == str(tmp_path / "coleta")
-    assert len(responses.calls) == 0
+    assert _paginas_pedidas() == [1]
     pd.testing.assert_frame_equal(falcao.listar_decisoes_parse(tmp_path / "coleta"), sem_retomada)
+
+
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(falcao, tmp_path):
+    """A página 1 decide: com ``auto_chunk``, a busca que cabe nos 200 faz os pedidos e grava a pasta de ``False``.
+
+    Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
+    da divisão no manifesto (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    """
+    _register("acordaos", total=40)
+    falcao.listar_decisoes_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")
+    sem_auto_chunk = _paginas_pedidas()
+    responses.calls.reset()
+
+    falcao.listar_decisoes_download("dano moral", retomada=tmp_path / "com")
+
+    assert _paginas_pedidas() == sem_auto_chunk == [1, 2, 3, 4]
+    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    assert divisao is None
+    assert caminhos == {"": "laco"}
+    pd.testing.assert_frame_equal(
+        falcao.listar_decisoes_parse(tmp_path / "com"), falcao.listar_decisoes_parse(tmp_path / "sem")
+    )
+
+
+@responses.activate
+def test_pasta_abaixo_do_teto_gravada_pela_divisao_segue_retomavel(falcao, monkeypatch, tmp_path):
+    """A pasta da busca que cabia nos 200, gravada pela divisão antes de a página 1 decidir, termina pela divisão.
+
+    Ela não tem caminho gravado, só o fim da divisão (``Retomada.caminho``):
+    a retomada pede a página 1, que conta a janela, e as que faltam, como a
+    divisão de antes.
+    """
+    _register("acordaos", total=40)
+    sem_retomada = falcao.listar_decisoes("dano moral")
+    responses.reset()
+
+    with monkeypatch.context() as antes:  # como o Falcão gravava antes: toda busca integral pela divisão
+        antes.setattr(
+            falcao_client, "baixar_com_teto",
+            lambda busca, _paginas, inicio, fim, **opcoes: baixar_dividindo_por_data(
+                busca, inicio, fim, retomada=opcoes["retomada"]
+            ),
+        )
+        _register("acordaos", total=40)
+        _interromper(falcao, tmp_path / "coleta", 3)
+    _, divisao, caminhos = pasta_da_retomada(tmp_path / "coleta")
+    assert divisao is not None
+    assert not caminhos
+
+    _register("acordaos", total=40)
+    df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta")
+
+    assert _paginas_pedidas() == [1, 3, 4]
+    pd.testing.assert_frame_equal(df, sem_retomada)
+    assert pasta_da_retomada(tmp_path / "coleta")[1:] == (divisao, {})
 
 
 @responses.activate

@@ -85,6 +85,11 @@ class BuscaComTeto(Generic[_Pagina]):
         nota_da_divisao: Frase do portal acrescentada a esse aviso, antes da
             dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
             de horas).
+        corte_proporcional: Se a janela acima do alcance, com o total real, é
+            cortada de uma vez na proporção dele. ``False`` parte toda janela
+            ao meio, como antes do corte proporcional: a coleta dividida antes
+            dele refaz as mesmas janelas (a pasta antiga do Falcão; na pasta
+            comum, a regra é a de :attr:`~juscraper.utils.pagination.Retomada.corte_proporcional`).
         lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
             que passa do teto. ``False`` quando ele só dá a contagem, sem lista
             nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
@@ -130,6 +135,7 @@ class BuscaComTeto(Generic[_Pagina]):
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
     anunciar_divisao: bool = True
     nota_da_divisao: str = ""
+    corte_proporcional: bool = True
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
     recusas: tuple[type[Exception], ...] = ()

@@ -37,7 +37,7 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json, tabela
 from ...utils.deprecacao import resolver_checkpoint_deprecado
-from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
+from ...utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -215,16 +215,19 @@ class FalcaoScraper(HTTPScraper):
           ficam), um ``UserWarning`` avisa, e as pedidas são baixadas de
           novo. Mudança que conserva o total (inclusive a contagem parada
           em 10000) não é detectada.
-        * Com ``paginas=None`` e ``auto_chunk=True`` (o default), a coleta
-          passa pela divisão por data, também quando a busca cabe nos 200
-          documentos, e a janela completa (a busca inteira, quando não se
-          divide) segue pelo total gravado, sem contá-lo de novo: o total que
-          muda entre as sessões não é avisado. A janela interrompida é
-          contada de novo e, com outro total, baixada de novo, com
-          ``UserWarning``.
+        * Com ``paginas=None`` e ``auto_chunk=True`` (o default), a página 1
+          decide: a busca que cabe nos 200 documentos vai para a pasta como
+          com ``auto_chunk=False``, e a retomada a pede de novo, também na
+          pasta completa, para ver se a busca passou de 200; a que passou
+          recomeça dividida, com ``UserWarning``. Na busca dividida por
+          data, a janela completa segue pelo total gravado, sem contá-lo de
+          novo: o total que muda entre as sessões não é avisado. A janela
+          interrompida é contada de novo e, com outro total, baixada de
+          novo, com ``UserWarning``.
         * A pasta completa não é reaberta para documentos novos, e a
-          retomada não gasta requisição. Para os documentos juntados depois,
-          faça outra coleta, em outra pasta, com ``data_juntada_inicio``.
+          retomada não gasta requisição além da página 1 do item acima.
+          Para os documentos juntados depois, faça outra coleta, em outra
+          pasta, com ``data_juntada_inicio``.
         * A pasta guarda a busca inteira, inclusive ``paginas`` e
           ``auto_chunk``: outra seleção é outra busca, e a pasta a recusa.
         * Na busca dividida por data (``auto_chunk``), a primeira sessão fixa
@@ -559,15 +562,17 @@ class FalcaoScraper(HTTPScraper):
     def _coletar_na_pasta(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None, *, dividir: bool) -> list:
         """A coleta com ``retomada`` pelo motor comum: as páginas vão para a pasta, e a lista volta vazia.
 
-        A busca integral que pode passar do alcance vai à divisão por data,
-        que a baixa inteira, sem dividir, quando cabe nele; as demais, ao laço
-        de páginas comum. O aviso da ordem instável sai depois de a pasta ser
-        aberta: a pasta recusada levanta antes dele.
+        A busca integral que pode passar do alcance vai a ``baixar_com_teto``,
+        em que a página 1 decide: só a que passa do alcance é dividida por
+        data, e a que cabe nele vai ao laço comum, com os pedidos e a pasta
+        de ``auto_chunk=False``. As demais vão ao laço de páginas comum. O
+        aviso da ordem instável sai depois de a pasta ser aberta: a pasta
+        recusada levanta antes dele.
         """
         avisar_ordem_instavel(inp)
         if dividir:
             busca = self._busca_com_teto(inp, self._buscar_na_janela(inp), partial(_tabela_da_colecao, inp.colecao))
-            return self._dividir(inp, busca, inp.data_juntada_fim, retomada=retomada)
+            return self._baixar_integral(inp, busca, inp.data_juntada_fim, retomada=retomada)
         return self._baixar_paginas(inp, retomada)
 
     def _baixar_paginas(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None) -> list[dict]:
@@ -708,11 +713,12 @@ class FalcaoScraper(HTTPScraper):
             buscar = _checkpoint.BuscaNoCheckpoint(self._buscar_pagina, inp, checkpoint)
             fim, parse = checkpoint.fim_da_divisao, partial(_tabela_da_colecao, inp.colecao)
 
-        busca = self._busca_com_teto(inp, buscar, parse, anunciar=anunciar)
         # O checkpoint dividido antes do corte proporcional segue partindo ao meio, com as mesmas janelas.
         corte = checkpoint is None or checkpoint.corte_proporcional
+        busca = self._busca_com_teto(inp, buscar, parse, anunciar=anunciar, corte=corte)
         try:
-            paginas = self._dividir(inp, busca, fim, corte=corte)
+            # A página 1, que já disse que a busca passa do alcance, sai do disco: a decisão não custa pedido.
+            paginas = self._baixar_integral(inp, busca, fim)
         except Exception as erro:
             if isinstance(buscar, _checkpoint.BuscaNoCheckpoint):
                 buscar.descartar_reprovada(erro)
@@ -726,6 +732,7 @@ class FalcaoScraper(HTTPScraper):
         parse: Callable[[list[dict]], pd.DataFrame],
         *,
         anunciar: bool = True,
+        corte: bool = True,
     ) -> BuscaComTeto[dict]:
         """A busca de ``inp`` para a divisão por data de juntada, com os limites do backend."""
         return BuscaComTeto(
@@ -743,20 +750,19 @@ class FalcaoScraper(HTTPScraper):
             data_do_item=data_juntada,
             anunciar_divisao=anunciar,
             nota_da_divisao=NOTA_DO_BLOQUEIO,
+            corte_proporcional=corte,
         )
 
     @staticmethod
-    def _dividir(
-        inp: InputListarDecisoesFalcao,
-        busca: BuscaComTeto[dict],
-        fim: str | None,
-        *,
-        retomada: Retomada | None = None,
-        corte: bool = True,
+    def _baixar_integral(
+        inp: InputListarDecisoesFalcao, busca: BuscaComTeto[dict], fim: str | None, *, retomada: Retomada | None = None,
     ) -> list[dict]:
-        """A divisão da ``busca`` de ``data_juntada_inicio`` a ``fim``; com ``retomada``, na pasta do motor comum."""
-        inicio = inp.data_juntada_inicio
-        return baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada, corte_proporcional=corte)
+        """A ``busca`` inteira, de ``data_juntada_inicio`` a ``fim``, por ``baixar_com_teto``.
+
+        A página 1 decide entre a divisão e o laço comum. Com ``retomada``, na
+        pasta do motor comum, pelo caminho da sessão que a começou.
+        """
+        return baixar_com_teto(busca, None, inp.data_juntada_inicio, fim, auto_chunk=True, retomada=retomada)
 
     def _buscar_na_janela(self, inp: InputListarDecisoesFalcao) -> Callable[[str | None, str | None, int], dict]:
         """``buscar`` da divisão: a página da busca restrita à janela, requisitada."""
