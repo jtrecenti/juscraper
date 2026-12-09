@@ -42,9 +42,8 @@ class IdsDoLote:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
             (:attr:`assinatura`); o schema não o confere.
         recusa: A mensagem do ``TypeError`` (ou a função que a faz a partir do
-            valor recusado). ``None`` recusa com ``ValidationError``: o que
-            está em :data:`NAO_SAO_COLECAO` aqui, e o resto pelo pydantic, se
-            não servir ao tipo guardado.
+            valor recusado). ``None`` levanta ``ValueError``, que o pydantic
+            embrulha em ``ValidationError``.
         id_solto: Aceita um id só, em texto, como a lista dele. ``False``
             recusa o texto: o lote pede coleção.
         item: Normaliza cada id (a célula vazia como ``None``, o texto sem
@@ -76,7 +75,7 @@ class IdsDoLote:
         return forma
 
     def validar(self, valor: object) -> object:
-        """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa`."""
+        """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa` (``ValueError`` sem ela)."""
         if self.tabela is not None and isinstance(valor, pd.DataFrame):
             return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
@@ -84,10 +83,7 @@ class IdsDoLote:
         if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
-            # O pydantic leria o DataFrame de ``list[Any]`` pelos nomes das colunas.
-            if isinstance(valor, NAO_SAO_COLECAO):
-                raise ValueError(f"não é coleção de ids: {type(valor).__name__}")
-            return valor
+            raise ValueError(f"não é id nem coleção de ids: {type(valor).__name__}")
         raise TypeError(self.recusa if isinstance(self.recusa, str) else self.recusa(valor))
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
