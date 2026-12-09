@@ -1040,6 +1040,8 @@ Quando dois endpoints da mesma família aceitam os mesmos filtros (`listar`/`con
 
 `tests/schemas/test_signature_types.py` compara a anotação de cada parâmetro explícito com a do campo no schema. A assinatura só difere quando o pipeline converte o valor antes do pydantic; essas diferenças ficam nas regras por categoria do arquivo (`REGRAS`) e, campo a campo, em `AMPLIADOS` e `ESPECIFICAS`, cada uma com o motivo. Ao divergir, usar na assinatura o tipo do schema; regra ou exceção nova só quando o runtime aceita mais do que o schema declara.
 
+O campo que recebe um id ou uma coleção de ids de um lote (a coluna de outro método, em que o id inválido vira linha `entrada_invalida` sem recusar o lote) declara o tipo guardado com `IdsDoLote` (`src/juscraper/schemas/lote.py`) no `Annotated`; no schema com `retomada`, a marca da busca da pasta segue `tests/schemas/test_retomada_identidade.py` (em geral `ImpressaoNaIdentidade` no mesmo `Annotated`). As diferenças entre campos (aceitar um id solto, ler o DataFrame inteiro, normalizar cada id, a mensagem do `TypeError`) são parâmetros dele, e não `field_validator` próprio. A assinatura do método anota `IdsDoLote.assinatura`, que a regra `ids_do_lote` de `test_signature_types.py` confere, e `test_canonical_types.py` dispensa o campo do tipo canônico sem exceção por classe.
+
 Para decidir quando conectar o schema ao método, seguir `CLAUDE.md` > **Testes**, que separa o PR de contratos da mudança de runtime.
 
 ### Nomes e tipos canônicos

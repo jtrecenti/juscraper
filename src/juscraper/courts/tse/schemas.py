@@ -6,13 +6,27 @@ schema; ``cjsg`` ainda é stub.
 from __future__ import annotations
 
 import numbers
-from collections.abc import Iterable, Mapping
-from typing import Any
+from collections.abc import Mapping
+from typing import Annotated, Any
 
+import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
+from ...schemas.lote import IdsDoLote
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
+
+
+def _recusa_dos_codigos(valor: object) -> str:
+    """A mensagem do ``TypeError`` de ``codigos_decisao`` que não é coleção de códigos."""
+    if isinstance(valor, (str, bytes, numbers.Real)):
+        return "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
+    if isinstance(valor, (Mapping, pd.DataFrame)):
+        return (
+            f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}; "
+            'para a tabela, passe a coluna dos códigos, como df["codigo_decisao"].'
+        )
+    return f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}."
 
 
 class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
@@ -28,25 +42,18 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     """
 
     # Fora da busca da pasta de retomada: os códigos entram nela pela impressão das linhas da tabela.
-    codigos_decisao: list[Any] = Field(exclude=True)
+    codigos_decisao: Annotated[
+        list[Any],
+        # O float de valor inteiro é o código lido de CSV com célula vazia.
+        IdsDoLote(
+            int | np.integer | float | str,
+            recusa=_recusa_dos_codigos,
+            id_solto=False,
+            recusados=(pd.DataFrame, Mapping, bytes),
+        ),
+    ] = Field(exclude=True)
 
     model_config = ConfigDict(extra="forbid")
-
-    @field_validator("codigos_decisao", mode="before")
-    @classmethod
-    def _colecao(cls, valor: object) -> list[Any]:
-        if isinstance(valor, (str, bytes, numbers.Real)):
-            raise TypeError(
-                "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
-            )
-        if isinstance(valor, (Mapping, pd.DataFrame)):
-            raise TypeError(
-                f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}; "
-                'para a tabela, passe a coluna dos códigos, como df["codigo_decisao"].'
-            )
-        if not isinstance(valor, Iterable):
-            raise TypeError(f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}.")
-        return list(valor)
 
 
 class OutputBaixarInteirosTeoresTSE(BaseModel):
