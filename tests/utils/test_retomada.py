@@ -29,7 +29,7 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination.chaves import chaves_das_listas
-from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
+from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
 
@@ -288,10 +288,17 @@ def test_tabela_da_retomada_recusa_a_pasta_de_outra_coleta_sem_apagar(tmp_path, 
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == antes
 
 
-@pytest.mark.parametrize("manifesto", ["{quebrado", '{"formato": 4}', "[]"])
+@pytest.mark.parametrize("manifesto", ["{quebrado", json.dumps({"formato": FORMATO}), "[]"])
 def test_tabela_da_retomada_recusa_o_manifesto_ilegivel(tmp_path, manifesto):
     (tmp_path / MANIFESTO).write_text(manifesto, encoding="utf-8")
     with pytest.raises(PastaRecusadaError, match="Manifesto de retomada corrompido"):
+        _da_pasta(tmp_path, _parse)
+
+
+def test_tabela_da_retomada_diz_que_o_formato_antigo_e_outro_formato(tmp_path):
+    """O manifesto de outro formato pode não ter ``identidade``: a recusa diz o formato, não "corrompido"."""
+    (tmp_path / MANIFESTO).write_text(json.dumps({"version": 1, "identity": {}}), encoding="utf-8")
+    with pytest.raises(PastaRecusadaError, match="é de outro formato de retomada"):
         _da_pasta(tmp_path, _parse)
 
 

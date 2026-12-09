@@ -102,6 +102,8 @@ class _PecasPublicas:
     ``falhas`` guarda o último motivo de cada documento: quando outro erro faz
     o processo ser refeito, o documento que falhou é pedido de novo e não deve
     sair duas vezes no aviso, nem sair nele se desta vez foi gravado.
+    ``passageiras`` guarda, por processo, o motivo da primeira peça que falhou
+    por motivo passageiro na última vez que ele foi baixado.
 
     ``pasta``, quando dada, é a base dos PDFs (``<pasta>/cpopg/<cnj>/documentos``)
     no lugar da pasta do HTML: a retomada baixa cada processo numa pasta
@@ -112,6 +114,7 @@ class _PecasPublicas:
     sleep_time: float
     falhas: dict[str, str] = field(default_factory=dict)
     pasta: str | Path | None = None
+    passageiras: dict[str, str] = field(default_factory=dict)
 
     def baixar(
         self, html: str, sessao: requests.Session, url_base: str, pasta_processo: str | Path, id_limpo: str,
@@ -126,6 +129,7 @@ class _PecasPublicas:
             resposta.raise_for_status()
             return resposta
 
+        self.passageiras.pop(id_limpo, None)
         for documento in documentos_vinculados(html):
             destino = caminho_do_documento(pasta_processo, documento.cd_documento)
             if not documento.publico:
@@ -136,7 +140,9 @@ class _PecasPublicas:
                 baixar_pdf(destino, pedir)
             except _FALHAS_DE_DOCUMENTO as erro:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
-                self.falhas[chave] = motivo_falha_ou_inesperada(erro)
+                self.falhas[chave] = motivo = motivo_falha_ou_inesperada(erro)
+                if motivo not in MOTIVOS_DEFINITIVOS:
+                    self.passageiras.setdefault(id_limpo, motivo)
                 continue
             self.falhas.pop(chave, None)
 
@@ -146,12 +152,7 @@ class _PecasPublicas:
         É o que faz a retomada pedir o processo de novo
         (:func:`~._falhas.baixar_processos`); a peça de falha definitiva fica.
         """
-        prefixo = f"{id_limpo}/"
-        return next(
-            (motivo for chave, motivo in self.falhas.items()
-             if chave.startswith(prefixo) and motivo not in MOTIVOS_DEFINITIVOS),
-            None,
-        )
+        return self.passageiras.get(id_limpo)
 
 
 def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador

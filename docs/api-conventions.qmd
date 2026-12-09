@@ -935,7 +935,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   downloaded: the ones already in `diretorio` are not. If reading a case
   fails with an unexpected error, the error goes up as `ColetaParcialError`
   (or as itself, with nothing stored yet) and that case's files stay in the
-  call folder under `download_path`, whose path is in a note of the error.
+  call folder under `diretorio` (or `download_path`), whose path is in a
+  note of the error.
 
 ## Pre-scraping count (`count_only`)
 

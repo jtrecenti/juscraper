@@ -95,7 +95,8 @@ def cpopg_parse_manager(
     """
     root = Path(path)
     if root.is_file():
-        return cpopg_parse_single(str(root))
+        unico = cpopg_parse_single(str(root))
+        return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
 
     # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
     # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
