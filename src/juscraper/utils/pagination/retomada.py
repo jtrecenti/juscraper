@@ -310,7 +310,7 @@ def _abrir_pasta(
 def _conferir_arquivos(estado: _Pasta) -> None:
     """Levanta se o arquivo de alguma unidade que vale não confere com o tamanho e o sha256 da linha dela.
 
-    Lê cada arquivo uma vez (:meth:`~._indice.Indice.danificados`). A mensagem
+    Lê cada arquivo de tamanho certo uma vez (:meth:`~._indice.Indice.danificados`). A mensagem
     diz os arquivos e o que fazer: apagá-los faz a retomada pedir de novo as
     unidades deles, salvo na busca por cursor e na parte concluída
     (:meth:`Retomada.concluir`), que não voltam a ser pedidas; aí, a saída é

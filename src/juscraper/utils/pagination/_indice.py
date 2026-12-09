@@ -3,7 +3,7 @@
 Cada linha de unidade grava o arquivo da tabela com o tamanho e o sha256 do
 conteúdo, tirados dos bytes que vão para o disco, sem reler o arquivo
 (:func:`conferencia_do_arquivo`). Ao abrir a pasta, :meth:`Indice.danificados`
-relê os arquivos das unidades que valem e confere os dois: o arquivo
+confere os dois nos arquivos das unidades que valem: o arquivo
 truncado, trocado ou corrompido no disco recusa a pasta antes de qualquer
 requisição, e não só na leitura final.
 """
@@ -121,7 +121,7 @@ class Indice:
     def danificados(self, pasta: Path) -> dict[str, tuple[str, str]]:
         """Os arquivos das unidades que valem que não conferem com a linha delas: ``{arquivo: (parte, defeito)}``.
 
-        Lê cada arquivo uma vez e compara o tamanho e o sha256 com os gravados.
+        Compara o tamanho (do sistema de arquivos) e, no arquivo de tamanho certo, lido uma vez, o sha256.
         Só as unidades que valem entram: a descartada e a que foi gravada de
         novo não são lidas. O arquivo que sumiu já ficou de fora ao ler o
         índice, e a unidade dele é pedida de novo.

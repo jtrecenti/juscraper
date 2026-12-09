@@ -48,7 +48,8 @@ class TestCJSGTJBA(CJSGComum):
         """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
 
         O teto real (10.000) pediria mil páginas para dividir; com 60, a busca de dois dias (82 decisões em
-        09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A retomada conta de novo a janela
+        09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
+        terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
         interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
         """
         monkeypatch.setattr(download, "MAX_RESULTS", 60)
@@ -59,14 +60,14 @@ class TestCJSGTJBA(CJSGComum):
             warnings.simplefilter("ignore", UserWarning)
             sem_retomada = scraper.cjsg("dano moral", **busca)
         pedidos: list[tuple[str, str, int]] = []
-        falhar_no: list[int] = [4]  # a raiz e duas páginas da primeira janela; a terceira cai
+        cair = [True]  # a primeira página 2 (a terceira de uma janela) cai, com as duas anteriores gravadas
         original = scraper._request_with_retry  # noqa: SLF001 - a queda simulada entra no pedido do raspador
 
         def contar(*args, **kwargs):
             variaveis = kwargs["json"]["variables"]
             filtro = variaveis["decisaoFilter"]
             pedidos.append((filtro["dataInicial"][:10], filtro.get("dataFinal", "")[:10], variaveis["pageNumber"]))
-            if len(pedidos) in falhar_no:
+            if cair and variaveis["pageNumber"] == 2:
                 raise requests.ConnectionError("queda simulada")
             return original(*args, **kwargs)
 
@@ -76,8 +77,9 @@ class TestCJSGTJBA(CJSGComum):
             with pytest.raises(ColetaParcialError, match="mesma retomada="):
                 scraper.cjsg("dano moral", retomada=tmp_path, **busca)
         gravados, interrompida = set(pedidos[:-1]), pedidos[-1]
+        assert interrompida[2] == 2
         pedidos.clear()
-        falhar_no.clear()
+        cair.clear()
 
         df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
 
