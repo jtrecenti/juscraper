@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.failures import descrever_erro
+from .chaves import chave_canonica
 
 INDICE = "indice.jsonl"
 
@@ -53,9 +54,9 @@ class PaginaGravada:
 
     @classmethod
     def do_registro(cls, registro: dict[str, Any]) -> PaginaGravada:
-        """A unidade de uma linha do ``indice.jsonl``."""
+        """A unidade de uma linha do ``indice.jsonl``, com a chave longa da pasta antiga como o resumo dela."""
         return cls(
-            registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
+            registro["itens"], tuple(chave_canonica(chave) for chave in registro["chaves"]), registro["arquivo"],
             registro.get("motivo"), registro.get("cursor"), registro.get("tamanho"), registro.get("sha256"),
             tuple((nome, ArquivoGravado(**arquivo)) for nome, arquivo in registro.get("tabelas", {}).items()),
         )
