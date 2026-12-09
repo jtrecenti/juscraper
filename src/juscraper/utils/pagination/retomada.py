@@ -57,7 +57,7 @@ from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
 from ._identidade import identidade_da_busca
 from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
-from .chaves import chave_da_parte
+from .chaves import chave_da_parte, chaves_canonicas
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -529,7 +529,8 @@ class Retomada:
             conferencia: dict[str, Any] = {"tabelas": tabelas}
         else:
             conferencia = self._gravar_tabela(tabela, arquivo)
-        n_itens, chaves = (None, []) if lidos is None else lidos  # chaves já canônicas (chaves_canonicas)
+        # Chegam canônicas; de novo aqui, para a chave longa nunca ir ao índice (só confere o tamanho da canônica).
+        n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         registro: dict[str, Any] = {
             "pagina": pagina, "janela": chave, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo,
             **conferencia,
