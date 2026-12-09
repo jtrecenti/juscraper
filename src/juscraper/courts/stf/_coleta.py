@@ -32,7 +32,7 @@ from ...core.avisos import avisar
 from ...core.exceptions import PastaRecusadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import coerce_date_columns, tabela
-from ...utils.divisao_por_data import partir_ao_meio
+from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores

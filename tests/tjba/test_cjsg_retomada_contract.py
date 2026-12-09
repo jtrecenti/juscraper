@@ -80,11 +80,13 @@ def test_divisao_interrompida_e_retomada_sem_repetir_janela_nem_pagina(portal, t
     df = tjba.cjsg("dano moral", tamanho_pagina=POR_PAGINA, retomada=tmp_path)
 
     retomados = [_pedido(pedido) for pedido in portal.pedidos]
-    # Recomeça nas páginas que faltavam do dia 29 e segue pelas janelas mais antigas, ainda não visitadas;
-    # nenhuma janela já visitada é pedida de novo para ser partida, e nenhuma página gravada volta.
-    assert retomados[:2] == [("2025-12-29", "2025-12-29", 1), ("2025-12-29", "2025-12-29", 2)]
-    assert all(fim < "2025-12-29" for _, fim, _ in retomados[2:])
-    assert not set(retomados) & set(primeira_sessao)
+    # Conta de novo o dia 29, incompleto (a página 0), recomeça na página que faltava e segue pelas janelas mais
+    # antigas, ainda não visitadas; nenhuma janela partida ou completa é pedida de novo, e nenhuma outra página
+    # gravada volta.
+    contagem = ("2025-12-29", "2025-12-29", 0)
+    assert retomados[:3] == [contagem, ("2025-12-29", "2025-12-29", 1), ("2025-12-29", "2025-12-29", 2)]
+    assert all(fim < "2025-12-29" for _, fim, _ in retomados[3:])
+    assert set(retomados) & set(primeira_sessao) == {contagem}
     pd.testing.assert_frame_equal(df, sem_retomada)
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import json
 import re
+import warnings
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -20,9 +21,8 @@ from juscraper.utils.divisao_por_data import (
     baixar_com_teto,
     baixar_dividindo_por_data,
     leitores_json,
-    partir_ao_meio,
-    partir_em,
 )
+from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
 from tests._helpers import com_nota
 
@@ -1021,8 +1021,10 @@ def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     df = _baixar_na_pasta(portal, tmp_path / "pasta")
 
     assert df["id"].tolist() == esperado
-    assert not set(portal.pedidos) & set(antes)  # nada do que já veio é pedido de novo
-    assert portal.pedidos[0] == falha
+    # De novo, só a página 1 da janela interrompida, para contá-la; nenhuma página gravada nem janela completa.
+    contagem = (*falha[:2], 1)
+    assert set(portal.pedidos) & set(antes) == {contagem}
+    assert portal.pedidos[:2] == [contagem, falha]
     assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
 
 
@@ -1063,7 +1065,7 @@ def test_pasta_dividida_grava_a_regra_de_corte(tmp_path):
 
 
 def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas_janelas(tmp_path):
-    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio: nada do que veio é pedido de novo."""
+    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio: só a contagem da janela interrompida volta."""
     completo = _PortalQueRepete(_um_por_dia(25), teto=6)
     esperado = _baixar_na_pasta(completo, tmp_path / "completo", corte_proporcional=False)["id"].tolist()
     falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
@@ -1078,8 +1080,9 @@ def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas
     df = _baixar_na_pasta(portal, tmp_path / "pasta")
 
     assert df["id"].tolist() == esperado
-    assert portal.pedidos[0] == falha
-    assert not set(portal.pedidos) & set(antes)
+    contagem = (*falha[:2], 1)
+    assert portal.pedidos[:2] == [contagem, falha]
+    assert set(portal.pedidos) & set(antes) == {contagem}
     assert set(portal.pedidos) <= set(completo.pedidos)  # as mesmas janelas do corte ao meio
 
 
@@ -1549,3 +1552,88 @@ def test_retomada_avisa_os_dias_acima_do_teto_num_aviso_so(tmp_path):
     assert len(dos_dias) == 1
     assert dos_dias[0].startswith("TJXX: em 3 dias, os resultados passam dos 6 primeiros")
     assert len(df) == 3 * 6
+
+
+# ------------------------------------------- retomada: a janela incompleta é contada de novo
+
+def _sem(itens: list[dict], *ids: int) -> list[dict]:
+    return [item for item in itens if item["id"] not in ids]
+
+
+def _pedidos_fora(pedidos, janela: tuple[date, date]) -> list:
+    return [pedido for pedido in pedidos if pedido[:2] != janela]
+
+
+def _com_avisos(baixar) -> tuple[pd.DataFrame, list[str]]:
+    """O resultado de ``baixar()`` e os avisos dele; o da diferença entre a busca e as janelas também sai aqui."""
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        df = baixar()
+    return df, [str(aviso.message) for aviso in avisos]
+
+
+def test_janela_incompleta_que_encolheu_recomeca_com_aviso_e_da_a_coleta_de_agora(tmp_path):
+    """O total da janela interrompida encolheu: a página gravada sai, e a janela é baixada de novo, sem prender a pasta.
+
+    Sem a contagem de novo, a página 2 viria com um item, abaixo dos dois que o total gravado (4) pede, e a
+    conferência pararia toda retomada ali.
+    """
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.falhar_em = _FALHA_NO_MEIO  # a janela de 12 a 15/01, com 4 itens: a página 1 fica gravada
+    with pytest.raises(ColetaParcialError):
+        _baixar_na_pasta(portal, tmp_path)
+    antes = list(portal.pedidos[:-1])
+    agora = _sem(_um_por_dia(25), 14)  # o item do dia 15/01 (o mais recente da janela) saiu do portal
+    esperado = _ids(_baixar(_Portal(agora, teto=6), fim=HOJE))
+
+    portal = _Portal(agora, teto=6)
+    df, avisos = _com_avisos(lambda: _baixar_na_pasta(portal, tmp_path))
+
+    assert any(re.search(r"de 2024-01-12 a 2024-01-15 mudou de 4 para 3 .*As 1 página\(s\)", aviso) for aviso in avisos)
+    assert df["id"].tolist() == esperado
+    janela = _FALHA_NO_MEIO[:2]
+    assert portal.pedidos[:2] == [(*janela, 1), (*janela, 2)]  # a página 1 conta e é gravada de novo
+    assert not set(_pedidos_fora(portal.pedidos, janela)) & set(antes)  # as janelas completas não voltam
+
+
+def test_janela_incompleta_que_passou_do_teto_e_partida_sem_repetir_as_paginas_gravadas(tmp_path):
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.falhar_em = _FALHA_NO_MEIO
+    with pytest.raises(ColetaParcialError):
+        _baixar_na_pasta(portal, tmp_path)
+    novos = [{"id": 100 + dia, "data": date(2024, 1, 12 + dia)} for dia in range(4)]
+    agora = [*novos, *_um_por_dia(25)]  # a janela de 12 a 15/01 passa de 4 para 8 itens, acima do teto (6)
+
+    portal = _Portal(agora, teto=6)
+    df, avisos = _com_avisos(lambda: _baixar_na_pasta(portal, tmp_path))
+
+    assert any("mudou de 4 para 8" in aviso for aviso in avisos)
+    assert sorted(df["id"]) == sorted(item["id"] for item in agora)  # cada item uma vez, inclusive os da página
+    janela = _FALHA_NO_MEIO[:2]
+    filhas = [pedido for pedido in portal.pedidos if janela[0] <= pedido[0] and pedido[1] <= janela[1]]
+    assert filhas[0] == (*janela, 1)
+    assert all(pedido[:2] != janela for pedido in filhas[1:])  # partida: as filhas, e não a janela, são baixadas
+
+
+def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tmp_path):
+    """No portal com índice, as páginas da janela ficam nas partes das listas: todas saem quando o total muda."""
+    completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    _indice_na_pasta(completo, tmp_path / "completo")
+    falha = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    portal.falhar_na_janela = falha
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+    inicio, fim = _data(falha[0]), _data(falha[1])
+    gravado = next(
+        item["id"] for item in _itens_em_listas(12, em_b=6)
+        if item["lista"] == falha[2] and inicio <= item["data"] <= fim
+    )
+    agora = _sem(_itens_em_listas(12, em_b=6), gravado)  # o item da página 1 gravada saiu do portal
+    esperado = _ids(baixar_com_teto(_PortalComIndice(agora, teto=6).busca(), None, None, None, auto_chunk=True))
+
+    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
+
+    assert any("de 2024-01-01 a 2024-01-05 mudou de 5 para 4" in aviso for aviso in avisos)
+    assert df["id"].tolist() == esperado
+    assert gravado not in df["id"].tolist()

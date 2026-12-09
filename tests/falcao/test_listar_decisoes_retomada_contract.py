@@ -81,8 +81,8 @@ def test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada(falcao, tm
     _register("acordaos", total=40)
     df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta")
 
-    # A janela da busca já tem o total gravado: só as páginas que faltam são pedidas.
-    assert _paginas_pedidas() == [3, 4]
+    # A janela da busca está incompleta: a página 1 volta, para contá-la de novo, e depois só as que faltam.
+    assert _paginas_pedidas() == [1, 3, 4]
     pd.testing.assert_frame_equal(df, sem_retomada)
     # Sem o JSON cru de cada página: o manifesto é o único JSON da pasta.
     assert [p.name for p in (tmp_path / "coleta").rglob("*.json")] == ["manifest.json"]
@@ -112,7 +112,8 @@ def test_divisao_interrompida_retoma_sem_repetir_e_da_a_coleta_sem_retomada(monk
 
     pedidas = [(c["dataInicio"], c["dataFim"], int(c["page"]) + 1) for c in map(_consulta, urls_enviadas())]
     recente, antiga = ("2024-01-03", "2024-01-04"), ("2024-01-01", "2024-01-02")
-    assert pedidas == [(*recente, 2), (*antiga, 1), (*antiga, 2)]
+    # A janela interrompida é contada de novo (a página 1) e continua; a antiga, que não foi visitada, é baixada.
+    assert pedidas == [(*recente, 1), (*recente, 2), (*antiga, 1), (*antiga, 2)]
     pd.testing.assert_frame_equal(df, sem_retomada)
 
 
@@ -186,7 +187,7 @@ def test_nome_antigo_e_nome_canonico_dao_a_mesma_pasta(falcao, tmp_path):
 
     df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta", tribunais=["TRT3", "TST"])
 
-    assert _paginas_pedidas() == [3, 4]
+    assert _paginas_pedidas() == [1, 3, 4]  # a 1 para contar de novo a janela incompleta
     assert len(df) == 4 * TAMANHO_PADRAO
     # A requisição segue a ordem passada; a pasta guarda a lista ordenada.
     assert "tribunais=TRT3%2CTST" in urls_enviadas()[0]
@@ -200,7 +201,7 @@ def test_valor_unico_em_texto_e_em_lista_e_a_mesma_busca(falcao, tmp_path):
 
     falcao.listar_decisoes_download("dano moral", retomada=tmp_path / "coleta", tribunais=["TST"])
 
-    assert _paginas_pedidas() == [3, 4]
+    assert _paginas_pedidas() == [1, 3, 4]  # a 1 para contar de novo a janela incompleta
 
 
 @responses.activate
@@ -270,7 +271,7 @@ def test_dia_unico_acima_do_alcance_que_falha_no_meio_aponta_a_pasta(monkeypatch
     with pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia}"):
         df = falcao.listar_decisoes("dano moral", retomada=pasta, **busca)
 
-    assert [int(_consulta(url)["page"]) + 1 for url in urls_enviadas()] == [2]
+    assert [int(_consulta(url)["page"]) + 1 for url in urls_enviadas()] == [1, 2]  # a 1 para contar de novo
     assert len(df) == 2 * _POR_PAGINA
 
 
