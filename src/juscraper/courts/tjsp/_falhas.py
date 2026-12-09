@@ -102,7 +102,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
-        chamada; vazio com ``retomada``, em que os motivos ficam na pasta.
+            chamada; vazio com ``retomada``, em que os motivos ficam na pasta.
     """
     if retomada is not None:
         if tabela_do_processo is None:
