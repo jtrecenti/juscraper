@@ -8,7 +8,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -331,3 +333,66 @@ def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog)
     sem_ca = [r.getMessage() for r in caplog.records if "sem ca da peça" in r.getMessage()]
     assert len(sem_ca) == 1
     assert sem_ca[0].startswith(f"TRF5: sem ca da peça {id_1} do {CNJ_PAGINADO} ")
+
+
+@responses.activate
+def test_retomada_pede_de_novo_o_processo_com_peca_que_falhou_e_so_a_peca_que_falta(tmp_path) -> None:
+    """A peça de falha passageira deixa o processo para a retomada, que baixa só ela; a já gravada não é pedida.
+
+    Antes, o processo ficava na pasta como pronto, e a peça nunca era pedida
+    de novo. Na terceira chamada, com tudo gravado, nada é pedido.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    pasta, diretorio = tmp_path / "retomada", tmp_path / "pecas"
+    trf5 = jus.scraper("trf5", sleep_time=0)
+
+    def consultar():
+        return trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(diretorio), retomada=pasta)
+
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca()
+    responses.add(responses.GET, DOC_URL, body=requests.ConnectionError("caiu"))
+    with pytest.warns(UserWarning, match=rf"peça {id_2}: conexao"):
+        primeira = consultar()
+    assert primeira.iloc[0]["pecas_falhas"] == [{"id": id_2, "motivo_falha": "conexao"}]
+    assert primeira.iloc[0]["motivo_falha"] is None
+
+    responses.reset()
+    _busca()  # a sessão já tem o formulário
+    _detalhe_paginado(detalhe)
+    _peca(body=b"<html>segunda</html>")
+    segunda = consultar()
+
+    assert _pedidos() == ["busca", "detalhe", "pagina", "peca"]
+    assert params_enviados(chamadas_para(DOC_URL)[0])["idProcessoDoc"] == id_2
+    assert segunda.iloc[0]["pecas"] == [str(diretorio / CNJ_PAGINADO / f"{i}.html") for i in (id_1, id_2)]
+    assert segunda.iloc[0]["pecas_falhas"] == []
+    assert (diretorio / CNJ_PAGINADO / f"{id_1}.html").read_bytes() == DOCUMENTO
+
+    responses.reset()
+    pd.testing.assert_frame_equal(consultar(), segunda)
+    assert not responses.calls
+
+
+@responses.activate
+def test_peca_ja_baixada_nao_e_pedida_de_novo_sem_retomada(tmp_path) -> None:
+    """Repetir a chamada no mesmo ``diretorio`` pede o processo, mas não a peça já gravada (arquivo não vazio)."""
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    (tmp_path / CNJ_PAGINADO).mkdir()
+    (tmp_path / CNJ_PAGINADO / f"{id_1}.html").write_bytes(b"<html>anterior</html>")
+    (tmp_path / CNJ_PAGINADO / f"{id_2}.html").write_bytes(b"")
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca()
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert [params_enviados(r)["idProcessoDoc"] for r in chamadas_para(DOC_URL)] == [id_2]
+    assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{i}.html") for i in (id_1, id_2)]
+    assert (tmp_path / CNJ_PAGINADO / f"{id_1}.html").read_bytes() == b"<html>anterior</html>"
+    assert (tmp_path / CNJ_PAGINADO / f"{id_2}.html").read_bytes() == DOCUMENTO

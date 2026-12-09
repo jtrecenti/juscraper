@@ -465,6 +465,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
     retomada: Retomada | None = None,
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None,
+    motivo_na_pasta: Callable[[_Consulta], str | None] | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -482,8 +483,8 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
     consultado de novo, nem entra no retorno; o que falhou por motivo
     passageiro é pedido outra vez, e a gravação nova vale; o motivo que
-    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem.
-    O item que o encerramento deixou sem consulta não vai para a pasta: o
+    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem,
+    ou o de ``motivo_na_pasta``. O item que o encerramento deixou sem consulta não vai para a pasta: o
     lote encerrado levanta ``ColetaParcialError`` com o que está nela (a
     causa é :class:`LoteEncerradoError`), e a retomada pede os que faltam.
 
@@ -504,6 +505,12 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             público devolve várias (o motivo sai da primeira,
             :meth:`~juscraper.utils.pagination.retomada.Retomada.gravar`);
             obrigatória com ``retomada``.
+        motivo_na_pasta: O motivo que a pasta guarda para a consulta, quando
+            não é o ``motivo`` dela: o da peça que falhou por motivo
+            passageiro no processo baixado, que não vai para a tabela mas faz
+            a retomada pedir o item de novo
+            (:func:`juscraper.core.pecas.motivo_na_pasta`). Sem ele, o
+            ``motivo`` da consulta.
 
     Raises:
         TypeError: ``retomada`` sem ``tabela_do_item``.
@@ -524,7 +531,8 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
         # O item que o encerramento deixou sem consulta fica fora da pasta: a retomada o pede.
         if consulta_de_verdade and retomada is not None and tabela_do_item is not None:
             tabela = tabela_do_item(cnj, consulta)
-            retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, consulta.motivo))
+            motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
+            retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
     if retomada is not None and sem_consulta and proxima.encerramento is not None:
         retomada.levantar_parcial(LoteEncerradoError(proxima.encerramento[0], sem_consulta))
     return consultas

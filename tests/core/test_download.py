@@ -24,6 +24,7 @@ from juscraper.core.download import (
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, EntradaInvalidaError
 from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
+from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
@@ -172,6 +173,7 @@ def test_temporario_so_pelo_helper():
     [
         esaj_pasta.DocumentoNaoPdfError("1", "x"),
         esaj_acordao.RespostaNaoPdfError("1", "x"),
+        pje_api.PecaNaoPdfError("x"),
         stm.InteiroTeorIndisponivelError("https://x", "x"),
         tse.InteiroTeorIndisponivelError("1", "x"),
     ],
@@ -226,3 +228,32 @@ def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
         if isinstance(no, ast.Constant) and isinstance(no.value, bytes) and no.value.startswith(b"%PDF")
     ]
     assert achados == [], "use juscraper.core.download.tem_cabecalho_pdf / baixar_pdf"
+
+
+GRAVACOES_DE_ARQUIVO = {
+    "core/download.py": "baixar_pdf, que confere o PDF no destino antes de pedir",
+    "core/pecas.py": "baixar_pecas, que confere o destino (arquivo_ja_baixado) antes de pedir a peça",
+    "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
+    "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
+    "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
+}
+
+
+def test_gravar_arquivo_so_onde_o_destino_e_conferido():
+    """Quem chama ``gravar_arquivo`` confere antes se o destino já tem o arquivo, ou não grava download.
+
+    O download que gravasse sem conferir pediria de novo, a cada chamada e a
+    cada retomada, o que já está no disco (era o caso das peças do
+    ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
+    por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
+    com o motivo. Ver ``CONTRIBUTING.md`` > **Download de PDF**.
+    """
+    achados = [
+        f"{rel}:{no.lineno}"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel not in GRAVACOES_DE_ARQUIVO
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Call)
+        and (no.func.id if isinstance(no.func, ast.Name) else getattr(no.func, "attr", None)) == "gravar_arquivo"
+    ]
+    assert achados == [], "use baixar_pdf ou core.pecas.baixar_pecas, que conferem o destino antes de pedir"
