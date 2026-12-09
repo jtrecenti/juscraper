@@ -24,6 +24,8 @@ from juscraper.core.lote import LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination import retomada as retomada_mod
+from juscraper.utils.pagination.retomada import INDICE
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -282,3 +284,26 @@ def test_item_com_varias_tabelas_guarda_o_motivo_da_principal(tmp_path):
     _coletar_tabelas(["ab", "!x"], (), tmp_path / "r")
     _pasta, pedidos = _coletar_tabelas(["ab", "!x"], (), tmp_path / "r")
     assert pedidos == ["!x"]
+
+
+def test_indice_vai_ao_disco_a_cada_item_e_o_fsync_so_no_fechamento(tmp_path, monkeypatch):
+    """Cada linha do ``indice.jsonl`` sai do processo na hora (``flush``); o ``fsync`` é um só, ao fechar a pasta.
+
+    Antes, o índice era aberto, sincronizado e fechado a cada item, um
+    ``fsync`` por linha, e o Parquet do item nem passava por ``fsync``.
+    """
+    pasta = tmp_path / "r"
+    sincronizados: list[int] = []
+    monkeypatch.setattr(retomada_mod.os, "fsync", sincronizados.append)
+    linhas_vistas: list[int] = []
+
+    class _FonteQueLeOIndice(_Fonte):
+        def __call__(self, processo: str) -> LinhasDoItem:
+            indice = pasta / INDICE
+            linhas_vistas.append(len(indice.read_text(encoding="utf-8").splitlines()) if indice.exists() else 0)
+            return super().__call__(processo)
+
+    _coletar(["a", "b", "c"], _FonteQueLeOIndice(), pasta)
+
+    assert linhas_vistas == [0, 1, 2]  # a linha do item anterior já está no arquivo
+    assert len(sincronizados) == 1

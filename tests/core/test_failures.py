@@ -8,7 +8,7 @@ from typing import NamedTuple
 import pytest
 import requests
 
-from juscraper.core import failures
+from juscraper.core import failures, intervalo
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
@@ -326,10 +326,20 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
+def _relogio_parado(monkeypatch, instantes: list[float] | None = None) -> list[float]:
+    """As esperas do lote; o relógio do intervalo parado em 0 (espera = ``sleep_time``) ou nos ``instantes``."""
+    pausas: list[float] = []
+    relogio = iter(instantes) if instantes is not None else None
+    monkeypatch.setattr(
+        intervalo, "time",
+        SimpleNamespace(sleep=pausas.append, monotonic=(lambda: next(relogio)) if relogio else (lambda: 0.0)),
+    )
+    return pausas
+
+
 def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch):
     """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
-    pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+    pausas = _relogio_parado(monkeypatch)
     motivos = {"a": None, "b": "http_500", "c": "bloqueio_anti_bot"}
     consultados: list[str] = []
 
@@ -351,13 +361,25 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch)
 
 
 def test_consultar_em_lote_sem_pausa_depois_do_ultimo(monkeypatch):
-    pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+    pausas = _relogio_parado(monkeypatch)
     consultas = consultar_em_lote(
         ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(monkeypatch):
+    """O intervalo conta do fim de uma consulta ao começo da seguinte: o processamento no meio abate da espera.
+
+    O laço é o de ``IntervaloEntrePedidos``, o mesmo da divisão por data e do eSAJ.
+    """
+    # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
+    pausas = _relogio_parado(monkeypatch, [10.0, 10.4, 11.4])
+    consultar_em_lote(
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
+    )
+    assert pausas == [pytest.approx(0.6)]
 
 
 def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():

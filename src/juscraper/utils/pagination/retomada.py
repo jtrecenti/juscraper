@@ -255,6 +255,7 @@ class _Pasta:
     manifesto: dict[str, Any]
     indice: Indice
     trava: TextIO | None
+    arquivo_do_indice: TextIO | None = None
 
     @property
     def tribunal(self) -> str:
@@ -265,15 +266,38 @@ class _Pasta:
         gravar_arquivo(conteudo, self.caminho / MANIFESTO)
 
     def acrescentar(self, registro: dict[str, Any]) -> None:
-        """Acrescenta a linha ao ``indice.jsonl`` (com ``fsync``) e ao índice em memória."""
-        with (self.caminho / INDICE).open("a", encoding="utf-8") as indice:
-            if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
-                indice.write("\n")
-                self.indice.linha_cortada = False
-            indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
-            indice.flush()
-            os.fsync(indice.fileno())
+        """Acrescenta a linha ao ``indice.jsonl`` e ao índice em memória.
+
+        O ``indice.jsonl`` abre na primeira linha e fica aberto até :meth:`fechar`.
+        Cada linha sai do processo na hora (``flush``), como o arquivo da
+        tabela, gravado antes dela: a coleta que morre (interrupção, erro,
+        processo derrubado) não perde nenhuma das duas. O ``fsync`` fica para
+        o fechamento, também o da coleta parcial; a queda do sistema no meio
+        da sessão pode levar linhas (a retomada pede as unidades delas de
+        novo) ou arquivos já indexados, e a conferência da abertura
+        (:func:`_conferir_arquivos`) recusa a pasta com esses arquivos.
+        """
+        if self.arquivo_do_indice is None:
+            self.arquivo_do_indice = (self.caminho / INDICE).open("a", encoding="utf-8")
+        if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
+            self.arquivo_do_indice.write("\n")
+            self.indice.linha_cortada = False
+        self.arquivo_do_indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        self.arquivo_do_indice.flush()
         self.indice.aplicar(registro)
+
+    def fechar(self) -> None:
+        """Leva o ``indice.jsonl`` ao disco (``fsync``), fecha-o e libera a trava; sem apagar nada."""
+        indice, self.arquivo_do_indice = self.arquivo_do_indice, None
+        trava, self.trava = self.trava, None
+        try:
+            if indice is not None:
+                with indice:
+                    indice.flush()
+                    os.fsync(indice.fileno())
+        finally:
+            if trava is not None:
+                trava.close()
 
 
 def _abrir_pasta(
@@ -472,11 +496,9 @@ class Retomada:
         return self._estado.manifesto
 
     def fechar(self) -> None:
-        """Libera a trava, sem apagar nada; numa :meth:`parte`, não faz nada."""
-        if self.prefixo or self._estado.trava is None:
-            return
-        self._estado.trava.close()
-        self._estado.trava = None
+        """Leva o índice ao disco e libera a trava, sem apagar nada; numa :meth:`parte`, não faz nada."""
+        if not self.prefixo:
+            self._estado.fechar()
 
     def parte(self, nome: str) -> Retomada:
         """A mesma pasta, com as unidades, os totais e as janelas gravados na parte ``nome``, separados dos demais.

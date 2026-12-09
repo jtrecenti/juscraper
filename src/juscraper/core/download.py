@@ -92,8 +92,15 @@ class ErroDeGravacaoError(OSError, ErroComMotivo):
 
 
 def temporario(destino: Path) -> Path:
-    """O arquivo temporário em que :func:`gravar_arquivo` grava antes de renomear para ``destino``."""
-    return destino.with_suffix(".tmp")
+    """O arquivo temporário em que :func:`gravar_arquivo` grava antes de renomear para ``destino``: o nome com ``.tmp``.
+
+    Acrescenta ao nome, em vez de trocar a extensão: ``a.parquet`` e
+    ``a.json`` têm cada um o seu temporário, e o nome com pontos e sem
+    extensão (um CNJ) não perde o último segmento. Toda gravação por
+    temporário renomeado do pacote passa por aqui
+    (``test_temporario_so_pelo_helper``).
+    """
+    return destino.with_name(f"{destino.name}.tmp")
 
 
 def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
@@ -121,7 +128,7 @@ def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
 def gravar_textos(destinos: dict[Path, str]) -> None:
     """Grava cada texto no seu destino, em UTF-8: todos ou nenhum.
 
-    Todos os temporários (o destino com o sufixo trocado por ``.tmp``) são
+    Todos os temporários (:func:`temporario`) são
     gravados antes da primeira renomeação: um erro de disco no segundo não
     deixa o primeiro com o nome final, lido depois como o conjunto inteiro.
     Cria as pastas que faltam.
