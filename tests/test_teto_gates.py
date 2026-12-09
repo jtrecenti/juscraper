@@ -56,14 +56,7 @@ EXCECOES_PELO_MENOS: dict[str, tuple[int, str]] = {
 DIVISAO = "baixar_dividindo_por_data"
 
 # caminho -> motivo
-EXCECOES_DIVISAO_DIRETA: dict[str, str] = {
-    "aggregators/falcao/client.py": (
-        "escolhe à mão entre a divisão e o laço: a busca com paginas=None e auto_chunk vai inteira à divisão, "
-        "também abaixo dos 200 documentos, e a pasta antiga do Falcão (falcao/_checkpoint.py, até a 0.8.0) "
-        "segue pelas janelas dela; passar por baixar_com_teto mexe na área fechada do Falcão e fica para sessão "
-        "própria (CONTRIBUTING > Limites conhecidos da paginação)"
-    ),
-}
+EXCECOES_DIVISAO_DIRETA: dict[str, str] = {}
 
 
 def _dos_raspadores() -> dict[str, ast.Module]:
@@ -152,8 +145,8 @@ def test_busca_abaixo_do_teto_nao_vai_a_divisao():
     """O raspador baixa a busca com teto por ``baixar_com_teto``, em que a página 1 decide entre a divisão e o laço.
 
     Só a busca que passa do alcance vai à divisão. Antes, TJBA, TJMT, TJPA, TJPB e TJRO (por
-    ``baixar_com_teto``) e o ComunicaCNJ (direto) mandavam à divisão também a busca que cabia no teto, com
-    outra pasta de retomada e outro laço de páginas.
+    ``baixar_com_teto``) e o ComunicaCNJ e o Falcão (direto) mandavam à divisão também a busca que cabia no
+    teto, com outra pasta de retomada e outro laço de páginas.
     """
     usos = {rel: linhas for rel, arvore in _dos_raspadores().items() if (linhas := _linhas_com_a_divisao(arvore))}
     reprovados = {rel: linhas for rel, linhas in usos.items() if rel not in EXCECOES_DIVISAO_DIRETA}

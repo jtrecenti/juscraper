@@ -724,13 +724,17 @@ What to expect from a split search:
   the split warning, which only the first session emits. `paginas` and
   `auto_chunk` are part of the search, so a folder of a split collection
   resumes only with `paginas=None` and `auto_chunk=True`; another value
-  raises `PastaRecusadaError`. With those defaults the collection goes
-  through the split even when the search fits in 200 documents, and a
-  complete window (the whole search, when it is not split) keeps its stored
-  count: a resume does not warn when the total changed. An interrupted
-  window is counted again: with another total, its stored pages leave the
-  result (the files stay), it is downloaded again, and a `UserWarning`
-  says so.
+  raises `PastaRecusadaError`. With those defaults page 1 decides, as in the
+  other capped portals: a search that fits in 200 documents goes to the
+  folder exactly as with `auto_chunk=False`, and a resume requests page 1
+  again, even on a complete folder, to see whether the search grew past
+  200 (if it did, it starts over split, with a `UserWarning`). In a split
+  search, a complete window keeps its stored count: a resume does not warn
+  when the total changed. An interrupted window is counted again: with
+  another total, its stored pages leave the result (the files stay), it is
+  downloaded again, and a `UserWarning` says so. A folder of a search that
+  fit in 200 documents, written through the split by an earlier `main`
+  install, still resumes through the split.
 - An old Falcão folder (written by juscraper 0.6.0 or earlier, one JSON file
   per page) is still resumed with its own rules, with a `DeprecationWarning`,
   until 0.8.0. It stores in `manifest.json` the end of the windows, and each
