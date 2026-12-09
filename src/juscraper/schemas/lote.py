@@ -35,6 +35,11 @@ from pydantic_core import CoreSchema, core_schema
 NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, memoryview)
 
 
+def _nome_do_tipo(valor: object) -> str:
+    """O tipo de ``valor`` na mensagem de recusa: ``None`` pelo nome, e não ``NoneType``."""
+    return "None" if valor is None else type(valor).__name__
+
+
 @dataclass(frozen=True)
 class Recusa:
     """A mensagem do ``TypeError`` do campo de lote, a mesma forma em todo campo.
@@ -61,8 +66,7 @@ class Recusa:
             dica = f'; passe só a coluna, como df["{self.coluna}"]'
         else:
             dica = "" if self.dica is None else self.dica(valor)
-        tipo = "None" if valor is None else type(valor).__name__
-        return f"{self.texto}, não {tipo}{dica}."
+        return f"{self.texto}, não {_nome_do_tipo(valor)}{dica}."
 
 
 @dataclass(frozen=True)
@@ -119,7 +123,7 @@ class IdsDoLote:
         if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
-            raise ValueError(f"não é id nem coleção de ids: {type(valor).__name__}")
+            raise ValueError(f"não é id nem coleção de ids: {_nome_do_tipo(valor)}")
         raise TypeError(self.recusa.mensagem(valor))
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:

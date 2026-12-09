@@ -11,13 +11,13 @@ from typing import Annotated, Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas.lote import IdsDoLote, Recusa
+from ...schemas.lote import NAO_SAO_COLECAO, IdsDoLote, Recusa
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 
 def _dica_do_codigo_solto(valor: object) -> str:
     """A dica do código solto (texto, bytes ou número), que tem método próprio."""
-    solto = isinstance(valor, (str, bytes, bytearray, memoryview, numbers.Real))
+    solto = isinstance(valor, (str, numbers.Real, *NAO_SAO_COLECAO))  # a tabela e o dicionário têm a dica da coluna
     return "; para um código só, use baixar_inteiro_teor()" if solto else ""
 
 

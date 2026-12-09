@@ -128,11 +128,11 @@ _NAO_SAO_COLECAO = {
 }
 
 
-def _campos_do_registro() -> list[tuple[str, FieldInfo, IdsDoLote]]:
-    """``(Schema.campo, campo, marca)`` de cada campo com ``IdsDoLote`` dos schemas de entrada mapeados."""
+def _campos_do_registro() -> list[tuple[str, str, FieldInfo, IdsDoLote]]:
+    """``(schema, nome, campo, marca)`` de cada campo com ``IdsDoLote`` dos schemas de entrada mapeados."""
     schemas = dict.fromkeys(par.schema for par in schemas_mapeados(INPUT_SCHEMAS))
     return [
-        (f"{schema.__name__}.{nome}", campo, marca)
+        (schema.__name__, nome, campo, marca)
         for schema in schemas
         for nome, campo in schema.model_fields.items()
         if (marca := IdsDoLote.no_campo(campo)) is not None
@@ -147,8 +147,8 @@ def _validar(campo: FieldInfo, entrada: object) -> object:
 @pytest.mark.parametrize(
     ("campo", "entrada"),
     [
-        pytest.param(campo, entrada, id=f"{nome}-{nome_da_entrada}")
-        for nome, campo, marca in _campos_do_registro()
+        pytest.param(campo, entrada, id=f"{schema}.{nome}-{nome_da_entrada}")
+        for schema, nome, campo, marca in _campos_do_registro()
         for nome_da_entrada, entrada in _NAO_SAO_COLECAO.items()
         # O DataFrame fica de fora no campo que o lê por ``tabela``.
         if not (marca.tabela is not None and isinstance(entrada, pd.DataFrame))
@@ -166,8 +166,8 @@ def test_campo_do_registro_nao_percorre_o_que_nao_e_colecao(campo: FieldInfo, en
 @pytest.mark.parametrize(
     ("nome", "campo", "recusa", "entrada"),
     [
-        pytest.param(nome, campo, marca.recusa, entrada, id=f"{nome}-{type(entrada).__name__}")
-        for nome, campo, marca in _campos_do_registro()
+        pytest.param(nome, campo, marca.recusa, entrada, id=f"{schema}.{nome}-{type(entrada).__name__}")
+        for schema, nome, campo, marca in _campos_do_registro()
         if marca.recusa is not None
         for entrada in (_NAO_SAO_COLECAO["dataframe"], _NAO_SAO_COLECAO["dict"])
         if not (marca.tabela is not None and isinstance(entrada, pd.DataFrame))
@@ -182,6 +182,6 @@ def test_recusa_do_registro_diz_o_campo_o_tipo_e_a_coluna(nome: str, campo: Fiel
     with pytest.raises(TypeError) as erro:
         _validar(campo, entrada)
     mensagem = str(erro.value)
-    assert mensagem.startswith(nome.split(".")[1] + " "), mensagem
+    assert mensagem.startswith(f"{nome} "), mensagem
     assert f", não {type(entrada).__name__};" in mensagem, mensagem
     assert f'como df["{recusa.coluna}"].' in mensagem, mensagem
