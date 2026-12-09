@@ -4,7 +4,10 @@
 ``stacklevel``, contado a partir de quem chama ``warn``. Contado à mão, o
 número muda sempre que um helper ou um decorador entra no caminho, e o aviso
 passa a apontar para uma linha do próprio juscraper. :func:`avisar` procura o
-primeiro quadro fora do pacote e entrega esse nível a ``warnings.warn``.
+primeiro quadro fora do pacote e entrega esse nível a ``warnings.warn``. Os
+quadros do pydantic também são pulados: o aviso de um validador do schema
+(:class:`~juscraper.schemas.DownloadPecasMixin`) sai de dentro da validação,
+chamada pelo juscraper ou por quem monta o schema.
 """
 from __future__ import annotations
 
@@ -13,11 +16,14 @@ import warnings
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-_RAIZ_DO_PACOTE = Path(__file__).resolve().parent.parent
+import pydantic
+
+_RAIZES_PULADAS = (Path(__file__).resolve().parent.parent, Path(pydantic.__file__).resolve().parent)
 
 
 def _dentro_do_pacote(arquivo: str) -> bool:
-    return Path(arquivo).resolve().is_relative_to(_RAIZ_DO_PACOTE)
+    caminho = Path(arquivo).resolve()
+    return any(caminho.is_relative_to(raiz) for raiz in _RAIZES_PULADAS)
 
 
 def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:

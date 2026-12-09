@@ -20,9 +20,9 @@ from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator, model_validator
 
-from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
     InputCJPGEsaj,
@@ -168,16 +168,18 @@ class InputCPOPGDownloadTJSP(_ConsultaPorCnjTJSP):
         return self
 
 
-class InputCPOPGTJSP(InputCPOPGDownloadTJSP, DiretorioMixin):
+class InputCPOPGTJSP(InputCPOPGDownloadTJSP, DownloadPecasMixin):
     """Accepted input for :meth:`TJSPScraper.cpopg`.
 
     Além das regras de :class:`InputCPOPGDownloadTJSP`, ``download_pecas`` e
     ``diretorio`` andam juntos: o ``cpopg`` apaga ao terminar a pasta em que
-    baixou, e os PDFs só ficam no ``diretorio``.
+    baixou, e os PDFs só ficam no ``diretorio``. O validador sobrescreve o de
+    :class:`~juscraper.schemas.DownloadPecasMixin`, que só avisaria do
+    ``diretorio`` sem ``download_pecas``.
     """
 
     @model_validator(mode="after")
-    def _diretorio_com_download_pecas(self) -> Self:
+    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> Self:  # noqa: ARG002 - assinatura do validador sobrescrito
         if self.download_pecas != (self.diretorio is not None):
             raise ValueError(
                 "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "

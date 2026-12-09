@@ -165,6 +165,7 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
     diretorio = tmp_path / "pecas"
     with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = scraper.cpopg("10030632720234013304", diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     consultar.assert_called_once_with("10030632720234013304", None)
     assert "pecas" not in df.columns

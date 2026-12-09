@@ -511,6 +511,7 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
     # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     consultar.assert_called_once_with(CNJ, None)
     assert "pecas" not in df.columns

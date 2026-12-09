@@ -195,6 +195,7 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
     mkdtemp = mocker.spy(tempfile, "mkdtemp")
     with pytest.warns(UserWarning, match=r"^TRF5Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = scraper.cpopg("00584573120254058000", diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     consultar.assert_called_once_with("00584573120254058000", None)
     assert "pecas" not in df.columns
