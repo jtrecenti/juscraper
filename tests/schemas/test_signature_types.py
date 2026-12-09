@@ -128,7 +128,8 @@ ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
     ),
     ("tjsp", "id_cnj"): (
         str | Iterable[str],
-        "_lista_de_cnjs converte qualquer iteravel em list antes do schema",
+        "um CNJ ou qualquer coleção; o field_validator do schema guarda a coleção como lista e não confere os "
+        "itens, porque o CNJ inválido (a célula vazia) vira linha entrada_invalida",
     ),
 }
 

@@ -18,6 +18,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -278,7 +279,7 @@ def test_cpopg_recusa_combinacao_invalida_sem_pedido(tmp_path, kwargs, mensagem)
     kwargs = {**kwargs, **({"diretorio": str(tmp_path / "destino")} if "diretorio" in kwargs else {})}
     scraper = jus.scraper("tjsp", download_path=str(tmp_path / "download"))
 
-    with pytest.raises(ValueError, match=mensagem):
+    with pytest.raises(ValidationError, match=mensagem):
         scraper.cpopg(CNJ_INCIDENTE, **kwargs)
 
     assert len(responses.calls) == 0
@@ -294,7 +295,7 @@ def test_cpopg_recusa_combinacao_invalida_sem_pedido(tmp_path, kwargs, mensagem)
 def test_cpopg_download_recusa_download_pecas_sem_links(tmp_path, kwargs, mensagem):
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValueError, match=mensagem):
+    with pytest.raises(ValidationError, match=mensagem):
         scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True, **kwargs)
 
     assert len(responses.calls) == 0

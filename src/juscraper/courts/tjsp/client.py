@@ -15,13 +15,20 @@ from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.download import pasta_da_chamada
 from .._esaj.schemas import InputCJSGEsajBase
 from ._falhas import avisar_falhas_de_processo
-from .cpopg_download import cpopg_download_html, validar_download_pecas
+from .cpopg_download import cpopg_download_html
 from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
-from .schemas import InputCJPGTJSP, InputCJSGTJSP
+from .schemas import (
+    METHOD_API_REMOVIDO,
+    InputCJPGTJSP,
+    InputCJSGTJSP,
+    InputCPOPGDownloadTJSP,
+    InputCPOPGTJSP,
+    InputCPOSGTJSP,
+)
 
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
@@ -42,11 +49,6 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | P
     return movimentacoes.assign(
         caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]]  # type: ignore[misc]
     )
-
-
-def _lista_de_cnjs(id_cnj: str | Iterable) -> list:
-    """Um CNJ ou vários, como lista: o composto lê os CNJs no download e no parse, e um gerador se esgotaria."""
-    return [id_cnj] if isinstance(id_cnj, str) else list(id_cnj)
 
 
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
@@ -126,10 +128,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             >>> tjsp.set_method("html")
         """
         if method == "api":
-            raise ValueError(
-                "method='api' foi removido: a API do TJSP (api.tjsp.jus.br) deixou de devolver "
-                "processos, inclusive os que existem. Use method='html', o default."
-            )
+            raise ValueError(METHOD_API_REMOVIDO)
         if method != "html":
             raise ValueError(f"Método {method} nao suportado. O único método suportado é 'html'.")
         self.method = "html"
@@ -325,9 +324,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.
 
         Args:
-            id_cnj: Número CNJ ou lista de números CNJ.
+            id_cnj: Número CNJ ou coleção deles (lista, tupla, a coluna de um
+                DataFrame). O número inválido não derruba o lote: vira a linha
+                ``entrada_invalida`` de ``basicos``.
             method: Só ``"html"`` (páginas do eSAJ), o default. O
-                ``"api"`` foi removido e levanta ``ValueError``.
+                ``"api"`` foi removido e levanta ``pydantic.ValidationError``.
             baixar_movimentacoes: Com ``False``, não baixa as
                 movimentações, e a tabela delas sai vazia (a página no formato
                 antigo já traz a lista e sai completa). Cada processo custa uma
@@ -346,12 +347,15 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 Default ``None``.
 
         Raises:
-            ValueError: Quando ``method`` não é suportado, quando há
-                arquivos baixados, nenhum pode ser lido e nenhum outro
-                processo do lote falhou no download (nesse caso a pasta da
-                chamada não é apagada, e o erro traz o caminho dela), ou quando
-                ``download_pecas`` e ``diretorio`` não combinam com os demais
-                argumentos.
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
+                quando ``download_pecas`` e ``diretorio`` não combinam com os
+                demais argumentos (:class:`~juscraper.courts.tjsp.schemas.InputCPOPGTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            ValueError: Quando há arquivos baixados, nenhum pode ser lido e
+                nenhum outro processo do lote falhou no download (nesse caso a
+                pasta da chamada não é apagada, e o erro traz o caminho dela).
 
         Returns:
             Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
@@ -383,14 +387,12 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             >>> tabelas = tjsp.cpopg("0000000-00.0000.0.00.0000")
             >>> partes = tabelas["partes"]
         """
-        self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
-        if download_pecas != (diretorio is not None):
-            raise ValueError(
-                "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
-                "cpopg apaga ao terminar a pasta em que baixou."
-            )
-        ids = _lista_de_cnjs(id_cnj)
+        inp = InputCPOPGTJSP.model_validate({
+            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
+            "download_pecas": download_pecas, "diretorio": diretorio,
+        })
+        self.method = inp.method
+        ids = inp.id_cnj
         # Lote vazio: nada foi pedido, e o parse da pasta vazia levantaria.
         if not ids:
             return tabelas_vazias()
@@ -402,11 +404,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
             self._baixar_cpopg(
-                ids, str(pasta), baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
+                ids, str(pasta), baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
             )
             result = cpopg_parse_manager(str(pasta), metodo="TJSPScraper.cpopg", pedidos=ids)
-            if diretorio is not None:
-                result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), diretorio)
+            if inp.diretorio is not None:
+                result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         shutil.rmtree(pasta)
         return result
 
@@ -422,7 +424,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """Baixa as páginas HTML do CPOPG.
 
         Args:
-            id_cnj: Número CNJ ou lista de números CNJ.
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default. Ver :meth:`cpopg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
@@ -443,12 +445,23 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 :meth:`cpopg`, e as falhas também saem num ``UserWarning``. Elas
                 ficam gravadas na pasta do download, e :meth:`cpopg_parse` as
                 devolve em ``basicos``, como o :meth:`cpopg`.
+
+        Raises:
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
+                com ``download_pecas=True`` e ``baixar_movimentacoes=False``
+                (:class:`~juscraper.courts.tjsp.schemas.InputCPOPGDownloadTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
         """
-        self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
+        inp = InputCPOPGDownloadTJSP.model_validate({
+            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
+            "download_pecas": download_pecas,
+        })
+        self.method = inp.method
         falhas = self._baixar_cpopg(
-            _lista_de_cnjs(id_cnj), str(diretorio or self.download_path),
-            baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
+            inp.id_cnj, str(diretorio or self.download_path),
+            baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
         )
         avisar_falhas_de_processo(
             falhas, [], "TJSPScraper.cpopg_download",
@@ -513,7 +526,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         saem juntas num único ``UserWarning``.
 
         Args:
-            id_cnj: Número CNJ ou lista de números CNJ.
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default; o ``"api"`` foi removido.
 
         Returns:
@@ -521,15 +534,20 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 processo e ``motivo_falha``.
 
         Raises:
-            ValueError: Quando ``method`` é diferente de ``"html"``.
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``
+                (:class:`~juscraper.courts.tjsp.schemas.InputCPOSGTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjsp = jus.scraper("tjsp")
             >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
-        self.set_method(method)
-        ids = _lista_de_cnjs(id_cnj)
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method})
+        self.method = inp.method
+        ids = inp.id_cnj
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
@@ -546,7 +564,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """Baixa as páginas HTML do CPOSG.
 
         Args:
-            id_cnj: Número CNJ ou lista de números CNJ.
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default. Ver :meth:`cposg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
@@ -557,9 +575,16 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 :meth:`cposg`, e as falhas também saem num ``UserWarning``. Elas
                 ficam gravadas na pasta do download, e :meth:`cposg_parse` as
                 devolve no DataFrame, como o :meth:`cposg`.
+
+        Raises:
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``,
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
         """
-        self.set_method(method)
-        falhas = self._baixar_cposg(_lista_de_cnjs(id_cnj), str(diretorio or self.download_path))
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method})
+        self.method = inp.method
+        falhas = self._baixar_cposg(inp.id_cnj, str(diretorio or self.download_path))
         avisar_falhas_de_processo(
             falhas, [], "TJSPScraper.cposg_download",
             "Esses processos ficam sem arquivo; cposg_parse os devolve no DataFrame",
