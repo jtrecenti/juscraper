@@ -900,7 +900,9 @@ def abrir_retomada(
     unidade gravada vira ``ColetaParcialError`` com o que está na pasta
     (:meth:`Retomada.levantar_parcial`), também a que o laço não converteu
     (a abertura da busca, o login); a interrupção manual e a falha sem
-    unidade gravada ganham uma nota com a pasta. A trava é liberada no fim.
+    unidade gravada ganham uma nota com a pasta. No fim, o índice vai ao
+    disco e a trava é liberada; com um erro já subindo, a falha de disco
+    desse fechamento entra nele como nota, em vez de tomar o lugar dele.
     """
     pasta = getattr(inp, "retomada", None)
     if pasta is None:
@@ -913,16 +915,27 @@ def abrir_retomada(
         unidade=unidade,
     )
     try:
-        yield retomada
-    except Exception as erro:
-        retomada.levantar_parcial(erro)
-        _anotar_pasta(erro, retomada)
+        try:
+            yield retomada
+        except Exception as erro:
+            retomada.levantar_parcial(erro)
+            _anotar_pasta(erro, retomada)
+            raise
+        except BaseException as erro:  # a interrupção manual: sobe como veio, com a pasta
+            _anotar_pasta(erro, retomada)
+            raise
+    except BaseException as erro:
+        _fechar_sem_esconder(retomada, erro)
         raise
-    except BaseException as erro:  # a interrupção manual: sobe como veio, com a pasta
-        _anotar_pasta(erro, retomada)
-        raise
-    finally:
+    retomada.fechar()
+
+
+def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
+    """Fecha a pasta com ``erro`` já subindo; o erro de disco do fechamento vai numa nota dele, sem trocá-lo."""
+    try:
         retomada.fechar()
+    except OSError as exc:
+        erro.add_note(f"O índice de {retomada.pasta} não foi levado ao disco ao fechar a pasta: {exc!r}.")
 
 
 def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:

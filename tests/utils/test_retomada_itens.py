@@ -14,7 +14,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -307,3 +307,31 @@ def test_indice_vai_ao_disco_a_cada_item_e_o_fsync_so_no_fechamento(tmp_path, mo
 
     assert linhas_vistas == [0, 1, 2]  # a linha do item anterior já está no arquivo
     assert len(sincronizados) == 1
+
+
+def _fsync_que_falha(_fd: int) -> None:
+    raise OSError(5, "Input/output error")
+
+
+def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypatch):
+    """O ``fsync`` do índice que falha no fechamento vira nota do ``ColetaParcialError``, que segue subindo."""
+    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+
+    class _FonteQueCai(_Fonte):
+        def __call__(self, processo: str) -> LinhasDoItem:
+            if processo == "b":
+                raise RuntimeError("queda")
+            return super().__call__(processo)
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _coletar(["a", "b"], _FonteQueCai(), tmp_path / "r")
+
+    assert erro.value.resultado["processo"].tolist() == ["a", "a"]
+    assert any("não foi levado ao disco" in nota for nota in erro.value.__notes__)
+
+
+def test_erro_de_disco_ao_fechar_a_coleta_completa_sobe(tmp_path, monkeypatch):
+    """Sem erro subindo, a falha do ``fsync`` no fechamento sobe: o índice pode não estar no disco."""
+    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+    with pytest.raises(OSError, match="Input/output error"):
+        _coletar(["a"], _Fonte(), tmp_path / "r")

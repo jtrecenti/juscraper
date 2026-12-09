@@ -501,7 +501,8 @@ def ler_diretorio(
         ColetaParcialError: Quando parte dos arquivos falha.
         ValueError: Quando todos os arquivos falham.
     """
-    arquivos = [f for f in diretorio.rglob("*.ht*") if f.is_file()]
+    # Só o sufixo final: o temporário de uma gravação que caiu (``x.html.tmp``) fica de fora.
+    arquivos = [f for f in diretorio.rglob("*.htm*") if f.suffix in (".htm", ".html") and f.is_file()]
     resultados = []
     falhas: list[tuple[Path, Exception]] = []
     for arquivo in tqdm(arquivos, desc="Processando documentos"):
