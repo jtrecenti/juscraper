@@ -883,8 +883,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
 - Lookups by case number and document downloads take `retomada` too, one
-  item at a time instead of one page: the `cpopg` of TJPE, TRF1, TRF3, TRF5,
-  TRF6, JusBR and PDPJ; the `cposg` of TJMG, TRF1 and TRF3; PDPJ
+  item at a time instead of one page: the `cpopg` of TJSP, TJPE, TRF1, TRF3, TRF5,
+  TRF6, JusBR and PDPJ; the `cposg` of TJSP, TJMG, TRF1 and TRF3; PDPJ
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
   (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
@@ -911,7 +911,20 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   list (a single number raises `TypeError`); the eSAJ downloads return the
   table with a new index (`0..n-1`); and the failure warning is built from
   the table read from the folder, with less detail than the lookups of the
-  session. TJSP `cpopg` and `cposg` do not take `retomada` yet.
+  session.
+
+  In TJSP `cpopg` and `cposg`, each case is downloaded to a temporary folder,
+  read and stored in the `retomada` folder as tables, not HTML files, and the
+  failure reason of each case goes to the folder index instead of
+  `falhas_download.json`. The four tables of `cpopg` (`basicos`, `partes`,
+  `movimentacoes` and `peticoes_diversas`) are stored apart for each case, and
+  `cpopg_parse` on the folder returns the four; `ColetaParcialError.resultado`
+  holds only `basicos`, because it is always a DataFrame. With
+  `download_pecas=True`, the PDFs go straight to `diretorio` (in
+  `cpopg_download`, to `diretorio` or `download_path`), which is part of the
+  search: another `diretorio` raises `PastaRecusadaError`. The rows come in
+  the order of `id_cnj`. A PDF that failed is not asked again on a resume: the
+  case is stored, with `caminho_documento` empty for that document.
 
 ## Pre-scraping count (`count_only`)
 
