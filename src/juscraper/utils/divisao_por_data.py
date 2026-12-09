@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import dataclasses
 import functools
 import time
 from collections.abc import Callable, Hashable, Iterator
@@ -328,14 +329,13 @@ def _chaves_na_pasta(listas: list[Callable[[int], Any]]) -> list[str]:
     ])
 
 
-def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opcionais são só de palavra-chave
+def baixar_dividindo_por_data(
     busca: BuscaComTeto[_Pagina],
     inicio: str | None,
     fim: str | None,
     *,
     primeira: _Pagina | None = None,
     retomada: Retomada | None = None,
-    corte_proporcional: bool = True,
 ) -> list[_Pagina]:
     """Baixa todas as páginas de uma busca, dividindo-a por data quando ela passa do teto do portal.
 
@@ -353,9 +353,9 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
     partes de mesmo tamanho em dias, e a página 1 de cada parte serve para
     contá-la e, se ela cabe, para baixá-la. Com a contagem parada
     (``busca.contagem_parou``), o total real é desconhecido, e a janela é
-    partida ao meio. ``corte_proporcional=False`` parte ao meio toda janela,
-    como antes do corte proporcional: é a regra do checkpoint que o Falcao
-    dividiu antes dele.
+    partida ao meio. Com ``busca.corte_proporcional=False``, toda janela é
+    partida ao meio, como antes do corte proporcional: é a regra do
+    checkpoint que o Falcao dividiu antes dele.
 
     * A primeira divisão emite ``UserWarning`` com o total e o número
       aproximado de requisições da coleta que começa, a
@@ -418,9 +418,9 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
             página baixada.
     """
     if retomada is not None:
-        _baixar_na_pasta(busca, inicio, fim, retomada, primeira, corte_proporcional=corte_proporcional)
+        _baixar_na_pasta(busca, inicio, fim, retomada, primeira)
         return []
-    coleta = _Coleta(busca, primeira, corte_proporcional=corte_proporcional)
+    coleta = _Coleta(busca, primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -453,14 +453,8 @@ def _avisar_diferenca(coleta: _Coleta) -> None:
         )
 
 
-def _baixar_na_pasta(  # noqa: PLR0913 - os argumentos de baixar_dividindo_por_data, com a pasta
-    busca: BuscaComTeto[_Pagina],
-    inicio: str | None,
-    fim: str | None,
-    retomada: Retomada,
-    primeira: _Pagina | None,
-    *,
-    corte_proporcional: bool,
+def _baixar_na_pasta(
+    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, retomada: Retomada, primeira: _Pagina | None
 ) -> None:
     """A divisão com ``retomada``: as janelas e as páginas vão para a pasta, e a retomada pula o que já está lá.
 
@@ -468,8 +462,9 @@ def _baixar_na_pasta(  # noqa: PLR0913 - os argumentos de baixar_dividindo_por_d
     na pasta só fecha a janela aberta que se parte.
     """
     fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
-    corte_proporcional = corte_proporcional and retomada.corte_proporcional
-    coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira, corte_proporcional=corte_proporcional)
+    # A regra de corte da sessão que fixou o fim (Retomada.corte_proporcional): a retomada refaz as mesmas janelas.
+    busca = dataclasses.replace(busca, corte_proporcional=busca.corte_proporcional and retomada.corte_proporcional)
+    coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -487,11 +482,8 @@ def _baixar_na_pasta(  # noqa: PLR0913 - os argumentos de baixar_dividindo_por_d
 class _Coleta(Generic[_Pagina]):
     """O andamento de uma coleta: as páginas baixadas, por janela, e as contagens da conferência final."""
 
-    def __init__(
-        self, busca: BuscaComTeto[_Pagina], primeira: _Pagina | None = None, *, corte_proporcional: bool = True
-    ) -> None:
+    def __init__(self, busca: BuscaComTeto[_Pagina], primeira: _Pagina | None = None) -> None:
         self.busca = busca
-        self.corte_proporcional = corte_proporcional  # sem ele, toda janela é partida ao meio
         self.janelas: list[list[_Pagina]] = []
         # O total da busca original, conhecido na primeira divisão; zero enquanto ela não foi dividida.
         self.total_da_busca = 0
@@ -583,7 +575,7 @@ class _Coleta(Generic[_Pagina]):
 
         O limite aberto é fechado em ``self.fim`` (o fixado na retomada) ou
         hoje, e em ``busca.piso``. Com o total real e
-        ``self.corte_proporcional``, a janela é cortada de uma vez em
+        ``busca.corte_proporcional``, a janela é cortada de uma vez em
         ``busca.partes_do_corte(total)`` partes; com a contagem parada, ou sem o
         corte proporcional, em duas (:func:`partir_em`). As filhas não têm dia
         em comum. O dia único acima do alcance
@@ -597,7 +589,7 @@ class _Coleta(Generic[_Pagina]):
         janela = (janela[0], janela[1] or self.fim)
         inicio, fim = fechar_janela(janela, busca.piso)
         if inicio < fim:
-            proporcional = self.corte_proporcional and not busca.contagem_parou(total)
+            proporcional = busca.corte_proporcional and not busca.contagem_parou(total)
             return list(partir_em(inicio, fim, busca.partes_do_corte(total) if proporcional else 2))
         return [(inicio, fim)] if None in janela else []
 
@@ -764,10 +756,8 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         retomada: Retomada,
         fim: date | None,
         primeira: _Pagina | None = None,
-        *,
-        corte_proporcional: bool = True,
     ) -> None:
-        super().__init__(busca, primeira, corte_proporcional=corte_proporcional)
+        super().__init__(busca, primeira)
         self.retomada = retomada
         self.fim = fim  # o fixado na primeira sessão
         self._vistas: set[Hashable] = set()
