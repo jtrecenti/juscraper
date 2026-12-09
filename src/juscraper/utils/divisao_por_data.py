@@ -823,7 +823,7 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
             self._vistas.update(self._gravar_lista(janela, chave, buscar, primeira, total))
             return
         gravadas = self.retomada.listas(chave)
-        completas = None if gravadas is None or chave in self._recomecadas else self._completas(chave, gravadas)
+        completas = None if gravadas is None else self._completas(chave, gravadas)
         if completas is None:  # o índice ainda não foi lido, ou falta alguma lista: ele é pedido
             completas = self._baixar_do_indice(janela, chave, buscar, primeira, total)
         self._vistas.update(completas)

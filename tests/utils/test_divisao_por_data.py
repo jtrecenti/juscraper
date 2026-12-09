@@ -1657,7 +1657,7 @@ class _PortalComListasVazias(_PortalComIndice):
 
 def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple[date, date]:
     """Interrompe a coleta na página 2 da primeira ``lista`` que a tem; devolve a janela dela."""
-    completo = type(portal)(list(portal.itens), teto=portal.teto)
+    completo = type(portal)(list(portal.itens), teto=portal.teto, pedidas=portal.pedidas)
     _indice_na_pasta(completo, pasta.parent / f"{pasta.name}-completo")
     falha = next(pedido for pedido in completo.pedidos_nas_janelas if pedido[2:] == (lista, 2))
     portal.falhar_na_janela = falha
@@ -1671,13 +1671,14 @@ def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple
 
 def test_lista_de_total_zero_da_janela_que_recomeca_e_contada_de_novo(tmp_path):
     """A lista que não tinha item (total 0, completa) pode ter agora: a janela que recomeça a conta de novo."""
-    itens = _itens_em_listas(12, em_b=0)  # tudo na lista "a"; a "b" é oferecida vazia
-    inicio, fim = _interrompida_na_lista(_PortalComListasVazias(itens, teto=6), tmp_path / "pasta", "a")
+    # Tudo na lista "a"; a "b", oferecida vazia antes dela, fica gravada com total 0 antes da interrupção.
+    itens, ordem = _itens_em_listas(12, em_b=0), ("b", "a")
+    inicio, fim = _interrompida_na_lista(_PortalComListasVazias(itens, 6, ordem), tmp_path / "pasta", "a")
     novo = {"id": 99, "data": fim, "lista": "b"}  # a "b" ganha um item na janela interrompida
     agora = [novo, *itens]
-    esperado = _ids(baixar_com_teto(_PortalComListasVazias(agora, teto=6).busca(), None, None, None, auto_chunk=True))
+    esperado = _ids(baixar_com_teto(_PortalComListasVazias(agora, 6, ordem).busca(), None, None, None, auto_chunk=True))
 
-    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComListasVazias(agora, teto=6), tmp_path / "pasta"))
+    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComListasVazias(agora, 6, ordem), tmp_path / "pasta"))
 
     assert any(f"de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
     assert 99 in df["id"].tolist()
