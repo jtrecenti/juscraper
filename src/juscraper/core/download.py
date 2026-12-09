@@ -55,7 +55,9 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     Para os downloads que gravam também arquivo que não é PDF (as peças HTML
     da família ``_trf``). Sem cabeçalho a conferir, o arquivo não vazio
     conta como baixado: :func:`gravar_arquivo` não deixa arquivo cortado no
-    destino, e o raspador confere a resposta antes de devolvê-la para gravar.
+    destino, e o raspador confere a resposta antes de devolvê-la para gravar
+    (no ``_trf``, só pelo endereço final; ver ``CONTRIBUTING.md`` > **Peças
+    baixadas com a consulta**).
     """
     if destino.suffix.lower() == ".pdf":
         return pdf_ja_baixado(destino)

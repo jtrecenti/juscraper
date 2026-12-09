@@ -164,7 +164,9 @@ class _Processo:
     ``pecas``, o da peça do processo baixado que falhou por motivo
     passageiro. O que vai para o índice da pasta (:meth:`motivo_na_pasta`) é
     um ou outro: a tabela do processo baixado não tem motivo, e é o da peça
-    que faz a retomada pedi-lo de novo.
+    que faz a retomada pedi-lo de novo. O da peça não encerra o lote: o PDF é
+    pedido por ``sessao.get``, sem a guarda anti-bot, e não sai
+    ``bloqueio_anti_bot``.
     """
 
     motivo: str | None

@@ -109,6 +109,7 @@ def test_baixar_pecas_segue_depois_da_peca_que_falha(tmp_path, caplog):
             {"id": "b", "motivo_falha": "resposta_inesperada"},
             {"id": "../x", "motivo_falha": "resposta_inesperada"},
         ],
+        passageira="timeout",
     )
     assert (tmp_path / "p" / "c.pdf").read_bytes() == b"%PDF-1.7 c"
     assert "Erro ao baixar peça a (TRF5, processo 1)" in caplog.text
@@ -192,22 +193,42 @@ def test_baixar_pecas_nao_pede_a_peca_que_ja_esta_no_destino(tmp_path):
         assert destinos[id_peca][0].read_bytes() == conteudo
 
 
-@pytest.mark.parametrize(
-    ("consulta", "motivo"),
-    [
-        pytest.param(ConsultaComPecas(None, None, ["a.pdf"], []), None, id="sem-falha"),
-        pytest.param(ConsultaComPecas(None, "conexao", [], []), "conexao", id="falha-do-processo"),
-        pytest.param(
-            ConsultaComPecas(None, None, [], [{"id": "a", "motivo_falha": "nao_encontrado"},
-                                              {"id": "b", "motivo_falha": "http_503"}]),
-            "http_503",
-            id="primeira-passageira",
-        ),
-        pytest.param(
-            ConsultaComPecas(None, None, [], [{"id": "a", "motivo_falha": "nao_encontrado"}]), None, id="so-definitiva"
-        ),
-    ],
-)
-def test_motivo_na_pasta_e_o_do_processo_ou_o_da_peca_passageira(consulta, motivo):
-    """A peça de falha passageira faz a retomada pedir o processo de novo; a de falha definitiva, não."""
-    assert motivo_na_pasta(consulta) == motivo
+def test_passageira_e_a_primeira_peca_pedida_que_falhou_por_motivo_passageiro(tmp_path):
+    """A falha pronta (sem pedido) e a definitiva não fazem a retomada pedir o processo de novo; a passageira faz.
+
+    Pedir de novo a peça cujo id não serve para nome de arquivo daria o mesmo
+    id, e o processo voltaria a cada retomada sem nunca ficar pronto.
+    """
+    pronta = {"id": "../x", "motivo_falha": "resposta_inesperada"}
+    definitiva = Peca("a", tmp_path / "a.pdf", _pedir({"id": "a", "motivo_falha": "nao_encontrado"}))
+    passageira = Peca("b", tmp_path / "b.pdf", _pedir(erro=requests.exceptions.ReadTimeout("lento")))
+
+    sem_passageira = baixar_pecas(None, [pronta, definitiva], rotulo="TRF1, processo 1", logger=LOGGER)
+    com_passageira = baixar_pecas(None, [pronta, definitiva, passageira], rotulo="TRF1, processo 1", logger=LOGGER)
+
+    assert sem_passageira.passageira is None
+    assert motivo_na_pasta(sem_passageira) is None
+    assert com_passageira.passageira == "timeout"
+    assert motivo_na_pasta(com_passageira) == "timeout"
+
+
+def test_motivo_na_pasta_do_processo_vale_sobre_o_da_peca():
+    assert motivo_na_pasta(ConsultaComPecas(None, "bloqueio_anti_bot", [], [], 1, "timeout")) == "bloqueio_anti_bot"
+
+
+def test_encerramento_deixa_em_pecas_as_seguintes_que_ja_estao_no_destino(tmp_path):
+    """O bloqueio na peça da vez encerra as seguintes, salvo as que já estão no disco, que não precisam de pedido."""
+    pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
+    (tmp_path / "b.pdf").write_bytes(pdf)
+    pecas: list[Peca | dict[str, Any]] = [
+        Peca("a", tmp_path / "a.pdf", _pedir(erro=BotChallengeBlockedError("TRF1", "bloqueado"))),
+        Peca("b", tmp_path / "b.pdf", _pedir()),
+        Peca("c", tmp_path / "c.pdf", _pedir()),
+    ]
+
+    consulta = baixar_pecas(None, pecas, rotulo="TRF1, processo 1", logger=LOGGER)
+
+    assert consulta == ConsultaComPecas(
+        None, "bloqueio_anti_bot", [str(tmp_path / "b.pdf")],
+        [{"id": "a", "motivo_falha": "bloqueio_anti_bot"}, {"id": "c", "motivo_falha": "bloqueio_anti_bot"}], 2,
+    )

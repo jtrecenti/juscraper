@@ -55,7 +55,12 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     envelopes JSON no ``_pje_api``), ``None`` no processo ausente ou na
     consulta que falhou. ``encerradas`` conta as peças do fim de
     ``pecas_falhas`` que entraram lá porque o download das peças parou
-    (:func:`encerrar_pecas`), com o ``motivo`` do processo.
+    (:func:`encerrar_pecas`), com o ``motivo`` do processo. ``passageira`` é
+    o motivo da primeira peça pedida que falhou por motivo passageiro (fora
+    de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`), o que faz a
+    retomada pedir o processo de novo (:func:`motivo_na_pasta`); a falha
+    pronta, sem pedido (o id que não serve para nome de arquivo), não conta,
+    porque pedir de novo daria o mesmo id.
     """
 
     bruto: _Bruto | None
@@ -63,6 +68,7 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     pecas: list[str]
     pecas_falhas: list[dict[str, Any]]
     encerradas: int = 0
+    passageira: str | None = None
 
 
 def baixar_pecas(
@@ -95,33 +101,34 @@ def baixar_pecas(
     """
     paths: list[str] = []
     falhas: list[dict[str, Any]] = []
+    passageira: str | None = None
     for i, peca in enumerate(pecas):
         if isinstance(peca, dict):
             falhas.append(peca)
             continue
-        if arquivo_ja_baixado(peca.destino):
-            paths.append(str(peca.destino))
-            continue
         try:
-            resultado = _pedir_peca(peca, rotulo, logger)
-            if not isinstance(resultado, dict):
-                # ``_pedir_peca`` não deixa subir ``OSError``: o daqui é erro de disco.
-                gravar_arquivo(resultado, peca.destino)
+            feita = _baixar_peca(peca, rotulo, logger)
         except (BotChallengeBlockedError, OSError) as exc:
-            return encerrar_pecas(
-                ConsultaComPecas(bruto, None, paths, falhas), [_id(p) for p in pecas[i:]], exc,
-                rotulo=rotulo, logger=logger,
-            )
+            parcial = ConsultaComPecas(bruto, None, paths, falhas, passageira=passageira)
+            return _encerrar(parcial, pecas[i:], exc, rotulo, logger)
+        if isinstance(feita, str):
+            paths.append(feita)
+            continue
+        falhas.append(feita)
+        if passageira is None and feita[COLUNA_MOTIVO_FALHA] not in MOTIVOS_DEFINITIVOS:
+            passageira = feita[COLUNA_MOTIVO_FALHA]
+    return ConsultaComPecas(bruto, None, paths, falhas, passageira=passageira)
+
+
+def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[str, Any]:
+    """O caminho da peça, já no destino ou gravada agora, ou a falha dela; bloqueio e erro de disco sobem."""
+    if not arquivo_ja_baixado(peca.destino):
+        resultado = _pedir_peca(peca, rotulo, logger)
         if isinstance(resultado, dict):
-            falhas.append(resultado)
-        else:
-            paths.append(str(peca.destino))
-    return ConsultaComPecas(bruto, None, paths, falhas)
-
-
-def _id(peca: Peca | dict[str, Any]) -> object:
-    """O id da peça ou da falha pronta."""
-    return peca["id"] if isinstance(peca, dict) else peca.id
+            return resultado
+        # ``_pedir_peca`` não deixa subir ``OSError``: o daqui é erro de disco.
+        gravar_arquivo(resultado, peca.destino)
+    return str(peca.destino)
 
 
 def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
@@ -135,21 +142,42 @@ def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict
         return {"id": peca.id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
 
 
+def _encerrar(
+    parcial: ConsultaComPecas[_Bruto],
+    restantes: Sequence[Peca | dict[str, Any]],
+    exc: BaseException,
+    rotulo: str,
+    logger: logging.Logger,
+) -> ConsultaComPecas[_Bruto]:
+    """:func:`encerrar_pecas` com a peça da vez e as seguintes; as seguintes já no destino vão para ``pecas``."""
+    pecas = list(parcial.pecas)
+    fechadas = [_id(restantes[0])]
+    for peca in restantes[1:]:
+        if isinstance(peca, Peca) and arquivo_ja_baixado(peca.destino):
+            pecas.append(str(peca.destino))
+        else:
+            fechadas.append(_id(peca))
+    return encerrar_pecas(parcial._replace(pecas=pecas), fechadas, exc, rotulo=rotulo, logger=logger)
+
+
+def _id(peca: Peca | dict[str, Any]) -> object:
+    """O id da peça ou da falha pronta."""
+    return peca["id"] if isinstance(peca, dict) else peca.id
+
+
 def motivo_na_pasta(consulta: ConsultaComPecas[Any]) -> str | None:
-    """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da primeira peça de falha passageira.
+    """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da peça de falha passageira.
 
     É o ``motivo_na_pasta`` de
     :func:`~juscraper.core.failures.consultar_em_lote`. O processo baixado
-    cuja peça falhou por motivo passageiro (rede, ``http_5xx``, ``nao_pdf``)
-    sai na tabela sem ``motivo_falha``, mas vai para o índice da pasta com o
-    motivo da peça, e a retomada o pede de novo; :func:`baixar_pecas` pula as
-    peças já gravadas e pede só as que faltam. A peça de falha definitiva
-    (:data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`) não faz pedir de novo.
+    cuja peça falhou por motivo passageiro (``ConsultaComPecas.passageira``:
+    rede, ``http_5xx``, ``nao_pdf``) sai na tabela sem ``motivo_falha``, mas
+    vai para o índice da pasta com o motivo da peça, e a retomada o pede de
+    novo; :func:`baixar_pecas` pula as peças já gravadas e pede só as que
+    faltam. A peça de falha definitiva, ou pulada sem pedido, não faz pedir
+    de novo.
     """
-    if consulta.motivo is not None:
-        return consulta.motivo
-    passageiros = (f.get(COLUNA_MOTIVO_FALHA) for f in consulta.pecas_falhas)
-    return next((m for m in passageiros if m is not None and m not in MOTIVOS_DEFINITIVOS), None)
+    return consulta.motivo or consulta.passageira
 
 
 def encerrar_pecas(
