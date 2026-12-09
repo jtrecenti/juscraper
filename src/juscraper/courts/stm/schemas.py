@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from ...core.parse_utils import FORMATO_DATA_BR
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.lote import IdsDoLote
+from ...schemas.lote import IdsDoLote, Recusa
 from ...schemas.mixins import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -131,14 +131,8 @@ def _ids_do_portal(campo: str, origem: str) -> IdsDoLote:
     """Um id ou uma coleção deles (a coluna ``campo`` de ``origem``), com a célula vazia como ``None``.
 
     Os itens não são conferidos aqui: o id fora da forma vira linha ``entrada_invalida``, sem pedido.
-    A tabela inteira e o dicionário são recusados com a dica de passar a coluna.
     """
-
-    def recusa(valor: object) -> str:
-        tabela = isinstance(valor, (pd.DataFrame, Mapping))
-        dica = f'; para a tabela, passe a coluna dos ids, como df["{campo}"]' if tabela else ""
-        return f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}){dica}."
-
+    recusa = Recusa(f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem})", coluna=campo)
     return IdsDoLote(str | None, recusa=recusa, item=_celula)
 
 

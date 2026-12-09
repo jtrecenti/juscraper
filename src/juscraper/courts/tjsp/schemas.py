@@ -16,14 +16,12 @@ validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-import pandas as pd
 from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator, model_validator
 
 from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, RetomadaMixin
-from ...schemas.lote import IdsDoLote
+from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
     InputCJPGEsaj,
@@ -115,13 +113,6 @@ METHOD_API_REMOVIDO = (
 )
 
 
-def _recusa_do_id_cnj(valor: object) -> str:
-    """A mensagem do ``TypeError`` de ``id_cnj`` que não é número CNJ nem coleção deles."""
-    tabela = isinstance(valor, (pd.DataFrame, Mapping))
-    dica = '; para a tabela, passe a coluna dos números, como df["id_cnj"]' if tabela else ""
-    return f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}{dica}."
-
-
 class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
     """``id_cnj``, ``method`` e ``retomada`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
 
@@ -134,7 +125,11 @@ class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
     coleção levantam ``TypeError``.
     """
 
-    id_cnj: Annotated[list[Any], IdsDoLote(str, recusa=_recusa_do_id_cnj), ImpressaoNaIdentidade()]
+    id_cnj: Annotated[
+        list[Any],
+        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
+        ImpressaoNaIdentidade(),
+    ]
     method: Literal["html"] = "html"
 
     @field_validator("method", mode="before")

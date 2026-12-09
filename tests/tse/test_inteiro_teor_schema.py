@@ -21,7 +21,8 @@ from juscraper.utils.pagination import identidade_da_busca
 
 
 @pytest.mark.parametrize(
-    "codigo", ["2972172", b"2972172", bytearray(b"2972172"), 2972172, np.int64(2972172), 2972172.0]
+    "codigo",
+    ["2972172", b"2972172", bytearray(b"2972172"), memoryview(b"2972172"), 2972172, np.int64(2972172), 2972172.0],
 )
 def test_schema_recusa_codigo_solto_com_type_error(codigo):
     with pytest.raises(TypeError, match="baixar_inteiro_teor"):

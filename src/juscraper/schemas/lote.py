@@ -7,10 +7,16 @@ itens seguem. Por isso o schema não confere os itens: ``list[str]`` recusaria
 o lote inteiro pela primeira célula vazia. O campo declara o tipo guardado e
 :class:`IdsDoLote` no ``Annotated``::
 
-    id_cnj: Annotated[list[Any], IdsDoLote(str, recusa=...), ImpressaoNaIdentidade()]
+    id_cnj: Annotated[
+        list[Any],
+        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
+        ImpressaoNaIdentidade(),
+    ]
 
-A marca :class:`~juscraper.utils.pagination.ImpressaoNaIdentidade` (campo de
-schema com ``retomada``) continua no mesmo ``Annotated``.
+A mensagem do ``TypeError`` sai de :class:`Recusa`, com a mesma forma em todo
+campo; o tribunal passa só o texto do campo e a coluna. A marca
+:class:`~juscraper.utils.pagination.ImpressaoNaIdentidade` (campo de schema
+com ``retomada``) continua no mesmo ``Annotated``.
 """
 from __future__ import annotations
 
@@ -29,6 +35,40 @@ from pydantic_core import CoreSchema, core_schema
 NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, memoryview)
 
 
+def _nome_do_tipo(valor: object) -> str:
+    """O tipo de ``valor`` na mensagem de recusa: ``None`` pelo nome, e não ``NoneType``."""
+    return "None" if valor is None else type(valor).__name__
+
+
+@dataclass(frozen=True)
+class Recusa:
+    """A mensagem do ``TypeError`` do campo de lote, a mesma forma em todo campo.
+
+    A forma é ``<texto>, não <tipo><dica>.`` (``None`` pelo nome, não
+    ``NoneType``): o ``DataFrame`` e o dicionário recebem a dica de passar a
+    coluna (``df["<coluna>"]``); o resto, a de :attr:`dica`, se houver.
+
+    Attributes:
+        texto: O que o campo aceita, como ``"id_cnj deve ser um número CNJ ou uma coleção deles"``.
+        coluna: A coluna dos ids na tabela de origem, que a dica cita.
+        dica: A função que dá a dica do valor que não é tabela nem
+            dicionário (devolve ``""`` quando não há), como a do código solto
+            do TSE; ``None``, sem dica.
+    """
+
+    texto: str
+    coluna: str
+    dica: Callable[[object], str] | None = None
+
+    def mensagem(self, valor: object) -> str:
+        """A mensagem do ``TypeError`` para ``valor``."""
+        if isinstance(valor, (pd.DataFrame, Mapping)):
+            dica = f'; passe só a coluna, como df["{self.coluna}"]'
+        else:
+            dica = "" if self.dica is None else self.dica(valor)
+        return f"{self.texto}, não {_nome_do_tipo(valor)}{dica}."
+
+
 @dataclass(frozen=True)
 class IdsDoLote:
     """Validador e marca do campo que recebe um id ou uma coleção de ids de um lote.
@@ -41,9 +81,9 @@ class IdsDoLote:
     Attributes:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
             (:attr:`assinatura`); o schema não o confere.
-        recusa: A mensagem do ``TypeError`` (ou a função que a faz a partir do
-            valor recusado). ``None`` levanta ``ValueError``, que o pydantic
-            embrulha em ``ValidationError``.
+        recusa: A mensagem do ``TypeError`` (:class:`Recusa`). ``None``
+            levanta ``ValueError``, que o pydantic embrulha em
+            ``ValidationError``.
         id_solto: Aceita um id só, em texto, como a lista dele. ``False``
             recusa o texto: o lote pede coleção.
         item: Normaliza cada id (a célula vazia como ``None``, o texto sem
@@ -54,7 +94,7 @@ class IdsDoLote:
     """
 
     tipo_do_item: object
-    recusa: str | Callable[[object], str] | None
+    recusa: Recusa | None
     id_solto: bool = True
     item: Callable[[object], object] | None = None
     tabela: Callable[[pd.DataFrame], list[Any]] | None = None
@@ -83,8 +123,8 @@ class IdsDoLote:
         if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
-            raise ValueError(f"não é id nem coleção de ids: {type(valor).__name__}")
-        raise TypeError(self.recusa if isinstance(self.recusa, str) else self.recusa(valor))
+            raise ValueError(f"não é id nem coleção de ids: {_nome_do_tipo(valor)}")
+        raise TypeError(self.recusa.mensagem(valor))
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
         """O schema do tipo guardado, com :meth:`validar` antes."""
