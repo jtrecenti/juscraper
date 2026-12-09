@@ -260,6 +260,9 @@ class _Pasta:
     def acrescentar(self, registro: dict[str, Any]) -> None:
         """Acrescenta a linha ao ``indice.jsonl`` (com ``fsync``) e ao índice em memória."""
         with (self.caminho / INDICE).open("a", encoding="utf-8") as indice:
+            if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
+                indice.write("\n")
+                self.indice.linha_cortada = False
             indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
             indice.flush()
             os.fsync(indice.fileno())
@@ -331,7 +334,10 @@ def _conferir_arquivos(estado: _Pasta) -> None:
             "busca por cursor), e a retomada não pediria de novo a unidade do arquivo apagado."
         )
     else:
-        saida = "Apague esses arquivos e repita a mesma chamada: a retomada pede de novo só as unidades deles."
+        saida = (
+            "Apague esses arquivos e repita a mesma chamada: a retomada pede de novo as unidades deles (na divisão "
+            "por data, a janela de cada um é contada de novo e, se o total dela mudou, baixada inteira)."
+        )
     descritos = [f"{arquivo} ({defeito})" for arquivo, (_, defeito) in sorted(danificados.items())]
     raise PastaRecusadaError(
         f"A pasta de retomada {estado.caminho} tem arquivo danificado, que não confere com o que a coleta gravou: "

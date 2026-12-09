@@ -27,7 +27,7 @@ from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.avisos_da_divisao import anunciar_divisao, aviso_dos_dias_cortados
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
-from juscraper.utils.janelas_de_data import partir_em
+from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em  # noqa: F401 - partir_ao_meio saiu daqui na 0.6.0
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -750,6 +750,8 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         self.retomada = retomada
         self.fim = fim  # o fixado na primeira sessão
         self._vistas: set[Hashable] = set()
+        # As janelas cujo total mudou nesta sessão: as listas delas são contadas de novo, também as de total 0.
+        self._recomecadas: set[str] = set()
 
     def _total_conhecido(self, janela: IntervaloDeDatas) -> int | None:
         """O total gravado da janela visitada numa sessão anterior; ``None`` (contar de novo) se ela está incompleta.
@@ -778,24 +780,35 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
     def _registrar_total(self, janela: IntervaloDeDatas, total: int) -> None:
         """Grava o total da janela; o total que mudou desde a sessão anterior tira da leitura as páginas dela.
 
-        Saem as páginas da janela e as das listas do índice dela
-        (:meth:`~juscraper.utils.pagination.Retomada.descartar`, sem apagar
-        arquivos), com ``UserWarning``: misturadas às de agora, repetiriam ou
-        omitiriam itens, e, na janela que agora passa do alcance, repetiriam as
-        das filhas.
+        Saem as páginas da janela e as das listas do índice dela (:meth:`_recomecar`): misturadas às de agora,
+        repetiriam ou omitiriam itens. As listas dela são contadas de novo, também a que tinha total 0.
         """
-        chave, busca = _chave(janela), self.busca
+        chave = _chave(janela)
+        listas = [f"{chave}/{nome}" for nome in self.retomada.listas(chave) or [] if nome is not None]
+        onde = f"da janela de {self.busca.rotulo} de {janela[0]} a {janela[1]}"
+        if self._recomecar(chave, [chave, *listas], onde, total):
+            self._recomecadas.add(chave)
+
+    def _recomecar(self, chave: str, partes: list[str], onde: str, total: int) -> bool:
+        """Grava o ``total`` da janela ou lista ``chave``; se ele mudou desde a sessão anterior, ela recomeça.
+
+        As unidades gravadas das ``partes`` saem da leitura
+        (:meth:`~juscraper.utils.pagination.Retomada.descartar`, sem apagar
+        arquivos), com ``UserWarning`` quando havia alguma.
+
+        Returns:
+            Se o total mudou.
+        """
         anterior = self.retomada.total_da_janela(chave)
-        if anterior is not None and anterior != total:
-            partes = [chave, *(f"{chave}/{nome}" for nome in self.retomada.listas(chave) or [] if nome is not None)]
-            if n_paginas := sum(self.retomada.descartar(parte) for parte in partes):
-                avisar(
-                    f"{busca.tribunal}: o total da janela de {busca.rotulo} de {janela[0]} a {janela[1]} mudou de "
-                    f"{anterior} para {total} desde a sessão anterior. As {n_paginas} página(s) dela gravadas em "
-                    f"{self.retomada.pasta} saem do resultado, e ela é baixada de novo; as janelas completas foram "
-                    "mantidas. Para a busca de agora inteira, use outra pasta."
-                )
+        mudou = anterior is not None and anterior != total
+        if mudou and (n_paginas := sum(self.retomada.descartar(parte) for parte in partes)):
+            avisar(
+                f"{self.busca.tribunal}: o total {onde} mudou de {anterior} para {total} desde a sessão anterior. "
+                f"As {n_paginas} página(s) dela gravadas em {self.retomada.pasta} saem do resultado, e ela é baixada "
+                "de novo; as janelas completas foram mantidas. Para a busca de agora inteira, use outra pasta."
+            )
         self.retomada.registrar_janela(chave, total)
+        return mudou
 
     def _baixar_janela(
         self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina | None, total: int
@@ -810,7 +823,7 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
             self._vistas.update(self._gravar_lista(janela, chave, buscar, primeira, total))
             return
         gravadas = self.retomada.listas(chave)
-        completas = None if gravadas is None else self._completas(chave, gravadas)
+        completas = None if gravadas is None or chave in self._recomecadas else self._completas(chave, gravadas)
         if completas is None:  # o índice ainda não foi lido, ou falta alguma lista: ele é pedido
             completas = self._baixar_do_indice(janela, chave, buscar, primeira, total)
         self._vistas.update(completas)
@@ -832,14 +845,15 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         na_janela: set[Hashable] = set()
         for nome, lista in zip(nomes, listas, strict=True):
             parte = f"{chave}/{nome}"
-            if (completa := self._completa(parte)) is not None:
+            if chave not in self._recomecadas and (completa := self._completa(parte)) is not None:
                 na_janela |= self._somar_lista(*completa)
                 continue
             primeira_da_lista = self._pedir(lista, 1)
             if self.dividiu:  # o índice não traz itens: a data é conferida na lista
                 _conferir_datas(busca, janela, primeira_da_lista)
-            total_da_lista = _contar(busca, primeira_da_lista, f"de uma lista da janela de {janela[0]} a {janela[1]}")
-            self.retomada.registrar_janela(parte, total_da_lista)
+            onde = f"de uma lista da janela de {janela[0]} a {janela[1]}"
+            total_da_lista = _contar(busca, primeira_da_lista, onde)
+            self._recomecar(parte, [parte], f"da lista {nome} da janela de {janela[0]} a {janela[1]}", total_da_lista)
             na_janela |= self._gravar_lista(janela, parte, lista, primeira_da_lista, total_da_lista)
         return na_janela
 

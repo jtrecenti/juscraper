@@ -53,14 +53,14 @@ class Indice:
         self.listas: dict[str, list[str | None]] = {}
         # A ordem em que cada parte (janela, lista ou a raiz) aparece: a ordem da coleta.
         self.partes: dict[str, int] = {}
+        # A última linha foi cortada por uma queda: a próxima gravação começa com uma quebra, para não colar nela.
+        # Ler o índice não grava nada: a pasta pode ser recusada logo depois.
+        self.linha_cortada = False
         arquivo = pasta / INDICE
         if not arquivo.exists():
             return
         texto = arquivo.read_text(encoding="utf-8")
-        if texto and not texto.endswith("\n"):
-            # A linha cortada por uma queda fica sozinha: a próxima gravação não cola nela.
-            with arquivo.open("a", encoding="utf-8") as indice:
-                indice.write("\n")
+        self.linha_cortada = bool(texto) and not texto.endswith("\n")
         # Uma listagem só, e não um ``exists()`` por linha: em pasta sincronizada, cada consulta custa caro.
         gravados = {
             arquivo.relative_to(pasta).as_posix()
@@ -135,13 +135,17 @@ class Indice:
 
 
 def _defeito(caminho: Path, gravada: PaginaGravada) -> str | None:
-    """O que o arquivo da unidade tem de diferente do que a linha dela gravou; ``None`` se confere."""
+    """O que o arquivo da unidade tem de diferente do que a linha dela gravou; ``None`` se confere.
+
+    O tamanho vem do sistema de arquivos, sem ler: o arquivo de outro tamanho não é lido.
+    """
     try:
+        tamanho = caminho.stat().st_size
+        if tamanho != gravada.tamanho:
+            return f"tem {tamanho} bytes, e foi gravado com {gravada.tamanho}"
         conteudo = caminho.read_bytes()
     except OSError as exc:
         return f"não pôde ser lido ({descrever_erro(exc)})"
-    if len(conteudo) != gravada.tamanho:
-        return f"tem {len(conteudo)} bytes, e foi gravado com {gravada.tamanho}"
     if hashlib.sha256(conteudo).hexdigest() != gravada.sha256:
         return "o conteúdo não confere com o sha256 gravado"
     return None

@@ -1645,3 +1645,54 @@ def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tm
     assert any("de 2024-01-01 a 2024-01-05 mudou de 5 para 4" in aviso for aviso in avisos)
     assert df["id"].tolist() == esperado
     assert gravado not in df["id"].tolist()
+
+
+class _PortalComListasVazias(_PortalComIndice):
+    """O índice oferece todas as listas, também a que não tem item na janela (total 0)."""
+
+    def listas_da_janela(self, pagina: dict) -> list:
+        janela = pagina["janela"]
+        return [ListaDoIndice(nome, functools.partial(self.lista, janela, nome)) for nome in self.pedidas]
+
+
+def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple[date, date]:
+    """Interrompe a coleta na página 2 da primeira ``lista`` que a tem; devolve a janela dela."""
+    completo = type(portal)(list(portal.itens), teto=portal.teto)
+    _indice_na_pasta(completo, pasta.parent / f"{pasta.name}-completo")
+    falha = next(pedido for pedido in completo.pedidos_nas_janelas if pedido[2:] == (lista, 2))
+    portal.falhar_na_janela = falha
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, pasta)
+    inicio, fim = _data(falha[0]), _data(falha[1])
+    assert inicio is not None
+    assert fim is not None
+    return inicio, fim
+
+
+def test_lista_de_total_zero_da_janela_que_recomeca_e_contada_de_novo(tmp_path):
+    """A lista que não tinha item (total 0, completa) pode ter agora: a janela que recomeça a conta de novo."""
+    itens = _itens_em_listas(12, em_b=0)  # tudo na lista "a"; a "b" é oferecida vazia
+    inicio, fim = _interrompida_na_lista(_PortalComListasVazias(itens, teto=6), tmp_path / "pasta", "a")
+    novo = {"id": 99, "data": fim, "lista": "b"}  # a "b" ganha um item na janela interrompida
+    agora = [novo, *itens]
+    esperado = _ids(baixar_com_teto(_PortalComListasVazias(agora, teto=6).busca(), None, None, None, auto_chunk=True))
+
+    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComListasVazias(agora, teto=6), tmp_path / "pasta"))
+
+    assert any(f"de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
+    assert 99 in df["id"].tolist()
+    assert df["id"].tolist() == esperado
+
+
+def test_lista_incompleta_cujo_total_mudou_recomeca_com_aviso(tmp_path):
+    """O total da janela não mudou, mas o da lista interrompida sim: as páginas gravadas dela saem."""
+    itens = _itens_em_listas(12, em_b=6)
+    inicio, fim = _interrompida_na_lista(_PortalComIndice(itens, teto=6), tmp_path / "pasta", "a")
+    movido = next(item for item in itens if item["lista"] == "a" and inicio <= item["data"] <= fim)
+    agora = [{**item, "lista": "b"} if item is movido else item for item in itens]  # o item da página 1 muda de lista
+    esperado = _ids(baixar_com_teto(_PortalComIndice(agora, teto=6).busca(), None, None, None, auto_chunk=True))
+
+    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
+
+    assert any(f"da lista a da janela de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
+    assert df["id"].tolist() == esperado

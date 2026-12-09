@@ -154,3 +154,16 @@ def test_unidade_gravada_de_novo_vale_pela_ultima_gravacao(tmp_path):
         assert retomada is not None
         assert retomada.gravadas()[1].chaves == ("veio",)
         assert retomada.gravadas()[1].motivo is None
+
+
+def test_pasta_recusada_com_linha_cortada_no_indice_fica_como_estava(tmp_path):
+    """Ler o índice não grava: a quebra que separa a linha cortada só vai com a próxima linha, da pasta aceita."""
+    _interrompida(tmp_path)
+    indice = tmp_path / INDICE
+    indice.write_bytes(indice.read_bytes() + b'{"pagina": 3, "jan')  # a queda no meio da gravação de uma linha
+    antes = indice.read_bytes()
+
+    with pytest.raises(PastaRecusadaError, match="outra busca"):
+        _baixar(tmp_path, _Portal(), pesquisa="outra")
+
+    assert indice.read_bytes() == antes
