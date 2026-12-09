@@ -36,6 +36,7 @@ from typing import Any, TypeGuard
 import requests
 
 from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
+from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
@@ -361,6 +362,13 @@ def baixar_processo(
     return bruto
 
 
+class PecaNaoPdfError(RespostaSemPdfError):
+    """O documento pedido em :func:`baixar_documento` não veio em PDF; nada é gravado.
+
+    A peça entra em ``pecas_falhas`` com ``motivo_falha`` ``nao_pdf``.
+    """
+
+
 def baixar_documento(
     request_fn: RequestFn,
     app: AplicacaoPJe,
@@ -372,12 +380,15 @@ def baixar_documento(
     A rota responde 415 sem ``Content-Type: application/json``, mesmo sendo
     ``GET``; a aplicação manda esse cabeçalho junto com ``Accept:
     application/pdf``. Documentos de texto (``binario=False``) e arquivos
-    anexados (``binario=True``) saem em PDF pela mesma rota.
+    anexados (``binario=True``) saem em PDF pela mesma rota. A resposta é
+    conferida pelo corpo (:func:`~juscraper.core.download.tem_cabecalho_pdf`),
+    como nos demais downloads de PDF, e não pelo ``Content-Type``.
 
     Raises:
         BotChallengeBlockedError: 403 do anti-bot (:func:`guarda_anti_bot`).
-        ValueError: Token recusado por :func:`token_valido` (nenhuma
-            requisição é feita) ou resposta sem ``Content-Type`` de PDF.
+        ValueError: Token recusado por :func:`token_valido`; nenhuma
+            requisição é feita.
+        PecaNaoPdfError: O corpo da resposta não é PDF (``nao_pdf``).
     """
     for nome, token in (("id_documento", id_documento), ("id_processo", id_processo)):
         if not token_valido(token):
@@ -391,7 +402,9 @@ def baixar_documento(
     resp = request_fn(
         "GET", url, headers=headers, perfil="documento", on_response=lambda r: guarda_anti_bot(r, app.tribunal)
     )
-    content_type = resp.headers.get("Content-Type", "")
-    if "application/pdf" not in content_type:
-        raise ValueError(f"{app.tribunal}: documento {id_documento} veio como {content_type!r}, não PDF")
+    if not tem_cabecalho_pdf(resp.content):
+        raise PecaNaoPdfError(
+            f"{app.tribunal}: documento {id_documento} não veio em PDF "
+            f"(Content-Type {resp.headers.get('Content-Type')!r}, começa por {resp.content[:60]!r})"
+        )
     return resp.content

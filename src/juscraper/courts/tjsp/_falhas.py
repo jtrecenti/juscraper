@@ -160,20 +160,21 @@ def motivos_da_pasta(retomada: Retomada, ids: list) -> dict[str, str]:
 class _Processo:
     """A consulta de um CNJ no laço da retomada.
 
-    ``falha`` é o motivo do processo que não foi baixado (``None`` no
-    baixado), e ``pecas``, o da peça do processo baixado que falhou por motivo
-    passageiro. O ``motivo``, o que vai para o índice da pasta, é um ou
-    outro: a tabela do processo baixado não tem motivo, e é o da peça que faz
-    a retomada pedi-lo de novo.
+    ``motivo`` é o do processo que não foi baixado (``None`` no baixado), e
+    ``pecas``, o da peça do processo baixado que falhou por motivo
+    passageiro. O que vai para o índice da pasta (:meth:`motivo_na_pasta`) é
+    um ou outro: a tabela do processo baixado não tem motivo, e é o da peça
+    que faz a retomada pedi-lo de novo. O da peça não encerra o lote: o PDF é
+    pedido por ``sessao.get``, sem a guarda anti-bot, e não sai
+    ``bloqueio_anti_bot``.
     """
 
-    falha: str | None
+    motivo: str | None
     pecas: str | None = None
 
-    @property
-    def motivo(self) -> str | None:
-        """O motivo da consulta (:func:`~juscraper.core.failures.consultar_em_lote`): o da falha, ou o da peça."""
-        return self.falha or self.pecas
+    def motivo_na_pasta(self) -> str | None:
+        """O motivo do índice (``motivo_na_pasta`` de :func:`~juscraper.core.failures.consultar_em_lote`)."""
+        return self.motivo or self.pecas
 
 
 def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta da retomada
@@ -195,7 +196,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
 
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
         do_processo = None if cnj_invalido(id_cnj) else pasta / clean_cnj(str(id_cnj))
-        sem_arquivo = {} if processo.falha is None else {chave_do_registro(id_cnj): processo.falha}
+        sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
         arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
         tabelas = tabela_do_processo(arquivos, sem_arquivo)
         # Só depois da leitura, que já tem o que vai para a pasta: o erro inesperado do parse sobe
@@ -213,6 +214,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
         sleep_time=0,
         retomada=retomada,
         tabela_do_item=tabela,
+        motivo_na_pasta=_Processo.motivo_na_pasta,
     )
 
 

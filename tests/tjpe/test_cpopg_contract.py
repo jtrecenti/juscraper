@@ -397,10 +397,10 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
         _detalhe()
     for _ in range(falha + len(ids)):
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
-    # Cópia de uma coleta anterior, que a gravação que falha não pode apagar.
+    # A peça vazia de uma coleta anterior conta como não baixada: é pedida, e a gravação que falha não a corta.
     anterior = tmp_path / CNJ / f"{ids[falha - 1]}.html"
     anterior.parent.mkdir()
-    anterior.write_bytes(b"coleta anterior")
+    anterior.write_bytes(b"")
 
     gravar = Path.write_bytes
     gravacao = itertools.count(1)
@@ -426,7 +426,7 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
     assert primeiro["pecas_falhas"] == [
         {"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[falha - 1 :]
     ]
-    assert anterior.read_bytes() == b"coleta anterior"
+    assert anterior.read_bytes() == b""
     assert not list(anterior.parent.glob("*.tmp"))
     assert segundo["motivo_falha"] is None
     assert [Path(p).stem for p in segundo["pecas"]] == ids

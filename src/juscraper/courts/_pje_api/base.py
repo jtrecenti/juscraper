@@ -30,7 +30,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper
-from ...core.pecas import ConsultaComPecas, avisar_falhas_da_tabela, baixar_pecas
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -135,7 +135,9 @@ class PJeAPIScraper(HTTPScraper):
         que a busca não acha sai com ``bruto`` ``None`` sem motivo.
         ``ExtraAusenteError`` (o ``juscraper[tls]`` do TRF3 e do 2º grau do TRF1) propaga.
         Com ``retomada``, cada CNJ vai para a pasta como a linha que
-        :meth:`_tabela` dá a ele (unidade ``item``).
+        :meth:`_tabela` dá a ele (unidade ``item``), e o processo com peça que
+        falhou por motivo passageiro é pedido de novo na retomada
+        (:meth:`~juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`).
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
@@ -144,6 +146,7 @@ class PJeAPIScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
@@ -285,10 +288,11 @@ class PJeAPIScraper(HTTPScraper):
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:
         """Grava o PDF de cada documento em ``<base_dir>/<cnj>/<id do documento>.pdf``.
 
-        A peça que falha vai para ``pecas_falhas`` com o motivo, e as demais
-        seguem. O bloqueio anti-bot e o erro ao gravar no disco (cheio, sem
-        permissão) param as peças do processo
-        (:func:`~juscraper.core.pecas.encerrar_pecas`): a da vez e as
+        O PDF que já está lá não é pedido de novo
+        (:func:`~juscraper.core.pecas.baixar_pecas`). A peça que falha vai
+        para ``pecas_falhas`` com o motivo, e as demais seguem. O bloqueio
+        anti-bot e o erro ao gravar no disco (cheio, sem permissão) param as
+        peças do processo (:func:`~juscraper.core.pecas.encerrar_pecas`): a da vez e as
         seguintes, que não são pedidas, entram em ``pecas_falhas`` com
         ``bloqueio_anti_bot`` ou ``erro_de_gravacao``, e a consulta sai com
         esse motivo. O lote segue no erro de gravação, como na família
@@ -301,10 +305,7 @@ class PJeAPIScraper(HTTPScraper):
             return _Consulta(bruto, None, [], [])
         id_processo, documentos = alvo
         proc_dir = Path(base_dir) / cnj
-        pecas = [
-            (_id_documento(doc), partial(self._baixar_peca, cnj, doc, proc_dir, app, id_processo))
-            for doc in documentos
-        ]
+        pecas = [self._peca(cnj, doc, proc_dir, app, id_processo) for doc in documentos]
         return baixar_pecas(bruto, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger)
 
     def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
@@ -324,17 +325,18 @@ class PJeAPIScraper(HTTPScraper):
             return None
         return id_processo, documentos
 
-    def _baixar_peca(
+    def _peca(
         self, cnj: str, doc: object, proc_dir: Path, app: AplicacaoPJe, id_processo: str
-    ) -> tuple[Path, bytes] | dict[str, Any]:
-        """O caminho e o PDF de um documento, ou a falha da peça pulada (para ``baixar_pecas``).
+    ) -> Peca | dict[str, Any]:
+        """A peça de um documento (para ``baixar_pecas``), ou a falha da peça pulada.
 
         O ``id`` do documento vem do servidor e vira nome de arquivo: ``id``
         ausente ou recusado por :func:`token_valido` (alfabeto ou comprimento)
         sai ``resposta_inesperada`` antes de qualquer requisição, e o caminho
-        final ainda é conferido contra o diretório do processo. Os erros do
-        pedido sobem para ``baixar_pecas``, que dá o motivo da peça e grava o
-        conteúdo com :func:`~juscraper.core.download.gravar_arquivo`.
+        final ainda é conferido contra o diretório do processo, antes de
+        ``baixar_pecas`` olhar o destino. Os erros do pedido sobem para
+        ``baixar_pecas``, que dá o motivo da peça e grava o conteúdo com
+        :func:`~juscraper.core.download.gravar_arquivo`.
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
@@ -345,10 +347,14 @@ class PJeAPIScraper(HTTPScraper):
         if path.resolve().parent != proc_dir.resolve():
             self._logger.warning("Peça do %s pulada: %r sai do diretório do processo", cnj, id_documento)
             return falha
+        return Peca(id_documento, path, partial(self._pedir_documento, app, id_documento, id_processo))
+
+    def _pedir_documento(self, app: AplicacaoPJe, id_documento: str, id_processo: str) -> bytes:
+        """O PDF do documento, depois da pausa de ``sleep_time``."""
         # Pausa também antes da 1ª peça, que vem logo depois dos envelopes.
         if self.sleep_time:
             time.sleep(self.sleep_time)
-        return path, baixar_documento(self._request_with_retry, app, id_documento, id_processo)
+        return baixar_documento(self._request_with_retry, app, id_documento, id_processo)
 
     # --- API pública ----------------------------------------------------
 
@@ -420,7 +426,8 @@ class PJeAPIScraper(HTTPScraper):
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Se ``True``, baixa o PDF de cada documento listado
-                no processo, logo depois dos dados do processo. Só por nome.
+                no processo, logo depois dos dados do processo; o PDF que já
+                está em ``diretorio`` não é pedido de novo. Só por nome.
                 Default ``False``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
@@ -432,7 +439,8 @@ class PJeAPIScraper(HTTPScraper):
                   retomável. Cada CNJ vai para ela assim que consultado, e
                   repetir a chamada com os mesmos CNJs e a mesma pasta
                   consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  passageiro, também numa peça (e aí só as peças que
+                  faltam); a tabela devolvida é a da pasta. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
@@ -552,7 +560,8 @@ class PJeAPIScraper(HTTPScraper):
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Se ``True``, baixa o PDF de cada documento listado
-                no processo, logo depois dos dados do processo. Só por nome.
+                no processo, logo depois dos dados do processo; o PDF que já
+                está em ``diretorio`` não é pedido de novo. Só por nome.
                 Default ``False``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
@@ -564,7 +573,8 @@ class PJeAPIScraper(HTTPScraper):
                   retomável. Cada CNJ vai para ela assim que consultado, e
                   repetir a chamada com os mesmos CNJs e a mesma pasta
                   consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  passageiro, também numa peça (e aí só as peças que
+                  faltam); a tabela devolvida é a da pasta. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:

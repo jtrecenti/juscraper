@@ -172,7 +172,7 @@ def test_cpopg_download_pecas_pula_peca_com_erro(tmp_path) -> None:
     assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{ids[2]}.pdf")]
     assert df.iloc[0]["pecas_falhas"] == [
         {"id": ids[0], "motivo_falha": "http_404"},
-        {"id": ids[1], "motivo_falha": "resposta_inesperada"},
+        {"id": ids[1], "motivo_falha": "nao_pdf"},
     ]
     assert df.iloc[0]["motivo_falha"] is None
 

@@ -38,7 +38,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.pecas import ConsultaComPecas, avisar_falhas_da_tabela, baixar_pecas
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -307,7 +307,9 @@ class TRFConsultaScraper(HTTPScraper):
         demais seguem. ``ExtraAusenteError`` (extra ``juscraper[waf]`` ausente)
         propaga. O lote também é encerrado pelo teto de renovações da sessão
         (:meth:`_sessao_recusada_sempre`). Com ``retomada``, cada CNJ vai para
-        a pasta como a linha que :meth:`_tabela` dá a ele (unidade ``item``).
+        a pasta como a linha que :meth:`_tabela` dá a ele (unidade ``item``),
+        e o processo com peça que falhou por motivo passageiro é pedido de novo
+        na retomada (:meth:`~juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`).
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
@@ -319,6 +321,7 @@ class TRFConsultaScraper(HTTPScraper):
             encerrar=self._sessao_recusada_sempre,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
@@ -485,7 +488,9 @@ class TRFConsultaScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista.
-            download_pecas: Se ``True``, baixa as peças junto. Default ``False``.
+            download_pecas: Se ``True``, baixa as peças junto; a peça que já
+                está em ``diretorio`` (arquivo não vazio) não é pedida de novo.
+                Default ``False``.
             diretorio: Onde gravar as peças. Sobrescreve ``download_path``
                 para esta chamada. Quando omitido, usa ``download_path`` (que
                 vira um ``tempfile.mkdtemp()`` se nada for passado ao construtor).
@@ -497,7 +502,8 @@ class TRFConsultaScraper(HTTPScraper):
                   retomável. Cada CNJ vai para ela assim que consultado, e
                   repetir a chamada com os mesmos CNJs e a mesma pasta
                   consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  passageiro, também numa peça (e aí só as peças que
+                  faltam); a tabela devolvida é a da pasta. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
@@ -587,9 +593,10 @@ class TRFConsultaScraper(HTTPScraper):
     def _pecas_do_processo(
         self, cnj: str, html: str, base_dir: str
     ) -> _Consulta:
-        """A consulta de um processo com as peças.
+        """A consulta de um processo com as peças, gravadas em ``<base_dir>/<cnj>/<idProcessoDoc>.html``.
 
-        O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
+        A peça que já está lá (arquivo não vazio) não é pedida de novo
+        (:func:`~juscraper.core.pecas.baixar_pecas`). O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
         processo (:func:`~juscraper.core.pecas.baixar_pecas`), e a consulta
         sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``; o lote segue no
         erro de gravação.
@@ -602,13 +609,16 @@ class TRFConsultaScraper(HTTPScraper):
         proc_dir = Path(base_dir) / cnj
         sessao = _SessaoDasPecas()
 
-        def pedir(ca: str, doc_id: str) -> tuple[Path, bytes] | dict[str, Any]:
+        def pedir(ca: str, doc_id: str) -> bytes | dict[str, Any]:
             content = self._peca(cnj, ca, doc_id, sessao)
             if content is None:
                 return {"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
-            return proc_dir / f"{doc_id}.html", content
+            return content
 
-        pecas = [(doc_id, partial(pedir, ca, doc_id)) for ca, doc_id in extract_documento_urls(html)]
+        pecas = [
+            Peca(doc_id, proc_dir / f"{doc_id}.html", partial(pedir, ca, doc_id))
+            for ca, doc_id in extract_documento_urls(html)
+        ]
         return baixar_pecas(html, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger)
 
     def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | None:

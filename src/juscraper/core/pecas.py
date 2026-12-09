@@ -2,9 +2,10 @@
 
 Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e ao ``cpopg`` e ao
 ``cposg`` da família ``_pje_api`` (TRF1, TRF3): o resultado da consulta de um
-CNJ com as peças, o laço que baixa e grava as peças de um processo, o
-encerramento delas num bloqueio ou num erro ao gravar, e o aviso das peças que
-falharam sozinhas.
+CNJ com as peças, o laço que baixa e grava as peças de um processo (sem pedir
+a que já está no destino), o encerramento delas num bloqueio ou num erro ao
+gravar, o motivo que faz a ``retomada`` pedir de novo o processo com peça que
+falhou por motivo passageiro, e o aviso das peças que falharam sozinhas.
 """
 from __future__ import annotations
 
@@ -13,12 +14,13 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from .download import gravar_arquivo
+from .download import arquivo_ja_baixado, gravar_arquivo
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError
 from .failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ERRO_DE_GRAVACAO,
+    MOTIVOS_DEFINITIVOS,
     avisar_falhas,
     avisar_falhas_de_processos,
     motivo_falha_ou_inesperada,
@@ -29,9 +31,21 @@ if TYPE_CHECKING:
 
 _Bruto = TypeVar("_Bruto")
 
-#: Pede uma peça: o caminho onde gravá-la e o conteúdo, ou a falha dela
-#: (``{"id": ..., "motivo_falha": ...}``) quando a peça é pulada sem erro.
-BaixarPeca = Callable[[], "tuple[Path, bytes] | dict[str, Any]"]
+
+class Peca(NamedTuple):
+    """Uma peça a baixar (:func:`baixar_pecas`): o id, onde gravá-la e a função que a pede.
+
+    ``pedir`` faz o pedido (com a pausa de ``sleep_time``) e confere a
+    resposta: devolve o conteúdo, ou a falha da peça
+    (``{"id": ..., "motivo_falha": ...}``) quando ela é pulada sem erro. Só é
+    chamada quando ``destino`` ainda não tem a peça
+    (:func:`~juscraper.core.download.arquivo_ja_baixado`): o sufixo ``.pdf``
+    faz conferir o cabeçalho do PDF; outro, que o arquivo não esteja vazio.
+    """
+
+    id: object
+    destino: Path
+    pedir: Callable[[], bytes | dict[str, Any]]
 
 
 class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
@@ -41,7 +55,12 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     envelopes JSON no ``_pje_api``), ``None`` no processo ausente ou na
     consulta que falhou. ``encerradas`` conta as peças do fim de
     ``pecas_falhas`` que entraram lá porque o download das peças parou
-    (:func:`encerrar_pecas`), com o ``motivo`` do processo.
+    (:func:`encerrar_pecas`), com o ``motivo`` do processo. ``passageira`` é
+    o motivo da primeira peça pedida que falhou por motivo passageiro (fora
+    de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`), o que faz a
+    retomada pedir o processo de novo (:meth:`motivo_na_pasta`); a falha
+    pronta, sem pedido (o id que não serve para nome de arquivo), não conta,
+    porque pedir de novo daria o mesmo id.
     """
 
     bruto: _Bruto | None
@@ -49,19 +68,40 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     pecas: list[str]
     pecas_falhas: list[dict[str, Any]]
     encerradas: int = 0
+    passageira: str | None = None
+
+    def motivo_na_pasta(self) -> str | None:
+        """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da peça de falha passageira.
+
+        É o ``motivo_na_pasta`` de
+        :func:`~juscraper.core.failures.consultar_em_lote`. O processo baixado
+        cuja peça falhou por motivo passageiro (:attr:`passageira`: rede,
+        ``http_5xx``, ``nao_pdf``) sai na tabela sem ``motivo_falha``, mas vai
+        para o índice da pasta com o motivo da peça, e a retomada o pede de
+        novo, com as requisições do processo; :func:`baixar_pecas` pula as
+        peças já gravadas e pede só as que faltam. A peça de falha definitiva,
+        ou pulada sem pedido, não faz pedir de novo.
+        """
+        return self.motivo or self.passageira
 
 
 def baixar_pecas(
     bruto: _Bruto,
-    pecas: Sequence[tuple[object, BaixarPeca]],
+    pecas: Sequence[Peca | dict[str, Any]],
     *,
     rotulo: str,
     logger: logging.Logger,
 ) -> ConsultaComPecas[_Bruto]:
     """Baixa e grava as peças de um processo, na ordem; a falha de uma peça não derruba as outras.
 
-    Cada item de ``pecas`` é o id da peça e a função que a pede. O erro ao
-    pedir uma peça a põe em ``pecas_falhas`` com o motivo da exceção, e as
+    Cada item de ``pecas`` é uma :class:`Peca` ou a falha pronta da peça que
+    o raspador pulou antes de ter onde gravá-la (o id que não serve para
+    nome de arquivo). A peça que já está no destino
+    (:func:`~juscraper.core.download.arquivo_ja_baixado`) entra em
+    ``pecas`` sem pedido nem pausa, com ou sem ``retomada``: repetir a
+    chamada, ou a retomada pedir de novo o processo
+    (:meth:`ConsultaComPecas.motivo_na_pasta`), baixa só as peças que faltam. O erro ao pedir
+    uma peça a põe em ``pecas_falhas`` com o motivo da exceção, e as
     seguintes continuam. O bloqueio anti-bot, ao pedir, e o erro ao gravar
     (:func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
     processo) param as peças do processo (:func:`encerrar_pecas`).
@@ -69,41 +109,71 @@ def baixar_pecas(
 
     Args:
         bruto: O que o download do processo devolveu, que segue na consulta.
-        pecas: Pares ``(id, pedir)``, com ``pedir`` como em :data:`BaixarPeca`.
+        pecas: As peças do processo, na ordem, como :class:`Peca` ou falha pronta.
         rotulo: Tribunal e processo, como ``"TRF5, processo <cnj>"``, para o log.
         logger: Logger do raspador.
     """
     paths: list[str] = []
     falhas: list[dict[str, Any]] = []
-    for i, (id_peca, pedir) in enumerate(pecas):
+    passageira: str | None = None
+    for i, peca in enumerate(pecas):
+        if isinstance(peca, dict):
+            falhas.append(peca)
+            continue
         try:
-            resultado = _pedir_peca(id_peca, pedir, rotulo, logger)
-            if not isinstance(resultado, dict):
-                # ``_pedir_peca`` não deixa subir ``OSError``: o daqui é erro de disco.
-                gravar_arquivo(resultado[1], resultado[0])
+            feita = _baixar_peca(peca, rotulo, logger)
         except (BotChallengeBlockedError, OSError) as exc:
-            return encerrar_pecas(
-                ConsultaComPecas(bruto, None, paths, falhas), [p for p, _ in pecas[i:]], exc,
-                rotulo=rotulo, logger=logger,
-            )
+            return _encerrar(bruto, paths, falhas, pecas[i:], exc, rotulo, logger)
+        if isinstance(feita, str):
+            paths.append(feita)
+            continue
+        falhas.append(feita)
+        if passageira is None and feita[COLUNA_MOTIVO_FALHA] not in MOTIVOS_DEFINITIVOS:
+            passageira = feita[COLUNA_MOTIVO_FALHA]
+    return ConsultaComPecas(bruto, None, paths, falhas, passageira=passageira)
+
+
+def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[str, Any]:
+    """O caminho da peça, já no destino ou gravada agora, ou a falha dela; bloqueio e erro de disco sobem."""
+    if not arquivo_ja_baixado(peca.destino):
+        resultado = _pedir_peca(peca, rotulo, logger)
         if isinstance(resultado, dict):
-            falhas.append(resultado)
-        else:
-            paths.append(str(resultado[0]))
-    return ConsultaComPecas(bruto, None, paths, falhas)
+            return resultado
+        # ``_pedir_peca`` não deixa subir ``OSError``: o daqui é erro de disco.
+        gravar_arquivo(resultado, peca.destino)
+    return str(peca.destino)
 
 
-def _pedir_peca(
-    id_peca: object, pedir: BaixarPeca, rotulo: str, logger: logging.Logger
-) -> tuple[Path, bytes] | dict[str, Any]:
-    """O que ``pedir`` devolve, ou a falha da peça com o motivo do erro; bloqueio e extra ausente sobem."""
+def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
+    """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro; bloqueio e extra ausente sobem."""
     try:
-        return pedir()
+        return peca.pedir()
     except (BotChallengeBlockedError, ExtraAusenteError):
         raise
     except Exception as exc:  # noqa: BLE001 — resiliência por peça: a falha vai para pecas_falhas
-        logger.warning("Erro ao baixar peça %s (%s): %s", id_peca, rotulo, exc)
-        return {"id": id_peca, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
+        logger.warning("Erro ao baixar peça %s (%s): %s", peca.id, rotulo, exc)
+        return {"id": peca.id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
+
+
+def _encerrar(  # noqa: PLR0913 - a consulta parcial, as peças restantes e o log
+    bruto: _Bruto,
+    paths: list[str],
+    falhas: list[dict[str, Any]],
+    restantes: Sequence[Peca | dict[str, Any]],
+    exc: BaseException,
+    rotulo: str,
+    logger: logging.Logger,
+) -> ConsultaComPecas[_Bruto]:
+    """:func:`encerrar_pecas` com a peça da vez (a 1ª de ``restantes``) e as seguintes, salvo as já no destino."""
+    fechadas: list[object] = []
+    for i, peca in enumerate(restantes):
+        if isinstance(peca, dict):
+            fechadas.append(peca["id"])
+        elif i and arquivo_ja_baixado(peca.destino):
+            paths.append(str(peca.destino))
+        else:
+            fechadas.append(peca.id)
+    return encerrar_pecas(ConsultaComPecas(bruto, None, paths, falhas), fechadas, exc, rotulo=rotulo, logger=logger)
 
 
 def encerrar_pecas(
