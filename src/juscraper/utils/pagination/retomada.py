@@ -744,13 +744,15 @@ class Retomada:
     def caminho(self) -> str | None:
         """O caminho da coleta desta parte, gravado na sessão que a começou: ``"divisao"``, ``"laco"`` ou ``None``.
 
-        A pasta sem caminho gravado e com o fim da divisão fixado
-        (:meth:`fixar_fim`) é a da busca que cabia no teto, gravada pela
+        A raiz sem caminho gravado e com o fim da divisão fixado
+        (:meth:`fixar_fim`) é a pasta da busca que cabia no teto, gravada pela
         divisão antes de a página 1 decidir (até o fechamento da divisão por
-        data, em 12/2026): o caminho dela é a divisão.
+        data, em 12/2026): o caminho dela é a divisão. Só a raiz: o fim é um
+        só na pasta, e a parte de outra busca (o meio do TJPE) sem caminho
+        gravado ainda não foi começada.
         """
         anterior: str | None = self.manifesto["caminhos"].get(self._chave())
-        if anterior is None and self.manifesto.get("divisao") is not None:
+        if anterior is None and not self.prefixo and self.manifesto.get("divisao") is not None:
             return "divisao"
         return anterior
 

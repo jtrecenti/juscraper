@@ -555,6 +555,24 @@ def test_falha_numa_lista_do_dia_unico_acima_do_alcance_tem_a_mensagem_do_laco_c
     assert len(na_divisao.resultado) == n_linhas  # a lista "a" inteira e, na falha da página 2, a 1 da "b"
 
 
+@pytest.mark.parametrize("auto_chunk", [True, False], ids=["na divisão", "no laço comum"])
+def test_recusa_na_pagina_1_de_uma_lista_do_dia_unico_sobe_como_veio(auto_chunk):
+    """Como no laço comum, a recusa do portal (``busca.recusas``) na página 1 de uma lista não vira coleta parcial.
+
+    Antes, na divisão que não se divide (o dia único acima do alcance), ela subia num ``ColetaParcialError`` com as
+    listas anteriores, e no laço comum, como veio.
+    """
+    dia = PISO.isoformat()
+    portal = _PortalComIndice([{**item, "data": PISO} for item in _itens_em_listas(10, em_b=4)], teto=6)
+    portal.recusar_lista = "b"
+    busca = portal.busca()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(_RecusaDoPortal):
+            baixar_com_teto(busca, None, dia, dia, auto_chunk=auto_chunk)
+
+
 def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_paginas_que_faltam():
     """Com uma lista só (o TJPE no dia único no teto), a mensagem é a do laço comum, com as páginas da lista."""
     portal = _PortalComIndice(_itens_em_listas(10, em_b=0), teto=20, pedidas=("a",))
@@ -1589,6 +1607,24 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
     pd.testing.assert_frame_equal(_indice_na_pasta(portal, tmp_path), df)
     assert portal.pedidos_de_lista == []  # completa: a terceira sessão segue dividida, sem baixar
+
+
+def test_so_a_raiz_sem_caminho_com_o_fim_da_divisao_e_a_pasta_antiga(tmp_path):
+    """O fim da divisão é um só na pasta: a parte de outra busca (o meio do TJPE) sem caminho não foi começada.
+
+    Sem a restrição à raiz, o meio que cabe no teto ia à divisão só porque o outro meio tinha sido dividido.
+    """
+    retomada = _na_pasta(tmp_path)
+    try:
+        fisico, eletronico = retomada.parte("FISICO"), retomada.parte("ELETRONICO")
+        assert fisico.manter_divisao(dividir=True)
+        fisico.fixar_fim(HOJE.isoformat())
+
+        assert eletronico.caminho is None
+        assert not eletronico.manter_divisao(dividir=False)
+        assert retomada.caminho == "divisao"  # a raiz sem caminho, com o fim fixado: a pasta antiga
+    finally:
+        retomada.fechar()
 
 
 def test_laco_comum_sem_indice_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):

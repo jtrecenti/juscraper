@@ -520,7 +520,10 @@ class _Coleta(Generic[_Pagina]):
         único acima do alcance), a do laço comum: as páginas que faltam para ``paginas=`` ou, numa lista entre
         várias do índice, a de :meth:`ListaEmCurso.mensagem`.
         """
-        busca, baixadas = self.busca, _sem_repetidos(self.busca, self.janelas)
+        busca = self.busca
+        if not self.dividiu and not self._lista.baixadas and isinstance(exc, busca.recusas):
+            return  # como no laço comum: a recusa na página 1 de uma lista sobe como veio
+        baixadas = _sem_repetidos(busca, self.janelas)
 
         def mensagem() -> str:
             if self.dividiu:
