@@ -49,10 +49,6 @@ LACOS: dict[str, str] = {
 }
 ABERTURA_A_MAO = ("abrir_retomada", "Retomada")
 
-_TJSP_POR_PROCESSO = (
-    "item com quatro tabelas (cpopg) e laço em disco com registro próprio de falhas: fica para um PR próprio (#9)"
-)
-
 # caminho -> (chamadas sem ``retomada=``, motivo)
 EXCECOES: dict[str, tuple[int, str]] = {}
 
@@ -71,8 +67,6 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("jusbr", "auth_govbr"): _LOGIN,
     ("pdpj", "auth"): _LOGIN,
     ("pdpj", "auth_govbr"): _LOGIN,
-    ("tjsp", "cpopg"): _TJSP_POR_PROCESSO,
-    ("tjsp", "cposg"): _TJSP_POR_PROCESSO,
 }
 
 #: Arquivos com pasta de retomada própria, até a migração para o motor comum. As pastas antigas do STF

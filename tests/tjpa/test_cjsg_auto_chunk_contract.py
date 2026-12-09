@@ -19,7 +19,8 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpa import download
-from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError, partir_ao_meio
+from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
+from juscraper.utils.janelas_de_data import partir_ao_meio
 from tests._helpers import PortalComTeto, load_sample
 
 TETO = 10

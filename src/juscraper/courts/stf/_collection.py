@@ -14,7 +14,7 @@ from collections.abc import Callable
 import pandas as pd
 
 from ...core.parse_utils import tabela
-from ...utils.divisao_por_data import partir_ao_meio
+from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, utc_now
 from ._coleta import _bound, bounds_payload, document_ids, exact_total

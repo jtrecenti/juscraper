@@ -22,7 +22,7 @@ from typing import Annotated, Any, ClassVar, Literal, Self
 import pandas as pd
 from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator, model_validator
 
-from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, RetomadaMixin
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
     InputCJPGEsaj,
@@ -114,8 +114,8 @@ METHOD_API_REMOVIDO = (
 )
 
 
-class _ConsultaPorCnjTJSP(CnjInputBase):
-    """``id_cnj`` e ``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
+class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
+    """``id_cnj``, ``method`` e ``retomada`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
 
     ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
     de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
