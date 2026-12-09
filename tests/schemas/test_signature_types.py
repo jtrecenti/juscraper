@@ -17,15 +17,15 @@ from __future__ import annotations
 
 import inspect
 import typing
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import date
 
 import numpy as np
-import pandas as pd
 import pytest
 from pydantic.fields import FieldInfo
 
 from juscraper.schemas import PaginasMixin
+from juscraper.schemas.lote import IdsDoLote
 from juscraper.utils.params import DATE_CANONICAL
 from tests.schemas._registro import is_stub, schemas_mapeados
 
@@ -44,6 +44,16 @@ class Caso(typing.NamedTuple):
 #: coage os itens (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria
 #: ``list[np.int64]`` no mypy.
 PAGINAS_ASSINATURA = int | np.integer | list | range | None
+
+
+def _regra_ids_do_lote(caso: Caso) -> object:
+    """Campo com :class:`IdsDoLote` anota o id ou a coleção que aceita (:attr:`IdsDoLote.assinatura`).
+
+    O schema guarda a coleção como lista e não confere os itens: o id inválido
+    (a célula vazia) vira linha ``entrada_invalida``, sem recusar o lote.
+    """
+    marca = IdsDoLote.no_campo(caso.info)
+    return None if marca is None else marca.assinatura
 
 
 def _regra_data_canonica(caso: Caso) -> object:
@@ -83,6 +93,7 @@ def _regra_pesquisa_none(caso: Caso) -> object:
 #: Diferencas legitimas entre assinatura e schema, por categoria. A primeira
 #: que se aplica ao campo da a anotacao esperada; sem nenhuma, vale a do schema.
 REGRAS: dict[str, Callable[[Caso], object]] = {
+    "ids_do_lote": _regra_ids_do_lote,
     "data_canonica": _regra_data_canonica,
     "paginas": _regra_paginas,
     "none_usa_o_padrao": _regra_none_usa_o_padrao,
@@ -100,36 +111,10 @@ AMPLIADOS: dict[tuple[str, str], str] = {
 
 #: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.
 ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
-    ("tse", "codigos_decisao"): (
-        Iterable[int | np.integer | float | str],
-        "a assinatura anota os códigos válidos (o float de valor inteiro é o código lido de CSV com "
-        "célula vazia); o schema guarda a coleção como lista e não confere os "
-        "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
-    ),
-    ("stm", "acordaos"): (
-        pd.DataFrame | str | Iterable[str],
-        "o field_validator do schema converte o DataFrame do cjsg, a lista de ids ou um id só na lista de "
-        "AcordaoComModais",
-    ),
-    ("stm", "id_processo"): (
-        str | Iterable[str | None],
-        "um id ou a coluna id_processo de listar_processos; o schema guarda a coleção como lista e não "
-        "confere os itens, porque o id inválido (a célula vazia de um eletrônico) vira linha entrada_invalida",
-    ),
-    ("stm", "id_sessao"): (
-        str | Iterable[str | None],
-        "um id ou a coluna id_sessao de listar_sessoes; o schema guarda a coleção como lista e não "
-        "confere os itens, porque o id fora da forma do eproc vira linha entrada_invalida",
-    ),
     ("tjrs", "secao"): (
         str | None,
         'texto livre: o schema ignora caixa, acento e espacos ("Cível" vira "civel") '
         "antes de comparar com o Literal",
-    ),
-    ("tjsp", "id_cnj"): (
-        str | Iterable[str],
-        "um CNJ ou qualquer coleção; o field_validator do schema guarda a coleção como lista e não confere os "
-        "itens, porque o CNJ inválido (a célula vazia) vira linha entrada_invalida",
     ),
 }
 

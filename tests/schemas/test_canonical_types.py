@@ -15,7 +15,9 @@ Dois enforcamentos em schemas concretos Input/Output (mapeados em
 :data:`TYPE_GRACE_PERIOD` documenta as excecoes de tipo conhecidas,
 cada uma com o motivo: TJPI/TJGO nao convertem ``data_publicacao`` para
 ``date`` (pendente de limpeza no parser) e as linhas da Corte IDH no TJPR
-saem sem ``processo`` (permanente, imposta pela fonte).
+saem sem ``processo`` (permanente, imposta pela fonte). O campo de Input com
+:class:`~juscraper.schemas.lote.IdsDoLote` (a coleção de ids de um lote,
+guardada sem conferir os itens) fica fora do tipo canonico, sem excecao.
 """
 from __future__ import annotations
 
@@ -32,6 +34,7 @@ from juscraper.schemas import (
     OutputRelatoriaMixin,
     SearchBase,
 )
+from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
 
 # Fonte da verdade Input: bases/mixins que concretos de Input podem
@@ -112,12 +115,6 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
     # a falha vem antes de saber os processos. Excecao permanente.
     ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
-    # O CNJ invalido (a celula vazia, o numero de uma coluna numerica) vira a
-    # linha ``entrada_invalida`` do lote, e os demais seguem: ``list[str]``
-    # recusaria o lote inteiro. O schema guarda a colecao como ``list[Any]``,
-    # sem conferir os itens. Excecao permanente.
-    ("InputCPOPGTJSP", "id_cnj"): "TJSP: o CNJ invalido vira linha entrada_invalida, sem recusar o lote",
-    ("InputCPOSGTJSP", "id_cnj"): "TJSP: o CNJ invalido vira linha entrada_invalida, sem recusar o lote",
 }
 
 
@@ -152,6 +149,10 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
         if name not in palette:
             continue
         if (class_name, name) in TYPE_GRACE_PERIOD:
+            continue
+        # A coleção de ids de um lote (``id_cnj`` do TJSP) é guardada como lista
+        # sem conferir os itens: o id inválido vira linha ``entrada_invalida``.
+        if not _is_output(class_name) and IdsDoLote.no_campo(info) is not None:
             continue
         canonical = palette[name]
         if info.annotation != canonical:

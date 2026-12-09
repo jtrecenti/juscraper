@@ -16,13 +16,14 @@ validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
 from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase
+from ...schemas.lote import IdsDoLote
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._esaj.schemas import (
     InputCJPGEsaj,
@@ -114,6 +115,13 @@ METHOD_API_REMOVIDO = (
 )
 
 
+def _recusa_do_id_cnj(valor: object) -> str:
+    """A mensagem do ``TypeError`` de ``id_cnj`` que não é número CNJ nem coleção deles."""
+    tabela = isinstance(valor, (pd.DataFrame, Mapping))
+    dica = '; para a tabela, passe a coluna dos números, como df["id_cnj"]' if tabela else ""
+    return f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}{dica}."
+
+
 class _ConsultaPorCnjTJSP(CnjInputBase):
     """``id_cnj`` e ``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
 
@@ -126,19 +134,8 @@ class _ConsultaPorCnjTJSP(CnjInputBase):
     coleção levantam ``TypeError``.
     """
 
-    id_cnj: Annotated[list[Any], ImpressaoNaIdentidade()]
+    id_cnj: Annotated[list[Any], IdsDoLote(str, recusa=_recusa_do_id_cnj), ImpressaoNaIdentidade()]
     method: Literal["html"] = "html"
-
-    @field_validator("id_cnj", mode="before")
-    @classmethod
-    def _lista(cls, valor: object) -> list[Any]:
-        if isinstance(valor, str):
-            return [valor]
-        tabela = isinstance(valor, (pd.DataFrame, Mapping))
-        if isinstance(valor, Iterable) and not tabela and not isinstance(valor, (bytes, bytearray)):
-            return list(valor)
-        dica = '; para a tabela, passe a coluna dos números, como df["id_cnj"]' if tabela else ""
-        raise TypeError(f"id_cnj deve ser um número CNJ ou uma coleção deles, não {type(valor).__name__}{dica}.")
 
     @field_validator("method", mode="before")
     @classmethod
