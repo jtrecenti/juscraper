@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import errno
 import logging
+from typing import Any
 
 import pytest
 import requests
@@ -91,7 +92,7 @@ def _pedir(conteudo=b"%PDF-1.7", erro=None, pedidas=None, id_peca=None):
 
 def test_baixar_pecas_segue_depois_da_peca_que_falha(tmp_path, caplog):
     """O erro ao pedir uma peça fica só nela, com o motivo da exceção; a falha devolvida e a pronta também."""
-    pecas = [
+    pecas: list[Peca | dict[str, Any]] = [
         Peca("a", tmp_path / "p" / "a.pdf", _pedir(erro=requests.exceptions.ReadTimeout("lento"))),
         Peca("b", tmp_path / "p" / "b.pdf", _pedir({"id": "b", "motivo_falha": "resposta_inesperada"})),
         {"id": "../x", "motivo_falha": "resposta_inesperada"},
