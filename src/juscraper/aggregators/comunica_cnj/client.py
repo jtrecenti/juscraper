@@ -22,7 +22,7 @@ from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_iso, tabela
-from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
+from ...utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -210,8 +210,11 @@ class ComunicaCNJScraper(HTTPScraper):
             raise
 
         def baixar(retomada: Retomada | None) -> list:
-            if inp.paginas_normalizadas is None and inp.auto_chunk:
-                return baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp), retomada=retomada)
+            # A busca inteira vai ao ponto de entrada comum, que decide entre a divisão e o laço pela página 1; a
+            # seleção explícita fica no laço próprio, que não recusa a página além do teto (ver ``_baixar_paginas``).
+            if inp.paginas_normalizadas is None:
+                busca = self._busca_com_teto(inp)
+                return baixar_com_teto(busca, None, *_datas(inp), auto_chunk=inp.auto_chunk, retomada=retomada)
             return self._baixar_paginas(inp, retomada)
 
         brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
@@ -224,7 +227,7 @@ class ComunicaCNJScraper(HTTPScraper):
         return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
 
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
-        """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
+        """A busca de ``inp`` com o teto e a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
             **leitores_json(RESPOSTA),
             tribunal="ComunicaCNJ",
@@ -237,12 +240,13 @@ class ComunicaCNJScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             teto_da_contagem=_TETO,
             data_do_item=_data_disponibilizacao,
+            nome_dos_itens="comunicações",
         )
 
     def _baixar_paginas(
         self, inp: InputListarComunicacoesComunicaCNJ, retomada: Retomada | None = None
     ) -> list[object]:
-        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``.
+        """As páginas pedidas com ``paginas`` explícito, que não recusa a página além do teto.
 
         Com ``retomada``, cada página vai para a pasta e a lista volta vazia.
         """

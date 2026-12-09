@@ -36,7 +36,7 @@ from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -296,6 +296,31 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     assert "faltam as páginas range(3, " in str(erro.value)
     assert "que podem ser pedidas de novo com paginas=." in str(erro.value)
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
+
+
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribunal, mocker, tmp_path):
+    """A página 1 decide: com ``auto_chunk``, a busca que cabe no teto faz os pedidos e grava a pasta de ``False``.
+
+    Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
+    da divisão no manifesto; só o portal com índice (TJMG, TJPE) decidia pela
+    página 1 (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    """
+    mocker.patch("time.sleep")
+    PORTAIS[tribunal][0]()
+    scraper = jus.scraper(tribunal)
+    scraper.cjsg_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")
+    sem_auto_chunk = _paginas_pedidas(tribunal)
+    responses.calls.reset()
+
+    scraper.cjsg_download("dano moral", retomada=tmp_path / "com")
+
+    assert _paginas_pedidas(tribunal) == sem_auto_chunk
+    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    assert divisao is None
+    assert caminhos == {"": "laco"}
 
 
 @responses.activate

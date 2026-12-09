@@ -15,7 +15,12 @@ O gate reprova, nos raspadores (``courts/`` e ``aggregators/``):
   antes de um valor formatado (``f"pelo menos {total}"``) ou a constante
   ``"pelo menos "`` solta, que vai concatenada ao número.
 
-As exceções ficam em ``EXCECOES_PELO_MENOS``, com o número de ocorrências e o motivo.
+- o raspador que usa ``baixar_dividindo_por_data`` direto, e não por
+  ``baixar_com_teto``: é ali que a página 1 decide entre a divisão e o laço
+  comum, e a busca que cabe no teto não vai à divisão (item 8).
+
+As exceções ficam em ``EXCECOES_PELO_MENOS``, com o número de ocorrências e o
+motivo, e em ``EXCECOES_DIVISAO_DIRETA``, com o motivo.
 
 Fragilidade: o gate vê só o texto escrito no módulo. "pelo menos" montado por
 ``%``, ``format`` ou concatenação de outra constante (``"pelo" + " menos "``)
@@ -24,7 +29,9 @@ não é contagem de resultados (``f"Aguarde pelo menos {minutos} minutos"``)
 também reprova: vai para ``EXCECOES_PELO_MENOS``, com o motivo. O gate do tipo
 apagado vê só o nome ``ContagemComTeto``: um tipo com os mesmos campos sob
 outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
-do CONTRIBUTING.
+do CONTRIBUTING. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
+importado ou usado no módulo: a divisão chamada por outro nome (um
+``getattr``, um alias de outro módulo) passa, e a revisão a recusa pelo item 8.
 """
 from __future__ import annotations
 
@@ -43,6 +50,18 @@ EXCECOES_PELO_MENOS: dict[str, tuple[int, str]] = {
         1,
         "a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
         "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)",
+    ),
+}
+
+DIVISAO = "baixar_dividindo_por_data"
+
+# caminho -> motivo
+EXCECOES_DIVISAO_DIRETA: dict[str, str] = {
+    "aggregators/falcao/client.py": (
+        "escolhe à mão entre a divisão e o laço: a busca com paginas=None e auto_chunk vai inteira à divisão, "
+        "também abaixo dos 200 documentos, e a pasta antiga do Falcão (falcao/_checkpoint.py, até a 0.8.0) "
+        "segue pelas janelas dela; passar por baixar_com_teto mexe na área fechada do Falcão e fica para sessão "
+        "própria (CONTRIBUTING > Limites conhecidos da paginação)"
     ),
 }
 
@@ -117,3 +136,41 @@ def test_o_gate_reconhece_o_pelo_menos_a_mao():
     tipo = ast.parse('_TETO = pagination.ContagemComTeto("TJXX", 30, "data_julgamento")\nclass ContagemComTeto: ...')
     assert sum(map(_usa_o_tipo_apagado, ast.walk(tipo))) == 2
     assert _linhas_com_pelo_menos(ast.parse('x = f"pelo menos {n}"\ny = "pelo menos " if parou else ""')) == [1, 2]
+
+
+def _linhas_com_a_divisao(arvore: ast.AST) -> list[int]:
+    """As linhas em que ``arvore`` importa ou usa ``baixar_dividindo_por_data``."""
+    return sorted({
+        no.lineno
+        for no in nos_da_arvore(arvore)
+        if (isinstance(no, ast.ImportFrom) and any(alias.name == DIVISAO for alias in no.names))
+        or (isinstance(no, ast.Name | ast.Attribute) and nome_de(no) == DIVISAO)
+    })
+
+
+def test_busca_abaixo_do_teto_nao_vai_a_divisao():
+    """O raspador baixa a busca com teto por ``baixar_com_teto``, em que a página 1 decide entre a divisão e o laço.
+
+    Só a busca que passa do alcance vai à divisão. Antes, TJBA, TJMT, TJPA, TJPB e TJRO (por
+    ``baixar_com_teto``) e o ComunicaCNJ (direto) mandavam à divisão também a busca que cabia no teto, com
+    outra pasta de retomada e outro laço de páginas.
+    """
+    usos = {rel: linhas for rel, arvore in _dos_raspadores().items() if (linhas := _linhas_com_a_divisao(arvore))}
+    reprovados = {rel: linhas for rel, linhas in usos.items() if rel not in EXCECOES_DIVISAO_DIRETA}
+    sobrando = sorted(EXCECOES_DIVISAO_DIRETA.keys() - usos.keys())
+    assert not reprovados, (
+        f"{DIVISAO} direto num raspador: {reprovados}. Declare a BuscaComTeto e chame baixar_com_teto, que divide "
+        "só a busca que passa do alcance. Exceção deliberada vai em EXCECOES_DIVISAO_DIRETA, com o motivo."
+    )
+    assert not sobrando, f"Exceção que não vale mais em EXCECOES_DIVISAO_DIRETA: {sobrando}; retire-a."
+
+
+def test_o_gate_reconhece_a_divisao_direta():
+    """Metateste: o import e a chamada, solta ou pelo módulo, reprovam; ``baixar_com_teto`` passa."""
+    codigo = (
+        "from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data\n"
+        "baixar_com_teto(busca, None, None, None, auto_chunk=True)\n"
+        "baixar_dividindo_por_data(busca, None, None)\n"
+        "divisao_por_data.baixar_dividindo_por_data(busca, None, None)\n"
+    )
+    assert _linhas_com_a_divisao(ast.parse(codigo)) == [1, 3, 4]

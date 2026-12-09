@@ -522,6 +522,17 @@ class PortalComTeto:
         self.pedidos.append(pedido)
 
 
+def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
+    """Os arquivos de página da pasta de ``retomada``, o fim da divisão e os caminhos gravados no manifesto.
+
+    A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
+    laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
+    """
+    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
+    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+    return arquivos, manifesto["divisao"], manifesto["caminhos"]
+
+
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:
     """O próprio ``erro``, com ``nota`` (``add_note``) quando há nota; para os testes das notas nas mensagens."""
     if nota:

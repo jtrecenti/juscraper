@@ -522,17 +522,37 @@ def test_parse_que_falha_no_parcial_deixa_subir_a_falha_da_pagina_com_nota(divid
     assert any("não puderam ser lidas (ValueError('parse quebrado'))" in nota for nota in erro.value.__notes__)
 
 
-def test_falha_numa_lista_do_indice_da_busca_que_nao_foi_dividida_guarda_as_anteriores():
-    """Quem chama com o índice só divide acima do teto; chamada direta abaixo dele segue a mesma regra."""
-    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
-    portal.falhar_na_lista = ("b", 1)
+@pytest.mark.parametrize(
+    ("falha", "faltam", "n_linhas"), [(("b", 1), "a lista inteira", 6), (("b", 2), "as páginas [2]", 8)]
+)
+def test_falha_numa_lista_do_dia_unico_acima_do_alcance_tem_a_mensagem_do_laco_comum(falha, faltam, n_linhas):
+    """O dia único acima do alcance vai à divisão, que não o parte e baixa cada lista do índice (o TJPE em "todos").
 
-    with pytest.raises(ColetaParcialError, match="TJXX: a busca parou numa lista do índice") as erro:
-        baixar_dividindo_por_data(portal.busca(), None, None)
+    Antes, a falha na lista "b" dizia só "a busca parou numa lista do índice"; agora a falha numa lista tem um
+    texto só, o do laço comum.
+    """
+    dia = PISO.isoformat()
+    itens = [{**item, "data": PISO} for item in _itens_em_listas(10, em_b=4)]  # 6 na "a" e 4 na "b": 10 > 6
 
-    assert "o resto dessa lista e as listas seguintes não foram baixados" in str(erro.value)
-    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6, 5]  # a lista "a" inteira
-    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    def falhar(*, auto_chunk: bool) -> ColetaParcialError:
+        portal = _PortalComIndice(itens, teto=6)
+        portal.falhar_na_lista = falha
+        busca = portal.busca()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with pytest.raises(ColetaParcialError) as erro:
+                baixar_com_teto(busca, None, dia, dia, auto_chunk=auto_chunk)
+        assert portal.pedidos == [(PISO, PISO, 1)]  # o índice do dia, uma vez: a divisão não o parte
+        return erro.value
+
+    na_divisao, no_laco_comum = falhar(auto_chunk=True), falhar(auto_chunk=False)
+
+    assert str(na_divisao) == str(no_laco_comum)
+    assert str(na_divisao).startswith(f"TJXX: a página {falha[1]} da lista 'b' falhou (ConnectionError")
+    assert str(na_divisao).endswith(f"da lista 'b', faltam {faltam}.")
+    assert na_divisao.falhas == [(None, None, na_divisao.__cause__)]
+    pd.testing.assert_frame_equal(na_divisao.resultado, no_laco_comum.resultado)
+    assert len(na_divisao.resultado) == n_linhas  # a lista "a" inteira e, na falha da página 2, a 1 da "b"
 
 
 def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_paginas_que_faltam():
@@ -1317,6 +1337,62 @@ def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_ch
     assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
 
 
+def _no_laco_com_teto(portal: _Portal, pasta, *, auto_chunk: bool) -> pd.DataFrame:
+    """``baixar_com_teto`` da busca inteira com ``retomada``, e a leitura da pasta."""
+    busca = _busca(portal)
+    retomada = _na_pasta(pasta)
+    try:
+        assert baixar_com_teto(busca, None, None, None, auto_chunk=auto_chunk, retomada=retomada) == []
+    finally:
+        retomada.fechar()
+    return tabela_da_retomada(pasta, busca.parse)
+
+
+def _arquivos(pasta) -> list[str]:
+    return sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+
+
+def test_busca_abaixo_do_teto_com_auto_chunk_vai_ao_laco_comum(tmp_path):
+    """A página 1 decide também sem índice: a busca que cabe no teto faz os pedidos e grava a pasta do laço comum.
+
+    Antes, com ``paginas=None`` e ``auto_chunk``, ela ia inteira à divisão, que a gravava por janela e fixava o
+    fim da divisão no manifesto, e só o portal com índice decidia pela página 1.
+    """
+    com, sem = _Portal(_um_por_dia(5), teto=6), _Portal(_um_por_dia(5), teto=6)
+
+    pd.testing.assert_frame_equal(
+        _no_laco_com_teto(com, tmp_path / "com", auto_chunk=True),
+        _no_laco_com_teto(sem, tmp_path / "sem", auto_chunk=False),
+    )
+
+    assert com.pedidos == sem.pedidos == [(None, None, 1), (None, None, 2), (None, None, 3)]
+    assert _arquivos(tmp_path / "com") == _arquivos(tmp_path / "sem")
+    manifesto = json.loads((tmp_path / "com" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifesto["divisao"] is None
+
+
+def test_pasta_abaixo_do_teto_gravada_pela_divisao_segue_retomavel(tmp_path):
+    """A pasta que a divisão gravou antes de a página 1 decidir (a busca que cabia no teto) termina pela divisão.
+
+    Ela não tem caminho gravado, só o fim da divisão; a retomada pede a página 1, que conta a janela, como na
+    divisão de antes, e as que faltam.
+    """
+    esperado = _ids(_baixar(_Portal(_um_por_dia(5), teto=6)))
+    antigo = _Portal(_um_por_dia(5), teto=6)
+    antigo.falhar_em = (None, None, 3)
+    with pytest.raises(ColetaParcialError):
+        _baixar_na_pasta(antigo, tmp_path)  # como gravava baixar_com_teto antes do fechamento da divisão
+    manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifesto["divisao"] is not None
+    assert not manifesto["caminhos"]
+
+    portal = _Portal(_um_por_dia(5), teto=6)
+    df = _no_laco_com_teto(portal, tmp_path, auto_chunk=True)
+
+    assert df["id"].tolist() == esperado
+    assert portal.pedidos == [(None, None, 1), (None, None, 3)]
+
+
 def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
     """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
     _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
@@ -1426,22 +1502,23 @@ def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwar
 
     assert df["id"].tolist() == esperado
     janela = (_data(falha[0]), _data(falha[1]), 1)
-    # De novo, só o índice da busca (que baixar_com_teto lê antes de decidir) e o da janela interrompida,
-    # e a página 1 da lista interrompida, para ler o total; nenhuma janela nem lista completa.
-    assert set(portal.pedidos) & set(indices_antes) == {(None, None, 1), janela}
+    # De novo, só o índice da janela interrompida e a página 1 da lista interrompida, para ler o total; nem o
+    # índice da busca, que a pasta dividida não precisa para decidir, nem janela ou lista completa.
+    assert set(portal.pedidos) & set(indices_antes) == {janela}
     assert set(portal.pedidos_nas_janelas) & set(listas_antes) == {(*falha[:3], 1)}
     assert portal.pedidos_nas_janelas[:2] == [(*falha[:3], 1), falha]
     assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
 
 
-def test_divisao_com_indice_completa_so_pede_o_indice_da_busca(tmp_path):
+def test_divisao_com_indice_completa_nao_pede_nada(tmp_path):
+    """A pasta dividida segue dividida sem a página 1 para decidir: a coleta completa volta sem requisição."""
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     primeira = _indice_na_pasta(portal, tmp_path)
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
 
     segunda = _indice_na_pasta(portal, tmp_path)
 
-    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos == []
     assert portal.pedidos_de_lista == []
     pd.testing.assert_frame_equal(primeira, segunda)
 

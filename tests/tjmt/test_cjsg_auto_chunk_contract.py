@@ -18,7 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmt import download
-from tests._helpers import PortalComTeto, load_sample
+from tests._helpers import PortalComTeto, load_sample, pasta_da_retomada
 from tests.tjmt.test_cjsg_contract import API_URL, HOME_URL, _add_config
 
 TETO = 10
@@ -135,3 +135,28 @@ def test_falha_na_busca_que_cabe_no_teto_levanta_coleta_parcial_com_as_paginas_b
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
     assert len(erro.value.resultado) == 5
     assert {"processo", "ementa", "data_publicacao"} <= set(erro.value.resultado.columns)
+
+
+def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(portal, tmp_path):
+    """A página 1 decide: com ``auto_chunk``, a busca que cabe no teto faz os pedidos e grava a pasta de ``False``.
+
+    Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim da divisão no manifesto.
+    """
+    tjmt = jus.scraper("tjmt")
+    # De 17 a 21/03, 6 acórdãos: cabem no teto de 10, em duas páginas de 5.
+    busca = functools.partial(
+        tjmt.cjsg_download, "dano moral",
+        data_publicacao_inicio="17/03/2025", data_publicacao_fim="21/03/2025", tamanho_pagina=5,
+    )
+    busca(auto_chunk=False, retomada=tmp_path / "sem")
+    sem_auto_chunk = list(portal.pedidos)
+    portal.pedidos.clear()
+
+    busca(retomada=tmp_path / "com")
+
+    assert portal.pedidos == sem_auto_chunk
+    assert len(sem_auto_chunk) == 2
+    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    assert divisao is None
+    assert caminhos == {"": "laco"}

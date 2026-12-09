@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from juscraper.core.avisos import avisar
-from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, maior_pagina
+from juscraper.core.failures import descrever_erro
+from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, descrever_paginas, maior_pagina
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -276,3 +277,42 @@ class ListaDoIndice(Generic[_Pagina]):
     def __call__(self, pagina: int) -> _Pagina:
         """A página (1-based) da lista."""
         return self.pedir(pagina)
+
+
+@dataclass
+class ListaEmCurso:
+    """A lista que a coleta baixa, para o texto do ``ColetaParcialError`` da falha nela.
+
+    ``nome`` é o da lista entre várias do índice (:func:`nome_da_lista`), e
+    ``None`` na lista única da busca ou da janela, que tem o texto do laço
+    comum (``mensagem_de_coleta_parcial``). ``total`` e ``baixadas`` contam as
+    páginas da lista na divisão que não se divide (o dia único acima do
+    alcance); o laço comum conta as suas.
+    """
+
+    tribunal: str
+    nome: str | None = None
+    seguintes: list[str] = field(default_factory=list)
+    total: int = 0
+    baixadas: int = 0
+
+    def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
+        """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
+
+        ``paginas=`` vale para todas as listas, e o texto não sugere pedir de
+        novo só as que faltam. É o mesmo no laço comum e na divisão.
+        """
+        faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
+        texto = (
+            f"{self.tribunal}: a página {falhou} da lista {self.nome} falhou ({descrever_erro(exc)}), e a busca "
+            f"parou. As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
+            f"da lista {self.nome}, faltam {faltam}"
+        )
+        if not self.seguintes:
+            return texto + "."
+        return texto + f", e as listas seguintes, {', '.join(self.seguintes)}, não foram baixadas."
+
+
+def nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
+    """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
+    return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"

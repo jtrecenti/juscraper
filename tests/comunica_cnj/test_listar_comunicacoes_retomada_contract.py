@@ -6,6 +6,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from tests._helpers import pasta_da_retomada
 from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_janela, _add_page
 
 pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -55,3 +56,27 @@ def test_divisao_por_data_com_retomada_da_a_mesma_tabela(mocker, tmp_path):
     pd.testing.assert_frame_equal(com_retomada, sem_retomada)
     pd.testing.assert_frame_equal(de_novo, sem_retomada)
     assert len(responses.calls) == pedidos
+
+
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(mocker, tmp_path):
+    """A página 1 decide: com ``auto_chunk``, a busca que cabe no teto faz os pedidos e grava a pasta de ``False``.
+
+    Antes, o ComunicaCNJ escolhia à mão: toda busca com ``paginas=None`` e
+    ``auto_chunk`` ia à divisão, que a gravava por janela e fixava o fim da
+    divisão no manifesto. Agora a busca inteira passa por ``baixar_com_teto``.
+    """
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/single_page.json", pesquisa="resolucao", pagina=1)
+    cnj = jus.scraper("comunica_cnj")
+    cnj.listar_comunicacoes(pesquisa="resolucao", auto_chunk=False, retomada=tmp_path / "sem")
+    sem_auto_chunk = [chamada.request.url for chamada in responses.calls]
+    responses.calls.reset()
+
+    cnj.listar_comunicacoes(pesquisa="resolucao", retomada=tmp_path / "com")
+
+    assert [chamada.request.url for chamada in responses.calls] == sem_auto_chunk
+    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    assert divisao is None
+    assert caminhos == {"": "laco"}
