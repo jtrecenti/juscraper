@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import dataclasses
 import functools
 import time
 from collections.abc import Callable, Hashable, Iterator
@@ -461,6 +462,8 @@ def _baixar_na_pasta(
     na pasta só fecha a janela aberta que se parte.
     """
     fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
+    # A regra de corte da sessão que fixou o fim (Retomada.corte_proporcional): a retomada refaz as mesmas janelas.
+    busca = dataclasses.replace(busca, corte_proporcional=busca.corte_proporcional and retomada.corte_proporcional)
     coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
@@ -481,7 +484,6 @@ class _Coleta(Generic[_Pagina]):
 
     def __init__(self, busca: BuscaComTeto[_Pagina], primeira: _Pagina | None = None) -> None:
         self.busca = busca
-        self.corte_proporcional = busca.corte_proporcional  # sem ele, toda janela é partida ao meio
         self.janelas: list[list[_Pagina]] = []
         # O total da busca original, conhecido na primeira divisão; zero enquanto ela não foi dividida.
         self.total_da_busca = 0
@@ -573,7 +575,7 @@ class _Coleta(Generic[_Pagina]):
 
         O limite aberto é fechado em ``self.fim`` (o fixado na retomada) ou
         hoje, e em ``busca.piso``. Com o total real e
-        ``self.corte_proporcional``, a janela é cortada de uma vez em
+        ``busca.corte_proporcional``, a janela é cortada de uma vez em
         ``busca.partes_do_corte(total)`` partes; com a contagem parada, ou sem o
         corte proporcional, em duas (:func:`partir_em`). As filhas não têm dia
         em comum. O dia único acima do alcance
@@ -587,7 +589,7 @@ class _Coleta(Generic[_Pagina]):
         janela = (janela[0], janela[1] or self.fim)
         inicio, fim = fechar_janela(janela, busca.piso)
         if inicio < fim:
-            proporcional = self.corte_proporcional and not busca.contagem_parou(total)
+            proporcional = busca.corte_proporcional and not busca.contagem_parou(total)
             return list(partir_em(inicio, fim, busca.partes_do_corte(total) if proporcional else 2))
         return [(inicio, fim)] if None in janela else []
 
@@ -756,8 +758,6 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         primeira: _Pagina | None = None,
     ) -> None:
         super().__init__(busca, primeira)
-        # A regra de corte da sessão que fixou o fim (Retomada.corte_proporcional): a retomada refaz as mesmas janelas.
-        self.corte_proporcional = busca.corte_proporcional and retomada.corte_proporcional
         self.retomada = retomada
         self.fim = fim  # o fixado na primeira sessão
         self._vistas: set[Hashable] = set()

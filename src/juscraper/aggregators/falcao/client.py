@@ -690,13 +690,14 @@ class FalcaoScraper(HTTPScraper):
     ) -> None:
         """Baixa em ``destino`` a busca que passa do alcance, dividida por data de juntada.
 
-        Sem ``checkpoint``, a página 1 da busca, já gravada por ``_coletar`` na
-        mesma ordem, é a primeira que a divisão pede: sai do disco, sem nova
-        requisição, e cada página recebida vai logo para ``destino``, como no
-        laço comum: a interrupção não perde a cota gasta. Com ``checkpoint``,
-        as janelas vão até o fim fixado no manifesto, e cada página fica na
-        pasta da sua janela (:class:`._checkpoint.BuscaNoCheckpoint`): a retomada refaz a
-        mesma divisão lendo do disco as páginas já recebidas. Ao fim, as
+        A busca vai por ``baixar_com_teto``, que pede a página 1 e a passa à
+        divisão. Sem ``checkpoint``, essa página, já gravada por ``_coletar``
+        na mesma ordem, sai do disco, sem nova requisição, e cada página
+        recebida vai logo para ``destino``, como no laço comum: a interrupção
+        não perde a cota gasta. Com ``checkpoint``, as janelas vão até o fim
+        fixado no manifesto, e cada página fica na pasta da sua janela
+        (:class:`._checkpoint.BuscaNoCheckpoint`): a retomada refaz a mesma
+        divisão lendo do disco as páginas já recebidas. Ao fim, as
         páginas são regravadas em ``destino`` sem os documentos repetidos
         entre janelas; no ``ColetaParcialError``, só sem checkpoint.
         ``anunciar=False`` cala o aviso da divisão, já emitido na sessão que a decidiu.
@@ -713,11 +714,11 @@ class FalcaoScraper(HTTPScraper):
             buscar = _checkpoint.BuscaNoCheckpoint(self._buscar_pagina, inp, checkpoint)
             fim, parse = checkpoint.fim_da_divisao, partial(_tabela_da_colecao, inp.colecao)
 
-        # O checkpoint dividido antes do corte proporcional segue partindo ao meio, com as mesmas janelas.
-        corte = checkpoint is None or checkpoint.corte_proporcional
-        busca = self._busca_com_teto(inp, buscar, parse, anunciar=anunciar, corte=corte)
+        busca = self._busca_com_teto(
+            # O checkpoint dividido antes do corte proporcional segue partindo ao meio, com as mesmas janelas.
+            inp, buscar, parse, anunciar=anunciar, corte=checkpoint is None or checkpoint.corte_proporcional,
+        )
         try:
-            # A página 1, que já disse que a busca passa do alcance, sai do disco: a decisão não custa pedido.
             paginas = self._baixar_integral(inp, busca, fim)
         except Exception as erro:
             if isinstance(buscar, _checkpoint.BuscaNoCheckpoint):
