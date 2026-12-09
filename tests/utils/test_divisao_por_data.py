@@ -1591,6 +1591,23 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     assert portal.pedidos_de_lista == []  # completa: a terceira sessão segue dividida, sem baixar
 
 
+def test_laco_comum_sem_indice_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
+    """Sem índice, a pasta do laço comum (a busca que cabia no teto) segue a mesma regra: a página 1 decide.
+
+    Antes, a busca abaixo do teto ia à divisão, que seguia pelo total gravado e não via o teto cruzado.
+    """
+    portal = _Portal(_um_por_dia(5), teto=6)
+    portal.falhar_em = (None, None, 3)
+    with pytest.raises(ColetaParcialError):
+        _no_laco_com_teto(portal, tmp_path, auto_chunk=True)
+    esperado = _ids(_baixar(_Portal(_um_por_dia(25), teto=6)))
+
+    df, avisos = _com_avisos(lambda: _no_laco_com_teto(_Portal(_um_por_dia(25), teto=6), tmp_path, auto_chunk=True))
+
+    assert any(re.search(r"passou do teto .*As 2 página\(s\) gravadas .*dividida por data", aviso) for aviso in avisos)
+    assert df["id"].tolist() == esperado
+
+
 def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path):
     """A busca dividida que agora cabe no teto segue nas mesmas janelas, sem baixar de novo pelo laço comum."""
     esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
