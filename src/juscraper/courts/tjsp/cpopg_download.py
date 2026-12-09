@@ -69,16 +69,6 @@ def caminho_do_documento(pasta_processo: str | Path, cd_documento: str) -> Path:
     return Path(pasta_processo) / PASTA_DOCUMENTOS / f"{safe_path_component(cd_documento, field='cdDocumento')}.pdf"
 
 
-def validar_download_pecas(*, baixar_movimentacoes: bool, download_pecas: bool) -> None:
-    """Recusa ``download_pecas`` onde não há links de documento para seguir."""
-    if not download_pecas:
-        return
-    if not baixar_movimentacoes:
-        raise ValueError(
-            "download_pecas=True exige baixar_movimentacoes=True: os documentos vêm das movimentações."
-        )
-
-
 # Todo erro de requests, e não só os de EXCECOES_DE_FALHA_POR_LINHA: um
 # TooManyRedirects que subisse de _PecasPublicas.baixar faria o processo
 # inteiro falhar, quando o que falhou foi um documento.

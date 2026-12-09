@@ -19,6 +19,12 @@ from tests.schemas._registro import metodos_publicos, payload_minimo, raspadores
 
 SCHEMAS_COM_DIRETORIO = [schema for schema in schemas_definidos() if "diretorio" in schema.model_fields]
 
+#: Campos que o schema exige junto com ``diretorio``, além do payload mínimo.
+_JUNTO_COM_DIRETORIO: dict[str, dict[str, object]] = {
+    # No cpopg do TJSP, diretorio só vale com download_pecas=True.
+    "InputCPOPGTJSP": {"download_pecas": True},
+}
+
 
 def _metodos_com_diretorio() -> list[tuple[str, object]]:
     casos = {}
@@ -47,7 +53,7 @@ def test_schema_com_diretorio_herda_o_mixin(schema):
 
 @pytest.mark.parametrize("schema", SCHEMAS_COM_DIRETORIO, ids=lambda schema: schema.__qualname__)
 def test_schema_aceita_path_e_texto_e_recusa_numero(schema, tmp_path):
-    payload = payload_minimo(schema)
+    payload = {**payload_minimo(schema), **_JUNTO_COM_DIRETORIO.get(schema.__qualname__, {})}
     assert schema.model_validate({**payload, "diretorio": tmp_path}).diretorio == tmp_path
     assert schema.model_validate({**payload, "diretorio": "pdfs/"}).diretorio == "pdfs/"
     with pytest.raises(ValidationError, match="diretorio"):

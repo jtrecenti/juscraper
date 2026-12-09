@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -500,11 +501,23 @@ def test_cpopg_download_pula_o_processo_ja_salvo(tmp_path, mocker, primeiro, seg
 @pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
 @responses.activate
 def test_method_api_removido_levanta_erro_sem_rede(tmp_path, metodo):
-    """``method='api'`` levanta ``ValueError`` explicando a remoção, antes de qualquer requisição."""
+    """``method='api'`` levanta ``ValidationError`` explicando a remoção, antes de qualquer requisição."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValueError, match="method='api' foi removido"):
+    with pytest.raises(ValidationError, match="method='api' foi removido"):
         getattr(scraper, metodo)(CNJ, method="api")
+
+    assert not responses.calls
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
+@responses.activate
+def test_id_cnj_que_nao_e_colecao_levanta_type_error_sem_rede(tmp_path, metodo):
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(TypeError, match="id_cnj deve ser um número CNJ ou uma coleção"):
+        getattr(scraper, metodo)(123)
 
     assert not responses.calls
 
