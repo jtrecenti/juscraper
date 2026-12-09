@@ -22,6 +22,7 @@ import juscraper as jus
 from juscraper.aggregators.falcao import _checkpoint
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.utils.pagination.retomada import FORMATO
 from tests._helpers import urls_enviadas
 from tests.falcao._pasta_antiga import AVISO_PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
@@ -85,7 +86,7 @@ def test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada(falcao, tm
     pd.testing.assert_frame_equal(df, sem_retomada)
     # Sem o JSON cru de cada página: o manifesto é o único JSON da pasta.
     assert [p.name for p in (tmp_path / "coleta").rglob("*.json")] == ["manifest.json"]
-    assert json.loads((tmp_path / "coleta" / "manifest.json").read_text(encoding="utf-8"))["formato"] == 3
+    assert json.loads((tmp_path / "coleta" / "manifest.json").read_text(encoding="utf-8"))["formato"] == FORMATO
     responses.reset()
 
     assert falcao.listar_decisoes_download("dano moral", retomada=tmp_path / "coleta") == str(tmp_path / "coleta")
