@@ -97,11 +97,16 @@ class PJeAPIScraper(HTTPScraper):
     def _validar(
         self, schema: type[CnjInputPJe], endpoint: str, id_cnj: str | list[str], **kwargs: Any
     ) -> tuple[CnjInputPJe, list[str]]:
-        """Valida pelo schema e devolve a entrada validada e a lista de CNJs com 20 dígitos."""
+        """Valida pelo schema e devolve a entrada validada e a lista de CNJs com 20 dígitos.
+
+        O rótulo do método segue no ``context`` da validação, para o aviso do
+        schema citá-lo (:class:`~juscraper.schemas.DownloadPecasMixin`).
+        """
+        rotulo = f"{type(self).__name__}.{endpoint}"
         try:
-            inp = schema(id_cnj=id_cnj, **kwargs)
+            inp = schema.model_validate({"id_cnj": id_cnj, **kwargs}, context={"metodo": rotulo})
         except ValidationError as exc:
-            raise_on_extra_kwargs(exc, f"{type(self).__name__}.{endpoint}", schema_cls=schema)
+            raise_on_extra_kwargs(exc, rotulo, schema_cls=schema)
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         return inp, [clean_cnj(c) for c in raw]
@@ -256,9 +261,7 @@ class PJeAPIScraper(HTTPScraper):
         inp, cnjs = self._validar(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
-        pecas_dir = self._pasta_das_pecas(
-            f"{type(self).__name__}.{endpoint}", diretorio=diretorio, download_pecas=download_pecas
-        )
+        pecas_dir = self._pasta_das_pecas(diretorio=inp.diretorio, download_pecas=inp.download_pecas)
         if inp.retomada is None:
             df = self._tabela(self._baixar(cnjs, app, endpoint, pecas_dir), cnjs, pecas=download_pecas)
         else:

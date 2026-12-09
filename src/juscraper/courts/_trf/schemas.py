@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from pydantic import ConfigDict
 
-from ...schemas import CnjInputBase, DiretorioMixin, OutputCnjConsultaBase, RetomadaMixin
+from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, RetomadaMixin
 
 
-class InputCpopgTRF(CnjInputBase, DiretorioMixin, RetomadaMixin):
+class InputCpopgTRF(CnjInputBase, DownloadPecasMixin, RetomadaMixin):
     """Accepted input for ``TRF5Scraper.cpopg`` and ``TJPEScraper.cpopg``.
 
     Inherits ``id_cnj``; aceita também os filtros opcionais de download
@@ -24,8 +24,6 @@ class InputCpopgTRF(CnjInputBase, DiretorioMixin, RetomadaMixin):
     amarrados à conversa Seam) é o motivo de viver junto com ``cpopg``
     em vez de num método separado.
     """
-
-    download_pecas: bool = False
 
 
 class OutputCpopgTRF(OutputCnjConsultaBase):

@@ -234,12 +234,14 @@ class TRFConsultaScraper(HTTPScraper):
         """Valida via pydantic e devolve a entrada validada e os CNJs limpos, com 20 dígitos.
 
         ``metodo`` é o método público chamado, citado no ``TypeError`` de kwarg
-        desconhecido.
+        desconhecido e, pelo ``context`` da validação, no aviso do schema
+        (:class:`~juscraper.schemas.DownloadPecasMixin`).
         """
+        rotulo = self._rotulo(metodo)
         try:
-            inp = self.INPUT_CPOPG(id_cnj=id_cnj, **kwargs)
+            inp = self.INPUT_CPOPG.model_validate({"id_cnj": id_cnj, **kwargs}, context={"metodo": rotulo})
         except ValidationError as exc:
-            raise_on_extra_kwargs(exc, self._rotulo(metodo), schema_cls=self.INPUT_CPOPG)
+            raise_on_extra_kwargs(exc, rotulo, schema_cls=self.INPUT_CPOPG)
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         return inp, [clean_cnj(c) for c in raw]
@@ -566,7 +568,7 @@ class TRFConsultaScraper(HTTPScraper):
             diretorio=diretorio,
             **kwargs,
         )
-        pecas_dir = self._pasta_das_pecas(self._rotulo("cpopg"), diretorio=diretorio, download_pecas=download_pecas)
+        pecas_dir = self._pasta_das_pecas(diretorio=inp.diretorio, download_pecas=inp.download_pecas)
         if inp.retomada is None:
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:

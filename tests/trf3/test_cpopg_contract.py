@@ -342,6 +342,7 @@ def test_composto_avisa_diretorio_sem_download_pecas(metodo: str, base_url: str,
     mensagem = rf"^TRF3Scraper\.{metodo}: diretorio=.*passe download_pecas=True\.$"
     with pytest.warns(UserWarning, match=mensagem) as avisos:
         df = getattr(scraper, metodo)(CNJ_SEM_RESULTADO, diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     assert "pecas" not in df.columns
     assert not diretorio.exists()

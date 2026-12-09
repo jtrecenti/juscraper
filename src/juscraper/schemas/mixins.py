@@ -18,7 +18,10 @@ Atual:
 - :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
   cujo download passa pelo laco de paginas comum ou pela divisao por data).
 - :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
-  STM, TSE) e das pecas do ``cpopg``/``cposg`` (PJe, TRF5, TJPE).
+  STM, TSE).
+- :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos metodos
+  compostos que baixam pecas (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
+  ``cpopg`` do TJSP), com a regra entre os dois.
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -26,11 +29,13 @@ Atual:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationInfo, field_validator, model_validator
 
+from ..core.avisos import avisar
 from ..utils.pagination import selecao_de_paginas
 from .types import InteiroSemBool, PaginasNormalizadas
 
@@ -213,6 +218,35 @@ class DiretorioMixin(BaseModel):
     """
 
     diretorio: str | Path | None = None
+
+
+class DownloadPecasMixin(DiretorioMixin):
+    """``download_pecas`` e ``diretorio`` dos métodos compostos que baixam as peças do processo.
+
+    ``diretorio`` sem ``download_pecas=True`` não baixa nada, e o pedido
+    sumiria em silêncio: o validador emite um ``UserWarning``. É aviso, e não
+    erro, porque a consulta segue e o resultado (os dados do processo)
+    continua usável. A mensagem começa pelo método público quando quem valida
+    o informa em ``context={"metodo": ...}``
+    (``schema.model_validate(..., context=...)``).
+
+    O schema com regra mais estrita sobrescreve
+    :meth:`_diretorio_com_download_pecas` com o mesmo nome (o ``cpopg`` do
+    TJSP, que apaga a pasta em que baixou, recusa as duas metades soltas).
+    """
+
+    download_pecas: bool = False
+
+    @model_validator(mode="after")
+    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> DownloadPecasMixin:
+        if self.diretorio is not None and not self.download_pecas:
+            metodo = info.context.get("metodo") if isinstance(info.context, Mapping) else None
+            prefixo = f"{metodo}: " if metodo else ""
+            avisar(
+                f"{prefixo}diretorio={self.diretorio!r} só tem efeito com download_pecas=True, "
+                "e as peças não foram baixadas. Para baixá-las, passe download_pecas=True."
+            )
+        return self
 
 
 class CountOnlyMixin(BaseModel):
