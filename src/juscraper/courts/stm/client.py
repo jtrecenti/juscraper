@@ -444,8 +444,9 @@ class STMScraper(HTTPScraper):
 
         Raises:
             ValidationError: Quando o DataFrame não tem a coluna
-                ``id_documento``, ou ``tipos`` é vazio ou tem um modal
-                desconhecido.
+                ``id_documento``, ``acordaos`` não é DataFrame, id nem
+                coleção (como um dicionário ou bytes), ou ``tipos`` é vazio
+                ou tem um modal desconhecido.
             PastaRecusadaError: Quando a pasta de ``retomada`` é de outra
                 coleta.
             ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
@@ -674,7 +675,8 @@ class STMScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, ou
-                ``id_processo`` não é um id nem uma coleção.
+                ``id_processo`` não é um id nem uma coleção, como a tabela
+                inteira (passe a coluna), um dicionário ou bytes.
             ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
                 encerra o lote; a pasta guarda os processos já consultados,
                 e repetir a chamada pede os que faltam. Sem ``retomada``, o
@@ -883,7 +885,8 @@ class STMScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, ou
-                ``id_sessao`` não é um id nem uma coleção.
+                ``id_sessao`` não é um id nem uma coleção, como a tabela
+                inteira (passe a coluna), um dicionário ou bytes.
 
         Returns:
             Uma linha por processo pautado, na ordem da pauta, com
