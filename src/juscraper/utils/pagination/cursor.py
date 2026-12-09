@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from ...core.avisos import avisar
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -62,9 +64,20 @@ class ColetaPorCursor(Generic[T]):
         return self._retomada is not None
 
     def observar(self, n_paginas: int, n_resultados: int | None) -> None:
-        """Passa o total da primeira unidade da sessão a :meth:`Retomada.observar`, que avisa se mudou."""
-        if self._retomada is not None and n_resultados is not None and self.unidade == self._primeira:
-            self._retomada.observar(n_paginas, n_resultados)
+        """Grava o total da primeira unidade da sessão e avisa se mudou desde as unidades gravadas.
+
+        A busca por cursor não recomeça (``SO_AVISA`` em ``tests/test_retomada_gates.py``, com o motivo):
+        as unidades gravadas ficam, com o aviso.
+        """
+        retomada = self._retomada
+        if retomada is None or n_resultados is None or self.unidade != self._primeira:
+            return
+        if self._primeira > 1 and (texto := retomada.mudanca_de_total(n_paginas, n_resultados)):
+            avisar(
+                f"{texto} O que já está gravado em {retomada.pasta} foi mantido e pode repetir ou omitir itens em "
+                "relação ao que vem agora; para a busca de agora inteira, use outra pasta."
+            )
+        retomada.registrar_totais(n_paginas, n_resultados)
 
     def guardar(self, conteudo: T | None, cursor: object) -> None:
         """Guarda a unidade lida com o ``cursor`` da seguinte; ``conteudo`` ``None`` é a não pedida."""

@@ -153,6 +153,71 @@ def test_total_que_muda_avisa_e_segue(tmp_path):
     assert df["numeroProcesso"].tolist() == _numeros(1, 2100)
 
 
+class _ComNovosAntesDoCursor(_Indice):
+    """O índice com ``novos`` processos a mais antes do cursor gravado: entram no total, e não no que vem depois."""
+
+    def __init__(self, novos: int, *, cortar_em: int | None = None, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.novos, self.cortar_em = novos, cortar_em
+
+    def __call__(self, request: requests.PreparedRequest) -> tuple[int, dict[str, str], str]:
+        status, cabecalhos, corpo = super().__call__(request)
+        resposta = json.loads(corpo)
+        resposta["hits"]["total"]["value"] = TOTAL + self.novos
+        if self.cortar_em is not None and self.buscas[-1][0] >= self.cortar_em:
+            resposta["hits"]["hits"] = []  # a API que corta o cursor
+        return status, cabecalhos, json.dumps(resposta)
+
+
+def test_total_que_cresce_antes_do_cursor_avisa_e_nao_prende_a_retomada(tmp_path):
+    """O cursor não recomeça com outro total, e o fim dele antes do total de agora não é término prematuro.
+
+    O processo novo antes do cursor entra no total e nunca é percorrido: sem isso, a última página, curta antes
+    do total, levantaria em toda sessão, e a retomada nunca terminaria.
+    """
+    with pytest.raises(ColetaParcialError):
+        _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", retomada=tmp_path)
+
+    indice = _ComNovosAntesDoCursor(10)
+    with pytest.warns(UserWarning, match=f"total da busca mudou de {TOTAL} para {TOTAL + 10}"):
+        df = _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=tmp_path)
+
+    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert indice.buscas[0] == (800, TAMANHO)  # continua do cursor, sem recomeçar o alias
+
+
+def test_total_que_mudou_numa_sessao_anterior_continua_valendo_como_folga(tmp_path):
+    """A folga vem do total de quando o cursor começou, e não da sessão anterior, que já gravou o total novo."""
+    with pytest.raises(ColetaParcialError):
+        _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", retomada=tmp_path)
+    with pytest.warns(UserWarning, match="mudou"), pytest.raises(ColetaParcialError):
+        _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10, cair_em=1600)}, tribunal="TJSP", retomada=tmp_path)
+
+    df = _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP", retomada=tmp_path)
+
+    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+
+
+def test_corte_do_cursor_maior_que_a_mudanca_do_total_continua_levantando(tmp_path):
+    """Com outro total, só a mudança dele pode faltar no percorrido: o cursor cortado antes levanta, sem concluir."""
+    with pytest.raises(ColetaParcialError):
+        _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", retomada=tmp_path)
+
+    with pytest.warns(UserWarning, match="mudou"), pytest.raises(ColetaParcialError, match="prematuramente"):
+        _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10, cortar_em=1200)}, tribunal="TJSP", retomada=tmp_path)
+
+    indice = _Indice()
+    with pytest.warns(UserWarning, match="mudou de 2010 para 2000"):
+        _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=tmp_path)
+    assert indice.buscas[0] == (1200, TAMANHO)  # o alias não foi concluído: continua de onde o cursor parou
+
+
+def test_sem_retomada_o_cursor_que_acaba_antes_do_total_levanta():
+    """Sem pasta (e na sessão de total igual), o fim do cursor antes do total continua sendo término prematuro."""
+    with pytest.raises(ColetaParcialError, match="prematuramente"):
+        _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP")
+
+
 def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
     alheia = tmp_path / "alheia"
     alheia.mkdir()

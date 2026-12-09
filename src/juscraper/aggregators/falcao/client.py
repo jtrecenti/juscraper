@@ -211,17 +211,17 @@ class FalcaoScraper(HTTPScraper):
         * Entre sessões o índice pode mudar. Com ``paginas`` explícito,
           ``auto_chunk=False`` ou em ``precedentes``, a retomada pede de
           novo a menor página pedida, só para ler o total de agora; se ele
-          mudou, as páginas já gravadas são mantidas e um ``UserWarning``
-          avisa que elas podem repetir ou omitir documentos em relação às
-          novas. Mudança que conserva o total (inclusive a contagem parada
+          mudou, as páginas já gravadas saem do resultado (os arquivos
+          ficam), um ``UserWarning`` avisa, e as pedidas são baixadas de
+          novo. Mudança que conserva o total (inclusive a contagem parada
           em 10000) não é detectada.
         * Com ``paginas=None`` e ``auto_chunk=True`` (o default), a coleta
           passa pela divisão por data, também quando a busca cabe nos 200
-          documentos, e a janela visitada (a busca inteira, quando não se
+          documentos, e a janela completa (a busca inteira, quando não se
           divide) segue pelo total gravado, sem contá-lo de novo: o total que
-          muda entre as sessões não é avisado. Se ele encolheu, a página
-          gravada como existente pode voltar vazia, e a retomada levanta
-          nela a cada sessão; a saída é outra pasta.
+          muda entre as sessões não é avisado. A janela interrompida é
+          contada de novo e, com outro total, baixada de novo, com
+          ``UserWarning``.
         * A pasta completa não é reaberta para documentos novos, e a
           retomada não gasta requisição. Para os documentos juntados depois,
           faça outra coleta, em outra pasta, com ``data_juntada_inicio``.
