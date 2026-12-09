@@ -20,7 +20,7 @@ from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._pje_api.download import busca_url, documento_download_url
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G
 from tests import _pje_api
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_SEM_RESULTADO = "00000000020994010000"
@@ -153,7 +153,7 @@ def test_download_devolve_a_pasta_que_o_parse_le(tmp_path) -> None:
 
 
 def _documentos(cenario: str) -> list[str]:
-    return [d["id"] for d in _pje_api.carregar(SAMPLES, f"{cenario}_documentos_page_0.json")["result"]]
+    return [d["id"] for d in _pje_api.itens_do_cenario(SAMPLES, cenario, "documentos")]
 
 
 def _registrar_pdf(id_documento: str, falha: Exception | None = None) -> None:
@@ -167,8 +167,7 @@ def _registrar_pdf(id_documento: str, falha: Exception | None = None) -> None:
 
 def _documentos_pedidos() -> list[str]:
     """Os ids dos documentos pedidos, na ordem."""
-    urls = [str(c.request.url) for c in responses.calls]
-    return [url.split("/documentos/")[1].split("/")[0] for url in urls if "/documentos/" in url]
+    return [url.split("/documentos/")[1].split("/")[0] for url in urls_enviadas() if "/documentos/" in url]
 
 
 @responses.activate

@@ -11,6 +11,7 @@ linha e coleta parcial** > **Download de PDF**.
 from __future__ import annotations
 
 import contextlib
+import stat
 from collections.abc import Callable
 from pathlib import Path
 
@@ -62,9 +63,10 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     if destino.suffix.lower() == ".pdf":
         return pdf_ja_baixado(destino)
     try:
-        return destino.is_file() and destino.stat().st_size > 0
+        info = destino.stat()
     except OSError:
         return False
+    return stat.S_ISREG(info.st_mode) and info.st_size > 0
 
 
 def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:

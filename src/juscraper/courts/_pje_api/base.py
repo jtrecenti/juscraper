@@ -30,7 +30,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper
-from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, motivo_na_pasta
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -137,7 +137,7 @@ class PJeAPIScraper(HTTPScraper):
         Com ``retomada``, cada CNJ vai para a pasta como a linha que
         :meth:`_tabela` dá a ele (unidade ``item``), e o processo com peça que
         falhou por motivo passageiro é pedido de novo na retomada
-        (:func:`~juscraper.core.pecas.motivo_na_pasta`).
+        (:meth:`~juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`).
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
@@ -146,7 +146,7 @@ class PJeAPIScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-            motivo_na_pasta=motivo_na_pasta,
+            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:

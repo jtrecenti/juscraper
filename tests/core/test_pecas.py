@@ -16,7 +16,6 @@ from juscraper.core.pecas import (
     avisar_falhas_de_pecas,
     baixar_pecas,
     encerrar_pecas,
-    motivo_na_pasta,
 )
 from tests._helpers import load_sample_bytes
 
@@ -207,13 +206,14 @@ def test_passageira_e_a_primeira_peca_pedida_que_falhou_por_motivo_passageiro(tm
     com_passageira = baixar_pecas(None, [pronta, definitiva, passageira], rotulo="TRF1, processo 1", logger=LOGGER)
 
     assert sem_passageira.passageira is None
-    assert motivo_na_pasta(sem_passageira) is None
+    assert sem_passageira.motivo_na_pasta() is None
     assert com_passageira.passageira == "timeout"
-    assert motivo_na_pasta(com_passageira) == "timeout"
+    assert com_passageira.motivo_na_pasta() == "timeout"
 
 
 def test_motivo_na_pasta_do_processo_vale_sobre_o_da_peca():
-    assert motivo_na_pasta(ConsultaComPecas(None, "bloqueio_anti_bot", [], [], 1, "timeout")) == "bloqueio_anti_bot"
+    consulta = ConsultaComPecas(None, "bloqueio_anti_bot", [], [], 1, "timeout")
+    assert consulta.motivo_na_pasta() == "bloqueio_anti_bot"
 
 
 def test_encerramento_deixa_em_pecas_as_seguintes_que_ja_estao_no_destino(tmp_path):

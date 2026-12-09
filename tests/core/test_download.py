@@ -27,7 +27,7 @@ from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
 from juscraper.courts.tse import download as tse
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 from tests._helpers import PDF_FALSO, load_sample_bytes
 
 PDFS_REAIS = [
@@ -253,7 +253,6 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
         for rel, arvore in arvores_do_pacote().items()
         if rel not in GRAVACOES_DE_ARQUIVO
         for no in nos_da_arvore(arvore)
-        if isinstance(no, ast.Call)
-        and (no.func.id if isinstance(no.func, ast.Name) else getattr(no.func, "attr", None)) == "gravar_arquivo"
+        if nome_chamado(no) == "gravar_arquivo"
     ]
     assert achados == [], "use baixar_pdf ou core.pecas.baixar_pecas, que conferem o destino antes de pedir"

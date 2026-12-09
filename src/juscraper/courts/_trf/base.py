@@ -38,7 +38,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, motivo_na_pasta
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -309,7 +309,7 @@ class TRFConsultaScraper(HTTPScraper):
         (:meth:`_sessao_recusada_sempre`). Com ``retomada``, cada CNJ vai para
         a pasta como a linha que :meth:`_tabela` dá a ele (unidade ``item``),
         e o processo com peça que falhou por motivo passageiro é pedido de novo
-        na retomada (:func:`~juscraper.core.pecas.motivo_na_pasta`).
+        na retomada (:meth:`~juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`).
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
@@ -321,7 +321,7 @@ class TRFConsultaScraper(HTTPScraper):
             encerrar=self._sessao_recusada_sempre,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-            motivo_na_pasta=motivo_na_pasta,
+            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:

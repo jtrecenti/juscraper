@@ -509,7 +509,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             não é o ``motivo`` dela: o da peça que falhou por motivo
             passageiro no processo baixado, que não vai para a tabela mas faz
             a retomada pedir o item de novo
-            (:func:`juscraper.core.pecas.motivo_na_pasta`). Sem ele, o
+            (:meth:`juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`). Sem ele, o
             ``motivo`` da consulta.
 
     Raises:
