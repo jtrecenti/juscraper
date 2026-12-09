@@ -17,7 +17,7 @@ from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 def _dica_do_codigo_solto(valor: object) -> str:
     """A dica do código solto (texto, bytes ou número), que tem método próprio."""
-    solto = isinstance(valor, (str, bytes, bytearray, numbers.Real))
+    solto = isinstance(valor, (str, bytes, bytearray, memoryview, numbers.Real))
     return "; para um código só, use baixar_inteiro_teor()" if solto else ""
 
 

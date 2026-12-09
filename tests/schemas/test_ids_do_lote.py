@@ -53,7 +53,7 @@ def test_id_ou_colecao_vira_lista_sem_conferir_os_itens(entrada: object, esperad
     assert _Padrao.model_validate({"ids": entrada}).ids == esperado
 
 
-_DICA_DA_COLUNA = r'; para a tabela, passe a coluna dos ids, como df\["id"\]'
+_DICA_DA_COLUNA = r'; passe só a coluna, como df\["id"\]'
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ _DICA_DA_COLUNA = r'; para a tabela, passe a coluna dos ids, como df\["id"\]'
         (bytearray(b"a"), "bytearray"),
         (memoryview(b"a"), "memoryview"),
         (3, "int"),
-        (None, "NoneType"),
+        (None, "None"),
     ],
 )
 def test_padrao_recusa_o_que_nao_e_colecao_de_ids_com_typeerror(entrada: object, resto: str):

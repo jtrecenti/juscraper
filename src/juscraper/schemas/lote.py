@@ -39,15 +39,16 @@ NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, me
 class Recusa:
     """A mensagem do ``TypeError`` do campo de lote, a mesma forma em todo campo.
 
-    A forma é ``<texto>, não <tipo><dica>.``: o ``DataFrame`` e o dicionário
-    recebem a dica de passar a coluna (``df["<coluna>"]``); o resto, a de
-    :attr:`dica`, se houver.
+    A forma é ``<texto>, não <tipo><dica>.`` (``None`` pelo nome, não
+    ``NoneType``): o ``DataFrame`` e o dicionário recebem a dica de passar a
+    coluna (``df["<coluna>"]``); o resto, a de :attr:`dica`, se houver.
 
     Attributes:
         texto: O que o campo aceita, como ``"id_cnj deve ser um número CNJ ou uma coleção deles"``.
         coluna: A coluna dos ids na tabela de origem, que a dica cita.
-        dica: A dica do valor que não é tabela nem dicionário, como a do
-            código solto do TSE (``""`` quando não há).
+        dica: A função que dá a dica do valor que não é tabela nem
+            dicionário (devolve ``""`` quando não há), como a do código solto
+            do TSE; ``None``, sem dica.
     """
 
     texto: str
@@ -57,10 +58,11 @@ class Recusa:
     def mensagem(self, valor: object) -> str:
         """A mensagem do ``TypeError`` para ``valor``."""
         if isinstance(valor, (pd.DataFrame, Mapping)):
-            dica = f'; para a tabela, passe a coluna dos ids, como df["{self.coluna}"]'
+            dica = f'; passe só a coluna, como df["{self.coluna}"]'
         else:
             dica = "" if self.dica is None else self.dica(valor)
-        return f"{self.texto}, não {type(valor).__name__}{dica}."
+        tipo = "None" if valor is None else type(valor).__name__
+        return f"{self.texto}, não {tipo}{dica}."
 
 
 @dataclass(frozen=True)
