@@ -261,7 +261,7 @@ class PJeAPIScraper(HTTPScraper):
         inp, cnjs = self._validar(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
-        pecas_dir = self._pasta_das_pecas(diretorio=diretorio, download_pecas=download_pecas)
+        pecas_dir = self._pasta_das_pecas(diretorio=inp.diretorio, download_pecas=inp.download_pecas)
         if inp.retomada is None:
             df = self._tabela(self._baixar(cnjs, app, endpoint, pecas_dir), cnjs, pecas=download_pecas)
         else:

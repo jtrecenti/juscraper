@@ -27,7 +27,7 @@ def _dentro_do_pacote(arquivo: str) -> bool:
 
 
 def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
-    """Emite ``mensagem`` atribuída ao primeiro quadro fora do pacote ``juscraper``.
+    """Emite ``mensagem`` atribuída ao primeiro quadro fora do ``juscraper`` e do ``pydantic``.
 
     Args:
         mensagem: Texto do aviso.

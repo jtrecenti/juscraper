@@ -7,10 +7,11 @@ regra de entrada fora do schema: vai para um ``field_validator`` ou
 ``model_validator``, onde sai como ``ValidationError``. Era assim no Falcão
 (``resume`` sem ``checkpoint_dir``, ``data_juntada_fim`` antes do piso), no
 PDPJ (``with_text`` e ``with_binary`` desligados) e no TJMG (tamanho do número
-do ``cposg``) até o PR desta regra. O aviso de entrada (``avisar(...)`` ou
-``warnings.warn(...)``) segue a mesma regra e sai do validator: era assim o
-``diretorio`` sem ``download_pecas`` do PJe, dos TRFs e do TJPE até o PR do
-:class:`~juscraper.schemas.DownloadPecasMixin`.
+do ``cposg``) até o PR desta regra. O aviso de entrada (``avisar(...)``)
+segue a mesma regra e sai do validator: era assim o ``diretorio`` sem
+``download_pecas`` do PJe, dos TRFs e do TJPE até o PR do
+:class:`~juscraper.schemas.DownloadPecasMixin`. ``warnings.warn`` direto já é
+proibido fora de ``core/avisos.py`` (``tests/core/test_avisos.py``).
 
 O gate lê cada função de ``courts/`` e ``aggregators/`` e marca como derivado
 de ``inp`` todo nome atribuído a partir de ``inp.<campo>`` ou de outro nome
@@ -19,8 +20,8 @@ atribuição que passa por uma requisição (chamada com ``request`` no nome, co
 ``request_fn`` e ``_request_with_retry``) não deriva: o que volta é resposta do
 portal, cujo erro fica no download. Reprova o ``if`` cujo teste lê
 ``inp.<campo>`` ou um nome derivado e cujo corpo levanta ``ValueError`` ou
-``TypeError`` ou chama ``avisar`` ou ``warnings.warn``. Os métodos dos modelos pydantic leem ``self``, e não ``inp``, e
-ficam de fora.
+``TypeError`` ou chama ``avisar``. Os métodos dos modelos pydantic leem
+``self``, e não ``inp``, e ficam de fora.
 
 Limites conhecidos: só o nome ``inp`` é seguido. A regra sobre o argumento
 cru do método, antes do schema (o ``core`` do TJES, o ``tribunal`` do
@@ -42,7 +43,6 @@ import pytest
 from tests._ast_do_pacote import Funcao, arvores_do_pacote, nome_chamado, nome_qualificado, nos_com_escopo
 
 _ERROS_DE_ENTRADA = frozenset({"ValueError", "TypeError"})
-_AVISOS = frozenset({"avisar", "warn"})
 
 #: ``caminho::função if <teste>`` que levanta ou avisa sobre algo derivado de ``inp`` sem ser regra da entrada.
 PERMITIDOS: dict[str, str] = {
@@ -109,9 +109,9 @@ def _derivados_de_inp(funcao: Funcao, herdados: frozenset[str]) -> set[str]:
 
 
 def _recusa_ou_avisa(corpo: list[ast.stmt]) -> bool:
-    """O corpo levanta ``ValueError``/``TypeError`` ou chama ``avisar``/``warnings.warn`` direto."""
+    """O corpo levanta ``ValueError``/``TypeError`` ou chama ``avisar`` direto."""
     for instrucao in corpo:
-        if isinstance(instrucao, ast.Expr) and nome_chamado(instrucao.value) in _AVISOS:
+        if isinstance(instrucao, ast.Expr) and nome_chamado(instrucao.value) == "avisar":
             return True
         if not isinstance(instrucao, ast.Raise) or instrucao.exc is None:
             continue
@@ -211,8 +211,6 @@ def externa(inp):
 def _consulta(inp):
     if inp.diretorio is not None and not inp.download_pecas:
         avisar("diretorio sem download_pecas")
-    if inp.diretorio is not None and not inp.download_pecas:
-        warnings.warn("diretorio sem download_pecas", UserWarning)
 '''
 
 _PERMITIDOS = '''
@@ -262,7 +260,6 @@ def avisar_falhas(inp, df):
                 "antigo::validar_combinacoes:28",
                 "antigo::externa.interna:34",
                 "antigo::_consulta:38",
-                "antigo::_consulta:40",
             ],
         ),
         (_PERMITIDOS, []),

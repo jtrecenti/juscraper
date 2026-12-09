@@ -18,7 +18,7 @@ Atual:
 - :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
   cujo download passa pelo laco de paginas comum ou pela divisao por data).
 - :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
-  STM, TSE) e das pecas do ``cpopg``/``cposg`` (PJe, TRF5, TJPE).
+  STM, TSE).
 - :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos metodos
   compostos que baixam pecas (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
   ``cpopg`` do TJSP), com a regra entre os dois.
@@ -29,6 +29,7 @@ Atual:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
@@ -239,7 +240,7 @@ class DownloadPecasMixin(DiretorioMixin):
     @model_validator(mode="after")
     def _diretorio_com_download_pecas(self, info: ValidationInfo) -> DownloadPecasMixin:
         if self.diretorio is not None and not self.download_pecas:
-            metodo = (info.context or {}).get("metodo")
+            metodo = info.context.get("metodo") if isinstance(info.context, Mapping) else None
             prefixo = f"{metodo}: " if metodo else ""
             avisar(
                 f"{prefixo}diretorio={self.diretorio!r} só tem efeito com download_pecas=True, "
