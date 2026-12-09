@@ -581,7 +581,7 @@ class _Coleta(Generic[_Pagina]):
             if contou and busca.anunciar_divisao:  # só a sessão que decide a divisão avisa
                 anunciar_divisao(busca, total)
         elif not filhas and busca.passa_do_alcance(total):  # o dia único acima do alcance
-            self.dias_cortados.append((janela[0], total))
+            self.dias_cortados.append((fechar_janela(janela, busca.piso)[0], total))
         self._registrar_total(janela, total)
         if self._baixada(janela, total):
             self._somar(total)

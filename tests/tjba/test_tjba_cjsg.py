@@ -1,5 +1,6 @@
 """Integration tests for the TJBA scraper."""
 import warnings
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -51,7 +52,9 @@ class TestCJSGTJBA(CJSGComum):
         interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
         """
         monkeypatch.setattr(download, "MAX_RESULTS", 60)
-        busca = {"tamanho_pagina": 10, "data_publicacao_inicio": "2025-11-03", "data_publicacao_fim": "2025-11-04"}
+        busca: dict[str, Any] = {
+            "tamanho_pagina": 10, "data_publicacao_inicio": "2025-11-03", "data_publicacao_fim": "2025-11-04",
+        }
         with warnings.catch_warnings():  # o aviso da divisão, que tem teste próprio
             warnings.simplefilter("ignore", UserWarning)
             sem_retomada = scraper.cjsg("dano moral", **busca)

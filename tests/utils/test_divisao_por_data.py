@@ -1613,7 +1613,10 @@ def test_janela_incompleta_que_passou_do_teto_e_partida_sem_repetir_as_paginas_g
     assert any("mudou de 4 para 8" in aviso for aviso in avisos)
     assert sorted(df["id"]) == sorted(item["id"] for item in agora)  # cada item uma vez, inclusive os da página
     janela = _FALHA_NO_MEIO[:2]
-    filhas = [pedido for pedido in portal.pedidos if janela[0] <= pedido[0] and pedido[1] <= janela[1]]
+    filhas = [
+        (inicio, fim, pagina) for inicio, fim, pagina in portal.pedidos
+        if inicio is not None and fim is not None and janela[0] <= inicio and fim <= janela[1]
+    ]
     assert filhas[0] == (*janela, 1)
     assert all(pedido[:2] != janela for pedido in filhas[1:])  # partida: as filhas, e não a janela, são baixadas
 
@@ -1628,6 +1631,8 @@ def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tm
     with pytest.raises(ColetaParcialError):
         _indice_na_pasta(portal, tmp_path / "pasta")
     inicio, fim = _data(falha[0]), _data(falha[1])
+    assert inicio is not None
+    assert fim is not None
     gravado = next(
         item["id"] for item in _itens_em_listas(12, em_b=6)
         if item["lista"] == falha[2] and inicio <= item["data"] <= fim
