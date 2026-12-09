@@ -34,7 +34,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import coerce_date_columns, tabela
 from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
-from ...utils.pagination.chaves import chave_da_janela
+from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 
@@ -419,7 +419,8 @@ class Coleta:
         if exact_total(response) != total:
             raise _JanelaQueNaoFecha("Contagem STF mudou durante a janela.")
         rows = parse_decisoes([response])
-        ids: list[Hashable] = [doc for _, doc in document_ids(rows, self.inp.base)]
+        # O id como volta da pasta (chave_canonica): o longo vira o resumo, também nas páginas desta sessão.
+        ids: list[Hashable] = [chave_canonica(doc) for _, doc in document_ids(rows, self.inp.base)]
         expected = max(0, min(payload["size"], total - payload["from"]))
         if len(rows) != expected or vistos.intersection(ids):
             raise _JanelaQueNaoFecha("Página STF incompleta ou com IDs duplicados entre páginas.")

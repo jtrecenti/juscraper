@@ -741,7 +741,13 @@ def _documentos_da_pagina(pagina: _Pagina) -> list[dict] | None:
 
 
 def _chave_do_documento(documento: dict) -> Hashable:
-    """O documento inteiro: o mesmo documento que reaparece noutra janela vem igual."""
+    """O documento inteiro: o mesmo documento que reaparece noutra janela vem igual.
+
+    O link do inteiro teor (``codProc``) não basta: não se conferiu que ele é
+    único por decisão, e não pelo processo. A chave tem o texto da decisão,
+    mas a pasta da retomada e a memória da coleta guardam só o resumo dela
+    (:func:`~juscraper.utils.pagination.chaves.chave_canonica`).
+    """
     return tuple(sorted(documento.items()))
 
 

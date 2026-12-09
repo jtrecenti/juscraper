@@ -28,7 +28,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination import _parquet as parquet_mod
-from juscraper.utils.pagination.chaves import chaves_das_listas
+from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
 from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
@@ -753,6 +753,38 @@ def test_chaves_das_listas_nao_dependem_da_ordem_entre_nomes_diferentes():
     assert chaves[:2] == trocadas[1::-1]
     assert chaves[2] == "Outra"
     assert chaves_das_listas(["", ""]) == ["_", "_-2"]  # nome igual: só a posição separa
+
+
+def test_chave_longa_vira_o_resumo_estavel_dela():
+    """Inteiro e texto curto ficam; o texto longo (o documento inteiro) vira o sha256 dele, e o resumo não muda."""
+    documento = {"processo": "0001", "ementa": "x" * 5000}
+    resumo = chave_canonica(tuple(sorted(documento.items())))
+
+    assert chave_canonica(7) == 7
+    assert chave_canonica(None) is None
+    assert chave_canonica("a" * LIMITE_DA_CHAVE) == "a" * LIMITE_DA_CHAVE
+    assert chave_canonica(("0001", "2024-01-01")) == '["0001", "2024-01-01"]'
+    assert isinstance(resumo, str)
+    assert resumo.startswith("sha256:")
+    assert len(resumo) == 71
+    assert chave_canonica(resumo) == resumo
+    # A chave longa gravada como texto (a pasta de antes da regra) dá o mesmo resumo da chave nova.
+    assert chave_canonica(json.dumps(tuple(sorted(documento.items())), ensure_ascii=False)) == resumo
+
+
+def test_chave_longa_vai_para_o_indice_como_o_resumo_e_volta_igual(tmp_path):
+    """``gravar`` não põe a chave longa no índice, nem a que chegou sem passar por ``chaves_canonicas``."""
+    longa = "texto " * 1000
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.gravar(1, _parse([_pagina(1)]), (2, ["doc0", longa]))
+        gravada = retomada.gravadas()[1]
+
+    linhas = (tmp_path / INDICE).read_text(encoding="utf-8").splitlines()
+    assert json.loads(linhas[-1])["chaves"] == ["doc0", chave_canonica(longa)]
+    assert len(linhas[-1]) < 500
+    assert gravada.chaves == ("doc0", chave_canonica(longa))
 
 
 def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):

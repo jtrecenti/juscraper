@@ -41,7 +41,7 @@ from juscraper.utils.pagination import (
     pagina_pedida,
     recusar_alem_do_teto,
 )
-from juscraper.utils.pagination.chaves import chave_canonica, chave_da_janela, chaves_canonicas, chaves_das_listas
+from juscraper.utils.pagination.chaves import chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.pagination.laco import coleta_completa
 from juscraper.utils.params import IntervaloDeDatas
 
@@ -903,9 +903,8 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         busca = self.busca
         lidos = chaves_canonicas(busca.itens_da_pagina(conteudo))
         conferencia.conferir_itens(pagina, lidos)
-        itens = busca.itens(conteudo)
-        if itens is not None and self._vistas:
-            itens[:] = [item for item in itens if chave_canonica(busca.chave(item)) not in self._vistas]
+        if (itens := busca.itens(conteudo)) is not None and lidos is not None and self._vistas:
+            itens[:] = [item for item, lida in zip(itens, lidos[1], strict=True) if lida not in self._vistas]
         self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, janela=chave)
         return [] if lidos is None else list(lidos[1])
 
