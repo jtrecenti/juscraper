@@ -6,27 +6,19 @@ schema; ``cjsg`` ainda é stub.
 from __future__ import annotations
 
 import numbers
-from collections.abc import Mapping
 from typing import Annotated, Any
 
 import numpy as np
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas.lote import IdsDoLote
+from ...schemas.lote import IdsDoLote, Recusa
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 
-def _recusa_dos_codigos(valor: object) -> str:
-    """A mensagem do ``TypeError`` de ``codigos_decisao`` que não é coleção de códigos."""
-    if isinstance(valor, (str, bytes, bytearray, numbers.Real)):
-        return "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
-    if isinstance(valor, (Mapping, pd.DataFrame)):
-        return (
-            f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}; "
-            'para a tabela, passe a coluna dos códigos, como df["codigo_decisao"].'
-        )
-    return f"codigos_decisao deve ser uma coleção de códigos, não {type(valor).__name__}."
+def _dica_do_codigo_solto(valor: object) -> str:
+    """A dica do código solto (texto, bytes ou número), que tem método próprio."""
+    solto = isinstance(valor, (str, bytes, bytearray, numbers.Real))
+    return "; para um código só, use baixar_inteiro_teor()" if solto else ""
 
 
 class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
@@ -46,7 +38,15 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     codigos_decisao: Annotated[
         list[Any],
         # O float de valor inteiro é o código lido de CSV com célula vazia.
-        IdsDoLote(int | np.integer | float | str, recusa=_recusa_dos_codigos, id_solto=False),
+        IdsDoLote(
+            int | np.integer | float | str,
+            recusa=Recusa(
+                "codigos_decisao deve ser uma coleção de códigos",
+                coluna="codigo_decisao",
+                dica=_dica_do_codigo_solto,
+            ),
+            id_solto=False,
+        ),
     ] = Field(exclude=True)
 
     model_config = ConfigDict(extra="forbid")

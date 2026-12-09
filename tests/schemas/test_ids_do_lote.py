@@ -14,7 +14,7 @@ import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from pydantic.fields import FieldInfo
 
-from juscraper.schemas.lote import IdsDoLote
+from juscraper.schemas.lote import IdsDoLote, Recusa
 from juscraper.utils.pagination import ImpressaoNaIdentidade
 from tests.schemas._registro import INPUT_SCHEMAS, schemas_mapeados
 
@@ -24,11 +24,18 @@ def _tabela(df: pd.DataFrame) -> list[Any]:
 
 
 class _Padrao(BaseModel):
-    ids: Annotated[list[Any], IdsDoLote(str, recusa="recusado"), ImpressaoNaIdentidade()]
+    ids: Annotated[list[Any], IdsDoLote(str, recusa=Recusa("ids recusados", coluna="id")), ImpressaoNaIdentidade()]
+
+
+def _dica_do_texto(valor: object) -> str:
+    return "; use outro método" if isinstance(valor, str) else ""
 
 
 class _SoColecao(BaseModel):
-    ids: Annotated[list[Any], IdsDoLote(int, recusa=lambda v: f"não {type(v).__name__}", id_solto=False)]
+    ids: Annotated[
+        list[Any],
+        IdsDoLote(int, recusa=Recusa("ids só em coleção", coluna="id", dica=_dica_do_texto), id_solto=False),
+    ]
 
 
 class _ComTabela(BaseModel):
@@ -46,17 +53,34 @@ def test_id_ou_colecao_vira_lista_sem_conferir_os_itens(entrada: object, esperad
     assert _Padrao.model_validate({"ids": entrada}).ids == esperado
 
 
+_DICA_DA_COLUNA = r'; para a tabela, passe a coluna dos ids, como df\["id"\]'
+
+
 @pytest.mark.parametrize(
-    "entrada", [pd.DataFrame({"id": ["a"]}), {"id": "a"}, b"a", bytearray(b"a"), memoryview(b"a"), 3, None]
+    ("entrada", "resto"),
+    [
+        (pd.DataFrame({"id": ["a"]}), "DataFrame" + _DICA_DA_COLUNA),
+        ({"id": "a"}, "dict" + _DICA_DA_COLUNA),
+        (b"a", "bytes"),
+        (bytearray(b"a"), "bytearray"),
+        (memoryview(b"a"), "memoryview"),
+        (3, "int"),
+        (None, "NoneType"),
+    ],
 )
-def test_padrao_recusa_o_que_nao_e_colecao_de_ids_com_typeerror(entrada: object):
-    with pytest.raises(TypeError, match=r"^recusado$"):
+def test_padrao_recusa_o_que_nao_e_colecao_de_ids_com_typeerror(entrada: object, resto: str):
+    """A mensagem diz o tipo recebido e, à tabela e ao dicionário, a coluna a passar."""
+    with pytest.raises(TypeError, match=rf"^ids recusados, não {resto}\.$"):
         _Padrao.model_validate({"ids": entrada})
 
 
-@pytest.mark.parametrize(("entrada", "tipo"), [("1", "str"), (1, "int")])
-def test_sem_id_solto_recusa_o_texto_com_a_mensagem_da_funcao(entrada: object, tipo: str):
-    with pytest.raises(TypeError, match=rf"^não {tipo}$"):
+@pytest.mark.parametrize(
+    ("entrada", "resto"),
+    [("1", "str; use outro método"), (1, "int"), ({"id": 1}, "dict" + _DICA_DA_COLUNA)],
+)
+def test_dica_da_recusa_vale_fora_da_tabela(entrada: object, resto: str):
+    """A ``dica`` da :class:`Recusa` cobre o que não é tabela nem dicionário; estes recebem a da coluna."""
+    with pytest.raises(TypeError, match=rf"^ids só em coleção, não {resto}\.$"):
         _SoColecao.model_validate({"ids": entrada})
 
 
@@ -79,9 +103,9 @@ def test_sem_recusa_nem_tabela_o_dataframe_nao_vira_os_nomes_das_colunas():
 
 
 def test_assinatura_anota_as_formas_aceitas():
-    assert IdsDoLote(str, recusa="").assinatura == str | Iterable[str]
-    assert IdsDoLote(int, recusa="", id_solto=False).assinatura == Iterable[int]
-    assert IdsDoLote(str, recusa="", tabela=_tabela).assinatura == pd.DataFrame | str | Iterable[str]
+    assert IdsDoLote(str, recusa=None).assinatura == str | Iterable[str]
+    assert IdsDoLote(int, recusa=None, id_solto=False).assinatura == Iterable[int]
+    assert IdsDoLote(str, recusa=None, tabela=_tabela).assinatura == pd.DataFrame | str | Iterable[str]
 
 
 def test_marca_do_campo_convive_com_impressao_na_identidade():
@@ -104,28 +128,60 @@ _NAO_SAO_COLECAO = {
 }
 
 
-def _casos_do_registro() -> list[Any]:
-    """Cada campo com ``IdsDoLote`` dos schemas de entrada mapeados × o que não é coleção de ids.
-
-    O ``DataFrame`` fica de fora no campo que o lê por ``tabela``.
-    """
+def _campos_do_registro() -> list[tuple[str, FieldInfo, IdsDoLote]]:
+    """``(Schema.campo, campo, marca)`` de cada campo com ``IdsDoLote`` dos schemas de entrada mapeados."""
     schemas = dict.fromkeys(par.schema for par in schemas_mapeados(INPUT_SCHEMAS))
     return [
-        pytest.param(campo, entrada, id=f"{schema.__name__}.{nome}-{nome_da_entrada}")
+        (f"{schema.__name__}.{nome}", campo, marca)
         for schema in schemas
         for nome, campo in schema.model_fields.items()
         if (marca := IdsDoLote.no_campo(campo)) is not None
-        for nome_da_entrada, entrada in _NAO_SAO_COLECAO.items()
-        if not (marca.tabela is not None and isinstance(entrada, pd.DataFrame))
     ]
 
 
-@pytest.mark.parametrize(("campo", "entrada"), _casos_do_registro())
+def _validar(campo: FieldInfo, entrada: object) -> object:
+    tipo: Any = Annotated[campo.annotation, *campo.metadata]
+    return TypeAdapter(tipo).validate_python(entrada)
+
+
+@pytest.mark.parametrize(
+    ("campo", "entrada"),
+    [
+        pytest.param(campo, entrada, id=f"{nome}-{nome_da_entrada}")
+        for nome, campo, marca in _campos_do_registro()
+        for nome_da_entrada, entrada in _NAO_SAO_COLECAO.items()
+        # O DataFrame fica de fora no campo que o lê por ``tabela``.
+        if not (marca.tabela is not None and isinstance(entrada, pd.DataFrame))
+    ],
+)
 def test_campo_do_registro_nao_percorre_o_que_nao_e_colecao(campo: FieldInfo, entrada: object):
     """Nenhum campo de lote lê a tabela, o dicionário ou os bytes pelas colunas, chaves ou bytes.
 
     O que não é coleção levanta o ``TypeError`` da ``recusa`` ou, sem ela, ``ValidationError``.
     """
-    tipo: Any = Annotated[campo.annotation, *campo.metadata]
     with pytest.raises((TypeError, ValidationError)):
-        TypeAdapter(tipo).validate_python(entrada)
+        _validar(campo, entrada)
+
+
+@pytest.mark.parametrize(
+    ("nome", "campo", "recusa", "entrada"),
+    [
+        pytest.param(nome, campo, marca.recusa, entrada, id=f"{nome}-{type(entrada).__name__}")
+        for nome, campo, marca in _campos_do_registro()
+        if marca.recusa is not None
+        for entrada in (_NAO_SAO_COLECAO["dataframe"], _NAO_SAO_COLECAO["dict"])
+        if not (marca.tabela is not None and isinstance(entrada, pd.DataFrame))
+    ],
+)
+def test_recusa_do_registro_diz_o_campo_o_tipo_e_a_coluna(nome: str, campo: FieldInfo, recusa: Recusa, entrada: object):
+    """Todo campo com ``recusa`` responde à tabela e ao dicionário com a mesma forma de mensagem.
+
+    O texto começa pelo nome do parâmetro, diz o tipo recebido e dá a coluna a
+    passar (``df["<coluna>"]``).
+    """
+    with pytest.raises(TypeError) as erro:
+        _validar(campo, entrada)
+    mensagem = str(erro.value)
+    assert mensagem.startswith(nome.split(".")[1] + " "), mensagem
+    assert f", não {type(entrada).__name__};" in mensagem, mensagem
+    assert f'como df["{recusa.coluna}"].' in mensagem, mensagem
