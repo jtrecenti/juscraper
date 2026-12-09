@@ -11,7 +11,8 @@ from typing import Annotated, Any
 
 import pandas as pd
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic.fields import FieldInfo
 
 from juscraper.schemas.lote import IdsDoLote
 from juscraper.utils.pagination import ImpressaoNaIdentidade
@@ -45,7 +46,9 @@ def test_id_ou_colecao_vira_lista_sem_conferir_os_itens(entrada: object, esperad
     assert _Padrao.model_validate({"ids": entrada}).ids == esperado
 
 
-@pytest.mark.parametrize("entrada", [pd.DataFrame({"id": ["a"]}), {"id": "a"}, b"a", bytearray(b"a"), 3, None])
+@pytest.mark.parametrize(
+    "entrada", [pd.DataFrame({"id": ["a"]}), {"id": "a"}, b"a", bytearray(b"a"), memoryview(b"a"), 3, None]
+)
 def test_padrao_recusa_o_que_nao_e_colecao_de_ids_com_typeerror(entrada: object):
     with pytest.raises(TypeError, match=r"^recusado$"):
         _Padrao.model_validate({"ids": entrada})
@@ -63,10 +66,16 @@ def test_item_e_tabela():
     assert _ComTabela.model_validate({"ids": pd.DataFrame({"id": ["x", "y"]})}).ids == ["x", "y"]
 
 
-@pytest.mark.parametrize("entrada", [{"id": "a"}, b"a", bytearray(b"a"), 3])
+@pytest.mark.parametrize("entrada", [{"id": "a"}, b"a", bytearray(b"a"), memoryview(b"a"), 3])
 def test_sem_recusa_o_valor_segue_ao_pydantic(entrada: object):
     with pytest.raises(ValidationError):
         _ComTabela.model_validate({"ids": entrada})
+
+
+def test_sem_recusa_nem_tabela_o_dataframe_nao_vira_os_nomes_das_colunas():
+    # ``list[Any]`` do pydantic aceitaria o DataFrame, pelos nomes das colunas.
+    with pytest.raises(ValidationError, match="não é coleção de ids: DataFrame"):
+        TypeAdapter(Annotated[list[Any], IdsDoLote(str, recusa=None)]).validate_python(pd.DataFrame({"id": ["a"]}))
 
 
 def test_assinatura_anota_as_formas_aceitas():
@@ -87,32 +96,31 @@ def test_marca_do_campo_convive_com_impressao_na_identidade():
 
 
 def _campos_do_registro() -> list[Any]:
-    """A marca de cada campo com ``IdsDoLote`` dos schemas de entrada mapeados, sem repetir schema."""
+    """Cada campo com ``IdsDoLote`` dos schemas de entrada mapeados, sem repetir schema."""
     campos: dict[tuple[type[BaseModel], str], Any] = {}
     for par in schemas_mapeados(INPUT_SCHEMAS):
         for nome, info in par.schema.model_fields.items():
-            marca = IdsDoLote.no_campo(info)
-            if marca is not None:
-                campos.setdefault((par.schema, nome), pytest.param(marca, id=f"{par.classe}.{nome}"))
+            if IdsDoLote.no_campo(info) is not None:
+                campos.setdefault((par.schema, nome), pytest.param(info, id=f"{par.classe}.{nome}"))
     return list(campos.values())
 
 
-@pytest.mark.parametrize("marca", _campos_do_registro())
+@pytest.mark.parametrize("campo", _campos_do_registro())
 @pytest.mark.parametrize(
     "entrada",
-    [pd.DataFrame({"id": ["a"]}), {"id": "a"}, b"a", bytearray(b"a")],
-    ids=["dataframe", "dict", "bytes", "bytearray"],
+    [pd.DataFrame({"id": ["a"]}), {"id": "a"}, b"a", bytearray(b"a"), memoryview(b"a")],
+    ids=["dataframe", "dict", "bytes", "bytearray", "memoryview"],
 )
-def test_campo_do_registro_nao_percorre_o_que_nao_e_colecao(marca: IdsDoLote, entrada: object):
+def test_campo_do_registro_nao_percorre_o_que_nao_e_colecao(campo: FieldInfo, entrada: object):
     """Nenhum campo de lote lê a tabela, o dicionário ou os bytes pelas colunas, chaves ou bytes.
 
-    O ``DataFrame`` só é lido pelo campo com ``tabela``. O resto levanta
-    ``TypeError`` ou, com ``recusa=None``, segue intacto ao pydantic, que o recusa.
+    O ``DataFrame`` só é lido pelo campo com ``tabela``; o resto é recusado
+    (``TypeError`` da ``recusa`` ou, com ``recusa=None``, ``ValidationError``).
     """
+    marca = IdsDoLote.no_campo(campo)
+    assert marca is not None
     if marca.tabela is not None and isinstance(entrada, pd.DataFrame):
         pytest.skip("o campo lê o DataFrame inteiro por ``tabela``")
-    try:
-        resultado = marca.validar(entrada)
-    except TypeError:
-        return
-    assert resultado is entrada
+    tipo: Any = Annotated[campo.annotation, *campo.metadata]
+    with pytest.raises((TypeError, ValidationError)):
+        TypeAdapter(tipo).validate_python(entrada)

@@ -168,8 +168,8 @@ class InputBaixarModaisSTM(RetomadaMixin):
     ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
     se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
     guardado como lista de :class:`AcordaoComModais`; um dicionário,
-    ``bytes`` e o valor que não é DataFrame, id nem coleção levantam
-    ``ValidationError``. ``tipos`` ``None`` pede os três modais; a lista é
+    ``bytes``, ``bytearray``, ``memoryview`` e o valor que não é DataFrame,
+    id nem coleção levantam ``ValidationError``. ``tipos`` ``None`` pede os três modais; a lista é
     guardada na ordem de ``TIPOS_MODAL``, sem repetição, e a dos três vira
     ``None``, para a mesma coleta ter a mesma identidade na pasta de
     ``retomada``. A lista vazia é recusada.
@@ -285,9 +285,10 @@ class InputMovimentacoesSTM(RetomadaMixin):
     ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
     são conferidos aqui: o id fora da forma do portal, como a célula vazia de
     um processo eletrônico, vira linha ``entrada_invalida``, sem pedido. A
-    tabela inteira, um dicionário ou ``bytes`` (que se percorreriam pelos
-    nomes das colunas, pelas chaves ou pelos bytes) e o valor que não é id
-    nem coleção levantam ``TypeError``.
+    tabela inteira, um dicionário ou bytes (``bytes``, ``bytearray``,
+    ``memoryview``), que se percorreriam pelos nomes das colunas, pelas
+    chaves ou byte a byte, e o valor que não é id nem coleção levantam
+    ``TypeError``.
     """
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
@@ -384,7 +385,7 @@ class InputPautasSTM(RetomadaMixin):
     ``id_sessao`` é um id ou qualquer coleção deles (a coluna ``id_sessao`` de
     ``listar_sessoes``), guardada como lista. O id fora da forma do eproc (30
     dígitos) vira linha ``entrada_invalida``, sem pedido. A tabela inteira,
-    um dicionário ou ``bytes`` e o valor que não é id nem coleção levantam
+    um dicionário ou bytes e o valor que não é id nem coleção levantam
     ``TypeError``, como em :class:`InputMovimentacoesSTM`.
     """
 

@@ -35,7 +35,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
     DataFrame), guardada como lista. Os itens não são conferidos aqui: o
     código inválido, como a célula vazia, vira linha ``entrada_invalida`` no
-    retorno, sem erro. Um código solto (texto, ``bytes`` ou número), a
+    retorno, sem erro. Um código solto (texto, bytes ou número), a
     tabela inteira ou um dicionário (que se percorreriam pelos nomes das
     colunas ou pelas chaves) e outro valor que não é coleção levantam
     ``TypeError``. O método

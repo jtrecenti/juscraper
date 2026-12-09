@@ -26,7 +26,7 @@ from pydantic_core import CoreSchema, core_schema
 
 #: O que não é coleção de ids, embora se percorra: a tabela e o dicionário (pelos
 #: nomes das colunas ou pelas chaves) e os bytes (um a um).
-NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray)
+NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, memoryview)
 
 
 @dataclass(frozen=True)
@@ -42,8 +42,9 @@ class IdsDoLote:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
             (:attr:`assinatura`); o schema não o confere.
         recusa: A mensagem do ``TypeError`` (ou a função que a faz a partir do
-            valor recusado). ``None`` devolve o valor ao pydantic, que o
-            recusa com ``ValidationError`` se não servir ao tipo guardado.
+            valor recusado). ``None`` recusa com ``ValidationError``: o que
+            está em :data:`NAO_SAO_COLECAO` aqui, e o resto pelo pydantic, se
+            não servir ao tipo guardado.
         id_solto: Aceita um id só, em texto, como a lista dele. ``False``
             recusa o texto: o lote pede coleção.
         item: Normaliza cada id (a célula vazia como ``None``, o texto sem
@@ -83,6 +84,9 @@ class IdsDoLote:
         if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
+            # O pydantic leria o DataFrame de ``list[Any]`` pelos nomes das colunas.
+            if isinstance(valor, NAO_SAO_COLECAO):
+                raise ValueError(f"não é coleção de ids: {type(valor).__name__}")
             return valor
         raise TypeError(self.recusa if isinstance(self.recusa, str) else self.recusa(valor))
 
