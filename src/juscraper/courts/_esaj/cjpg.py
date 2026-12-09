@@ -400,4 +400,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
         """
-        return ler_pasta_do_esaj(path, cjpg_ler_paginas, cjpg_parse_manager)
+        return ler_pasta_do_esaj(
+            path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+        )

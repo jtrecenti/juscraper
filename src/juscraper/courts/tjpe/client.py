@@ -335,7 +335,9 @@ class TJPEScraper(HTTPScraper):
             BuscaRecusadaError: Quando uma página é o formulário com a
                 mensagem de validação do portal, como em :meth:`cjsg`.
         """
-        return tabela_da_retomada(raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao))
+        return tabela_da_retomada(
+            raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao), tribunal="TJPE", metodo="cjsg",
+        )
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,

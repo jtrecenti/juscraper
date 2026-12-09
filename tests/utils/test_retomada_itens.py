@@ -23,7 +23,7 @@ from juscraper.core.failures import (
 from juscraper.core.lote import LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -144,7 +144,7 @@ def test_itens_com_coluna_nula_e_com_texto_se_juntam(tmp_path):
             ),
         ),
     )
-    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame())
+    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="cpopg")
     assert lida["processo"].tolist() == ["a", "b"]
     assert _motivos(lida) == [None, MOTIVO_CONEXAO]
 
@@ -174,19 +174,17 @@ def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
             tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
         ),
     )
-    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame())
+    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="baixar")
     assert [c if isinstance(c, int) else None for c in lida["codigo"]] == codigos
 
 
 # --- Item com várias tabelas (o ``cpopg`` do TJSP) ----------------------------------------------
 
 
-def tabelas_da_retomada(pasta: str) -> dict[str, pd.DataFrame]:
-    """Cada tabela da pasta por nome (``tabela_da_retomada(..., tabela=nome)``), como o ``cpopg_parse`` do TJSP."""
-    return {
-        nome: tabela_da_retomada(pasta, functools.partial(pd.DataFrame, columns=vazia.columns), nome)
-        for nome, vazia in _vazias().items()
-    }
+def _tabelas_da_pasta(pasta: str) -> dict[str, pd.DataFrame]:
+    """Cada tabela da pasta por nome (``tabelas_da_retomada``), como o ``cpopg_parse`` do TJSP."""
+    vazias = {nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in _vazias().items()}
+    return tabelas_da_retomada(pasta, vazias, tribunal="TESTE", metodo="cpopg")
 
 
 def _vazias(_brutos: object = None) -> dict[str, pd.DataFrame]:
@@ -230,7 +228,7 @@ def _coletar_tabelas(processos: list[str], falhar: tuple[str, ...], pasta) -> tu
 def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_path):
     """Cada tabela num arquivo; a leitura junta cada uma na ordem dos itens, e a principal dá o motivo."""
     pasta, pedidos = _coletar_tabelas(["ab", "c", "de"], ("c",), tmp_path / "r")
-    lidas = tabelas_da_retomada(pasta)
+    lidas = _tabelas_da_pasta(pasta)
 
     assert pedidos == ["ab", "c", "de"]
     assert list(lidas) == ["basicos", "partes"]
@@ -238,11 +236,12 @@ def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_pat
     assert _motivos(lidas["basicos"]) == [None, MOTIVO_CONEXAO, None]
     assert lidas["partes"]["nome"].tolist() == ["a", "b", "d", "e"]
     # A pasta sem as tabelas por nome lê a principal, como a coleta parcial.
-    assert tabela_da_retomada(pasta, lambda _: _vazias()["basicos"])["processo"].tolist() == ["ab", "c", "de"]
+    principal = tabela_da_retomada(pasta, lambda _: _vazias()["basicos"], tribunal="TESTE", metodo="cpopg")
+    assert principal["processo"].tolist() == ["ab", "c", "de"]
 
     _pasta, pedidos = _coletar_tabelas(["ab", "c", "de"], (), tmp_path / "r")
     assert pedidos == ["c"]
-    assert tabelas_da_retomada(pasta)["partes"]["nome"].tolist() == ["a", "b", "c", "d", "e"]
+    assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c", "d", "e"]
 
 
 def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
@@ -254,7 +253,7 @@ def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
 
     _pasta, pedidos = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
     assert pedidos == ["c"]
-    assert tabelas_da_retomada(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
+    assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
 
 
 def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
@@ -271,7 +270,7 @@ def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
 
 def test_pasta_vazia_le_as_tabelas_vazias_de_cada_nome(tmp_path):
     pasta, _ = _coletar_tabelas([], (), tmp_path / "r")
-    lidas = tabelas_da_retomada(pasta)
+    lidas = _tabelas_da_pasta(pasta)
     assert {nome: list(tabela.columns) for nome, tabela in lidas.items()} == {
         "basicos": ["processo", "motivo_falha"], "partes": ["processo", "nome"],
     }

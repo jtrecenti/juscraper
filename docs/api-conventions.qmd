@@ -822,7 +822,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `ValueError`, before any request, listing the parameters that differ, and
   so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
-  request.
+  request. A `*_parse` given the folder of another court or another method
+  (the `cposg` folder passed to `cpopg_parse`, say) raises
+  `PastaRecusadaError` instead of returning empty tables, and so does a
+  folder whose `manifest.json` cannot be read.
 - A list of ids is stored in `manifest.json` as the sha256 of the list, not
   the list itself, which can run to tens of thousands of ids: `id_cnj` in
   `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
@@ -926,8 +929,13 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `diretorio` raises `PastaRecusadaError`, and the same one written another
   way does not; the default `download_path` is not part of it. The rows come
   in the order of `id_cnj`, and a repeated CNJ is fetched and read once, as
-  without `retomada`. A PDF that failed is not asked again on a resume: the
-  case is stored, with `caminho_documento` empty for that document.
+  without `retomada`. A PDF that failed for a transient reason makes the
+  resume ask for the case again (the reason goes to the folder index, not to
+  the table, whose `motivo_falha` stays empty), and only the missing PDFs are
+  downloaded: the ones already in `diretorio` are not. If reading a case
+  fails with an unexpected error, the error goes up as `ColetaParcialError`
+  (or as itself, with nothing stored yet) and that case's files stay in the
+  call folder under `download_path`, whose path is in a note of the error.
 
 ## Pre-scraping count (`count_only`)
 

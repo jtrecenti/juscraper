@@ -74,7 +74,8 @@ def cposg_parse_manager(
     # <path>/cpopg/, com os mesmos nomes de arquivo. Só a pasta do cposg entra.
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
-    arquivos, sem_arquivo = arquivos_e_falhas(raiz, list(raiz.rglob('*.html')), pedidos)
+    # Em ordem: a listagem do sistema de arquivos não tem ordem garantida, e ela decide a ordem das linhas.
+    arquivos, sem_arquivo = arquivos_e_falhas(raiz, sorted(raiz.rglob('*.html')), pedidos)
     dados, falhas = _linhas(tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"), sem_arquivo)
     avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)

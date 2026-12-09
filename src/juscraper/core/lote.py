@@ -250,7 +250,7 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
         ),
     )
     vazia = tabela.iloc[0:0].assign(**{lote.coluna_caminho: [], COLUNA_MOTIVO_FALHA: []})
-    resultado = tabela_da_retomada(str(pasta), lambda _: vazia)
+    resultado = tabela_da_retomada(str(pasta), lambda _: vazia, tribunal=tribunal, metodo=metodo.rsplit(".", 1)[-1])
     motivos = resultado[COLUNA_MOTIVO_FALHA]
     falhas = [
         f"{lote.rotulo(linha)}: {motivo}"
@@ -326,5 +326,5 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
             tabela_do_item=lambda item, consulta: tabela(linhas(item, consulta)),
         ),
     )
-    lida = tabela_da_retomada(str(pasta), lambda _: tabela([]))
+    lida = tabela_da_retomada(str(pasta), lambda _: tabela([]), tribunal=tribunal, metodo=metodo)
     return lida if ordenar is None else ordenar(lida)

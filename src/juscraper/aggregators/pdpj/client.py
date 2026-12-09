@@ -681,7 +681,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ),
         )
         if isinstance(coletado, str):
-            return tabela_da_retomada(coletado, lambda _: tabela([], COLUNAS_PESQUISA))
+            return tabela_da_retomada(
+                coletado, lambda _: tabela([], COLUNAS_PESQUISA), tribunal="PDPJ", metodo="pesquisa",
+            )
         return tabela(coletado, COLUNAS_PESQUISA)
 
     def contar(self, **kwargs: Any) -> int:

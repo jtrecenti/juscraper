@@ -16,7 +16,12 @@ from bs4 import BeautifulSoup
 
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas, motivo_falha_ou_inesperada
+from ...core.failures import (
+    EXCECOES_DE_FALHA_POR_LINHA,
+    MOTIVOS_DEFINITIVOS,
+    avisar_falhas,
+    motivo_falha_ou_inesperada,
+)
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
@@ -97,15 +102,24 @@ class _PecasPublicas:
     ``falhas`` guarda o último motivo de cada documento: quando outro erro faz
     o processo ser refeito, o documento que falhou é pedido de novo e não deve
     sair duas vezes no aviso, nem sair nele se desta vez foi gravado.
+
+    ``pasta``, quando dada, é a base dos PDFs (``<pasta>/cpopg/<cnj>/documentos``)
+    no lugar da pasta do HTML: a retomada baixa cada processo numa pasta
+    temporária e grava os PDFs direto no destino, onde o PDF já baixado numa
+    sessão anterior não é pedido de novo.
     """
 
     sleep_time: float
     falhas: dict[str, str] = field(default_factory=dict)
+    pasta: str | Path | None = None
 
     def baixar(
         self, html: str, sessao: requests.Session, url_base: str, pasta_processo: str | Path, id_limpo: str,
     ) -> None:
-        """Grava em ``pasta_processo`` o PDF de cada documento público de ``html`` que ainda não está lá."""
+        """Grava em ``pasta_processo`` (ou na de :attr:`pasta`) o PDF de cada documento público de ``html``."""
+        if self.pasta is not None:
+            pasta_processo = Path(self.pasta, "cpopg", id_limpo)
+
         def get(url: str) -> requests.Response:
             time.sleep(self.sleep_time)
             resposta = sessao.get(url, timeout=_TIMEOUT)
@@ -126,6 +140,19 @@ class _PecasPublicas:
                 continue
             self.falhas.pop(chave, None)
 
+    def motivo(self, id_limpo: str) -> str | None:
+        """O motivo da primeira peça do processo que falhou por motivo passageiro; ``None`` sem nenhuma.
+
+        É o que faz a retomada pedir o processo de novo
+        (:func:`~._falhas.baixar_processos`); a peça de falha definitiva fica.
+        """
+        prefixo = f"{id_limpo}/"
+        return next(
+            (motivo for chave, motivo in self.falhas.items()
+             if chave.startswith(prefixo) and motivo not in MOTIVOS_DEFINITIVOS),
+            None,
+        )
+
 
 def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
     id_cnj_list: list,
@@ -139,6 +166,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     download_pecas: bool = False,
     retomada: Retomada | None = None,
     tabela_do_processo: TabelaDoProcesso | None = None,
+    pasta_pecas: str | Path | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
@@ -155,6 +183,10 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
         retomada: A pasta da coleta retomável; com ela, cada processo vai para
             a pasta como ``tabela_do_processo`` (:func:`~._falhas.baixar_processos`).
         tabela_do_processo: As tabelas de um processo, obrigatória com ``retomada``.
+        pasta_pecas: Base dos PDFs de ``download_pecas``, no lugar de
+            ``download_path`` (:class:`_PecasPublicas`). Com ``retomada``, a
+            peça que falhou por motivo passageiro faz a pasta pedir o processo
+            de novo.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -166,7 +198,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ``TJSPScraper.cpopg_download``. O laço e o motivo de cada falha
             são os do cposg (:func:`~._falhas.baixar_processos`).
     """
-    pecas = _PecasPublicas(sleep_time) if download_pecas else None
+    pecas = _PecasPublicas(sleep_time, pasta=pasta_pecas) if download_pecas else None
 
     def baixar(id_cnj: str) -> bool:
         try:
@@ -182,6 +214,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
         return baixar_processos(
             id_cnj_list, Path(download_path, 'cpopg'), baixar, logger,
             retomada=retomada, tabela_do_processo=tabela_do_processo,
+            motivo_das_pecas=None if pecas is None else pecas.motivo,
         )
     finally:
         # Também quando um erro do raspador encerra o lote: a falha do

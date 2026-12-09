@@ -516,12 +516,12 @@ class FalcaoScraper(HTTPScraper):
         """
         pasta = Path(diretorio)
         if _checkpoint.pasta_comum(pasta):
-            return tabela_da_retomada(pasta, lambda _paginas: _tabela([]))
+            return tabela_da_retomada(pasta, lambda _paginas: _tabela([]), tribunal="Falcao", metodo="listar_decisoes")
         arquivos = sorted(a for a in pasta.rglob("*.json") if a.name != MANIFESTO)
         # Sem JSON de página, o manifesto ilegível é o da pasta comum, que a leitura recusa como corrompida;
         # com eles, é a pasta antiga, lida pelo JSON das páginas.
         if not arquivos and (pasta / MANIFESTO).is_file():
-            return tabela_da_retomada(pasta, lambda _paginas: _tabela([]))
+            return tabela_da_retomada(pasta, lambda _paginas: _tabela([]), tribunal="Falcao", metodo="listar_decisoes")
         return _tabela(
             (json.loads(arquivo.read_text(encoding="utf-8")), arquivo.stem.rsplit("_", 1)[0]) for arquivo in arquivos
         )

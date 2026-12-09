@@ -443,4 +443,4 @@ class TRF3Scraper(PJeAPIScraper):
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TRF3", metodo="cjsg")

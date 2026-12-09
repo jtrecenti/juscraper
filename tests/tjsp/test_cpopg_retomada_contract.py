@@ -16,19 +16,28 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.courts.tjsp import cpopg_download
+from juscraper.courts.tjsp import cpopg_download, cpopg_parse
+from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.pagination import retomada
 from tests._helpers import PDF_FALSO, chamadas_para, load_sample_bytes, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
     CNJ_INEXISTENTE,
+    ESAJ,
     _registrar_busca_por_cnj,
 )
-from tests.tjsp.test_cpopg_documentos_contract import PUBLICOS, _registrar_documento, _registrar_processo
+from tests.tjsp.test_cpopg_documentos_contract import (
+    PUBLICOS,
+    ROTA_DOCUMENTO,
+    _registrar_documento,
+    _registrar_processo,
+)
 
 TABELAS = ["basicos", "partes", "movimentacoes", "peticoes_diversas"]
 INVALIDO = "123"
@@ -264,3 +273,79 @@ def test_cnj_repetido_e_baixado_e_lido_uma_vez_como_sem_retomada(tjsp, tmp_path)
     for nome, tabela in _sem_caminhos(com_pasta).items():
         pd.testing.assert_frame_equal(tabela, _sem_caminhos(sem_pasta)[nome], check_dtype=False)
     assert len(com_pasta["basicos"]) == 1
+
+
+def _documentos_pedidos() -> list[str]:
+    """Os ``cdDocumento`` pedidos à rota do documento, na ordem."""
+    return [str(params_enviados(pedido)["cdDocumento"]) for pedido in chamadas_para(ROTA_DOCUMENTO)]
+
+
+@responses.activate
+def test_pdf_que_falhou_por_motivo_passageiro_pede_o_processo_de_novo_e_so_o_pdf_que_falta(tjsp, tmp_path):
+    """A peça que falhou deixa o motivo dela no índice, e não na tabela: a retomada pede o processo de novo.
+
+    Os PDFs vão direto para ``diretorio``: o que já foi baixado não é pedido de novo.
+    """
+    _registrar_processo()
+    _registrar_documento(PUBLICOS[0])
+    responses.add(
+        responses.GET, f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}", status=500,
+        match=[query_param_matcher({"cdDocumento": PUBLICOS[1]}, strict_match=False)],
+    )
+    diretorio, pasta = tmp_path / "pdfs", tmp_path / "retomada"
+
+    with pytest.warns(UserWarning, match=f"{PUBLICOS[1]}: http_500"):
+        primeira = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+    assert primeira["basicos"]["motivo_falha"].isna().all()
+    assert sorted(Path(c).stem for c in primeira["movimentacoes"]["caminho_documento"].dropna()) == [PUBLICOS[0]]
+    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [linha.get("motivo") for linha in indice] == ["http_500"]
+
+    responses.reset()
+    _registrar_processo()
+    _registrar_documento(PUBLICOS[1])
+    retomado = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+    assert len(chamadas_para("search.do")) == 1
+    assert _documentos_pedidos() == [PUBLICOS[1]]
+    caminhos = retomado["movimentacoes"]["caminho_documento"].dropna().unique()
+    assert sorted(Path(c).stem for c in caminhos) == sorted(PUBLICOS)
+    assert all(Path(c).is_relative_to(diretorio) and Path(c).read_bytes() == PDF_FALSO for c in caminhos)
+
+    responses.reset()
+    tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+    assert not responses.calls
+
+
+@responses.activate
+def test_erro_inesperado_do_parse_sobe_como_coleta_parcial_e_deixa_os_arquivos(tjsp, tmp_path, mocker):
+    """O erro do parse que não é falha de leitura (aqui, ``KeyError``) sobe, e os arquivos do processo ficam."""
+    _registrar(CNJ_INEXISTENTE)
+    _registrar(CNJ)
+    ler = cpopg_parse.cpopg_parse_single
+
+    def quebrar_no_cnj(path: str) -> dict[str, pd.DataFrame]:
+        if clean_cnj(CNJ) in path:
+            raise KeyError("quebrou")
+        return ler(path)
+
+    mocker.patch.object(cpopg_parse, "cpopg_parse_single", quebrar_no_cnj)
+
+    with pytest.raises(ColetaParcialError, match="repita a mesma chamada") as erro:
+        tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=tmp_path / "retomada")
+
+    assert isinstance(erro.value.__cause__, KeyError)
+    assert erro.value.resultado["motivo_falha"].tolist() == ["nao_encontrado"]
+    [chamada] = pastas_da_chamada(tmp_path / "download", "cpopg")
+    assert list((chamada / "cpopg" / clean_cnj(CNJ)).glob("*.html"))
+    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in getattr(erro.value, "__notes__", [])
+
+
+@responses.activate
+def test_cpopg_parse_le_o_indice_da_pasta_uma_vez(tjsp, tmp_path, mocker):
+    """As quatro tabelas saem de uma leitura do índice (``tabelas_da_retomada``), e não de uma por tabela."""
+    _registrar(CNJ)
+    pasta = tjsp.cpopg_download([CNJ], retomada=tmp_path / "retomada")
+    indice = mocker.spy(retomada, "Indice")
+    tabelas = tjsp.cpopg_parse(pasta)
+    assert indice.call_count == 1
+    assert list(tabelas) == TABELAS

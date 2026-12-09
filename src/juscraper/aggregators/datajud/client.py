@@ -729,7 +729,9 @@ class DatajudScraper(HTTPScraper):
             baixar=lambda retomada: self._listar_aliases(aliases, inp, inp.paginas_normalizadas, retomada),
         )
         if isinstance(coletado, str):
-            return tabela_da_retomada(coletado, lambda _: _tabela_vazia())
+            return tabela_da_retomada(
+                coletado, lambda _: _tabela_vazia(), tribunal="DataJud", metodo="listar_processos",
+            )
         return coletado
 
     def _listar_aliases(

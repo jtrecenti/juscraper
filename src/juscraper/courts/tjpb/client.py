@@ -252,4 +252,4 @@ class TJPBScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPB", metodo="cjsg")

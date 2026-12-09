@@ -287,7 +287,7 @@ class STMScraper(HTTPScraper):
             BotChallengeBlockedError: Quando uma página é a "Request Rejected"
                 do WAF, como em :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="STM", metodo="cjsg")
 
     def baixar_inteiro_teor(self, url_inteiro_teor: str, diretorio: str | Path | None = None) -> str:
         """Baixa o PDF do inteiro teor de um acórdão do STM.
@@ -484,7 +484,12 @@ class STMScraper(HTTPScraper):
             ),
         )
         # A pasta sem item gravado é a do lote sem pedido, e ``tabela_de_modais([], [])`` é a tabela vazia.
-        tabela = tabela_da_retomada(baixado, lambda consultas: modais.tabela_de_modais(pedidos, consultas))
+        tabela = tabela_da_retomada(
+            baixado,
+            lambda consultas: modais.tabela_de_modais(pedidos, consultas),
+            tribunal="STM",
+            metodo="baixar_modais",
+        )
         modais.avisar_falhas_de_modais(tabela)
         return tabela
 
@@ -641,7 +646,7 @@ class STMScraper(HTTPScraper):
             BotChallengeBlockedError: Quando uma página é a "Request Rejected"
                 do WAF.
         """
-        return tabela_da_retomada(resultados_brutos, processos_parse_manager)
+        return tabela_da_retomada(resultados_brutos, processos_parse_manager, tribunal="STM", metodo="listar_processos")
 
     def movimentacoes(self, id_processo: str | Iterable[str | None], **kwargs: Any) -> pd.DataFrame:
         """Movimentações dos processos físicos (em papel) do STM e das Auditorias.
@@ -749,7 +754,9 @@ class STMScraper(HTTPScraper):
             PaginaInesperadaError: Um fragmento fora da forma das
                 movimentações.
         """
-        return tabela_da_retomada(resultados_brutos, movimentacoes_parse_manager)
+        return tabela_da_retomada(
+            resultados_brutos, movimentacoes_parse_manager, tribunal="STM", metodo="movimentacoes",
+        )
 
     def listar_sessoes(
         self,
@@ -856,7 +863,7 @@ class STMScraper(HTTPScraper):
         Raises:
             PaginaInesperadaError: Uma página que não é a lista do eproc.
         """
-        return tabela_da_retomada(resultados_brutos, sessoes_parse_manager)
+        return tabela_da_retomada(resultados_brutos, sessoes_parse_manager, tribunal="STM", metodo="listar_sessoes")
 
     def pautas(self, id_sessao: str | Iterable[str | None], **kwargs: Any) -> pd.DataFrame:
         """Processos pautados nas sessões de julgamento do STM, no eproc de 2º grau.
@@ -951,4 +958,4 @@ class STMScraper(HTTPScraper):
         Raises:
             PaginaInesperadaError: Uma página que não é a lista do eproc.
         """
-        return tabela_da_retomada(resultados_brutos, pautas_parse_manager)
+        return tabela_da_retomada(resultados_brutos, pautas_parse_manager, tribunal="STM", metodo="pautas")

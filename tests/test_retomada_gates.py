@@ -23,6 +23,13 @@ O parcial do ``ColetaParcialError`` se ajusta por ``ajustar_resultado``:
 ``erro.resultado = f(erro.resultado)`` leria a pasta da retomada antes do
 acesso (``test_parcial_se_ajusta_sem_ler``).
 
+O ``*_parse(pasta)`` lê só a pasta da coleta que o ``*_download`` dele grava:
+a de outro tribunal ou método levanta ``PastaRecusadaError``, sem apagar
+nada (``test_parse_recusa_a_pasta_de_outra_coleta``). A conferência mora na
+leitura comum (``tabela_da_retomada`` e ``tabelas_da_retomada``), que exige
+o tribunal e o método; o gate pega o ``*_parse`` que passa os errados ou que
+lê a pasta por outro caminho.
+
 Fragilidade: o gate vê só o argumento escrito na chamada pelo nome; o
 ``retomada=None`` literal passa. O do parcial vê só a atribuição simples
 (``x.resultado = ...``): ``setattr`` e a atribuição anotada passam. O contrato de retomada de cada tipo de
@@ -31,10 +38,18 @@ portal (``tests/<sigla>/test_cjsg_retomada_contract.py``) confere o efeito.
 from __future__ import annotations
 
 import ast
+import inspect
+import json
 from collections.abc import Callable
+from pathlib import Path
 
+import pytest
+
+import juscraper as jus
+from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.utils.pagination.retomada import FORMATO, MANIFESTO
 from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, importa_modulo, nome_chamado
-from tests.schemas._registro import INPUT_SCHEMAS, resolve
+from tests.schemas._registro import INPUT_SCHEMAS, metodos_publicos, raspadores, resolve
 
 PASTAS = ("courts", "aggregators")
 #: laço comum -> argumento que leva a retomada: a pasta (``retomada=``) ou a entrada validada (``inp=``),
@@ -206,3 +221,46 @@ def test_o_gate_ve_a_pasta_propria():
     codigo = 'import fcntl\nfrom msvcrt import locking\nM = "manifest.json"\ndef f():\n    """Lê o manifest.json."""\n'
     assert _pasta_a_mao(ast.parse(codigo)) == [1, 2, 3]
     assert _pasta_a_mao(ast.parse('"""manifest.json"""\nfcntlx = 1')) == []
+
+
+def _parses_de_pasta() -> list[tuple[str, str]]:
+    """``(sigla, metodo)`` de cada ``*_parse`` público cujo endpoint (ou o ``*_download`` dele) aceita ``retomada``."""
+    com_retomada = {
+        chave for chave, (modulo, classe) in INPUT_SCHEMAS.items() if "retomada" in resolve(modulo, classe).model_fields
+    }
+    return sorted(
+        (sigla, nome)
+        for sigla, classe in raspadores().items()
+        for nome in metodos_publicos(classe)
+        if nome.endswith("_parse")
+        and {(sigla, nome.removesuffix("_parse")), (sigla, f"{nome.removesuffix('_parse')}_download")} & com_retomada
+    )
+
+
+def test_o_gate_ve_os_parses_de_pasta():
+    parses = _parses_de_pasta()
+    assert {("tjsp", "cpopg_parse"), ("tjsp", "cposg_parse"), ("tjsp", "cjsg_parse"), ("stm", "cjsg_parse")} <= set(
+        parses
+    )
+    assert len(parses) > 30
+
+
+@pytest.mark.parametrize(("sigla", "metodo"), _parses_de_pasta())
+def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, tmp_path):
+    pasta = tmp_path / "outra"
+    pasta.mkdir()
+    manifesto = {
+        "formato": FORMATO, "identidade": {"tribunal": "OUTRO", "metodo": "outro", "busca": {}},
+        "unidade": "pagina", "ordem": {}, "totais": {},
+    }
+    (pasta / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
+    parse = getattr(jus.scraper(sigla, sleep_time=0), metodo)
+    obrigatorios = [
+        p for p in list(inspect.signature(parse).parameters.values())[1:]
+        if p.default is inspect.Parameter.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+    ]
+    assert not obrigatorios, f"{sigla}.{metodo}: o gate só chama o parse com a pasta ({obrigatorios})"
+
+    with pytest.raises(PastaRecusadaError, match=r"OUTRO\.outro"):
+        parse(str(pasta))
+    assert sorted(p.name for p in Path(pasta).iterdir()) == [MANIFESTO], "o parse não grava nem apaga na pasta"

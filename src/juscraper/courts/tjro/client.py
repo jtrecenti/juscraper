@@ -240,4 +240,4 @@ class TJROScraper(HTTPScraper):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJRO", metodo="cjsg")

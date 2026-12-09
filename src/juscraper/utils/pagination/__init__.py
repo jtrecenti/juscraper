@@ -34,6 +34,7 @@ from .retomada import (
     identidade_da_busca,
     impressao_dos_itens,
     tabela_da_retomada,
+    tabelas_da_retomada,
 )
 from .selecao import (
     Paginas,
@@ -87,4 +88,5 @@ __all__ = [
     "resolve_total_pages",
     "selecao_de_paginas",
     "tabela_da_retomada",
+    "tabelas_da_retomada",
 ]

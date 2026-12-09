@@ -142,6 +142,7 @@ def _com_falhas(
           for file, _ in falhas),
         *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
     ])
+    result['basicos'] = ordenar_basicos(result['basicos'])
     return result
 
 
@@ -161,8 +162,28 @@ def _ler_arquivos(files: Iterable[Path]) -> tuple[list[dict], list[tuple[Path, E
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
-    """Os ``.html`` de processo sob ``root``, que :func:`cpopg_parse_manager` lê."""
-    return [file for file in root.rglob("*.html") if file.is_file()]
+    """Os ``.html`` de processo sob ``root``, que :func:`cpopg_parse_manager` lê, em ordem.
+
+    A listagem do sistema de arquivos não tem ordem garantida (o ext4 não
+    ordena), e ela decide a ordem das linhas.
+    """
+    return sorted(file for file in root.rglob("*.html") if file.is_file())
+
+
+def ordenar_basicos(basicos: pd.DataFrame) -> pd.DataFrame:
+    """``basicos`` com as colunas numa ordem que não depende da ordem dos processos lidos.
+
+    Primeiro as fixas (:data:`_BASIC_COLUMNS`), depois os campos de rótulo da
+    página (``_fill_extra_fields``), que variam entre processos, em ordem
+    alfabética, e ``motivo_falha`` por último. Sem isso, a junção das tabelas
+    dos processos poria as colunas na ordem em que aparecem, que muda com a
+    ordem dos arquivos (sem ``retomada``) ou com a de ``id_cnj`` (com ela).
+    """
+    colunas = set(basicos.columns)
+    fixas = [coluna for coluna in _BASIC_COLUMNS if coluna in colunas]
+    finais = [COLUNA_MOTIVO_FALHA] if COLUNA_MOTIVO_FALHA in colunas else []
+    extras = sorted(colunas.difference(fixas, finais))
+    return basicos[[*fixas, *extras, *finais]]
 
 
 def tabelas_vazias() -> dict[str, pd.DataFrame]:
