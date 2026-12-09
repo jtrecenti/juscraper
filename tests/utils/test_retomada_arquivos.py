@@ -37,6 +37,10 @@ def _trocar_um_byte(caminho) -> None:
     caminho.write_bytes(bytes(conteudo))
 
 
+def _abrir(inp: _Entrada):
+    return abrir_retomada(inp, tribunal="TESTE", metodo="cjsg")
+
+
 def _tabela(*ids: str) -> pd.DataFrame:
     return pd.DataFrame({"id": list(ids)})
 
@@ -93,7 +97,7 @@ def test_arquivo_danificado_apagado_e_pedido_de_novo(tmp_path):
 def test_arquivo_danificado_de_parte_concluida_manda_restaurar_ou_usar_outra_pasta(tmp_path):
     """Na parte concluída, a unidade do arquivo apagado não voltaria a ser pedida: a mensagem não manda apagar."""
     inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         janela = retomada.parte("2024-01-01_2024-01-31")
         janela.gravar(1, _tabela("a"), (1, ["a"]))
@@ -101,7 +105,7 @@ def test_arquivo_danificado_de_parte_concluida_manda_restaurar_ou_usar_outra_pas
     _trocar_um_byte(next((tmp_path / "partes").rglob("*.parquet")))
 
     restaure = "Restaure esses arquivos de uma cópia, ou use outra pasta"
-    with pytest.raises(PastaRecusadaError, match=restaure) as erro, abrir_retomada(inp, tribunal="T", metodo="cjsg"):
+    with pytest.raises(PastaRecusadaError, match=restaure) as erro, _abrir(inp):
         pass
     assert "Apague" not in str(erro.value)
 
@@ -109,14 +113,14 @@ def test_arquivo_danificado_de_parte_concluida_manda_restaurar_ou_usar_outra_pas
 def test_so_as_unidades_que_valem_sao_conferidas(tmp_path):
     """O arquivo da tentativa descartada pode mudar: a pasta não é recusada por ele."""
     inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         janela = retomada.parte("2024-01-01_2024-01-31")
         janela.gravar(1, _tabela("a"), (1, ["a"]))
         janela.descartar()
     _trocar_um_byte(next((tmp_path / "partes").rglob("*.parquet")))
 
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         assert retomada.parte("2024-01-01_2024-01-31").gravadas() == {}
 
@@ -124,7 +128,7 @@ def test_so_as_unidades_que_valem_sao_conferidas(tmp_path):
 def test_unidade_gravada_de_novo_com_queda_antes_da_linha_e_pedida_de_novo(tmp_path):
     """O item pedido de novo grava por cima do arquivo dele; sem a linha nova, a pasta não é recusada pela antiga."""
     inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         retomada.gravar(1, _tabela("falhou"), (1, ["falhou"]), motivo="erro_http")
         retomada.gravar(1, _tabela("veio", "inteiro"), (2, ["veio", "inteiro"]))
@@ -134,19 +138,19 @@ def test_unidade_gravada_de_novo_com_queda_antes_da_linha_e_pedida_de_novo(tmp_p
     assert json.loads(linhas[-1])["chaves"] == ["veio", "inteiro"]
     indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]), encoding="utf-8")
 
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         assert retomada.gravadas() == {}  # nem a antiga, que o arquivo novo cobriu, nem a nova, sem linha
 
 
 def test_unidade_gravada_de_novo_vale_pela_ultima_gravacao(tmp_path):
     inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         retomada.gravar(1, _tabela("falhou"), (1, ["falhou"]), motivo="erro_http")
         retomada.gravar(1, _tabela("veio"), (1, ["veio"]))
 
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+    with _abrir(inp) as retomada:
         assert retomada is not None
         assert retomada.gravadas()[1].chaves == ("veio",)
         assert retomada.gravadas()[1].motivo is None
