@@ -572,14 +572,15 @@ class _ProximaConsulta(Generic[_Item, _Consulta]):
     ) -> None:
         self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
         self.encerramento: tuple[str | None] | None = None
-        self.intervalo = IntervaloEntrePedidos()
+        # Sem pausa (quem chama pausa por conta própria), o laço não lê o relógio.
+        self.intervalo = IntervaloEntrePedidos() if sleep_time else None
 
     def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
         """A consulta de ``cnj`` (ou a falha do encerramento), acrescentada a ``consultas``, as desta sessão."""
         if self.encerramento is not None:
             consultas.append(self.falha(self.encerramento[0]))
             return consultas[-1]
-        with self.intervalo.pedido(self.sleep_time):
+        with self.intervalo.pedido(self.sleep_time) if self.intervalo else contextlib.nullcontext():
             consulta = self.consultar(cnj)
         consultas.append(consulta)
         if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (self.encerrar is not None and self.encerrar(consultas)):

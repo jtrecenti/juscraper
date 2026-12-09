@@ -936,7 +936,7 @@ def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
     try:
         retomada.fechar()
     except OSError as exc:
-        erro.add_note(f"O índice de {retomada.pasta} não foi levado ao disco ao fechar a pasta: {exc!r}.")
+        erro.add_note(f"O índice de {retomada.pasta} não foi levado ao disco ao fechar a pasta: {descrever_erro(exc)}.")
 
 
 def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
