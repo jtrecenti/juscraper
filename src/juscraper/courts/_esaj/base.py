@@ -856,7 +856,9 @@ class EsajSearchScraper(HTTPScraper):
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        return ler_pasta_do_esaj(path, cjsg_ler_paginas, cjsg_parse_manager)
+        return ler_pasta_do_esaj(
+            path, cjsg_ler_paginas, cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
+        )
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 

@@ -191,6 +191,8 @@ class TJPRScraper(HTTPScraper):
             lambda paginas: cjsg_parse(
                 paginas, criterio, request_fn=self._request_with_retry, incluir_corte_idh=incluir_corte_idh
             ),
+            tribunal="TJPR",
+            metodo="cjsg",
         )
         if isinstance(resultados_brutos, list):
             return tabela

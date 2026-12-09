@@ -82,6 +82,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     *,
     retomada: Retomada | None = None,
     tabela_do_processo: TabelaDoProcesso | None = None,
+    motivo_das_pecas: Callable[[str], str | None] | None = None,
 ) -> dict[str, str]:
     """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
 
@@ -99,7 +100,10 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     cada CNJ vai para a pasta como ``tabela_do_processo(arquivos, sem_arquivo)``,
     com os arquivos que ele deixou em ``pasta`` (apagados depois) ou o seu
     motivo, que fica no índice dela. O processo já gravado sem falha, ou com
-    falha que repetir não muda, não é baixado de novo.
+    falha que repetir não muda, não é baixado de novo. ``motivo_das_pecas``
+    (CNJ limpo) dá o motivo da peça que falhou por motivo passageiro no
+    processo baixado (os PDFs de ``download_pecas`` do ``cpopg``): ele vai
+    para o índice, e não para a tabela, e a retomada pede o processo de novo.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
@@ -108,7 +112,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     if retomada is not None:
         if tabela_do_processo is None:
             raise TypeError("baixar_processos: a retomada exige 'tabela_do_processo', o que vai para a pasta.")
-        _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo)
+        _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo, motivo_das_pecas)
         return {}
     falhas: dict[str, str] = {}
     tentados = 0
@@ -136,11 +140,40 @@ def _cnjs_unicos(ids: list) -> list:
     return list(unicos.values())
 
 
+def motivos_da_pasta(retomada: Retomada, ids: list) -> dict[str, str]:
+    """``{CNJ formatado: motivo}`` dos processos de ``ids`` gravados com motivo na pasta, lidos do índice.
+
+    Sem ler as tabelas: o índice já está em memória. No ``cposg``, o motivo
+    do índice é o da linha do processo na tabela; no ``cpopg`` com
+    ``download_pecas``, ele traz também o da peça que falhou, que a tabela
+    não tem (:class:`_Processo`).
+    """
+    unicos = _cnjs_unicos(ids)
+    return {
+        chave_do_registro(unicos[posicao - 1]): motivo
+        for posicao, gravada in sorted(retomada.gravadas().items())
+        if (motivo := gravada.motivo) is not None and posicao <= len(unicos)
+    }
+
+
 @dataclass(frozen=True)
 class _Processo:
-    """A consulta de um CNJ no laço da retomada: o motivo da falha, ``None`` no processo baixado."""
+    """A consulta de um CNJ no laço da retomada.
 
-    motivo: str | None
+    ``falha`` é o motivo do processo que não foi baixado (``None`` no
+    baixado), e ``pecas``, o da peça do processo baixado que falhou por motivo
+    passageiro. O ``motivo``, o que vai para o índice da pasta, é um ou
+    outro: a tabela do processo baixado não tem motivo, e é o da peça que faz
+    a retomada pedi-lo de novo.
+    """
+
+    falha: str | None
+    pecas: str | None = None
+
+    @property
+    def motivo(self) -> str | None:
+        """O motivo da consulta (:func:`~juscraper.core.failures.consultar_em_lote`): o da falha, ou o da peça."""
+        return self.falha or self.pecas
 
 
 def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta da retomada
@@ -150,24 +183,31 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
     logger: logging.Logger,
     retomada: Retomada,
     tabela_do_processo: TabelaDoProcesso,
+    motivo_das_pecas: Callable[[str], str | None] | None,
 ) -> None:
     """O laço de :func:`baixar_processos` com ``retomada``."""
 
+    def consultar(id_cnj: object) -> _Processo:
+        falha = _baixar_um(id_cnj, baixar, logger)
+        if falha is not None or motivo_das_pecas is None:
+            return _Processo(falha)
+        return _Processo(None, motivo_das_pecas(clean_cnj(str(id_cnj))))
+
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
         do_processo = None if cnj_invalido(id_cnj) else pasta / clean_cnj(str(id_cnj))
-        sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
-        try:
-            arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
-            return tabela_do_processo(arquivos, sem_arquivo)
-        finally:
-            # A tabela já tem o que vai para a pasta: os arquivos do processo não ficam.
-            if do_processo is not None:
-                shutil.rmtree(do_processo, ignore_errors=True)
+        sem_arquivo = {} if processo.falha is None else {chave_do_registro(id_cnj): processo.falha}
+        arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
+        tabelas = tabela_do_processo(arquivos, sem_arquivo)
+        # Só depois da leitura, que já tem o que vai para a pasta: o erro inesperado do parse sobe
+        # com os arquivos do processo no lugar, para o diagnóstico.
+        if do_processo is not None:
+            shutil.rmtree(do_processo, ignore_errors=True)
+        return tabelas
 
     consultar_em_lote(
         # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
         tqdm(_cnjs_unicos(ids), desc="Baixando processos"),
-        lambda id_cnj: _Processo(_baixar_um(id_cnj, baixar, logger)),
+        consultar,
         _Processo,
         # A pausa entre os processos fica no download de cada grau, como sem retomada.
         sleep_time=0,

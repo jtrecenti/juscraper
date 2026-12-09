@@ -126,7 +126,7 @@ class TJBAScraper(HTTPScraper):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJBA", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,

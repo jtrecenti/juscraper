@@ -980,7 +980,7 @@ def _baixar_na_pasta(
         ) == []
     finally:
         retomada.fechar()
-    return tabela_da_retomada(pasta, busca.parse)
+    return tabela_da_retomada(pasta, busca.parse, tribunal="TJXX", metodo="cjsg")
 
 
 class _PortalQueRepete(_Portal):
@@ -1313,7 +1313,7 @@ def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_ch
 
     assert devolvidas == []
     assert portal.pedidos.count((None, None, 1)) == 1
-    ids = tabela_da_retomada(tmp_path, _busca(portal).parse)["id"].tolist()
+    ids = tabela_da_retomada(tmp_path, _busca(portal).parse, tribunal="TJXX", metodo="cjsg")["id"].tolist()
     assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
 
 
@@ -1363,7 +1363,7 @@ def _indice_na_pasta(portal: _PortalComIndice, pasta, paginas=None) -> pd.DataFr
         assert baixar_com_teto(busca, paginas, None, None, auto_chunk=True, retomada=retomada) == []
     finally:
         retomada.fechar()
-    return tabela_da_retomada(pasta, busca.parse)
+    return tabela_da_retomada(pasta, busca.parse, tribunal="TJXX", metodo="cjsg")
 
 
 @pytest.mark.parametrize(

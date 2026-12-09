@@ -46,15 +46,20 @@ def ler_pasta_do_esaj(
     path: str | Path,
     ler_paginas: Callable[[list[Any]], pd.DataFrame],
     sem_retomada: Callable[[str | Path], pd.DataFrame],
+    *,
+    tribunal: str,
+    metodo: str,
 ) -> pd.DataFrame:
     """A tabela do ``*_parse`` do eSAJ: a pasta de ``retomada`` (com o manifesto) ou a das páginas HTML.
 
     As linhas vêm todas, como as páginas trazem; quem tira as repetidas
-    entre janelas é :class:`JanelasNaRetomada`.
+    entre janelas é :class:`JanelasNaRetomada`. A pasta de outra coleta
+    (``tribunal`` e ``metodo``) é recusada, como em
+    :func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`.
     """
     if not (Path(path) / MANIFESTO).is_file():
         return sem_retomada(path)
-    return tabela_da_retomada(str(path), ler_paginas)
+    return tabela_da_retomada(str(path), ler_paginas, tribunal=tribunal, metodo=metodo)
 
 
 @dataclass(frozen=True)

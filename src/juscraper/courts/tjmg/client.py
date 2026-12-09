@@ -155,7 +155,7 @@ class TJMGScraper(HTTPScraper):
         Returns:
             Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return tabela_da_retomada(raw_pages, _cjsg_parse)
+        return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJMG", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -364,7 +364,7 @@ class TJMGScraper(HTTPScraper):
                 ``motivo_falha`` do item (``None`` no item gravado antes dessa
                 chave existir).
         """
-        return tabela_da_retomada(raw, _cposg_parse)
+        return tabela_da_retomada(raw, _cposg_parse, tribunal="TJMG", metodo="cposg")
 
     def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.

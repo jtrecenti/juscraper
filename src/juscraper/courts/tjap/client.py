@@ -218,4 +218,4 @@ class TJAPScraper(HTTPScraper):
             TJAPApiError: Uma resposta é outro envelope de erro do Tucujuris,
                 como "Parametros insuficientes para a consulta.".
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJAP", metodo="cjsg")
