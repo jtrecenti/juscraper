@@ -232,3 +232,35 @@ def test_download_pecas_grava_os_pdfs_em_diretorio_e_o_caminho_na_pasta(tjsp, tm
     with pytest.raises(PastaRecusadaError, match="diretorio"):
         tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=tmp_path / "outro", retomada=tmp_path / "retomada")
     assert not responses.calls
+
+
+@responses.activate
+def test_diretorio_entra_resolvido_e_o_download_path_temporario_nao_entra(tmp_path, monkeypatch, mocker):
+    """O mesmo ``diretorio`` escrito de outro jeito, ou o raspador de outra sessão, retoma a mesma pasta."""
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    monkeypatch.chdir(tmp_path)
+    retomada = tmp_path / "retomada"
+    tjsp = jus.scraper("tjsp", sleep_time=0)
+    tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio="pdfs", retomada=retomada)
+    tjsp.cpopg_download(CNJ_INCIDENTE, download_pecas=True, retomada=tmp_path / "sem_diretorio")
+    responses.reset()
+
+    tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=tmp_path / "pdfs", retomada=retomada)
+    outra_sessao = jus.scraper("tjsp", sleep_time=0)
+    outra_sessao.cpopg_download(CNJ_INCIDENTE, download_pecas=True, retomada=tmp_path / "sem_diretorio")
+    assert not responses.calls
+
+
+@responses.activate
+def test_cnj_repetido_e_baixado_e_lido_uma_vez_como_sem_retomada(tjsp, tmp_path):
+    _registrar(CNJ)
+    repetidos = [CNJ, CNJ.replace("-", "").replace(".", ""), CNJ]
+    com_pasta = tjsp.cpopg(repetidos, retomada=tmp_path / "retomada")
+    assert _consultados() == [CNJ]
+    sem_pasta = tjsp.cpopg(repetidos)
+    for nome, tabela in _sem_caminhos(com_pasta).items():
+        pd.testing.assert_frame_equal(tabela, _sem_caminhos(sem_pasta)[nome], check_dtype=False)
+    assert len(com_pasta["basicos"]) == 1

@@ -921,9 +921,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `cpopg_parse` on the folder returns the four; `ColetaParcialError.resultado`
   holds only `basicos`, because it is always a DataFrame. With
   `download_pecas=True`, the PDFs go straight to `diretorio` (in
-  `cpopg_download`, to `diretorio` or `download_path`), which is part of the
-  search: another `diretorio` raises `PastaRecusadaError`. The rows come in
-  the order of `id_cnj`. A PDF that failed is not asked again on a resume: the
+  `cpopg_download`, to `diretorio` or `download_path`). The `diretorio` you
+  pass is part of the search, resolved to an absolute path: another
+  `diretorio` raises `PastaRecusadaError`, and the same one written another
+  way does not; the default `download_path` is not part of it. The rows come
+  in the order of `id_cnj`, and a repeated CNJ is fetched and read once, as
+  without `retomada`. A PDF that failed is not asked again on a resume: the
   case is stored, with `caminho_documento` empty for that document.
 
 ## Pre-scraping count (`count_only`)

@@ -616,12 +616,12 @@ class Retomada:
             arquivo = f"partes/{chave}/{pagina:05d}.parquet"
         else:
             arquivo = f"paginas/{pagina // 1000:04d}/{pagina:07d}.parquet"
-        tabelas = dict(tabela) if isinstance(tabela, Mapping) else None
-        if tabelas is None:
-            gravar_arquivo(_parquet().em_parquet(tabela), self.pasta / arquivo)
-        else:
-            for nome, uma in tabelas.items():
-                gravar_arquivo(_parquet().em_parquet(uma), self.pasta / arquivo_da_tabela(arquivo, nome))
+        por_arquivo = (
+            {arquivo_da_tabela(arquivo, nome): uma for nome, uma in tabela.items()}
+            if isinstance(tabela, Mapping) else {arquivo: tabela}
+        )
+        for destino, uma in por_arquivo.items():
+            gravar_arquivo(_parquet().em_parquet(uma), self.pasta / destino)
         n_itens, chaves = (None, []) if lidos is None else lidos  # chaves já canônicas (chaves_canonicas)
         registro: dict[str, Any] = {
             "pagina": pagina, "janela": chave, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo
@@ -630,8 +630,8 @@ class Retomada:
             registro["motivo"] = motivo
         if cursor is not None:
             registro["cursor"] = cursor
-        if tabelas is not None:
-            registro["tabelas"] = list(tabelas)
+        if isinstance(tabela, Mapping):
+            registro["tabelas"] = list(tabela)
         self._estado.acrescentar(registro)
 
     def descartar(self, janela: str | None = None) -> int:

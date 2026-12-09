@@ -101,12 +101,14 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     falha que repetir não muda, não é baixado de novo.
 
     Returns:
-        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta chamada.
+        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
+        chamada; vazio com ``retomada``, em que os motivos ficam na pasta.
     """
     if retomada is not None:
         if tabela_do_processo is None:
             raise TypeError("baixar_processos: a retomada exige 'tabela_do_processo', o que vai para a pasta.")
-        return _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo)
+        _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo)
+        return {}
     falhas: dict[str, str] = {}
     tentados = 0
     try:
@@ -125,6 +127,14 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     return falhas
 
 
+def _cnjs_unicos(ids: list) -> list:
+    """``ids`` sem as entradas que repetem a chave (:func:`chave_do_registro`) de uma anterior."""
+    unicos: dict[str, object] = {}
+    for id_cnj in ids:
+        unicos.setdefault(chave_do_registro(id_cnj), id_cnj)
+    return list(unicos.values())
+
+
 @dataclass(frozen=True)
 class _Processo:
     """A consulta de um CNJ no laço da retomada: o motivo da falha, ``None`` no processo baixado."""
@@ -139,14 +149,12 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
     logger: logging.Logger,
     retomada: Retomada,
     tabela_do_processo: TabelaDoProcesso,
-) -> dict[str, str]:
+) -> None:
     """O laço de :func:`baixar_processos` com ``retomada``."""
-    falhas: dict[str, str] = {}
 
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
         do_processo = None if cnj_invalido(id_cnj) else pasta / clean_cnj(str(id_cnj))
         sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
-        falhas.update(sem_arquivo)
         try:
             arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
             return tabela_do_processo(arquivos, sem_arquivo)
@@ -156,7 +164,8 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
                 shutil.rmtree(do_processo, ignore_errors=True)
 
     consultar_em_lote(
-        tqdm(ids, desc="Baixando processos"),
+        # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
+        tqdm(_cnjs_unicos(ids), desc="Baixando processos"),
         lambda id_cnj: _Processo(_baixar_um(id_cnj, baixar, logger)),
         _Processo,
         # A pausa entre os processos fica no download de cada grau, como sem retomada.
@@ -164,7 +173,6 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
         retomada=retomada,
         tabela_do_item=tabela,
     )
-    return falhas
 
 
 def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
