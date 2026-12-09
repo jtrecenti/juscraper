@@ -253,6 +253,6 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
         for rel, arvore in arvores_do_pacote().items()
         if rel not in GRAVACOES_DE_ARQUIVO
         for no in nos_da_arvore(arvore)
-        if nome_chamado(no) == "gravar_arquivo"
+        if isinstance(no, ast.Call) and nome_chamado(no) == "gravar_arquivo"
     ]
     assert achados == [], "use baixar_pdf ou core.pecas.baixar_pecas, que conferem o destino antes de pedir"
