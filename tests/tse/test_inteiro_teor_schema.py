@@ -20,7 +20,9 @@ from juscraper.courts.tse.schemas import InputBaixarInteirosTeoresTSE
 from juscraper.utils.pagination.retomada import identidade_da_busca
 
 
-@pytest.mark.parametrize("codigo", ["2972172", b"2972172", 2972172, np.int64(2972172), 2972172.0])
+@pytest.mark.parametrize(
+    "codigo", ["2972172", b"2972172", bytearray(b"2972172"), 2972172, np.int64(2972172), 2972172.0]
+)
 def test_schema_recusa_codigo_solto_com_type_error(codigo):
     with pytest.raises(TypeError, match="baixar_inteiro_teor"):
         InputBaixarInteirosTeoresTSE(codigos_decisao=codigo)
@@ -73,7 +75,9 @@ def test_busca_da_pasta_nao_repete_os_codigos():
 
 
 @responses.activate
-@pytest.mark.parametrize("valor", [None, object(), pd.DataFrame({"codigo_decisao": [2972172]})])
+@pytest.mark.parametrize(
+    "valor", [None, object(), pd.DataFrame({"codigo_decisao": [2972172]}), b"12", bytearray(b"12")]
+)
 def test_metodo_recusa_valor_que_nao_e_colecao_sem_pedido(valor):
     with pytest.raises(TypeError, match="coleção de códigos"):
         jus.scraper("tse").baixar_inteiros_teores(valor)

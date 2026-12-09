@@ -34,7 +34,9 @@ class IdsDoLote:
     """Validador e marca do campo que recebe um id ou uma coleção de ids de um lote.
 
     A coleção vira lista, com ``item`` aplicado a cada elemento, sem conferir
-    os itens; o resto levanta ``TypeError``, que o pydantic não embrulha.
+    os itens; o resto, inclusive o que se percorre mas não é coleção de ids
+    (:data:`NAO_SAO_COLECAO`), levanta ``TypeError``, que o pydantic não
+    embrulha.
 
     Attributes:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
@@ -47,8 +49,8 @@ class IdsDoLote:
         item: Normaliza cada id (a célula vazia como ``None``, o texto sem
             espaços nas pontas); ``None`` guarda o id como veio.
         tabela: Lê o ``DataFrame`` inteiro (a saída do método de origem) como
-            a lista guardada. Sem ela, o ``DataFrame`` segue ``recusados``.
-        recusados: Os tipos que se percorrem mas não são coleção de ids.
+            a lista guardada. Sem ela, o ``DataFrame`` é recusado, como os
+            demais de :data:`NAO_SAO_COLECAO`.
     """
 
     tipo_do_item: object
@@ -56,7 +58,6 @@ class IdsDoLote:
     id_solto: bool = True
     item: Callable[[object], object] | None = None
     tabela: Callable[[pd.DataFrame], list[Any]] | None = None
-    recusados: tuple[type, ...] = NAO_SAO_COLECAO
 
     @staticmethod
     def no_campo(campo: FieldInfo) -> IdsDoLote | None:
@@ -79,7 +80,7 @@ class IdsDoLote:
             return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
             valor = [valor]
-        if isinstance(valor, Iterable) and not isinstance(valor, (str, *self.recusados)):
+        if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
             return valor

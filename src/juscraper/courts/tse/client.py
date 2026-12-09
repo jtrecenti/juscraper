@@ -272,7 +272,8 @@ class TSEScraper(HTTPScraper):
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Raises:
-            TypeError: ``codigos_decisao`` é um código só (texto ou inteiro),
+            TypeError: ``codigos_decisao`` é um código só (texto, ``bytes``
+                ou inteiro), a tabela inteira (passe a coluna), um dicionário
                 ou outro valor que não é coleção deles.
             pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
                 errado; nada é pedido.

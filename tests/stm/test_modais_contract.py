@@ -339,8 +339,12 @@ def test_cjsg_vazio_nao_pede_nada(stm):
         (pd.DataFrame({"processo": ["x"]}), None),
         ([ID], ["ementa"]),
         ([ID], []),
+        # Percorridos, dariam as chaves ou os bytes como ids.
+        ({"id_documento": ID}, None),
+        (ID.encode(), None),
+        (bytearray(ID.encode()), None),
     ],
-    ids=["sem-id_documento", "tipo-desconhecido", "tipos-vazio"],
+    ids=["sem-id_documento", "tipo-desconhecido", "tipos-vazio", "dict", "bytes", "bytearray"],
 )
 def test_entrada_sem_a_coluna_ou_com_tipo_invalido_levanta_antes_de_pedir(stm, acordaos, tipos):
     with responses.RequestsMock() as rsps, pytest.raises(ValidationError):
