@@ -144,9 +144,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     primeira = buscar(1) if primeira is None else primeira
     total = busca.contar_resultados(primeira)
     dividir = paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total)
-    if retomada is not None:
-        dividir = retomada.manter_divisao(dividir=dividir)
-    if dividir:
+    if dividir if retomada is None else retomada.manter_divisao(dividir=dividir):
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
     if busca.listas_da_janela is None:  # a contagem ausente levanta no laço, como sem auto_chunk
         return _LacoComum(busca, paginas, retomada=retomada).baixar_lista(buscar, primeira)
@@ -430,7 +428,8 @@ def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opc
             try:
                 pendentes.extend(coleta.visitar(janela))
             except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
-                coleta.levantar_parcial(janela, (pendentes[0] if pendentes else janela)[0], exc)
+                if coleta.dividiu:  # sem divisão, a falha numa lista já levantou em _Coleta._baixar_janela
+                    coleta.levantar_parcial(janela, (pendentes[0] if pendentes else janela)[0], exc)
                 raise
     _avisar_diferenca(coleta)
     return _sem_repetidos(busca, coleta.janelas)
@@ -500,8 +499,6 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_janelas = 0
         # A soma das contagens das listas baixadas: o que veio, e não o que o índice contou.
         self.soma_das_listas = 0
-        # A lista em curso, para a mensagem da falha sem divisão (o dia único acima do alcance).
-        self._lista = ListaEmCurso(busca.tribunal)
         self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         # Os dias que sozinhos passam do alcance, com a contagem de cada um, para o aviso do fim da coleta.
         self.dias_cortados: list[tuple[date, int]] = []
@@ -514,36 +511,23 @@ class _Coleta(Generic[_Pagina]):
         return self.total_da_busca > 0
 
     def levantar_parcial(self, janela: IntervaloDeDatas, mais_antiga: date | None, exc: Exception) -> None:
-        """O ``ColetaParcialError`` da falha ``exc`` na ``janela``, se há página baixada (``levantar_coleta_parcial``).
+        """O ``ColetaParcialError`` da falha ``exc`` na ``janela`` da coleta dividida (``levantar_coleta_parcial``).
 
-        Dividida, a mensagem diz o intervalo que falta, de ``mais_antiga`` ao fim da ``janela``; sem divisão (o dia
-        único acima do alcance), a do laço comum: as páginas que faltam para ``paginas=`` ou, numa lista entre
-        várias do índice, a de :meth:`ListaEmCurso.mensagem`.
+        A mensagem diz o intervalo que falta, de ``mais_antiga`` ao fim da ``janela``.
         """
         busca = self.busca
-        if not self.dividiu and not self._lista.baixadas and isinstance(exc, busca.recusas):
-            return  # como no laço comum: a recusa na página 1 de uma lista sobe como veio
-        baixadas = _sem_repetidos(busca, self.janelas)
 
         def mensagem() -> str:
-            if self.dividiu:
-                return (
-                    f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                    f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
-                    f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
-                    f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os "
-                    "resultados, retirando as linhas repetidas."
-                )
-            # A coleta parou na lista em curso, na página seguinte às baixadas dela; sem nenhuma, falta ela inteira.
-            lista = self._lista
-            faltando = list(range(lista.baixadas + 1, busca.paginas_ao_alcance(lista.total) + 1))
-            faltando = faltando or [lista.baixadas + 1]
-            if lista.nome is None:
-                return mensagem_de_coleta_parcial(busca.tribunal, faltando, len(baixadas), exc)
-            return lista.mensagem(faltando[0], faltando if lista.baixadas else None, len(baixadas), exc)
+            return (
+                f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
+                f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
+                f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
+                f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os "
+                "resultados, retirando as linhas repetidas."
+            )
 
-        falhas = [(str(janela[0]), str(janela[1]), exc)] if self.dividiu else []
-        levantar_coleta_parcial(busca.parse, baixadas, exc, mensagem, falhas=falhas)
+        falhas = [(str(janela[0]), str(janela[1]), exc)]
+        levantar_coleta_parcial(busca.parse, _sem_repetidos(busca, self.janelas), exc, mensagem, falhas=falhas)
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
         with self._intervalo.pedido(self.busca.sleep_time):
@@ -671,19 +655,57 @@ class _Coleta(Generic[_Pagina]):
         self.janelas.append([])
         listas = self.busca.listas_da_janela(primeira) if self.busca.listas_da_janela else None
         if listas is None:
-            self._lista = ListaEmCurso(self.busca.tribunal)
-            self._baixar_lista(janela, buscar, primeira, total)
+            self._visitar_lista(janela, buscar, [], primeira, total)
             return
-        nomes = [nome_da_lista(lista, posicao, len(listas)) for posicao, lista in enumerate(listas)]
+        # Os nomes só na lista entre várias, como no laço comum: a lista única tem o texto dele.
+        nomes = [nome_da_lista(lista, n, len(listas)) for n, lista in enumerate(listas)] if len(listas) > 1 else []
         for posicao, buscar_lista in enumerate(listas):
-            # Como no laço comum: a lista única tem o texto dele, e a lista entre várias, o da lista.
-            nome = nomes[posicao] if len(listas) > 1 else None
-            self._lista = ListaEmCurso(self.busca.tribunal, nome, nomes[posicao + 1:])
-            primeira_da_lista = self._pedir(buscar_lista, 1)
-            if self.dividiu:  # o índice não traz itens: a data é conferida na lista
-                _conferir_datas(self.busca, janela, primeira_da_lista)
-            onde = f"de uma lista da janela de {janela[0]} a {janela[1]}"
-            self._baixar_lista(janela, buscar_lista, primeira_da_lista, _contar(self.busca, primeira_da_lista, onde))
+            self._visitar_lista(janela, buscar_lista, nomes[posicao:])
+
+    def _visitar_lista(
+        self,
+        janela: IntervaloDeDatas,
+        buscar: Callable[[int], _Pagina],
+        nomes: list[str],
+        primeira: _Pagina | None = None,
+        total: int = 0,
+    ) -> None:
+        """Baixa uma lista da janela; sem ``primeira``, uma do índice, cuja página 1 dá o total.
+
+        Sem divisão, a falha nela levanta como no laço comum (:meth:`_levantar_sem_divisao`).
+        """
+        antes = len(self.janelas[-1])
+        try:
+            if primeira is None:
+                primeira = self._pedir(buscar, 1)
+                if self.dividiu:  # o índice não traz itens: a data é conferida na lista
+                    _conferir_datas(self.busca, janela, primeira)
+                total = _contar(self.busca, primeira, f"de uma lista da janela de {janela[0]} a {janela[1]}")
+            self._baixar_lista(janela, buscar, primeira, total)
+        except Exception as exc:
+            if not self.dividiu:
+                self._levantar_sem_divisao(exc, nomes, len(self.janelas[-1]) - antes, total)
+            raise
+
+    def _levantar_sem_divisao(self, exc: Exception, nomes: list[str], n_da_lista: int, total: int) -> None:
+        """O ``ColetaParcialError`` da falha numa lista sem divisão (o dia único acima do alcance), como no laço comum.
+
+        ``nomes``: o da lista que falhou e os das seguintes (vazio na lista única); ``n_da_lista`` e ``total``: as
+        páginas baixadas dela e o total dela. Sem nenhuma, a recusa (``busca.recusas``) volta, e quem chama a relança.
+        """
+        busca = self.busca
+        if not n_da_lista and isinstance(exc, busca.recusas):
+            return
+        faltando = list(range(n_da_lista + 1, busca.paginas_ao_alcance(total) + 1)) or [n_da_lista + 1]
+        baixadas = _sem_repetidos(busca, self.janelas)
+        if nomes:
+            texto = functools.partial(
+                ListaEmCurso(busca.tribunal, nomes[0], nomes[1:]).mensagem,
+                faltando[0], faltando if n_da_lista else None, len(baixadas), exc,
+            )
+        else:
+            texto = functools.partial(mensagem_de_coleta_parcial, busca.tribunal, faltando, len(baixadas), exc)
+        levantar_coleta_parcial(busca.parse, baixadas, exc, texto)
 
     def _baixar_lista(
         self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int
@@ -691,7 +713,6 @@ class _Coleta(Generic[_Pagina]):
         """Confere a primeira página de uma lista da janela e baixa as demais, até a última ao alcance."""
         busca = self.busca
         self.soma_das_listas += total
-        self._lista.total = total
         conferencia = ConferenciaDePaginas(
             busca.tribunal,
             n_pags=busca.paginas_ao_alcance(total),
@@ -699,16 +720,11 @@ class _Coleta(Generic[_Pagina]):
             resultados_por_pagina=busca.por_pagina,
         )
         _conferir(busca, conferencia, 1, primeira)
-        self._guardar(primeira)
+        self.janelas[-1].append(primeira)
         for pagina in _barra(busca, janela, total):
             conteudo = self._pedir(buscar, pagina)
             _conferir(busca, conferencia, pagina, conteudo)
-            self._guardar(conteudo)
-
-    def _guardar(self, pagina: _Pagina) -> None:
-        """Guarda a página conferida na janela e a conta na lista em curso."""
-        self.janelas[-1].append(pagina)
-        self._lista.baixadas += 1
+            self.janelas[-1].append(conteudo)
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:

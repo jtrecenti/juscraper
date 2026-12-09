@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -279,22 +279,18 @@ class ListaDoIndice(Generic[_Pagina]):
         return self.pedir(pagina)
 
 
-@dataclass
+@dataclass(frozen=True)
 class ListaEmCurso:
-    """A lista que a coleta baixa, para o texto do ``ColetaParcialError`` da falha nela.
+    """Uma lista entre várias do índice, para o texto do ``ColetaParcialError`` da falha nela.
 
-    ``nome`` é o da lista entre várias do índice (:func:`nome_da_lista`), e
-    ``None`` na lista única da busca ou da janela, que tem o texto do laço
-    comum (``mensagem_de_coleta_parcial``). ``total`` e ``baixadas`` contam as
-    páginas da lista na divisão que não se divide (o dia único acima do
-    alcance); o laço comum conta as suas.
+    ``nome`` é o de :func:`nome_da_lista`, e ``seguintes``, o das listas que
+    não foram pedidas. A lista única da busca ou da janela tem o texto do
+    laço comum (``mensagem_de_coleta_parcial``).
     """
 
     tribunal: str
-    nome: str | None = None
-    seguintes: list[str] = field(default_factory=list)
-    total: int = 0
-    baixadas: int = 0
+    nome: str
+    seguintes: list[str]
 
     def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
         """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.

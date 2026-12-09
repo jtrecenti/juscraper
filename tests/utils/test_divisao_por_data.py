@@ -24,7 +24,7 @@ from juscraper.utils.divisao_por_data import (
 )
 from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
-from tests._helpers import com_nota
+from tests._helpers import com_nota, pasta_da_retomada
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -1355,19 +1355,15 @@ def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_ch
     assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
 
 
-def _no_laco_com_teto(portal: _Portal, pasta, *, auto_chunk: bool) -> pd.DataFrame:
+def _com_teto_na_pasta(portal: _Portal, pasta, paginas=None, *, auto_chunk: bool = True) -> pd.DataFrame:
     """``baixar_com_teto`` da busca inteira com ``retomada``, e a leitura da pasta."""
-    busca = _busca(portal)
+    busca = portal.busca() if isinstance(portal, _PortalComIndice) else _busca(portal)
     retomada = _na_pasta(pasta)
     try:
-        assert baixar_com_teto(busca, None, None, None, auto_chunk=auto_chunk, retomada=retomada) == []
+        assert baixar_com_teto(busca, paginas, None, None, auto_chunk=auto_chunk, retomada=retomada) == []
     finally:
         retomada.fechar()
-    return tabela_da_retomada(pasta, busca.parse)
-
-
-def _arquivos(pasta) -> list[str]:
-    return sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+    return tabela_da_retomada(pasta, busca.parse, tribunal="TJXX", metodo="cjsg")
 
 
 def test_busca_abaixo_do_teto_com_auto_chunk_vai_ao_laco_comum(tmp_path):
@@ -1379,14 +1375,13 @@ def test_busca_abaixo_do_teto_com_auto_chunk_vai_ao_laco_comum(tmp_path):
     com, sem = _Portal(_um_por_dia(5), teto=6), _Portal(_um_por_dia(5), teto=6)
 
     pd.testing.assert_frame_equal(
-        _no_laco_com_teto(com, tmp_path / "com", auto_chunk=True),
-        _no_laco_com_teto(sem, tmp_path / "sem", auto_chunk=False),
+        _com_teto_na_pasta(com, tmp_path / "com", auto_chunk=True),
+        _com_teto_na_pasta(sem, tmp_path / "sem", auto_chunk=False),
     )
 
     assert com.pedidos == sem.pedidos == [(None, None, 1), (None, None, 2), (None, None, 3)]
-    assert _arquivos(tmp_path / "com") == _arquivos(tmp_path / "sem")
-    manifesto = json.loads((tmp_path / "com" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["divisao"] is None
+    arquivos, divisao, _ = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == (pasta_da_retomada(tmp_path / "sem")[0], None)  # sem o fim da divisão
 
 
 def test_pasta_abaixo_do_teto_gravada_pela_divisao_segue_retomavel(tmp_path):
@@ -1400,12 +1395,12 @@ def test_pasta_abaixo_do_teto_gravada_pela_divisao_segue_retomavel(tmp_path):
     antigo.falhar_em = (None, None, 3)
     with pytest.raises(ColetaParcialError):
         _baixar_na_pasta(antigo, tmp_path)  # como gravava baixar_com_teto antes do fechamento da divisão
-    manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["divisao"] is not None
-    assert not manifesto["caminhos"]
+    _, divisao, caminhos = pasta_da_retomada(tmp_path)
+    assert divisao is not None
+    assert not caminhos
 
     portal = _Portal(_um_por_dia(5), teto=6)
-    df = _no_laco_com_teto(portal, tmp_path, auto_chunk=True)
+    df = _com_teto_na_pasta(portal, tmp_path, auto_chunk=True)
 
     assert df["id"].tolist() == esperado
     assert portal.pedidos == [(None, None, 1), (None, None, 3)]
@@ -1449,17 +1444,6 @@ def _em_tres_listas(n: int) -> list[dict]:
     return [{**item, "lista": "abc"[2 - 3 * item["id"] // n]} for item in _um_por_dia(n)]
 
 
-def _indice_na_pasta(portal: _PortalComIndice, pasta, paginas=None) -> pd.DataFrame:
-    """``baixar_com_teto`` com ``retomada`` na busca com índice, e a leitura da pasta."""
-    busca = portal.busca()
-    retomada = _na_pasta(pasta)
-    try:
-        assert baixar_com_teto(busca, paginas, None, None, auto_chunk=True, retomada=retomada) == []
-    finally:
-        retomada.fechar()
-    return tabela_da_retomada(pasta, busca.parse, tribunal="TJXX", metodo="cjsg")
-
-
 @pytest.mark.parametrize(
     ("falha", "mensagem", "n_linhas"),
     [(("b", 2), r"mesma retomada=, para baixar só as que faltam\.$", 8), (("b", 1), "Parou na lista 'b'.$", 6)],
@@ -1472,14 +1456,14 @@ def test_laco_comum_com_indice_retoma_sem_repetir_pagina_nem_lista(tmp_path, fal
     portal.falhar_na_lista = falha
 
     with pytest.raises(ColetaParcialError, match=mensagem) as erro:
-        _indice_na_pasta(portal, tmp_path)
+        _com_teto_na_pasta(portal, tmp_path)
     # A lista "a" inteira e, na falha da página 2, a página 1 da "b".
     assert erro.value.resultado["id"].tolist() == esperado[:n_linhas]
     assert isinstance(erro.value.__cause__, ConnectionError)
     antes = portal.pedidos_de_lista[:-1]
 
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
-    df = _indice_na_pasta(portal, tmp_path)
+    df = _com_teto_na_pasta(portal, tmp_path)
 
     assert df["id"].tolist() == esperado
     # Da lista "a", completa, nada; da "b", a página 1 para ler o total de agora, e as que faltavam.
@@ -1489,10 +1473,10 @@ def test_laco_comum_com_indice_retoma_sem_repetir_pagina_nem_lista(tmp_path, fal
 
 def test_laco_comum_com_indice_completo_so_pede_o_indice(tmp_path):
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
-    primeira = _indice_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
+    primeira = _com_teto_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
 
-    segunda = _indice_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
+    segunda = _com_teto_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
 
     assert portal.pedidos == [(None, None, 1)]
     assert portal.pedidos_de_lista == []
@@ -1504,19 +1488,19 @@ def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwar
     esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
                                     None, None, None, auto_chunk=True))
     completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    assert _indice_na_pasta(completo, tmp_path / "completo")["id"].tolist() == esperado
+    assert _com_teto_na_pasta(completo, tmp_path / "completo")["id"].tolist() == esperado
     falha = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     portal.falhar_na_janela = falha
 
     with pytest.raises(ColetaParcialError, match="Parou na janela") as erro:
-        _indice_na_pasta(portal, tmp_path / "pasta")
+        _com_teto_na_pasta(portal, tmp_path / "pasta")
     assert 0 < len(erro.value.resultado) < len(esperado)
     indices_antes, listas_antes = list(portal.pedidos), list(portal.pedidos_nas_janelas)
     avisos = len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)])
 
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    df = _indice_na_pasta(portal, tmp_path / "pasta")
+    df = _com_teto_na_pasta(portal, tmp_path / "pasta")
 
     assert df["id"].tolist() == esperado
     janela = (_data(falha[0]), _data(falha[1]), 1)
@@ -1531,10 +1515,10 @@ def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwar
 def test_divisao_com_indice_completa_nao_pede_nada(tmp_path):
     """A pasta dividida segue dividida sem a página 1 para decidir: a coleta completa volta sem requisição."""
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    primeira = _indice_na_pasta(portal, tmp_path)
+    primeira = _com_teto_na_pasta(portal, tmp_path)
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
 
-    segunda = _indice_na_pasta(portal, tmp_path)
+    segunda = _com_teto_na_pasta(portal, tmp_path)
 
     assert portal.pedidos == []
     assert portal.pedidos_de_lista == []
@@ -1543,16 +1527,16 @@ def test_divisao_com_indice_completa_nao_pede_nada(tmp_path):
 
 def test_divisao_com_indice_retoma_em_outro_dia_nas_mesmas_janelas(tmp_path, mocker):
     completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    esperado = _indice_na_pasta(completo, tmp_path / "completo")["id"].tolist()
+    esperado = _com_teto_na_pasta(completo, tmp_path / "completo")["id"].tolist()
     janelas = {(inicio, fim) for inicio, fim, _ in completo.pedidos}
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, tmp_path / "pasta")
+        _com_teto_na_pasta(portal, tmp_path / "pasta")
 
     mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    df = _indice_na_pasta(portal, tmp_path / "pasta")
+    df = _com_teto_na_pasta(portal, tmp_path / "pasta")
 
     # O fim fixado na primeira sessão, e não o hoje da retomada, fecha as janelas: as mesmas da coleta inteira.
     assert {(inicio, fim) for inicio, fim, _ in portal.pedidos} <= janelas
@@ -1574,7 +1558,7 @@ def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_ent
     esperado = _ids(baixar_com_teto(_QueRepete(_itens_em_listas(12, em_b=6), teto=6).busca(),
                                     None, None, None, auto_chunk=True))
 
-    df = _indice_na_pasta(_QueRepete(_itens_em_listas(12, em_b=6), teto=6), tmp_path)
+    df = _com_teto_na_pasta(_QueRepete(_itens_em_listas(12, em_b=6), teto=6), tmp_path)
 
     assert len(esperado) == len(set(esperado)) == 12
     assert df["id"].tolist() == esperado
@@ -1589,13 +1573,13 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
     portal.falhar_na_lista = ("b", 2)
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, tmp_path)
+        _com_teto_na_pasta(portal, tmp_path)
     arquivos = sorted(tmp_path.rglob("*.parquet"))
     esperado = _ids(baixar_com_teto(_PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc")).busca(),
                                     None, None, None, auto_chunk=True))
 
     portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
-    df, avisos = _com_avisos(lambda: _indice_na_pasta(portal, tmp_path))
+    df, avisos = _com_avisos(lambda: _com_teto_na_pasta(portal, tmp_path))
 
     passou = r"passou do teto .*As \d+ página\(s\) gravadas .*dividida por data"
     assert any(re.search(passou, aviso) for aviso in avisos)
@@ -1605,7 +1589,7 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     assert any(pedido[:2] != (None, None) for pedido in portal.pedidos_nas_janelas)  # dividida
 
     portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
-    pd.testing.assert_frame_equal(_indice_na_pasta(portal, tmp_path), df)
+    pd.testing.assert_frame_equal(_com_teto_na_pasta(portal, tmp_path), df)
     assert portal.pedidos_de_lista == []  # completa: a terceira sessão segue dividida, sem baixar
 
 
@@ -1635,10 +1619,10 @@ def test_laco_comum_sem_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     portal = _Portal(_um_por_dia(5), teto=6)
     portal.falhar_em = (None, None, 3)
     with pytest.raises(ColetaParcialError):
-        _no_laco_com_teto(portal, tmp_path, auto_chunk=True)
+        _com_teto_na_pasta(portal, tmp_path, auto_chunk=True)
     esperado = _ids(_baixar(_Portal(_um_por_dia(25), teto=6)))
 
-    df, avisos = _com_avisos(lambda: _no_laco_com_teto(_Portal(_um_por_dia(25), teto=6), tmp_path, auto_chunk=True))
+    df, avisos = _com_avisos(lambda: _com_teto_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path, auto_chunk=True))
 
     assert any(re.search(r"passou do teto .*As 2 página\(s\) gravadas .*dividida por data", aviso) for aviso in avisos)
     assert df["id"].tolist() == esperado
@@ -1649,11 +1633,11 @@ def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path
     esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
                                     None, None, None, auto_chunk=True))
     completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    _indice_na_pasta(completo, tmp_path / "completo")
+    _com_teto_na_pasta(completo, tmp_path / "completo")
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, tmp_path / "pasta")
+        _com_teto_na_pasta(portal, tmp_path / "pasta")
 
     class _QueEncolheu(_PortalComIndice):
         def buscar(self, inicio, fim, pagina):
@@ -1661,7 +1645,7 @@ def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path
             return {**resposta, "total": 5} if (inicio, fim) == (None, None) else resposta
 
     portal = _QueEncolheu(_itens_em_listas(12, em_b=6), teto=6)
-    df = _indice_na_pasta(portal, tmp_path / "pasta")
+    df = _com_teto_na_pasta(portal, tmp_path / "pasta")
 
     assert df["id"].tolist() == esperado
     janelas = {(inicio, fim) for inicio, fim, _ in completo.pedidos}
@@ -1677,13 +1661,13 @@ def test_divisao_com_indice_retomada_mantem_os_itens_sem_chave(tmp_path):
 
     esperado = baixar_com_teto(_PortalComIndice(itens(), teto=6).busca(), None, None, None, auto_chunk=True)
     completo = _PortalComIndice(itens(), teto=6)
-    _indice_na_pasta(completo, tmp_path / "completo")
+    _com_teto_na_pasta(completo, tmp_path / "completo")
     portal = _PortalComIndice(itens(), teto=6)
     portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, tmp_path / "pasta")
+        _com_teto_na_pasta(portal, tmp_path / "pasta")
 
-    df = _indice_na_pasta(_PortalComIndice(itens(), teto=6), tmp_path / "pasta")
+    df = _com_teto_na_pasta(_PortalComIndice(itens(), teto=6), tmp_path / "pasta")
 
     assert len(df) == sum(len(pagina["itens"]) for pagina in esperado) == 12
     assert df["id"].isna().sum() == 2
@@ -1768,12 +1752,12 @@ def test_janela_incompleta_que_passou_do_teto_e_partida_sem_repetir_as_paginas_g
 def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tmp_path):
     """No portal com índice, as páginas da janela ficam nas partes das listas: todas saem quando o total muda."""
     completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
-    _indice_na_pasta(completo, tmp_path / "completo")
+    _com_teto_na_pasta(completo, tmp_path / "completo")
     falha = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     portal.falhar_na_janela = falha
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, tmp_path / "pasta")
+        _com_teto_na_pasta(portal, tmp_path / "pasta")
     inicio, fim = _data(falha[0]), _data(falha[1])
     assert inicio is not None
     assert fim is not None
@@ -1784,7 +1768,7 @@ def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tm
     agora = _sem(_itens_em_listas(12, em_b=6), gravado)  # o item da página 1 gravada saiu do portal
     esperado = _ids(baixar_com_teto(_PortalComIndice(agora, teto=6).busca(), None, None, None, auto_chunk=True))
 
-    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
+    df, avisos = _com_avisos(lambda: _com_teto_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
 
     assert any("de 2024-01-01 a 2024-01-05 mudou de 5 para 4" in aviso for aviso in avisos)
     assert df["id"].tolist() == esperado
@@ -1802,11 +1786,11 @@ class _PortalComListasVazias(_PortalComIndice):
 def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple[date, date]:
     """Interrompe a coleta na página 2 da primeira ``lista`` que a tem; devolve a janela dela."""
     completo = type(portal)(list(portal.itens), teto=portal.teto, pedidas=portal.pedidas)
-    _indice_na_pasta(completo, pasta.parent / f"{pasta.name}-completo")
+    _com_teto_na_pasta(completo, pasta.parent / f"{pasta.name}-completo")
     falha = next(pedido for pedido in completo.pedidos_nas_janelas if pedido[2:] == (lista, 2))
     portal.falhar_na_janela = falha
     with pytest.raises(ColetaParcialError):
-        _indice_na_pasta(portal, pasta)
+        _com_teto_na_pasta(portal, pasta)
     inicio, fim = _data(falha[0]), _data(falha[1])
     assert inicio is not None
     assert fim is not None
@@ -1822,7 +1806,7 @@ def test_lista_de_total_zero_da_janela_que_recomeca_e_contada_de_novo(tmp_path):
     agora = [novo, *itens]
     esperado = _ids(baixar_com_teto(_PortalComListasVazias(agora, 6, ordem).busca(), None, None, None, auto_chunk=True))
 
-    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComListasVazias(agora, 6, ordem), tmp_path / "pasta"))
+    df, avisos = _com_avisos(lambda: _com_teto_na_pasta(_PortalComListasVazias(agora, 6, ordem), tmp_path / "pasta"))
 
     assert any(f"de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
     assert 99 in df["id"].tolist()
@@ -1837,7 +1821,7 @@ def test_lista_incompleta_cujo_total_mudou_recomeca_com_aviso(tmp_path):
     agora = [{**item, "lista": "b"} if item is movido else item for item in itens]  # o item da página 1 muda de lista
     esperado = _ids(baixar_com_teto(_PortalComIndice(agora, teto=6).busca(), None, None, None, auto_chunk=True))
 
-    df, avisos = _com_avisos(lambda: _indice_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
+    df, avisos = _com_avisos(lambda: _com_teto_na_pasta(_PortalComIndice(agora, teto=6), tmp_path / "pasta"))
 
     assert any(f"da lista a da janela de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
     assert df["id"].tolist() == esperado
