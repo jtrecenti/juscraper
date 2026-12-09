@@ -124,6 +124,7 @@ def test_cpopg_sleep_time_entre_cnjs_e_entre_paginas_dos_recursos(mocker) -> Non
     entre os CNJs e 4 nas 5 do ``paginado``.
     """
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
     for cenario in ("normal", "paginado"):
         registrar_processo(BASE_URL_1G, "cpopg", cenario)
 

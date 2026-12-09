@@ -16,8 +16,10 @@ from juscraper.core.download import (
     RespostaSemPdfError,
     baixar_pdf,
     gravar_arquivo,
+    gravar_textos,
     pdf_ja_baixado,
     tem_cabecalho_pdf,
+    temporario,
 )
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, EntradaInvalidaError
 from juscraper.courts._esaj import acordao as esaj_acordao
@@ -123,6 +125,46 @@ def test_gravar_arquivo_substitui_o_destino(tmp_path):
     assert gravar_arquivo(PDF_FALSO, destino) == destino
     assert destino.read_bytes() == PDF_FALSO
     assert list(tmp_path.iterdir()) == [destino]
+
+
+def test_temporario_acrescenta_ao_nome(tmp_path):
+    """Destinos de mesmo radical têm temporários distintos; o nome com pontos (um CNJ) fica inteiro."""
+    assert temporario(tmp_path / "a.parquet") != temporario(tmp_path / "a.json")
+    assert temporario(tmp_path / "0001234-56.2024.8.26.0100").name == "0001234-56.2024.8.26.0100.tmp"
+
+
+def test_gravar_textos_com_destinos_de_mesmo_radical(tmp_path):
+    """Com a extensão trocada por ``.tmp``, os dois dividiam ``a.tmp``: um sumia, o outro ficava com o texto errado."""
+    gravar_textos({tmp_path / "a.parquet": "tabela", tmp_path / "a.json": "registro"})
+
+    assert (tmp_path / "a.parquet").read_text(encoding="utf-8") == "tabela"
+    assert (tmp_path / "a.json").read_text(encoding="utf-8") == "registro"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.json", "a.parquet"]
+
+
+#: Temporários fora de ``core/download.py`` que não são o do destino renomeado, com o motivo.
+TEMPORARIOS_PROPRIOS = {
+    "aggregators/_pdpj_sso/cache.py": "o token vai por mkstemp, que cria o temporário com permissão 0o600",
+    "courts/stf/_checkpoint.py": "pasta antiga do STF (sai na 0.8.0): nome único por uuid, com fsync",
+}
+
+
+def test_temporario_so_pelo_helper():
+    """Gravar por temporário renomeado passa por ``core.download.temporario`` (``gravar_arquivo``, ``gravar_textos``).
+
+    O ``with_suffix(".tmp")`` à mão trocava a extensão: ``a.parquet`` e
+    ``a.json`` dividiam o temporário, e o CNJ perdia o último segmento.
+    Reprova o texto ``.tmp`` em qualquer outro módulo, salvo os de
+    :data:`TEMPORARIOS_PROPRIOS`.
+    """
+    achados = [
+        f"{rel}:{no.lineno}"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel != "core/download.py" and rel not in TEMPORARIOS_PROPRIOS
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value.endswith(".tmp")
+    ]
+    assert achados == [], "use juscraper.core.download.gravar_arquivo / gravar_textos (ou temporario)"
 
 
 @pytest.mark.parametrize(

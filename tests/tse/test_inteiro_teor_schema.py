@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tse.schemas import InputBaixarInteirosTeoresTSE
-from juscraper.utils.pagination.retomada import identidade_da_busca
+from juscraper.utils.pagination import identidade_da_busca
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
@@ -326,10 +325,20 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
-def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch):
-    """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
+def _relogio(mocker, *instantes: float) -> list[float]:
+    """As esperas do lote; o relógio do intervalo parado em 0 (espera = ``sleep_time``) ou nos ``instantes``."""
     pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
+    if instantes:
+        mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
+    else:
+        mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+    return pausas
+
+
+def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
+    """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
+    pausas = _relogio(mocker)
     motivos = {"a": None, "b": "http_500", "c": "bloqueio_anti_bot"}
     consultados: list[str] = []
 
@@ -350,14 +359,26 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch)
     assert consultas[3].pecas is not consultas[4].pecas
 
 
-def test_consultar_em_lote_sem_pausa_depois_do_ultimo(monkeypatch):
-    pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
+    pausas = _relogio(mocker)
     consultas = consultar_em_lote(
         ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
+    """O intervalo conta do fim de uma consulta ao começo da seguinte: o processamento no meio abate da espera.
+
+    O laço é o de ``IntervaloEntrePedidos``, o mesmo da divisão por data e do eSAJ.
+    """
+    # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
+    pausas = _relogio(mocker, 10.0, 10.4, 11.4)
+    consultar_em_lote(
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
+    )
+    assert pausas == [pytest.approx(0.6)]
 
 
 def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():

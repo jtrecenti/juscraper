@@ -40,13 +40,12 @@ from __future__ import annotations
 
 import copy
 import functools
-import hashlib
 import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
 from types import ModuleType
@@ -56,14 +55,13 @@ from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
+from ._identidade import identidade_da_busca
 from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
 from .chaves import chave_da_parte
-from .selecao import identificar_selecao
 
 if TYPE_CHECKING:
     import pandas as pd
     from pydantic import BaseModel
-    from pydantic.fields import FieldInfo
 
     from .conferencia import ItensDaPagina
 
@@ -77,68 +75,6 @@ PastaDeRetomada = str | os.PathLike[str]
 # A regra de corte da busca dividida, gravada em ``divisao`` no manifesto (:func:`corte_proporcional_gravado`).
 CORTE_PROPORCIONAL = "proporcional"
 _Brutos = TypeVar("_Brutos")
-
-
-class ImpressaoNaIdentidade:
-    """Marca do campo que entra na busca da pasta só pela impressão: ``Annotated[list[str], ImpressaoNaIdentidade()]``.
-
-    É a do campo que recebe uma lista de ids (``id_cnj``, ``id_processo``),
-    que vai a dezenas de milhares: :func:`identidade_da_busca` grava o sha256
-    dela (:func:`impressao_dos_itens`), e não a lista. O campo de lista de um
-    schema com ``retomada`` leva a marca, ``exclude`` ou entra na lista dos
-    filtros de busca da guarda (``tests/schemas/test_retomada_identidade.py``).
-    """
-
-    @staticmethod
-    def no_campo(campo: FieldInfo) -> bool:
-        """``True`` se o campo do schema leva a marca."""
-        return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
-
-
-def impressao_dos_itens(itens: Iterable[object]) -> str:
-    """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
-
-    Outra lista (outro item, outra ordem) é outra busca, e a pasta a recusa.
-    O item que o JSON não representa (uma data) entra pelo texto dele.
-    """
-    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
-
-
-def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
-    """A impressão de cada campo de ``inp`` com :class:`ImpressaoNaIdentidade` (e sem ``exclude``).
-
-    O texto só entra como a lista de um item.
-    """
-    impressoes: dict[str, str | None] = {}
-    for nome, campo in type(inp).model_fields.items():
-        if not campo.exclude and ImpressaoNaIdentidade.no_campo(campo):
-            valor = getattr(inp, nome)
-            itens = [valor] if isinstance(valor, str) else valor
-            impressoes[nome] = None if valor is None else impressao_dos_itens(itens)
-    return impressoes
-
-
-def identidade_da_busca(
-    inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
-) -> dict[str, Any]:
-    """A busca que a pasta guarda: tribunal, método e os parâmetros validados, sem a própria ``retomada``.
-
-    A seleção ``paginas`` entra na forma canônica (``paginas=3`` e
-    ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção. O
-    campo com :class:`ImpressaoNaIdentidade` entra pelo sha256 da lista
-    (o id só, como a lista dele). ``extra`` acrescenta à busca o que não
-    está no schema (as chaves dos itens de uma tabela de entrada, por
-    exemplo), em JSON. O campo que guarda uma tabela (``DataFrame``) não
-    entra: quem a recebe põe em ``extra`` as colunas que identificam os itens
-    dela. O campo com o nome de uma chave de ``extra`` também não: o valor de
-    ``extra`` toma o lugar dele.
-    """
-    extra = {**_impressoes_marcadas(inp), **(extra or {})}
-    tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
-    busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
-    busca.update(extra)
-    return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
 
 
 def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
@@ -255,6 +191,7 @@ class _Pasta:
     manifesto: dict[str, Any]
     indice: Indice
     trava: TextIO | None
+    _arquivo_do_indice: TextIO | None = field(default=None, init=False)
 
     @property
     def tribunal(self) -> str:
@@ -265,15 +202,39 @@ class _Pasta:
         gravar_arquivo(conteudo, self.caminho / MANIFESTO)
 
     def acrescentar(self, registro: dict[str, Any]) -> None:
-        """Acrescenta a linha ao ``indice.jsonl`` (com ``fsync``) e ao índice em memória."""
-        with (self.caminho / INDICE).open("a", encoding="utf-8") as indice:
-            if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
-                indice.write("\n")
-                self.indice.linha_cortada = False
-            indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
-            indice.flush()
-            os.fsync(indice.fileno())
+        """Acrescenta a linha ao ``indice.jsonl`` e ao índice em memória.
+
+        O ``indice.jsonl`` abre na primeira linha e fica aberto até :meth:`fechar`.
+        Cada linha sai do processo na hora (``flush``), como o arquivo da
+        tabela, gravado antes dela: a coleta que morre (interrupção, erro,
+        processo derrubado) não perde nenhuma das duas. O ``fsync`` fica para
+        o fechamento, também o da coleta parcial; a queda do sistema no meio
+        da sessão pode levar linhas (a retomada pede as unidades delas de
+        novo) ou arquivos já indexados, e a conferência da abertura
+        (:func:`_conferir_arquivos`) recusa a pasta com esses arquivos.
+        """
+        if self._arquivo_do_indice is None:
+            self._arquivo_do_indice = (self.caminho / INDICE).open("a", encoding="utf-8")
+        indice = self._arquivo_do_indice
+        if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
+            indice.write("\n")
+            self.indice.linha_cortada = False
+        indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        indice.flush()
         self.indice.aplicar(registro)
+
+    def fechar(self) -> None:
+        """Leva o ``indice.jsonl`` ao disco (``fsync``), fecha-o e libera a trava; sem apagar nada."""
+        indice, self._arquivo_do_indice = self._arquivo_do_indice, None
+        trava, self.trava = self.trava, None
+        try:
+            if indice is not None:
+                with indice:
+                    indice.flush()
+                    os.fsync(indice.fileno())
+        finally:
+            if trava is not None:
+                trava.close()
 
 
 def _abrir_pasta(
@@ -472,11 +433,9 @@ class Retomada:
         return self._estado.manifesto
 
     def fechar(self) -> None:
-        """Libera a trava, sem apagar nada; numa :meth:`parte`, não faz nada."""
-        if self.prefixo or self._estado.trava is None:
-            return
-        self._estado.trava.close()
-        self._estado.trava = None
+        """Leva o índice ao disco e libera a trava, sem apagar nada; numa :meth:`parte`, não faz nada."""
+        if not self.prefixo:
+            self._estado.fechar()
 
     def parte(self, nome: str) -> Retomada:
         """A mesma pasta, com as unidades, os totais e as janelas gravados na parte ``nome``, separados dos demais.
@@ -894,7 +853,9 @@ def abrir_retomada(
     unidade gravada vira ``ColetaParcialError`` com o que está na pasta
     (:meth:`Retomada.levantar_parcial`), também a que o laço não converteu
     (a abertura da busca, o login); a interrupção manual e a falha sem
-    unidade gravada ganham uma nota com a pasta. A trava é liberada no fim.
+    unidade gravada ganham uma nota com a pasta. No fim, o índice vai ao
+    disco e a trava é liberada; com um erro já subindo, a falha de disco
+    desse fechamento entra nele como nota, em vez de tomar o lugar dele.
     """
     pasta = getattr(inp, "retomada", None)
     if pasta is None:
@@ -907,16 +868,27 @@ def abrir_retomada(
         unidade=unidade,
     )
     try:
-        yield retomada
-    except Exception as erro:
-        retomada.levantar_parcial(erro)
-        _anotar_pasta(erro, retomada)
+        try:
+            yield retomada
+        except Exception as erro:
+            retomada.levantar_parcial(erro)
+            _anotar_pasta(erro, retomada)
+            raise
+        except BaseException as erro:  # a interrupção manual: sobe como veio, com a pasta
+            _anotar_pasta(erro, retomada)
+            raise
+    except BaseException as erro:
+        _fechar_sem_esconder(retomada, erro)
         raise
-    except BaseException as erro:  # a interrupção manual: sobe como veio, com a pasta
-        _anotar_pasta(erro, retomada)
-        raise
-    finally:
+    retomada.fechar()
+
+
+def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
+    """Fecha a pasta com ``erro`` já subindo; o erro de disco do fechamento vai numa nota dele, sem trocá-lo."""
+    try:
         retomada.fechar()
+    except OSError as exc:
+        erro.add_note(f"O índice de {retomada.pasta} não foi levado ao disco ao fechar a pasta: {descrever_erro(exc)}.")
 
 
 def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:

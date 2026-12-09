@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
 
@@ -48,6 +47,7 @@ from juscraper.core.exceptions import (
     PaginaInesperadaError,
     RetryExhaustedError,
 )
+from juscraper.core.intervalo import IntervaloEntrePedidos
 
 COLUNA_MOTIVO_FALHA = "motivo_falha"
 """Nome da coluna de motivo de falha nos DataFrames com uma linha por item."""
@@ -472,7 +472,9 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     :data:`MOTIVO_BLOQUEIO_ANTI_BOT` encerra o lote. ``encerrar`` acrescenta
     outra condição. No encerramento, cada CNJ seguinte recebe
     ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
-    Entre duas consultas, pausa ``sleep_time`` segundos.
+    Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
+    seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
+    processamento no meio, como a gravação na pasta, abate da espera.
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
     posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
@@ -494,7 +496,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             bloqueio, propaga e descarta o lote (com ``retomada``, os itens
             gravados ficam na pasta).
         falha: Resultado de um CNJ que o encerramento deixou sem consulta.
-        sleep_time: Pausa entre consultas, em segundos.
+        sleep_time: Intervalo mínimo entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
         retomada: A pasta da coleta retomável (``baixar_com_retomada``).
         tabela_do_item: A tabela do item com a consulta dele, a que o parse
@@ -570,15 +572,16 @@ class _ProximaConsulta(Generic[_Item, _Consulta]):
     ) -> None:
         self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
         self.encerramento: tuple[str | None] | None = None
+        # Sem pausa (quem chama pausa por conta própria), o laço não lê o relógio.
+        self.intervalo = IntervaloEntrePedidos() if sleep_time else None
 
     def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
         """A consulta de ``cnj`` (ou a falha do encerramento), acrescentada a ``consultas``, as desta sessão."""
         if self.encerramento is not None:
             consultas.append(self.falha(self.encerramento[0]))
             return consultas[-1]
-        if consultas and self.sleep_time:  # antes do encerramento, ``consultas`` só tem consultas feitas
-            time.sleep(self.sleep_time)
-        consulta = self.consultar(cnj)
+        with self.intervalo.pedido(self.sleep_time) if self.intervalo else contextlib.nullcontext():
+            consulta = self.consultar(cnj)
         consultas.append(consulta)
         if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (self.encerrar is not None and self.encerrar(consultas)):
             self.encerramento = (consulta.motivo,)
