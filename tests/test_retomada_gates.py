@@ -206,3 +206,39 @@ def test_o_gate_ve_a_pasta_propria():
     codigo = 'import fcntl\nfrom msvcrt import locking\nM = "manifest.json"\ndef f():\n    """Lê o manifest.json."""\n'
     assert _pasta_a_mao(ast.parse(codigo)) == [1, 2, 3]
     assert _pasta_a_mao(ast.parse('"""manifest.json"""\nfcntlx = 1')) == []
+
+
+#: Arquivos em que o total que muda só avisa (``Retomada.mudanca_de_total`` e o aviso por conta própria), com o
+#: motivo. No resto, a parte com outro total recomeça (``Retomada.observar``, ``trocar_total``; CONTRIBUTING >
+#: Retomada > **Total que muda**).
+SO_AVISA: dict[str, str] = {
+    "utils/pagination/cursor.py": (
+        "busca por cursor (DataJud, PDPJ): o cursor gravado é uma posição na ordem do índice, e não um número de "
+        "página, e a busca, sem divisão, recomeçaria inteira (o alias do DataJud vai a milhões de processos)"
+    ),
+    "utils/pagination/laco.py": (
+        "parte completa lida pela pagina_1: fica como a sessão que a concluiu, como a janela completa da divisão"
+    ),
+}
+
+
+def _total_que_so_avisa(arvore: ast.AST) -> list[int]:
+    """Linhas de ``mudanca_de_total(...)``: o total que mudou lido sem recomeçar a parte."""
+    return sorted(
+        no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Call) and nome_chamado(no) == "mudanca_de_total"
+    )
+
+
+def test_o_total_que_muda_recomeca_a_parte():
+    """Com outro total, a parte recomeça; só os arquivos de SO_AVISA leem a mudança sem recomeçar."""
+    achados = sorted(_achados(_total_que_so_avisa, ("courts", "aggregators", "utils", "core")))
+    assert achados == sorted([*SO_AVISA, "utils/pagination/retomada.py"]), (
+        "mudanca_de_total fora do motor deixa as páginas gravadas com outro total, e a página vazia ou repetida "
+        "além do total novo prende a retomada: use Retomada.observar (que recomeça), ou registre o motivo em "
+        f"SO_AVISA (CONTRIBUTING > Retomada > Total que muda). Achados: {achados}"
+    )
+
+
+def test_o_gate_ve_o_total_que_so_avisa():
+    codigo = "r.mudanca_de_total(1, 2)\nr.observar(1, 2)\nc.mudanca_de_total(3, 4)"
+    assert _total_que_so_avisa(ast.parse(codigo)) == [1, 3]

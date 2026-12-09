@@ -193,21 +193,41 @@ def _parse_pagina(
         ) from exc
 
 
-def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int]:
-    """``(search_after, recebidos, percorridos)`` de onde o cursor do alias continua; ``(None, 0, 0)`` no começo."""
+def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | None]:
+    """``(search_after, recebidos, percorridos, total)`` de onde o cursor do alias continua.
+
+    ``total`` é o da sessão que começou a percorrer o cursor; ``(None, 0, 0, None)`` no começo.
+    """
     anterior = cast("dict[str, Any]", cursor or {})
-    return anterior.get("search_after"), anterior.get("recebidos", 0), anterior.get("percorridos", 0)
+    return (
+        anterior.get("search_after"), anterior.get("recebidos", 0), anterior.get("percorridos", 0),
+        anterior.get("total"),
+    )
 
 
-def _estado_do_cursor(search_after: list[Any] | None, percorridos: int, recebidos: int) -> dict[str, Any] | None:
+def _estado_do_cursor(
+    search_after: list[Any] | None, percorridos: int, recebidos: int, total: int | None
+) -> dict[str, Any] | None:
     """O cursor gravado com a busca, de onde a sessão seguinte continua; ``None`` no fim do cursor.
 
-    No fim, a retomada que encontra a última busca gravada sem o :meth:`Retomada.concluir`
-    (a sessão caiu entre os dois) conclui a parte, em vez de recomeçar o cursor do início.
+    Guarda também o ``total`` da sessão que começou a percorrer o cursor, de
+    onde sai a folga do término prematuro (``_FimPagina.folga``). No fim, a retomada que
+    encontra a última busca gravada sem o :meth:`Retomada.concluir` (a sessão
+    caiu entre os dois) conclui a parte, em vez de recomeçar o cursor do início.
     """
     if search_after is None:
         return None
-    return {"search_after": search_after, "percorridos": percorridos, "recebidos": recebidos}
+    return {"search_after": search_after, "percorridos": percorridos, "recebidos": recebidos, "total": total}
+
+
+def _base_e_folga(total_base: int | None, total: int) -> tuple[int, int]:
+    """O total da sessão que começou o cursor (``total`` no começo) e o quanto o de agora cresceu desde ela.
+
+    O crescimento é a folga do término prematuro (``_FimPagina.folga``): o processo que entrou antes do cursor
+    não aparece no percorrido; o que saiu não deixa falta.
+    """
+    base = total if total_base is None else total_base
+    return base, max(0, total - base)
 
 
 def _pagina_por_buscar(pagina: int, last_page: int | None) -> bool:
@@ -882,7 +902,9 @@ class DatajudScraper(HTTPScraper):
         ``tamanho_pagina``, e o primeiro pedaço corta na fronteira da página
         em que parou: o fallback é da sessão que o sofreu. O total lido na
         primeira busca de cada sessão vai para :meth:`ColetaPorCursor.observar`,
-        que avisa quando mudou. Com a pasta, a busca passa pelas conferências
+        que avisa quando mudou; o total da sessão que começou a percorrer o
+        cursor vai com ele, para a folga do término prematuro
+        (``_FimPagina.folga``). Com a pasta, a busca passa pelas conferências
         antes de entregue: a que falha não vai para a pasta, e a retomada a
         pede de novo.
         """
@@ -890,13 +912,14 @@ class DatajudScraper(HTTPScraper):
             return
         # ``recebidos`` e o total alimentam o diagnóstico do ColetaParcialError: quanto já veio
         # das páginas pedidas e quanto a consulta encontrou (``hits.total`` da página 1).
-        search_after, recebidos, percorridos = _estado_inicial(coleta.cursor)
+        search_after, recebidos, percorridos, total_base = _estado_inicial(coleta.cursor)
         tamanho_pagina = inp.tamanho_pagina
         # Teto de cada busca: começa em ``tamanho_pagina`` e só cai com o fallback.
         size_maximo = tamanho_pagina
         last_page = None if paginas is None else maior_pagina(paginas)
         current_page = percorridos // tamanho_pagina + 1
         total_info: dict[str, Any] | None = None
+        folga = 0
         while _pagina_por_buscar(current_page, last_page):
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
@@ -912,6 +935,7 @@ class DatajudScraper(HTTPScraper):
             _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
+                total_base, folga = _base_e_folga(total_base, total_info["value"])
             effective_size = query_payload["size"]
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
@@ -924,7 +948,7 @@ class DatajudScraper(HTTPScraper):
             if pagina_pedida(paginas, current_page):
                 recebidos += len(hits)
             proxima_pagina = percorridos // tamanho_pagina + 1
-            contexto = _FimPagina(alias, current_page, recebidos, last_page, proxima_pagina)
+            contexto = _FimPagina(alias, current_page, recebidos, last_page, proxima_pagina, folga)
             _verificar_pagina_vazia(api_response, effective_size, total_info, percorridos, contexto)
             conferir = functools.partial(
                 _conferir_busca, api_response, hits, effective_size, total_info,
@@ -935,7 +959,7 @@ class DatajudScraper(HTTPScraper):
             # Só a primeira busca da sessão, e depois das conferências: o total da resposta parcial não conta.
             coleta.observar(-(-total_info["value"] // tamanho_pagina), total_info["value"])
             yield current_page, api_response, total_info, recebidos_antes, _estado_do_cursor(
-                next_search_after, percorridos, recebidos,
+                next_search_after, percorridos, recebidos, total_base,
             )
             if not coleta.na_pasta:  # depois do ``yield``: o consumidor já guardou os hits válidos
                 conferir()

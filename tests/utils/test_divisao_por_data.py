@@ -1485,19 +1485,33 @@ def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_ent
     assert df["id"].tolist() == esperado
 
 
-def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_levanta_sem_baixar_de_novo(tmp_path):
-    """A busca que coube no teto e agora passa dele não é dividida: a divisão baixaria de novo o que a pasta tem."""
+def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
+    """A busca que coube no teto e agora passa dele mudou de total: recomeça dividida, como a janela que passa do teto.
+
+    As páginas do laço comum saem da leitura (os arquivos ficam): sem isso, a divisão as baixaria de novo,
+    em outras partes, e a pasta juntaria as duas.
+    """
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
     portal.falhar_na_lista = ("b", 2)
     with pytest.raises(ColetaParcialError):
         _indice_na_pasta(portal, tmp_path)
+    arquivos = sorted(tmp_path.rglob("*.parquet"))
+    esperado = _ids(baixar_com_teto(_PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc")).busca(),
+                                    None, None, None, auto_chunk=True))
 
     portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
-    with pytest.raises(ValueError, match=r"passou do teto.*use outra pasta"):
-        _indice_na_pasta(portal, tmp_path)
+    df, avisos = _com_avisos(lambda: _indice_na_pasta(portal, tmp_path))
 
-    assert portal.pedidos == [(None, None, 1)]
-    assert portal.pedidos_de_lista == []
+    passou = r"passou do teto .*As \d+ página\(s\) gravadas .*dividida por data"
+    assert any(re.search(passou, aviso) for aviso in avisos)
+    assert df["id"].tolist() == esperado
+    assert arquivos
+    assert all(arquivo.exists() for arquivo in arquivos)
+    assert any(pedido[:2] != (None, None) for pedido in portal.pedidos_nas_janelas)  # dividida
+
+    portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
+    pd.testing.assert_frame_equal(_indice_na_pasta(portal, tmp_path), df)
+    assert portal.pedidos_de_lista == []  # completa: a terceira sessão segue dividida, sem baixar
 
 
 def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path):
