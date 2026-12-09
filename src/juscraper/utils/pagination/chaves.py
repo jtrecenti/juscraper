@@ -13,16 +13,31 @@ if TYPE_CHECKING:
     from .conferencia import ItensDaPagina
 
 
+LIMITE_DA_CHAVE = 128
+"""Caracteres da chave canônica mais longa que fica como texto; a de mais caracteres vira o resumo dela."""
+
+
 def chave_canonica(chave: Hashable) -> Hashable:
-    """A chave de um item como ela volta do ``indice.jsonl``: texto e inteiro ficam, o resto vira texto JSON.
+    """A chave de um item como ela volta do ``indice.jsonl``: inteiro e texto curto ficam; a longa vira o sha256 dela.
+
+    A chave que não é inteiro nem texto vira texto JSON antes.
 
     A conferência de repetição e a retirada dos repetidos entre janelas
     comparam as chaves da página nova com as das páginas gravadas; as duas
-    passam por aqui.
+    passam por aqui. O texto de mais de :data:`LIMITE_DA_CHAVE` caracteres
+    (o documento inteiro, com a ementa, no TJPE) vira ``"sha256:<hex>"``, o
+    resumo dele: o índice da pasta e as chaves lidas dele guardam 71
+    caracteres por item, e não o texto. O resumo é estável entre processos (não é o
+    ``hash()`` do Python) e passa por aqui igual, então a chave longa de uma
+    pasta gravada antes desta regra, lida do índice, dá o mesmo resumo que a
+    chave nova (:meth:`~._indice.PaginaGravada.do_registro`).
     """
-    if chave is None or isinstance(chave, (str, int)):
+    if chave is None or isinstance(chave, int):
         return chave
-    return json.dumps(chave, ensure_ascii=False, sort_keys=True, default=str)
+    texto = chave if isinstance(chave, str) else json.dumps(chave, ensure_ascii=False, sort_keys=True, default=str)
+    if len(texto) <= LIMITE_DA_CHAVE:
+        return texto
+    return f"sha256:{hashlib.sha256(texto.encode('utf-8')).hexdigest()}"
 
 
 def chaves_canonicas(lidos: ItensDaPagina | None) -> ItensDaPagina | None:

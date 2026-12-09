@@ -9,6 +9,7 @@ consome cada um ao responder): o pedido a mais, ou o que sobrar, reprova o teste
 """
 from __future__ import annotations
 
+import json
 import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,6 +21,8 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.utils.pagination import chaves as chaves_mod
+from juscraper.utils.pagination.retomada import INDICE
 from tests._helpers import load_sample
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
@@ -131,6 +134,64 @@ def test_divisao_interrompida_retoma_sem_abrir_a_janela_completa(tmp_path):
         _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
         pd.testing.assert_frame_equal(_cjsg(retomada=tmp_path), sem_retomada)
         assert len(rsps.calls) == 2
+
+
+def _chaves_da_pasta(pasta) -> list:
+    """As chaves de documento gravadas no ``indice.jsonl`` da pasta, de todas as partes."""
+    linhas = (pasta / INDICE).read_text(encoding="utf-8").splitlines()
+    return [chave for linha in linhas for chave in json.loads(linha).get("chaves", [])]
+
+
+def test_pasta_guarda_o_resumo_do_documento_e_nao_o_texto(tmp_path):
+    """A chave do documento é ele inteiro, com a ementa; o índice da pasta guarda só o resumo (71 caracteres).
+
+    Medido nos samples em 09/12/2026: o documento inteiro como texto JSON tinha 9,3 mil caracteres por
+    documento, em média (até 35 mil), a cada página gravada, nos dois caminhos (meios e divisão).
+    """
+    with _sessao():
+        _add_busca("FISICO", "simples_resultado.html", "simples_pagina_02.xml")
+        _add_busca("ELETRONICO", "eletronico_resultado.html", "eletronico_pagina_02.xml")
+        _meios(tmp_path / "meios")
+    with _sessao():
+        _teto(_janela_12)
+        _cjsg(retomada=tmp_path / "divisao")
+
+    for pasta, n_documentos in (("meios", 20), ("divisao", 4)):
+        chaves = _chaves_da_pasta(tmp_path / pasta)
+        assert len(chaves) == n_documentos
+        assert all(chave.startswith("sha256:") and len(chave) == 71 for chave in chaves), pasta
+
+
+def test_pasta_com_o_documento_inteiro_na_chave_segue_retomavel(tmp_path, monkeypatch):
+    """A pasta gravada antes do resumo, com o texto do documento na chave, retoma e tira os repetidos dela.
+
+    A janela do dia 13 vai para a pasta como antes (sem limite de tamanho na chave); na retomada, a janela
+    do dia 12 traz a mesma monocrática (sem data, que o portal não publica), que sai como repetida: a
+    chave longa lida do índice dá o mesmo resumo que a do documento novo.
+    """
+
+    def janela(dia: str) -> None:
+        _add_busca_com_datas(dia, dia, "cjsg/escolha_janela.html")
+        _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
+
+    with _sessao() as rsps, monkeypatch.context() as antes:
+        antes.setattr(chaves_mod, "LIMITE_DA_CHAVE", 10**9)
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+        janela("13/01/2010")
+        rsps.add(responses.GET, CONSULTA_URL, status=404)
+        with pytest.raises(ColetaParcialError):
+            _cjsg("monocraticas", retomada=tmp_path)
+    (chave,) = _chaves_da_pasta(tmp_path)
+    assert len(chave) > 200
+    gravado = (tmp_path / INDICE).read_text(encoding="utf-8")
+
+    with _sessao():
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+        janela("12/01/2010")
+        df = _cjsg("monocraticas", retomada=tmp_path)
+
+    assert len(df) == 1
+    assert (tmp_path / INDICE).read_text(encoding="utf-8").startswith(gravado)
 
 
 def _inventario(retomada=None) -> pd.DataFrame:
