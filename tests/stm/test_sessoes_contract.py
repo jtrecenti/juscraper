@@ -381,3 +381,20 @@ def test_id_sessao_aceita_a_coluna_e_recusa_o_que_nao_e_colecao():
         _stm().pautas(721758561837668016358601900343)
     with pytest.raises(TypeError, match="retomada"):
         _stm().pautas(SESSAO_GRANDE, retomda="pasta")
+
+
+@pytest.mark.parametrize(
+    ("entrada", "mensagem"),
+    [
+        (pd.DataFrame({"id_sessao": [SESSAO_GRANDE], "orgao": ["x"]}), r'coleção.*df\["id_sessao"\]'),
+        ({"id_sessao": SESSAO_GRANDE}, r'coleção.*df\["id_sessao"\]'),
+        (SESSAO_GRANDE.encode(), "coleção"),
+        (bytearray(SESSAO_GRANDE.encode()), "coleção"),
+    ],
+    ids=["dataframe", "dict", "bytes", "bytearray"],
+)
+def test_id_sessao_recusa_tabela_dicionario_e_bytes_sem_pedido(entrada, mensagem):
+    # Percorridos, dariam os nomes das colunas, as chaves ou os bytes como ids.
+    with responses.RequestsMock() as rsps, pytest.raises(TypeError, match=mensagem):
+        _stm().pautas(entrada)
+    assert not rsps.calls

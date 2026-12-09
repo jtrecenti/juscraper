@@ -19,7 +19,7 @@ from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 def _recusa_dos_codigos(valor: object) -> str:
     """A mensagem do ``TypeError`` de ``codigos_decisao`` que não é coleção de códigos."""
-    if isinstance(valor, (str, bytes, numbers.Real)):
+    if isinstance(valor, (str, bytes, bytearray, numbers.Real)):
         return "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
     if isinstance(valor, (Mapping, pd.DataFrame)):
         return (
@@ -35,9 +35,10 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
     DataFrame), guardada como lista. Os itens não são conferidos aqui: o
     código inválido, como a célula vazia, vira linha ``entrada_invalida`` no
-    retorno, sem erro. Um código solto (texto ou número), a tabela inteira
-    ou um dicionário (que se percorreriam pelos nomes das colunas ou pelas
-    chaves) e outro valor que não é coleção levantam ``TypeError``. O método
+    retorno, sem erro. Um código solto (texto, bytes ou número), a
+    tabela inteira ou um dicionário (que se percorreriam pelos nomes das
+    colunas ou pelas chaves) e outro valor que não é coleção levantam
+    ``TypeError``. O método
     valida a entrada por este schema antes do primeiro pedido.
     """
 
@@ -45,12 +46,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
     codigos_decisao: Annotated[
         list[Any],
         # O float de valor inteiro é o código lido de CSV com célula vazia.
-        IdsDoLote(
-            int | np.integer | float | str,
-            recusa=_recusa_dos_codigos,
-            id_solto=False,
-            recusados=(pd.DataFrame, Mapping, bytes),
-        ),
+        IdsDoLote(int | np.integer | float | str, recusa=_recusa_dos_codigos, id_solto=False),
     ] = Field(exclude=True)
 
     model_config = ConfigDict(extra="forbid")

@@ -131,13 +131,15 @@ def _ids_do_portal(campo: str, origem: str) -> IdsDoLote:
     """Um id ou uma coleção deles (a coluna ``campo`` de ``origem``), com a célula vazia como ``None``.
 
     Os itens não são conferidos aqui: o id fora da forma vira linha ``entrada_invalida``, sem pedido.
+    A tabela inteira e o dicionário são recusados com a dica de passar a coluna.
     """
-    return IdsDoLote(
-        str | None,
-        recusa=f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}).",
-        item=_celula,
-        recusados=(bytes, Mapping),
-    )
+
+    def recusa(valor: object) -> str:
+        tabela = isinstance(valor, (pd.DataFrame, Mapping))
+        dica = f'; para a tabela, passe a coluna dos ids, como df["{campo}"]' if tabela else ""
+        return f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}){dica}."
+
+    return IdsDoLote(str | None, recusa=recusa, item=_celula)
 
 
 def _acordao(item: object) -> object:
@@ -165,16 +167,18 @@ class InputBaixarModaisSTM(RetomadaMixin):
 
     ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
     se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
-    guardado como lista de :class:`AcordaoComModais`. ``tipos`` ``None`` pede
-    os três modais; a lista é guardada na ordem de ``TIPOS_MODAL``, sem
-    repetição, e a dos três vira ``None``, para a mesma coleta ter a mesma
-    identidade na pasta de ``retomada``. A lista vazia é recusada.
+    guardado como lista de :class:`AcordaoComModais`; o que não é DataFrame,
+    id nem coleção (como um dicionário ou bytes) levanta ``ValidationError``.
+    ``tipos`` ``None`` pede os três modais; a lista é guardada na ordem de
+    ``TIPOS_MODAL``, sem repetição, e a dos três vira ``None``, para a mesma
+    coleta ter a mesma identidade na pasta de ``retomada``. A lista vazia é
+    recusada.
     """
 
-    # O que não é DataFrame, id nem coleção segue ao pydantic, que o recusa como lista de acórdãos.
+    # O que não é DataFrame, id nem coleção (também o dicionário e os bytes) levanta ValidationError.
     acordaos: Annotated[
         list[AcordaoComModais],
-        IdsDoLote(str, recusa=None, item=_acordao, tabela=_acordaos_da_tabela, recusados=(Mapping,)),
+        IdsDoLote(str, recusa=None, item=_acordao, tabela=_acordaos_da_tabela),
     ]
     tipos: list[TipoModal] | None = None
 
@@ -279,7 +283,10 @@ class InputMovimentacoesSTM(RetomadaMixin):
     ``id_processo`` é um id ou qualquer coleção deles (lista, a coluna
     ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
     são conferidos aqui: o id fora da forma do portal, como a célula vazia de
-    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido.
+    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido. A
+    tabela inteira, um dicionário ou bytes, que se percorreriam pelos nomes
+    das colunas, pelas chaves ou byte a byte, e o valor que não é id nem
+    coleção levantam ``TypeError``.
     """
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
@@ -375,7 +382,9 @@ class InputPautasSTM(RetomadaMixin):
 
     ``id_sessao`` é um id ou qualquer coleção deles (a coluna ``id_sessao`` de
     ``listar_sessoes``), guardada como lista. O id fora da forma do eproc (30
-    dígitos) vira linha ``entrada_invalida``, sem pedido.
+    dígitos) vira linha ``entrada_invalida``, sem pedido. A tabela inteira,
+    um dicionário ou bytes e o valor que não é id nem coleção levantam
+    ``TypeError``, como em :class:`InputMovimentacoesSTM`.
     """
 
     id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
