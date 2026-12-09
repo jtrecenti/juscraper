@@ -22,7 +22,9 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parte. O arquivo só recebe linhas no fim, e a última linha de uma unidade vale;
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
   do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
-  janelas, das listas e das partes (:meth:`Retomada.parte`);
+  janelas, das listas e das partes (:meth:`Retomada.parte`). A unidade que
+  dá várias tabelas (as quatro do ``cpopg`` do TJSP) grava cada uma no seu
+  arquivo (:func:`arquivo_da_tabela`);
 - ``.lock``: a trava contra duas execuções na mesma pasta (:func:`travar_pasta`).
 
 A unidade só conta como concluída com a tabela gravada (por troca atômica) e a
@@ -42,7 +44,7 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import metadata
@@ -236,6 +238,11 @@ def travar_pasta(pasta: Path) -> TextIO:
         trava.close()
         raise PastaRecusadaError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
     return trava
+
+
+def arquivo_da_tabela(arquivo: str, nome: str) -> str:
+    """O arquivo da tabela ``nome`` da unidade gravada em ``arquivo``: ``0000001.<nome>.parquet``."""
+    return f"{arquivo.removesuffix('.parquet')}.{chave_da_parte(nome)}.parquet"
 
 
 @dataclass
@@ -514,7 +521,7 @@ class Retomada:
     def gravar(  # noqa: PLR0913 - a unidade, a tabela, as chaves e os campos de cada unidade
         self,
         pagina: int,
-        tabela: pd.DataFrame,
+        tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
         *,
         janela: str | None = None,
@@ -526,7 +533,10 @@ class Retomada:
         Args:
             pagina: O número da unidade: a página, a posição do item na lista
                 (1-based) ou a página da busca por cursor.
-            tabela: A tabela que o parse do raspador dá para a unidade.
+            tabela: A tabela que o parse do raspador dá para a unidade, ou as
+                tabelas dela por nome, quando o método público devolve várias
+                (o ``cpopg`` do TJSP), cada uma no seu arquivo; a primeira é a
+                principal, a que a coleta parcial lê.
             lidos: ``(n_itens, chaves)`` canônicas, para a conferência de repetição.
             janela: A janela da divisão por data, ou ``None`` no laço comum.
             motivo: Do item que falhou (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`).
@@ -550,18 +560,27 @@ class Retomada:
             arquivo = f"paginas/{pagina // 1000:04d}/{pagina:07d}.parquet"
         if pagina in self._indice.paginas.get(chave, {}):
             self._estado.acrescentar({"janela": chave, "descartar": True, "pagina": pagina})
-        conteudo = _parquet().em_parquet(tabela)
-        gravar_arquivo(conteudo, self.pasta / arquivo)
+        if isinstance(tabela, Mapping):
+            tabelas = {nome: self._gravar_tabela(uma, arquivo_da_tabela(arquivo, nome)) for nome, uma in tabela.items()}
+            conferencia: dict[str, Any] = {"tabelas": tabelas}
+        else:
+            conferencia = self._gravar_tabela(tabela, arquivo)
         n_itens, chaves = (None, []) if lidos is None else lidos  # chaves já canônicas (chaves_canonicas)
         registro: dict[str, Any] = {
             "pagina": pagina, "janela": chave, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo,
-            **conferencia_do_arquivo(conteudo),
+            **conferencia,
         }
         if motivo is not None:
             registro["motivo"] = motivo
         if cursor is not None:
             registro["cursor"] = cursor
         self._estado.acrescentar(registro)
+
+    def _gravar_tabela(self, tabela: pd.DataFrame, arquivo: str) -> dict[str, Any]:
+        """Grava ``tabela`` em ``arquivo`` (relativo à pasta) e devolve o que vai para a linha do índice."""
+        conteudo = _parquet().em_parquet(tabela)
+        gravar_arquivo(conteudo, self.pasta / arquivo)
+        return {"arquivo": arquivo, **conferencia_do_arquivo(conteudo)}
 
     def descartar(self, janela: str | None = None) -> int:
         """Tira do índice e da leitura as unidades gravadas desta parte (ou da ``janela``), sem apagar arquivos.
@@ -917,13 +936,14 @@ def baixar_com_retomada(  # noqa: PLR0913 - a busca, o laço e os ganchos da pas
 
 
 def tabela_da_retomada(
-    brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame]
+    brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame], tabela: str | None = None
 ) -> pd.DataFrame:
     """O que o ``*_parse`` devolve: ``ler(brutos)`` das unidades brutas, ou as tabelas da pasta de ``retomada``.
 
     Com a pasta (o retorno do ``*_download`` com ``retomada``), junta as
     tabelas gravadas, na ordem da coleta; sem unidade gravada (busca vazia),
-    devolve ``ler([])``.
+    devolve ``ler([])``. Na pasta cujas unidades dão várias tabelas (o
+    ``cpopg`` do TJSP), junta a de nome ``tabela``, ou a principal com ``None``.
 
     Raises:
         ValueError: O caminho não é de uma pasta de retomada.
@@ -937,5 +957,5 @@ def tabela_da_retomada(
     manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
     if manifesto.get("formato") != FORMATO:
         raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({manifesto.get('formato')}).")
-    tabela: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"]), lambda: ler([]))
-    return tabela
+    lida: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"], tabela), lambda: ler([]))
+    return lida

@@ -1,4 +1,6 @@
 """Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG)."""
+from __future__ import annotations
+
 import logging
 import re
 import time
@@ -6,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urljoin
 
 import requests
@@ -28,8 +31,11 @@ from .._esaj.processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from ._falhas import baixar_processos
+from ._falhas import TabelaDoProcesso, baixar_processos
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -131,6 +137,8 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     *,
     baixar_movimentacoes: bool = True,
     download_pecas: bool = False,
+    retomada: Retomada | None = None,
+    tabela_do_processo: TabelaDoProcesso | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
@@ -144,6 +152,9 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             Default ``None``, que usa :func:`links_da_busca`.
         baixar_movimentacoes: Com ``False``, não pede as movimentações.
         download_pecas: Com ``True``, grava também o PDF de cada documento público das movimentações.
+        retomada: A pasta da coleta retomável; com ela, cada processo vai para
+            a pasta como ``tabela_do_processo`` (:func:`~._falhas.baixar_processos`).
+        tabela_do_processo: As tabelas de um processo, obrigatória com ``retomada``.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -168,7 +179,10 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
         return True
 
     try:
-        return baixar_processos(id_cnj_list, Path(download_path, 'cpopg'), baixar, logger)
+        return baixar_processos(
+            id_cnj_list, Path(download_path, 'cpopg'), baixar, logger,
+            retomada=retomada, tabela_do_processo=tabela_do_processo,
+        )
     finally:
         # Também quando um erro do raspador encerra o lote: a falha do
         # documento não fica registrada em outro lugar.

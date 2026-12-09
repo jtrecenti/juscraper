@@ -6,14 +6,19 @@ dois graus.
 
 O download grava as falhas em :data:`ARQUIVO_FALHAS`, na pasta do grau, e o
 parse as lê de lá: assim o fluxo em duas etapas (``cpopg_download`` e depois
-``cpopg_parse``) devolve as mesmas linhas de falha que o ``cpopg``.
+``cpopg_parse``) devolve as mesmas linhas de falha que o ``cpopg``. Com
+``retomada``, o laço é o de itens comum, e o motivo de cada processo fica no
+índice da pasta, com as tabelas dele (:func:`baixar_processos`).
 """
 from __future__ import annotations
 
 import json
 import logging
+import shutil
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pandas as pd
 from tqdm import tqdm
@@ -23,11 +28,18 @@ from ...core.failures import (
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     avisar_falhas,
+    consultar_em_lote,
     motivo_falha_ou_inesperada,
 )
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.processo import SINAL_NAO_ENCONTRADO
 from ._tentativas import TentativasEsgotadasError
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
+
+TabelaDoProcesso = Callable[[list[Path], dict[str, str]], "pd.DataFrame | dict[str, pd.DataFrame]"]
+"""O que vai para a pasta da retomada de um processo: as tabelas dos arquivos dele, ou as de ``{CNJ: motivo}``."""
 
 FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
 """Exceções do download de um processo que viram falha da linha, as mesmas nos dois graus.
@@ -61,7 +73,15 @@ def motivo_do_processo(erro: BaseException) -> str:
     return motivo_falha_ou_inesperada(causa)
 
 
-def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
+def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta da retomada
+    ids: list,
+    pasta: Path,
+    baixar: Callable[[str], bool],
+    logger: logging.Logger,
+    *,
+    retomada: Retomada | None = None,
+    tabela_do_processo: TabelaDoProcesso | None = None,
+) -> dict[str, str]:
     """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
@@ -73,9 +93,22 @@ def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logg
     o parse lê (:func:`registrar_falhas`); se o disco recusar o registro, o
     erro do raspador continua sendo o que sobe.
 
+    Com ``retomada``, o laço é o de itens comum
+    (:func:`~juscraper.core.failures.consultar_em_lote`), e não há registro:
+    cada CNJ vai para a pasta como ``tabela_do_processo(arquivos, sem_arquivo)``,
+    com os arquivos que ele deixou em ``pasta`` (apagados depois) ou o seu
+    motivo, que fica no índice dela. O processo já gravado sem falha, ou com
+    falha que repetir não muda, não é baixado de novo.
+
     Returns:
-        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo.
+        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
+            chamada; vazio com ``retomada``, em que os motivos ficam na pasta.
     """
+    if retomada is not None:
+        if tabela_do_processo is None:
+            raise TypeError("baixar_processos: a retomada exige 'tabela_do_processo', o que vai para a pasta.")
+        _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo)
+        return {}
     falhas: dict[str, str] = {}
     tentados = 0
     try:
@@ -92,6 +125,54 @@ def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logg
         raise
     registrar_falhas(pasta, ids[:tentados], falhas)
     return falhas
+
+
+def _cnjs_unicos(ids: list) -> list:
+    """``ids`` sem as entradas que repetem a chave (:func:`chave_do_registro`) de uma anterior."""
+    unicos: dict[str, object] = {}
+    for id_cnj in ids:
+        unicos.setdefault(chave_do_registro(id_cnj), id_cnj)
+    return list(unicos.values())
+
+
+@dataclass(frozen=True)
+class _Processo:
+    """A consulta de um CNJ no laço da retomada: o motivo da falha, ``None`` no processo baixado."""
+
+    motivo: str | None
+
+
+def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta da retomada
+    ids: list,
+    pasta: Path,
+    baixar: Callable[[str], bool],
+    logger: logging.Logger,
+    retomada: Retomada,
+    tabela_do_processo: TabelaDoProcesso,
+) -> None:
+    """O laço de :func:`baixar_processos` com ``retomada``."""
+
+    def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
+        do_processo = None if cnj_invalido(id_cnj) else pasta / clean_cnj(str(id_cnj))
+        sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
+        try:
+            arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
+            return tabela_do_processo(arquivos, sem_arquivo)
+        finally:
+            # A tabela já tem o que vai para a pasta: os arquivos do processo não ficam.
+            if do_processo is not None:
+                shutil.rmtree(do_processo, ignore_errors=True)
+
+    consultar_em_lote(
+        # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
+        tqdm(_cnjs_unicos(ids), desc="Baixando processos"),
+        lambda id_cnj: _Processo(_baixar_um(id_cnj, baixar, logger)),
+        _Processo,
+        # A pausa entre os processos fica no download de cada grau, como sem retomada.
+        sleep_time=0,
+        retomada=retomada,
+        tabela_do_item=tabela,
+    )
 
 
 def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
@@ -130,6 +211,19 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         descricao,
         f"{onde}, com o motivo em {COLUNA_MOTIVO_FALHA}.",
         sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
+    )
+
+
+def avisar_falhas_da_pasta(tabela: pd.DataFrame, coluna: str, metodo: str, onde: str) -> None:
+    """O aviso de :func:`avisar_falhas_de_processo` com as falhas lidas da pasta da retomada.
+
+    Cada linha com ``motivo_falha`` é um processo, pelo número em ``coluna``:
+    a tabela não diz se a falha foi do download ou da leitura do arquivo.
+    """
+    com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
+    avisar_falhas_de_processo(
+        dict(zip(com_motivo[coluna].astype(str), com_motivo[COLUNA_MOTIVO_FALHA].astype(str), strict=True)),
+        [], metodo, onde,
     )
 
 

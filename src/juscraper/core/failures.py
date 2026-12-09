@@ -464,7 +464,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     sleep_time: float,
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
     retomada: Retomada | None = None,
-    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame] | None = None,
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -498,7 +498,10 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
         retomada: A pasta da coleta retomável (``baixar_com_retomada``).
         tabela_do_item: A tabela do item com a consulta dele, a que o parse
-            do raspador dá; obrigatória com ``retomada``.
+            do raspador dá, ou as tabelas dele por nome, quando o método
+            público devolve várias (o motivo sai da primeira,
+            :meth:`~juscraper.utils.pagination.retomada.Retomada.gravar`);
+            obrigatória com ``retomada``.
 
     Raises:
         TypeError: ``retomada`` sem ``tabela_do_item``.
@@ -539,14 +542,16 @@ class LoteEncerradoError(RuntimeError):
         self.motivo, self.sem_consulta = motivo, sem_consulta
 
 
-def _motivo_do_item(tabela: pd.DataFrame, motivo: str | None) -> str | None:
+def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> str | None:
     """O motivo que a pasta guarda para o item: o primeiro da coluna de falha da tabela, se houver, ou o da consulta.
 
     O parse pode dar ao item um motivo que a consulta não tinha (o bruto
     recusado sai ``resposta_inesperada``), e é ele que diz se a retomada o
     pede de novo. O parse acrescenta motivo, não apaga: a tabela sem motivo
-    fica com o da consulta, e o item volta a ser pedido.
+    fica com o da consulta, e o item volta a ser pedido. Do item com várias
+    tabelas, vale a principal, a primeira.
     """
+    tabela = next(iter(tabelas.values())) if isinstance(tabelas, Mapping) else tabelas
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
     motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()

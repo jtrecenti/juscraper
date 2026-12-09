@@ -5,7 +5,9 @@ conteúdo, tirados dos bytes que vão para o disco, sem reler o arquivo
 (:func:`conferencia_do_arquivo`). Ao abrir a pasta, :meth:`Indice.danificados`
 confere os dois nos arquivos das unidades que valem: o arquivo
 truncado, trocado ou corrompido no disco recusa a pasta antes de qualquer
-requisição, e não só na leitura final.
+requisição, e não só na leitura final. A unidade que dá várias tabelas (o
+``cpopg`` do TJSP) grava em ``tabelas`` o arquivo, o tamanho e o sha256 de
+cada uma; a primeira é a principal.
 """
 from __future__ import annotations
 
@@ -22,11 +24,22 @@ INDICE = "indice.jsonl"
 
 
 @dataclass(frozen=True)
+class ArquivoGravado:
+    """Um arquivo de tabela de uma unidade, com o tamanho e o sha256 gravados na linha dela."""
+
+    arquivo: str
+    tamanho: int | None = None
+    sha256: str | None = None
+
+
+@dataclass(frozen=True)
 class PaginaGravada:
     """Uma unidade concluída: quantos itens, as chaves (canônicas) e o arquivo da tabela.
 
     Conforme a unidade, também o motivo da falha do item ou o cursor da
-    página seguinte; ``tamanho`` e ``sha256`` são os do arquivo gravado.
+    página seguinte; ``tamanho`` e ``sha256`` são os do arquivo gravado. Na
+    unidade que dá várias tabelas, ``tabelas`` traz o arquivo de cada uma, por
+    nome, na ordem em que foram dadas.
     """
 
     n_itens: int | None
@@ -36,6 +49,30 @@ class PaginaGravada:
     cursor: object = None
     tamanho: int | None = None
     sha256: str | None = None
+    tabelas: tuple[tuple[str, ArquivoGravado], ...] = ()
+
+    @classmethod
+    def do_registro(cls, registro: dict[str, Any]) -> PaginaGravada:
+        """A unidade de uma linha do ``indice.jsonl``."""
+        return cls(
+            registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
+            registro.get("motivo"), registro.get("cursor"), registro.get("tamanho"), registro.get("sha256"),
+            tuple((nome, ArquivoGravado(**arquivo)) for nome, arquivo in registro.get("tabelas", {}).items()),
+        )
+
+    def arquivos(self) -> list[ArquivoGravado]:
+        """Os arquivos da unidade: o da tabela, ou o de cada tabela."""
+        if self.tabelas:
+            return [arquivo for _, arquivo in self.tabelas]
+        return [ArquivoGravado(self.arquivo, self.tamanho, self.sha256)]
+
+    def arquivo_de(self, tabela: str | None) -> str | None:
+        """O arquivo da ``tabela`` da unidade, ou ``None`` se ela não a tem; a ``tabela`` ``None`` é a principal."""
+        if not self.tabelas:
+            return self.arquivo if tabela is None else None
+        if tabela is None:
+            return self.tabelas[0][1].arquivo
+        return next((arquivo.arquivo for nome, arquivo in self.tabelas if nome == tabela), None)
 
 
 def conferencia_do_arquivo(conteudo: bytes) -> dict[str, Any]:
@@ -72,7 +109,9 @@ class Indice:
                 registro = json.loads(linha)
             except ValueError:
                 continue  # a linha cortada por uma queda no meio da gravação: a unidade é pedida de novo
-            if "arquivo" in registro and registro["arquivo"] not in gravados:
+            if "arquivo" in registro and not gravados.issuperset(
+                gravado.arquivo for gravado in PaginaGravada.do_registro(registro).arquivos()
+            ):
                 continue
             self.aplicar(registro)
 
@@ -99,21 +138,20 @@ class Indice:
             else:  # a tentativa que recomeça: as unidades gravadas antes saem
                 self.paginas.pop(parte, None)
         else:
-            self.paginas.setdefault(parte, {})[registro["pagina"]] = PaginaGravada(
-                registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
-                registro.get("motivo"), registro.get("cursor"), registro.get("tamanho"), registro.get("sha256"),
-            )
+            self.paginas.setdefault(parte, {})[registro["pagina"]] = PaginaGravada.do_registro(registro)
         self.partes.setdefault(parte, len(self.partes))
 
-    def arquivos(self, ordens: dict[str, list[int]]) -> list[str]:
+    def arquivos(self, ordens: dict[str, list[int]], tabela: str | None = None) -> list[str]:
         """Os arquivos das unidades, relativos à pasta, na ordem da coleta: parte a parte, na ordem em que apareceram.
 
-        Dentro de cada parte, na ``ordens[parte]`` pedida ou crescente.
+        Dentro de cada parte, na ``ordens[parte]`` pedida ou crescente; o da
+        ``tabela`` (:meth:`PaginaGravada.arquivo_de`).
         """
         arquivos: list[str] = []
         for parte in sorted(self.paginas, key=lambda parte: self.partes.get(parte, len(self.partes))):
             paginas = self.paginas[parte]
-            arquivos += [paginas[pagina].arquivo for pagina in na_ordem(paginas, ordens.get(parte, []))]
+            nomes = (paginas[pagina].arquivo_de(tabela) for pagina in na_ordem(paginas, ordens.get(parte, [])))
+            arquivos += [nome for nome in nomes if nome is not None]
         return arquivos
 
     @property
@@ -132,12 +170,13 @@ class Indice:
         danificados: dict[str, tuple[str, str]] = {}
         for parte, paginas in self.paginas.items():
             for gravada in paginas.values():
-                if (defeito := _defeito(pasta / gravada.arquivo, gravada)) is not None:
-                    danificados[gravada.arquivo] = (parte, defeito)
+                for gravado in gravada.arquivos():
+                    if (defeito := _defeito(pasta / gravado.arquivo, gravado)) is not None:
+                        danificados[gravado.arquivo] = (parte, defeito)
         return danificados
 
 
-def _defeito(caminho: Path, gravada: PaginaGravada) -> str | None:
+def _defeito(caminho: Path, gravada: ArquivoGravado) -> str | None:
     """O que o arquivo da unidade tem de diferente do que a linha dela gravou; ``None`` se confere.
 
     O tamanho vem do sistema de arquivos, sem ler: o arquivo de outro tamanho não é lido.

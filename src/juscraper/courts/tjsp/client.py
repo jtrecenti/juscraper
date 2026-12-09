@@ -1,24 +1,34 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
+import functools
 import shutil
-from collections.abc import Iterable
+import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
+from ...core.failures import COLUNA_MOTIVO_FALHA
+from ...utils.pagination.retomada import (
+    MANIFESTO,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.download import pasta_da_chamada
+from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
-from ._falhas import avisar_falhas_de_processo
+from ._falhas import TabelaDoProcesso, avisar_falhas_da_pasta, avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html
-from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
+from .cpopg_parse import cpopg_parse_manager, tabelas_do_processo, tabelas_vazias
 from .cposg_download import cposg_download_html
-from .cposg_parse import cposg_parse_manager
+from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
@@ -312,7 +322,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     # --- cpopg ----------------------------------------------------------
     # Kept as-is — unique to TJSP, not eSAJ-search-shaped.
 
-    def cpopg(
+    def cpopg(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGTJSP)
         self,
         id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
@@ -320,6 +330,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,
+        retomada: str | Path | None = None,
     ) -> dict[str, pd.DataFrame]:
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.
 
@@ -345,6 +356,12 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 Os PDFs vão para
                 ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
                 Default ``None``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas,
+                assim que consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
         Raises:
             pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
@@ -356,6 +373,12 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             ValueError: Quando há arquivos baixados, nenhum pode ser lido e
                 nenhum outro processo do lote falhou no download (nesse caso a
                 pasta da chamada não é apagada, e o erro traz o caminho dela).
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra execução,
+                antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                processo gravado; ``.resultado`` traz a tabela ``basicos`` da
+                pasta (as quatro saem de :meth:`cpopg_parse` com a pasta).
 
         Returns:
             Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
@@ -379,7 +402,10 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
-                leitura saem juntas num único ``UserWarning``.
+                leitura saem juntas num único ``UserWarning``. Com
+                ``retomada``, as tabelas são as da pasta, com as linhas na
+                ordem de ``id_cnj``, e os PDFs de ``download_pecas`` vão direto
+                para ``diretorio``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -389,13 +415,19 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """
         inp = InputCPOPGTJSP.model_validate({
             "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
-            "download_pecas": download_pecas, "diretorio": diretorio,
+            "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
         })
         self.method = inp.method
         ids = inp.id_cnj
         # Lote vazio: nada foi pedido, e o parse da pasta vazia levantaria.
         if not ids:
             return tabelas_vazias()
+        if inp.retomada is not None:
+            tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
+            avisar_falhas_da_pasta(
+                tabelas["basicos"], "id_processo", "TJSPScraper.cpopg", "Eles saem na tabela basicos",
+            )
+            return tabelas
 
         # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
         # ``with``: o erro ou a interrupção mantém a pasta, com os PDFs ainda
@@ -412,7 +444,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         shutil.rmtree(pasta)
         return result
 
-    def cpopg_download(
+    def cpopg_download(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGDownloadTJSP)
         self,
         id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
@@ -420,7 +452,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         *,
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
-    ) -> dict[str, str]:
+        retomada: str | Path | None = None,
+    ) -> dict[str, str] | str:
         """Baixa as páginas HTML do CPOPG.
 
         Args:
@@ -438,13 +471,22 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 :meth:`cpopg`. Um download com ``True`` no mesmo diretório
                 baixa de novo o processo salvo com documento público sem PDF,
                 e pede só os PDFs que faltam. Default ``False``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                com as tabelas do :meth:`cpopg`, e não em HTML, assim que
+                consultado (os PDFs de ``download_pecas`` vão para
+                ``diretorio``), e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
         Returns:
             ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem arquivo;
                 vazio quando todos foram baixados. Os motivos são os de
                 :meth:`cpopg`, e as falhas também saem num ``UserWarning``. Elas
                 ficam gravadas na pasta do download, e :meth:`cpopg_parse` as
-                devolve em ``basicos``, como o :meth:`cpopg`.
+                devolve em ``basicos``, como o :meth:`cpopg`. Com ``retomada``,
+                a pasta dela, que :meth:`cpopg_parse` lê.
 
         Raises:
             pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
@@ -456,9 +498,17 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """
         inp = InputCPOPGDownloadTJSP.model_validate({
             "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
-            "download_pecas": download_pecas,
+            "download_pecas": download_pecas, "retomada": retomada,
         })
         self.method = inp.method
+        if inp.retomada is not None:
+            base = str(diretorio or self.download_path)
+            pasta = self._cpopg_na_retomada(inp, base, diretorio)
+            basicos = tabela_da_retomada(pasta, lambda _: tabelas_vazias()["basicos"])
+            avisar_falhas_da_pasta(
+                basicos, "id_processo", "TJSPScraper.cpopg_download", "Eles saem na tabela basicos de cpopg_parse",
+            )
+            return pasta
         falhas = self._baixar_cpopg(
             inp.id_cnj, str(diretorio or self.download_path),
             baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
@@ -469,8 +519,15 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         )
         return falhas
 
-    def _baixar_cpopg(
-        self, ids: list, pasta: str, *, baixar_movimentacoes: bool, download_pecas: bool,
+    def _baixar_cpopg(  # noqa: PLR0913 - o lote, a pasta, as opções do download e a pasta da retomada
+        self,
+        ids: list,
+        pasta: str,
+        *,
+        baixar_movimentacoes: bool,
+        download_pecas: bool,
+        retomada: Retomada | None = None,
+        tabela_do_processo: TabelaDoProcesso | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
         return cpopg_download_html(
@@ -481,19 +538,70 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             sleep_time=self.sleep_time,
             baixar_movimentacoes=baixar_movimentacoes,
             download_pecas=download_pecas,
+            retomada=retomada,
+            tabela_do_processo=tabela_do_processo,
         )
 
-    def cpopg_parse(self, path: str) -> dict[str, pd.DataFrame]:
+    def _na_retomada(
+        self,
+        inp: InputCPOPGDownloadTJSP | InputCPOSGTJSP,
+        base: str,
+        metodo: Literal["cpopg", "cposg"],
+        baixar: Callable[[str, Retomada | None], object],
+        identidade: dict[str, Any] | None = None,
+    ) -> str:
+        """O lote com a pasta de ``inp.retomada``, sem o aviso; devolve a pasta.
+
+        ``baixar(raiz, retomada)`` baixa cada processo numa pasta temporária,
+        ``raiz``, dentro de ``<base>/<metodo>_composto``, de onde ele vai lido
+        para a pasta da retomada e é apagado.
+        """
+        composto = Path(base) / f"{metodo}_composto"
+        composto.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=composto) as raiz:
+            return str(baixar_com_retomada(
+                inp, tribunal="TJSP", metodo=metodo, unidade="item", identidade=identidade,
+                baixar=lambda retomada: baixar(raiz, retomada),
+            ))
+
+    def _cpopg_na_retomada(self, inp: InputCPOPGDownloadTJSP, base: str, diretorio: str | Path | None) -> str:
+        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as quatro tabelas de cada processo.
+
+        Com ``download_pecas``, os PDFs vão antes para ``diretorio`` (ou
+        ``base``), como no :meth:`cpopg`. O ``diretorio`` passado entra na
+        busca da pasta, resolvido: o ``cpopg`` e o ``cpopg_download`` com os
+        mesmos argumentos usam a mesma pasta, e o ``download_path`` temporário
+        de cada raspador não a prende a uma sessão.
+        """
+        destino = (diretorio or base) if inp.download_pecas else None
+        na_busca = str(Path(diretorio).resolve()) if inp.download_pecas and diretorio is not None else None
+
+        def baixar(raiz: str, retomada: Retomada | None) -> object:
+            def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+                tabelas = tabelas_do_processo(arquivos, sem_arquivo)
+                if destino is not None:
+                    tabelas["movimentacoes"] = _mover_documentos(tabelas["movimentacoes"], raiz, destino)
+                return tabelas
+
+            return self._baixar_cpopg(
+                inp.id_cnj, raiz, baixar_movimentacoes=inp.baixar_movimentacoes,
+                download_pecas=inp.download_pecas, retomada=retomada, tabela_do_processo=tabela_do_processo,
+            )
+
+        return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
+
+    def cpopg_parse(self, path: str | Path) -> dict[str, pd.DataFrame]:
         """Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 
         ``basicos`` traz a coluna ``motivo_falha``, como no :meth:`cpopg`:
         o arquivo que não pode ser lido e o processo que
         :meth:`cpopg_download` não baixou nessa pasta saem numa linha com o
-        motivo, e as falhas, num ``UserWarning``.
+        motivo, e as falhas, num ``UserWarning``. A pasta de ``retomada``
+        se lê sem aviso, que sai no download.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados por
-                :meth:`cpopg_download`.
+                :meth:`cpopg_download`, ou a pasta de ``retomada``.
 
         Returns:
             Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
@@ -505,11 +613,22 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
                 :func:`cpopg_parse_manager`.
         """
-        return cpopg_parse_manager(path)
+        if (Path(path) / MANIFESTO).is_file():
+            tabelas = {
+                nome: tabela_da_retomada(str(path), functools.partial(pd.DataFrame, columns=vazia.columns), nome)
+                for nome, vazia in tabelas_vazias().items()
+            }
+            # As colunas que só alguns processos têm entram depois das do primeiro, que já traz o motivo.
+            basicos = tabelas["basicos"]
+            tabelas["basicos"] = basicos[[*basicos.columns.drop(COLUNA_MOTIVO_FALHA), COLUNA_MOTIVO_FALHA]]
+            return tabelas
+        return cpopg_parse_manager(str(path))
 
     # --- cposg ----------------------------------------------------------
 
-    def cposg(self, id_cnj: str | Iterable[str], method: Literal["html"] = "html") -> pd.DataFrame:
+    def cposg(
+        self, id_cnj: str | Iterable[str], method: Literal["html"] = "html", *, retomada: str | Path | None = None,
+    ) -> pd.DataFrame:
         """Consulta processos de segundo grau pelo número CNJ.
 
         Todo CNJ pedido, e só ele, aparece no DataFrame. O ``cposg`` baixa
@@ -528,10 +647,17 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         Args:
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default; o ``"api"`` foi removido.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                assim que consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
         Returns:
             Uma linha por processo pedido, com ``processo``, os dados do
-                processo e ``motivo_falha``.
+                processo e ``motivo_falha``. Com ``retomada``, a tabela da
+                pasta, com as linhas na ordem de ``id_cnj``.
 
         Raises:
             pydantic.ValidationError: Quando ``method`` não é ``"html"``
@@ -539,15 +665,24 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra execução,
+                antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjsp = jus.scraper("tjsp")
             >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
-        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method})
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
         self.method = inp.method
         ids = inp.id_cnj
+        if inp.retomada is not None:
+            tabela = self.cposg_parse(self._cposg_na_retomada(inp, self.download_path))
+            avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
+            return tabela
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
@@ -560,7 +695,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
         diretorio: str | Path | None = None,
-    ) -> dict[str, str]:
+        *,
+        retomada: str | Path | None = None,
+    ) -> dict[str, str] | str:
         """Baixa as páginas HTML do CPOSG.
 
         Args:
@@ -568,13 +705,21 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             method: Só ``"html"``, o default. Ver :meth:`cposg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                com as linhas do :meth:`cposg`, e não em HTML, assim que
+                consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
         Returns:
             ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem
                 arquivo; vazio quando todos foram baixados. Os motivos são os de
                 :meth:`cposg`, e as falhas também saem num ``UserWarning``. Elas
                 ficam gravadas na pasta do download, e :meth:`cposg_parse` as
-                devolve no DataFrame, como o :meth:`cposg`.
+                devolve no DataFrame, como o :meth:`cposg`. Com ``retomada``,
+                a pasta dela, que :meth:`cposg_parse` lê.
 
         Raises:
             pydantic.ValidationError: Quando ``method`` não é ``"html"``,
@@ -582,8 +727,15 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
         """
-        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method})
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
         self.method = inp.method
+        if inp.retomada is not None:
+            pasta = self._cposg_na_retomada(inp, str(diretorio or self.download_path))
+            avisar_falhas_da_pasta(
+                self.cposg_parse(pasta), "processo", "TJSPScraper.cposg_download",
+                "Eles saem no DataFrame de cposg_parse",
+            )
+            return pasta
         falhas = self._baixar_cposg(inp.id_cnj, str(diretorio or self.download_path))
         avisar_falhas_de_processo(
             falhas, [], "TJSPScraper.cposg_download",
@@ -591,7 +743,14 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         )
         return falhas
 
-    def _baixar_cposg(self, ids: list, pasta: str) -> dict[str, str]:
+    def _baixar_cposg(
+        self,
+        ids: list,
+        pasta: str,
+        *,
+        retomada: Retomada | None = None,
+        tabela_do_processo: TabelaDoProcesso | None = None,
+    ) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
         return cposg_download_html(
             id_cnj_list=ids,
@@ -599,23 +758,36 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             u_base=self.u_base,
             download_path=pasta,
             sleep_time=self.sleep_time,
+            retomada=retomada,
+            tabela_do_processo=tabela_do_processo,
         )
 
-    def cposg_parse(self, path: str) -> pd.DataFrame:
+    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str) -> str:
+        """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo."""
+        return self._na_retomada(
+            inp, base, "cposg",
+            lambda raiz, retomada: self._baixar_cposg(
+                inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo,
+            ),
+        )
+
+    def cposg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cposg_download`.
 
         Com a coluna ``motivo_falha``, como no :meth:`cposg`: o arquivo que não
         pode ser lido e o processo que :meth:`cposg_download` não baixou nessa
         pasta saem numa linha com o motivo, e as falhas, num ``UserWarning``.
+        A pasta de ``retomada`` se lê sem aviso, que sai no download.
 
         Args:
-            path: Pasta do download (ou a subpasta ``cposg`` dela).
+            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
+                de ``retomada``.
 
         Returns:
             Uma linha por processo, com ``processo``, os dados do processo e
                 ``motivo_falha``.
         """
-        return cposg_parse_manager(path)
+        return ler_pasta_do_esaj(path, lambda _: tabela_vazia(), lambda pasta: cposg_parse_manager(str(pasta)))
 
 
 __all__ = ["QueryTooLongError", "TJSPScraper"]
