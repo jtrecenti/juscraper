@@ -13,7 +13,7 @@ import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination.retomada import INDICE, abrir_retomada
-from tests.utils.test_retomada import _baixar, _Entrada, _pagina, _parse, _Portal
+from tests.utils.test_retomada import _baixar, _Entrada, _pagina, _parse, _Portal, _tabela
 
 
 def _linhas(pasta) -> list[dict]:
@@ -39,10 +39,6 @@ def _trocar_um_byte(caminho) -> None:
 
 def _abrir(inp: _Entrada):
     return abrir_retomada(inp, tribunal="TESTE", metodo="cjsg")
-
-
-def _tabela(*ids: str) -> pd.DataFrame:
-    return pd.DataFrame({"id": list(ids)})
 
 
 def test_linha_da_unidade_grava_o_tamanho_e_o_sha256_do_arquivo(tmp_path):

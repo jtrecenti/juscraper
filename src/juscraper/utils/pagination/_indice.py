@@ -87,7 +87,10 @@ class Indice:
         """
         parte = registro["janela"] or ""
         if "total" in registro:
-            self.janelas[parte] = registro["total"]
+            if registro["total"] is None:  # o total esquecido: a parte é contada de novo
+                self.janelas.pop(parte, None)
+            else:
+                self.janelas[parte] = registro["total"]
         elif "listas" in registro:
             self.listas[parte] = registro["listas"]
         elif registro.get("descartar"):

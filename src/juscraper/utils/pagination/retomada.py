@@ -335,8 +335,8 @@ def _conferir_arquivos(estado: _Pasta) -> None:
         )
     else:
         saida = (
-            "Apague esses arquivos e repita a mesma chamada: a retomada pede de novo as unidades deles (na divisão "
-            "por data, a janela de cada um é contada de novo e, se o total dela mudou, baixada inteira)."
+            "Apague esses arquivos e repita a mesma chamada: a retomada pede de novo as unidades deles (a parte "
+            "de cada um pode ser contada de novo e, se o total dela mudou, baixada inteira)."
         )
     descritos = [f"{arquivo} ({defeito})" for arquivo, (_, defeito) in sorted(danificados.items())]
     raise PastaRecusadaError(
@@ -631,18 +631,40 @@ class Retomada:
         """O total que a janela (ou a lista dela) informou na sessão que a visitou; ``None`` se não foi visitada."""
         return self._indice.janelas.get(self._chave(janela))
 
-    def registrar_janela(self, janela: str, total: int) -> None:
+    def registrar_janela(self, janela: str, total: int | None) -> None:
         """Registra o total da janela visitada, que decide se ela se parte, antes de gravar as páginas dela.
 
         Vale também para a lista de uma janela (``janela/lista``), com o total
-        que a lista informou. A janela visitada não volta a ser contada (a
-        divisão usa o total gravado); a lista incompleta, sim, porque a página
-        1 dela é pedida de novo, e o total novo substitui o gravado: é ele que
-        decide as páginas baixadas e, depois, se a lista está completa.
+        que a lista informou. A janela completa ou partida não volta a ser
+        contada (a divisão usa o total gravado); a incompleta, sim, e o total
+        novo substitui o gravado: é ele que decide as páginas baixadas e,
+        depois, se ela está completa. ``None`` esquece o total gravado: a
+        parte é contada de novo (:meth:`trocar_total`).
         """
         chave = self._chave(janela)
         if self._indice.janelas.get(chave) != total:
             self._estado.acrescentar({"janela": chave, "total": total})
+
+    def trocar_total(self, janela: str, total: int, partes: Iterable[str] = ()) -> tuple[int | None, int]:
+        """Registra o ``total`` da janela contada de novo; se ele mudou desde a sessão anterior, ela recomeça.
+
+        Saem da leitura as unidades gravadas da janela e das ``partes`` dela
+        (as listas do índice; :meth:`descartar`, sem apagar arquivos), e o
+        total gravado de cada parte é esquecido, para que ela seja contada de
+        novo, também a que estava completa com total 0. O total novo da janela
+        vai por último: a queda no meio faz a sessão seguinte recomeçá-la de novo.
+
+        Returns:
+            O total anterior (``None`` na janela não contada antes) e quantas unidades saíram.
+        """
+        anterior, n_unidades = self.total_da_janela(janela), 0
+        if anterior is not None and anterior != total:
+            n_unidades = self.descartar(janela)
+            for parte in partes:
+                n_unidades += self.descartar(parte)
+                self.registrar_janela(parte, None)
+        self.registrar_janela(janela, total)
+        return anterior, n_unidades
 
     def listas(self, janela: str) -> list[str | None] | None:
         """As chaves das listas que o índice da janela ofereceu; ``None`` se ele não foi lido.

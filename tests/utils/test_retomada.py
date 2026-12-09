@@ -696,6 +696,35 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_
     pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
 
 
+def test_trocar_total_esquece_na_pasta_os_totais_das_partes(tmp_path):
+    """O total que mudou tira da leitura as unidades da janela e das partes dela, e esquece os totais das partes.
+
+    O total esquecido fica gravado: na sessão seguinte a lista é contada de
+    novo, também a de total 0, que estaria completa sem página alguma.
+    """
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.registrar_janela("j", 3)
+        retomada.registrar_janela("j/a", 2)
+        retomada.registrar_janela("j/b", 0)
+        retomada.gravar(1, _tabela("a"), (2, ["a"]), janela="j/a")  # como a divisão grava as listas
+        retomada.gravar(1, _tabela("j"), (1, ["j"]), janela="j")
+        assert retomada.trocar_total("j", 3, ["j/a", "j/b"]) == (3, 0)  # o mesmo total: nada muda
+        assert retomada.total_da_janela("j/a") == 2
+        assert retomada.trocar_total("j", 5, ["j/a", "j/b"]) == (3, 2)
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.total_da_janela("j") == 5
+        assert retomada.total_da_janela("j/a") is None
+        assert retomada.total_da_janela("j/b") is None
+        assert retomada.gravadas("j") == {}
+        assert retomada.gravadas("j/a") == {}
+        assert retomada.trocar_total("k", 1) == (None, 0)  # a janela nova só grava o total
+        assert retomada.total_da_janela("k") == 1
+
+
 def test_descartar_com_queda_antes_da_linha_da_unidade_nova_pede_a_unidade_de_novo(tmp_path):
     """A unidade nova grava por cima do arquivo descartado; sem a linha dela, a retomada não lê o arquivo antigo."""
     inp = _Entrada(retomada=tmp_path)
