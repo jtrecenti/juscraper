@@ -593,7 +593,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando o DataFrame não tem a coluna <code>id_documento</code>, ou <code>tipos</code> é vazio ou tem um modal desconhecido.</td>
+<td>Quando o DataFrame não tem a coluna <code>id_documento</code>, <code>acordaos</code> não é DataFrame, id nem coleção (como um dicionário ou bytes), ou <code>tipos</code> é vazio ou tem um modal desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -1252,7 +1252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado, ou <code>id_processo</code> não é um id nem uma coleção.</td>
+<td>Quando um kwarg desconhecido é passado, ou <code>id_processo</code> não é um id nem uma coleção, como a tabela inteira (passe a coluna), um dicionário ou bytes.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -1428,7 +1428,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado, ou <code>id_sessao</code> não é um id nem uma coleção.</td>
+<td>Quando um kwarg desconhecido é passado, ou <code>id_sessao</code> não é um id nem uma coleção, como a tabela inteira (passe a coluna), um dicionário ou bytes.</td>
 </tr>
 </tbody>
 </table>
