@@ -1065,7 +1065,10 @@ def test_pasta_dividida_grava_a_regra_de_corte(tmp_path):
 
 
 def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas_janelas(tmp_path):
-    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio: só a contagem da janela interrompida volta."""
+    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio, nas mesmas janelas.
+
+    Só a página 1 da janela interrompida, que a conta de novo, é pedida outra vez.
+    """
     completo = _PortalQueRepete(_um_por_dia(25), teto=6)
     esperado = _baixar_na_pasta(completo, tmp_path / "completo", corte_proporcional=False)["id"].tolist()
     falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]

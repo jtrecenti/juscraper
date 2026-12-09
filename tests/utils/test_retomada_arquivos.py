@@ -54,7 +54,10 @@ def test_linha_da_unidade_grava_o_tamanho_e_o_sha256_do_arquivo(tmp_path):
 
 @pytest.mark.parametrize(
     ("danificar", "defeito"),
-    [(_truncar, r"tem \d+ bytes, e foi gravado com \d+"), (_trocar_um_byte, "o conteúdo não confere com o sha256 gravado")],
+    [
+        (_truncar, r"tem \d+ bytes, e foi gravado com \d+"),
+        (_trocar_um_byte, "o conteúdo não confere com o sha256 gravado"),
+    ],
 )
 def test_arquivo_danificado_recusa_a_pasta_antes_de_requisitar_sem_apagar(tmp_path, danificar, defeito):
     _interrompida(tmp_path)
@@ -97,9 +100,9 @@ def test_arquivo_danificado_de_parte_concluida_manda_restaurar_ou_usar_outra_pas
         janela.concluir()
     _trocar_um_byte(next((tmp_path / "partes").rglob("*.parquet")))
 
-    with pytest.raises(PastaRecusadaError, match="Restaure esses arquivos de uma cópia, ou use outra pasta") as erro:
-        with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"):
-            pass
+    restaure = "Restaure esses arquivos de uma cópia, ou use outra pasta"
+    with pytest.raises(PastaRecusadaError, match=restaure) as erro, abrir_retomada(inp, tribunal="T", metodo="cjsg"):
+        pass
     assert "Apague" not in str(erro.value)
 
 
