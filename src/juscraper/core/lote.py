@@ -42,7 +42,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
 )
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.pagination.retomada import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
+from juscraper.utils.pagination import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 
 _Item = TypeVar("_Item")
 

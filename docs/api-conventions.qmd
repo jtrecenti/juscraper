@@ -726,10 +726,11 @@ What to expect from a split search:
   resumes only with `paginas=None` and `auto_chunk=True`; another value
   raises `PastaRecusadaError`. With those defaults the collection goes
   through the split even when the search fits in 200 documents, and a
-  visited window (the whole search, when it is not split) keeps its stored
-  count: a resume does not warn when the total changed, and a window whose
-  total shrank between sessions stops every resume on the page that came
-  back empty (use a new folder).
+  complete window (the whole search, when it is not split) keeps its stored
+  count: a resume does not warn when the total changed. An interrupted
+  window is counted again: with another total, its stored pages leave the
+  result (the files stay), it is downloaded again, and a `UserWarning`
+  says so.
 - An old Falcão folder (written by juscraper 0.6.0 or earlier, one JSON file
   per page) is still resumed with its own rules, with a `DeprecationWarning`,
   until 0.8.0. It stores in `manifest.json` the end of the windows, and each
@@ -847,9 +848,24 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - The resumed session requests the first requested page again, only to read
   the current total (one extra request per session, so a total that shrank
   never leaves the resume asking for a page past the end). If the total
-  changed since the stored pages were read, a `UserWarning` says so: the
-  portal keeps indexing, and the pages may repeat or skip items across the
-  sessions. Use a new folder for a fresh snapshot.
+  changed since the stored pages were read, the collection starts over: the
+  stored pages leave the result (their files stay in the folder), a
+  `UserWarning` says so, and the requested pages are downloaded again, so
+  pages from two snapshots are not mixed (an item that left the portal
+  shifts the next ones, and a new page would repeat a stored one). The same
+  rule holds for an interrupted window of the split by date and for an
+  interrupted list of an index. A complete collection does not start over:
+  where the portal opens the search on page 1 (TJGO, TJMG, TJPE, TJRJ, TJRR,
+  TRF3), the resume still reads the current total and only warns, and the
+  folder stays as the session that completed it left it. TJAP publishes no
+  total. The cursor searches (DataJud `listar_processos`, PDPJ `pesquisa`)
+  only warn and go on from the stored cursor: the cursor is a position in
+  the index order, not a page number, and starting over would download the
+  whole search again; in DataJud, a cursor that ends before the current
+  total raises only when it falls short by more than the growth of the
+  total since the session that started the cursor, since a case added
+  before the cursor counts in the total and is never reached. Use a new
+  folder for a fresh snapshot.
 - A search with only `data_*_inicio` gets `data_*_fim` = today. The folder
   stores that end, and a resume on another day uses it instead of the new
   today, so it repeats the same search.
@@ -868,7 +884,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   the end (today) that closes the windows it splits into, so a resume on
   another day rebuilds the same windows; what the portal adds after that end
   is left out. The count of each visited window is stored, and a resume does not
-  request it again.
+  request it again, except for the window it stopped in, counted again (and
+  started over with another total).
 - A search that answers with an index of lists (the categorized search of
   TJMG, one list per category; the window of TJPE, whose list of the asked
   decision type is opened from the type choice) stores each list apart, with
@@ -880,9 +897,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   page 1; in TJPE, three requests for each search.
 - A folder keeps the path its first session took, even if the total crosses
   the cap between sessions: a split search stays split, in the same windows,
-  and a search downloaded without the split that now passes the cap raises
-  `ValueError` (splitting it would download again, apart, what the folder
-  already has; use another folder for the current search).
+  and a search downloaded without the split that now passes the cap (TJMG,
+  TJPE) starts over split, even when complete: its stored pages leave the
+  result (the files stay), with a `UserWarning`, so the folder does not
+  hold the search twice.
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
 - Lookups by case number and document downloads take `retomada` too, one

@@ -10,6 +10,7 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
 - :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
+from ._identidade import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
     AvisoVazio,
@@ -27,12 +28,9 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .retomada import (
-    ImpressaoNaIdentidade,
     PastaDeRetomada,
     Retomada,
     baixar_com_retomada,
-    identidade_da_busca,
-    impressao_dos_itens,
     tabela_da_retomada,
     tabelas_da_retomada,
 )

@@ -159,18 +159,22 @@ def test_manifesto_corrompido_e_recusado_antes_de_requisitar(falcao, tmp_path):
 
 
 @responses.activate
-def test_total_que_muda_avisa_e_a_coleta_segue(falcao, tmp_path):
-    """Sem divisão (``paginas`` explícitas), a retomada relê o total na menor página pedida e avisa se mudou."""
+def test_total_que_muda_recomeca_a_coleta_com_aviso(falcao, tmp_path):
+    """Sem divisão (``paginas`` explícitas), a retomada relê o total na menor página pedida; se mudou, recomeça.
+
+    As páginas gravadas saem do resultado (os arquivos ficam), e as pedidas são baixadas de novo, como a janela
+    interrompida cujo total mudou na divisão.
+    """
     paginas = range(1, 5)
     _register("acordaos", total=40)
     _interromper(falcao, tmp_path / "coleta", 3, paginas=paginas)
     _register("acordaos", total=50)
 
-    with pytest.warns(UserWarning, match="o total da busca mudou de 40 para 50"):
+    with pytest.warns(UserWarning, match=r"o total da busca mudou de 40 para 50 .*As 2 página\(s\) gravadas"):
         df = falcao.listar_decisoes("dano moral", paginas=paginas, retomada=tmp_path / "coleta")
 
-    # A página 1 só para ler o total de agora: não é gravada de novo.
-    assert _paginas_pedidas() == [1, 3, 4]
+    # A página 1 conta e é a primeira da nova tentativa; a 2, gravada antes, volta.
+    assert _paginas_pedidas() == [1, 2, 3, 4]
     assert len(df) == 4 * TAMANHO_PADRAO
 
 

@@ -424,7 +424,7 @@ def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) 
     :func:`cpopg_download_html_single` continua valendo (#455). O erro de
     disco sai ``ErroDeGravacaoError`` (``erro_de_gravacao``).
     """
-    # O temporário é .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.
+    # O temporário (``<nome>.html.tmp``) que uma queda deixa não entra no glob do parse (``*.html``).
     destinos = {Path(caminho) / f"{id_limpo}_{codigo}.html": html for codigo, html in documentos.items()}
     logger.info("Salvando em %s", ", ".join(map(str, destinos)))
     gravar_textos(destinos)
