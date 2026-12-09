@@ -265,6 +265,23 @@ def test_id_processo_aceita_um_id_e_recusa_o_que_nao_e_colecao():
         stm.movimentacoes([COM_DOCUMENTO], pagina=1)
 
 
+@pytest.mark.parametrize(
+    ("entrada", "mensagem"),
+    [
+        (pd.DataFrame({"id_processo": [COM_DOCUMENTO], "numero": ["1"]}), r'coleção.*df\["id_processo"\]'),
+        ({"id_processo": COM_DOCUMENTO}, r'coleção.*df\["id_processo"\]'),
+        (COM_DOCUMENTO.encode(), "coleção"),
+        (bytearray(COM_DOCUMENTO.encode()), "coleção"),
+    ],
+    ids=["dataframe", "dict", "bytes", "bytearray"],
+)
+def test_id_processo_recusa_tabela_dicionario_e_bytes_sem_pedido(entrada, mensagem):
+    # Percorridos, dariam os nomes das colunas, as chaves ou os bytes como ids.
+    with responses.RequestsMock() as rsps, pytest.raises(TypeError, match=mensagem):
+        _stm().movimentacoes(entrada)
+    assert not rsps.calls
+
+
 @responses.activate
 def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
     r"""O mojibake em uma camada ("OfÃ\xadcio") e em duas ("DecisÃ\x83Â£o") volta ao texto que codificava."""

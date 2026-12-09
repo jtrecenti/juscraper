@@ -26,7 +26,7 @@ from pydantic_core import CoreSchema, core_schema
 
 #: O que não é coleção de ids, embora se percorra: a tabela e o dicionário (pelos
 #: nomes das colunas ou pelas chaves) e os bytes (um a um).
-NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray)
+NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, memoryview)
 
 
 @dataclass(frozen=True)
@@ -34,21 +34,23 @@ class IdsDoLote:
     """Validador e marca do campo que recebe um id ou uma coleção de ids de um lote.
 
     A coleção vira lista, com ``item`` aplicado a cada elemento, sem conferir
-    os itens; o resto levanta ``TypeError``, que o pydantic não embrulha.
+    os itens; o resto, inclusive o que se percorre mas não é coleção de ids
+    (:data:`NAO_SAO_COLECAO`), levanta ``TypeError``, que o pydantic não
+    embrulha.
 
     Attributes:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
             (:attr:`assinatura`); o schema não o confere.
         recusa: A mensagem do ``TypeError`` (ou a função que a faz a partir do
-            valor recusado). ``None`` devolve o valor ao pydantic, que o
-            recusa com ``ValidationError`` se não servir ao tipo guardado.
+            valor recusado). ``None`` levanta ``ValueError``, que o pydantic
+            embrulha em ``ValidationError``.
         id_solto: Aceita um id só, em texto, como a lista dele. ``False``
             recusa o texto: o lote pede coleção.
         item: Normaliza cada id (a célula vazia como ``None``, o texto sem
             espaços nas pontas); ``None`` guarda o id como veio.
         tabela: Lê o ``DataFrame`` inteiro (a saída do método de origem) como
-            a lista guardada. Sem ela, o ``DataFrame`` segue ``recusados``.
-        recusados: Os tipos que se percorrem mas não são coleção de ids.
+            a lista guardada. Sem ela, o ``DataFrame`` é recusado, como os
+            demais de :data:`NAO_SAO_COLECAO`.
     """
 
     tipo_do_item: object
@@ -56,7 +58,6 @@ class IdsDoLote:
     id_solto: bool = True
     item: Callable[[object], object] | None = None
     tabela: Callable[[pd.DataFrame], list[Any]] | None = None
-    recusados: tuple[type, ...] = NAO_SAO_COLECAO
 
     @staticmethod
     def no_campo(campo: FieldInfo) -> IdsDoLote | None:
@@ -74,15 +75,15 @@ class IdsDoLote:
         return forma
 
     def validar(self, valor: object) -> object:
-        """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa`."""
+        """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa` (``ValueError`` sem ela)."""
         if self.tabela is not None and isinstance(valor, pd.DataFrame):
             return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
             valor = [valor]
-        if isinstance(valor, Iterable) and not isinstance(valor, (str, *self.recusados)):
+        if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
-            return valor
+            raise ValueError(f"não é id nem coleção de ids: {type(valor).__name__}")
         raise TypeError(self.recusa if isinstance(self.recusa, str) else self.recusa(valor))
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
