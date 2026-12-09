@@ -15,9 +15,8 @@ from juscraper.utils.divisao_por_data import (
     _sem_repetidos,
     fechar_janela,
     hoje,
-    partir_ao_meio,
-    partir_em,
 )
+from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.params import iter_date_windows, validate_intervalo_datas
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))

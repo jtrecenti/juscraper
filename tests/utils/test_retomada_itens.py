@@ -12,7 +12,9 @@ import functools
 from typing import Any
 
 import pandas as pd
+import pytest
 
+from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -253,6 +255,18 @@ def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
     _pasta, pedidos = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
     assert pedidos == ["c"]
     assert tabelas_da_retomada(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
+
+
+def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
+    """O tamanho e o sha256 de cada tabela vão para a linha do item, e a abertura confere todas."""
+    _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
+    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))[0]
+    conteudo = bytearray(partes.read_bytes())
+    conteudo[len(conteudo) // 2] ^= 0xFF
+    partes.write_bytes(bytes(conteudo))
+
+    with pytest.raises(PastaRecusadaError, match=rf"{partes.name} \(o conteúdo não confere com o sha256 gravado\)"):
+        _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
 
 
 def test_pasta_vazia_le_as_tabelas_vazias_de_cada_nome(tmp_path):
