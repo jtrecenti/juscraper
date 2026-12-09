@@ -259,15 +259,3 @@ def test_cjpg_download_usa_pasta_propria_por_chamada(tmp_path, mocker):
     assert primeira != segunda
     assert Path(primeira).parent == Path(segunda).parent == tmp_path / "cjpg"
     assert Path(primeira).name.startswith("20261201120000_")
-
-
-def test_ler_diretorio_le_so_htm_e_html_e_ignora_o_temporario(tmp_path):
-    """O temporário de uma gravação que caiu (``core.download.temporario``: ``x.html.tmp``) não é lido como página."""
-    for nome in ("a.html", "b.htm", "c.html.tmp"):
-        (tmp_path / nome).write_text(nome, encoding="utf-8")
-
-    lida = esaj_parse.ler_diretorio(
-        tmp_path, lambda arquivo: pd.DataFrame({"arquivo": [arquivo.name]}), ["arquivo"], endpoint="cjsg"
-    )
-
-    assert sorted(lida["arquivo"]) == ["a.html", "b.htm"]

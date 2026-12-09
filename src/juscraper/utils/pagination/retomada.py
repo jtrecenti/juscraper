@@ -46,7 +46,7 @@ import os
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
 from types import ModuleType
@@ -255,7 +255,7 @@ class _Pasta:
     manifesto: dict[str, Any]
     indice: Indice
     trava: TextIO | None
-    arquivo_do_indice: TextIO | None = None
+    _arquivo_do_indice: TextIO | None = field(default=None, init=False)
 
     @property
     def tribunal(self) -> str:
@@ -277,18 +277,19 @@ class _Pasta:
         novo) ou arquivos já indexados, e a conferência da abertura
         (:func:`_conferir_arquivos`) recusa a pasta com esses arquivos.
         """
-        if self.arquivo_do_indice is None:
-            self.arquivo_do_indice = (self.caminho / INDICE).open("a", encoding="utf-8")
+        if self._arquivo_do_indice is None:
+            self._arquivo_do_indice = (self.caminho / INDICE).open("a", encoding="utf-8")
+        indice = self._arquivo_do_indice
         if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
-            self.arquivo_do_indice.write("\n")
+            indice.write("\n")
             self.indice.linha_cortada = False
-        self.arquivo_do_indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
-        self.arquivo_do_indice.flush()
+        indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        indice.flush()
         self.indice.aplicar(registro)
 
     def fechar(self) -> None:
         """Leva o ``indice.jsonl`` ao disco (``fsync``), fecha-o e libera a trava; sem apagar nada."""
-        indice, self.arquivo_do_indice = self.arquivo_do_indice, None
+        indice, self._arquivo_do_indice = self._arquivo_do_indice, None
         trava, self.trava = self.trava, None
         try:
             if indice is not None:
