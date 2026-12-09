@@ -103,7 +103,9 @@ class _PecasPublicas:
     o processo ser refeito, o documento que falhou é pedido de novo e não deve
     sair duas vezes no aviso, nem sair nele se desta vez foi gravado.
     ``passageiras`` guarda, por processo, o motivo da primeira peça que falhou
-    por motivo passageiro na última vez que ele foi baixado.
+    por motivo passageiro na última vez que ele foi baixado: é o que faz a
+    retomada pedir o processo de novo (:func:`~._falhas.baixar_processos`); a
+    peça de falha definitiva fica.
 
     ``pasta``, quando dada, é a base dos PDFs (``<pasta>/cpopg/<cnj>/documentos``)
     no lugar da pasta do HTML: a retomada baixa cada processo numa pasta
@@ -145,14 +147,6 @@ class _PecasPublicas:
                     self.passageiras.setdefault(id_limpo, motivo)
                 continue
             self.falhas.pop(chave, None)
-
-    def motivo(self, id_limpo: str) -> str | None:
-        """O motivo da primeira peça do processo que falhou por motivo passageiro; ``None`` sem nenhuma.
-
-        É o que faz a retomada pedir o processo de novo
-        (:func:`~._falhas.baixar_processos`); a peça de falha definitiva fica.
-        """
-        return self.passageiras.get(id_limpo)
 
 
 def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
@@ -215,7 +209,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
         return baixar_processos(
             id_cnj_list, Path(download_path, 'cpopg'), baixar, logger,
             retomada=retomada, tabela_do_processo=tabela_do_processo,
-            motivo_das_pecas=None if pecas is None else pecas.motivo,
+            motivo_das_pecas=None if pecas is None else pecas.passageiras.get,
         )
     finally:
         # Também quando um erro do raspador encerra o lote: a falha do

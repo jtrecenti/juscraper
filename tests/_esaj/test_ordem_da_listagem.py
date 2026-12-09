@@ -9,8 +9,7 @@ teste lê a mesma pasta com a listagem em ordem e invertida.
 """
 from __future__ import annotations
 
-import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
@@ -20,8 +19,8 @@ import pytest
 from juscraper.courts._esaj.parse import cjsg_parse_manager
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager
+from tests._helpers import load_sample_bytes
 
-SAMPLES = Path(__file__).parents[1]
 PRIMEIRO, SEGUNDO = "00000000000000000001", "00000000000000000002"
 _RGLOB = Path.rglob
 T = TypeVar("T")
@@ -29,29 +28,24 @@ T = TypeVar("T")
 
 def _copiar(origem: str, destino: Path) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(SAMPLES / origem, destino)
+    destino.write_bytes(load_sample_bytes("tjsp", origem))
 
 
 def _nas_duas_ordens(ler: Callable[[], T], monkeypatch: pytest.MonkeyPatch) -> tuple[T, T]:
     """``ler()`` com a listagem em ordem e com ela invertida."""
 
-    def em_ordem(self: Path, padrao: str) -> Iterator[Path]:
-        return iter(sorted(_RGLOB(self, padrao)))
+    def ler_listando(*, invertida: bool) -> T:
+        monkeypatch.setattr(Path, "rglob", lambda self, padrao: iter(sorted(_RGLOB(self, padrao), reverse=invertida)))
+        return ler()
 
-    def invertida(self: Path, padrao: str) -> Iterator[Path]:
-        return iter(sorted(_RGLOB(self, padrao), reverse=True))
-
-    monkeypatch.setattr(Path, "rglob", em_ordem)
-    primeira = ler()
-    monkeypatch.setattr(Path, "rglob", invertida)
-    return primeira, ler()
+    return ler_listando(invertida=False), ler_listando(invertida=True)
 
 
 @pytest.mark.filterwarnings("ignore:.*não traz as movimentações")
 def test_cpopg_parse_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
     """O incidente traz ``processo_principal``, que o principal não tem: a coluna fica no mesmo lugar."""
-    _copiar("tjsp/samples/cpopg/show_principal.html", tmp_path / "cpopg" / PRIMEIRO / f"{PRIMEIRO}_A.html")
-    _copiar("tjsp/samples/cpopg/show_incidente.html", tmp_path / "cpopg" / SEGUNDO / f"{SEGUNDO}_B.html")
+    _copiar("cpopg/show_principal.html", tmp_path / "cpopg" / PRIMEIRO / f"{PRIMEIRO}_A.html")
+    _copiar("cpopg/show_incidente.html", tmp_path / "cpopg" / SEGUNDO / f"{SEGUNDO}_B.html")
 
     em_ordem, invertida = _nas_duas_ordens(lambda: cpopg_parse_manager(str(tmp_path)), monkeypatch)
 
@@ -64,8 +58,8 @@ def test_cpopg_parse_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
 
 @pytest.mark.filterwarnings("ignore:.*não traz as movimentações")
 def test_cposg_parse_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
-    _copiar("tjsp/samples/cposg/search_listagem.html", tmp_path / "cposg" / PRIMEIRO / f"{PRIMEIRO}_A.html")
-    _copiar("tjsp/samples/cposg/show_com_incidentes.html", tmp_path / "cposg" / SEGUNDO / f"{SEGUNDO}_B.html")
+    _copiar("cposg/search_listagem.html", tmp_path / "cposg" / PRIMEIRO / f"{PRIMEIRO}_A.html")
+    _copiar("cposg/show_com_incidentes.html", tmp_path / "cposg" / SEGUNDO / f"{SEGUNDO}_B.html")
 
     em_ordem, invertida = _nas_duas_ordens(lambda: cposg_parse_manager(str(tmp_path)), monkeypatch)
 
@@ -74,8 +68,8 @@ def test_cposg_parse_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
 
 
 def test_cjsg_parse_do_esaj_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
-    _copiar("tjsp/samples/cjsg/results_normal_page_01.html", tmp_path / "cjsg_00001.html")
-    _copiar("tjsp/samples/cjsg/results_normal_page_02.html", tmp_path / "cjsg_00002.html")
+    _copiar("cjsg/results_normal_page_01.html", tmp_path / "cjsg_00001.html")
+    _copiar("cjsg/results_normal_page_02.html", tmp_path / "cjsg_00002.html")
 
     em_ordem, invertida = _nas_duas_ordens(lambda: cjsg_parse_manager(tmp_path), monkeypatch)
 

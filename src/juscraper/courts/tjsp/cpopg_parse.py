@@ -163,7 +163,7 @@ def _ler_arquivos(files: Iterable[Path]) -> tuple[list[dict], list[tuple[Path, E
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
-    """Os ``.html`` de processo sob ``root``, que :func:`cpopg_parse_manager` lê, em ordem.
+    """Os ``.html`` de processo sob ``root``, que o parse do ``cpopg`` e o do ``cposg`` leem, em ordem.
 
     A listagem do sistema de arquivos não tem ordem garantida (o ext4 não
     ordena), e ela decide a ordem das linhas.

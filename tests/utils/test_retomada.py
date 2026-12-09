@@ -297,7 +297,7 @@ def test_tabela_da_retomada_recusa_o_manifesto_ilegivel(tmp_path, manifesto):
 
 def test_tabela_da_retomada_diz_que_o_formato_antigo_e_outro_formato(tmp_path):
     """O manifesto de outro formato pode não ter ``identidade``: a recusa diz o formato, não "corrompido"."""
-    (tmp_path / MANIFESTO).write_text(json.dumps({"version": 1, "identity": {}}), encoding="utf-8")
+    (tmp_path / MANIFESTO).write_text(json.dumps({"formato": FORMATO - 1, "identity": {}}), encoding="utf-8")
     with pytest.raises(PastaRecusadaError, match="é de outro formato de retomada"):
         _da_pasta(tmp_path, _parse)
 

@@ -585,32 +585,23 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         metodo: Literal["cpopg", "cposg"],
         baixar: Callable[[str, Retomada | None], object],
         identidade: dict[str, Any] | None = None,
-    ) -> tuple[str, dict[str, str]]:
-        """O lote com a pasta de ``inp.retomada``, sem o aviso; devolve a pasta e os motivos do índice.
+    ) -> str:
+        """O lote com a pasta de ``inp.retomada``, sem o aviso; devolve a pasta.
 
         ``baixar(raiz, retomada)`` baixa cada processo numa pasta da chamada,
         ``raiz``, dentro de ``<base>/<metodo>_composto``, de onde ele vai lido
         para a pasta da retomada e é apagado. O erro que para o lote com
         arquivos ainda em ``raiz`` (o erro inesperado do parse de um processo)
         mantém a pasta e a cita numa nota, como sem ``retomada``
-        (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`). Os
-        motivos são os de :func:`~._falhas.motivos_da_pasta`, lidos antes de
-        fechar a pasta.
+        (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`).
         """
-        motivos: dict[str, str] = {}
-
-        def baixar_e_ler_motivos(raiz: Path, retomada: Retomada | None) -> None:
-            baixar(str(raiz), retomada)
-            if retomada is not None:
-                motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
-
         with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
             pasta = str(baixar_com_retomada(
                 inp, tribunal="TJSP", metodo=metodo, unidade="item", identidade=identidade,
-                baixar=lambda retomada: baixar_e_ler_motivos(raiz, retomada),
+                baixar=lambda retomada: baixar(str(raiz), retomada),
             ))
         shutil.rmtree(raiz)
-        return pasta, motivos
+        return pasta
 
     def _cpopg_na_retomada(self, inp: InputCPOPGDownloadTJSP, base: str, diretorio: str | Path | None) -> str:
         """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as quatro tabelas de cada processo.
@@ -639,7 +630,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 pasta_pecas=destino,
             )
 
-        return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})[0]
+        return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
 
     def cpopg_parse(self, path: str | Path) -> dict[str, pd.DataFrame]:
         """Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.
@@ -730,7 +721,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self.method = inp.method
         ids = inp.id_cnj
         if inp.retomada is not None:
-            tabela = self.cposg_parse(self._cposg_na_retomada(inp, self.download_path)[0])
+            tabela = self.cposg_parse(self._cposg_na_retomada(inp, self.download_path))
             avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
             return tabela
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
@@ -781,7 +772,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         self.method = inp.method
         if inp.retomada is not None:
             # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
-            pasta, motivos = self._cposg_na_retomada(inp, str(diretorio or self.download_path))
+            motivos: dict[str, str] = {}
+            pasta = self._cposg_na_retomada(inp, str(diretorio or self.download_path), motivos)
             avisar_falhas_de_processo(
                 motivos, [], "TJSPScraper.cposg_download", "Eles saem no DataFrame de cposg_parse",
             )
@@ -812,14 +804,19 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             tabela_do_processo=tabela_do_processo,
         )
 
-    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str) -> tuple[str, dict[str, str]]:
-        """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo."""
-        return self._na_retomada(
-            inp, base, "cposg",
-            lambda raiz, retomada: self._baixar_cposg(
-                inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo,
-            ),
-        )
+    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
+        """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
+
+        Em ``motivos``, quando dado, entram os de :func:`~._falhas.motivos_da_pasta`,
+        lidos antes de a pasta fechar.
+        """
+
+        def baixar(raiz: str, retomada: Retomada | None) -> None:
+            self._baixar_cposg(inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo)
+            if motivos is not None and retomada is not None:
+                motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
+
+        return self._na_retomada(inp, base, "cposg", baixar)
 
     def cposg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cposg_download`.

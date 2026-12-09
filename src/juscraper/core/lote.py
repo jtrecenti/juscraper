@@ -238,10 +238,11 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
         colunas = {lote.coluna_caminho: [download.caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
         return tabela.iloc[[posicao]].assign(**colunas)  # type: ignore[arg-type]
 
+    endpoint = metodo.rsplit(".", 1)[-1]
     pasta = baixar_com_retomada(
         inp,
         tribunal=tribunal,
-        metodo=metodo.rsplit(".", 1)[-1],
+        metodo=endpoint,
         unidade="item",
         identidade={"linhas": impressao_das_linhas(tabela, lote.colunas)},
         baixar=lambda retomada: consultar_em_lote(
@@ -250,7 +251,7 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
         ),
     )
     vazia = tabela.iloc[0:0].assign(**{lote.coluna_caminho: [], COLUNA_MOTIVO_FALHA: []})
-    resultado = tabela_da_retomada(str(pasta), lambda _: vazia, tribunal=tribunal, metodo=metodo.rsplit(".", 1)[-1])
+    resultado = tabela_da_retomada(str(pasta), lambda _: vazia, tribunal=tribunal, metodo=endpoint)
     motivos = resultado[COLUNA_MOTIVO_FALHA]
     falhas = [
         f"{lote.rotulo(linha)}: {motivo}"

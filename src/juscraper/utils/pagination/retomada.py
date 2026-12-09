@@ -385,19 +385,24 @@ def _conferir_mesma_busca(estado: _Pasta, manifesto: dict[str, Any]) -> None:
     corte_proporcional_gravado(manifesto.get("divisao"), estado.caminho)
 
 
+def _ler_manifesto(arquivo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """O manifesto em ``arquivo`` e a identidade, que o de outro formato pode não ter; o ilegível é recusado."""
+    try:
+        manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
+        formato = manifesto["formato"]
+        identidade = dict(manifesto["identidade"]) if formato == FORMATO else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
+    if formato != FORMATO:
+        raise PastaRecusadaError(f"A pasta {arquivo.parent} é de outro formato de retomada ({formato}).")
+    return manifesto, identidade
+
+
 def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
     """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
     arquivo = estado.caminho / MANIFESTO
     if arquivo.exists():
-        try:
-            manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
-            formato, anterior = manifesto["formato"], manifesto["identidade"]
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
-        if formato != FORMATO:
-            raise PastaRecusadaError(
-                f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
-            )
+        manifesto, anterior = _ler_manifesto(arquivo)
         if anterior == estado.identidade:
             _conferir_mesma_busca(estado, manifesto)
             return manifesto
@@ -982,15 +987,8 @@ def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> 
     arquivo = pasta / MANIFESTO
     if not arquivo.exists():
         raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
-    try:
-        manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
-        formato = manifesto.get("formato")
-        identidade = manifesto["identidade"] if formato == FORMATO else {"tribunal": "", "metodo": ""}
-        gravada = (identidade["tribunal"], identidade["metodo"])
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
-    if formato != FORMATO:
-        raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({formato}).")
+    manifesto, identidade = _ler_manifesto(arquivo)
+    gravada = (identidade.get("tribunal"), identidade.get("metodo"))
     if gravada != (tribunal, metodo):
         raise PastaRecusadaError(
             f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "
