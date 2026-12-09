@@ -507,16 +507,16 @@ class Retomada:
         """As unidades concluídas desta parte, sem janela (laço comum) ou da ``janela`` dada."""
         return dict(self._indice.paginas.get(self._chave(janela), {}))
 
-    def tem_itens(self) -> bool:
-        """Se alguma página gravada nesta parte, ou nas partes dela, traz item."""
+    def _com_as_partes(self) -> list[str]:
+        """As chaves com unidade gravada desta parte e das partes dela."""
         prefixo = self._chave()
         dentro = f"{prefixo}/"
-        return any(
-            gravada.n_itens
-            for chave, paginas in self._indice.paginas.items()
-            if not prefixo or chave == prefixo or chave.startswith(dentro)
-            for gravada in paginas.values()
-        )
+        return [chave for chave in self._indice.paginas if not prefixo or chave == prefixo or chave.startswith(dentro)]
+
+    def tem_itens(self) -> bool:
+        """Se alguma página gravada nesta parte, ou nas partes dela, traz item."""
+        paginas = self._indice.paginas
+        return any(gravada.n_itens for chave in self._com_as_partes() for gravada in paginas[chave].values())
 
     def gravar(  # noqa: PLR0913 - a unidade, a tabela, as chaves e os campos de cada unidade
         self,
@@ -599,7 +599,10 @@ class Retomada:
         Returns:
             Quantas unidades saíram.
         """
-        chave = self._chave(janela)
+        return self._descartar_chave(self._chave(janela))
+
+    def _descartar_chave(self, chave: str) -> int:
+        """:meth:`descartar` pela chave inteira (com o prefixo da parte); sem unidade, não grava nada."""
         n_unidades = len(self._indice.paginas.get(chave, {}))
         if n_unidades:
             self._estado.acrescentar({"janela": chave, "descartar": True})
@@ -710,20 +713,34 @@ class Retomada:
         return None if totais is None else (totais["n_pags"], totais["n_resultados"])
 
     def observar(self, n_pags: int, n_resultados: int | None) -> None:
-        """Registra os totais desta sessão e avisa quando mudaram com unidades já gravadas."""
-        anterior = self.totais
-        if anterior == (n_pags, n_resultados):
-            return
-        if anterior is not None and self._indice.paginas.get(self._chave()):
-            antes = anterior[1] if anterior[1] is not None else f"{anterior[0]} páginas"
-            agora = n_resultados if n_resultados is not None else f"{n_pags} páginas"
+        """Registra os totais desta sessão; se mudaram desde a sessão anterior, a parte recomeça (:meth:`trocar_total`).
+
+        As unidades gravadas dela saem (:meth:`descartar`), com ``UserWarning``,
+        e quem chamou baixa de novo as pedidas. O descarte vai antes dos totais
+        novos: a queda no meio faz a sessão seguinte recomeçar de novo.
+        """
+        texto = self.mudanca_de_total(n_pags, n_resultados)
+        if texto is not None and (n_unidades := self.descartar()):
             avisar(
-                f"{self.tribunal}: o total da busca mudou de {antes} para {agora} desde a sessão anterior. "
-                f"O que já está gravado em {self.pasta} foi mantido e pode repetir ou omitir itens em relação "
-                "ao que vem agora; para a busca de agora inteira, use outra pasta."
+                f"{texto} As {n_unidades} página(s) gravadas em {self.pasta} saem do resultado (os arquivos "
+                "ficam), e a busca é baixada de novo desde a primeira página pedida."
             )
-        self.manifesto["totais"][self._chave()] = {"n_pags": n_pags, "n_resultados": n_resultados}
-        self._estado.gravar_manifesto()
+        self.registrar_totais(n_pags, n_resultados)
+
+    def registrar_totais(self, n_pags: int, n_resultados: int | None) -> None:
+        """Grava os totais desta sessão no manifesto, sem recomeçar; os mesmos não gravam nada."""
+        if self.totais != (n_pags, n_resultados):
+            self.manifesto["totais"][self._chave()] = {"n_pags": n_pags, "n_resultados": n_resultados}
+            self._estado.gravar_manifesto()
+
+    def mudanca_de_total(self, n_pags: int, n_resultados: int | None) -> str | None:
+        """O aviso de que os totais desta parte mudaram desde a sessão anterior; ``None`` se não, ou na primeira."""
+        anterior = self.totais
+        if anterior is None or anterior == (n_pags, n_resultados):
+            return None
+        antes = anterior[1] if anterior[1] is not None else f"{anterior[0]} páginas"
+        agora = n_resultados if n_resultados is not None else f"{n_pags} páginas"
+        return f"{self.tribunal}: o total da busca mudou de {antes} para {agora} desde a sessão anterior."
 
     def ordenar(self, ordem: list[int]) -> None:
         """Registra a ordem das páginas pedidas, a da leitura da pasta; a crescente não precisa."""
@@ -762,25 +779,24 @@ class Retomada:
     def manter_divisao(self, *, dividir: bool) -> bool:
         """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.
 
-        A busca que cruza o teto entre as sessões não troca de caminho, porque
-        o novo baixaria de novo, em outras partes da pasta, o que o anterior já
-        gravou. A dividida segue dividida: a busca original tem o total
-        gravado e se parte nas mesmas janelas. A baixada sem divisão que agora
-        passa do teto levanta, se já tem item gravado.
-
-        Raises:
-            PastaRecusadaError: A busca baixada sem divisão passou do teto e
-                precisa ser dividida.
+        A dividida segue dividida, também quando a busca agora cabe no teto: a
+        busca original tem o total gravado e se parte nas mesmas janelas. A
+        baixada sem divisão que agora passa do teto mudou de total e recomeça
+        (:meth:`observar`), dividida, também a completa: as unidades gravadas
+        da parte e das partes dela (as listas do índice) saem da leitura, sem apagar
+        arquivos, com ``UserWarning``; sem isso, a divisão as baixaria de
+        novo, em outras partes, e a pasta juntaria as duas.
         """
         caminhos, parte = self.manifesto["caminhos"], self._chave()
         anterior = caminhos.get(parte)
         if anterior == "divisao":
             return True
-        if anterior == "laco" and dividir and self.tem_itens():
-            raise PastaRecusadaError(
+        # A tentativa que recomeça: as páginas do laço saem antes do caminho novo, que a queda no meio refaz.
+        if anterior == "laco" and dividir and (n_paginas := sum(map(self._descartar_chave, self._com_as_partes()))):
+            avisar(
                 f"{self.tribunal}: a busca passou do teto desde a sessão que começou a pasta {self.pasta}, que a "
-                "baixava sem divisão; dividida por data, ela baixaria de novo o que já está na pasta. Para a "
-                "busca de agora inteira, use outra pasta."
+                f"baixava sem divisão. As {n_paginas} página(s) gravadas saem do resultado (os arquivos ficam), e "
+                "a busca é baixada de novo, dividida por data."
             )
         if anterior != (caminho := "divisao" if dividir else "laco"):
             caminhos[parte] = caminho

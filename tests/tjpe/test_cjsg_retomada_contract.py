@@ -191,18 +191,33 @@ def test_parametro_diferente_na_mesma_pasta_levanta_antes_da_busca(tmp_path):
         _meios(tmp_path, meio_tramitacao="FISICO", tipo_decisao="todos")
 
 
-def test_busca_que_passa_do_teto_na_retomada_levanta_sem_dividir(tmp_path):
-    """A busca baixada sem divisão que agora chega ao teto não é dividida: baixaria de novo o que a pasta tem."""
+def test_busca_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
+    """A busca baixada sem divisão que agora chega ao teto mudou de total: recomeça dividida, com aviso.
+
+    As páginas do laço comum saem do resultado (os arquivos ficam); sem isso, a divisão baixaria de novo,
+    à parte, o que a pasta tem, e a pasta juntaria as duas.
+    """
+    with _sessao():
+        _teto(_janela_12)
+        dividida = _cjsg()
+
     with _sessao():
         _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
         _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
         assert len(_cjsg(retomada=tmp_path)) == 4
+    arquivos = sorted(tmp_path.rglob("*.parquet"))
 
-    with _sessao() as rsps:
-        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
-        with pytest.raises(ValueError, match="passou do teto"):
-            _cjsg(retomada=tmp_path)
-        assert len(rsps.calls) == 2
+    with _sessao():
+        _teto(_janela_12)
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = _cjsg(retomada=tmp_path)
+
+    pd.testing.assert_frame_equal(df, dividida)
+    textos = [str(aviso.message) for aviso in avisos]
+    assert any("passou do teto" in texto and "dividida por data" in texto for texto in textos)
+    assert arquivos
+    assert all(arquivo.exists() for arquivo in arquivos)
 
 
 def test_retomada_da_divisao_com_a_escolha_vazia_nao_avisa_de_busca_vazia(tmp_path):

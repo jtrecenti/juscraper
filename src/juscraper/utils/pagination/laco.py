@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 
 from tqdm import tqdm
 
+from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro
 from .chaves import chaves_canonicas
@@ -153,7 +154,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             sessão anterior não é pedida de novo nem espera ``sleep_time``;
             as chaves dela entram na conferência de repetição. Quando os
             totais gravados dizem que nenhuma página pedida falta, nada é
-            requisitado. Com ela, o retorno é vazio: as tabelas ficam na
+            requisitado. Se o total lido na primeira requisição mudou desde a
+            sessão anterior, as páginas gravadas saem da leitura, sem apagar
+            arquivos, e a busca é baixada de novo, com ``UserWarning``
+            (:meth:`Retomada.observar`). Com ela, o retorno é vazio: as tabelas ficam na
             pasta. A falha com página gravada, desta sessão ou de outra,
             levanta ``ColetaParcialError`` com todas elas em ``.resultado`` e a
             mensagem da retomada, sem ``mensagem_parcial``.
@@ -306,12 +310,22 @@ class _ColetaRetomavel(Generic[_Pagina]):
     def baixar(self, pagina_1: _Pagina | None) -> None:
         """Baixa e grava as páginas que faltam; sem página que falte pelos totais gravados, não requisita nada."""
         previstas = _previstas(self.retomada, self.paginas, self.teto, tribunal=self.tribunal)
-        abertura = (1, pagina_1) if pagina_1 is not None else self._abrir(previstas)
-        if abertura is None:
+        completa = _completa(previstas, self.gravadas)
+        if pagina_1 is not None:
+            inicial, first = 1, pagina_1
+        elif completa:  # nada falta pelos totais gravados: nenhuma requisição
             return
-        inicial, first = abertura
+        else:
+            # A menor pedida traz o total de agora; a primeira que falta pouparia uma requisição, mas, com o total
+            # encolhido, pode estar além do fim, e a coleta falharia em toda retomada.
+            inicial = menor_pagina(self.paginas)
+            first = self._pedir(inicial, primeira=True)
         lida = self.contagem if isinstance(self.contagem, Contagem) else self.contagem(first)
+        if completa:  # só com a ``pagina_1``: o portal abre a busca também com a pasta completa
+            self._avisar_da_completa(lida)
+            return
         self.retomada.observar(lida.n_pags, lida.n_resultados)
+        self.gravadas = self.retomada.gravadas()  # com outro total, as gravadas saíram, e a menor pedida volta
         n_pags = lida.n_pags
         if self.teto is not None:
             n_pags = limitar_ao_teto(self.paginas, n_pags, self.teto, tribunal=self.tribunal)
@@ -335,19 +349,20 @@ class _ColetaRetomavel(Generic[_Pagina]):
             conferencia.conferir_itens(1, chaves_canonicas(self.itens_da_pagina(pagina_1)))
         return conferencia
 
-    def _abrir(self, previstas: tuple[int, list[int]] | None) -> tuple[int, _Pagina] | None:
-        """A primeira requisição, a da menor página pedida, que traz o total de agora.
+    def _avisar_da_completa(self, lida: Contagem) -> None:
+        """Avisa se o total da parte completa mudou; ela fica como a sessão que a concluiu, sem o total novo.
 
-        Já gravada, ela só conta: não é gravada de novo. Pedir a primeira
-        página que falta seria uma requisição a menos, mas, se o total
-        encolheu, ela pode estar além do fim, e a coleta falharia em toda
-        retomada. ``None``, sem requisição, quando os totais gravados dizem
-        que não falta página.
+        Como a janela completa da divisão, a parte completa não recomeça nem
+        recebe páginas novas: as do total novo, misturadas às gravadas,
+        repetiriam ou omitiriam itens. O total gravado fica, e a sessão
+        seguinte avisa de novo.
         """
-        if _completa(previstas, self.gravadas):
-            return None
-        inicial = menor_pagina(self.paginas)
-        return inicial, self._pedir(inicial, primeira=True)
+        texto = self.retomada.mudanca_de_total(lida.n_pags, lida.n_resultados)
+        if texto is not None:
+            avisar(
+                f"{texto} A coleta em {self.retomada.pasta} está completa e fica como a sessão que a concluiu; "
+                "para a busca de agora, use outra pasta."
+            )
 
     def _gravar(self, pagina: int, conteudo: _Pagina, conferencia: ConferenciaDePaginas) -> None:
         try:

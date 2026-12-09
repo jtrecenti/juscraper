@@ -172,13 +172,77 @@ def test_ordem_pedida_e_preservada(tmp_path):
     assert list(df["pagina"].drop_duplicates()) == [3, 1]
 
 
-def test_total_que_muda_avisa_e_segue(tmp_path):
+def test_total_que_muda_recomeca_com_aviso_sem_apagar_arquivos(tmp_path):
+    """Com outro total, as páginas gravadas saem da leitura, e a busca é baixada de novo: a coleta é a de agora."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
+    arquivos = sorted(tmp_path.rglob("*.parquet"))
+    portal = _Portal(total=7)
 
-    with pytest.warns(UserWarning, match="mudou de 5 para 7"):
-        df = _baixar(tmp_path, _Portal(total=7))
+    with pytest.warns(UserWarning, match=r"mudou de 5 para 7 .*As 2 página\(s\) gravadas .*saem do resultado"):
+        df = _baixar(tmp_path, portal)
 
+    assert portal.pedidas == [1, 2, 3, 4]  # a 1 conta e é gravada de novo, e a 2 volta
+    pd.testing.assert_frame_equal(df, _parse([_pagina(n, 7) for n in (1, 2, 3, 4)]))
+    assert arquivos
+    assert all(arquivo.exists() for arquivo in arquivos)
+    portal = _Portal(total=7)
+    pd.testing.assert_frame_equal(_baixar(tmp_path, portal), df)
+    assert portal.pedidas == []  # completa pelos totais novos
+
+
+def test_total_que_muda_com_a_pagina_que_repete_uma_gravada_nao_prende_a_retomada(tmp_path):
+    """O item que saiu do portal desloca os seguintes: a página nova repetiria uma gravada, e toda sessão levantaria."""
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(total=7, falhar=(3,)))  # gravadas 1 (doc0, doc1) e 2 (doc2, doc3)
+
+    class _SemODoc0(_Portal):
+        def __call__(self, pagina: int) -> dict:
+            self.pedidas.append(pagina)
+            itens = [f"doc{i}" for i in range(1, 7)][(pagina - 1) * POR_PAGINA:pagina * POR_PAGINA]
+            return {"pagina": pagina, "total": 6, "itens": itens}
+
+    with pytest.warns(UserWarning, match="mudou de 7 para 6"):
+        df = _baixar(tmp_path, _SemODoc0())
+
+    assert df["id"].tolist() == [f"doc{i}" for i in range(1, 7)]
+
+
+def test_parte_completa_com_a_pagina_1_avisa_do_total_novo_e_fica_como_estava(tmp_path):
+    """O portal que abre a busca na página 1 lê o total também com a pasta completa; com outro, ela não recomeça.
+
+    Como a janela completa da divisão: a coleta completa fica como a sessão que a concluiu, sem as páginas do
+    total novo, que se misturariam às gravadas, e o total gravado fica, para a sessão seguinte avisar de novo.
+    """
+    def baixar(portal: _Portal) -> pd.DataFrame:
+        inp = _Entrada(retomada=tmp_path)
+        with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+            baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+                                   pagina_1=portal(1), itens_da_pagina=_itens, retomada=retomada)
+        return tabela_da_retomada(tmp_path, _parse)
+
+    completa = baixar(_Portal())
+    portal = _Portal(total=7)
+    for _ in range(2):
+        with pytest.warns(UserWarning, match=r"mudou de 5 para 7 .*está completa e fica como"):
+            df = baixar(portal)
+        pd.testing.assert_frame_equal(df, completa)
+    assert portal.pedidas == [1, 1]  # só a página 1 de cada sessão, a que abre a busca
+
+
+def test_queda_entre_o_descarte_e_os_totais_novos_recomeca_de_novo(tmp_path):
+    """A linha que descarta vai antes dos totais novos: a queda entre os dois faz a sessão seguinte recomeçar."""
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.descartar()  # a sessão caiu logo depois do descarte, antes de gravar os totais novos
+    portal = _Portal(total=7)
+
+    df = _baixar(tmp_path, portal)  # sem página gravada, nada a descartar nem a avisar
+
+    assert portal.pedidas == [1, 2, 3, 4]
     assert len(df) == 7
 
 
@@ -463,14 +527,14 @@ def test_resultado_atribuido_sem_leitura_vai_no_pickle(tmp_path):
 def test_total_que_encolheu_nao_prende_a_retomada(tmp_path):
     """Com o total menor, a página que faltava pode estar além do fim: a retomada lê o total na menor pedida."""
     with pytest.raises(ColetaParcialError):
-        _baixar(tmp_path, _Portal(total=7, falhar=(3,)))  # 4 páginas; gravadas 1 e 2
+        _baixar(tmp_path, _Portal(total=7, falhar=(4,)))  # 4 páginas; gravadas 1, 2 e 3
 
     portal = _Portal(total=4, falhar=(3, 4))  # agora 2 páginas: a 3 e a 4 nem existem
     with pytest.warns(UserWarning, match="mudou de 7 para 4"):
         df = _baixar(tmp_path, portal)
 
-    assert portal.pedidas == [1]
-    assert len(df) == 4
+    assert portal.pedidas == [1, 2]  # outro total: a busca recomeça, só nas páginas de agora
+    pd.testing.assert_frame_equal(df, _parse([_pagina(n, 4) for n in (1, 2)]))  # a 3 gravada sai da leitura
 
 
 def test_pagina_1_fora_da_selecao_e_conferida(tmp_path):
@@ -553,10 +617,10 @@ def test_total_e_listas_da_janela_valem_pelo_ultimo_registro(tmp_path):
 
 @pytest.mark.parametrize(
     ("primeira", "segunda", "esperado"),
-    [(False, False, False), (True, False, True), (False, True, ValueError), (True, True, True)],
+    [(False, False, False), (True, False, True), (False, True, UserWarning), (True, True, True)],
 )
 def test_manter_divisao_fica_com_o_caminho_da_primeira_sessao(tmp_path, primeira, segunda, esperado):
-    """A dividida segue dividida; a baixada sem divisão, com item gravado, levanta quando passa a dividir."""
+    """A dividida segue dividida; a baixada sem divisão, com item gravado, recomeça dividida quando passa do teto."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
@@ -567,11 +631,31 @@ def test_manter_divisao_fica_com_o_caminho_da_primeira_sessao(tmp_path, primeira
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        if esperado is ValueError:
-            with pytest.raises(ValueError, match="passou do teto"):
-                retomada.parte("Físicos").manter_divisao(dividir=segunda)
+        if esperado is UserWarning:
+            fisicos = retomada.parte("Físicos")
+            fisicos.parte("lista").gravar(1, _parse([_pagina(2)]), (1, ["y"]))
+            with pytest.warns(UserWarning, match=r"passou do teto .*As 2 página\(s\) gravadas .*dividida por data"):
+                assert fisicos.manter_divisao(dividir=segunda) is True
+            assert not fisicos.tem_itens()  # as do laço e as das listas dele saem; as de outra parte ficam
+            assert retomada.parte("Eletrônicos").manter_divisao(dividir=True) is True
+            assert fisicos.manter_divisao(dividir=False) is True  # agora, dividida
         else:
             assert retomada.parte("Físicos").manter_divisao(dividir=segunda) is esperado
+
+
+def test_laco_sem_contagem_de_itens_que_passa_do_teto_tambem_sai_da_leitura(tmp_path):
+    """A página gravada sem a contagem de itens (``lidos=None``) tem linhas: sai também ao passar à divisão."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.manter_divisao(dividir=False) is False
+        retomada.gravar(1, _parse([_pagina(1)]), None)
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        with pytest.warns(UserWarning, match=r"As 1 página\(s\) gravadas"):
+            assert retomada.manter_divisao(dividir=True) is True
+    assert tabela_da_retomada(tmp_path, _parse).empty
 
 
 def test_manter_divisao_sem_item_gravado_troca_de_caminho(tmp_path):
