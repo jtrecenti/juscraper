@@ -14,7 +14,8 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from juscraper.core.avisos import avisar
-from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, maior_pagina
+from juscraper.core.failures import descrever_erro
+from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, descrever_paginas, maior_pagina
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -276,3 +277,38 @@ class ListaDoIndice(Generic[_Pagina]):
     def __call__(self, pagina: int) -> _Pagina:
         """A página (1-based) da lista."""
         return self.pedir(pagina)
+
+
+@dataclass(frozen=True)
+class ListaEmCurso:
+    """Uma lista entre várias do índice, para o texto do ``ColetaParcialError`` da falha nela.
+
+    ``nome`` é o de :func:`nome_da_lista`, e ``seguintes``, o das listas que
+    não foram pedidas. A lista única da busca ou da janela tem o texto do
+    laço comum (``mensagem_de_coleta_parcial``).
+    """
+
+    tribunal: str
+    nome: str
+    seguintes: list[str]
+
+    def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
+        """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
+
+        ``paginas=`` vale para todas as listas, e o texto não sugere pedir de
+        novo só as que faltam. É o mesmo no laço comum e na divisão.
+        """
+        faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
+        texto = (
+            f"{self.tribunal}: a página {falhou} da lista {self.nome} falhou ({descrever_erro(exc)}), e a busca "
+            f"parou. As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
+            f"da lista {self.nome}, faltam {faltam}"
+        )
+        if not self.seguintes:
+            return texto + "."
+        return texto + f", e as listas seguintes, {', '.join(self.seguintes)}, não foram baixadas."
+
+
+def nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
+    """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
+    return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"

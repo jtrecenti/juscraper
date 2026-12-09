@@ -740,6 +740,19 @@ class Retomada:
         """
         return corte_proporcional_gravado(self.manifesto.get("divisao"), self.pasta)
 
+    @property
+    def caminho(self) -> str | None:
+        """O caminho da coleta desta parte, gravado na sessão que a começou: ``"divisao"``, ``"laco"`` ou ``None``.
+
+        A raiz sem caminho gravado e com o fim da divisão fixado (:meth:`fixar_fim`) é a pasta da busca que cabia
+        no teto, gravada pela divisão antes de a página 1 decidir (até 12/2026): o caminho dela é a divisão. Só a
+        raiz: o fim é um só na pasta, e a parte de outra busca (o meio do TJPE) sem caminho ainda não começou.
+        """
+        anterior: str | None = self.manifesto["caminhos"].get(self._chave())
+        if anterior is None and not self.prefixo and self.manifesto.get("divisao") is not None:
+            return "divisao"
+        return anterior
+
     def manter_divisao(self, *, dividir: bool) -> bool:
         """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.
 
@@ -749,10 +762,10 @@ class Retomada:
         (:meth:`observar`), dividida, também a completa: as unidades gravadas
         da parte e das partes dela (as listas do índice) saem da leitura, sem apagar
         arquivos, com ``UserWarning``; sem isso, a divisão as baixaria de
-        novo, em outras partes, e a pasta juntaria as duas.
+        novo, em outras partes, e a pasta juntaria as duas. O caminho é o de
+        :attr:`caminho`.
         """
-        caminhos, parte = self.manifesto["caminhos"], self._chave()
-        anterior = caminhos.get(parte)
+        caminhos, parte, anterior = self.manifesto["caminhos"], self._chave(), self.caminho
         if anterior == "divisao":
             return True
         # A tentativa que recomeça: as páginas do laço saem antes do caminho novo, que a queda no meio refaz.
