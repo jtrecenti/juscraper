@@ -636,7 +636,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
-<td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro.</td>
+<td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro. Com <code>retomada</code>, o SSO fora do ar (<code>SsoPdpjIndisponivelError</code>) depois de um processo gravado sai como <code>ColetaParcialError</code>, com a pasta em <code>.resultado</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -818,7 +818,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
-<td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro.</td>
+<td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro. Com <code>retomada</code>, o SSO fora do ar (<code>SsoPdpjIndisponivelError</code>) depois de um processo gravado sai como <code>ColetaParcialError</code>, com a pasta em <code>.resultado</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -909,7 +909,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
-<td>Quando o SSO do PJe recusa ou não consegue renovar o token; na lista, com as falhas anteriores numa nota do erro.</td>
+<td>Quando o SSO do PJe recusa ou não consegue renovar o token; na lista, com as falhas anteriores numa nota do erro. Com <code>retomada</code>, o SSO fora do ar (<code>SsoPdpjIndisponivelError</code>) depois de um processo gravado sai como <code>ColetaParcialError</code>, com a pasta em <code>.resultado</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -1138,7 +1138,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma página falha depois de linhas lidas: <code>resultado</code> traz essas linhas, <code>falhas</code> tem um item <code>(None, None, exc)</code>, <code>__cause__</code> e a falha da página (inclusive o 401 e o <code>ErroSsoPdpj</code>) e a mensagem diz de onde faltam as páginas. Antes de alguma linha lida, as falhas abaixo sobem como vieram; com <code>retomada</code> e uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro, com <code>resultado</code> lido da pasta.</td>
+<td>Quando uma página falha depois de linhas lidas: <code>resultado</code> traz essas linhas, <code>falhas</code> tem um item <code>(None, None, exc)</code>, <code>__cause__</code> e a falha da página (inclusive o SSO fora do ar, <code>SsoPdpjIndisponivelError</code>, que repetir pode resolver; o 401 e a renovação recusada sobem como vieram) e a mensagem diz de onde faltam as páginas. Antes de alguma linha lida, as falhas abaixo sobem como vieram; com <code>retomada</code> e uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro, com <code>resultado</code> lido da pasta.</td>
 </tr>
 <tr class="even">
 <td></td>

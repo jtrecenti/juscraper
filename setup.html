@@ -448,6 +448,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#tjgo" id="toc-tjgo" class="nav-link" data-scroll-target="#tjgo">TJGO</a></li>
   <li><a href="#tse" id="toc-tse" class="nav-link" data-scroll-target="#tse">TSE</a></li>
   <li><a href="#tjse" id="toc-tjse" class="nav-link" data-scroll-target="#tjse">TJSE</a></li>
+  <li><a href="#tjma" id="toc-tjma" class="nav-link" data-scroll-target="#tjma">TJMA</a></li>
+  <li><a href="#trf2" id="toc-trf2" class="nav-link" data-scroll-target="#trf2">TRF2</a></li>
+  <li><a href="#trf4" id="toc-trf4" class="nav-link" data-scroll-target="#trf4">TRF4</a></li>
+  <li><a href="#tjba" id="toc-tjba" class="nav-link" data-scroll-target="#tjba">TJBA</a></li>
   <li><a href="#stm" id="toc-stm" class="nav-link" data-scroll-target="#stm">STM</a></li>
   </ul></li>
   </ul>
@@ -562,6 +566,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="tjse" class="level3">
 <h3 class="anchored" data-anchor-id="tjse">TJSE</h3>
 <p>The <a href="https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse">TJSE jurisprudence search</a> requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token, validated server-side. Without it the portal answers every search with <code>"Captcha inválido"</code> (HTTP 200), and there is no other public search route. The challenge asks a person to click (“Confirme que é humano”) even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. <code>jus.scraper("tjse")</code> raises <code>ValueError</code> with this explanation. Full diagnosis, with a reproduction script, in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md"><code>docs/captcha/tjse_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
+</section>
+<section id="tjma" class="level3">
+<h3 class="anchored" data-anchor-id="tjma">TJMA</h3>
+<p>The <a href="https://jurisconsult.tjma.jus.br/#/sg-jurisprudence-form">TJMA jurisprudence search</a> (Jurisconsult, API at <code>apijuris.tjma.jus.br</code>) requires a text captcha and a Google reCAPTCHA v2 token, both validated server-side. Without the token the API answers <code>{"error": "captcha_not_provided"}</code>, and the reCAPTCHA shows an image challenge even in a browser driven by automation (rechecked on 10 December 2026). <code>jus.scraper("tjma")</code> raises <code>ValueError</code> with this explanation. Full diagnosis in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjma_captcha.md"><code>docs/captcha/tjma_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/375">issue #375</a>.</p>
+</section>
+<section id="trf2" class="level3">
+<h3 class="anchored" data-anchor-id="trf2">TRF2</h3>
+<p>The public case search of the TRF2 eproc (second degree and the first degree of JFRJ and JFES) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token, validated server-side. Without a valid token the portal answers “Código da imagem (captcha) incorreto.”. The challenge asks a person to click even in a browser driven by automation (rechecked on 10 December 2026). <code>jus.scraper("trf2")</code> raises <code>ValueError</code> with this explanation. Full diagnosis in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md"><code>docs/captcha/trf2_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/373">issue #373</a>.</p>
+</section>
+<section id="trf4" class="level3">
+<h3 class="anchored" data-anchor-id="trf4">TRF4</h3>
+<p>The eproc public search of the TRF4 is switched off, and the unified case search of the TRF4 portal (second degree and the first degree of RS, SC and PR) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token, validated server-side. With an invalid token the portal answers “Captcha inválido.”. The challenge asks a person to click even in a browser driven by automation (rechecked on 10 December 2026). <code>jus.scraper("trf4")</code> raises <code>ValueError</code> with this explanation. Full diagnosis in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md"><code>docs/captcha/trf4_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/374">issue #374</a>.</p>
+</section>
+<section id="tjba" class="level3">
+<h3 class="anchored" data-anchor-id="tjba">TJBA</h3>
+<p>The public first-degree case search of the TJBA PJe (<code>pje1g-consulta.tjba.jus.br</code>) requires a Tencent slider captcha, validated server-side, that asks a person to drag a puzzle piece (rechecked on 10 December 2026). <code>cpopg</code> of TJBA raises <code>NotImplementedError</code> with this explanation; <code>cjsg</code> is not affected. See <a href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
 </section>
 <section id="stm" class="level3">
 <h3 class="anchored" data-anchor-id="stm">STM</h3>

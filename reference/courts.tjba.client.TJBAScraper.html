@@ -225,7 +225,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjba.client.TJBAScraper.cpopg">cpopg</a></td>
-<td>Consulta processual de primeiro grau: não implementada para o TJBA.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjba.client.TJBAScraper.cposg">cposg</a></td>
@@ -533,7 +533,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjba.client.TJBAScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjba.client.TJBAScraper.cpopg">cpopg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjba.client.TJBAScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Consulta processual de primeiro grau: não implementada para o TJBA.</p>
+<p>Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.</p>
+<p>A consulta pública do PJe de 1º grau (pje1g-consulta.tjba.jus.br) exige um Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa (revalidado em 10/12/2026, issue #370).</p>
 <section id="raises-1" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
 <table class="caption-top table">
@@ -548,7 +549,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>NotImplementedError</code></td>
-<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+<td>Sempre; a mensagem explica o captcha.</td>
 </tr>
 </tbody>
 </table>

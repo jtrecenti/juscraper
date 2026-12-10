@@ -738,6 +738,18 @@ Run juscraper from a residential connection in Brazil
 <p>⚠️ <strong>TJSE — no scraper:</strong> the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. <code>jus.scraper("tjse")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
+<p>⚠️ <strong>TJMA — no scraper:</strong> the case law search requires a text captcha and a reCAPTCHA v2, both validated server-side, and <code>jus.scraper("tjma")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/375">issue #375</a>.</p>
+</blockquote>
+<blockquote class="blockquote">
+<p>⚠️ <strong>TRF2 — no scraper:</strong> the public eproc case search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and <code>jus.scraper("trf2")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/373">issue #373</a>.</p>
+</blockquote>
+<blockquote class="blockquote">
+<p>⚠️ <strong>TRF4 — no scraper:</strong> the unified case search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and the eproc one is switched off; <code>jus.scraper("trf4")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/374">issue #374</a>.</p>
+</blockquote>
+<blockquote class="blockquote">
+<p>⚠️ <strong>TJBA — no <code>cpopg</code>:</strong> the public first-degree PJe case search requires a slider captcha (Tencent) validated server-side, and <code>cpopg</code> raises an error with the explanation; <code>cjsg</code> works. See <a href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
+</blockquote>
+<blockquote class="blockquote">
 <p>⚠️ <strong>STM — IP-based blocking:</strong> the case law portal rejects datacenter connections from outside Brazil (see the notice at the top). The judgment sessions and their agendas (<code>listar_sessoes</code> and <code>pautas</code>) are not behind that block.</p>
 </blockquote>
 <!-- status:inicio -->

@@ -155,8 +155,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#tjma-jurisconsult" id="toc-tjma-jurisconsult" class="nav-link active" data-scroll-target="#tjma-jurisconsult">TJMA Jurisconsult</a>
   <ul class="collapse">
-  <li><a href="#why-juscraper-cannot-automate-this-site" id="toc-why-juscraper-cannot-automate-this-site" class="nav-link" data-scroll-target="#why-juscraper-cannot-automate-this-site">Why juscraper cannot automate this site</a></li>
+  <li><a href="#why-juscraper-does-not-cover-this-site" id="toc-why-juscraper-does-not-cover-this-site" class="nav-link" data-scroll-target="#why-juscraper-does-not-cover-this-site">Why juscraper does not cover this site</a></li>
   <li><a href="#reproduction" id="toc-reproduction" class="nav-link" data-scroll-target="#reproduction">Reproduction</a></li>
+  <li><a href="#revalidation-2026-12-10" id="toc-revalidation-2026-12-10" class="nav-link" data-scroll-target="#revalidation-2026-12-10">Revalidation (2026-12-10)</a></li>
   <li><a href="#status" id="toc-status" class="nav-link" data-scroll-target="#status">Status</a></li>
   </ul></li>
   </ul>
@@ -195,10 +196,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"str_hash_tipo"</span><span class="fu">:</span> <span class="st">"cf70bdaf271e5e3c8495a92b8e57ace0"</span><span class="fu">,</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"int_habilitado"</span><span class="fu">:</span> <span class="dv">1</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p><code>int_habilitado: 1</code> signals that Google reCAPTCHA is the active verification mode. The frontend also exposes a text captcha via <code>/v1/util/gera_captcha</code> (JWT token + hex-encoded base64 JPEG, 5 alphanumeric characters), but it is <strong>not</strong> accepted on the search endpoints while Google reCAPTCHA is enabled — every variant tested (<code>tokenCaptcha</code>, <code>tokenG</code>, <code>captcha</code>, <code>g-recaptcha-response</code>, body headers) returns the same <code>captcha_not_provided</code> error.</p>
-<section id="why-juscraper-cannot-automate-this-site" class="level2">
-<h2 class="anchored" data-anchor-id="why-juscraper-cannot-automate-this-site">Why juscraper cannot automate this site</h2>
-<p>Google reCAPTCHA v2 invisible is an interactive captcha. juscraper only supports decorative captchas and text-based image captchas (via <a href="https://github.com/jtrecenti/txtcaptcha"><code>txtcaptcha</code></a>). We do not use paid anti-captcha services and do not ship browser-automation based scrapers.</p>
+<p><code>int_habilitado: 1</code> signals that Google reCAPTCHA is the active verification mode. The frontend also asks for a text captcha (<code>/v1/util/gera_captcha</code>: a JWT token and a JPEG with 5 alphanumeric characters). The 2026-04-11 diagnosis took it for an alternative; the 2026-12-10 revalidation showed that it is a first layer and that the backend requires both. The text captcha goes in the header <code>Authorization: Bearer &lt;tokenCaptcha&gt; &lt;typed text&gt;</code>: with the wrong text the API answers <code>{"error": "incorrect_captcha"}</code>, and with the right text but no valid Google token, <code>{"response": {"validacao": {"captcha_error": "invalid_captcha_g"}}}</code> (HTTP 403).</p>
+<section id="why-juscraper-does-not-cover-this-site" class="level2">
+<h2 class="anchored" data-anchor-id="why-juscraper-does-not-cover-this-site">Why juscraper does not cover this site</h2>
+<p>Google reCAPTCHA v2 invisible shows an image challenge when it does not trust the browser, and it shows one to a browser driven by automation (see “Revalidation” below). juscraper does not solve interactive captchas and does not use paid anti-captcha services. <code>jus.scraper("tjma")</code> raises <code>ValueError</code> with this explanation and a link to this page.</p>
 </section>
 <section id="reproduction" class="level2">
 <h2 class="anchored" data-anchor-id="reproduction">Reproduction</h2>
@@ -228,13 +229,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> r.json() <span class="op">==</span> {<span class="st">"error"</span>: <span class="st">"captcha_not_provided"</span>}</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
+<section id="revalidation-2026-12-10" class="level2">
+<h2 class="anchored" data-anchor-id="revalidation-2026-12-10">Revalidation (2026-12-10)</h2>
+<p>Tested from a residential IP in Brazil.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Attempt</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Search without any token (the reproduction above, and only <code>txtTermos=dano</code>)</td>
+<td>HTTP 400, <code>{"error": "captcha_not_provided"}</code></td>
+</tr>
+<tr class="even">
+<td>Text captcha with the wrong text</td>
+<td>HTTP 400, <code>{"error": "incorrect_captcha"}</code></td>
+</tr>
+<tr class="odd">
+<td>Text captcha with the right text, <code>tokenG</code> empty or fake</td>
+<td>HTTP 403, <code>invalid_captcha_g</code></td>
+</tr>
+<tr class="even">
+<td>Chromium driven by Playwright, headless and with a window, 40 s</td>
+<td>no token in <code>g-recaptcha-response</code></td>
+</tr>
+<tr class="odd">
+<td><code>grecaptcha.execute()</code>, the call the CONSULTAR button makes</td>
+<td>image challenge (“Selecione todos os quadrados com…”), no token in 40 s</td>
+</tr>
+</tbody>
+</table>
+<p>The site code also ships a Cloudflare Turnstile component (sitekey <code>0x4AAAAAACrrGI-p0Npl1vr2</code>, <code>/v1/util/turnstile/check_habilitado</code> answers <code>{"habilitado": 1}</code>), not used by the jurisprudence page yet.</p>
+</section>
 <section id="status" class="level2">
 <h2 class="anchored" data-anchor-id="status">Status</h2>
 <ul>
-<li><strong>Date checked:</strong> 2026-04-11</li>
-<li><strong>Type:</strong> Google reCAPTCHA v2 invisible (interactive)</li>
-<li><strong>Backend validates token:</strong> yes</li>
-<li><strong>Decision:</strong> not supported</li>
+<li><strong>First checked:</strong> 2026-04-11</li>
+<li><strong>Last checked:</strong> 2026-12-10</li>
+<li><strong>Type:</strong> text captcha plus Google reCAPTCHA v2 invisible (image challenge)</li>
+<li><strong>Backend validates token:</strong> yes, both</li>
+<li><strong>Decision:</strong> not supported (<a href="https://github.com/jtrecenti/juscraper/issues/375">#375</a>).</li>
 </ul>
 
 
