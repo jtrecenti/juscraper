@@ -76,7 +76,6 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "aggregators/_pdpj_sso/renovacao.py:renovar": (
         "a falha de rede do SSO vira SsoPdpjIndisponivelError, que propaga como falha de autenticação"
     ),
-    "aggregators/jusbr/client.py:JusbrScraper.auth_firefox": "fora da área (#386): lê o token do Firefox local",
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
     "core/exceptions.py:ColetaParcialError.__reduce__": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
