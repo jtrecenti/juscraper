@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
-from ...core.download import pdf_ja_baixado
+from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...utils.pagination.retomada import (
     MANIFESTO,
     Retomada,
@@ -46,13 +46,16 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | P
 
     Mantém o caminho relativo (``cpopg/<cnj>/documentos/<cdDocumento>.pdf``),
     o mesmo de ``cpopg_download(..., diretorio=destino)``. Um documento ligado
-    a duas movimentações aparece em duas linhas e se move uma vez.
+    a duas movimentações aparece em duas linhas e se move uma vez. Copia por
+    :func:`~juscraper.core.download.gravar_arquivo` e apaga a origem: o
+    ``shutil.move`` entre discos copiava direto no destino, e a interrupção
+    deixava lá o PDF cortado, que a chamada seguinte tomava por baixado.
     """
     novos: dict[str, str] = {}
     for caminho in movimentacoes["caminho_documento"].dropna().unique():
         novo = Path(destino) / Path(caminho).relative_to(origem)
-        novo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(caminho, novo)
+        gravar_arquivo(Path(caminho).read_bytes(), novo)
+        Path(caminho).unlink()
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
     # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.

@@ -9,12 +9,14 @@ digital gravada em ``samples/documentos/``, e por ``getPDF.do`` com os
 ``parametros`` daquela pasta.
 """
 
+import errno
 import json
 import re
 import warnings
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
+import pandas as pd
 import pytest
 import requests
 import responses
@@ -23,6 +25,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
+from juscraper.courts.tjsp.client import _mover_documentos
 from tests._helpers import (
     PDF_FALSO,
     chamadas_para,
@@ -469,3 +472,23 @@ def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(t
     assert len(mensagens) == 1
     assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
     assert "1 download(s) de documento público falharam" in mensagens[0]
+
+
+def test_mover_documentos_que_falha_nao_deixa_pdf_cortado_no_diretorio(tmp_path, mocker):
+    """A gravação em ``diretorio`` que cai no meio não deixa o PDF com o nome final, e o da pasta da chamada fica.
+
+    Antes, o ``shutil.move`` entre discos copiava direto no destino, e o PDF
+    cortado ficava lá, tomado por baixado na chamada seguinte.
+    """
+    origem = tmp_path / "chamada"
+    documento = origem / "cpopg" / "1" / "documentos" / "10.pdf"
+    documento.parent.mkdir(parents=True)
+    documento.write_bytes(PDF_FALSO)
+    movimentacoes = pd.DataFrame({"caminho_documento": [str(documento)]})
+    mocker.patch.object(Path, "replace", side_effect=OSError(errno.ENOSPC, "disco cheio"))
+
+    with pytest.raises(OSError, match="disco cheio"):
+        _mover_documentos(movimentacoes, str(origem), tmp_path / "destino")
+
+    assert not any(p.is_file() for p in (tmp_path / "destino").rglob("*"))
+    assert documento.read_bytes() == PDF_FALSO

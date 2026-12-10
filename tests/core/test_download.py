@@ -128,6 +128,30 @@ def test_gravar_arquivo_nao_deixa_temporario_quando_a_troca_falha(tmp_path, mock
     assert list(destino.parent.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    ("escrita", "gravar"),
+    [
+        ("write_bytes", lambda destino: gravar_arquivo(b"<html>", destino)),
+        ("write_text", lambda destino: gravar_textos({destino: "<html>"})),
+    ],
+    ids=["gravar_arquivo", "gravar_textos"],
+)
+def test_interrupcao_no_meio_da_gravacao_apaga_o_temporario(tmp_path, mocker, escrita, gravar):
+    """O Ctrl+C no meio da escrita não deixa o ``<nome>.tmp``, que a pasta da chamada do eSAJ contaria como página."""
+    escrever = getattr(Path, escrita)
+
+    def escrever_e_interromper(self, *args, **kwargs):
+        escrever(self, *args, **kwargs)
+        raise KeyboardInterrupt
+
+    mocker.patch.object(Path, escrita, escrever_e_interromper)
+
+    with pytest.raises(KeyboardInterrupt):
+        gravar(tmp_path / "cjsg_00001.html")
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_gravar_arquivo_substitui_o_destino(tmp_path):
     destino = tmp_path / "1.pdf"
     destino.write_bytes(b"velho")
@@ -179,6 +203,7 @@ def test_temporario_so_pelo_helper():
 
 #: Gravações em disco fora de ``core/download.py`` que não passam pelo helper, por ``módulo::função``, com o motivo.
 GRAVACOES_PROPRIAS = {
+    "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
     "courts/stf/_checkpoint.py::Checkpoint._write": "pasta antiga do STF (sai na 0.8.0): nome único, com fsync",
     "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
@@ -188,6 +213,13 @@ GRAVACOES_PROPRIAS = {
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
 _LETRAS_DE_ESCRITA = frozenset("wax+")
 _FLAGS_DE_ESCRITA = frozenset({"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"})
+#: Chamadas que sempre gravam: o ``Path``, o pandas com caminho e o temporário com nome.
+_GRAVAM_SEMPRE = frozenset({
+    "write_text", "write_bytes", "to_csv", "to_parquet", "to_json", "to_excel", "to_pickle", "to_feather",
+    "NamedTemporaryFile",
+})
+#: As do ``shutil`` que copiam ou mudam arquivo; contam só como ``shutil.<nome>``, porque ``copy`` é também o do pandas.
+_COPIAS_DO_SHUTIL = frozenset({"copy", "copy2", "copyfile", "copytree", "move"})
 
 
 def _modo_de_open(chamada: ast.Call) -> ast.expr | None:
@@ -199,14 +231,22 @@ def _modo_de_open(chamada: ast.Call) -> ast.expr | None:
 
 
 def _escreve_em_disco(no: ast.AST) -> TypeGuard[ast.Call]:
-    """``write_text``, ``write_bytes`` ou ``open`` com modo de escrita (ou modo que a AST não lê)."""
+    """Chamada de :data:`_GRAVAM_SEMPRE`, ou ``open``/``fdopen``/``os.open`` com modo de escrita ou que a AST não lê.
+
+    O ``to_csv()`` sem caminho devolve o texto e passa; o ``os.open`` só é
+    leitura com ``O_RDONLY`` escrito e sem flag de :data:`_FLAGS_DE_ESCRITA`.
+    """
     if not isinstance(no, ast.Call):
         return False
     nome = nome_chamado(no)
-    if nome in {"write_text", "write_bytes"}:
-        return True
-    if isinstance(no.func, ast.Attribute) and nome_de(no.func.value) == "os" and nome == "open":
-        return bool(nomes_em(no) & _FLAGS_DE_ESCRITA)
+    if nome in _GRAVAM_SEMPRE:
+        return bool(no.args or no.keywords) or not nome.startswith("to_")
+    modulo = nome_de(no.func.value) if isinstance(no.func, ast.Attribute) else None
+    if modulo == "shutil":
+        return nome in _COPIAS_DO_SHUTIL
+    if modulo == "os" and nome == "open":
+        flags = nomes_em(no.args[1]) if len(no.args) > 1 else set()
+        return "O_RDONLY" not in flags or bool(flags & _FLAGS_DE_ESCRITA)
     modo = _modo_de_open(no) if nome in {"open", "fdopen"} else None
     if isinstance(modo, ast.Constant) and isinstance(modo.value, str):
         return bool(set(modo.value) & _LETRAS_DE_ESCRITA)
@@ -219,9 +259,10 @@ def test_gravacao_em_disco_so_pelo_helper():
     O ``write_text`` ou o ``open(..., "w")`` direto no destino deixa, numa
     queda no meio da escrita, o arquivo cortado com o nome final, que o
     parse lê como completo e a retomada toma por baixado (eram as páginas do
-    ``cjsg`` e do ``cjpg`` do eSAJ). Reprova ``write_text``, ``write_bytes``
-    e ``open``/``fdopen``/``os.open`` que escrevem em qualquer função fora de
-    ``core/download.py``, salvo as de :data:`GRAVACOES_PROPRIAS`.
+    ``cjsg`` e do ``cjpg`` do eSAJ, e o ``shutil.move`` entre discos dos PDFs
+    do ``cpopg`` do TJSP). Reprova as chamadas de :func:`_escreve_em_disco`
+    em qualquer função fora de ``core/download.py``, salvo as de
+    :data:`GRAVACOES_PROPRIAS`.
     """
     achados = [
         f"{rel}:{no.lineno} ({escopo})"
@@ -259,8 +300,16 @@ def test_gravacoes_proprias_ainda_gravam():
         ("open(p)", False),
         ('open(p, "rb")', False),
         ('p.open(encoding="utf-8")', False),
+        ("os.open(p, flags)", True),
+        ("df.to_parquet(p)", True),
+        ("shutil.move(a, b)", True),
+        ('tempfile.NamedTemporaryFile(mode="wb")', True),
         ("os.open(p, os.O_RDONLY)", False),
+        ("df.to_csv()", False),
         ("p.read_text()", False),
+        ("tabela.copy()", False),
+        ("copy.copy(self)", False),
+        ("shutil.rmtree(p)", False),
     ],
 )
 def test_escreve_em_disco_le_o_modo(trecho, escreve):
@@ -336,7 +385,8 @@ GRAVACOES_DE_ARQUIVO = {
     "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
-    "courts/_esaj/cjpg_download.py": "as páginas do cjpg, em pasta nova a cada chamada (pasta_da_chamada)",
+    "courts/_esaj/cjpg_download.py": "as páginas do cjpg, em pasta nova a cada chamada, e o HTML de depuração",
+    "courts/tjsp/client.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
 }
 
 
