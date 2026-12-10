@@ -64,12 +64,12 @@ Most courts implement some of the methods below; the tables in the Implementatio
 | STF   | contar_decisoes, listar_decisoes |
 | TSE   | baixar_inteiro_teor, baixar_inteiros_teores |
 | STM   | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
-| TJAC  | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
-| TJAL  | cjsg |
-| TJAM  | cjsg |
+| TJAC  | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
+| TJAL  | cpopg, cjsg |
+| TJAM  | cpopg, cjsg |
 | TJAP  | cjsg ⚠️ |
 | TJBA  | cjsg |
-| TJCE  | cjsg, baixar_acordao, baixar_acordaos |
+| TJCE  | cpopg, cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT | cjsg |
 | TJES  | cjsg, cjpg |
 | TJGO  | cjsg |

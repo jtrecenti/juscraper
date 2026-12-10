@@ -21,7 +21,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
-from juscraper.courts.tjsp import cpopg_download, cpopg_parse
+from juscraper.courts._esaj import cpopg_download, cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
 from tests._helpers import PDF_FALSO, chamadas_para, load_sample_bytes, params_enviados

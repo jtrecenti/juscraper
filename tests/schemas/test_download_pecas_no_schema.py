@@ -1,6 +1,6 @@
 """``download_pecas`` e ``diretorio`` vêm de :class:`DownloadPecasMixin`, que tem a regra entre os dois.
 
-A recusa estrita do TJSP está em ``tests/tjsp/test_cpopg_schema.py``. Que o
+A recusa estrita do ``cpopg`` do eSAJ está em ``tests/tjsp/test_cpopg_schema.py``. Que o
 client não repete o aviso, confere o contrato de cada família (um aviso só
 por chamada, em ``test_cpopg_avisa_diretorio_sem_download_pecas``). Com o
 ``filterwarnings = error`` do pytest, aviso a mais em validação que não devia
@@ -19,7 +19,7 @@ SCHEMAS_COM_PECAS = [
 ]
 
 #: Schemas que recusam ``diretorio`` sem ``download_pecas``, em vez de só avisar.
-ESTRITOS = {"InputCPOPGTJSP"}
+ESTRITOS = {"InputCPOPGEsaj", "InputCPOPGTJSP"}
 
 SCHEMAS_QUE_AVISAM = [schema for schema in SCHEMAS_COM_PECAS if schema.__qualname__ not in ESTRITOS]
 
@@ -34,7 +34,7 @@ def _ids(schema: type[BaseModel]) -> str:
 
 
 def test_ha_schemas_com_pecas():
-    """Sem casos, os testes abaixo passariam vazios; o TJSP é o caso estrito."""
+    """Sem casos, os testes abaixo passariam vazios; o ``cpopg`` do eSAJ é o caso estrito."""
     assert len(SCHEMAS_QUE_AVISAM) >= 6
     assert {schema.__qualname__ for schema in SCHEMAS_COM_PECAS} >= ESTRITOS
 

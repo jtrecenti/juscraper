@@ -397,7 +397,7 @@ GRAVACOES_DE_ARQUIVO = {
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
     "courts/_esaj/cjpg_download.py": "as páginas do cjpg, em pasta nova a cada chamada, e o HTML de depuração",
-    "courts/tjsp/client.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
+    "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
 }
 
 

@@ -270,6 +270,21 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
         },
     ),
+    **dict.fromkeys(
+        [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg")],
+        Leitura(
+            _caminho,
+            ignorar={"search_sem_informacoes.html": "busca sem processo, lida no download (nao_encontrado)"},
+        ),
+    ),
+    ("tjce", "cpopg"): Leitura(
+        _caminho,
+        ignorar={
+            "search_sem_informacoes.html": "busca sem processo, lida no download (nao_encontrado)",
+            "search_pede_senha.html": "lista de busca, lida no download para achar o processo",
+            "show_pede_senha.html": "página que pede a senha, recusada no download (nao_encontrado)",
+        },
+    ),
     ("tjsp", "cposg"): Leitura(
         _caminho,
         ignorar={
@@ -514,6 +529,10 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     ("tjsp", "cpopg"): "devolve 4 DataFrames; o Output cobre só o pivot (id_cnj)",
+    **dict.fromkeys(
+        [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg")],
+        "devolve 4 DataFrames, como o do TJSP; o Output cobre só o pivot (id_cnj)",
+    ),
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot",
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,

@@ -124,7 +124,7 @@ def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker)
         "/cpopg/show.do?processo.codigo=PROCESSO_VALIDO",
     ])
     gravar = mocker.patch(
-        "juscraper.courts.tjsp.cpopg_download._gravar_documentos",
+        "juscraper.courts._esaj.cpopg_download._gravar_documentos",
         side_effect=ValueError("erro de gravação"),
     )
 

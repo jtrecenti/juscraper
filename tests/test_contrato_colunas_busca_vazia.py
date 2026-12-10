@@ -36,6 +36,7 @@ _PDPJ_DETALHE = (
 #: Endpoints de LEITURAS sem sample lido sem linhas. Motivo obrigatório.
 SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("tjsp", "cpopg"): _DETALHE,
+    **dict.fromkeys([("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg")], _DETALHE),
     ("tjsp", "cposg"): _DETALHE,
     ("tjmg", "cposg"): _DETALHE,
     ("trf5", "cpopg"): _DETALHE,

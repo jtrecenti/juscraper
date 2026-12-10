@@ -8,10 +8,10 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts._esaj.falhas_processo import motivo_do_processo
+from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
-from juscraper.courts.tjsp._falhas import motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import (
-    _TIMEOUT,
     cpopg_download_html,
     cpopg_download_html_single,
     links_da_busca,
@@ -244,8 +244,8 @@ def test_busca_parseada_uma_vez(tmp_path, contexto, mocker):
     resposta.text = f'<div id="listagemDeProcessos"><a href="{LINKS[0]}">1000000-00.2024</a></div>'
     sessao.get.side_effect = [resposta, _documento("Processo")]
     sopa = Mock(wraps=BeautifulSoup)
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.BeautifulSoup", sopa)
-    mocker.patch("juscraper.courts.tjsp.cpopg_parse.BeautifulSoup", sopa)
+    mocker.patch("juscraper.courts._esaj.cpopg_download.BeautifulSoup", sopa)
+    mocker.patch("juscraper.courts._esaj.cpopg_parse.BeautifulSoup", sopa)
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, links_da_busca)
     assert [chamada.args[0] for chamada in sopa.call_args_list] == [resposta.text]
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Processo")
@@ -365,7 +365,9 @@ def test_erro_que_propaga_sobe_mesmo_quando_o_registro_de_falhas_falha(tmp_path,
     """O disco que recusa o registro não troca o erro que propaga (a instalação quebrada) pelo ``OSError``."""
     sessao, _, extrair, _, _ = contexto
     extrair.side_effect = ImportError("cannot import name 'x'")
-    mocker.patch("juscraper.courts.tjsp._falhas.registrar_falhas", side_effect=OSError(28, "No space left on device"))
+    mocker.patch(
+        "juscraper.courts._esaj.falhas_processo.registrar_falhas", side_effect=OSError(28, "No space left on device"),
+    )
     with pytest.raises(ImportError, match="cannot import"):
         cpopg_download_html(["123", CNJ], sessao, BASE, str(tmp_path), 0, extrair)
 
@@ -379,7 +381,7 @@ def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_que_propaga
             return ""
         raise ImportError("cannot import name 'x'")
 
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.cpopg_download_html_single", side_effect=baixar)
+    mocker.patch("juscraper.courts._esaj.cpopg_download.cpopg_download_html_single", side_effect=baixar)
     with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(ImportError):
         cpopg_download_html(
             [CNJ, "2000000-00.2024.8.26.0001"], Mock(), BASE, str(tmp_path), 0, links_da_busca, download_pecas=True,
