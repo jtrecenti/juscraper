@@ -15,6 +15,13 @@ Atual:
 - :class:`AutoChunkMixin` — flag de Input (familia eSAJ; cjsg + cjpg).
 - :class:`CountOnlyMixin` — flag de Input que muda o tipo de retorno para
   ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
+- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
+  cujo download passa pelo laco de paginas comum ou pela divisao por data).
+- :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
+  STM, TSE).
+- :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos metodos
+  compostos que baixam pecas (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
+  ``cpopg`` do TJSP), com a regra entre os dois.
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -22,10 +29,13 @@ Atual:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
+from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationInfo, field_validator, model_validator
 
+from ..core.avisos import avisar
 from ..utils.pagination import selecao_de_paginas
 from .types import InteiroSemBool, PaginasNormalizadas
 
@@ -141,23 +151,102 @@ class AutoChunkMixin(BaseModel):
     mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
     entende que a busca nao tem teto a contornar. Usam a familia eSAJ
     (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
-    teto, o cjsg do TJBA e do TJRO, o listar_comunicacoes do ComunicaCNJ e o
-    listar_decisoes do Falcao: la o
+    teto, o cjsg do TJBA, TJMT, TJPA, TJPB e TJRO, o listar_comunicacoes do
+    ComunicaCNJ e o listar_decisoes do Falcao: la o
     portal corta a busca (ou a contagem) em 10.000
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
-    ``auto_chunk=False`` baixa ate o teto e avisa.
+    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJPE tambem,
+    com o teto de 1.000 documentos, somados acordaos e monocraticas. O cjsg
+    do TJMG tambem: o
+    portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
+    resultados"), que e dividida por data de julgamento; com
+    ``auto_chunk=False``, ela levanta ``ValueError``.
 
     Nota: na familia eSAJ o flag ``auto_chunk`` e popado pelos metodos
     publicos (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em
     runtime o mixin nao bloqueia nada — ele serve como **documentacao
     executavel** (cobertura via
     ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
-    seguranca caso algum chamador interno bypassem o pop. No TJBA e no TJRO o
-    flag passa pelo schema e e lido dele.
+    seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
+    TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e
+    lido dele.
     """
 
     auto_chunk: bool = True
+
+
+class RetomadaMixin(BaseModel):
+    """Pasta opcional ``retomada`` da coleta retomável.
+
+    Com ela, cada página lida vai para a pasta, e repetir a chamada com os
+    mesmos parâmetros e a mesma pasta baixa só o que falta
+    (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
+    download passa pelo laço de páginas comum ou pela divisão por data, o
+    ``cjsg`` e o ``cjpg`` do eSAJ e o ``cjsg`` do TJAP, que gravam pelo mesmo
+    motor, as buscas por cursor (o ``listar_processos`` do DataJud e a
+    ``pesquisa`` do PDPJ), o ``listar_decisoes`` do Falcão, que também
+    grava pelo motor (a pasta antiga dele segue no formato próprio até a
+    0.8.0), e o do STF, que guarda a coleta na pasta em formato próprio.
+    """
+
+    retomada: str | Path | None = None
+    _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @property
+    def fins_abertos(self) -> dict[str, str]:
+        """Os ``*_fim`` que o pipeline preencheu (a busca só com início), com o valor posto.
+
+        A primeira sessão os grava no manifesto, e o pipeline das sessões
+        seguintes os repõe no lugar de hoje: a retomada em outro dia repete
+        a mesma busca.
+        """
+        return self._fins_abertos
+
+    def registrar_fins_abertos(self, fins: dict[str, str]) -> None:
+        """Chamado pelo pipeline de parâmetros com os ``*_fim`` que ele preencheu."""
+        self._fins_abertos = dict(fins)
+
+
+class DiretorioMixin(BaseModel):
+    """Pasta ``diretorio`` onde o método grava o que baixa (PDFs, peças).
+
+    Aceita texto ou :class:`~pathlib.Path`, como ``retomada``. Os schemas com
+    o campo o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py``
+    confere que nenhum schema nem método público volta a declarar
+    ``diretorio`` sem ``Path``.
+    """
+
+    diretorio: str | Path | None = None
+
+
+class DownloadPecasMixin(DiretorioMixin):
+    """``download_pecas`` e ``diretorio`` dos métodos compostos que baixam as peças do processo.
+
+    ``diretorio`` sem ``download_pecas=True`` não baixa nada, e o pedido
+    sumiria em silêncio: o validador emite um ``UserWarning``. É aviso, e não
+    erro, porque a consulta segue e o resultado (os dados do processo)
+    continua usável. A mensagem começa pelo método público quando quem valida
+    o informa em ``context={"metodo": ...}``
+    (``schema.model_validate(..., context=...)``).
+
+    O schema com regra mais estrita sobrescreve
+    :meth:`_diretorio_com_download_pecas` com o mesmo nome (o ``cpopg`` do
+    TJSP, que apaga a pasta em que baixou, recusa as duas metades soltas).
+    """
+
+    download_pecas: bool = False
+
+    @model_validator(mode="after")
+    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> DownloadPecasMixin:
+        if self.diretorio is not None and not self.download_pecas:
+            metodo = info.context.get("metodo") if isinstance(info.context, Mapping) else None
+            prefixo = f"{metodo}: " if metodo else ""
+            avisar(
+                f"{prefixo}diretorio={self.diretorio!r} só tem efeito com download_pecas=True, "
+                "e as peças não foram baixadas. Para baixá-las, passe download_pecas=True."
+            )
+        return self
 
 
 class CountOnlyMixin(BaseModel):

@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -71,14 +72,15 @@ class TJBAScraper(HTTPScraper):
         tamanho_pagina: int = 10,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista dos dicionários brutos da resposta GraphQL, um por página.
+            Lista dos dicionários brutos da resposta GraphQL, um por página;
+                com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJBA,
@@ -101,37 +103,30 @@ class TJBAScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            numero_recurso=inp.numero_recurso,
-            orgaos=inp.orgaos,
-            relatores=inp.relatores,
-            classes=inp.classe,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            segundo_grau=inp.segundo_grau,
-            turmas_recursais=inp.turmas_recursais,
-            tipo_acordaos=inp.tipo_acordaos,
-            tipo_decisoes_monocraticas=inp.tipo_decisoes_monocraticas,
-            ordenado_por=inp.ordenado_por,
-            items_per_page=inp.tamanho_pagina,
-            auto_chunk=inp.auto_chunk,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJBA",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos do TJBA em DataFrame.
 
         Args:
             resultados_brutos: Dicionários da resposta, como devolvidos por
-                :meth:`cjsg_download`.
+                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJBA", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -156,6 +151,13 @@ class TJBAScraper(HTTPScraper):
         """Pesquisa jurisprudência do TJBA (download + parse).
 
         Devolve um DataFrame pronto para análise.
+
+        A coluna ``ementa`` traz o campo que a API chama de ementa, sem
+        alteração, e ele costuma ser a decisão inteira: em 30/11/2026, nos 12
+        acórdãos de ``cjsg('"apostas online"')``, a mediana foi de cerca de
+        8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes,
+        e metade trazia o relatório. Trate a coluna como o texto da decisão e
+        procure a ementa dentro dele se a análise precisar só dela.
 
         Args:
             pesquisa: Termo de busca.
@@ -189,13 +191,21 @@ class TJBAScraper(HTTPScraper):
                 segue indexando. A primeira divisão emite ``UserWarning`` com o
                 total e o número aproximado de requisições (~1 s cada). O dia que
                 sozinho passa do teto vem até o teto, com ``UserWarning``. Se uma
-                requisição falha depois da divisão, levanta
-                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do que foi
-                baixado (também em ``cjsg_download``), e a mensagem diz o
-                intervalo que falta. Com ``False``, ``None`` baixa as páginas até
+                requisição falha depois de outra página baixada, levanta
+                ``ColetaParcialError``, com a busca dividida ou não:
+                ``.resultado`` traz o DataFrame do que foi baixado (também em
+                ``cjsg_download``), e a mensagem diz o intervalo de datas ou as
+                páginas que faltam. Com ``False``, ``None`` baixa as páginas até
                 o teto e emite ``UserWarning``. Sem efeito com ``paginas``
                 explícito.
-            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
+            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
@@ -205,8 +215,9 @@ class TJBAScraper(HTTPScraper):
             ValidationError: Para os demais erros de validação do schema.
             ValueError: Quando uma página pedida passa do teto de 10.000 resultados
                 do portal, ou quando a API GraphQL responde com erros.
-            ColetaParcialError: Quando uma requisição falha depois da divisão por
-                data de ``auto_chunk``; ``.resultado`` traz o que foi baixado.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não;
+                ``.resultado`` traz o que foi baixado.
 
         Returns:
             Resultados de jurisprudência, uma linha por decisão.

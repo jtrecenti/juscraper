@@ -10,9 +10,13 @@ from juscraper.core.parse_utils import (
     clean_document_text,
     clean_html,
     coerce_date_columns,
+    desfazer_mojibake,
     html_para_texto,
+    juntar_tabelas,
     normalizar_colunas_texto,
     normalizar_texto,
+    tabela,
+    traduzir_c1_cp1252,
 )
 
 
@@ -145,6 +149,19 @@ class TestCoerceDateColumns:
         assert out is df
 
 
+class TestTraduzirC1Cp1252:
+    def test_aspas_e_travessoes_do_windows_1252(self):
+        bruto = "de \x93professor\x94 \x96 al\xedn. \x91D\x92 \x97 [\x85]"
+        assert traduzir_c1_cp1252(bruto) == "de “professor” – alín. ‘D’ — […]"
+
+    def test_codigo_sem_caractere_no_windows_1252_fica(self):
+        assert traduzir_c1_cp1252("\x81\x8d\x8f\x90\x9d") == "\x81\x8d\x8f\x90\x9d"
+
+    def test_texto_sem_controles_volta_igual(self):
+        texto = "AÇÃO PENAL – “ementa”"
+        assert traduzir_c1_cp1252(texto) == texto
+
+
 class TestNormalizarTexto:
     def test_fins_de_linha_viram_quebra(self):
         assert normalizar_texto("a\r\nb\rc\nd") == "a\nb\nc\nd"
@@ -236,3 +253,50 @@ class TestCleanDocumentText:
     @pytest.mark.parametrize("vazio", [None, "", "   ", "\n\t ", "\xa0\r\n", "\x00"])
     def test_sem_texto_aproveitavel_devolve_none(self, vazio):
         assert clean_document_text(vazio) is None
+
+
+def test_tabela_sem_linha_traz_as_colunas_da_busca_vazia():
+    vazia = tabela([], ("processo", "ementa"))
+
+    assert vazia.empty
+    assert list(vazia.columns) == ["processo", "ementa"]
+
+
+def test_juntar_tabelas_renumera_o_indice():
+    juntas = juntar_tabelas(
+        [pd.DataFrame({"processo": ["a", "b"]}), pd.DataFrame({"processo": ["c"]})], pd.DataFrame()
+    )
+
+    assert juntas.index.tolist() == [0, 1, 2]
+    assert juntas["processo"].tolist() == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # Movimentações do STM: uma camada, texto misto e duas camadas (o segundo byte vira C1 cru).
+        ("Mandado de IntimaÃ§Ã£o 71/15", "Mandado de Intimação 71/15"),
+        ("alteração do Ã³rgÃ£o", "alteração do órgão"),
+        ("PrecatÃ\x83Â³ria", "Precatória"),
+        ("deliberaÃ\x83Â\x83Ã\x82Â§Ã\x83Â\x83Ã\x82Â£o", "deliberação"),
+        ("Ã\xa0s 13h30min", "às 13h30min"),
+        ("INQUIRIÃ\x87Ã\x83O", "INQUIRIÇÃO"),
+        # Partes do STM: o segundo byte lido como caractere do windows-1252 e a caixa que a origem mudou depois.
+        ("1Âº SGT. ROBSON ROGÃ©RIO", "1º SGT. ROBSON ROGéRIO"),
+        ("MATHEUS GALVÃ\x83O", "MATHEUS GALVÃO"),
+        ("COMUNICAÃ‡ÃƒO", "COMUNICAÇÃO"),
+        # Texto sem mojibake fica como veio, inclusive o "Ã" legítimo e o C1 solto.
+        ("SÃO PAULO", "SÃO PAULO"),
+        ("IRMÃ DE CARIDADE", "IRMÃ DE CARIDADE"),
+        ("ALÍNEA \x93C\x94", "ALÍNEA \x93C\x94"),
+        # "Ã" legítimo no fim da palavra, antes de espaço sem quebra, aspas ou reticências; com letra depois, é o "Ô".
+        ("IRMÃ\xa0DE", "IRMÃ\xa0DE"),
+        ("“MAÇÔ", "“MAÇÔ"),
+        ("«IRMÃ»", "«IRMÃ»"),
+        ("IRMÃ…", "IRMÃ…"),
+        ("ANTÃ”NIO", "ANTÔNIO"),
+        ("", ""),
+    ],
+)
+def test_desfazer_mojibake(texto, esperado):
+    assert desfazer_mojibake(texto) == esperado

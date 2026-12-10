@@ -9,6 +9,7 @@ ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
 import importlib
 import sys
 import threading
+from pathlib import Path
 
 VERSAO_MUTMUT = "3.9.0"
 
@@ -34,9 +35,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/utils",
             "tests/propriedades",
             "tests/schemas",
-            "tests/test_params.py",
             "tests/test_deprecacao.py",
-            "tests/test_cnj.py",
             "tests/test_texto_normalizado.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
@@ -52,14 +51,106 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Leem o fonte ou listam as funções do pacote.
             "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/test_params.py::test_all_de_params_lista_todo_nome_publico",
+            "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
             "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
             "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
-            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_valor_deprecado_vira_o_novo_com_aviso",
-            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_por_posicao_vira_nome_com_aviso",
+            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado_aponta_para_quem_chamou",
+            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada_aponta_para_quem_chamou",
+        ],
+    },
+    "agregadores": {
+        "mutar": ["src/juscraper/aggregators/*"],
+        "testes": [
+            "tests/datajud",
+            "tests/pdpj",
+            "tests/pdpj_sso",
+            "tests/falcao",
+            "tests/jusbr",
+            "tests/comunica_cnj",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            "tests/test_contrato_json_listagem_agregadores.py",
+            "tests/test_contrato_corpo_nao_json.py",
+            "tests/test_contrato_paginas_explicitas.py",
+            "tests/test_contrato_filtros_pina_corpo.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+        ],
+        "fora": [
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_aponta_para_quem_chamou_o_metodo",
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_do_download_aponta_para_quem_chamou_o_metodo",
+            "tests/jusbr/test_failure_contract.py::test_aviso_agregado_aponta_para_quem_chamou",
+        ],
+    },
+    "esaj": {
+        # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
+        "mutar": [
+            "src/juscraper/courts/_esaj/*",
+            "src/juscraper/courts/tjsp/*",
+            "src/juscraper/courts/tjac/*",
+            "src/juscraper/courts/tjal/*",
+            "src/juscraper/courts/tjam/*",
+            "src/juscraper/courts/tjce/*",
+            "src/juscraper/courts/tjms/*",
+        ],
+        "testes": [
+            "tests/_esaj",
+            "tests/tjsp",
+            "tests/tjac",
+            "tests/tjal",
+            "tests/tjam",
+            "tests/tjce",
+            "tests/tjms",
+            "tests/schemas",
+            "tests/test_esaj_auto_chunk_limite_ano.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            # Dos arquivos de vários tribunais, só os testes com casos do eSAJ.
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
+            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
+        ],
+        "fora": [
+            # Lê o fonte do pacote.
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            # Lista os métodos das classes, e o mutmut põe nelas os métodos-mutante.
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+        ],
+    },
+    "trf": {
+        # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
+        "mutar": [
+            "src/juscraper/courts/_trf/*",
+            "src/juscraper/courts/trf1/*",
+            "src/juscraper/courts/trf3/*",
+            "src/juscraper/courts/trf5/*",
+            "src/juscraper/courts/trf6/*",
+        ],
+        "testes": [
+            "tests/_trf",
+            "tests/trf1",
+            "tests/trf3",
+            "tests/trf5",
+            "tests/trf6",
+            "tests/tjpe/test_cpopg_contract.py",
+            "tests/schemas",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            # Dos arquivos de vários tribunais, só os testes com casos do TRF.
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
+            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
+            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
+        ],
+        "fora": [
+            # Leem o fonte ou listam as funções do pacote.
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
+            "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
         ],
     },
 }
@@ -76,6 +167,8 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
+    # Há testes que leem docs/ (notebooks, _quarto.yml); o mutmut só copia tests/ e os arquivos de projeto.
+    configuracao.also_copy.append(Path("docs"))
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],
@@ -90,8 +183,28 @@ def main() -> None:
     tqdm.monitor_interval = 0
     tqdm.set_lock(threading.RLock())
 
+    if sys.argv[2] == "sobreviventes":
+        listar_sobreviventes()
+        return
     cli = importlib.import_module("mutmut.__main__").cli
     cli(args=sys.argv[2:], prog_name="mutmut")
+
+
+def listar_sobreviventes() -> None:
+    """Imprime as linhas trocadas de cada mutante ``survived`` ou ``no tests``, num processo só.
+
+    O ``mutmut show`` abre um processo por mutante; para a triagem de centenas, este lê todos de uma vez.
+    """
+    mutantes, _ = importlib.import_module("mutmut.__main__").collect_source_file_mutation_data(mutant_names=())
+    diferenca = importlib.import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
+    estado = importlib.import_module("mutmut.stats").status_by_exit_code
+    for arquivo, nome, codigo in mutantes:
+        if estado[codigo] not in ("survived", "no tests"):
+            continue
+        print(f"## {nome}: {estado[codigo]}")
+        for linha in diferenca(nome, path=arquivo.path).splitlines():
+            if linha[:1] in ("-", "+") and linha[:3] not in ("---", "+++"):
+                print(f"  {linha}")
 
 
 if __name__ == "__main__":

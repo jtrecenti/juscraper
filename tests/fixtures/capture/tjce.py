@@ -15,6 +15,11 @@ from juscraper.courts.tjce.cjsg_download import _TJCETLSAdapter
 
 from ._util import capture_cjsg_samples, dump, samples_dir_for
 
+logger = logging.getLogger(__name__)
+
+# Título da página que ``getArquivo.do`` serve para um ``cdAcordao`` que não existe.
+ARQUIVO_NAO_LOCALIZADO = "<title>Arquivo não localizado</title>".encode()
+
 
 def main() -> None:
     """Capture cjsg samples for TJCE (uses the SECLEVEL=1 TLS adapter)."""
@@ -32,12 +37,22 @@ def capture_acordao_samples() -> None:
 
     The PDF of a real ``cdAcordao`` is not saved: the tests only need a body
     starting with ``%PDF``.
+
+    Raises:
+        RuntimeError: A resposta não é a página "Arquivo não localizado"; nada
+            é gravado.
     """
     scraper = jus.scraper("tjce")
     resposta = scraper.session.get(
         f"{scraper.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": "999999999", "cdForo": "0"}, timeout=60
     )
+    if resposta.status_code != 200 or ARQUIVO_NAO_LOCALIZADO not in resposta.content:
+        raise RuntimeError(
+            f"[tjce] esperava a página 'Arquivo não localizado' em getArquivo.do, veio HTTP {resposta.status_code} "
+            f"({resposta.headers.get('Content-Type')!r}) sem ela; nada foi gravado"
+        )
     dump(samples_dir_for("tjce", "acordao") / "arquivo_nao_localizado.html", resposta.content)
+    logger.info("[tjce] wrote arquivo_nao_localizado.html (bytes=%s)", len(resposta.content))
 
 
 if __name__ == "__main__":

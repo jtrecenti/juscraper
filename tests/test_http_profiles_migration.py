@@ -7,9 +7,9 @@ import requests
 
 from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjes.download import cjsg_download
+from juscraper.courts.tjes.schemas import InputCJSGTJES
 from juscraper.courts.tjpe.client import TJPEScraper
 from juscraper.courts.tjpr.client import TJPRScraper
-from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample_bytes
 
 
@@ -44,7 +44,8 @@ from tests._helpers import load_sample_bytes
         ('courts.tjto', 'TJTOScraper', 'cjsg', 60),
         ('aggregators.comunica_cnj', 'ComunicaCNJScraper', 'listagem', 30.0),
         ('aggregators.falcao', 'FalcaoScraper', 'listagem', 30.0),
-        ('courts.trf1', 'TRF1Scraper', 'cpopg', 30),
+        ('courts.trf1', 'TRF1Scraper', 'api', (10.0, 60.0)),
+        ('courts.trf1', 'TRF1Scraper', 'documento', (10.0, 120.0)),
         ('courts.trf5', 'TRF5Scraper', 'cpopg', 30),
         ('courts.tjac', 'TJACScraper', 'cjsg', 30),
         ('courts.tjac', 'TJACScraper', 'documento', 60),
@@ -79,7 +80,8 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
 
     # O downloader recebe o método HTTP efetivo do scraper.
     request_fn = scraper._request_with_retry  # noqa: SLF001
-    assert cjsg_download("teste", paginas=selecao_de_paginas([1]), request_fn=request_fn) == [response.json()]
+    inp = InputCJSGTJES(pesquisa="teste", paginas=[1])
+    assert cjsg_download(inp, core=inp.core, request_fn=request_fn) == [response.json()]
     assert request.call_args.kwargs["timeout"] == 7
 
 

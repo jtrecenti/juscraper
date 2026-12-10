@@ -5,8 +5,8 @@ não passam pelo retry de :class:`~juscraper.core.http.HTTPScraper`. O cjsg do
 eSAJ usa ``_request_with_retry``, com prazo próprio (ver :mod:`.download`).
 """
 
-import requests
 
+from ...core.failures import e_status
 from ...core.http import ERROS_DE_REDE, RETRYABLE_STATUSES
 
 # Pedidos por processo (cpopg e cposg) ou por página (cjpg) antes de desistir.
@@ -29,6 +29,4 @@ def falha_de_transporte_passageira(erro: BaseException) -> bool:
     cada pedido: os demais 4xx, o ``TooManyRedirects``, a URL inválida e o
     corpo que não descomprime.
     """
-    if isinstance(erro, requests.HTTPError):
-        return erro.response is not None and erro.response.status_code in RETRYABLE_STATUSES
-    return isinstance(erro, ERROS_DE_REDE)
+    return e_status(erro, *RETRYABLE_STATUSES) or isinstance(erro, ERROS_DE_REDE)

@@ -1,6 +1,3 @@
-# pylint: disable=unused-import
-# astroid injeta IntEnum/StrEnum/namedtuple via brain_http.py para o stdlib `http`;
-# pylint aplica o stub a este modulo por causa do nome (falso positivo).
 """HTTPScraper — base com session compartilhada e retry exponencial.
 
 Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
@@ -31,6 +28,7 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
 import requests
+from urllib3.exceptions import ProtocolError
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
@@ -116,6 +114,46 @@ _ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
 
 ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
 """Falhas de rede que ``HTTPScraper._send_once`` submete à política; o eSAJ as repete nos laços próprios."""
+
+
+def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
+    """Diz se ``exc`` é a conexão que o servidor fechou antes de responder ao pedido.
+
+    É a corrida do keep-alive: o servidor fecha a conexão ociosa no instante em
+    que o pedido sai por ela, reaproveitada do pool. O urllib3 a entrega como
+    ``ProtocolError("Connection aborted.", RemoteDisconnected(...))`` (ou com
+    ``ConnectionResetError``/``BrokenPipeError``), e o ``requests``, como
+    ``requests.ConnectionError``. Host fora do ar, conexão recusada e prazo de
+    conexão chegam como ``MaxRetryError`` e ficam de fora, assim como a queda
+    no meio do corpo (``ChunkedEncodingError``). A exceção não diz se a
+    conexão veio do pool: o reset numa conexão nova também conta, e ganha a
+    mesma repetição única.
+    """
+    if not isinstance(exc, requests.ConnectionError) or not exc.args:
+        return False
+    causa = exc.args[0]
+    if isinstance(causa, ProtocolError) and len(causa.args) > 1:
+        causa = causa.args[1]
+    # ``RemoteDisconnected`` herda de ``ConnectionResetError``.
+    return isinstance(causa, (ConnectionResetError, BrokenPipeError))
+
+
+def _pedir_de_novo_se_a_conexao_caiu(
+    sess: requests.Session, method: str, url: str, kwargs: dict[str, Any],
+) -> requests.Response:
+    """``sess.request``, repetido uma vez, na hora, se o GET ou HEAD caiu com a conexão fechada pelo servidor.
+
+    O urllib3 descarta a conexão que caiu, e a repetição sai por um socket
+    novo. POST fica de fora (#440). Não gasta tentativa da política: a segunda
+    queda seguida sobe ao ``_send_once``, que a submete a ``retry_on_connection_error``.
+    """
+    try:
+        return sess.request(method, url, **kwargs)
+    except requests.ConnectionError as exc:
+        if method.upper() not in {"GET", "HEAD"} or not conexao_fechada_pelo_servidor(exc):
+            raise
+        logger.info("Conexão fechada pelo servidor em %s %s (%s). Repetindo o pedido.", method, url, exc)
+    return sess.request(method, url, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -379,7 +417,7 @@ class HTTPScraper(BaseScraper):
         return replace(policy, **ajustes) if ajustes else policy
 
     @staticmethod
-    def _send_once(
+    def _send_once(  # noqa: PLR0913 - espelha requests.Session.request, mais a política e a tentativa
         sess: requests.Session,
         method: str,
         url: str,
@@ -396,11 +434,15 @@ class HTTPScraper(BaseScraper):
         ``max_retries`` dos status. Na última tentativa a exceção original é
         relançada, e não trocada por ``RetryExhaustedError``: o motivo de falha
         continua sendo ``timeout`` ou ``conexao``, que não têm status HTTP.
+
+        Antes da política, o GET ou HEAD que cai com a conexão fechada pelo
+        servidor (ver :func:`conexao_fechada_pelo_servidor`) é repetido uma
+        vez, na hora, em todo perfil, sem gastar tentativa.
         """
         if policy.timeout is not None and "timeout" not in kwargs:
             kwargs = {**kwargs, "timeout": policy.timeout}
         try:
-            return sess.request(method, url, **kwargs)
+            return _pedir_de_novo_se_a_conexao_caiu(sess, method, url, kwargs)
         except ERROS_DE_REDE as exc:
             if not policy.retries_network_error(exc) or attempt == policy.max_retries:
                 raise
@@ -420,7 +462,7 @@ class HTTPScraper(BaseScraper):
         o override existente do TJCE continua funcionando sem mudança.
         """
 
-    def _request_with_retry(
+    def _request_with_retry(  # noqa: PLR0913 - espelha requests.Session.request, mais as opções da política
         self,
         method: str,
         url: str,

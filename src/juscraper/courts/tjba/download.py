@@ -1,14 +1,14 @@
 """Downloads raw results from the TJBA jurisprudence search (GraphQL API)."""
 
 from datetime import date
-from functools import partial
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
+from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
+from .schemas import InputCJSGTJBA
 
 GRAPHQL_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 # O portal entrega só os 10.000 primeiros resultados de uma busca. Medido em
@@ -55,38 +55,35 @@ query filter(
 """.strip()
 
 
-def _build_filter(
-    pesquisa: str = "",
-    numero_recurso: str | None = None,
-    orgaos: list | None = None,
-    relatores: list | None = None,
-    classes: list | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    *,
-    segundo_grau: bool = True,
-    turmas_recursais: bool = True,
-    tipo_acordaos: bool = True,
-    tipo_decisoes_monocraticas: bool = True,
-    ordenado_por: str = "dataPublicacao",
-) -> dict:
-    """Build the ``DecisaoFilter`` input for the GraphQL query."""
+def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
+    """Monta o ``DecisaoFilter`` da consulta GraphQL com os filtros de ``inp`` e a janela de publicação.
+
+    Args:
+        inp: Filtros já validados por :class:`InputCJSGTJBA`.
+        inicio: Data inicial de publicação da janela, em ``AAAA-MM-DD``;
+            ``None`` usa :data:`PISO_DATA_PUBLICACAO`.
+        fim: Data final de publicação da janela, no mesmo formato; ``None``
+            não manda ``dataFinal``.
+
+    Returns:
+        O dicionário de ``variables.decisaoFilter``.
+    """
     filtro = {
-        "assunto": pesquisa or "",
-        "orgaos": orgaos or [],
-        "relatores": relatores or [],
-        "classes": classes or [],
-        "dataInicial": _to_iso(data_publicacao_inicio or PISO_DATA_PUBLICACAO.isoformat()),
-        "segundoGrau": segundo_grau,
-        "turmasRecursais": turmas_recursais,
-        "tipoAcordaos": tipo_acordaos,
-        "tipoDecisoesMonocraticas": tipo_decisoes_monocraticas,
-        "ordenadoPor": ordenado_por,
+        "assunto": inp.pesquisa or "",
+        "orgaos": inp.orgaos or [],
+        "relatores": inp.relatores or [],
+        "classes": inp.classe or [],
+        "dataInicial": _to_iso(inicio or PISO_DATA_PUBLICACAO.isoformat()),
+        "segundoGrau": inp.segundo_grau,
+        "turmasRecursais": inp.turmas_recursais,
+        "tipoAcordaos": inp.tipo_acordaos,
+        "tipoDecisoesMonocraticas": inp.tipo_decisoes_monocraticas,
+        "ordenadoPor": inp.ordenado_por,
     }
-    if data_publicacao_fim:
-        filtro["dataFinal"] = _to_iso(data_publicacao_fim)
-    if numero_recurso:
-        filtro["numeroRecurso"] = numero_recurso
+    if fim:
+        filtro["dataFinal"] = _to_iso(fim)
+    if inp.numero_recurso:
+        filtro["numeroRecurso"] = inp.numero_recurso
     return filtro
 
 
@@ -125,53 +122,27 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 
 
 def cjsg_download(
-    pesquisa: str = "",
-    paginas: Paginas | None = None,
-    numero_recurso: str | None = None,
-    orgaos: list | None = None,
-    relatores: list | None = None,
-    classes: list | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    *,
-    segundo_grau: bool = True,
-    turmas_recursais: bool = True,
-    tipo_acordaos: bool = True,
-    tipo_decisoes_monocraticas: bool = True,
-    ordenado_por: str = "dataPublicacao",
-    items_per_page: int = 10,
-    auto_chunk: bool = True,
-    request_fn: RequestFn,
-    sleep_time: float = 1.0,
+    inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
     """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA (várias páginas).
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
-        pesquisa: Termo de busca.
-        paginas: Páginas a baixar (1-based). ``None``
-            baixa todas as páginas disponíveis.
-        numero_recurso: Número do processo/recurso.
-        orgaos: Lista de IDs de órgão julgador.
-        relatores: Lista de IDs de relator.
-        classes: Lista de IDs de classe.
-        data_publicacao_inicio: Data inicial de publicação, em ``AAAA-MM-DD``
-            (o ``BACKEND_DATE_FORMAT`` de :class:`InputCJSGTJBA`).
-        data_publicacao_fim: Data final de publicação, no mesmo formato.
-        segundo_grau: Inclui resultados do segundo grau.
-        turmas_recursais: Inclui resultados das turmas recursais.
-        tipo_acordaos: Inclui acórdãos.
-        tipo_decisoes_monocraticas: Inclui decisões monocráticas.
-        ordenado_por: ``"dataPublicacao"`` ou ``"relevancia"``.
-        items_per_page: Resultados por página (default 10).
-        auto_chunk: Com ``paginas=None``, divide por data de publicação a busca
-            que passa de ``MAX_RESULTS`` (ver
+        inp: Filtros já validados por :class:`InputCJSGTJBA`. As páginas
+            saem de ``inp.paginas_normalizadas`` (``None`` baixa todas); as
+            datas de publicação, em ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT``
+            do schema), limitam a busca; ``inp.tamanho_pagina`` é o número de
+            resultados por página; e ``inp.auto_chunk``, com ``paginas=None``,
+            divide por data de publicação a busca que passa de
+            ``MAX_RESULTS`` (ver
             :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
             uso normal, ``TJBAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), que centraliza o backoff exponencial para
             429/5xx.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Returns:
         Lista dos dicionários brutos da resposta GraphQL, um por página.
@@ -181,27 +152,13 @@ def cjsg_download(
             ``itemCount``, ou quando uma página dentro do total vem sem a
             lista de decisões, sem decisão ou com as decisões de outra.
     """
-    filtro_da_janela = partial(
-        _build_filter,
-        pesquisa=pesquisa,
-        numero_recurso=numero_recurso,
-        orgaos=orgaos,
-        relatores=relatores,
-        classes=classes,
-        segundo_grau=segundo_grau,
-        turmas_recursais=turmas_recursais,
-        tipo_acordaos=tipo_acordaos,
-        tipo_decisoes_monocraticas=tipo_decisoes_monocraticas,
-        ordenado_por=ordenado_por,
-    )
-
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",
             "variables": {
-                "decisaoFilter": filtro_da_janela(data_publicacao_inicio=inicio, data_publicacao_fim=fim),
+                "decisaoFilter": _build_filter(inp, inicio, fim),
                 "pageNumber": page_number,
-                "itemsPerPage": items_per_page,
+                "itemsPerPage": inp.tamanho_pagina,
             },
             "query": FILTER_QUERY,
         }
@@ -216,7 +173,7 @@ def cjsg_download(
         tribunal="TJBA",
         rotulo="data_publicacao",
         teto=MAX_RESULTS,
-        por_pagina=items_per_page,
+        por_pagina=inp.tamanho_pagina,
         piso=PISO_DATA_PUBLICACAO,
         buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
         parse=cjsg_parse,
@@ -224,4 +181,11 @@ def cjsg_download(
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "filter", "pageCount"),
     )
-    return baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk)
+    return baixar_com_teto(
+        busca,
+        inp.paginas_normalizadas,
+        inp.data_publicacao_inicio,
+        inp.data_publicacao_fim,
+        auto_chunk=inp.auto_chunk,
+        retomada=retomada,
+    )

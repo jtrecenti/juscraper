@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
@@ -39,7 +40,7 @@ def captured_payloads(monkeypatch):
     """Intercepta ``call_datajud_api`` e devolve uma resposta sintética."""
     payloads = []
 
-    def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+    def fake_call(*, scraper, alias, query_payload):
         payloads.append({"alias": alias, "payload": query_payload})
         return {"hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []}}
 
@@ -115,7 +116,7 @@ class TestReturnShape:
         ``count=<NA>`` e ``error`` com o status HTTP — análise por
         tribunal continua mesmo com falha em um."""
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             resposta = requests.Response()
             resposta.status_code = 404
             raise requests.HTTPError("404 Client Error", response=resposta)
@@ -127,6 +128,8 @@ class TestReturnShape:
 
         assert len(df) == 1
         row = df.iloc[0]
+        assert row["tribunal"] == "TJSP"
+        assert row["alias"] == "api_publica_tjsp"
         assert row["count"] is pd.NA
         assert row["error"] == "http_404"
         assert row["relation"] is None
@@ -145,7 +148,7 @@ class TestReturnShape:
         ],
     )
     def test_coluna_error_usa_o_vocabulario_de_motivo_falha(self, monkeypatch, erro, esperado):
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             raise erro
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -162,7 +165,7 @@ class TestReturnShape:
             requests.ReadTimeout("lento"),
         ])
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             resposta = next(respostas)
             if isinstance(resposta, Exception):
                 raise resposta
@@ -195,7 +198,7 @@ class TestReturnShape:
         erros = iter([requests.ReadTimeout("lento"), requests.HTTPError("401", response=resposta_401)])
         consultados: list[str] = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             consultados.append(alias)
             raise next(erros)
 
@@ -227,20 +230,24 @@ class TestReturnShape:
         ],
     )
     def test_resposta_200_fora_do_formato_vira_json_invalido_na_linha(self, corpo):
-        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511)."""
+        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511).
+
+        O tribunal com a resposta fora do formato vem antes: a contagem segue para o seguinte.
+        """
         total_tjsp = {"hits": {"total": {"value": 12345, "relation": "eq"}}}
-        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
         responses.add(responses.POST, f"{URL_API}/api_publica_tjrs/_search", json=corpo)
+        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
 
-        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJSP, CNJ_TJRS])
+        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJRS, CNJ_TJSP])
 
-        assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
-        assert df["count"].tolist() == [12345, pd.NA]
-        assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [None, "json_invalido"]
+        assert df["tribunal"].tolist() == ["TJRS", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjrs", "api_publica_tjsp"]
+        assert df["count"].tolist() == [pd.NA, 12345]
+        assert df["relation"].tolist() == [None, "eq"]
+        assert df["error"].tolist() == ["json_invalido", None]
 
     def test_relation_gte_quando_truncado(self, monkeypatch):
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             return {"hits": {"total": {"value": 10000, "relation": "gte"}}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -387,10 +394,12 @@ class TestExtraKwargs:
             with pytest.raises(TypeError, match="contar_processos"):
                 scraper.contar_processos(tribunal="TJSP", **{kwarg: 1})
 
-    def test_sem_tribunal_nem_numero_processo_levanta_valueerror(self):
+    def test_sem_tribunal_nem_numero_processo_levanta_validationerror(self, mocker):
         scraper = jus.scraper("datajud")
-        with pytest.raises(ValueError, match=r"tribunal.*numero_processo"):
+        pedido = mocker.patch.object(scraper, "_request_with_retry")
+        with pytest.raises(ValidationError, match=r"tribunal.*numero_processo"):
             scraper.contar_processos(ano_ajuizamento=2023)
+        pedido.assert_not_called()
 
 
 class TestMultiplosTribunais:
@@ -401,8 +410,8 @@ class TestMultiplosTribunais:
     def test_lista_de_cnjs_de_tribunais_diferentes(self, monkeypatch):
         chamadas = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
-            chamadas.append(alias)
+        def fake_call(*, scraper, alias, query_payload):
+            chamadas.append((alias, query_payload["query"]))
             return {
                 "hits": {"total": {"value": len(alias), "relation": "eq"}, "hits": []}
             }
@@ -413,17 +422,22 @@ class TestMultiplosTribunais:
         # 1 CNJ TJAC + 1 CNJ TJSP — devem virar 2 chamadas, 2 linhas no df
         cnj_tjac = "00033258820148010001"  # id_justica=8, id_tribunal=01 → TJAC
         cnj_tjsp = "01234567820238260001"  # id_justica=8, id_tribunal=26 → TJSP
-        df = scraper.contar_processos(numero_processo=[cnj_tjac, cnj_tjsp])
+        # Um CNJ inválido no meio não interrompe os seguintes.
+        with pytest.warns(UserWarning, match="CNJ inválido"):
+            df = scraper.contar_processos(numero_processo=[cnj_tjac, "123", cnj_tjsp])
 
-        assert len(chamadas) == 2
-        assert len(df) == 2
-        # Cada linha deve referir-se ao tribunal certo
-        assert set(df["alias"].tolist()) == {"api_publica_tjac", "api_publica_tjsp"}
+        # Cada tribunal conta só os seus CNJs.
+        assert chamadas == [
+            ("api_publica_tjac", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjac]}}]}}),
+            ("api_publica_tjsp", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjsp]}}]}}),
+        ]
+        assert df["tribunal"].tolist() == ["TJAC", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjac", "api_publica_tjsp"]
 
     def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
         eventos: list[str] = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             eventos.append(alias)
             if alias == "api_publica_tjac":
                 raise requests.ConnectionError("recusada")

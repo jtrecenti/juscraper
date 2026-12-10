@@ -3,12 +3,13 @@
 Os dois portais usam as mesmas rotas e parâmetros de busca e paginação. O
 download fica em :mod:`.cjpg_download`, o parse em :mod:`.cjpg_parse` e os
 schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
-tamanho de ``pesquisa`` fica no hook :meth:`EsajSearchScraper._validate_pesquisa`
-de cada tribunal: o de 120 caracteres é do TJSP.
+120 caracteres de ``pesquisa`` é do TJSP e fica no schema dele (``INPUT_CJPG``).
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal, overload
+import functools
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 import numpy as np
 import pandas as pd
@@ -18,9 +19,13 @@ from ...utils.params import apply_input_pipeline_search, validate_intervalo_data
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
-from .cjpg_parse import cjpg_n_results, cjpg_parse_manager
+from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
+from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -119,7 +124,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar. Diferente do CJSG, aqui
+        o diretório temporário antes de retornar; se a leitura falha, ou o
+        download depois de gravar alguma página, o diretório fica, e o erro
+        diz o caminho dele. Diferente do CJSG, aqui
         ``pesquisa`` aceita string vazia — o usuário pode buscar só por
         filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
@@ -162,14 +169,26 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   janela > 1 ano, itera janelas disjuntas e soma —
                   soma bruta (sem dedup por ``id_processo``). ``paginas``
                   e ignorado (emite ``UserWarning``).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela vai para
+                  a sua parte da pasta, e a janela completa não é pedida de
+                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
+                um campo de pesquisa.".
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
+                mensagem do portal vai no erro.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
             ColetaParcialError: Quando parte das páginas baixadas não pode
-                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas, e
+                a mensagem, a pasta em que os arquivos baixados ficaram. Ver
                 :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
 
         Returns:
@@ -257,8 +276,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
             max_dias=None,
             origem_mensagem="O eSAJ",
         )
-        self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
-
         auto_chunk = inp.auto_chunk
         di = inp.data_julgamento_inicio
         df_ = inp.data_julgamento_fim
@@ -291,17 +308,17 @@ class EsajCjpgScraper(EsajSentencaScraper):
         self,
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
         """Baixa as páginas HTML brutas do CJPG (sem parsear).
 
         Delega a normalização de ``pesquisa`` ao pipeline (via
         ``conferir_pesquisa=True`` + ``nullable_pesquisa=True`` —
-        CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
-        ``_validate_pesquisa`` sobre o valor validado, para que o
-        ``QueryTooLongError`` do TJSP propague. Aceita os mesmos parâmetros de
-        :meth:`cjpg`; veja lá a lista completa.
+        CJPG admite busca aberta com ``pesquisa=""``). Aceita os mesmos parâmetros de
+        :meth:`cjpg`; veja lá a lista completa. Se o download falha depois de
+        gravar alguma página, o diretório fica, e o erro leva o caminho dele
+        numa nota.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite
@@ -315,11 +332,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro, como em :meth:`cjpg`.
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            Caminho do diretório onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjpg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
@@ -332,15 +352,21 @@ class EsajCjpgScraper(EsajSentencaScraper):
             max_anos=ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
-        # InputCJPGEsaj nao tem ``max_length`` em ``pesquisa``, entao ordem
-        # antes/depois do pydantic e funcionalmente equivalente.
-        self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
 
-        path: str = cjpg_download_mod(
+        return baixar_no_esaj(
+            inp,
+            tribunal=self.tribunal_name,
+            metodo="cjpg",
+            baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
+        )
+
+    def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
+        """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
+        return cjpg_download_mod(
             pesquisa=inp.pesquisa,
             session=self.session,
             u_base=self.BASE_URL,
-            download_path=diretorio or self.download_path,
+            download_path=str(diretorio or self.download_path),
             sleep_time=self.sleep_time,
             classe=inp.classe,
             assunto=inp.assunto,
@@ -350,21 +376,30 @@ class EsajCjpgScraper(EsajSentencaScraper):
             data_fim=inp.data_julgamento_fim,
             paginas=inp.paginas_normalizadas,
             tribunal=self.tribunal_name,
+            retomada=retomada,
         )
-        return path
 
-    def cjpg_parse(self, path: str) -> pd.DataFrame:
-        """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
+    def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
+        """Lê os arquivos HTML baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o
         DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
-                percorrido de forma recursiva.
+                percorrido de forma recursiva, ou a pasta de ``retomada``
+                que :meth:`cjpg_download` devolve.
 
         Returns:
             Uma linha por processo; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
+
+        Raises:
+            BuscaRecusadaError: O arquivo é a recusa do eSAJ, com a mensagem
+                do portal; num diretório, a falha da página vai para o
+                ``ColetaParcialError`` ou o ``ValueError`` de
+                :func:`cjpg_parse_manager`.
         """
-        return cjpg_parse_manager(path)
+        return ler_pasta_do_esaj(
+            path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+        )

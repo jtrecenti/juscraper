@@ -1,9 +1,12 @@
 """Andaime dos testes estruturais que leem o código de ``src/juscraper`` pela AST.
 
-Os testes que varrem o pacote (``test_notimplemented_so_em_stub.py``,
-``test_docs_interlinks.py``, ``core/test_leitura_json.py``) precisam das mesmas duas coisas: os arquivos do
+Os testes que varrem o pacote precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
-qualificado do escopo em que está.
+qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`),
+os nós de cada módulo (:func:`nos_da_arvore` e :func:`nos_com_escopo`, caminhados
+uma vez por processo), os nomes lidos de ``Name`` e ``Attribute`` (:func:`nome_de`
+e derivados), a busca de argumento nomeado (:func:`argumento_nomeado`) e a de
+import de um módulo (:func:`importa_modulo`) passam por aqui.
 """
 
 import ast
@@ -29,10 +32,27 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
 @functools.cache
 def arvores_do_pacote() -> dict[str, ast.Module]:
     """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
-    return {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
+    return {
+        rel: ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+        for arquivo, rel in arquivos_do_pacote()
+    }
 
 
-def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+@functools.cache
+def nos_da_arvore(arvore: ast.AST) -> tuple[ast.AST, ...]:
+    """Os nós de ``arvore`` na ordem de :func:`ast.walk`, caminhados uma vez por processo; só para leitura.
+
+    O gate que lê o módulo inteiro usa este em vez de ``ast.walk(arvore)``; a
+    árvore é a chave do cache, pela identidade. O ganho é nas árvores de
+    :func:`arvores_do_pacote`: o trecho de ``ast.parse`` do metateste é uma
+    árvore nova a cada vez. Subárvore (o corpo de um ``except``, uma função)
+    continua com ``ast.walk``.
+    """
+    return tuple(ast.walk(arvore))
+
+
+@functools.cache
+def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None], ...]:
     """Cada nó de ``arvore`` com o nome qualificado do escopo e a função mais interna que o contém.
 
     O nome junta as classes e funções que envolvem o nó (``"C.m"``), ou é
@@ -40,26 +60,66 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
     de quem a contém, e o corpo dela, com o nome dela.
     """
 
-    def visitar(
-        no: ast.AST, nomes: tuple[str, ...], funcao: Funcao | None
-    ) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+    def visitar(no: ast.AST, escopo: str, funcao: Funcao | None) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
         for filho in ast.iter_child_nodes(no):
-            yield ".".join(nomes) or MODULO, filho, funcao
+            yield escopo, filho, funcao
             if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield from visitar(filho, (*nomes, filho.name), filho)
+                yield from visitar(filho, nome_qualificado(escopo, filho), filho)
             elif isinstance(filho, ast.ClassDef):
-                yield from visitar(filho, (*nomes, filho.name), funcao)
+                yield from visitar(filho, nome_qualificado(escopo, filho), funcao)
             else:
-                yield from visitar(filho, nomes, funcao)
+                yield from visitar(filho, escopo, funcao)
 
-    yield from visitar(arvore, (), None)
+    return tuple(visitar(arvore, MODULO, None))
+
+
+def nomes_publicos(arvore: ast.Module) -> set[str]:
+    """Funções, classes e constantes públicas definidas no nível de módulo de ``arvore``."""
+    nomes: set[str] = set()
+    for no in arvore.body:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            nomes.add(no.name)
+        elif isinstance(no, ast.Assign):
+            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+            nomes.add(no.target.id)
+    return {nome for nome in nomes if not nome.startswith("_")}
+
+
+def nome_de(no: ast.AST) -> str | None:
+    """O nome solto (``OSError``) ou o atributo (``download.ErroDeGravacaoError`` dá ``ErroDeGravacaoError``).
+
+    ``None`` quando ``no`` não é ``ast.Name`` nem ``ast.Attribute``.
+    """
+    if isinstance(no, ast.Name):
+        return no.id
+    return no.attr if isinstance(no, ast.Attribute) else None
+
+
+def nomes_em(no: ast.AST) -> set[str]:
+    """Os nomes de :func:`nome_de` em ``no`` e nos nós dentro dele."""
+    return {nome for filho in ast.walk(no) if (nome := nome_de(filho))}
 
 
 def nome_chamado(no: ast.AST) -> str | None:
     """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
-    if not isinstance(no, ast.Call):
-        return None
-    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+    return nome_de(no.func) if isinstance(no, ast.Call) else None
+
+
+def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
+    """``import modulo``, ``import modulo.x`` ou ``from modulo[.x] import ...``, com ou sem ``as``.
+
+    O import relativo (``from .modulo import ...``) não conta: ``modulo`` é o
+    nome absoluto.
+    """
+    if isinstance(no, ast.Import):
+        return any(alias.name.split(".")[0] == modulo for alias in no.names)
+    return isinstance(no, ast.ImportFrom) and no.level == 0 and (no.module or "").split(".")[0] == modulo
+
+
+def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
+    """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome."""
+    return next((kw.value for kw in chamada.keywords if kw.arg == nome), None)
 
 
 # Conversores da data do usuário em ``utils/params.py``.
@@ -78,12 +138,17 @@ def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:
     return definicao.name if escopo == MODULO else f"{escopo}.{definicao.name}"
 
 
+def nome_levantado(no: ast.AST) -> str | None:
+    """O nome da exceção em ``raise X`` ou ``raise X(...)``; ``None`` fora de ``raise`` ou sem nome simples."""
+    if not isinstance(no, ast.Raise):
+        return None
+    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
+    return alvo.id if isinstance(alvo, ast.Name) else None
+
+
 def levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
     """``raise NotImplementedError`` ou ``raise NotImplementedError(...)``."""
-    if not isinstance(no, ast.Raise):
-        return False
-    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
-    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
+    return nome_levantado(no) == "NotImplementedError"
 
 
 def e_stub(funcao: Funcao) -> bool:

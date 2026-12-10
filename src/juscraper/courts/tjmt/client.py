@@ -9,11 +9,12 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
+from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
-from .schemas import InputCJSGTJMT, TipoConsulta
+from .schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 
 class TJMTScraper(HTTPScraper):
@@ -73,7 +74,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
@@ -82,7 +83,7 @@ class TJMTScraper(HTTPScraper):
         classe: str | list[str] | None = None,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -90,7 +91,8 @@ class TJMTScraper(HTTPScraper):
         baixada é uma resposta da API, sem parsear.
 
         Returns:
-            Resposta JSON de cada página, na ordem pedida.
+            Resposta JSON de cada página, na ordem pedida; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJMT,
@@ -110,31 +112,26 @@ class TJMTScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            tipo_consulta=inp.tipo_consulta,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            relator=inp.relator,
-            orgao_julgador=inp.orgao_julgador,
-            tipo_processo=inp.tipo_processo,
-            classe=inp.classe,
-            thesaurus=inp.thesaurus,
-            quantidade_por_pagina=inp.tamanho_pagina,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            session=self.session,
-            api_config_provider=self._get_cached_api_config,
-            auto_chunk=inp.auto_chunk,
-        )
 
-    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+        def baixar(retomada: Retomada | None) -> list:
+            busca = montar_busca(
+                inp,
+                request_fn=self._request_with_retry,
+                session=self.session,
+                api_config_provider=self._get_cached_api_config,
+                sleep_time=self.sleep_time,
+            )
+            return baixar_cjsg(inp, busca, retomada=retomada)
+
+        return baixar_com_retomada(inp, tribunal="TJMT", metodo="cjsg", baixar=baixar)
+
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
         """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Respostas JSON brutas, uma por
-                página.
+                página, ou a pasta de ``retomada``, cujas tabelas são
+                juntadas.
             tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``.
                 Mantido por compatibilidade; a resposta da API já traz o
                 tipo de cada documento.
@@ -144,7 +141,9 @@ class TJMTScraper(HTTPScraper):
                 as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
                 resultados, sai vazio com as mesmas colunas.
         """
-        return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
+        return tabela_da_retomada(
+            resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta), tribunal="TJMT", metodo="cjsg",
+        )
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -153,7 +152,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
@@ -189,7 +188,7 @@ class TJMTScraper(HTTPScraper):
                 (``"João da Silva"`` vai como ``"JOAO DA SILVA"``). A API
                 atual não aceita mais o identificador numérico, que é
                 rejeitado antes da rede. Nome com vírgula levanta
-                ``ValueError``, porque a API a lê como separador e somaria
+                ``ValidationError``, porque a API a lê como separador e somaria
                 os resultados de cada parte. ``None`` não filtra.
             orgao_julgador: Nome do órgão julgador, como
                 aparece na coluna ``orgao_julgador`` (ex.:
@@ -197,7 +196,8 @@ class TJMTScraper(HTTPScraper):
                 normalização de ``relator`` e a mesma recusa de vírgula.
                 ``None`` não filtra.
             tipo_processo: ``"Civel"``, ``"Cível"`` ou
-                ``"Criminal"``. ``None`` não filtra.
+                ``"Criminal"``; outro valor levanta ``ValidationError``.
+                ``None`` não filtra.
             thesaurus: Se ``True``, a API amplia a busca com
                 sinônimos. Default ``False``.
             tamanho_pagina: Documentos por página, de 1 a 10.000.
@@ -219,12 +219,12 @@ class TJMTScraper(HTTPScraper):
                 lista soma as classes
                 (``["Apelação Cível", "Agravo de Instrumento"]``); nela, o
                 nome que não existe é ignorado, sem aviso. Texto com vírgula
-                levanta ``ValueError``: a classe com vírgula no nome vai
+                levanta ``ValidationError``: a classe com vírgula no nome vai
                 dentro de uma lista
                 (``["Exceção de Incompetência, Suspeição e Impedimento"]``),
                 e chega à API com a vírgula trocada por U+FF0C, a forma que
                 filtrou essas classes em 16/11/2026. Lista sem nomes levanta
-                ``ValueError``. ``None`` não filtra.
+                ``ValidationError``. ``None`` não filtra.
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca
                 com mais de 10.000 resultados é dividida em janelas de data de
                 publicação que cabem no teto da API, da mais recente para a
@@ -240,31 +240,42 @@ class TJMTScraper(HTTPScraper):
                 sozinho passa do teto vem até o teto, com ``UserWarning``.
                 Com ``False``, ``None`` baixa até o teto e emite
                 ``UserWarning``. Sem efeito com ``paginas`` explícito.
-            **kwargs: Nenhum nome extra é aceito. Qualquer nome,
+            **kwargs: Filtro aceito só por nome. Qualquer outro nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Kwarg desconhecido ou sem suporte na API
                 (``data_julgamento_*``).
-            ValidationError: Para os demais erros de validação do schema,
-                como ``relator``, ``orgao_julgador`` ou ``classe`` passados
-                como número, ``tipo_consulta`` desconhecido e
-                ``tamanho_pagina`` menor que 1 ou booleano.
-            ValueError: Data inválida ou início depois do fim; ``relator``,
-                ``orgao_julgador`` ou ``classe`` só com dígitos; ``relator``,
-                ``orgao_julgador`` ou ``classe`` em texto com vírgula;
-                ``classe`` em lista sem nomes; ``tipo_processo`` desconhecido;
-                ``tamanho_pagina`` acima de 10.000; página além do teto de
-                10.000 resultados.
+            ValidationError: Para os demais erros de validação do schema
+                (subclasse de ``ValueError``): ``relator``,
+                ``orgao_julgador`` ou ``classe`` passados como número ou só
+                com dígitos; ``relator``, ``orgao_julgador`` ou ``classe``
+                em texto com vírgula; ``classe`` em lista sem nomes;
+                ``tipo_consulta`` ou ``tipo_processo`` desconhecido;
+                ``tamanho_pagina`` menor que 1, acima de 10.000 ou booleano.
+            ValueError: Data inválida ou início depois do fim; página além do
+                teto de 10.000 resultados.
             TJMTConfigError: A configuração pública do portal não foi
                 encontrada ou aponta para outra API.
-            TJMTResponseError: A API respondeu com erro ou num formato
-                inesperado.
-            ColetaParcialError: Quando uma requisição falha depois de a busca
-                ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, também em ``cjsg_download``, e a mensagem
-                diz o intervalo que falta.
+            TJMTResponseError: A API respondeu com erro no envelope ou sem a
+                lista ou a contagem de resultados. A mensagem traz a URL, o
+                status e o começo do corpo.
+            TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
+                ``InvalidJSONResponseError`` (``json_invalido`` em
+                ``motivo_falha``), quando o corpo não é JSON, também depois
+                das novas tentativas, ou é JSON que não é objeto.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não.
+                ``.resultado`` traz o DataFrame do que foi baixado, também em
+                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
+                páginas que faltam.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais

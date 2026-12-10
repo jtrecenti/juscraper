@@ -3,13 +3,25 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
+from juscraper.core.avisos import avisar
 from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.utils.pagination import exigir_pagina
+from juscraper.utils.texto import chave_de_comparacao
 
-from .download import TJPREmentaIndisponivelError, get_ementa_completa
+from .download import _RESULTADOS, TJPREmentaIndisponivelError, get_ementa_completa
 
 _FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREmentaIndisponivelError)
+
+#: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
+EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
+_CHAVE_EMENTA_PENDENTE = chave_de_comparacao(EMENTA_PENDENTE)
+
+
+def _ementa_pendente(texto: str) -> bool:
+    """Diz se ``texto`` é o aviso do portal de ementa não liberada, e não uma ementa."""
+    return chave_de_comparacao(texto) == _CHAVE_EMENTA_PENDENTE
 
 
 def _extract_processo(dados_td: Tag) -> str:
@@ -60,7 +72,8 @@ def _extract_ementa(
     meio da palavra ("<span>DANO</span>S MORAIS"). Sem ``request_fn`` a ementa
     fica truncada; o ``criterio`` vazio não impede a busca da completa. A
     decisão sem ementa (monocrática, em geral) vem com o ``div`` vazio e sai
-    ``None``.
+    ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
+    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
     """
     truncada = "leia mais" in ementa_td.get_text().lower()
     ementa_el = ementa_td.find("div", id=f"ementa{id_registro}") or ementa_td
@@ -68,6 +81,8 @@ def _extract_ementa(
     for link in ementa_el.find_all("a"):
         link.decompose()
     ementa = str(ementa_el.get_text()).strip()
+    if _ementa_pendente(ementa):
+        return None
     if not truncada or not id_registro or request_fn is None:
         return ementa or None
 
@@ -144,10 +159,38 @@ def _parse_row(
     return resultado
 
 
+def _linha_com_ementa_pendente(row: Tag) -> bool:
+    cols = row.find_all("td")
+    return len(cols) >= 2 and _ementa_pendente(cols[1].get_text())
+
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer;
 # com ``incluir_corte_idh``, toda linha (do TJ e da Corte IDH) traz ``fonte`` e ``caso``.
 _COLUNAS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
 _COLUNAS_CORTE_IDH = ["fonte", "caso"]
+
+
+def ajustar_tabela_gravada(tabela: pd.DataFrame, *, incluir_corte_idh: bool) -> pd.DataFrame:
+    """A tabela de uma pasta de ``retomada`` como :func:`cjsg_parse` a daria com ``incluir_corte_idh``.
+
+    A pasta guarda as páginas lidas como a coleta as leu: com as linhas da
+    Corte IDH e as colunas ``fonte`` e ``caso`` só quando a coleta foi feita
+    com ``incluir_corte_idh=True``. Dessa tabela sai também a sem a Corte IDH;
+    o contrário não tem como.
+
+    Raises:
+        ValueError: Com ``incluir_corte_idh=True`` e a pasta coletada sem a
+            Corte IDH.
+    """
+    gravada_com_corte_idh = "fonte" in tabela.columns
+    if incluir_corte_idh == gravada_com_corte_idh:
+        return tabela
+    if incluir_corte_idh:
+        raise ValueError(
+            "TJPR: a pasta de retomada foi coletada sem as linhas da Corte IDH. Para tê-las, colete em outra "
+            "pasta com cjsg(..., incluir_corte_idh=True)."
+        )
+    return tabela.loc[tabela["fonte"] != "Corte IDH", _COLUNAS].reset_index(drop=True)
 
 
 def cjsg_parse(
@@ -166,9 +209,22 @@ def cjsg_parse(
     serve ao parse offline de páginas já baixadas.
 
     ``incluir_corte_idh``: ver :meth:`TJPRScraper.cjsg`.
+
+    A decisão cuja ementa o portal ainda não liberou ao público (ele mostra
+    :data:`EMENTA_PENDENTE` no lugar do texto) sai com ``ementa`` ``None``, e
+    um ``UserWarning`` diz quantas linhas ficaram assim.
+
+    Raises:
+        PaginaInesperadaError: Um HTML não é página de resultados
+            (``#navigator``), como a da intranet ou de erro; o download
+            levanta o mesmo erro.
     """
     resultados = []
+    n_pendentes = 0
     for html in htmls:
+        # A página da intranet ou de erro no lugar dos resultados, que o
+        # download também levanta, não é busca sem resultado.
+        exigir_pagina(html, _RESULTADOS)
         soup = BeautifulSoup(html, "html.parser")
         tabela = soup.select_one("table.resultTable.jurisprudencia")
         if not tabela:
@@ -177,6 +233,12 @@ def cjsg_parse(
             result = _parse_row(row, criterio, request_fn, incluir_corte_idh=incluir_corte_idh)
             if result is not None:
                 resultados.append(result)
+                n_pendentes += _linha_com_ementa_pendente(row)
+    if n_pendentes:
+        avisar(
+            f"TJPR: {n_pendentes} de {len(resultados)} decisão(ões) sem ementa liberada pelo portal "
+            f"(\"{EMENTA_PENDENTE}\"); nessas linhas, ementa sai None."
+        )
     df = pd.DataFrame(resultados, columns=_COLUNAS + (_COLUNAS_CORTE_IDH if incluir_corte_idh else []))
     coerce_br_date_columns(df, ["data_julgamento"])
     return df

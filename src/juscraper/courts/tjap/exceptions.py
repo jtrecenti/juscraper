@@ -11,12 +11,20 @@ from __future__ import annotations
 
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 
+# Separador da pilha de chamadas do servidor que o Tucujuris manda em
+# ``detalhe`` (``call_user_func << ExceptionListenerWrapper.__invoke << ... <<
+# Application.run``), visto em 30/11/2026 na recusa da busca sem critério.
+_PILHA_DO_SERVIDOR = " << "
+
 
 class TJAPApiError(_RecriaSemInit, HTTPSemanticError):
     """Envelope de erro do Tucujuris (``status == "ERRO"``) numa resposta HTTP-200.
 
     Carrega a ``mensagem`` e o ``detalhe`` brutos do backend para o usuário
     entender o que aconteceu, em vez de receber um DataFrame vazio silencioso.
+    O texto do erro traz a ``mensagem`` e o ``detalhe``, salvo quando o
+    ``detalhe`` é a pilha de chamadas interna do servidor, que fica só no
+    atributo.
     """
 
     def __init__(self, mensagem: str, detalhe: str | None = None) -> None:
@@ -33,7 +41,7 @@ class TJAPApiError(_RecriaSemInit, HTTPSemanticError):
     @staticmethod
     def _build_message(mensagem: str, detalhe: str | None) -> str:
         msg = f"TJAP (Tucujuris) devolveu erro: {mensagem!r}."
-        if detalhe:
+        if detalhe and _PILHA_DO_SERVIDOR not in detalhe:
             msg += f" Detalhe: {detalhe!r}"
         return msg
 

@@ -7,7 +7,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.stf.download import build_payload, traduzir_operadores
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado
-from tests.stf._collection_helpers import Source, add_sample, assert_filtros_no_corpo, make_rows
+from tests.stf._collection_helpers import Source, add_sample, assert_filtros_no_corpo, filtros, make_rows
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
 
@@ -139,7 +139,7 @@ def test_data_isolada_invalida_falha_antes_de_efeitos(stf, mocker, tmp_path, met
     diretorio = tmp_path / "checkpoint"
     filtros = {f"data_{eixo}_{limite}": data}
     if metodo == "listar_decisoes":
-        filtros["checkpoint_dir"] = diretorio
+        filtros["retomada"] = diretorio
 
     # A mensagem nomeia o limite informado, não o outro lado do par.
     with pytest.raises(ValueError, match=f"'data_{eixo}_{limite}' inválida"):
@@ -163,13 +163,15 @@ def test_intervalo_invertido_continua_rejeitado(stf, metodo, eixo):
 
 def test_build_payload_aplica_filtros_como_o_portal():
     body = build_payload(
-        "terceiriz$ ou pejotização",
+        filtros(
+            "terceiriz$ ou pejotização",
+            base="acordaos",
+            classe="Rcl",
+            buscar_em="inteiro_teor",
+            data_publicacao_fim="20082023",
+        ),
         pagina=3,
         tamanho_pagina=50,
-        base="acordaos",
-        classe="Rcl",
-        buscar_em="inteiro_teor",
-        data_publicacao_fim="20082023",
     )
     consulta = body["query"]["function_score"]["query"]["bool"]
 
@@ -187,21 +189,21 @@ def test_build_payload_aplica_filtros_como_o_portal():
 
 
 def test_build_payload_with_only_start_date():
-    body = build_payload(data_julgamento_inicio="01012024")
+    body = build_payload(filtros(data_julgamento_inicio="01012024"))
     filters = body["query"]["function_score"]["query"]["bool"]["filter"]
     assert filters[-1] == {"range": {"julgamento_data": {"format": "ddMMyyyy", "from": "01012024"}}}
 
 
 def test_build_payload_sem_pesquisa_busca_tudo_e_encurta_ultima_pagina():
-    body = build_payload(pagina=1429, tamanho_pagina=7)
+    body = build_payload(filtros(), pagina=1429, tamanho_pagina=7)
     assert body["query"]["function_score"]["query"]["bool"]["filter"][0]["query_string"]["query"] == "*"
     assert (body["from"], body["size"]) == (9996, 4)
 
 
 @pytest.mark.parametrize("base", ["decisoes", "acordaos"])
 def test_build_payload_desempata_score_por_id_sem_mutar_o_template(base):
-    build_payload(base=base)
-    assert build_payload(base=base)["sort"] == [{"_score": "desc"}, {"id": "asc"}]
+    build_payload(filtros(base=base))
+    assert build_payload(filtros(base=base))["sort"] == [{"_score": "desc"}, {"id": "asc"}]
 
 
 @pytest.mark.parametrize(

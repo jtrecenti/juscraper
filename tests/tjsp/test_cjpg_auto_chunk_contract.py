@@ -4,7 +4,7 @@ Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
 ``id_processo`` (chave canônica do parser cjpg, vide
 ``_esaj/cjpg_parse.py``).
 """
-from datetime import date
+import warnings
 
 import pandas as pd
 import pytest
@@ -171,21 +171,24 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker):
 # ``_inicio=01/01/1990``) e emite ``UserWarning``.
 
 
-def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(tmp_path, mocker):
-    """Só ``data_julgamento_inicio`` → ``cjpg_download`` recebe ``_fim=hoje``."""
+def test_cjpg_so_data_inicio_deixa_o_fim_aberto_para_o_download(tmp_path, mocker):
+    """Só ``data_julgamento_inicio`` numa janela só: ``cjpg_download`` recebe o fim aberto.
+
+    O pipeline do download o completa com hoje (ou com o fim da primeira
+    sessão da pasta de ``retomada``), avisa uma vez e o leva ao manifesto da
+    pasta. O auto-chunk só o completa para decidir as janelas, sem aviso.
+    """
     download, _ = _patch_pipeline(mocker)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
     download.assert_called_once()
     _, kwargs = download.call_args
-    # Janela curta (~33 dias) cabe em 1 chunk → caminho noop, kwargs
-    # carregam a data autopreenchida explicitamente.
-    hoje = date.today().strftime("%d/%m/%Y")
     assert kwargs["data_julgamento_inicio"] == "01/04/2026"
-    assert kwargs["data_julgamento_fim"] == hoje
+    assert kwargs["data_julgamento_fim"] is None
 
 
 def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):

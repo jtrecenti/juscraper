@@ -17,13 +17,14 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
 from .download import MAX_TAMANHO_PAGINA
 
 
-class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJDFT ``cjsg`` / ``cjsg_download``.
 
     Endpoint REST JSON. Os filtros de data (``data_julgamento_*`` / ``data_publicacao_*``)

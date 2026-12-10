@@ -10,28 +10,53 @@ from __future__ import annotations
 import datetime
 from typing import Literal
 
+from pydantic import field_validator, model_validator
+
 from ...schemas import (
+    AutoChunkMixin,
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
+    RetomadaMixin,
     SearchBase,
 )
+from ...utils.cnj import clean_cnj
+from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML com captcha numerico de 5 digitos decodificado via
     ``txtcaptcha``. Kwargs desconhecidos sao rejeitados por
     ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
+    portal recusa por passar de 5.000 resultados ("muitos resultados").
+    ``retomada`` (de :class:`RetomadaMixin`) é a pasta da coleta retomável.
+    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
+    do captcha: o formulario exige as palavras ou um campo que a biblioteca
+    nao envia (orgao julgador, relator, referencia legislativa).
     """
 
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"
     order_by: Literal[0, 1, 2, "0", "1", "2"] = 2
     tamanho_pagina: Literal[10, 20, 50] = 10
+
+    @model_validator(mode="after")
+    def _exige_palavras(self) -> InputCJSGTJMG:
+        # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
+        # ao formulario com "Informe o(a) Criterio de pesquisa "palavras". ...
+        # * pelo menos um dos campos e obrigatorio."; as datas nao estao no grupo.
+        exigir_algum_criterio(
+            "TJMG cjsg",
+            'O formulário exige "palavras" ou outro campo do grupo obrigatório (órgão julgador, relator, '
+            "referência legislativa), que a biblioteca não envia; as datas não bastam.",
+            pesquisa=self.pesquisa,
+        )
+        return self
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
@@ -49,13 +74,25 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     proc_numero: str | None = None
 
 
-class InputCPOSGTJMG(CnjInputBase):
+class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`TJMGScraper.cposg` / :meth:`TJMGScraper.cposg_download`.
 
     ``id_cnj`` aceita CNJ (20 digitos) ou numero TJMG (17 digitos, ex.:
     ``1.0000.26.408376-7/001`` — a coluna ``processo_interno`` do ``cjsg``).
     Mascara e opcional.
     """
+
+    @field_validator("id_cnj")
+    @classmethod
+    def _vinte_ou_dezessete_digitos(cls, id_cnj: str | list[str]) -> str | list[str]:
+        numeros = [clean_cnj(numero) for numero in ([id_cnj] if isinstance(id_cnj, str) else id_cnj)]
+        invalidos = [numero for numero in numeros if len(numero) not in (17, 20)]
+        if invalidos:
+            raise ValueError(
+                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
+                f"recebido: {invalidos}"
+            )
+        return id_cnj
 
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):
@@ -65,9 +102,11 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     dicts ``{"tipo", "nome", "baixa", "advogados"}``; ``advogados`` e uma
     lista de ``{"oab", "nome"}``, com ``oab`` ``None`` quando ausente.
     Recursos em segredo de justica vem com ``segredo_justica=True`` e os
-    demais campos ``None``; ``partes=None`` com ``segredo_justica=False``
-    indica falha ao baixar as partes. Numeros nao encontrados geram uma
-    linha so com ``id_cnj`` (fora deste contrato).
+    demais campos ``None``. ``motivo_falha`` e ``None`` no recurso lido e,
+    quando a pagina de partes falhou, traz o motivo dela, com
+    ``partes=None`` (vocabulario em :data:`juscraper.core.failures.MOTIVOS_FALHA`).
+    O numero sem recurso (nao encontrado ou consulta que falhou) gera uma
+    linha so com ``id_cnj`` e ``motivo_falha`` (fora deste contrato).
     """
 
     processo: str
@@ -81,3 +120,4 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
     partes: list[dict] | None = None
+    motivo_falha: str | None = None

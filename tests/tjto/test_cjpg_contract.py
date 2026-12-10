@@ -10,6 +10,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.schemas import InputCJPGTJTO
 from tests._helpers import corpo_enviado, load_sample
 
 CJPG_FIELDS = {
@@ -27,7 +28,7 @@ def _add_post(query: str, *, start: int, sample_path: str) -> None:
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(query, start=start, tip_criterio_inst="1"),
+            build_cjsg_payload(InputCJPGTJTO(pesquisa=query), start=start, instancia="1"),
             allow_blank=True,
         )],
     )

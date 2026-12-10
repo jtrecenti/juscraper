@@ -14,6 +14,11 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
+* ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
+  pelos do windows-1252 que eles representam, nos portais que mandam aspas e
+  travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
+* ``desfazer_mojibake`` desfaz o UTF-8 que a origem gravou como windows-1252
+  (``"IntimaÃ§Ã£o"``), nas duas abas de processos do STM.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
   (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
   mexer em quebras de linha nem em espaços.
@@ -41,7 +46,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
@@ -57,6 +62,17 @@ _Forma = TypeVar("_Forma")
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
+
+# Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
+# (ver :func:`traduzir_c1_cp1252`).
+_C1_PARA_CP1252 = {
+    chr(byte): bytes([byte]).decode("cp1252")
+    for byte in range(0x80, 0xA0)
+    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+}
+# Só o trecho com controle C1 passa pelo mapa: o ``str.translate`` consultaria o
+# mapa a cada caractere da página depois do primeiro acento.
+_C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
 # estilos, que vira ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
@@ -237,14 +253,128 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         >>> ler_data_br("1/2/24") is None
         True
     """
-    if not isinstance(valor, str):
+    lido = _data_e_hora_br(valor)
+    if lido is None:
         return None
-    achado = _DATA_BR_RE.fullmatch(valor.strip())
-    if achado is None or (achado["hora"] is not None and not com_hora):
+    dia, hora = lido
+    return dia if hora is None or com_hora else None
+
+
+def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
+    """A data e a hora (``None`` sem hora) de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``None`` fora do formato.
+
+    A leitura única de :func:`ler_data_br` e :func:`ler_data_hora_br`: a data
+    ou a hora impossível também sai ``None``.
+    """
+    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
         return None
     try:
-        if achado["hora"] is not None:
-            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        if achado["hora"] is None:
+            return dia, None
+        return dia, time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+    except ValueError:
+        return None
+
+
+def ler_data_hora_br(valor: object) -> datetime | None:
+    """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
+
+    A regra de :func:`ler_data_br`, guardando a hora: a data sem hora, a data
+    ou a hora impossível (``"31/02/2024 10:00"``, ``"01/02/2024 25:00"``) e
+    o dígito fora de 0-9 saem ``None``. É a leitura da data com hora que vem
+    de um portal (a autuação e as movimentações do STM).
+
+    Examples: Exemplo
+        >>> ler_data_hora_br("24/09/2025 15:10:17")
+        datetime.datetime(2025, 9, 24, 15, 10, 17)
+        >>> ler_data_hora_br("24/09/2025") is None
+        True
+    """
+    dia, hora = _data_e_hora_br(valor) or (None, None)
+    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+    return None if dia is None or hora is None else datetime.combine(dia, hora)
+
+
+#: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.
+_CP1252_ALTO = {caractere: ord(controle) for controle, caractere in _C1_PARA_CP1252.items()}
+#: Um par de mojibake: o primeiro byte de um caractere UTF-8 de dois bytes lido como windows-1252 ("Ã", "Â")
+#: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
+_PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
+#: Aspas, aspas angulares e reticências (cruas ou do windows-1252), que também fecham uma palavra terminada
+#: num "Ã" legítimo (``"“MAÇÔ``).
+_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\x85")
+
+
+def _par_legitimo(par: re.Match[str]) -> bool:
+    """Se o par é um "Ã" legítimo seguido de espaço ou pontuação, e não mojibake.
+
+    O espaço sem quebra depois de letra maiúscula é o "Ã" do fim da palavra
+    (o mojibake dele, o ``à``, não vem em palavra maiúscula). Aspas e
+    reticências seguidas de algo que não é letra fecham a palavra (o
+    ``"ANTÃ”NIO"``, com letra depois, é o ``Ô``).
+    """
+    texto, inicio, fim = par.string, par.start(), par.end()
+    if texto[inicio + 1] == "\xa0":
+        return inicio > 0 and texto[inicio - 1].isupper()
+    return texto[inicio + 1] in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
+
+
+def _desfazer_par(par: re.Match[str]) -> str:
+    """O caractere que o par codificava; todo par de ``_PAR_MOJIBAKE`` é um UTF-8 de dois bytes válido."""
+    if _par_legitimo(par):
+        return par.group(0)
+    return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
+
+
+def desfazer_mojibake(texto: str) -> str:
+    r"""Desfaz o UTF-8 que a origem gravou como windows-1252 (``"IntimaÃ§Ã£o"`` volta a ``"Intimação"``).
+
+    Troca cada par ``Ã``/``Â`` + segundo byte que volta a um caractere UTF-8
+    válido, e não o texto inteiro, para pegar o texto misto (``"alteração do
+    Ã³rgÃ£o"``), em que a conversão do texto todo falharia no ``ç`` legítimo.
+    Repete até cinco vezes, para o texto convertido mais de uma vez
+    (``"deliberaÃ\x83Â§Ã\x83Â£o"``); só os caracteres de dois bytes, e não
+    os de três (``"â€œ"``, as aspas curvas), que a dupla conversão deixaria
+    sem volta. O controle C1 solto, fora de um par, fica como veio, e o "Ã"
+    legítimo seguido de espaço sem quebra, aspas ou reticências no fim da
+    palavra (``"IRMÃ\xa0DE"``, ``"“MAÇÔ``) também. A caixa não é adivinhada: o texto que a origem passou a
+    maiúsculas depois do mojibake (``"ROGÃ©RIO"``) volta com a letra que o
+    par codificava (``"ROGéRIO"``).
+
+    Examples: Exemplo
+        >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
+        'Intimação do órgão'
+        >>> desfazer_mojibake("SÃO PAULO")
+        'SÃO PAULO'
+    """
+    # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
+    while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
+        texto = novo
+    return texto
+
+
+_DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
+
+
+def ler_data_iso(valor: object) -> date | None:
+    """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
+
+    É a regra única para a data ISO que vem de um portal (a data do item que a
+    divisão por data confere com a janela). O ``date.fromisoformat`` aceitaria
+    também ``20240305`` e ``2024-W10-2``.
+
+    Examples: Exemplo
+        >>> ler_data_iso("2024-03-05")
+        datetime.date(2024, 3, 5)
+        >>> ler_data_iso("20240305") is None
+        True
+    """
+    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
+        return None
+    try:
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
     except ValueError:
         return None
@@ -269,6 +399,18 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
         if col in df.columns:
             df[col] = df[col].map(ler_data_br)
     return coerce_date_columns(df, cols)
+
+
+def traduzir_c1_cp1252(texto: str) -> str:
+    r"""Troca os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252.
+
+    Serve ao HTML de portal que põe no texto os códigos do windows-1252 (aspas
+    curvas, travessão, reticências) como caracteres de controle: ``"\x93x\x94"``
+    vira ``"“x”"``. Em texto sem esses controles, devolve o mesmo texto. Os
+    códigos 0x81, 0x8D, 0x8F, 0x90 e 0x9D, sem caractere no windows-1252,
+    ficam como vieram.
+    """
+    return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
 
 
 @overload
@@ -401,8 +543,9 @@ def exigir_json(resposta: requests.Response, forma: type = object, *, url: str |
     Args:
         resposta: A resposta a ler.
         forma: Tipo exigido do topo do JSON (``dict``, ``list``). O JSON de
-            outro tipo levanta o mesmo erro: para quem consome, os dois são "o
-            corpo não é o JSON esperado". Sem ele, qualquer JSON passa.
+            outro tipo levanta o mesmo erro, com ``forma_errada=True`` e a
+            mensagem de JSON fora da forma esperada. Sem ele, qualquer JSON
+            passa.
         url: Endereço que vai no erro. ``None`` usa ``resposta.url``.
 
     Raises:
@@ -413,5 +556,5 @@ def exigir_json(resposta: requests.Response, forma: type = object, *, url: str |
     except ValueError as exc:  # ``json.JSONDecodeError`` herda de ``ValueError``
         raise InvalidJSONResponseError.da_resposta(resposta, url=url) from exc
     if not isinstance(dados, forma):
-        raise InvalidJSONResponseError.da_resposta(resposta, url=url)
+        raise InvalidJSONResponseError.fora_da_forma(resposta, url=url)
     return dados

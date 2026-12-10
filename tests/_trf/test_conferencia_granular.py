@@ -18,6 +18,7 @@ from juscraper.courts._trf.download import (
     BUSCA,
     DETAIL_PATH,
     DETALHE,
+    DOC_HTML_PATH,
     DOCUMENTOS,
     FORMULARIO,
     MOVIMENTACOES,
@@ -25,20 +26,16 @@ from juscraper.courts._trf.download import (
     ca_da_busca,
     com_paginas_extras,
     conferir,
+    fetch_documento,
     fetch_movs_page,
     paginacao_da_tabela,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import load_sample_bytes
+from tests._trf._samples import cpopg_html
+from tests._trf.trf1_jsf import TRF1JSFScraper
 
 FAMILIA = ("trf1", "trf5", "tjpe")
-
-
-class _TRF1JSF(TRFConsultaScraper):
-    """O portal JSF do TRF1, de onde vêm os samples ``tests/trf1/samples/cpopg``."""
-
-    BASE_URL = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
-    TRIBUNAL_NAME = "TRF1"
 
 
 class _TRF5(TRFConsultaScraper):
@@ -48,18 +45,10 @@ class _TRF5(TRFConsultaScraper):
 
 # O raspador de cada tribunal da família, com o host dos samples.
 RASPADORES: dict[str, type[TRFConsultaScraper]] = {
-    "trf1": _TRF1JSF,
+    "trf1": TRF1JSFScraper,
     "trf5": _TRF5,
     "tjpe": TJPEConsultaPublicaScraper,
 }
-
-
-def _detalhe(tribunal: str, nome: str) -> str:
-    return load_sample_bytes(tribunal, f"cpopg/{nome}").decode("latin-1")
-
-
-def _fragmento(tribunal: str, nome: str) -> str:
-    return load_sample_bytes(tribunal, f"cpopg/{nome}").decode("utf-8")
 
 
 # --- tipo da página -----------------------------------------------------------
@@ -68,10 +57,10 @@ def _fragmento(tribunal: str, nome: str) -> str:
 @pytest.mark.parametrize("tribunal", FAMILIA)
 def test_paginas_de_cada_etapa_sao_reconhecidas(tribunal: str) -> None:
     """Formulário, busca e detalhe reais de cada tribunal da família passam na conferência."""
-    assert FORMULARIO.reconhece(_detalhe(tribunal, "form_initial.html"))
+    assert FORMULARIO.reconhece(cpopg_html(tribunal, "form_initial.html"))
     for busca in ("search_one_result.html", "search_no_results.html"):
-        assert BUSCA.reconhece(_fragmento(tribunal, busca))
-    assert DETALHE.reconhece(_detalhe(tribunal, "detail_normal.html"))
+        assert BUSCA.reconhece(cpopg_html(tribunal, busca, "utf-8"))
+    assert DETALHE.reconhece(cpopg_html(tribunal, "detail_normal.html"))
 
 
 # Os tribunais da família com as páginas de erro com HTTP 200 capturadas
@@ -87,7 +76,7 @@ PAGINAS_DE_ERRO = [
 @pytest.mark.parametrize(("tribunal", "pagina"), PAGINAS_DE_ERRO)
 def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(tribunal: str, pagina: str) -> None:
     """O redirecionamento para o login e o "Acesso negado!" não são formulário, busca nem detalhe."""
-    html = _detalhe(tribunal, pagina)
+    html = cpopg_html(tribunal, pagina)
     assert not any(esperada.reconhece(html) for esperada in (FORMULARIO, BUSCA, DETALHE))
 
 
@@ -106,7 +95,7 @@ def test_redirecionamento_ao_login_e_sessao_expirada(tribunal: str, pagina: str,
     """O redirecionamento Ajax para o login levanta ``SessaoExpiradaError``, que pede a renovação da sessão."""
     sigla = tribunal.upper()
     with pytest.raises(SessaoExpiradaError, match=rf"{sigla} .*redireciona para o login") as exc_info:
-        conferir(_fragmento(tribunal, pagina), esperada, sigla, pagina=2)
+        conferir(cpopg_html(tribunal, pagina, "utf-8"), esperada, sigla, pagina=2)
     assert exc_info.value.tribunal == sigla
     assert exc_info.value.pagina == 2
 
@@ -116,8 +105,39 @@ def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
     """O "Acesso negado!" do detalhe (token ``ca`` vencido) é página inesperada, sem renovação da sessão."""
     sigla = tribunal.upper()
     with pytest.raises(PaginaInesperadaError, match=f"{sigla} detalhe") as exc_info:
-        conferir(_detalhe(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
+        conferir(cpopg_html(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
     assert not isinstance(exc_info.value, SessaoExpiradaError)
+
+
+# --- peça ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "pagina"),
+    [
+        (tribunal, pagina)
+        for tribunal in COM_PAGINAS_DE_ERRO
+        for pagina in ("peca_erro.html", "peca_sessao_expirada.html")
+    ],
+)
+@responses.activate
+def test_outra_pagina_no_endereco_da_peca_nao_e_peca(tribunal: str, pagina: str) -> None:
+    """A página de erro do PJe ou o formulário servidos no próprio endereço da peça levantam, sem renovar a sessão.
+
+    Guarda contra a volta da conferência só pelo endereço final: antes, a
+    resposta que não passava por redirecionamento era aceita como peça,
+    gravada e, por não estar vazia, nunca pedida de novo
+    (``arquivo_ja_baixado``).
+    """
+    scraper = RASPADORES[tribunal](sleep_time=0)
+    url = scraper.BASE_URL + DOC_HTML_PATH
+    responses.add(responses.GET, url, body=load_sample_bytes(tribunal, f"cpopg/{pagina}"))
+
+    with pytest.raises(PaginaInesperadaError, match=f"{tribunal.upper()} peça") as exc_info:
+        fetch_documento(scraper, scraper.BASE_URL, "abc123", "1")
+    assert not isinstance(exc_info.value, SessaoExpiradaError)
+    assert exc_info.value.url is not None
+    assert exc_info.value.url.startswith(url)
 
 
 # --- busca --------------------------------------------------------------------
@@ -125,13 +145,13 @@ def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
 
 @pytest.mark.parametrize("tribunal", FAMILIA)
 def test_ca_da_busca_le_o_token_ou_none_sem_linhas(tribunal: str) -> None:
-    assert ca_da_busca(_fragmento(tribunal, "search_one_result.html"), tribunal)
-    assert ca_da_busca(_fragmento(tribunal, "search_no_results.html"), tribunal) is None
+    assert ca_da_busca(cpopg_html(tribunal, "search_one_result.html", "utf-8"), tribunal)
+    assert ca_da_busca(cpopg_html(tribunal, "search_no_results.html", "utf-8"), tribunal) is None
 
 
 def test_ca_da_busca_linha_sem_o_link_do_detalhe_levanta() -> None:
     """Linha de processo sem o ``ca=`` (markup novo) não vira processo ausente."""
-    html = _fragmento("trf5", "search_one_result.html").replace("?ca=", "?outro=")
+    html = cpopg_html("trf5", "search_one_result.html", "utf-8").replace("?ca=", "?outro=")
     with pytest.raises(PaginaInesperadaError, match="linha sem o link do detalhe"):
         ca_da_busca(html, "TRF5")
 
@@ -157,7 +177,7 @@ def test_ca_da_busca_linha_sem_o_link_do_detalhe_levanta() -> None:
 )
 def test_paginacao_da_tabela_le_a_contagem_do_painel(tribunal, nome, tabela, n_pags, n_resultados) -> None:
     """A contagem ``N resultados encontrados`` de cada painel dá o total, que bate com o slider."""
-    paginacao = paginacao_da_tabela(_detalhe(tribunal, nome), tabela, tribunal)
+    paginacao = paginacao_da_tabela(cpopg_html(tribunal, nome), tabela, tribunal)
     assert paginacao is not None
     assert paginacao.n_pags == n_pags
     assert paginacao.conferencia.n_resultados == n_resultados
@@ -170,7 +190,7 @@ def test_paginacao_sem_paginador_com_mais_de_uma_pagina_levanta() -> None:
     Antes, a falta do slider virava página única e o processo saía com 15
     das 106 movimentações, sem aviso.
     """
-    detalhe = _detalhe("trf1", "detail_normal.html")
+    detalhe = cpopg_html("trf1", "detail_normal.html")
     assert "new Richfaces.Slider" not in detalhe
     with pytest.raises(PaginaInesperadaError, match=r"106 linhas, 8 páginas de 15, mas o paginador .* não aparece"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF1")
@@ -192,7 +212,7 @@ def test_paginacao_com_a_pagina_1_incompleta_levanta(tribunal, tabela, n_pags) -
     O detalhe real perde a última linha da tabela; contagem e slider ficam
     como vieram. Antes, a conferência da página 1 só exigia uma linha.
     """
-    detalhe = _detalhe(tribunal, "detail_paginated.html")
+    detalhe = cpopg_html(tribunal, "detail_paginated.html")
     inicio = tabela.tbody.search(detalhe).end()
     fim = detalhe.find("</tbody>", inicio)
     ultima = detalhe.rfind("<tr", inicio, fim)
@@ -204,27 +224,27 @@ def test_paginacao_com_a_pagina_1_incompleta_levanta(tribunal, tabela, n_pags) -
 @pytest.mark.parametrize("tribunal", FAMILIA)
 def test_detalhe_sem_o_painel_de_documentos_nao_tem_o_que_paginar(tribunal: str) -> None:
     """Sem o painel da tabela, o detalhe (já conferido como detalhe) sai como veio, sem pedido nem erro."""
-    detalhe = _detalhe(tribunal, "detail_normal.html").replace(DOCUMENTOS.painel, "outroPainel")
+    detalhe = cpopg_html(tribunal, "detail_normal.html").replace(DOCUMENTOS.painel, "outroPainel")
     assert paginacao_da_tabela(detalhe, DOCUMENTOS, tribunal) is None
 
 
 def test_paginacao_sem_a_contagem_levanta() -> None:
     """Painel sem ``N resultados encontrados`` (markup novo) levanta em vez de virar página única."""
-    detalhe = _detalhe("trf5", "detail_normal.html").replace(">15 resultados encontrados<", "><")
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(">15 resultados encontrados<", "><")
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
 
 
 def test_paginacao_com_mais_linhas_que_a_contagem_levanta() -> None:
     """A contagem menor que as linhas do detalhe não é a desta tabela."""
-    detalhe = _detalhe("trf5", "detail_normal.html").replace(">15 resultados", ">3 resultados")
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(">15 resultados", ">3 resultados")
     with pytest.raises(PaginaInesperadaError, match="contagem não é a desta página"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
 
 
 def test_paginador_sem_as_coordenadas_do_post_levanta() -> None:
     """Slider sem ``containerId`` (markup novo) levanta; antes virava ``None`` e a tabela saía com uma página."""
-    detalhe = _detalhe("trf5", "detail_paginated.html").replace("containerId", "outroId")
+    detalhe = cpopg_html("trf5", "detail_paginated.html").replace("containerId", "outroId")
     with pytest.raises(PaginaInesperadaError, match="coordenadas do POST"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
 
@@ -235,13 +255,13 @@ def test_paginador_sem_as_coordenadas_do_post_levanta() -> None:
 @responses.activate
 def test_pagina_que_repete_a_anterior_levanta() -> None:
     """O paginador que devolve a página 2 também como página 3 não duplica linhas sem erro."""
-    scraper = _TRF1JSF(sleep_time=0)
+    scraper = TRF1JSFScraper(sleep_time=0)
     pagina_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html")
     for _ in range(2):
         responses.add(responses.POST, scraper.BASE_URL + DETAIL_PATH, body=pagina_2, content_type="text/xml")
 
     with pytest.raises(PaginaInesperadaError, match=r"página 3 .* repete os itens da página 2"):
-        com_paginas_extras(scraper, _detalhe("trf1", "detail_paginated.html"), MOVIMENTACOES, "ca")
+        com_paginas_extras(scraper, cpopg_html("trf1", "detail_paginated.html"), MOVIMENTACOES, "ca")
 
 
 @pytest.mark.parametrize("tribunal", FAMILIA)
@@ -253,7 +273,7 @@ def test_pagina_2_e_lida_como_utf8_com_o_paginador_do_detalhe(tribunal: str) -> 
     do ``detail_paginated.html`` da mesma captura, lido como o raspador lê; a
     página 2 redesenha o slider dele.
     """
-    paginacao = paginacao_da_tabela(_detalhe(tribunal, "detail_paginated.html"), MOVIMENTACOES, tribunal.upper())
+    paginacao = paginacao_da_tabela(cpopg_html(tribunal, "detail_paginated.html"), MOVIMENTACOES, tribunal.upper())
     assert paginacao is not None
     info = paginacao.paginador
     assert info is not None
@@ -278,10 +298,10 @@ def test_pagina_2_e_lida_como_utf8_com_o_paginador_do_detalhe(tribunal: str) -> 
 def test_pagina_sem_linhas_dentro_do_total_levanta(tribunal: str) -> None:
     """A página 2 com a tabela vazia, dentro do total de páginas, não vira detalhe menor."""
     scraper = RASPADORES[tribunal](sleep_time=0)
-    pagina_2 = _fragmento(tribunal, "movs_page_2.html")
+    pagina_2 = cpopg_html(tribunal, "movs_page_2.html", "utf-8")
     inicio = pagina_2.index("<tr", pagina_2.index(":processoEvento:tb"))
     vazia = pagina_2[:inicio] + pagina_2[pagina_2.index("</tbody>", inicio) :]
     responses.add(responses.POST, scraper.BASE_URL + DETAIL_PATH, body=vazia.encode(), content_type="text/xml")
 
     with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem movimentações"):
-        com_paginas_extras(scraper, _detalhe(tribunal, "detail_paginated.html"), MOVIMENTACOES, "ca")
+        com_paginas_extras(scraper, cpopg_html(tribunal, "detail_paginated.html"), MOVIMENTACOES, "ca")

@@ -1,4 +1,5 @@
 """Contratos do laço comum dos downloads em lote (``juscraper.core.lote``)."""
+import dataclasses
 import logging
 
 import pandas as pd
@@ -6,12 +7,12 @@ import pytest
 
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 
 LOTE = DownloadEmLote(
     origem="tabela",
     colunas=("codigo",),
-    erros_com_motivo=(),
     coluna_caminho="caminho",
     descricao="download(s)",
     logger=logging.getLogger("juscraper.teste"),
@@ -56,7 +57,7 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     pedidos: list[int] = []
     erro = PaginaInesperadaError("show.do devolveu a página de erro", tribunal="TJSP", etapa="show.do")
 
-    with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: resposta_inesperada"):
+    with pytest.warns(UserWarning, match=r"Raspador\.baixar: 1 download\(s\) falharam.*2: resposta_inesperada"):
         df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
 
     assert df["caminho"].isna().tolist() == [False, True, False]
@@ -64,6 +65,37 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     assert df["motivo_falha"].iloc[1] == "resposta_inesperada"
     assert df["motivo_falha"].take([0, 2]).isna().all()
     assert pedidos == [1, 2, 3]
+
+
+class _ErroDeOutraArea(ErroComMotivo):
+    """Exceção com motivo que nenhum lote nomeia."""
+
+    motivo = MOTIVO_NAO_ENCONTRADO
+
+
+def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_e_o_lote_segue():
+    """Sem lista por lote: toda ``ErroComMotivo`` vira linha com o ``motivo`` da classe.
+
+    Vale para todo lote, porque a captura é a constante ``_FALHAS_DA_LINHA`` e
+    nenhum campo de ``DownloadEmLote`` a muda.
+    """
+    pedidos: list[int] = []
+
+    with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: nao_encontrado"):
+        df = baixar_em_lote(
+            pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: _ErroDeOutraArea("x")}, pedidos), LOTE, "Raspador.baixar"
+        )
+
+    assert df["motivo_falha"].iloc[1] == MOTIVO_NAO_ENCONTRADO
+    assert df["motivo_falha"].take([0, 2]).isna().all()
+    assert pedidos == [1, 2, 3]
+
+
+def test_lote_passa_o_sinal_do_nao_encontrado_ao_aviso():
+    lote = dataclasses.replace(LOTE, sinal_nao_encontrado="a fonte diz 404")
+
+    with pytest.warns(UserWarning, match=r"2: nao_encontrado\. nao_encontrado: a fonte diz 404\. As linhas"):
+        baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, "R.baixar")
 
 
 @pytest.mark.parametrize("erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x")])
@@ -86,6 +118,14 @@ def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):
     assert not (tmp_path / "a.tmp").exists()
 
 
+def test_gravar_arquivo_cria_as_pastas_que_faltam(tmp_path):
+    destino = tmp_path / "processo" / "pecas" / "a.pdf"
+
+    assert gravar_arquivo(b"%PDF", destino) == destino
+    assert destino.read_bytes() == b"%PDF"
+    assert not destino.with_suffix(".tmp").exists()
+
+
 def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recwarn):
     # O cjsg/cjpg sem resultado devolve ``pd.DataFrame()``, de forma (0, 0).
     pedidos: list[int] = []
@@ -101,3 +141,26 @@ def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recw
 def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():
     with pytest.raises(ValueError, match=r"tabela sem as colunas \['codigo'\]"):
         baixar_em_lote(pd.DataFrame(columns=["outra"]), _baixar({}, []), LOTE, "Raspador.baixar")
+
+
+@pytest.mark.parametrize(
+    ("valores", "esperado"),
+    [
+        ({"processo": "0001", "codigo": 7}, "0001"),
+        ({"processo": float("nan"), "codigo": 123.0}, "123"),
+        ({"processo": None, "codigo": "abc"}, "abc"),
+        ({"processo": "  ", "codigo": pd.NA}, "(sem processo nem codigo)"),
+        ({"processo": pd.NaT, "codigo": None}, "(sem processo nem codigo)"),
+        ({"processo": 1.5, "codigo": None}, "1.5"),
+    ],
+)
+def test_rotulo_da_linha_pula_a_celula_vazia(valores, esperado):
+    (linha,) = pd.DataFrame([valores]).astype(object).itertuples(index=False)
+
+    assert rotulo_da_linha(linha, "processo", "codigo") == esperado
+
+
+def test_rotulo_da_linha_sem_a_coluna():
+    (linha,) = pd.DataFrame({"outra": [1]}).itertuples(index=False)
+
+    assert rotulo_da_linha(linha, "processo") == "(sem processo)"

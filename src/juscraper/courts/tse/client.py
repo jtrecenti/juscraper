@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import numbers
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NoReturn
@@ -11,18 +10,16 @@ from typing import Any, ClassVar, NoReturn
 import numpy as np
 import pandas as pd
 
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.core.parse_utils import exigir_json
 
 from .download import (
     CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
-    CodigoInvalidoError,
-    InteiroTeorIndisponivelError,
     catalogo_url,
     inteiro_teor_url,
     normalizar_codigo_decisao,
@@ -30,6 +27,7 @@ from .download import (
     pdf_da_resposta,
 )
 from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, parse_lista, parse_registros
+from .schemas import InputBaixarInteirosTeoresTSE
 
 logger = logging.getLogger("juscraper.tse")
 
@@ -44,11 +42,10 @@ RECUSAS_SEGUIDAS = 2
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="codigos_decisao",
     colunas=(COLUNA_CODIGO_DECISAO,),
-    erros_com_motivo=(InteiroTeorIndisponivelError, CodigoInvalidoError),
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: str(linha.codigo_decisao),
+    rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
     encerrar=lambda motivos: motivos[-RECUSAS_SEGUIDAS:] == [MOTIVO_LIMITE_DE_REQUISICOES] * RECUSAS_SEGUIDAS,
 )
 
@@ -191,7 +188,9 @@ class TSEScraper(HTTPScraper):
         """
         return parse_registros(self._catalogo("normas", tribunal), "normas", COLUNAS_NORMAS)
 
-    def baixar_inteiro_teor(self, codigo_decisao: int | np.integer | float | str, diretorio: str | None = None) -> str:
+    def baixar_inteiro_teor(
+        self, codigo_decisao: int | np.integer | float | str, diretorio: str | Path | None = None
+    ) -> str:
         """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
 
         Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
@@ -200,6 +199,10 @@ class TSEScraper(HTTPScraper):
         basta para achar a decisão. Pedidos seguidos guardam ``sleep_time``
         entre si, também entre instâncias diferentes do raspador no mesmo
         processo; processos diferentes não se enxergam.
+
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
+        sem pedido nem espera; o arquivo que não começa assim (vazio, uma
+        página HTML) é baixado outra vez.
 
         Args:
             codigo_decisao: Código da decisão no portal (o
@@ -228,13 +231,21 @@ class TSEScraper(HTTPScraper):
             >>> caminho = tse.baixar_inteiro_teor(3522031)
         """
         codigo = normalizar_codigo_decisao(codigo_decisao)
-        with self._intervalo_inteiro_teor.pedido(self.sleep_time):
-            resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf"
-        return str(gravar_arquivo(pdf_da_resposta(resposta, codigo), destino))
+
+        def pedir() -> bytes:
+            with self._intervalo_inteiro_teor.pedido(self.sleep_time):
+                resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
+            return pdf_da_resposta(resposta, codigo)
+
+        return baixar_pdf(destino, pedir)
 
     def baixar_inteiros_teores(
-        self, codigos_decisao: Iterable[int | np.integer | float | str], diretorio: str | None = None
+        self,
+        codigos_decisao: Iterable[int | np.integer | float | str],
+        diretorio: str | Path | None = None,
+        *,
+        retomada: str | Path | None = None,
     ) -> pd.DataFrame:
         """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
 
@@ -248,13 +259,24 @@ class TSEScraper(HTTPScraper):
         Args:
             codigos_decisao: Códigos das decisões, como
                 em :meth:`baixar_inteiro_teor`; uma lista ou a coluna de um
-                DataFrame. Código repetido é baixado de novo.
+                DataFrame. Código repetido, como o que já está em ``diretorio``, sai com o caminho do
+                PDF gravado, sem pedido nem espera.
             diretorio: Pasta de destino, como em
                 :meth:`baixar_inteiro_teor`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma lista de códigos e
+                a mesma pasta baixa só as que faltam ou que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                tabela devolvida é a da pasta, com índice novo. A pasta com
+                outra lista levanta ``PastaRecusadaError`` antes de qualquer
+                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Raises:
-            TypeError: ``codigos_decisao`` é um código só (texto ou inteiro),
-                e não uma coleção deles.
+            TypeError: ``codigos_decisao`` é um código só (texto, bytes
+                ou inteiro), a tabela inteira (passe a coluna), um dicionário
+                ou outro valor que não é coleção deles.
+            pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
+                errado; nada é pedido.
 
         Returns:
             Colunas ``codigo_decisao`` (como veio na entrada),
@@ -275,13 +297,16 @@ class TSEScraper(HTTPScraper):
             >>> tse = jus.scraper("tse")
             >>> baixados = tse.baixar_inteiros_teores([2972172, 3522031])
         """
-        if isinstance(codigos_decisao, (str, bytes, numbers.Real)):
-            raise TypeError(
-                "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
-            )
+        # O validador do schema transforma a coleção em lista: o construtor tipado não aceita o ``Iterable``.
+        inp = InputBaixarInteirosTeoresTSE.model_validate(
+            {"codigos_decisao": codigos_decisao, "diretorio": diretorio, "retomada": retomada}
+        )
+        tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(inp.codigos_decisao, dtype=object)})
         return baixar_em_lote(
-            pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(list(codigos_decisao), dtype=object)}),
-            lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, diretorio),
+            tabela,
+            lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
             "TSEScraper.baixar_inteiros_teores",
+            inp=inp,
+            tribunal="TSE",
         )

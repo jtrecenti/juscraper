@@ -10,9 +10,10 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.waf import USER_AGENT
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
+from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
@@ -98,28 +99,28 @@ class TJTOScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJTO.")
 
-    def _download_internal(self, inp: InputCJSGTJTO | InputCJPGTJTO, instancia: str) -> list:
+    def _download_internal(self, inp: InputCJSGTJTO | InputCJPGTJTO, instancia: str) -> list | str:
         """Shared download logic for cjsg and cjpg.
 
         Receives a validated pydantic instance and dispatches to the
         download manager. ``instancia`` is the only field that varies
         between cjsg (``"2"``) and cjpg (``"1"``); it does not live in
         the schema because it is set by the calling method, not the user.
+        Com ``retomada``, devolve a pasta; o método (``cjsg`` ou ``cjpg``)
+        entra na identidade da busca no lugar da ``instancia``.
         """
-        type_minuta = TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
-
-        return cjsg_download_manager(
-            termo=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            type_minuta=type_minuta,
-            tip_criterio_inst=instancia,
-            tip_criterio_data=inp.ordenacao,
-            numero_processo=inp.numero_processo or "",
-            dat_jul_ini=inp.data_julgamento_inicio or "",
-            dat_jul_fim=inp.data_julgamento_fim or "",
-            soementa=inp.soementa,
+        metodo = "cjsg" if instancia == "2" else "cjpg"
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJTO",
+            metodo=metodo,
+            baixar=lambda retomada: cjsg_download_manager(
+                inp,
+                instancia=instancia,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
         )
 
     # --- cjsg (2o grau) ---
@@ -136,14 +137,15 @@ class TJTOScraper(HTTPScraper):
         *,
         soementa: bool = False,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista de páginas HTML cruas.
+            Lista de páginas HTML cruas; com ``retomada``, a pasta, que
+                :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJTO,
@@ -161,16 +163,17 @@ class TJTOScraper(HTTPScraper):
         )
         return self._download_internal(inp, instancia="2")
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJTO", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -204,7 +207,13 @@ class TJTOScraper(HTTPScraper):
             data_julgamento_fim: Data final
                 (mesmos formatos).
             soementa: Se ``True``, restringe busca ao texto da ementa.
-            **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJTO`.
+            **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJTO`:
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -261,14 +270,15 @@ class TJTOScraper(HTTPScraper):
         *,
         soementa: bool = False,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
         Aceita os mesmos parâmetros de :meth:`cjpg`; veja lá a
         lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
-            Lista de páginas HTML cruas.
+            Lista de páginas HTML cruas; com ``retomada``, a pasta, que
+                :meth:`cjpg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJPGTJTO,
@@ -286,16 +296,17 @@ class TJTOScraper(HTTPScraper):
         )
         return self._download_internal(inp, instancia="1")
 
-    def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjpg_download`.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjpg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjpg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjpg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJTO", metodo="cjpg")
 
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -328,8 +339,14 @@ class TJTOScraper(HTTPScraper):
                 ``datetime``.
             data_julgamento_fim: Data final, nos mesmos formatos.
             soementa: Se ``True``, restringe a busca ao texto da ementa.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Filtros aceitos pelo schema :class:`InputCJPGTJTO`;
+                nome desconhecido levanta ``TypeError``:
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

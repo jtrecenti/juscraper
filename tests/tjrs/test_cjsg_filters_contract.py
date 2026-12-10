@@ -80,7 +80,7 @@ def test_cjsg_aceita_date_e_datetime_nos_filtros_de_data(mocker):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize(
     ("secao", "no_body"),
-    [("CIVEL", "civel"), ("Cível", "civel"), (" crime ", "crime"), ("", None)],
+    [("CIVEL", "civel"), ("Cível", "civel"), (" crime ", "crime"), ("  CíVel ", "civel"), ("", None)],
 )
 @responses.activate
 def test_cjsg_secao_ignora_caixa_e_acento_e_vazio_nao_filtra(mocker, metodo, secao, no_body):
@@ -94,7 +94,7 @@ def test_cjsg_secao_ignora_caixa_e_acento_e_vazio_nao_filtra(mocker, metodo, sec
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("secao", ["familia", "civil", "todas"])
+@pytest.mark.parametrize("secao", ["familia", "civil", "todas", "☃"])
 @responses.activate
 def test_cjsg_secao_fora_de_civel_e_crime_levanta(metodo, secao):
     """Seção desconhecida falha antes da busca, em vez de cobrir as duas em silêncio."""

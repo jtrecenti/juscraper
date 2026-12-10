@@ -10,7 +10,13 @@ import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
-from juscraper.utils.divisao_por_data import BuscaComTeto, _sem_repetidos, fechar_janela, hoje, partir_ao_meio
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    _sem_repetidos,
+    fechar_janela,
+    hoje,
+)
+from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.params import iter_date_windows, validate_intervalo_datas
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))
@@ -69,9 +75,10 @@ def test_limite_aberto_volta_numa_janela_so(inicio: date | None, fim: date | Non
 def test_partir_ao_meio_cobre_a_janela_com_duas_metades_menores(inicio: date, dias: int) -> None:
     """As duas metades são contíguas, sem dia em comum, a mais antiga primeiro, e cada uma menor que a janela.
 
-    É a regra da divisão por data do TJBA, TJRO, TJMT, TJPB, ComunicaCNJ e da
-    coleta integral do STF; metades menores garantem que a divisão chega ao
-    dia único e termina.
+    É a regra da divisão por data com a contagem parada (TJPA, TJPE,
+    ComunicaCNJ e o Falcão em 10000), da pasta de retomada dividida antes do
+    corte proporcional e da coleta integral do STF; metades menores garantem
+    que a divisão chega ao dia único e termina.
     """
     fim = inicio + timedelta(days=dias)
     (a, b), (c, d) = partir_ao_meio(inicio, fim)
@@ -80,6 +87,24 @@ def test_partir_ao_meio_cobre_a_janela_com_duas_metades_menores(inicio: date, di
     assert c == b + _UM_DIA
     assert b - a < fim - inicio
     assert d - c < fim - inicio
+
+
+@given(_DATAS, st.integers(min_value=1, max_value=20000), st.integers(min_value=2, max_value=500))
+def test_partir_em_cobre_a_janela_com_partes_de_mesmo_tamanho(inicio: date, dias: int, partes: int) -> None:
+    """As partes do corte proporcional são contíguas, sem dia em comum, a mais antiga primeiro, nenhuma vazia.
+
+    Os tamanhos diferem em um dia, no máximo, e com menos dias que partes sai
+    uma por dia: cada parte é menor que a janela, e a divisão termina.
+    """
+    fim = inicio + timedelta(days=dias)
+    janelas = partir_em(inicio, fim, partes)
+    assert len(janelas) == min(partes, dias + 1)
+    assert (janelas[0][0], janelas[-1][1]) == (inicio, fim)
+    assert all(comeco <= final for comeco, final in janelas)
+    for (_, fim_anterior), (comeco, _) in pairwise(janelas):
+        assert comeco == fim_anterior + _UM_DIA
+    tamanhos = {(final - comeco).days for comeco, final in janelas}
+    assert max(tamanhos) - min(tamanhos) <= 1
 
 
 @given(_DATAS, st.integers(min_value=0, max_value=400))

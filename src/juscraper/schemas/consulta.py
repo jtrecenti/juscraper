@@ -9,13 +9,17 @@ scrapers iteram quando recebem lista.
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict
+
+from ..utils.pagination import ImpressaoNaIdentidade
 
 
 class CnjInputBase(BaseModel):
     """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
 
-    id_cnj: str | list[str]
+    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(
         extra="forbid",

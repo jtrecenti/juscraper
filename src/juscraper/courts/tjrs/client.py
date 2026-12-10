@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PERFIL_CJSG, cjsg_download_manager
@@ -92,7 +93,7 @@ class TJRSScraper(HTTPScraper):
         tipo_processo: str | None = None,
         secao: str | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -105,7 +106,8 @@ class TJRSScraper(HTTPScraper):
                 anteriores, já lidas, em DataFrame.
 
         Returns:
-            Lista com o JSON cru de cada página.
+            Lista com o JSON cru de cada página; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRS,
@@ -125,28 +127,21 @@ class TJRSScraper(HTTPScraper):
             tipo_processo=tipo_processo,
             secao=secao,
         )
-        return cjsg_download_manager(
-            termo=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            orgao_julgador=inp.orgao_julgador,
-            relator=inp.relator,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            tipo_processo=inp.tipo_processo,
-            secao=inp.secao,
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRS",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> 'pd.DataFrame':
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> 'pd.DataFrame':
         """Lê as páginas brutas de :meth:`cjsg_download` num DataFrame, uma linha por decisão.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Raises:
             TJRSBuscaError: Quando uma página é o envelope de erro do Solr, e
@@ -156,7 +151,7 @@ class TJRSScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJRS", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -203,8 +198,14 @@ class TJRSScraper(HTTPScraper):
             secao: ``"civel"``, ``"crime"`` ou ``None`` (as
                 duas), sem distinção de caixa nem de acento (``"Cível"``
                 vale). Outro valor levanta ``ValidationError``.
-            **kwargs: Nenhum outro parâmetro é aceito; os filtros aceitos são
-                os parâmetros explícitos, campos de :class:`InputCJSGTJRS`.
+            **kwargs: Só o filtro abaixo, campo de :class:`InputCJSGTJRS`;
+                os demais filtros são os parâmetros explícitos.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são

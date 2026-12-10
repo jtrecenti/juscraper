@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from itertools import chain, islice, pairwise
 from typing import TypeGuard, overload
 
+from ...core.avisos import listar_com_resto
+
 _PAGINAS_FORA_NO_AVISO = 5
 
 
@@ -135,7 +137,7 @@ def pagina_pedida(paginas: Paginas | None, pagina: int) -> bool:
     return pedidas is None or pagina in pedidas
 
 
-def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str) -> list[int]:
+def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str, avisar: bool = True) -> list[int]:
     """As páginas pedidas dentro de ``1..n_pags``, na ordem pedida e sem repetição; as demais vão para o log.
 
     ``paginas=None`` vale todas, de 1 a ``n_pags``. Uma página repetida é
@@ -145,6 +147,8 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str)
     As páginas de fora saem num aviso só, no logger do tribunal
     (``juscraper.<sigla>``), onde já saía antes de o filtro virar helper:
     ``paginas=1000`` numa busca de 7 páginas gera uma linha, não 993.
+    ``avisar=False`` não as registra: a conferência que antecede o laço, que
+    registra as suas.
     """
     pedidas = _pedidas(paginas)
     if pedidas is None:
@@ -158,9 +162,24 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str)
         validas = [pagina for pagina in unicas if 1 <= pagina <= n_pags]
         fora = [pagina for pagina in unicas if not 1 <= pagina <= n_pags]
         primeiras_fora, n_fora = fora[:_PAGINAS_FORA_NO_AVISO], len(fora)
-    if n_fora:
+    if n_fora and avisar:
         _avisar_paginas_fora(primeiras_fora, n_fora, n_pags, tribunal)
     return validas
+
+
+def identificar_selecao(paginas: Paginas | None) -> list[int] | dict[str, int] | None:
+    """A seleção numa forma canônica e serializável em JSON, para a identidade de uma busca retomável.
+
+    ``None`` fica ``None``; o ``range`` crescente vira ``{"inicio", "fim", "passo"}``,
+    sem ser percorrido; a lista vira as páginas sem repetição, na ordem pedida.
+    ``paginas=3`` e ``range(1, 4)`` dão o mesmo valor.
+    """
+    pedidas = _pedidas(paginas)
+    if pedidas is None:
+        return None
+    if isinstance(pedidas, range):
+        return {"inicio": pedidas.start, "fim": pedidas.stop, "passo": pedidas.step}
+    return list(_unicas(pedidas))
 
 
 def descrever_paginas(paginas: Sequence[int]) -> str:
@@ -181,9 +200,7 @@ def descrever_paginas(paginas: Sequence[int]) -> str:
 
 def _avisar_paginas_fora(primeiras: list[int], n_fora: int, n_pags: int, tribunal: str) -> None:
     """Um aviso só com as primeiras páginas fora de ``1..n_pags`` e quantas mais."""
-    listadas = ", ".join(str(pagina) for pagina in primeiras)
-    if n_fora > len(primeiras):
-        listadas += f" e mais {n_fora - len(primeiras)}"
+    listadas = listar_com_resto([str(pagina) for pagina in primeiras], n_fora)
     rotulo = "página" if n_fora == 1 else "páginas"
     logging.getLogger(f"juscraper.{tribunal.lower()}").warning(
         "%s: %s %s fora do intervalo 1-%s", tribunal, rotulo, listadas, n_pags

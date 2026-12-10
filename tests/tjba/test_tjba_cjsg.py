@@ -1,6 +1,13 @@
 """Integration tests for the TJBA scraper."""
-import pytest
+import warnings
+from typing import Any
 
+import pandas as pd
+import pytest
+import requests
+
+from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
 from tests._cjsg_integracao import CJSGComum
 
@@ -36,3 +43,50 @@ class TestCJSGTJBA(CJSGComum):
         df = scraper.cjsg("", numero_recurso=processo, paginas=1)
         assert len(df) >= 1
         assert (df["processo"] == processo).all()
+
+    def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
+        """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
+
+        O teto real (10.000) pediria mil páginas para dividir; com 60, a busca de dois dias (82 decisões em
+        09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
+        terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
+        interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
+        """
+        monkeypatch.setattr(download, "MAX_RESULTS", 60)
+        busca: dict[str, Any] = {
+            "tamanho_pagina": 10, "data_publicacao_inicio": "2025-11-03", "data_publicacao_fim": "2025-11-04",
+        }
+        with warnings.catch_warnings():  # o aviso da divisão, que tem teste próprio
+            warnings.simplefilter("ignore", UserWarning)
+            sem_retomada = scraper.cjsg("dano moral", **busca)
+        pedidos: list[tuple[str, str, int]] = []
+        cair = [True]  # a primeira página 2 (a terceira de uma janela) cai, com as duas anteriores gravadas
+        original = scraper._request_with_retry  # noqa: SLF001 - a queda simulada entra no pedido do raspador
+
+        def contar(*args, **kwargs):
+            variaveis = kwargs["json"]["variables"]
+            filtro = variaveis["decisaoFilter"]
+            pedidos.append((filtro["dataInicial"][:10], filtro.get("dataFinal", "")[:10], variaveis["pageNumber"]))
+            if cair and variaveis["pageNumber"] == 2:
+                raise requests.ConnectionError("queda simulada")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(scraper, "_request_with_retry", contar)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with pytest.raises(ColetaParcialError, match="mesma retomada="):
+                scraper.cjsg("dano moral", retomada=tmp_path, **busca)
+        gravados, interrompida = set(pedidos[:-1]), pedidos[-1]
+        assert interrompida[2] == 2
+        pedidos.clear()
+        cair.clear()
+
+        df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
+
+        pd.testing.assert_frame_equal(df, sem_retomada)
+        contagem = (*interrompida[:2], 0)
+        assert pedidos[:2] == [contagem, interrompida]
+        assert set(pedidos) & gravados == {contagem}
+        pedidos.clear()
+        assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
+        assert pedidos == []  # a coleta completa não pede nada

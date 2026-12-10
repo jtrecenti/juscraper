@@ -13,23 +13,27 @@ from __future__ import annotations
 from typing import Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
     CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     IdFiltro,
     IdFiltroUnico,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
+from ...utils.cnj import clean_cnj
+from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Campos do ``cjsg`` que a base eSAJ le em todo tribunal.
 
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
@@ -51,7 +55,7 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
     orgao_julgador: IdFiltro = None
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
     """Accepted input for TJAC/TJAL/TJAM/TJCE/TJMS ``cjsg``.
 
     Inherits ``extra='forbid'`` from :class:`SearchBase`, so unknown keyword
@@ -95,11 +99,13 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     classe: str | None = None
 
 
-class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar
-    so por filtros (ex.: ``classe=[417]``) sem termo textual.
+    so por filtros (ex.: ``classe=[417]``) sem termo textual. Sem termo nem
+    filtro, levanta ``ValidationError`` antes da requisicao: o eSAJ recusa a
+    busca com "Preencha ao menos um campo de pesquisa.".
 
     ``classe``/``assunto``/``vara`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
@@ -112,6 +118,25 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
+
+    @model_validator(mode="after")
+    def _exige_campo(self) -> InputCJPGEsaj:
+        # Sondagem de 30/11 e 01/12/2026 no TJSP e no TJMS: sem campo, o
+        # formulario volta com "Preencha ao menos um campo de pesquisa." em
+        # ``#mensagemRetorno``; so com a data ou so com a classe, a busca roda.
+        exigir_algum_criterio(
+            "eSAJ cjpg",
+            'Sem campo preenchido, o portal recusa a busca com "Preencha ao menos um campo de pesquisa."',
+            pesquisa=self.pesquisa,
+            classe=self.classe,
+            assunto=self.assunto,
+            vara=self.vara,
+            # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
+            id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
+            data_julgamento_inicio=self.data_julgamento_inicio,
+            data_julgamento_fim=self.data_julgamento_fim,
+        )
+        return self
 
 
 class OutputCJPGEsaj(BaseModel):
@@ -146,19 +171,18 @@ class OutputCJPGEsaj(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-class InputBaixarAcordaosEsaj(BaseModel):
+class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
     """Assinatura pública dos downloads de acórdão em lote, nas duas rotas.
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
     ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
-    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O schema
-    documenta a assinatura pública e ainda não está wired no client.
+    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
+    valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
@@ -183,15 +207,14 @@ class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
     """
 
 
-class InputBaixarSentencasEsaj(BaseModel):
+class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
     """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
 
     Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
-    schema documenta a assinatura pública e ainda não está wired no client.
+    método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjpg: pd.DataFrame
-    diretorio: str | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

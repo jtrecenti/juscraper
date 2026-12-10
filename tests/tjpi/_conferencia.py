@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjpi.download import _contagem, cjsg_download_manager
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 CASOS = (
@@ -17,8 +17,7 @@ CASOS = (
         texto_do_sample("tjpi", "cjsg/results_normal_page_02.html"),
         trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
         lambda pagina_2: cjsg_download_manager(
-            "dano moral",
-            selecao_de_paginas([1, 2]),
+            InputCJSGTJPI(pesquisa="dano moral", paginas=[1, 2]),
             request_fn=responder(texto_do_sample("tjpi", "cjsg/results_normal_page_01.html")(), pagina_2),
             sleep_time=0,
         ),
@@ -28,14 +27,16 @@ CASOS = (
         "página única com \"Exibindo 5 jurisprudência(s)\" e sem jurisprudências",
         texto_do_sample("tjpi", "cjsg/single_page.html"),
         trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
-        lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+        lambda html: cjsg_download_manager(
+            InputCJSGTJPI(pesquisa="dano moral"), request_fn=responder(html), sleep_time=0
+        ),
     ),
     CasoDeConferencia(
         "página 1 com uma jurisprudência a menos que as 25 por página",
         texto_do_sample("tjpi", "cjsg/results_normal_page_01.html"),
         trocar_o_ultimo('data-controller="clipboard reveal"', 'data-controller="outro"'),
         lambda pagina_1: cjsg_download_manager(
-            "dano moral", selecao_de_paginas([1]), request_fn=responder(pagina_1), sleep_time=0
+            InputCJSGTJPI(pesquisa="dano moral", paginas=[1]), request_fn=responder(pagina_1), sleep_time=0
         ),
         pagina_cheia=True,
     ),

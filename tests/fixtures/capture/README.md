@@ -119,6 +119,8 @@ formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
 | `cpopg/movs_page_sessao_expirada.html` | a página 2 das movimentações pedida numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
 | `cpopg/detail_acesso_negado.html` | o detalhe com um token `ca` que não vem de nenhuma busca: "Acesso negado!", com HTTP 200 |
 | `cpopg/peca_sessao_expirada.html` | o formulário de busca, aonde a peça pedida numa sessão sem o cookie do formulário chega depois de passar pelo `login.seam` |
+| `cpopg/peca.html` | a primeira peça do `PAGINATED_CNJ` no visualizador (`documentoSemLoginHTML.seam`), com o link "Gerar PDF" (`idProcDocBin`) que o raspador confere |
+| `cpopg/peca_erro.html` | a página de erro do PJe (`error.seam`), aonde vai a peça pedida com um `ca` válido e um `idProcessoDoc` que não existe |
 
 O `jsessionid`, o nó do servidor, os tokens dos links das peças e as chaves do
 desafio mudam a cada captura; as buscas vêm idênticas. Os contratos leem esses

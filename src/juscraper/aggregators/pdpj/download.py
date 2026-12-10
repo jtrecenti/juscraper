@@ -17,17 +17,30 @@ Resposta 200 cujo corpo não tem a forma esperada levanta
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from itertools import chain
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
+from ...core.failures import (
+    EXCECOES_DE_FALHA_POR_LINHA,
+    descrever_erro,
+    e_status,
+    e_token_invalido,
+    motivo_falha,
+)
 from ...core.http import RequestFn
-from ...core.parse_utils import corpo_json, exigir_json
+from ...core.parse_utils import corpo_json, exigir_json, tabela
+from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
+from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +64,6 @@ _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
 
 
-def e_status(exc: BaseException, status: int) -> bool:
-    """Diz se ``exc`` é o ``HTTPError`` de ``status``."""
-    return isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == status
-
-
 def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """Diz se o erro é o 404 da ``pesquisa`` com o corpo medido, ``{code, message}``.
 
@@ -63,6 +71,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     gateway, página HTML) viraria busca vazia na ``pesquisa`` e processo
     ausente na confirmação do 500.
     """
+    # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
     corpo = corpo_json(exc.response)
@@ -79,14 +88,12 @@ def fetch_processo_existe(
     """Indica se o processo existe na base do Data Lake (endpoint ``/existe``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não é ``true`` nem ``false``.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            é ``true`` nem ``false``.
     """
     url = f"{base_url}/processos/{numero_processo}/existe"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    body = response.text.strip().lower()
-    if body not in ("true", "false"):
-        raise InvalidJSONResponseError.da_resposta(response)
-    return body == "true"
+    return exigir_json(response, bool)
 
 
 def fetch_processo_detalhes(
@@ -105,7 +112,7 @@ def fetch_processo_detalhes(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return detalhes
 
 
@@ -177,19 +184,6 @@ def fetch_documento_binario(
     return response.content
 
 
-def fetch_documento_binario_url(
-    request_fn: RequestFn,
-    numero_processo: str,
-    id_documento: str,
-    *,
-    base_url: str = BASE_URL,
-) -> str:
-    """Retorna uma URL temporaria com TTL para o binario do documento."""
-    url = f"{base_url}/processos/{numero_processo}/documentos/{id_documento}/binario-url"
-    response = request_fn("GET", url, perfil=PERFIL_DOCUMENTO)
-    return response.text.strip().strip('"')
-
-
 def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
     """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
 
@@ -202,8 +196,9 @@ def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: E
     """
     if rows:
         raise ColetaParcialError(
-            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
-            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            f"PDPJ: a página {pagina} da pesquisa falhou ({descrever_erro(exc)}), e a busca parou. "
+            f"As {len(rows)} linha(s) lidas antes estão no atributo .resultado do erro; "
+            f"faltam as pedidas da {pagina} em diante.",
             resultado=pd.DataFrame(rows),
             falhas=[(None, None, exc)],
         ) from exc
@@ -247,8 +242,95 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return data
+
+
+def ler_pagina_da_pesquisa(
+    request_fn: RequestFn,
+    base_params: dict[str, Any],
+    search_after: list[Any] | None,
+    pagina: int,
+    *,
+    base_url: str = BASE_URL,
+) -> tuple[list[dict[str, Any]], list[Any] | None, int | None] | None:
+    """Linhas, cursor e total de uma página da ``pesquisa``; ``None`` no 404 sem registros.
+
+    Raises:
+        PaginaInesperadaError: Quando a página com linhas devolve o cursor
+            que recebeu (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`);
+            a página vazia encerra a coleta, com qualquer cursor.
+    """
+    params = dict(base_params)
+    if search_after is not None:
+        # API espera searchAfter como string CSV: timestamp,id
+        params["searchAfter"] = ",".join(str(v) for v in search_after)
+    data = fetch_pesquisa(request_fn, params, base_url=base_url)
+    if data is None:
+        return None
+    page_rows, proximo, total = parse_pesquisa_response(data)
+    exigir_avanco_do_cursor(search_after, proximo if page_rows else None, tribunal="PDPJ", pagina=pagina)
+    return page_rows, proximo, total
+
+
+def paginar_pesquisa(
+    ler_pagina: Callable[[list[Any] | None, int], tuple[list[dict[str, Any]], list[Any] | None, int | None] | None],
+    permitidas: Paginas | None,
+    retomada: Retomada | None = None,
+    *,
+    sleep_time: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Segue o cursor ``searchAfter`` até a página vazia, o fim do cursor ou a maior página pedida.
+
+    ``ler_pagina(search_after, pagina)`` é :func:`ler_pagina_da_pesquisa` com a
+    requisição, os filtros e a URL do raspador.
+
+    A API devolve em cada página o cursor da seguinte; as linhas de uma
+    página entram só quando ela está em ``permitidas`` (``None`` = todas).
+    A página seguinte à última com dados vem como 404 com ``{code, message}``
+    ("Não foram encontrados registros"), e a página 1 da busca sem resultado
+    também: os dois encerram a coleta com o que já foi lido. Outro status
+    de erro levanta.
+
+    A página que devolve o mesmo ``searchAfter`` que recebeu levanta
+    ``PaginaInesperadaError`` (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`):
+    é o cursor que não avançou, e sem ``paginas`` a coleta repetiria a
+    mesma página sem fim.
+
+    Com ``retomada`` (unidade ``cursor``), cada página vai para a pasta
+    com o cursor da seguinte (a não pedida, sem linhas, só pelo cursor), e
+    a coleta começa depois da última gravada (:meth:`Retomada.retomar_cursor`);
+    o fim do cursor conclui a pasta, que não é pedida de novo. O total da
+    primeira resposta de cada sessão vai para :meth:`Retomada.observar`,
+    que avisa quando mudou. As linhas ficam na pasta, e o retorno, vazio.
+
+    Raises:
+        ColetaParcialError: Quando uma página falha depois de linhas lidas
+            (ver :meth:`PdpjScraper.pesquisa`).
+        Exception: A falha da página antes de linhas lidas sobe como veio.
+    """
+    coleta: ColetaPorCursor[list[dict[str, Any]]] = ColetaPorCursor(
+        retomada, lambda linhas: tabela(linhas or [], COLUNAS_PESQUISA),
+        ate=None if permitidas is None else maior_pagina(permitidas),
+    )
+    while coleta.por_pedir:
+        pagina = coleta.unidade
+        try:
+            lida = ler_pagina(cast("list[Any] | None", coleta.cursor), pagina)
+        except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+            levantar_parcial_da_pesquisa(list(chain.from_iterable(coleta.guardadas)), pagina, exc)
+            raise
+        if lida is None:
+            break
+        page_rows, search_after, total = lida
+        coleta.observar(0, total)
+        coleta.guardar(page_rows if pagina_pedida(permitidas, pagina) else [], search_after or None)
+        if not search_after or not page_rows or not coleta.por_pedir:
+            break
+        if sleep_time:
+            time.sleep(sleep_time)
+    coleta.concluir()
+    return list(chain.from_iterable(coleta.guardadas))
 
 
 # O data lake responde 500, e não 404, nos endpoints por processo quando o
@@ -310,21 +392,13 @@ def confirmador_de_ausencia(
     return gancho
 
 
-def _contagem(response: requests.Response) -> int | None:
-    """Extrai o total das formas aceitas: ``42``, JSON ``42`` ou ``{"total": 42}``."""
-    try:
-        return int(response.text.strip())
-    except ValueError:
-        pass
-    data = corpo_json(response)
-    # ``bool`` herda de ``int``: ``true`` não é contagem.
-    if isinstance(data, int) and not isinstance(data, bool):
-        return data
+def _contagem(data: object) -> int | None:
+    """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
     if isinstance(data, dict):
-        for key in ("total", "count", "valor"):
-            value = data.get(key)
-            if isinstance(value, int) and not isinstance(value, bool):
-                return value
+        data = data.get("total")
+    # ``bool`` herda de ``int``: ``true`` não é contagem.
+    if isinstance(data, int) and not isinstance(data, bool) and data >= 0:
+        return data
     return None
 
 
@@ -337,12 +411,13 @@ def fetch_contar(
     """Total de processos que casam com ``params`` (``/processos:contar``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não traz um inteiro.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            traz um inteiro.
     """
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
-    total = _contagem(response)
+    total = _contagem(exigir_json(response))
     if total is None:
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return total
 
 

@@ -11,6 +11,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
@@ -35,7 +36,7 @@ _PALAVRAS_IGNORADAS = frozenset({
 })
 
 
-class InputCJSGTJRN(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Accepted input for TJRN ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjrn.client.TJRNScraper.cjsg_download`

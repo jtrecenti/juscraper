@@ -17,15 +17,16 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
+from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
@@ -258,6 +259,33 @@ def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str) ->
     return resposta
 
 
+def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: str) -> None:
+    """Grava ``cjpg/sem_campo.html``: a recusa do eSAJ à busca do cjpg sem nenhum campo preenchido.
+
+    O formulário volta com "Preencha ao menos um campo de pesquisa." em
+    ``#mensagemRetorno`` (TJSP e TJMS, 30/11/2026). A página é conferida como
+    no raspador, por ``cjpg_n_results``, antes de ser gravada. Se a busca vier
+    com a contagem, o eSAJ passou a aceitá-la: avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: A resposta não é a recusa nem a página de resultados;
+            nada é gravado.
+    """
+    conteudo = fetch_cjpg_page1(session, base_url, "").content
+    try:
+        cjpg_n_results(conteudo, tribunal=tribunal.upper())
+    except BuscaRecusadaError as recusa:
+        dump(samples_dir_for(tribunal, "cjpg") / "sem_campo.html", conteudo)
+        logger.info("[%s] cjpg sem_campo (%r) → saved", tribunal, recusa.mensagem_do_portal)
+        return
+    except PaginaInesperadaError as erro:
+        raise RuntimeError(
+            f"[{tribunal}] cjpg sem campo: nem a recusa nem a contagem ({erro}); nada foi gravado"
+        ) from erro
+    logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
+
+
 def fetch_cjsg_pages(
     session: requests.Session,
     base_url: str,
@@ -464,8 +492,24 @@ class _ComCpopg(Protocol):
 
     session: requests.Session
 
-    def cpopg_download(self, id_cnj: str, /) -> list[str | None]:
-        """HTML do detalhe de cada CNJ."""
+    def cpopg_download(self, id_cnj: str, /) -> list[str | None] | str:
+        """HTML do detalhe de cada CNJ (a pasta só com ``retomada``)."""
+
+
+def request_fn_da_sessao(session: requests.Session, timeout: float = 60) -> Callable[..., requests.Response]:
+    """``request_fn`` que manda o pedido direto pela ``session``, para as funções de download do raspador.
+
+    Descarta o ``perfil=`` da política do raspador: a captura pede sem retry e
+    levanta no status de erro, como o ``raise_for_status`` do ``request_fn`` dele.
+    """
+
+    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
+        kwargs.pop("perfil", None)
+        resposta = session.request(method, url, timeout=timeout, **kwargs)
+        resposta.raise_for_status()
+        return resposta
+
+    return request_fn
 
 
 @contextmanager
@@ -497,7 +541,9 @@ def respostas_do_cpopg(
     with respostas_da_sessao(scraper.session) as respostas, warnings.catch_warnings():
         # Falha da consulta vira ``UserWarning`` no raspador; aqui ela interrompe a captura.
         warnings.filterwarnings("error", category=UserWarning)
-        (html,) = scraper.cpopg_download(cnj)
+        brutos = scraper.cpopg_download(cnj)
+        assert isinstance(brutos, list)
+        (html,) = brutos
     return html, [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)]
 
 
@@ -536,6 +582,9 @@ def rotas(respostas: list[requests.Response]) -> list[str]:
 # vem de nenhuma busca: o detalhe do PJe responde "Acesso negado!", como com o
 # token vencido.
 CA_INEXISTENTE = "0" * 48
+# ``idProcessoDoc`` que não é de peça nenhuma: com um ``ca`` válido, o PJe
+# redireciona para ``error.seam`` (visto no TRF5 e no TJPE em 09/12/2026).
+ID_PECA_INEXISTENTE = "999999999"
 
 
 def capturar_busca_sem_resultado(
@@ -617,6 +666,51 @@ def pagina_2_sem_sessao(
     )
 
 
+def _primeira_peca(detalhe: str, rotulo: str) -> tuple[str, str]:
+    """O ``(ca, idProcessoDoc)`` da primeira peça de ``detalhe``; levanta se ele não tem peça."""
+    pecas = extract_documento_urls(detalhe)
+    if not pecas:
+        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
+    return pecas[0]
+
+
+def capturar_pecas(
+    scraper: TRFConsultaScraper,
+    detalhe: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> dict[str, bytes]:
+    """A primeira peça de ``detalhe`` pelo visualizador e a página de erro do PJe para a peça que não existe.
+
+    ``scraper`` tem de ser o raspador que acabou de baixar ``detalhe``: o
+    token ``ca`` da peça vale só na sessão dele. ``peca.html`` sai de
+    :func:`fetch_documento`, o fluxo de produção, que confere o visualizador
+    (``PECA``). ``peca_erro.html`` é o mesmo ``ca`` com um ``idProcessoDoc``
+    que não existe: o PJe redireciona para ``error.seam``, e o arquivo guarda
+    a página final, que o raspador tem de recusar mesmo servida no endereço
+    da peça. O que ``descartar`` apontar (o desafio do WAF, no TJPE) e os
+    saltos dos redirecionamentos ficam de fora da página de erro.
+    """
+    rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}]"
+    ca, id_peca = _primeira_peca(detalhe, rotulo)
+
+    def pedir_peca_inexistente() -> None:
+        try:
+            fetch_documento(scraper, scraper.BASE_URL, ca, ID_PECA_INEXISTENTE)
+        except SessaoExpiradaError as exc:
+            # A página gravada seria o formulário ou o login, e não a de erro do PJe.
+            raise RuntimeError(f"{rotulo} peça inexistente: a sessão expirou durante a captura") from exc
+
+    return {
+        "peca.html": fetch_documento(scraper, scraper.BASE_URL, ca, id_peca),
+        "peca_erro.html": resposta_recusada(
+            scraper.session,
+            f"{rotulo} peça inexistente",
+            pedir_peca_inexistente,
+            descartar=lambda resp: resp.is_redirect or descartar(resp),
+        ),
+    }
+
+
 def capturar_paginas_de_erro(
     com_sessao: TRFConsultaScraper,
     busca: dict[str, str],
@@ -635,10 +729,7 @@ def capturar_paginas_de_erro(
     rotulo = f"[{com_sessao.TRIBUNAL_NAME.lower()}]"
     # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
     sem_sessao = type(com_sessao)(sleep_time=0.5)
-    pecas = extract_documento_urls(detalhe)
-    if not pecas:
-        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
-    id_peca = pecas[0][1]
+    id_peca = _primeira_peca(detalhe, rotulo)[1]
     return {
         "search_sessao_expirada.html": resposta_recusada(
             sem_sessao.session,

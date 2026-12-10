@@ -22,7 +22,7 @@ def particao():
 
 @pytest.fixture
 def checkpoint():
-    return Checkpoint(None, resume=False, identity={})
+    return Checkpoint(None, identity={})
 
 
 @pytest.mark.parametrize("limites", [(None, None), (date(2026, 1, 1), None), (None, date(2026, 1, 4))])

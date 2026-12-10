@@ -1,17 +1,17 @@
 """Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
 import re
-from typing import Any
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
-    Paginas,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
 )
 
 from .parse import cjsg_parse_manager
+from .schemas import InputCJSGTJSC
 
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
@@ -24,32 +24,28 @@ PERFIL_CJSG = "cjsg"
 RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 
 
-def build_cjsg_form_body(
-    pesquisa: str,
-    page: int = 1,
-    buscar_em: str = "ementa",
-    processo: str = "",
-    dt_decisao_inicio: str = "",
-    dt_decisao_fim: str = "",
-    dt_publicacao_inicio: str = "",
-    dt_publicacao_fim: str = "",
-    num_resultados: int = RESULTS_PER_PAGE,
-) -> dict:
+def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
     """Build the form-encoded body for the TJSC CJSG eproc endpoint.
 
     ``buscar_em`` (``"ementa"`` ou ``"inteiro_teor"``) vai em ``rdoCampo``
-    com os valores do portal, ``"E"`` ou ``"I"``.
+    com os valores do portal, ``"E"`` ou ``"I"``. Filtro ausente vai vazio.
+
+    Args:
+        inp: Entrada validada da busca; as datas já no ``BACKEND_DATE_FORMAT``
+            do schema (``DD/MM/AAAA``). A data de julgamento vai nos campos
+            ``dtDecisao*`` do portal.
+        page: Página pedida (``hdnPaginaAtual``), 1-based.
     """
     return {
-        "txtPesquisa": pesquisa,
-        "rdoCampo": RDO_CAMPO[buscar_em],
-        "txtProcesso": processo,
-        "dtDecisaoInicio": dt_decisao_inicio,
-        "dtDecisaoFim": dt_decisao_fim,
-        "dtPublicacaoInicio": dt_publicacao_inicio,
-        "dtPublicacaoFim": dt_publicacao_fim,
+        "txtPesquisa": inp.pesquisa,
+        "rdoCampo": RDO_CAMPO[inp.buscar_em],
+        "txtProcesso": inp.processo or "",
+        "dtDecisaoInicio": inp.data_julgamento_inicio or "",
+        "dtDecisaoFim": inp.data_julgamento_fim or "",
+        "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
+        "dtPublicacaoFim": inp.data_publicacao_fim or "",
         "hdnPaginaAtual": str(page),
-        "numResultadosPorPagina": str(num_resultados),
+        "numResultadosPorPagina": str(RESULTS_PER_PAGE),
     }
 
 
@@ -95,27 +91,26 @@ def _contagem(html: str) -> Contagem:
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJSC,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs: Any,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML results from the TJSC jurisprudence search.
 
     Returns a list of raw HTML strings (one per page).
 
     Args:
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
+        inp: Entrada validada da busca: termo, filtros e ``paginas`` (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJSCScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
-        **kwargs: Additional filter parameters.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a página lida não traz "N documentos
@@ -124,7 +119,7 @@ def cjsg_download_manager(
             Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
-        data = build_cjsg_form_body(pesquisa=pesquisa, page=pagina_1based, **kwargs)
+        data = build_cjsg_form_body(inp, page=pagina_1based)
         url = cjsg_url_for_page(pagina_1based)
         # Seguir um redirecionamento transformaria o POST em GET sem o
         # formulário: a busca voltaria sem termo nem filtros, sem erro (#495).
@@ -144,7 +139,7 @@ def cjsg_download_manager(
 
     # Toda página traz o total no cabeçalho, inclusive as da paginação AJAX.
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         _get_page,
         _contagem,
         tribunal="TJSC",
@@ -152,4 +147,5 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         itens_da_pagina=_documentos,
         itens="documentos",
+        retomada=retomada,
     )

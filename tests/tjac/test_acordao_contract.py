@@ -156,7 +156,9 @@ def test_baixar_acordaos_por_processo_devolve_caminho_e_motivo_por_linha(tjac):
     )
 
     with pytest.warns(
-        UserWarning, match=r"1 download\(s\) de acórdão falharam.*0700000-00.2026.8.01.0001: nao_encontrado"
+        UserWarning,
+        match=r"1 download\(s\) de acórdão falharam.*0700000-00.2026.8.01.0001: nao_encontrado"
+        r"\. nao_encontrado: a consulta pública não mostra o número.*segredo de justiça\. As linhas",
     ):
         saida = tjac.baixar_acordaos_por_processo(cjsg)
 
@@ -197,7 +199,7 @@ def test_baixar_acordaos_por_processo_registra_entrada_invalida_e_segue(tjac):
         }
     )
 
-    with pytest.warns(UserWarning, match=r"3 download\(s\) de acórdão falharam.*nan: entrada_invalida"):
+    with pytest.warns(UserWarning, match=r"3 download\(s\) de acórdão falharam.*\(sem processo\): entrada_invalida"):
         saida = tjac.baixar_acordaos_por_processo(cjsg)
 
     assert saida["motivo_falha"].tolist() == ["entrada_invalida"] * 3 + [None]
@@ -364,3 +366,62 @@ def test_baixar_acordaos_por_processo_desafio_anti_bot_encerra_o_lote_sem_perder
 def test_parametros_sem_tipo_de_documento():
     assert tipo_documento("cdDocumento=1&numInicial=2") == ""
     assert tipo_documento("deTipoDocDigital=Ac%F3rd%E3o&cdForo=900") == "Acórdão"
+
+
+@responses.activate
+def test_acordao_ja_baixado_nao_pede_a_pasta_nem_o_pdf(tjac, tmp_path):
+    """O processo ainda é consultado para achar o documento; a pasta e o PDF dele, não."""
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    destino = tmp_path / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_8.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_FALSO)
+
+    caminho = tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+
+    assert caminho == str(destino)
+    assert not chamadas_para("verificarAcessoMovimentacao.do")
+    assert not chamadas_para("getPDF.do")
+
+
+@pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
+@responses.activate
+def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjac, tmp_path, quebrado):
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    destino = tmp_path / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_8.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(quebrado)
+
+    tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+
+    assert len(chamadas_para("getPDF.do")) == 1
+    assert destino.read_bytes() == PDF_FALSO
+
+
+@responses.activate
+def test_baixar_acordaos_por_processo_aceita_diretorio_path_com_retomada(tjac, tmp_path):
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    cjsg = pd.DataFrame({"processo": [CNJ], "data_julgamento": ["13/04/2026"]})
+
+    saida = tjac.baixar_acordaos_por_processo(cjsg, tmp_path / "destino", retomada=tmp_path / "pasta")
+
+    assert saida["caminho_acordao"].tolist() == [
+        str(tmp_path / "destino" / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_8.pdf")
+    ]
+
+
+@responses.activate
+def test_acordao_ja_baixado_ainda_avisa_dos_documentos_com_senha_antes(tjac, tmp_path, caplog):
+    """O acórdão já na pasta pode não ser o da data, se o da data pediu senha: o aviso continua."""
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    destino = tmp_path / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_33.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_FALSO)
+
+    with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
+        caminho = tjac.baixar_acordao_por_processo(CNJ, "22/04/2026")
+
+    assert caminho == str(destino)
+    assert not chamadas_para("getPDF.do")
+    avisos = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avisos) == 1
+    assert "documento(s) com senha pulado(s) antes do documento 33" in avisos[0]

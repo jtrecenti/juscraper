@@ -1,0 +1,19 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "id": "r3NftRiOeXI7N1ybthyjXcdkblmcbQtR4TcKOnQiP0mo95xdIyqlnz6RmjNXuGwX_bMJ",
+   "descricao": "26/11/2026 11:23:49 - DESPACHO (DESPACHO)",
+   "mostrarComprovante": false,
+   "binario": false
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 15,
+  "count": 1
+ }
+}

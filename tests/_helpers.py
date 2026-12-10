@@ -11,11 +11,13 @@ Examples
 """
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+import warnings
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
+from http.client import RemoteDisconnected
 from importlib import import_module
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
@@ -24,9 +26,11 @@ import responses
 import yaml
 from requests import PreparedRequest
 from responses import matchers
+from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
 from juscraper.courts._esaj.processo import parse_cursor
+from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -73,9 +77,19 @@ def classes_publicadas() -> dict[type, bool]:
     return classes
 
 
-def subclasses(classe: type[object]) -> list[type]:
+_T = TypeVar("_T")
+_Erro = TypeVar("_Erro", bound=BaseException)
+
+
+def subclasses(classe: type[_T]) -> list[type[_T]]:
     """``classe`` e todas as subclasses dela, em qualquer nível."""
     return [classe, *(sub for direta in classe.__subclasses__() for sub in subclasses(direta))]
+
+
+def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
+    """``base`` e as subclasses dela definidas em ``juscraper``, com o pacote inteiro importado."""
+    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
+    return [classe for classe in subclasses(base) if classe.__module__.startswith("juscraper.")]
 
 
 def classe_da_sigla(sigla: str) -> type:
@@ -310,7 +324,7 @@ def assert_unknown_kwarg_raises(
     *args,
     valor: str = "x",
     rotulo: str | None = None,
-    exata: bool = False,
+    sugestao: str | Literal[False] | None = None,
     **extra_kwargs,
 ) -> None:
     """Confirma que ``kwarg`` dispara ``TypeError`` canonico no endpoint.
@@ -339,7 +353,7 @@ def assert_unknown_kwarg_raises(
             ``"parametro_bobo"`` para typos genericos), ou uma sequencia de
             nomes, que a mensagem deve listar na mesma ordem. Cada nome pode
             vir seguido da sugestão ``(você quis dizer 'X'?)``, salvo com
-            ``exata=True``.
+            ``sugestao=False``.
         *args: Argumentos posicionais propagados para ``method``
             (tipicamente ``"pesquisa"``).
         valor (str): Valor passado em cada ``kwarg``. Cosmetico — o
@@ -349,20 +363,26 @@ def assert_unknown_kwarg_raises(
         rotulo (str | None): Rotulo do metodo que deve abrir a mensagem
             (ex.: ``"TJPIScraper.cjsg()"``). Default ``None`` (confere so o
             sufixo canonico).
-        exata (bool): Se ``True``, a mensagem termina nos nomes, sem sugestao
-            ``(você quis dizer ...)`` nem outro sufixo. Default ``False``.
+        sugestao (str | Literal[False] | None): Nome que a sugestao
+            ``(você quis dizer 'X'?)`` deve trazer depois de cada ``kwarg``; com
+            ele, a sugestao passa a ser obrigatoria. ``False``: a mensagem
+            termina nos nomes, sem sugestao nem outro sufixo. Default ``None``
+            (sugestao opcional, com qualquer nome).
         **extra_kwargs: Kwargs extras propagados para ``method`` — util
             para cenarios que precisam de filtros adicionais (ex.: TJSP
             auto_chunk exige uma janela longa de ``data_julgamento_*``
             para acionar o sniff; eSAJ exige ``paginas=1``).
     """
     nomes = [kwarg] if isinstance(kwarg, str) else list(kwarg)
-    sugestao = "" if exata else r"(?: \(você quis dizer '[^']*'\?\))?"
-    listados = ", ".join(re.escape(repr(nome)) + sugestao for nome in nomes)
+    if sugestao is None:
+        sufixo = r"(?: \(você quis dizer '[^']*'\?\))?"
+    else:
+        sufixo = rf" \(você quis dizer {re.escape(repr(sugestao))}\?\)" if sugestao else ""
+    listados = ", ".join(re.escape(repr(nome)) + sufixo for nome in nomes)
     pattern = rf"got unexpected keyword argument\(s\): {listados}"
     if rotulo is not None:
         pattern = rf"^{re.escape(rotulo)} {pattern}"
-    if exata:
+    if sugestao is False:
         pattern += r"\Z"
     with pytest.raises(TypeError, match=pattern):
         method(*args, **{**dict.fromkeys(nomes, valor), **extra_kwargs})
@@ -412,6 +432,17 @@ def query_param_subset_matcher(expected: dict[str, str]):
             return False, f"query params mismatch: {missing}"
         return True, ""
     return matcher
+
+
+AKAMAI_ACCESS_DENIED = (
+    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
+    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
+)
+"""403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
+
+
+AKAMAI_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
+"""403 do sensor de bot do Akamai à API do TRF3 (15/11/2026): nginx com os scripts do sensor, sem ``Access Denied``."""
 
 
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
@@ -489,3 +520,60 @@ class PortalComTeto:
         if self.falhar and self.falhar(pedido if filtro is None else filtro):
             raise requests.ConnectionError("portal caiu")
         self.pedidos.append(pedido)
+
+
+def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
+    """Os arquivos de página da pasta de ``retomada``, o fim da divisão e os caminhos gravados no manifesto.
+
+    A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
+    laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
+    """
+    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
+    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+    return arquivos, manifesto["divisao"], manifesto["caminhos"]
+
+
+def com_nota(erro: _Erro, nota: str | None) -> _Erro:
+    """O próprio ``erro``, com ``nota`` (``add_note``) quando há nota; para os testes das notas nas mensagens."""
+    if nota:
+        erro.add_note(nota)
+    return erro
+
+
+def falhar_leitura_em(
+    monkeypatch: pytest.MonkeyPatch,
+    modulo: object,
+    nome: str,
+    *ruins: str,
+    erro: Callable[[str], Exception] = AttributeError,
+) -> None:
+    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro(mensagem)`` nos arquivos ``ruins``.
+
+    O default é o ``AttributeError`` da marcação ilegível, que perde só o
+    arquivo; ``erro`` pode ser outra classe ou uma fábrica. Cada item de ``ruins`` é o fim do caminho, como
+    ``cjsg_00002.html`` ou ``janela_2/cjsg_00002.html``.
+    """
+    ler = getattr(modulo, nome)
+
+    def ler_ou_falhar(caminho: str | Path) -> Any:
+        if any(Path(caminho).as_posix().endswith(f"/{ruim}") for ruim in ruins):
+            raise erro("'NoneType' object has no attribute 'find'")
+        return ler(caminho)
+
+    monkeypatch.setattr(modulo, nome, ler_ou_falhar)
+
+
+def avisos_de_falha(avisos: Iterable[warnings.WarningMessage]) -> list[str]:
+    """Os avisos agregados de falha de um lote: ``core.failures.avisar_falhas`` lista cada uma depois de "Falhas:"."""
+    return [str(a.message) for a in avisos if "Falhas:" in str(a.message)]
+
+
+def queda_do_keep_alive(causa: OSError | None = None) -> requests.ConnectionError:
+    """A conexão keep-alive fechada pelo servidor, no formato em que o ``requests`` a entrega.
+
+    É o formato que ``juscraper.core.http.conexao_fechada_pelo_servidor``
+    reconhece (provado com socket real em ``tests/core/test_http.py``);
+    ``requests.ConnectionError("...")`` só com texto não ganha a repetição.
+    """
+    causa = causa or RemoteDisconnected("Remote end closed connection without response")
+    return requests.ConnectionError(ProtocolError("Connection aborted.", causa))

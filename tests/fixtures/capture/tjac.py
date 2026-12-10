@@ -7,8 +7,11 @@ Run from repo root::
 import logging
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 
 from ._util import capture_acordao_samples, capture_cjsg_samples, dump, samples_dir_for
+
+logger = logging.getLogger(__name__)
 
 # Processo com dois acórdãos: apelação (julgada em 13/04/2026) e embargos
 # (27/10/2026), este tipado como "Embargos de Declaração" na pasta. Com
@@ -18,6 +21,9 @@ ACORDAO_CASOS = [
     ("dois_acordaos", "0700021-98.2018.8.01.0001", "22/04/2026"),
     ("sem_informacoes", "0700000-00.2026.8.01.0001", "01/01/2026"),
 ]
+
+# Widget do reCAPTCHA na página que ``getArquivo.do`` serve no lugar do PDF.
+RECAPTCHA = b'class="g-recaptcha"'
 
 
 def main() -> None:
@@ -32,16 +38,30 @@ def main() -> None:
 
 
 def capture_getarquivo_recaptcha() -> None:
-    """Capture the reCAPTCHA page ``cjsg/getArquivo.do`` serves in TJAC.
+    """Grava ``getarquivo_recaptcha.html``, a página de reCAPTCHA que ``cjsg/getArquivo.do`` serve no TJAC.
 
-    TJMS and TJCE serve the PDF on this route (``EsajAcordaoCjsgScraper``); the
-    TJMS contract uses this page as an answer that is not a PDF.
+    No TJMS e no TJCE esta rota serve o PDF (``EsajAcordaoCjsgScraper``), e o
+    contrato do TJMS usa esta página como a resposta que não é PDF. Se o TJAC
+    passar a servir o PDF, avisa e o sample gravado fica como está.
+
+    Raises:
+        RuntimeError: Qualquer outro status, ou HTTP 200 que não é o PDF nem
+            a página com o widget do reCAPTCHA; nada é gravado.
     """
     scraper = jus.scraper("tjac")
     resposta = scraper.session.get(
         f"{scraper.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": "1978313", "cdForo": "0"}, timeout=60
     )
+    if resposta.status_code == 200 and tem_cabecalho_pdf(resposta.content):
+        logger.warning("[tjac] getArquivo.do serviu o PDF, sem reCAPTCHA; getarquivo_recaptcha.html fica como está")
+        return
+    if resposta.status_code != 200 or RECAPTCHA not in resposta.content:
+        raise RuntimeError(
+            f"[tjac] esperava a página de reCAPTCHA em getArquivo.do, veio HTTP {resposta.status_code} "
+            f"({resposta.headers.get('Content-Type')!r}) sem o widget; nada foi gravado"
+        )
     dump(samples_dir_for("tjac", "acordao") / "getarquivo_recaptcha.html", resposta.content)
+    logger.info("[tjac] wrote getarquivo_recaptcha.html (bytes=%s)", len(resposta.content))
 
 
 if __name__ == "__main__":

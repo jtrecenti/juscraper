@@ -17,8 +17,6 @@ from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
-    ContagemComTeto,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
@@ -35,6 +33,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
+from tests._helpers import com_nota
 
 P = selecao_de_paginas
 
@@ -329,8 +328,9 @@ def test_contagem_pelos_resultados_tipa_o_total_como_int():
     ],
 )
 def test_contagem_pelos_resultados_levanta_como_resolve_total_pages(n_resultados, argumentos, mensagem):
-    with pytest.raises(PaginaInesperadaError, match=mensagem):
+    with pytest.raises(PaginaInesperadaError, match=mensagem) as erro:
         contagem_pelos_resultados(n_resultados, resultados_por_pagina=50, tribunal="TJXX", **argumentos)
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJXX", "contagem")
 
 
 def test_resolve_total_pages_sem_contagem_levanta_mesmo_com_link():
@@ -385,8 +385,9 @@ def test_exigir_avanco_do_cursor_levanta_cursor_parado(atual, seguinte, crescent
     assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("XX", "paginação", 3)
 
 
-def test_parse_page_number_aceita_digitos_ascii():
-    assert parse_page_number("5515", tribunal="TJXX", origem="link") == 5515
+@pytest.mark.parametrize("valor", ["1", "5515"])
+def test_parse_page_number_aceita_digitos_ascii(valor):
+    assert parse_page_number(valor, tribunal="TJXX", origem="link") == int(valor)
 
 
 @pytest.mark.parametrize("valor", ["", "0", "00", "-1", "²", "５５１５", " 12", "12\n", "1.0"])
@@ -473,14 +474,14 @@ def test_paginas_unicas_devolve_range_sem_percorrer():
     assert paginas_unicas(P(paginas)) is paginas
 
 
-def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
-    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam."""
+def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None, **kwargs):
+    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam, com ``nota``."""
     pedidas: list[int] = []
 
     def buscar(pagina: int) -> int:
         pedidas.append(pagina)
         if pagina in falhas:
-            raise ConnectionError(f"página {pagina}")
+            raise com_nota(ConnectionError(f"página {pagina}"), nota)
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
@@ -555,40 +556,14 @@ class TestTeto:
 
     def test_avisa_quando_baixa_todas(self, recwarn):
         assert _baixar_com(None, 2, teto=3)[1] == [1, 2]
+        # No teto exato, todas as páginas da busca cabem: nada a avisar.
+        assert _baixar_com(None, 3, teto=3)[1] == [1, 2, 3]
         assert len(recwarn) == 0
         with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega as 3 primeiras"):
             assert _baixar_com(None, 5, teto=3)[1] == [1, 2, 3]
 
     def test_recusar_alem_do_teto_aceita_none(self):
         recusar_alem_do_teto(None, 3, tribunal="TJXX")
-
-
-class TestContagemNoTeto:
-    """``avisar_contagem_no_teto``: a contagem que para no teto (ComunicaCNJ, Falcão) não diz o total real."""
-
-    TETO = ContagemComTeto("TJXX", 30, "data_julgamento")
-
-    @pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
-    def test_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(self, paginas):
-        mensagem = (
-            r"TJXX: a contagem parou no teto de 30 resultados.*para na página 3.*"
-            r"data_julgamento_inicio/data_julgamento_fim"
-        )
-        with pytest.warns(UserWarning, match=mensagem):
-            avisar_contagem_no_teto(self.TETO, P(paginas), 30, 3)
-
-    @pytest.mark.parametrize(
-        ("paginas", "n_resultados"),
-        [
-            ([1, 3], 30),  # no teto, mas a seleção cabe nele
-            (range(1, 4), 30),
-            (None, 29),  # abaixo do teto, a contagem é o total real
-            ([5], 29),
-        ],
-    )
-    def test_sem_aviso(self, paginas, n_resultados, recwarn):
-        avisar_contagem_no_teto(self.TETO, P(paginas), n_resultados, 3)
-        assert len(recwarn) == 0
 
 
 class TestColetaParcial:
@@ -623,6 +598,22 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert "não puderam ser lidas (TypeError('item inesperado'))" in erro.value.__notes__[0]
+
+    def test_nota_do_erro_da_pagina_entra_na_mensagem(self):
+        """A nota (como a da pasta que ficou) sai na mensagem, que o ``{exc!r}`` não mostrava."""
+        with pytest.raises(ColetaParcialError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, nota="Os arquivos baixados ficaram em /tmp/x.")
+        assert "falhou (ConnectionError('página 3') Os arquivos baixados ficaram em /tmp/x), e a busca" in str(
+            erro.value
+        )
+
+    def test_nota_do_erro_de_leitura_entra_na_nota_da_falha(self):
+        def ler_quebrado(_brutos):
+            raise com_nota(TypeError("item inesperado"), "cjsg_parse: é o item 1 da lista de páginas brutas.")
+
+        with pytest.raises(ConnectionError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
+        assert "(TypeError('item inesperado') cjsg_parse: é o item 1 da lista" in erro.value.__notes__[0]
 
     def test_falha_na_primeira_requisicao_sobe_como_veio(self):
         with pytest.raises(ConnectionError):
@@ -701,3 +692,21 @@ def test_extract_count_with_cascade_so_regex_no_html_bruto_nao_parseia(mocker):
     assert extract_count_with_cascade(html, regex_patterns=regex, fallback_html=True) == 1234
     assert extract_count_with_cascade(html, regex_patterns=regex) is None  # sem fallback_html, nada a ler
     parse.assert_not_called()
+
+
+def test_aviso_vazio_presente_so_nos_seletores():
+    """``presente`` acha o marcador só nos elementos dos seletores, com HTML ou ``Tag``."""
+    aviso = AvisoVazio(("div.tabela td.aviso",), ("Nenhum documento encontrado",))
+    html = """
+    <div class="tabela"><table>
+      <tr id="vazia"><td>A</td><td class="aviso">Nenhum documento encontrado</td></tr>
+      <tr id="cheia"><td>B</td><td class="aviso"><a>3 documentos encontrados</a></td></tr>
+    </table></div>
+    <p>nenhum documento encontrado nos autos</p>
+    """
+    vazia, cheia = BeautifulSoup(html, "html.parser").select("tr")
+
+    assert aviso.presente(html) is True
+    assert aviso.presente(vazia) is True
+    assert aviso.presente(cheia) is False
+    assert aviso.presente("<p>nenhum documento encontrado nos autos</p>") is False

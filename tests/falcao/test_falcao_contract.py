@@ -67,6 +67,14 @@ def _documentos_da_pagina(documentos: list[dict], pagina: int, n: int | None = N
 #: O ``tamanho_pagina`` padrão do Falcao: o mock serve páginas cheias nele (o sample traz 5 documentos).
 TAMANHO_PADRAO = 10
 
+#: O corpo real do 403 com que o backend recusa a página além do 200º documento (captura de 05/12/2026).
+RECUSA_ALEM_DO_ALCANCE = load_sample("falcao", "pesquisa/erro_403_alem_de_200_documentos.json")
+
+
+def alcance_do_backend() -> int:
+    """Quantos documentos o backend simulado entrega: o ``_ALCANCE`` do client, que os contratos podem reduzir."""
+    return falcao_client._ALCANCE  # noqa: SLF001 - o mock segue o limite do client, lido a cada pedido
+
 
 def _n_do_portal(total: object, tamanho: int, pagina: int) -> int | None:
     """Quantos documentos o portal serve na ``pagina``: cheia até a última, que leva o resto.
@@ -88,7 +96,8 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
     o client enxerga (default: so os documentos do sample, uma pagina).
     ``pagina`` (1-based) e ``params`` viram matcher da querystring, para que
     cada pagina so responda a requisicao certa. Cada pagina requisitada
-    recebe documentos proprios (:func:`_documentos_da_pagina`).
+    recebe documentos proprios (:func:`_documentos_da_pagina`); a que começa
+    depois do 200º documento recebe o 403 real do backend.
     """
     body = _sample(amostra, cenario)
     body["quantidadeTotal"] = len(body["documentos"]) if total is None else total
@@ -99,8 +108,10 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
 
     def responder(request):
         query = parse_qs(urlparse(request.url).query)
-        pedida = int(query["page"][0]) + 1
-        n = _n_do_portal(body["quantidadeTotal"], int(query["size"][0]), pedida)
+        pedida, tamanho = int(query["page"][0]) + 1, int(query["size"][0])
+        if (pedida - 1) * tamanho >= alcance_do_backend():
+            return 403, {"Content-Type": "application/json"}, RECUSA_ALEM_DO_ALCANCE
+        n = _n_do_portal(body["quantidadeTotal"], tamanho, pedida)
         pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida, n)}
         return 200, {"Content-Type": "application/json"}, json.dumps(pagina_body)
 
@@ -114,11 +125,6 @@ def _paginas_pedidas() -> list[int]:
 def _ordenacoes_enviadas() -> list[str | None]:
     """A ``ordenacao`` de cada requisição, ``None`` quando ela não foi enviada."""
     return [parse_qs(urlparse(url).query).get("ordenacao", [None])[0] for url in urls_enviadas()]
-
-
-@pytest.fixture
-def falcao():
-    return jus.scraper("falcao", verbose=0, sleep_time=0)
 
 
 @responses.activate
@@ -242,7 +248,7 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
     _register("acordaos", total=10000)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        with pytest.raises(UserWarning, match="teto"):
+        with pytest.raises(UserWarning, match="só entrega os 200 primeiros"):
             falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), auto_chunk=False)
     arquivo, = tmp_path.rglob("*.json")
     assert arquivo.name == "acordaos_0001.json"
@@ -253,7 +259,7 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
 @responses.activate
 def test_download_nao_guarda_pagina_alem_do_total_real(falcao, tmp_path):
     _register("acordaos", total=5, pagina=2)
-    pasta = falcao.listar_decisoes_download("dano moral", paginas=[2], diretorio=str(tmp_path))
+    pasta = falcao.listar_decisoes_download("dano moral", paginas=[2], diretorio=tmp_path)
     assert not list(Path(pasta).iterdir())
 
 
@@ -351,7 +357,7 @@ def test_coleta_integral_sem_ordenacao_vai_por_data(falcao, tmp_path, metodo):
 
 
 @responses.activate
-@pytest.mark.parametrize("coleta", [{}, {"checkpoint_dir": "coleta"}])
+@pytest.mark.parametrize("coleta", [{}, {"retomada": "coleta"}])
 def test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa(falcao, tmp_path, coleta):
     """``precedentes`` não tem data de juntada, e a ordem por data não foi medida nessa coleção."""
     falcao.download_path = str(tmp_path)
@@ -456,7 +462,7 @@ def test_pagina_repetida_uma_vez_e_fora_do_total_num_aviso_so(falcao, tmp_path, 
     fora, ultima = 9, 4
     for pagina in (2, 3):
         _register("acordaos", total=40, pagina=pagina)
-    destino = {"checkpoint_dir": tmp_path / "coleta"} if com_checkpoint else {"diretorio": str(tmp_path)}
+    destino = {"retomada": tmp_path / "coleta"} if com_checkpoint else {"diretorio": str(tmp_path)}
 
     with caplog.at_level(logging.WARNING, logger="juscraper.falcao"):
         falcao.listar_decisoes_download("dano moral", paginas=[2, 3, 3, fora], **destino)
@@ -490,9 +496,12 @@ def test_listar_decisoes_sem_pagina_1_nao_a_requisita(falcao):
 
 
 @responses.activate
-@pytest.mark.parametrize("tamanho_pagina,ultima", [(5, 2000), (10, 1000)])
-def test_pagina_alem_do_teto_levanta_antes_de_requisitar(falcao, tmp_path, tamanho_pagina, ultima):
-    """Como no TJBA, TJMT, TJPB e TJRO: a página além do teto é erro, e nada é requisitado nem gravado."""
+@pytest.mark.parametrize("tamanho_pagina,ultima", [(5, 40), (10, 20)])
+def test_pagina_alem_do_200o_documento_levanta_antes_de_requisitar(falcao, tmp_path, tamanho_pagina, ultima):
+    """Como no TJBA, TJMT, TJPB e TJRO: a página além do que o backend entrega é erro, e nada é requisitado nem gravado.
+
+    É a página que o backend recusa com o 403 de ``erro_403_alem_de_200_documentos.json``.
+    """
     with pytest.raises(ValueError, match=f"Falcao: o portal só entrega as {ultima} primeiras páginas.*{ultima + 1}"):
         falcao.listar_decisoes_download(
             "dano moral", paginas=[ultima + 1, ultima, 1], tamanho_pagina=tamanho_pagina, diretorio=str(tmp_path),
@@ -502,10 +511,10 @@ def test_pagina_alem_do_teto_levanta_antes_de_requisitar(falcao, tmp_path, taman
 
 
 @responses.activate
-@pytest.mark.parametrize("paginas", [[1001, 1002], range(1001, 10**9)])
+@pytest.mark.parametrize("paginas", [[21, 22], range(21, 10**9)])
 def test_selecao_inteira_fora_do_teto_levanta(falcao, tmp_path, paginas):
-    with pytest.raises(ValueError, match="Falcao: o portal só entrega as 1000 primeiras páginas"):
-        falcao.listar_decisoes("dano moral", paginas=paginas, checkpoint_dir=tmp_path / "coleta")
+    with pytest.raises(ValueError, match="Falcao: o portal só entrega as 20 primeiras páginas"):
+        falcao.listar_decisoes("dano moral", paginas=paginas, retomada=tmp_path / "coleta")
     assert not responses.calls
     assert not (tmp_path / "coleta").exists()
 
@@ -521,22 +530,42 @@ def test_listar_decisoes_paginas_coagidas_pelo_schema(falcao, paginas):
     assert len(df) == 2 * TAMANHO_PADRAO
 
 
+_AVISO_DE_ALCANCE = (
+    "Falcao: a busca tem 528 resultados, e o backend só entrega os 200 primeiros ao usuário não autenticado; "
+    "a coleta para na página 20, e os demais não foram baixados. "
+)
+
+
 @responses.activate
-def test_listar_decisoes_avisa_quando_atinge_o_teto(falcao, monkeypatch):
-    # Teto reduzido para 20 para o teste nao precisar de mil paginas.
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", 20)
-    for pagina in (1, 2):
-        _register("acordaos", total=20, pagina=pagina)
-    with pytest.warns(UserWarning, match="teto de 20 resultados"):
-        falcao.listar_decisoes("dano moral", auto_chunk=False)
-    assert _paginas_pedidas() == [1, 2]
+@pytest.mark.parametrize(("colecao", "filtros", "saida"), [
+    ("acordaos", {"auto_chunk": False},
+     "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."),
+    # ``precedentes`` não se divide por data; com a ordem explícita, sem o aviso da relevância.
+    ("precedentes", {"ordenacao": "menos_recente"},
+     "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."),
+])
+def test_coleta_integral_sem_divisao_para_no_200o_documento_e_avisa(falcao, colecao, filtros, saida):
+    """Antes, a coleta pedia a página 21, que o backend recusa com o 403, e levantava ``BuscaRecusadaError``."""
+    _register(colecao, total=528)
+    with pytest.warns(UserWarning, match="só entrega os 200 primeiros") as avisos:
+        df = falcao.listar_decisoes("dano moral", colecao=colecao, **filtros)
+    assert [str(a.message) for a in avisos] == [_AVISO_DE_ALCANCE + saida]
+    assert _paginas_pedidas() == list(range(1, 21))
+    assert len(df) == 200
     assert not any("dataInicio" in url for url in urls_enviadas())
 
 
 @responses.activate
-def test_listar_decisoes_nao_avisa_com_paginas_explicitas(falcao, monkeypatch):
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", 20)
-    _register("acordaos", total=20, pagina=1)
+def test_contagem_no_teto_sem_divisao_diz_pelo_menos(falcao):
+    _register("acordaos", total=10000)
+    with pytest.warns(UserWarning, match=r"^Falcao: a busca tem pelo menos 10000 resultados, e o backend só entrega"):
+        falcao.listar_decisoes("dano moral", auto_chunk=False)
+    assert _paginas_pedidas() == list(range(1, 21))
+
+
+@responses.activate
+def test_listar_decisoes_nao_avisa_com_paginas_explicitas(falcao):
+    _register("acordaos", total=10000, pagina=1)
     falcao.listar_decisoes("dano moral", paginas=1)  # filterwarnings=error: warning viraria falha
 
 
@@ -685,7 +714,7 @@ def test_data_fim_isolada_vai_com_piso_de_inicio(falcao):
 @pytest.mark.parametrize("fim", ["1899-12-31", "31/12/1850"])
 def test_data_fim_isolada_anterior_ao_piso_falha_antes_de_requisitar(falcao, fim):
     """Sem início, a busca enviaria ``dataInicio=1900-01-01`` depois do fim."""
-    with pytest.raises(ValueError, match=r"data_juntada_fim.*anterior a 1900-01-01"):
+    with pytest.raises(ValidationError, match=r"data_juntada_fim.*anterior a 1900-01-01"):
         falcao.listar_decisoes("dano moral", paginas=1, data_juntada_fim=fim)
     assert len(responses.calls) == 0
 

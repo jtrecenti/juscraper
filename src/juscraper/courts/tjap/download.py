@@ -1,16 +1,28 @@
 """Downloads raw results from the TJAP jurisprudence search (Tucujuris)."""
+from __future__ import annotations
+
 import logging
 import time
+from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, cast
+from typing import TYPE_CHECKING, cast
 
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, Paginas, exigir_pagina, paginas_unicas
+from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
+from juscraper.utils.pagination.chaves import chaves_canonicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
+from .schemas import InputCJSGTJAP
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import pandas as pd
+
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -47,48 +59,44 @@ def _raise_for_error_envelope(data: dict) -> None:
     raise TJAPApiError(mensagem, detalhe)
 
 
-def _build_payload(
-    pesquisa: str,
-    offset: int = 0,
-    orgao: str = "0",
-    numero_cnj: str | None = None,
-    numero_acordao: str | None = None,
-    numero_ano: str | None = None,
-    *,
-    palavras_exatas: bool = False,
-    relator: str | None = None,
-    secretaria: str | None = None,
-    classe: str | None = None,
-    votacao: str = "0",
-    origem: str | None = None,
-    tipo_jurisprudencia: str | None = None,
-) -> dict:
-    """Build the JSON payload for the TJAP search API."""
+def _build_payload(inp: InputCJSGTJAP, offset: int = 0) -> dict:
+    """Monta o corpo JSON da API de pesquisa do TJAP.
+
+    Os filtros vazios ficam de fora do corpo; ``tipo_jurisprudencia`` vai
+    sempre ``None``.
+
+    Args:
+        inp: Entrada validada de ``cjsg``.
+        offset: Registro inicial; ``0`` (a primeira página) não vai no corpo.
+
+    Returns:
+        O corpo JSON da requisição.
+    """
     payload: dict = {
-        "orgao": orgao,
-        "ementa": pesquisa,
-        "votacao": votacao,
-        "tipo_jurisprudencia": tipo_jurisprudencia,
+        "orgao": inp.orgao,
+        "ementa": inp.pesquisa,
+        "votacao": inp.votacao,
+        "tipo_jurisprudencia": None,
     }
 
     if offset > 0:
         payload["offset"] = offset
-    if numero_cnj:
-        payload["numeroCNJ"] = numero_cnj
-    if numero_acordao:
-        payload["numeroAcordao"] = numero_acordao
-    if numero_ano:
-        payload["numeroAno"] = numero_ano
-    if palavras_exatas:
+    if inp.numero_processo:
+        payload["numeroCNJ"] = inp.numero_processo
+    if inp.numero_acordao:
+        payload["numeroAcordao"] = inp.numero_acordao
+    if inp.numero_ano:
+        payload["numeroAno"] = inp.numero_ano
+    if inp.palavras_exatas:
         payload["palavrasExatas"] = True
-    if relator:
-        payload["relator"] = relator
-    if secretaria:
-        payload["secretaria"] = secretaria
-    if classe:
-        payload["classe"] = classe
-    if origem:
-        payload["origem"] = origem
+    if inp.relator:
+        payload["relator"] = inp.relator
+    if inp.secretaria:
+        payload["secretaria"] = inp.secretaria
+    if inp.classe:
+        payload["classe"] = inp.classe
+    if inp.origem:
+        payload["origem"] = inp.origem
 
     return payload
 
@@ -124,29 +132,64 @@ _HEADERS = MappingProxyType({
 })
 
 
+@dataclass
+class _DestinoDasPaginas:
+    """Para onde vão as páginas do ``cjsg``: a lista do retorno ou, com ``retomada``, a pasta."""
+
+    retomada: Retomada | None
+    ler_parcial: Callable[[list], pd.DataFrame] | None
+    resultados: list = field(default_factory=list)
+    gravadas: dict[int, PaginaGravada] = field(init=False)
+
+    def __post_init__(self) -> None:
+        if self.retomada is not None and self.ler_parcial is None:
+            raise TypeError("cjsg_download_manager: a retomada exige 'ler_parcial', a tabela que vai para a pasta.")
+        self.gravadas = {} if self.retomada is None else self.retomada.gravadas()
+
+    def itens_gravados(self, pagina: int) -> int | None:
+        """Os itens da página já na pasta; ``None`` se ela falta."""
+        gravada = self.gravadas.get(pagina)
+        return None if gravada is None else gravada.n_itens
+
+    def guardar(self, pagina: int, data: dict) -> int:
+        """Guarda a página baixada e devolve quantos itens ela tem."""
+        n_itens = len(data.get("dados", []))
+        if self.retomada is not None and self.ler_parcial is not None:
+            self.retomada.gravar(pagina, self.ler_parcial([data]), chaves_canonicas((n_itens, _ids(data))))
+        else:
+            self.resultados.append(data)
+        return n_itens
+
+
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJAP,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs: Any,
+    retomada: Retomada | None = None,
+    ler_parcial: Callable[[list], pd.DataFrame] | None = None,
 ) -> list:
-    """Download raw results from the TJAP jurisprudence search (multiple pages).
+    """Baixa os resultados brutos da pesquisa de jurisprudência do TJAP (várias páginas).
 
-    Returns a list of raw JSON responses (one per page).
+    Devolve a lista das respostas JSON brutas, uma por página.
 
     Args:
-        sleep_time: Pausa, em segundos, depois de cada requisição; o client
-            passa ``self.sleep_time``.
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
-            None: downloads all available pages.
+        inp: Entrada validada de ``cjsg``: o termo, os filtros que vão no
+            corpo (:func:`_build_payload`) e ``paginas`` (1-based; ``None``
+            baixa todas as disponíveis).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJAPScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
-        **kwargs: Additional parameters forwarded to ``_build_payload``.
+        sleep_time: Pausa, em segundos, depois de cada requisição; o client
+            passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável: cada página vai para ela como
+            a tabela do ``cjsg``, e a gravada não é pedida de novo, nem espera
+            ``sleep_time``. Sem o total no portal, a página curta gravada
+            encerra a busca com ``paginas=None``. Com ela, o retorno é vazio:
+            o resultado está na pasta.
+        ler_parcial: A tabela do ``cjsg`` de uma página, a que vai para a
+            pasta; obrigatória com ``retomada``.
 
     Raises:
         TJAPSecurityCheckError: O portal pediu o token do Turnstile.
@@ -159,10 +202,16 @@ def cjsg_download_manager(
     # Sem o total, a página vazia é aceita em qualquer posição: a conferência
     # só reprova a resposta que não é de resultados e a página repetida.
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
+    paginas = inp.paginas_normalizadas
+    destino = _DestinoDasPaginas(retomada, ler_parcial)
+    if retomada is not None and paginas is not None:
+        retomada.ordenar(list(paginas_unicas(paginas)))  # a leitura da pasta segue a ordem pedida
+    for gravada_n, gravada in destino.gravadas.items():
+        conferencia.registrar(gravada_n, gravada.chaves)
 
     def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-        payload = _build_payload(pesquisa, offset=offset, **kwargs)
+        payload = _build_payload(inp, offset=offset)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
         data = corpo_json(resp)
@@ -173,26 +222,19 @@ def cjsg_download_manager(
         time.sleep(sleep_time)
         return pagina
 
-    if paginas is None:
-        first = _get_page(1)
-        resultados = [first]
-        items = first.get("dados", [])
-        if len(items) < RESULTS_PER_PAGE:
-            return resultados
+    def _obter(pagina_1based: int) -> int:
+        """Baixa a página (ou a lê da pasta) e devolve quantos itens ela tem."""
+        gravados = destino.itens_gravados(pagina_1based)
+        return destino.guardar(pagina_1based, _get_page(pagina_1based)) if gravados is None else gravados
 
-        page = 2
-        while True:
-            logger.info("TJAP: downloading page %d...", page)
-            data = _get_page(page)
-            resultados.append(data)
-            items = data.get("dados", [])
-            if len(items) < RESULTS_PER_PAGE:
-                break
-            page += 1
-        return resultados
+    if paginas is None:
+        pagina_1based = 1
+        while _obter(pagina_1based) >= RESULTS_PER_PAGE:
+            logger.info("TJAP: downloading page %d...", pagina_1based + 1)
+            pagina_1based += 1
+        return destino.resultados
 
     # Sem o total, a seleção não é cortada: a página além do fim volta vazia.
-    resultados = []
     for pagina_1based in tqdm(paginas_unicas(paginas), desc="Baixando CJSG TJAP"):
-        resultados.append(_get_page(pagina_1based))
-    return resultados
+        _obter(pagina_1based)
+    return destino.resultados

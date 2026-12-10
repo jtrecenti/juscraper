@@ -15,7 +15,6 @@ from typing import Any, ClassVar, ParamSpec, TypeVar, cast
 import pandas as pd
 from pydantic import BaseModel
 
-from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError
 
 logger = logging.getLogger("juscraper.core.base")
@@ -116,7 +115,7 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
             # O parcial que sobe no erro sai normalizado como o retorno tabular.
-            erro.resultado = _texto_ausente_como_none(erro.resultado)
+            erro.ajustar_resultado(_texto_ausente_como_none)
             raise
         finally:
             if token is not None:
@@ -269,32 +268,30 @@ class BaseScraper(ABC):
     def download_path(self, path: str) -> None:
         self._download_path = path
 
-    def _pasta_das_pecas(self, metodo: str, *, diretorio: str | None, download_pecas: bool) -> str | None:
+    def _pasta_das_pecas(self, *, diretorio: str | Path | None, download_pecas: bool) -> str | None:
         """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
 
         ``diretorio`` vale sobre :attr:`download_path`, que só é lido (e, sem
-        caminho informado, criado) quando há peças a baixar. Sem
-        ``download_pecas=True`` nada é baixado, e um ``diretorio`` informado
-        sumiria em silêncio: sai um ``UserWarning`` que cita ``metodo``. É
-        aviso, e não erro, porque o resultado (os dados do processo) continua
-        usável.
+        caminho informado, criado) quando há peças a baixar. O ``diretorio``
+        sem ``download_pecas=True`` já foi avisado pelo schema
+        (:class:`~juscraper.schemas.DownloadPecasMixin`).
         """
         if not download_pecas:
-            if diretorio is not None:
-                avisar(
-                    f"{metodo}: diretorio={diretorio!r} só tem efeito com download_pecas=True, "
-                    "e as peças não foram baixadas. Para baixá-las, passe download_pecas=True."
-                )
             return None
         pasta = diretorio if diretorio is not None else self.download_path
         Path(pasta).mkdir(parents=True, exist_ok=True)
-        return pasta
+        return str(pasta)
 
     def set_verbose(self, verbose: int) -> None:
         """Define o nível de detalhe das mensagens do raspador.
 
         Args:
             verbose: Nível de detalhe; ``0`` não registra nada.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_verbose(1)
         """
         self.verbose = verbose
 
@@ -304,6 +301,11 @@ class BaseScraper(ABC):
         Args:
             path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
                 uma pasta temporária é criada no primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_download_path("dados/tjrs")
         """
         if path is None:
             self._download_path = None

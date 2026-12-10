@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -124,17 +125,27 @@ class TJROScraper(HTTPScraper):
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
+            BotChallengeBlockedError: Quando o WAF do portal serve a página
+                "Página Bloqueada" ("suspeita de robotização") no lugar do
+                JSON; sai na primeira resposta, sem nova tentativa, com o texto
+                da página.
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ColetaParcialError: Quando uma requisição falha depois de a busca
-                ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, também em ``cjsg_download``, e a mensagem
-                diz o intervalo que falta.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não.
+                ``.resultado`` traz o DataFrame do que foi baixado, também em
+                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
+                páginas que faltam.
 
         Returns:
             DataFrame com as decisões. ``id_documento`` traz a chave do
@@ -183,14 +194,15 @@ class TJROScraper(HTTPScraper):
         termo_exato: bool = False,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da CJSG do TJRO.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista das respostas JSON brutas, uma por página.
+            Lista das respostas JSON brutas, uma por página; com ``retomada``,
+                a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRO,
@@ -209,33 +221,23 @@ class TJROScraper(HTTPScraper):
             termo_exato=termo_exato,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            auto_chunk=inp.auto_chunk,
-            tipo=inp.tipo,
-            nr_processo=inp.numero_processo or "",
-            relator=inp.relator or "",
-            orgao_julgador=inp.orgao_julgador if inp.orgao_julgador is not None else "",
-            orgao_julgador_colegiado=(
-                inp.orgao_julgador_colegiado if inp.orgao_julgador_colegiado is not None else ""
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRO",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
             ),
-            classe=inp.classe or "",
-            data_julgamento_inicio=inp.data_julgamento_inicio or "",
-            data_julgamento_fim=inp.data_julgamento_fim or "",
-            instancia=inp.instancia,
-            termo_exato=inp.termo_exato,
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJRO", metodo="cjsg")

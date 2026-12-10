@@ -92,6 +92,14 @@ SKIP_REASONS: dict[tuple[str, str], str] = {
 }
 
 
+#: Modulos de familia, alem do ``parse``, que acrescentam colunas do Output ao
+#: DataFrame do metodo composto. Motivo no comentario de cada entrada.
+MODULOS_DA_FAMILIA: dict[str, tuple[str, ...]] = {
+    # ``pecas``, ``pecas_falhas`` e ``motivo_falha`` do cpopg/cposg (TRF1, TRF3).
+    "_pje_api": ("base",),
+}
+
+
 def _parser_sources(par: SchemaMapeado) -> str:
     """Concatena o source dos modulos de parser que existem para ``par``.
 
@@ -102,16 +110,24 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.parse`` (convencao #84)
     - ``<pacote>.<endpoint>_parse`` (ex.: ``cjsg_parse`` do TJSP, ``cjpg_parse`` do eSAJ)
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
+    - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, so no pacote do raspador
+      (``stm.modais``, de ``baixar_modais``)
+    - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
+      do parser
 
     Modulo inexistente fica de fora pelo ``find_spec``; erro ao importar ou ao
     ler o source de um modulo existente falha o teste.
     """
     pacote = par.raspador.__module__.rpartition(".")[0]
     candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client"]
+    if par.endpoint.startswith("baixar_"):
+        candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     for cls in par.raspador.__mro__:
         familia = cls.__module__.rpartition(".")[0]
         if familia.rpartition(".")[2].startswith("_"):
+            nome = familia.rpartition(".")[2]
             candidatos += [f"{familia}.parse", f"{familia}.{par.endpoint}_parse"]
+            candidatos += [f"{familia}.{modulo}" for modulo in MODULOS_DA_FAMILIA.get(nome, ())]
     return "\n".join(
         inspect.getsource(importlib.import_module(modulo))
         for modulo in dict.fromkeys(candidatos)
@@ -201,9 +217,8 @@ def test_parse_anota_dataframe_como_o_endpoint():
     ``_parse`` le (caminho, lista de paginas ou de respostas), nao a tabela.
 
     O ruff nao basta: nos pacotes de familia (``_esaj``, ``_trf``) o metodo
-    publico conta como privado (ANN202, e nao ANN201), varios ``client.py``
-    ainda dispensam ANN201 no ``ruff.toml``, e o lint so cobra que haja
-    anotacao, nao que ela seja DataFrame.
+    publico conta como privado (ANN202, e nao ANN201), e o lint so cobra
+    que haja anotacao, nao que ela seja DataFrame.
     """
     divergentes = {
         (par.sigla, par.endpoint)

@@ -56,14 +56,24 @@ dependencies = [
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
     "pydantic>=2.9",
+    # `retomada=` grava a tabela de cada unidade da coleta em Parquet. Piso 23.0.1:
+    # fora da faixa do PYSEC-2026-113 (#342). Da 23.0.1 à 25 o pyarrow carrega com
+    # o numpy 1 do piso do pandas (2.0); a 26, a primeira com wheel para o Python
+    # 3.15, exige o numpy 2 sem declará-lo, e quem fica no numpy 1 precisa de
+    # pyarrow<26 (a perna do piso do pandas no CI instala assim). Até a 0.6.0 o
+    # pyarrow ficava fora das dependências para não arrastar a versão dele para
+    # quem instala o juscraper (o conflito com o cudf no Colab, #25); a retomada
+    # uniforme em todos os métodos o tornou obrigatório (#9).
+    "pyarrow>=23.0.1",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
-    "unidecode>=1.3.8",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.5",
+    # Só para conferir utils.texto.para_ascii contra ele; o pacote não depende dele (GPLv2+).
+    "unidecode>=1.3.8",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.12.0",
@@ -95,7 +105,8 @@ waf = [
     "playwright>=1.49",
 ]
 tls = [
-    # TLS de navegador (curl_cffi) na consulta processual do TRF3, cujo Akamai não responde ao `requests`.
+    # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
+    # que não respondem ao `requests`.
     "curl_cffi>=0.7",
 ]
 stf = [
@@ -115,20 +126,18 @@ docs = [
     "jupyter>=1.0.0",
     "ipykernel>=6.29.5",
     "ipywidgets>=8.1.7",
-    # Engine de Parquet usada apenas pelos notebooks de docs/ (`df.to_parquet`).
-    # A biblioteca nunca importa pyarrow — manter aqui e nao em dependencies e o
-    # que impede o juscraper de arrastar a versao do pyarrow para quem o instala
-    # (era a origem do conflito com cudf no Colab, #25, e do alerta de pip-audit
-    # em projetos downstream, #342). Piso 23.0.1: primeira versao com wheel para
-    # todos os Pythons suportados e fora da faixa do PYSEC-2026-113.
-    "pyarrow>=23.0.1",
 ]
 web = [
     "flask>=3.1.1",
     "joblib>=1.5.0",
 ]
-tjmg = [
+captcha = [
+    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
     "txtcaptcha>=0.1.0",
+]
+tjmg = [
+    # Alias de `captcha`, mantido para quem ja instala `juscraper[tjmg]`.
+    "juscraper[captcha]",
 ]
 
 [project.urls]
@@ -184,6 +193,8 @@ exclude = [
 # Tool configurations
 [tool.pylint.main]
 load-plugins = ["pylint.extensions.docparams"]
+# Supressão que não suprime nada reprova (o fail-on também liga a mensagem).
+fail-on = ["useless-suppression"]
 
 [tool.pylint.format]
 max-line-length = 120
@@ -217,7 +228,7 @@ valid-classmethod-first-arg = "cls"
 valid-metaclass-classmethod-first-arg = "mcs"
 
 [tool.pylint.imports]
-known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm", "unidecode"]
+known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm"]
 
 [tool.pylint.messages_control]
 disable = [
@@ -355,9 +366,10 @@ strict_equality = true
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
-# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs),
+# e o pyarrow (sem py.typed e pesado para o hook).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
+module = ["browser_cookie3", "nbconvert.*", "pyarrow", "pyarrow.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

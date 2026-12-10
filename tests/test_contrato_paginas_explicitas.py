@@ -36,7 +36,7 @@ from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -151,11 +151,12 @@ def _registrar_alem_do_total(tribunal: str) -> None:
 
 
 # Por portal: registro das respostas, leitura da página pedida e uma página
-# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``).
+# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``;
+# no TJPA, a de um dia com 175 decisões, 7 páginas, porque a página além da 400 levanta).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
     "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
     "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
-    "tjpa": (partial(_registrar_busca, "tjpa"), _pagina_tjpa, 10**6),
+    "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
@@ -237,8 +238,8 @@ REGISTRO_NORMAL: dict[str, Callable[[], None]] = {
 }
 
 
-def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
-    """Registra a busca do portal com a ``pagina_que_falha`` respondendo 500."""
+def _registrar_com_falha(tribunal: str, pagina_que_falha: int, registrar: Callable[[], None] | None = None) -> None:
+    """Registra a busca do portal (``registrar``, ou a normal) com a ``pagina_que_falha`` respondendo 500."""
     pagina_de = PORTAIS[tribunal][1]
     add_callback = responses.add_callback
 
@@ -249,7 +250,7 @@ def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
         add_callback(metodo, url, callback=responder, **kwargs)
 
     with patch.object(responses, "add_callback", com_falha):
-        REGISTRO_NORMAL[tribunal]()
+        (registrar or REGISTRO_NORMAL[tribunal])()
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
@@ -274,6 +275,52 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
     so_a_2 = scraper.cjsg("dano moral", paginas=[2])
     assert not so_a_2.empty
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
+
+
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum(tribunal, mocker):
+    """Com ``paginas=None`` e ``auto_chunk``, a busca que cabe no teto não é dividida e segue a mesma regra.
+
+    Antes, a falha da página 3 subia crua e perdia as páginas 1 e 2; com
+    ``paginas`` explícito ou ``auto_chunk=False``, o laço comum já as guardava.
+    """
+    mocker.patch("time.sleep")
+    _registrar_com_falha(tribunal, 3, PORTAIS[tribunal][0])
+    scraper = jus.scraper(tribunal)
+
+    with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
+        scraper.cjsg_download("dano moral")
+
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert "faltam as páginas range(3, " in str(erro.value)
+    assert "que podem ser pedidas de novo com paginas=." in str(erro.value)
+    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
+
+
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribunal, mocker, tmp_path):
+    """A página 1 decide: com ``auto_chunk``, a busca que cabe no teto faz os pedidos e grava a pasta de ``False``.
+
+    Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
+    da divisão no manifesto; só o portal com índice (TJMG, TJPE) decidia pela
+    página 1 (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    """
+    mocker.patch("time.sleep")
+    PORTAIS[tribunal][0]()
+    scraper = jus.scraper(tribunal)
+    scraper.cjsg_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")
+    sem_auto_chunk = _paginas_pedidas(tribunal)
+    responses.calls.reset()
+
+    scraper.cjsg_download("dano moral", retomada=tmp_path / "com")
+
+    assert _paginas_pedidas(tribunal) == sem_auto_chunk
+    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
+    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    assert divisao is None
+    assert caminhos == {"": "laco"}
 
 
 @responses.activate

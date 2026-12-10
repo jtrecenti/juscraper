@@ -11,7 +11,6 @@ core por um mock, e os testes de backoff leem as esperas dele.
 """
 from __future__ import annotations
 
-import io
 import json
 import logging
 import warnings
@@ -25,7 +24,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
-from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, fetch_documento_binario_url
+from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, levantar_parcial_da_pesquisa
 from juscraper.core.exceptions import (
     ColetaParcialError,
     InvalidJSONResponseError,
@@ -143,20 +142,6 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
     assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
 
 
-def test_fetch_documento_binario_url_usa_o_perfil_documento():
-    chamadas = []
-
-    def request_fn(_method, _url, **kwargs):
-        chamadas.append(kwargs)
-        resposta = requests.Response()
-        resposta.status_code = 200
-        resposta.raw = io.BytesIO(b'"https://temporaria"')
-        return resposta
-
-    assert fetch_documento_binario_url(request_fn, PROC, "doc-a") == "https://temporaria"
-    assert chamadas == [{"perfil": "documento"}]
-
-
 @responses.activate
 def test_user_agent_de_navegador_e_accept():
     """A API recusa User-Agent que não é de navegador, e o default do core é ``juscraper/<versão>``."""
@@ -239,6 +224,10 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     mensagem = str(avisos[0].message)
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
     assert f"processo {OUTRO}: nao_encontrado" in mensagem
+    assert (
+        f"processo {OUTRO}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
+        "com 404 na pesquisa por numeroProcesso. As linhas"
+    ) in mensagem
 
 
 @responses.activate
@@ -382,25 +371,54 @@ def test_lista_no_lugar_do_objeto_vira_json_invalido(metodo):
 
 
 @responses.activate
-def test_existe_resposta_sem_true_ou_false():
-    _mock(f"/processos/{PROC}/existe", body='{"existe": true}')
+def test_existe_aceita_o_booleano_json_com_espacos():
+    _mock(f"/processos/{PROC}/existe", body=" false\n")
+    assert _mk_scraper().existe(PROC) is False
+
+
+@pytest.mark.parametrize(
+    ("body", "forma_errada"),
+    [
+        ('{"existe": true}', True),
+        ("null", True),
+        ("<html>manutenção</html>", False),
+        # O corpo é lido como JSON: a grafia do Python ou em maiúsculas não é booleano JSON.
+        ("TRUE", False),
+        ("True", False),
+    ],
+    ids=["objeto", "null", "html", "maiusculas", "python"],
+)
+@responses.activate
+def test_existe_resposta_sem_true_ou_false(body, forma_errada):
+    _mock(f"/processos/{PROC}/existe", body=body)
     s = _mk_scraper()
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         s.existe(PROC)
+    assert info.value.forma_errada is forma_errada
     with pytest.warns(UserWarning, match="json_invalido"):
         df = s.existe([PROC])
     assert df.iloc[0]["motivo_falha"] == "json_invalido"
     assert df.iloc[0]["existe"] is None
 
 
-@pytest.mark.parametrize("body", ["muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]"])
+@pytest.mark.parametrize(
+    "body",
+    # ``count`` e ``valor`` não estão na especificação (``/processo-api/v2/api-docs``, v1.7.36).
+    [
+        "muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]", '{"count": 3}', '{"valor": 3}',
+        # ``int()`` aceitaria estes.
+        "-1", "+3", "1_000", '{"total": -2}',
+    ],
+)
 @responses.activate
 def test_contar_sem_inteiro_levanta_json_invalido(body):
     _mock("/processos:contar", body=body)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().contar(tribunal="TRF1")
+    # ``muitos``, ``+3`` e ``1_000`` não são JSON; os demais são JSON fora da forma.
+    assert info.value.forma_errada is (body not in {"muitos", "+3", "1_000"})
 
 
 # ---------------------------------------------------------------------
@@ -588,8 +606,9 @@ def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
 def test_pesquisa_forma_errada_levanta():
     _mock("/processos", body="[]")
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=1)
+    assert info.value.forma_errada
 
 
 # ---------------------------------------------------------------------
@@ -692,3 +711,12 @@ def test_falha_do_sso_interrompe_com_as_falhas_anteriores_na_nota(metodo):
 
     notas = " ".join(getattr(erro.value, "__notes__", []))
     assert "Antes da falha do SSO, 1 consulta(s) de processo falharam" in notas
+
+
+def test_nota_da_falha_da_pesquisa_entra_na_mensagem():
+    """A nota do erro da página sai na mensagem do ``ColetaParcialError``, que o ``{exc!r}`` não mostrava."""
+    exc = requests.HTTPError("503")
+    exc.add_note("Antes da falha do SSO, 1 página(s) falharam.")
+
+    with pytest.raises(ColetaParcialError, match=r"falhou \(HTTPError\('503'\) Antes da falha do SSO, 1 "):
+        levantar_parcial_da_pesquisa([{"numeroProcesso": "1"}], 2, exc)

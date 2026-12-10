@@ -33,6 +33,13 @@ resposta de outro endpoint) ou que foi escrito à mão com rótulos inventados v
 em ``Leitura.ignorar`` com motivo; arquivo que o parser não lê e não está ali
 reprova o teste.
 
+Página de recusa, bloqueio ou erro do portal fica em ``Leitura.ignorar`` com
+motivo que termina em :data:`PARSER_LEVANTA`, e
+``test_pagina_de_erro_levanta_no_parser`` confere que o parser público levanta
+sobre ela (ou, nos endpoints com uma linha por processo, a marca como falha da
+linha, com aviso) em vez de devolver busca vazia. A que nunca chega ao parser
+diz por quê ("não chega ao parser").
+
 Sinônimo deprecado que ainda sai do parser fica em :data:`SINONIMOS_TOLERADOS`,
 com o PR que o renomeia ou a decisão de API pendente; o teste de órfãos cobra
 a remoção da entrada quando a coluna some dos samples.
@@ -41,6 +48,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import re
 import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -63,9 +71,13 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
+from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
+from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
+from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -112,6 +124,22 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _movimentacoes_stm(arquivo: Path) -> tuple:
+    """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
+    return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
+
+
+def _pagina_json(arquivo: Path) -> tuple:
+    """A página JSON como a única do download; o XML de erro do eproc chega como texto."""
+    return ([_json(arquivo) if arquivo.suffix == ".json" else _texto(arquivo)],)
+
+
+def _pauta_stm(arquivo: Path) -> tuple:
+    """A pauta de uma sessão, como o ``pautas_download`` a entrega ao parse."""
+    pagina = _json(arquivo)
+    return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -164,6 +192,17 @@ def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     return tabela(parse_decisoes([resposta]), COLUNAS_STF)
 
 
+def _modal_stm(arquivo: Path) -> tuple:
+    """O tipo do modal do STM sai do começo do nome do sample (``notas_vazio.html``); o corpo é o fragmento."""
+    tipo = next(t for t in TIPOS_MODAL if arquivo.stem.startswith(t))
+    return (PedidoDeModal("id_do_sample", tipo), _texto(arquivo))
+
+
+def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
+    """A linha que ``baixar_modais`` monta para o modal baixado."""
+    return tabela_de_modais([pedido], [ConsultaDeModal(html, None)])
+
+
 @dataclass(frozen=True)
 class Leitura:
     """Como o parser de um endpoint lê um arquivo de sample.
@@ -181,6 +220,11 @@ class Leitura:
     ignorar: Mapping[str, str] = field(default_factory=dict)
 
 
+#: Fim do motivo da página de recusa, bloqueio ou erro que o parser levanta
+#: (CONTRIBUTING.md > Recusa e bloqueio do portal).
+PARSER_LEVANTA = "que o parser levanta de propósito"
+_RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
+
 _ESAJ_CJSG = Leitura(_caminho)
 _PAGINAS = Leitura()
 _MOTIVO_PJE_PIVOT = "o Output cobre só o pivot (id_cnj); o detalhe do PJe vem descrito no docstring"
@@ -188,6 +232,7 @@ _PJE_CPOPG_BUSCA = {
     "form_initial.html": "formulário de busca, não chega ao parser",
     "search_*.html": "lista de busca, lida no download para achar o detalhe",
 }
+_PJE_ACESSO_NEGADO = {"detail_acesso_negado.html": f'página "Acesso negado!" no lugar do detalhe, {PARSER_LEVANTA}'}
 _PJE_CPOPG = Leitura(
     _detalhe_com_cnj,
     ignorar={
@@ -205,13 +250,17 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjsp", "cjsg"): _ESAJ_CJSG,
     ("tjsp", "cjpg"): Leitura(
         _caminho,
-        ignorar={"results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal"},
+        ignorar={
+            "results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal",
+            "sem_campo.html": _RECUSA_SEM_CRITERIO,
+        },
     ),
     ("tjms", "cjpg"): Leitura(
         _caminho,
         ignorar={
             "pasta_*.html": "pasta digital de um processo, lida por outro endpoint",
             "redirecionamentos.json": "links do documento de cada sentença, gravados pela captura",
+            "sem_campo.html": _RECUSA_SEM_CRITERIO,
         },
     ),
     ("tjsp", "cpopg"): Leitura(
@@ -231,7 +280,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjap", "cjsg"): Leitura(
         ignorar={
-            "security_check_failed.json": "recusa do portal, que o parser levanta de propósito",
+            "security_check_failed.json": f"recusa do portal na verificação de segurança, {PARSER_LEVANTA}",
+            "parametros_insuficientes.json": _RECUSA_SEM_CRITERIO,
         },
     ),
     ("tjba", "cjsg"): _PAGINAS,
@@ -240,15 +290,20 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjes", "cjpg"): _PAGINAS,
     ("tjgo", "cjsg"): Leitura(
         ignorar={
-            "blocked_turnstile.html": "desafio anti-bot, sem resultado",
+            "blocked_turnstile.html": (
+                "desafio anti-bot com o mesmo HTML da busca vazia: nem o download o distingue "
+                "(avisa em toda busca vazia), e o parser o lê como busca vazia"
+            ),
             "consulta_jurisprudencia.js": "script do formulário do portal, não chega ao parser",
         },
     ),
     ("tjmg", "cjsg"): Leitura(
         ignorar={
-            "categorizada*.html": "busca categorizada, que o parser recusa de propósito",
-            "erro_ora.html": "erro do portal, que o parser levanta de propósito",
-            "muitos_resultados.html": "aviso de muitos resultados, que o parser levanta de propósito",
+            "categorizada.html": f"busca categorizada, {PARSER_LEVANTA}",
+            "erro_ora.html": f"erro do portal, {PARSER_LEVANTA}",
+            "muitos_resultados.html": f"aviso de muitos resultados, {PARSER_LEVANTA}",
+            "sem_palavras.html": f"formulário com a recusa do portal, {PARSER_LEVANTA}",
+            "teto_recusada.html": f"aviso de muitos resultados (5.090, logo acima do teto), {PARSER_LEVANTA}",
             "form_acordao.html": "formulário de busca, não chega ao parser",
             "captcha.png": "imagem do captcha, resolvida no download",
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
@@ -256,7 +311,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjmg", "cposg"): Leitura(
         _resultado_tjmg,
-        ignorar={"partes_*.html": "página de partes, lida junto com o resultado (coluna partes)"},
+        ignorar={
+            "partes_*.html": "página de partes, lida junto com o resultado (coluna partes)",
+            "captcha.png": "imagem do captcha, resolvida no download",
+            "dwr_validate.txt": "resposta DWR 3 da validação do captcha, lida no download",
+        },
     ),
     ("tjmt", "cjsg"): Leitura(parser=tabela_tjmt),
     ("tjpa", "cjsg"): _PAGINAS,
@@ -265,19 +324,37 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={
             "step_01_consulta.html": "formulário de busca, não chega ao parser",
             "step_02_escolha.html": "escolha de tipo de decisão, não chega ao parser",
+            "relator_invalido.html": f"formulário com a recusa do portal, {PARSER_LEVANTA}",
         },
     ),
     ("tjpi", "cjsg"): _PAGINAS,
     ("stm", "cjsg"): Leitura(
         ignorar={
-            "waf_rejected.html": "recusa do WAF, que o parser levanta de propósito",
+            "waf_rejected.html": f"recusa do WAF, {PARSER_LEVANTA}",
             "README.md": "descrição dos samples",
         },
     ),
+    ("stm", "baixar_modais"): Leitura(
+        _modal_stm,
+        _tabela_modal_stm,
+        pasta="modais",
+        ignorar={"README.md": "descrição dos samples"},
+    ),
+    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "movimentacoes"): Leitura(
+        _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
+    ),
+    ("stm", "listar_sessoes"): Leitura(
+        _pagina_json,
+        pasta="sessoes",
+        ignorar={"README.md": "descrição dos samples", "erro_data.xml": f"XML de erro do eproc, {PARSER_LEVANTA}"},
+    ),
+    ("stm", "pautas"): Leitura(_pauta_stm, pasta="pautas", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",
-            "pagina_intranet.html": "página da intranet, que o parser recusa de propósito",
+            "pagina_intranet.html": f"página da intranet no lugar dos resultados, {PARSER_LEVANTA}",
+            "ementa_completa*.html": "texto completo de uma ementa, lido por get_ementa_completa",
         },
     ),
     ("tjrj", "cjsg"): Leitura(
@@ -288,38 +365,51 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("tjrn", "cjsg"): _PAGINAS,
-    ("tjro", "cjsg"): _PAGINAS,
+    ("tjro", "cjsg"): Leitura(
+        ignorar={
+            "bloqueio_robotizacao.html": (
+                "página de bloqueio do WAF em HTML, que não chega ao parser: o download a levanta "
+                "antes de decodificar o JSON, a única entrada do parser"
+            ),
+        },
+    ),
     ("tjrr", "cjsg"): Leitura(
         ignorar={
             "step_01_consulta.html": "formulário de busca, não chega ao parser",
         },
     ),
     ("tjrs", "cjsg"): Leitura(
-        ignorar={"erro_solr.json": "erro do Solr, que o parser levanta de propósito"},
+        ignorar={"erro_solr.json": f"erro do Solr, {PARSER_LEVANTA}"},
     ),
     ("tjsc", "cjsg"): _PAGINAS,
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),
     ("tjto", "cjpg"): _PAGINAS,
-    ("trf1", "cpopg"): _PJE_CPOPG,
-    ("trf5", "cpopg"): _PJE_CPOPG,
+    ("trf5", "cpopg"): Leitura(_detalhe_com_cnj, ignorar={**_PJE_CPOPG.ignorar, **_PJE_ACESSO_NEGADO}),
     ("tjpe", "cpopg"): Leitura(
         _detalhe_com_cnj,
         ignorar={
             **_PJE_CPOPG_BUSCA,
-            "waf_challenge.html": "desafio do AWS WAF, que o download repete com cookie novo",
+            **_PJE_ACESSO_NEGADO,
+            "waf_challenge.html": f"desafio do AWS WAF no lugar do detalhe, {PARSER_LEVANTA}",
         },
     ),
     ("trf6", "cpopg"): Leitura(
         _detalhe_com_cnj,
         ignorar={
-            "form_*.html": "formulário de busca ou desafio, não chega ao parser",
-            "search_*.html": "resposta da busca, lida no download",
+            "form_initial.html": "formulário de busca, não chega ao parser",
+            "form_desafio_f5.html": f"desafio do F5 no lugar da página, {PARSER_LEVANTA}",
+            "search_bad_captcha.html": f"formulário com o captcha recusado, {PARSER_LEVANTA}",
+            "search_no_results.html": "formulário de volta (CNJ não achado), lido no download",
         },
     ),
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
-    ("stf", "listar_decisoes"): Leitura(_json_solto, _decisoes_stf),
+    ("stf", "listar_decisoes"): Leitura(
+        _json_solto, _decisoes_stf,
+        ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser"},
+    ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
     ("datajud", "listar_processos"): Leitura(_json_solto, parse_datajud_api_response),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
@@ -333,6 +423,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("falcao", "listar_decisoes"): Leitura(
         _colecao_falcao, _documentos_falcao, pasta="pesquisa",
+        ignorar={
+            "erro_400_passageiro.json": "corpo do HTTP 400 passageiro do backend, que levanta (ou é repetido) "
+                                        "no download e não chega ao parser",
+            "erro_403_alem_de_200_documentos.json": "corpo do HTTP 403 com que o backend recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser",
+        },
     ),
     ("pdpj", "cpopg"): Leitura(
         _detalhes_jusbr,
@@ -350,6 +446,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
+#: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
+_SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
+
+
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
@@ -365,7 +465,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
         verbo, plural, *resto = metodo.split("_")
-        singular = "_".join([verbo, plural.removesuffix("s"), *resto])
+        singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
         setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -383,13 +483,10 @@ LEITURAS |= {
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
-    ("trf3", "cpopg"): (
+    **dict.fromkeys(
+        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
         "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
-        "movimentações, documentos); colunas fixas em trf3/parse.py, conferidas por test_output_parity"
-    ),
-    ("trf3", "cposg"): (
-        "o bruto do parser junta várias respostas JSON por processo; colunas fixas em "
-        "trf3/parse.py, conferidas por test_output_parity"
+        "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
     ),
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
@@ -414,7 +511,6 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     ("tjsp", "cpopg"): "devolve 4 DataFrames; o Output cobre só o pivot (id_cnj)",
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot",
-    ("trf1", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no docstring",
@@ -474,6 +570,11 @@ def _colunas(resultado: Any) -> set[str]:
     raise TypeError(f"parser devolveu {type(resultado).__name__}, sem colunas")
 
 
+def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any]:
+    """O parser da leitura ou, sem ele, o ``<endpoint>_parse`` público do raspador."""
+    return leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
+
+
 @cache
 def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     """Arquivo de sample -> o que o parser do endpoint devolve para ele.
@@ -481,7 +582,7 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     Também lido por ``tests/test_contrato_colunas_busca_vazia.py``.
     """
     leitura = LEITURAS[(tribunal, endpoint)]
-    parser = leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
+    parser = _parser(tribunal, endpoint, leitura)
     resultados = {}
     for arquivo in _arquivos(tribunal, endpoint, leitura):
         with warnings.catch_warnings():
@@ -619,4 +720,76 @@ def test_excecoes_ainda_sao_necessarias():
     assert not orfas, (
         "Exceções que já não fazem diferença nos samples (a correção provavelmente entrou; "
         "remover a entrada):\n * " + "\n * ".join(orfas)
+    )
+
+
+# Erro que a página de erro provoca no código ou na leitura, e não a recusa deliberada do parser.
+_ERROS_DE_PROGRAMACAO = (
+    AttributeError, IndexError, KeyError, NameError, TypeError, json.JSONDecodeError, OSError, UnicodeDecodeError,
+)
+_MOTIVOS_NA_LINHA = tuple(motivo.split("<", 1)[0] for motivo in MOTIVOS_FALHA)
+
+PAGINAS_DE_ERRO = [
+    pytest.param(tribunal, endpoint, padrao, id=f"{tribunal}.{endpoint}:{padrao}")
+    for (tribunal, endpoint), leitura in LEITURAS.items()
+    for padrao, motivo in leitura.ignorar.items()
+    if motivo.endswith(PARSER_LEVANTA)
+]
+
+
+def _falha_alto(parser: Callable[..., Any], entrada: tuple) -> str | None:
+    """``None`` se ``parser`` levanta de propósito ou marca a linha como falha, com aviso; senão, o que fez."""
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        try:
+            resultado = parser(*entrada)
+        except _ERROS_DE_PROGRAMACAO as erro:
+            return f"levantou {type(erro).__name__} ({erro}), erro do código e não a recusa da página"
+        except Exception:  # noqa: BLE001 - qualquer erro deliberado serve
+            return None
+    if any(motivo in str(aviso.message) for aviso in avisos for motivo in _MOTIVOS_NA_LINHA):
+        return None  # endpoint com uma linha por processo: a falha fica na linha, com aviso
+    return f"devolveu {type(resultado).__name__} sem erro nem aviso de falha"
+
+
+@pytest.mark.parametrize(("tribunal", "endpoint", "padrao"), PAGINAS_DE_ERRO)
+def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
+    """A página de recusa, bloqueio ou erro não vira busca vazia no parser público.
+
+    O download do raspador já a reconhece; o parser, chamado sozinho sobre o
+    que se salvou, tem de levantar também (CONTRIBUTING.md > Recusa e bloqueio
+    do portal).
+    """
+    leitura = LEITURAS[(tribunal, endpoint)]
+    parser = _parser(tribunal, endpoint, leitura)
+    arquivos = sorted(_pasta(tribunal, endpoint, leitura).glob(padrao))
+    assert arquivos, f"{tribunal}.{endpoint}: {padrao!r} não casa com nenhum sample"
+    falhas = [
+        f"{arquivo.name}: {problema}"
+        for arquivo in arquivos
+        if (problema := _falha_alto(parser, leitura.entrada(arquivo)))
+    ]
+    assert not falhas, (
+        f"{tribunal}.{endpoint}: o parser não levanta sobre a página de erro:\n * " + "\n * ".join(falhas)
+        + "\nReconheça a página no parser com a marca que o download usa e levante o mesmo erro."
+    )
+
+
+def test_motivo_de_pagina_de_erro_diz_quem_levanta():
+    """Página de erro em ``Leitura.ignorar`` ou o parser levanta, ou não chega a ele.
+
+    "que o download levanta" sozinho é o motivo que deixava o parser ler a
+    recusa como busca vazia; "levanta/recusa de propósito" sem o texto exato
+    de :data:`PARSER_LEVANTA` escaparia de ``test_pagina_de_erro_levanta_no_parser``.
+    """
+    errados = [
+        f"{tribunal}.{endpoint} {padrao!r}: {motivo!r}"
+        for (tribunal, endpoint), leitura in LEITURAS.items()
+        for padrao, motivo in leitura.ignorar.items()
+        if re.search(r"\b(levanta|recusa)\b", motivo)
+        and not (motivo.endswith(PARSER_LEVANTA) or "não chega ao parser" in motivo)
+    ]
+    assert not errados, (
+        "Motivo de página de erro fora da regra; use PARSER_LEVANTA (e faça o parser levantar) "
+        "ou diga por que a página não chega ao parser:\n * " + "\n * ".join(errados)
     )

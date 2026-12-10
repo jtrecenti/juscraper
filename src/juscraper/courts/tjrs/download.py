@@ -1,12 +1,12 @@
 """Downloads raw files from the TJRS jurisprudence search."""
-from typing import Any
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
+from .schemas import InputCJSGTJRS
 
 # ``TJRSBuscaError`` mora em ``parse``; este módulo é o caminho documentado dele.
 __all__ = [
@@ -30,53 +30,46 @@ PERFIL_CJSG = "cjsg"
 _RESPOSTA = RespostaJson(("response", "numFound"), ("response", "docs"), "cod_ementa")
 
 
-def build_cjsg_inner_payload(
-    termo: str,
-    pagina_1based: int,
-    *,
-    classe: int | str | None = None,
-    assunto: int | str | None = None,
-    orgao_julgador: int | str | None = None,
-    relator: int | str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    tipo_processo: str | None = None,
-    secao: str | None = None,
-    **kwargs: Any,
-) -> dict:
+def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
     """Build the inner Solr params sent to the TJRS jurisprudence AJAX endpoint.
 
     Shared between the scraper and the offline capture script so both stay
     in sync with the API contract (including the 1-based ``pagina_atual``).
+    Filtro ausente vai com o valor de "sem filtro" do formulário: ``"-1"``
+    nos seletores e ``""`` nas datas.
+
+    Args:
+        inp: Entrada validada da busca: ``pesquisa`` vai em
+            ``q_palavra_chave``, e as datas já no ``BACKEND_DATE_FORMAT`` do
+            schema (``DD/MM/AAAA``).
+        pagina_1based: Página pedida (``pagina_atual``).
     """
     payload = {
         "aba": "jurisprudencia",
         "realizando_pesquisa": "1",
         "pagina_atual": str(pagina_1based),
         "start": "0",
-        "q_palavra_chave": termo,
-        "conteudo_busca": kwargs.get("conteudo_busca", "ementa_completa"),
-        "filtroComAExpressao": kwargs.get("filtroComAExpressao", ""),
-        "filtroComQualquerPalavra": kwargs.get("filtroComQualquerPalavra", ""),
-        "filtroSemAsPalavras": kwargs.get("filtroSemAsPalavras", ""),
-        "filtroTribunal": kwargs.get("filtroTribunal", "-1"),
-        "filtroRelator": relator or "-1",
-        "filtroOrgaoJulgador": orgao_julgador or "-1",
-        "filtroTipoProcesso": tipo_processo or "-1",
-        "filtroClasseCnj": classe or "-1",
-        "assuntoCnj": assunto or "-1",
-        "data_julgamento_de": data_julgamento_inicio or "",
-        "data_julgamento_ate": data_julgamento_fim or "",
-        "filtroNumeroProcesso": kwargs.get("filtroNumeroProcesso", ""),
-        "data_publicacao_de": data_publicacao_inicio or "",
-        "data_publicacao_ate": data_publicacao_fim or "",
+        "q_palavra_chave": inp.pesquisa,
+        "conteudo_busca": "ementa_completa",
+        "filtroComAExpressao": "",
+        "filtroComQualquerPalavra": "",
+        "filtroSemAsPalavras": "",
+        "filtroTribunal": "-1",
+        "filtroRelator": inp.relator or "-1",
+        "filtroOrgaoJulgador": inp.orgao_julgador or "-1",
+        "filtroTipoProcesso": inp.tipo_processo or "-1",
+        "filtroClasseCnj": inp.classe or "-1",
+        "assuntoCnj": inp.assunto or "-1",
+        "data_julgamento_de": inp.data_julgamento_inicio or "",
+        "data_julgamento_ate": inp.data_julgamento_fim or "",
+        "filtroNumeroProcesso": "",
+        "data_publicacao_de": inp.data_publicacao_inicio or "",
+        "data_publicacao_ate": inp.data_publicacao_fim or "",
         "facet": "on",
         "facet.sort": "index",
         "facet.limit": "index",
         "wt": "json",
-        "ordem": kwargs.get("ordem", "desc"),
+        "ordem": "desc",
         "facet_orgao_julgador": "",
         "facet_origem": "",
         "facet_relator_redator": "",
@@ -87,61 +80,37 @@ def build_cjsg_inner_payload(
         "facet_tipo_processo": "",
         "facet_mes_ano_publicacao": "",
     }
-    if secao:
+    if inp.secao:
         # O formulário do site tem uma caixa por seção; o backend ignora
         # ``filtroSecao``. Validada em ``InputCJSGTJRS``: valor fora do mapa falha.
-        campo = {"civel": "filtroSecaoCivel", "crime": "filtroSecaoCrime"}[secao]
-        payload[campo] = secao
+        campo = {"civel": "filtroSecaoCivel", "crime": "filtroSecaoCrime"}[inp.secao]
+        payload[campo] = inp.secao
     return payload
 
 
 def cjsg_download_manager(
-    termo: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJRS,
     *,
     request_fn: RequestFn,
-    classe: int | str | None = None,
-    assunto: int | str | None = None,
-    orgao_julgador: int | str | None = None,
-    relator: int | str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    tipo_processo: str | None = None,
-    secao: str | None = None,
     sleep_time: float = 1.0,
-    **kwargs: Any,
+    retomada: Retomada | None = None,
 ) -> list:
     """Downloads raw files from the TJRS jurisprudence search (multiple pages).
 
     Returns a list of raw files (JSON).
 
     Args:
-        termo: Termo de busca livre (``q_palavra_chave``).
-        paginas: Pages to download (1-based).
-            None: downloads all available pages.
+        inp: Entrada validada da busca: termo, filtros (montados por
+            :func:`build_cjsg_inner_payload`) e ``paginas`` (1-based; ``None``
+            baixa todas as páginas).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRSScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
-        classe: Classe CNJ (``filtroClasseCnj``); ``None`` não filtra.
-        assunto: Assunto CNJ (``assuntoCnj``); ``None`` não filtra.
-        orgao_julgador: Órgão julgador (``filtroOrgaoJulgador``); ``None``
-            não filtra.
-        relator: Relator (``filtroRelator``); ``None`` não filtra.
-        data_julgamento_inicio: Início do julgamento (``data_julgamento_de``).
-        data_julgamento_fim: Fim do julgamento (``data_julgamento_ate``).
-        data_publicacao_inicio: Início da publicação (``data_publicacao_de``).
-        data_publicacao_fim: Fim da publicação (``data_publicacao_ate``).
-        tipo_processo: Tipo de processo (``filtroTipoProcesso``); ``None``
-            não filtra.
-        secao: 'civel', 'crime', or None.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
-        **kwargs: Campos avulsos do Solr repassados a
-            :func:`build_cjsg_inner_payload` (``conteudo_busca``, ``ordem``,
-            ``filtroNumeroProcesso`` e afins).
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
@@ -154,21 +123,7 @@ def cjsg_download_manager(
             DataFrame.
     """
     def _fetch_page(pagina_1based: int) -> dict:
-        payload = build_cjsg_inner_payload(
-            termo,
-            pagina_1based,
-            classe=classe,
-            assunto=assunto,
-            orgao_julgador=orgao_julgador,
-            relator=relator,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-            tipo_processo=tipo_processo,
-            secao=secao,
-            **kwargs,
-        )
+        payload = build_cjsg_inner_payload(inp, pagina_1based)
         parametros_str = urlencode(payload, doseq=True)
         data = {
             'action': 'consultas_solr_ajax',
@@ -184,7 +139,7 @@ def cjsg_download_manager(
     # Vale para toda falha da página: rede depois das tentativas, corpo que não
     # é JSON e o erro do Solr.
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         _fetch_page,
         _contagem,
         tribunal="TJRS",
@@ -192,4 +147,5 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="ementas",
+        retomada=retomada,
     )

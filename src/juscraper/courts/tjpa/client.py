@@ -7,6 +7,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -65,15 +66,18 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEm | None = None,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Respostas JSON cruas (uma por página).
+            Respostas JSON cruas (uma por página); com ``retomada``, a pasta,
+                que :meth:`cjsg_parse` lê.
 
         See Also:
             :class:`InputCJSGTJPA` — fonte da verdade dos filtros aceitos.
@@ -97,39 +101,28 @@ class TJPAScraper(HTTPScraper):
             sort_by=sort_by,
             sort_order=sort_order,
             query_type=query_type,
+            auto_chunk=auto_chunk,
+        )
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPA",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
         )
 
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            relator=inp.relator,
-            orgao_julgador_colegiado=inp.orgao_julgador_colegiado,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            origem=inp.origem,
-            tipo=inp.tipo,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            sort_by=inp.sort_by,
-            sort_order=inp.sort_order,
-            query_type=inp.query_type,
-            buscar_em=inp.buscar_em,
-        )
-
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as respostas brutas baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPA", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -145,6 +138,8 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEm | None = None,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPA (download + parse).
@@ -153,7 +148,11 @@ class TJPAScraper(HTTPScraper):
             pesquisa: Termo de busca livre, procurado no campo indicado
                 por ``buscar_em``.
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``.
+                todas. Default ``None``. O portal só entrega os 10.000
+                primeiros resultados de uma busca (400 páginas de 25): página
+                pedida além da 400 levanta ``ValueError`` antes de qualquer
+                requisição, e ``None`` numa busca que chega a esse teto divide
+                a busca por data de julgamento (ver ``auto_chunk``).
             relator: Nome do relator.
             orgao_julgador_colegiado: Órgão colegiado.
             classe: Classe processual.
@@ -178,6 +177,29 @@ class TJPAScraper(HTTPScraper):
                 26/11/2026, a API ignorava a escolha, também no site: as duas
                 procuravam o termo na ementa e no inteiro teor e traziam o
                 mesmo resultado.
+            auto_chunk: Default ``True``. Acima de 10.000 resultados, o portal
+                informa 10.000 (com ``excedeuLimiteTecnico``) e não diz o total
+                real. Com ``paginas=None``, a busca que chega a esse número é
+                dividida em janelas de data de julgamento que cabem no teto, da
+                mais recente para a mais antiga, e todas são baixadas; a busca
+                sem data começa no ano 1, porque o índice tem datas como 0015.
+                A ordem pedida em ``sort_by`` vale dentro de cada janela, não
+                entre elas. A primeira divisão emite ``UserWarning`` com o
+                mínimo de requisições, e a coleta de um termo amplo pode ser
+                muito longa. O dia que sozinho fica no teto vem até 10.000
+                decisões, com ``UserWarning``: em 01/12/2026, mais de 10.000
+                decisões do índice tinham data de julgamento 01/01/1970. Ficam
+                fora de toda janela a decisão sem data de julgamento e a
+                datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
+                aviso, porque a contagem no teto não permite conferir a soma
+                das janelas. A decisão que reaparece em outra janela sai uma
+                vez só. Se uma requisição falha depois de outra página
+                baixada, levanta ``ColetaParcialError``, com a busca dividida
+                ou não: ``.resultado`` traz o DataFrame do que foi baixado
+                (também em ``cjsg_download``), e a mensagem diz o intervalo de
+                datas ou as páginas que faltam. Com ``False``, ``None`` baixa as 400
+                primeiras páginas e emite ``UserWarning`` quando a contagem
+                chega ao teto. Sem efeito com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -186,6 +208,11 @@ class TJPAScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
@@ -193,6 +220,14 @@ class TJPAScraper(HTTPScraper):
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando uma página pedida passa da 400, a última do
+                teto de 10.000 resultados do portal.
+            PaginaInesperadaError: Quando a resposta não traz a contagem ou a
+                lista de decisões, ou quando o portal sinaliza um teto
+                diferente de 10.000 resultados. Subclasse de ``ValueError``.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com a busca dividida por data ou não;
+                ``.resultado`` traz o que foi baixado.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão
@@ -221,5 +256,6 @@ class TJPAScraper(HTTPScraper):
             sort_order=sort_order,
             query_type=query_type,
             buscar_em=buscar_em,
+            auto_chunk=auto_chunk,
             **kwargs,
         ))

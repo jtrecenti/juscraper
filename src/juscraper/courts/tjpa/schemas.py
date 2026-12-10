@@ -5,12 +5,14 @@ from datetime import date
 from typing import ClassVar, Literal
 
 from ...schemas import (
+    AutoChunkMixin,
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
@@ -19,7 +21,7 @@ SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
 QueryType = Literal["free", "anywords"]
 
 
-class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPA ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpa.client.TJPAScraper.cjsg_download`
@@ -28,6 +30,8 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
 
     Endpoint REST JSON (BFF). Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
+    a busca cuja contagem chega ao teto de 10.000 resultados.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

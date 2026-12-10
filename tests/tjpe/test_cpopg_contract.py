@@ -18,7 +18,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.download import extract_documento_urls
@@ -37,9 +37,11 @@ BASE = "https://pje.cloud.tjpe.jus.br/1g/"
 LIST_URL = BASE + "ConsultaPublica/listView.seam"
 DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-# Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
-# qualquer HTML serve.
-DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+# Corpo da peça: o visualizador real (``peca.html``, gravado por
+# ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
+# "Gerar PDF" e grava sem mudar um byte.
+DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).
 CNJ = "00147006920218172370"
@@ -78,11 +80,11 @@ def _form(status: int = 200):
     )
 
 
-def _desafio(method: str = responses.GET, url: str = LIST_URL):
+def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str = ""):
     responses.add(
         method,
         url,
-        body=load_sample("tjpe", "cpopg/waf_challenge.html"),
+        body=load_sample("tjpe", "cpopg/waf_challenge.html").replace("<head>", "<head>" + head_extra, 1),
         status=202,
         content_type="text/html; charset=UTF-8",
     )
@@ -216,9 +218,11 @@ def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe, obter):
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
 
 
+# O desafio real tem 2,4 KB; o ``<head>`` alongado leva as marcas para além dos 4 KB.
+@pytest.mark.parametrize("head_extra", ["", "<meta name='x' content='y'>" * 200], ids=["real", "head longo"])
 @responses.activate
-def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter):
-    _desafio()
+def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter, head_extra):
+    _desafio(head_extra=head_extra)
     _form()
     _busca()
     _detalhe()
@@ -305,12 +309,12 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
 def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _desafio()
 
-    # Sem a propagação, o ImportError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -318,7 +322,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
 def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mocker, tmp_path):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _form()
     _busca()
@@ -326,7 +330,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -394,10 +398,10 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
         _detalhe()
     for _ in range(falha + len(ids)):
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
-    # Cópia de uma coleta anterior, que a gravação que falha não pode apagar.
+    # A peça vazia de uma coleta anterior conta como não baixada: é pedida, e a gravação que falha não a corta.
     anterior = tmp_path / CNJ / f"{ids[falha - 1]}.html"
     anterior.parent.mkdir()
-    anterior.write_bytes(b"coleta anterior")
+    anterior.write_bytes(b"")
 
     gravar = Path.write_bytes
     gravacao = itertools.count(1)
@@ -412,18 +416,18 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
 
     with (
         caplog.at_level("WARNING", logger="juscraper._trf"),
-        pytest.warns(UserWarning, match="resposta_inesperada") as avisos,
+        pytest.warns(UserWarning, match="erro_de_gravacao") as avisos,
     ):
         df = tjpe.cpopg([CNJ, OUTRO_CNJ], download_pecas=True, diretorio=str(tmp_path))
 
     primeiro, segundo = df.iloc[0], df.iloc[1]
     assert primeiro["processo"] is not None
-    assert primeiro["motivo_falha"] == "resposta_inesperada"
+    assert primeiro["motivo_falha"] == "erro_de_gravacao"
     assert [Path(p).stem for p in primeiro["pecas"]] == ids[: falha - 1]
     assert primeiro["pecas_falhas"] == [
-        {"id": i, "motivo_falha": "resposta_inesperada"} for i in ids[falha - 1 :]
+        {"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[falha - 1 :]
     ]
-    assert anterior.read_bytes() == b"coleta anterior"
+    assert anterior.read_bytes() == b""
     assert not list(anterior.parent.glob("*.tmp"))
     assert segundo["motivo_falha"] is None
     assert [Path(p).stem for p in segundo["pecas"]] == ids
@@ -434,7 +438,7 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
     # Um aviso só, o dos processos: as peças que o erro encerrou não se repetem no das peças.
     (aviso,) = avisos
     assert "consulta(s) de processo" in str(aviso.message)
-    assert f"processo {CNJ}: resposta_inesperada" in str(aviso.message)
+    assert f"processo {CNJ}: erro_de_gravacao" in str(aviso.message)
 
 
 @responses.activate
@@ -477,11 +481,11 @@ def test_cpopg_download_bloqueado_pelo_waf_sai_none_com_aviso_do_metodo(tjpe, ob
 def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _desafio()
 
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg_download(CNJ)
 
 
@@ -508,6 +512,7 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
     # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     consultar.assert_called_once_with(CNJ, None)
     assert "pecas" not in df.columns
@@ -548,6 +553,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
     """
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
     for _ in range(2):
         _form()
         _busca()
@@ -623,7 +629,7 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tm
     for _ in ids[1:]:
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
 
-    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
+    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=tmp_path)
 
     row = df.iloc[0]
     assert row["motivo_falha"] is None

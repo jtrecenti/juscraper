@@ -24,14 +24,16 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
     "numero_processo",
@@ -44,7 +46,7 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
 
 def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:
     """Mocka uma chamada GET ao endpoint com os parametros gerados pelo builder."""
-    params = build_listar_comunicacoes_params(**builder_kwargs)
+    params = _params(**builder_kwargs)
     # ``responses.matchers.query_param_matcher`` espera strings — a API
     # recebe ints serializados como strings na URL.
     params_str = {k: str(v) for k, v in params.items()}
@@ -200,14 +202,18 @@ def test_listar_comunicacoes_no_results(mocker):
     assert df.empty
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"numero_processo": ""}, {"numero_processo": "abc"}, {"pesquisa": ""}])
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"numero_processo": ""}, {"numero_processo": "abc"}, {"pesquisa": ""}, {"pesquisa": "   "}]
+)
 @responses.activate
 def test_listar_comunicacoes_exige_pesquisa_ou_numero_processo(kwargs):
-    """Sem termo nem número com dígitos, o client levanta antes do schema e da rede.
+    """Sem termo nem número com dígitos, o schema recusa antes da rede.
 
-    Um número sem dígitos iria à API como ``numeroProcesso=""``, uma consulta sem filtro.
+    Um número sem dígitos iria à API como ``numeroProcesso=""``, e o termo só com
+    espaços como ``texto=   ``: a API responde às duas como à consulta sem filtro
+    (01/12/2026, ``count`` 10.000).
     """
-    with pytest.raises(ValueError, match="informe pesquisa, numero_processo ou os dois"):
+    with pytest.raises(ValidationError, match="informe pesquisa, numero_processo ou os dois"):
         jus.scraper("comunica_cnj").listar_comunicacoes(**kwargs)
 
     assert len(responses.calls) == 0
@@ -243,9 +249,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
             }
         ],
     }
-    params = build_listar_comunicacoes_params(
-        pesquisa="legacy", pagina=1, itens_por_pagina=100
-    )
+    params = _params(pesquisa="legacy", pagina=1, itens_por_pagina=100)
     responses.add(
         responses.GET,
         BASE_URL,
@@ -264,7 +268,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
 
 
 def _add_corpo(body: str, **builder_kwargs) -> None:
-    params = build_listar_comunicacoes_params(**builder_kwargs)
+    params = _params(**builder_kwargs)
     responses.add(
         responses.GET,
         BASE_URL,
@@ -285,6 +289,10 @@ def test_resposta_de_erro_com_200_levanta(mocker):
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
 
     assert erro.value.pagina == 1
+    # O endereço da resposta recusada vai no erro e na mensagem.
+    assert erro.value.url is not None
+    assert erro.value.url.startswith(BASE_URL)
+    assert erro.value.url in str(erro.value)
 
 
 @responses.activate
@@ -304,8 +312,10 @@ def test_contagem_ausente_levanta(mocker):
     del sample["count"]
     _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=100)
 
-    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+    with pytest.raises(PaginaInesperadaError, match=r"^ComunicaCNJ: .*não traz a contagem") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="embargos infringentes")
+
+    assert erro.value.tribunal == "ComunicaCNJ"
 
 
 @responses.activate
@@ -564,3 +574,25 @@ def test_limite_de_data_ilegivel_sozinho_levanta_antes_da_rede(campo, valor):
         jus.scraper("comunica_cnj").listar_comunicacoes("liminar", **{campo: valor})
 
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum(mocker):
+    """Com ``paginas=None`` e ``auto_chunk``, a busca que cabe no teto não é dividida e segue a regra do laço comum.
+
+    Antes, a falha da página 2 subia crua e perdia a página 1. A contagem do
+    sample real (10000, o teto) vai a 30 para a busca caber nele.
+    """
+    mocker.patch("time.sleep")
+    pagina_1 = json.loads(load_sample("comunica_cnj", "listar_comunicacoes/results_normal_page_01.json"))
+    pagina_1["count"] = 30
+    filtros = {"pesquisa": "resolucao", "itens_por_pagina": 10}
+    _add_corpo(json.dumps(pagina_1), pagina=1, **filtros)
+    _add_page("listar_comunicacoes/results_normal_page_02.json", status=500, pagina=2, **filtros)
+
+    with pytest.raises(ColetaParcialError, match=r"^ComunicaCNJ: a página 2 falhou") as erro:
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
+
+    assert "faltam as páginas [2, 3], que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert len(erro.value.resultado) == 10

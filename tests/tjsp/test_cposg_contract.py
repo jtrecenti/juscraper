@@ -26,6 +26,7 @@ from tests._helpers import (
     timeout_enviado,
     url_enviada,
 )
+from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -198,7 +199,7 @@ def test_cposg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(caminho))
 
-    scraper.cposg_download(CNJ, method="html", diretorio=str(alternativo))
+    scraper.cposg_download(CNJ, method="html", diretorio=alternativo)
 
     assert (alternativo / "cposg").is_dir()
     assert not (caminho / "cposg").exists()
@@ -662,3 +663,29 @@ def test_cposg_show_do_de_outro_processo_nao_e_gravado_com_o_codigo_pedido(tmp_p
 
     assert falhas == {CNJ: "resposta_inesperada"}
     assert not list(tmp_path.rglob("*.html"))
+
+
+@pytest.mark.parametrize("falha", [False, True], ids=["sucesso", "falha"])
+@responses.activate
+def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocker, falha):
+    """``cposg`` baixa numa pasta própria e apaga só ela; antes, apagava ``download_path`` inteiro."""
+    mocker.patch("time.sleep")
+    _registrar_busca()
+    _registrar_movimentacoes()
+    if falha:
+        responses.replace(
+            responses.GET,
+            f"{ESAJ}/cposg/search.do",
+            body=load_sample_bytes("tjsp", "cposg/open.html"),
+            content_type="text/html; charset=utf-8",
+        )
+    alheios = arquivos_alheios(tmp_path, "cposg")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
+
+    esperado: list[str | None] = ["resposta_inesperada"] if falha else [None]
+    assert df["motivo_falha"].tolist() == esperado
+    assert intactos(alheios)
+    assert pastas_da_chamada(tmp_path, "cposg") == []

@@ -4,6 +4,7 @@ import pytest
 
 from juscraper.courts.tjrn.client import TJRNScraper
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._cjsg_integracao import CJSGComum
 
 
@@ -48,6 +49,7 @@ class TestCJSGTJRN(CJSGComum):
             data_julgamento_fim="2026-11-20",
             **filtros,
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {h["_source"]["tipo_teor"] for h in hits} == {decisoes}
@@ -89,12 +91,13 @@ class TestCJSGTJRN(CJSGComum):
         (``test_filtro_decisoes_traz_so_o_tipo_pedido`` e
         ``test_filtro_grau_traz_so_o_grau_pedido``).
         """
-        payload = build_cjsg_payload(
-            "",
-            dt_inicio="01-11-2026",
-            dt_fim="20-11-2026",
+        # ``model_construct`` pula os validadores que recusam a combinacao.
+        payload = build_cjsg_payload(InputCJSGTJRN.model_construct(
+            pesquisa="",
+            data_julgamento_inicio="01-11-2026",
+            data_julgamento_fim="20-11-2026",
             **filtros,
-        )
+        ))
         resp = scraper.session.post(BASE_URL, json=payload, timeout=60)
         resp.raise_for_status()
         assert resp.json()["hits"]["hits"] == []
@@ -121,7 +124,9 @@ class TestCJSGTJRN(CJSGComum):
         (``test_inteiro_teor_busca_termo_em_sentencas``).
         """
         resp = scraper.session.post(
-            BASE_URL, json=build_cjsg_payload("dano moral", **filtros), timeout=60,
+            BASE_URL,
+            json=build_cjsg_payload(InputCJSGTJRN.model_construct(pesquisa="dano moral", **filtros)),
+            timeout=60,
         )
         resp.raise_for_status()
         assert resp.json()["hits"]["total"] == 0
@@ -147,6 +152,7 @@ class TestCJSGTJRN(CJSGComum):
             data_julgamento_inicio="2026-11-01",
             data_julgamento_fim="2026-11-20",
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {str(h["_source"]["grau"]) for h in hits} == {grau}
@@ -160,6 +166,7 @@ class TestCJSGTJRN(CJSGComum):
         brutos = scraper.cjsg_download(
             "dano moral", paginas=1, buscar_em="inteiro_teor", decisoes="Sentença",
         )
+        assert isinstance(brutos, list)
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {h["_source"]["tipo_teor"] for h in hits} == {"Sentença"}

@@ -12,13 +12,11 @@ import requests
 
 from juscraper.courts.tjmt.download import (
     _build_params,
+    _filtros_da_api,
     _get_api_config,
-    _normalize_classe,
-    _normalize_nome_unico,
-    _normalize_tipo_processo,
     _to_end_of_day,
-    _to_tjmt_date,
 )
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 from ._util import dump, samples_dir_for
 
@@ -57,29 +55,36 @@ def _capture(
     pagina: int,
     filename: str,
     *,
-    tipo_consulta: str = "Acordao",
+    tipo_consulta: TipoConsulta = "Acordao",
     quantidade: int = 10,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
     relator: str | None = None,
     orgao_julgador: str | None = None,
-    tipo_processo: str | None = None,
+    tipo_processo: TipoProcesso | None = None,
     classe: str | list[str] | None = None,
     thesaurus: bool = False,
     truncar: bool = False,
 ) -> None:
-    params = _build_params(
+    # As datas já em ISO, como ``apply_input_pipeline_search`` as entrega ao download.
+    inp = InputCJSGTJMT(
         pesquisa=pesquisa,
-        pagina=pagina - 1,
-        quantidade=quantidade,
         tipo_consulta=tipo_consulta,
-        data_publicacao_inicio=_to_tjmt_date(data_publicacao_inicio),
-        data_publicacao_fim=_to_end_of_day(data_publicacao_fim),
-        relator=_normalize_nome_unico(relator, "relator"),
-        orgao_julgador=_normalize_nome_unico(orgao_julgador, "orgao_julgador"),
-        tipo_processo=_normalize_tipo_processo(tipo_processo),
-        classe=_normalize_classe(classe),
+        tamanho_pagina=quantidade,
+        data_publicacao_inicio=data_publicacao_inicio,
+        data_publicacao_fim=data_publicacao_fim,
+        relator=relator,
+        orgao_julgador=orgao_julgador,
+        tipo_processo=tipo_processo,
+        classe=classe,
         thesaurus=thesaurus,
+    )
+    params = _build_params(
+        inp,
+        _filtros_da_api(inp),
+        pagina=pagina - 1,
+        inicio=data_publicacao_inicio,
+        fim=_to_end_of_day(data_publicacao_fim),
     )
     response = session.get(f"{api_url}/consulta", params=params, timeout=60)
     response.raise_for_status()

@@ -8,10 +8,13 @@ querystring em :mod:`.params`).
 """
 from __future__ import annotations
 
-import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
 
-from ...schemas import PaginasMixin, TamanhoPagina
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...utils.pagination import ImpressaoNaIdentidade
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -35,16 +38,16 @@ class InputAuthGovbrPdpj(InputAuthGovbrBase):
     """Input aceito por :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
-class InputCnjPdpj(BaseModel):
+class InputCnjPdpj(RetomadaMixin):
     """Input minimo de endpoints que recebem um (ou varios) numero(s) CNJ.
 
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
     :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista.
+    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
     """
 
-    id_cnj: str | list[str]
+    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(
         extra="forbid",
@@ -89,11 +92,12 @@ class _InputFiltrosPdpj(BaseModel):
     )
 
 
-class InputPesquisaPdpj(PaginasMixin, _InputFiltrosPdpj):
+class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     """Filtros aceitos por :meth:`PdpjScraper.pesquisa`.
 
     Cobre os parametros documentados em ``GET /api/v1/processos`` (busca
-    profunda). ``paginas`` vem de :class:`PaginasMixin`.
+    profunda). ``paginas`` vem de :class:`PaginasMixin`, e ``retomada``, de
+    :class:`RetomadaMixin`.
     """
 
     fase: str | None = None
@@ -114,13 +118,14 @@ class InputContarPdpj(_InputFiltrosPdpj):
     # e nao em ``/processos:contar``. Aceita-los arriscaria um total sem filtro.
 
 
-class InputDownloadDocumentsPdpj(BaseModel):
+class InputDownloadDocumentsPdpj(RetomadaMixin):
     """Input aceito por :meth:`PdpjScraper.download_documents`.
 
-    ``base_df`` aceita somente :class:`pandas.DataFrame`. ``with_text`` e
-    ``with_binary`` são coeridos para ``bool``. ``max_docs_per_process``
-    aceita ``None`` ou inteiro não negativo; valor negativo levanta
-    ``ValidationError``.
+    ``base_df`` aceita somente :class:`pandas.DataFrame`, com a coluna
+    ``id_documento`` ou ``detalhes`` (ou vazio). ``with_text`` e
+    ``with_binary`` são coeridos para ``bool``, e ao menos um precisa ser
+    ``True``. ``max_docs_per_process`` aceita ``None`` ou inteiro não
+    negativo; valor negativo levanta ``ValidationError``.
 
     O significado do limite (o que ocupa vaga, o que o zero faz) e o
     tratamento das falhas de download estão em
@@ -136,6 +141,26 @@ class InputDownloadDocumentsPdpj(BaseModel):
         extra="forbid",
         arbitrary_types_allowed=True,
     )
+
+    @field_validator("base_df")
+    @classmethod
+    def _base_df_de_documentos_ou_cpopg(cls, base_df: pd.DataFrame) -> pd.DataFrame:
+        """Recusa a tabela que não veio de :meth:`PdpjScraper.documentos` nem de :meth:`PdpjScraper.cpopg`.
+
+        A tabela vazia passa: não há o que baixar.
+        """
+        if base_df.empty or {"id_documento", "detalhes"} & set(base_df.columns):
+            return base_df
+        raise ValueError(
+            "base_df precisa ter coluna 'id_documento' (de PdpjScraper.documentos) "
+            "ou 'detalhes' (de PdpjScraper.cpopg)."
+        )
+
+    @model_validator(mode="after")
+    def _algum_conteudo(self) -> InputDownloadDocumentsPdpj:
+        if not self.with_text and not self.with_binary:
+            raise ValueError("Pelo menos um de 'with_text' ou 'with_binary' deve ser True.")
+        return self
 
 
 class OutputCpopgPdpj(BaseModel):

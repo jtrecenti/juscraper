@@ -35,6 +35,14 @@ from ...utils.pagination import PaginaEsperada, exigir_pagina
 if TYPE_CHECKING:
     import requests
 
+SINAL_NAO_ENCONTRADO = "a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça"
+"""Sinal do ``nao_encontrado`` no aviso agregado, para ``sinal_nao_encontrado`` de ``avisar_falhas``.
+
+O eSAJ responde igual ao número inexistente e ao processo em segredo de
+justiça, que a consulta pública não mostra. Serve ao cpopg e ao cposg do TJSP
+e ao acórdão por processo.
+"""
+
 _SEM_INFORMACOES = "Não existem informações disponíveis"
 _ETAPA_DA_BUSCA = "cposg search.do"
 _LINK_DA_LISTAGEM = "a.linkProcesso"
@@ -64,7 +72,7 @@ class MarcacaoInesperadaError(PaginaInesperadaError):
     """
 
 
-def mensagem_do_esaj(soup: BeautifulSoup) -> str | None:
+def mensagem_do_esaj(soup: Tag) -> str | None:
     """Texto de ``#mensagemRetorno``, o aviso que o eSAJ põe no lugar do resultado; ``None`` sem ele."""
     mensagem = soup.select_one("#mensagemRetorno")
     return mensagem.get_text(" ", strip=True) if mensagem is not None else None

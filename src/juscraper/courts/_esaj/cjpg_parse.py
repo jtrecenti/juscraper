@@ -1,20 +1,22 @@
 """Parse do cjpg do eSAJ (consulta de julgados de primeiro grau), comum a TJSP e TJMS."""
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import AttributeValueList, Tag
-from tqdm import tqdm
 
-from ...core.exceptions import ColetaParcialError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
-from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
-
-logger = logging.getLogger("juscraper.cjpg_parse")
+from .parse import (
+    _levantar_sem_contagem,
+    _raise_page_error,
+    _sopa,
+    contar_pelo_texto,
+    ler_arquivo_ou_diretorio,
+    paginas_da_busca,
+)
 
 _CJPG_PAGE_SIZE = 10
 SELETOR_LINHAS_CJPG = "#divDadosResultado tr.fundocinza1"
@@ -145,8 +147,16 @@ def _extrair_dados_processo(tabela_dados: Tag) -> dict:
 
 def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
     """Parseia um HTML baixado por :func:`~juscraper.courts._esaj.cjpg_download.cjpg_download`."""
-    with Path(path).open('r', encoding='utf-8') as f:
-        soup = BeautifulSoup(f, 'html.parser')
+    return _parse_html(Path(path).read_text(encoding='utf-8'))
+
+
+def cjpg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
+    """As páginas do cjpg como chegam do portal, lidas como o arquivo gravado: a tabela que a retomada grava."""
+    return juntar_tabelas([_parse_html(pagina) for pagina in paginas], pd.DataFrame(columns=_COLUNAS))
+
+
+def _parse_html(texto: str) -> pd.DataFrame:
+    soup = BeautifulSoup(texto, 'html.parser')
     # Página de erro do eSAJ (captcha, por exemplo) não traz resultados, mas
     # não é página sem resultados: levanta, para não sair como página lida.
     _raise_page_error(soup)
@@ -161,49 +171,13 @@ def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
     if not processos:
+        if cjpg_n_itens(soup) is None:
+            # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
+            # menos um campo de pesquisa."), o formulário ou outra página de
+            # erro, que o download também levanta.
+            _levantar_sem_contagem(soup, tribunal="eSAJ")
         return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
-
-
-def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
-    """Processa cada HTML do diretório; arquivo que falha impede devolver o resto como completo.
-
-    Uma página do CJPG traz até 10 decisões, e a perdida não tem linha onde
-    ser marcada. Por isso a falha parcial levanta
-    :class:`~juscraper.core.exceptions.ColetaParcialError`, com o DataFrame
-    das páginas lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
-    """
-    arquivos = [f for f in diretorio.rglob("*.ht*") if f.is_file()]
-    resultados = []
-    falhas: list[tuple[Path, Exception]] = []
-    for arquivo in tqdm(arquivos, desc="Processando documentos"):
-        try:
-            resultados.append(cjpg_parse_single(arquivo))
-        except (ValueError, OSError) as e:
-            falhas.append((arquivo, e))
-    for arquivo_falho, erro_falho in falhas:
-        logger.error('Error processing %s: %s', arquivo_falho, erro_falho)
-    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=_COLUNAS))
-    if not falhas:
-        return resultado
-    arquivo, erro = falhas[0]
-    # Com falha total, devolver vazio confundiria "o layout mudou e nada foi
-    # lido" com "a busca não trouxe resultados".
-    if not resultados:
-        raise ValueError(
-            f"Nenhum dos {len(arquivos)} arquivo(s) em {diretorio} pôde ser "
-            f"processado. Primeiro erro, em {arquivo.name}: {erro}"
-        ) from erro
-    # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
-    # resumir_falhas: é por ela que se sabe quais baixar de novo.
-    raise ColetaParcialError(
-        f"cjpg: {len(falhas)} de {len(arquivos)} página(s) falharam: "
-        f"{', '.join(arquivo.name for arquivo, _ in falhas)}. Primeiro erro, em {arquivo.name}: {erro}. "
-        f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
-        ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
-        resultado=resultado,
-        falhas=[(None, None, falha) for _, falha in falhas],
-    ) from erro
 
 
 def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
@@ -222,14 +196,15 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
         ValueError: Quando o HTML de um arquivo passado diretamente não pôde
             ser interpretado, ou quando todos os arquivos de um diretório
             falharam.
+        BuscaRecusadaError: Quando um arquivo passado diretamente é a recusa
+            do eSAJ ("Preencha ao menos um campo de pesquisa."), com a
+            mensagem do portal, como no download.
+        PaginaInesperadaError: Quando um arquivo passado diretamente não é
+            página de resultados nem de busca vazia (formulário, outra
+            mensagem do eSAJ).
         ColetaParcialError: Quando parte dos arquivos de um diretório falha;
             ``.resultado`` traz o DataFrame das páginas lidas e ``.falhas`` uma tupla
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.
         OSError: Quando um arquivo passado diretamente não pôde ser lido.
     """
-    caminho = Path(path)
-    if caminho.is_file():
-        return cjpg_parse_single(caminho)
-    if caminho.is_dir():
-        return _parse_diretorio(caminho)
-    raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
+    return ler_arquivo_ou_diretorio(path, cjpg_parse_single, _COLUNAS, endpoint="cjpg")

@@ -1,14 +1,14 @@
 """Downloads raw results from the TJPB jurisprudence search (Laravel API)."""
-from typing import Any
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import Paginas, RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
+from .schemas import InputCJSGTJPB
 
 BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
@@ -52,74 +52,62 @@ def fetch_csrf_token(request_fn: RequestFn) -> str:
     return unquote(token)
 
 
-def build_cjsg_payload(
-    pesquisa: str,
-    *,
-    page: int = 1,
-    teor: str = "",
-    nr_processo: str = "",
-    id_classe: str = "",
-    id_orgao_julgador: str = "",
-    id_relator: str = "",
-    dt_inicio: str = "",
-    dt_fim: str = "",
-    id_origem: str = "8,2",
-    decisoes: bool = False,
-) -> dict:
+def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     """Build the JSON payload for the TJPB search API.
 
     The ``nr_rocesso`` (sic) key matches the backend spelling — do not
     rename it without confirming the live API still accepts it.
 
-    ``dt_inicio`` e ``dt_fim`` chegam em ``AAAA-MM-DD`` e vão em
-    ``DD/MM/AAAA``. Medido em 29/11/2026: com a data em ISO, a API responde
-    HTTP 500 ("Whoops, looks like something went wrong.").
+    As datas de julgamento chegam em ``AAAA-MM-DD`` e vão em ``dt_inicio`` e
+    ``dt_fim`` em ``DD/MM/AAAA``. Medido em 29/11/2026: com a data em ISO, a
+    API responde HTTP 500 ("Whoops, looks like something went wrong.").
+
+    Args:
+        inp: Filtros validados da busca; o filtro ausente vai como ``""``.
+        page: Página pedida, a partir de 1.
+
+    Returns:
+        O corpo JSON do ``POST`` de :data:`SEARCH_URL`.
     """
     return {
         "jurisprudencia": {
-            "ementa": pesquisa,
-            "teor": teor,
-            "nr_rocesso": nr_processo,
-            "id_classe_judicial": id_classe,
-            "id_orgao_julgador": id_orgao_julgador,
-            "id_relator": id_relator,
-            "dt_inicio": to_br_date(dt_inicio),
-            "dt_fim": to_br_date(dt_fim),
-            "id_origem": id_origem,
-            "decisoes": decisoes,
+            "ementa": inp.pesquisa,
+            "teor": "",
+            "nr_rocesso": inp.numero_processo or "",
+            "id_classe_judicial": inp.id_classe or "",
+            "id_orgao_julgador": inp.id_orgao_julgador or "",
+            "id_relator": inp.id_relator or "",
+            "dt_inicio": to_br_date(inp.data_julgamento_inicio or ""),
+            "dt_fim": to_br_date(inp.data_julgamento_fim or ""),
+            "id_origem": inp.id_origem,
+            "decisoes": inp.decisoes,
         },
         "page": page,
     }
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
-    *,
-    request_fn: RequestFn,
-    sleep_time: float = 1.0,
-    auto_chunk: bool = True,
-    **kwargs: Any,
+    inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
     """Download raw results from the TJPB jurisprudence search.
 
     Returns a list of raw JSON responses (one per page).
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
+        inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`
+            (datas em ``AAAA-MM-DD``). ``inp.paginas_normalizadas`` diz as
+            páginas (1-based). Com ``inp.auto_chunk`` e ``paginas=None``,
+            divide pela data que o backend filtra (``dt_inicio``/``dt_fim``)
+            a busca que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJPBScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
-        auto_chunk: Com ``paginas=None``, divide pela data que o backend
-            filtra (``dt_inicio``/``dt_fim``) a busca que passa de
-            ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        **kwargs: Additional filter parameters, forwarded to
-            ``build_cjsg_payload``; ``dt_inicio``/``dt_fim`` em ``AAAA-MM-DD``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
@@ -127,15 +115,16 @@ def cjsg_download_manager(
             ``hits``, sem decisão ou com as decisões de outra.
     """
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
-    recusar_alem_do_teto(paginas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
+    recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
     xsrf_token = fetch_csrf_token(request_fn)
     headers = {
         "X-Requested-With": "XMLHttpRequest",
         "X-XSRF-TOKEN": xsrf_token,
     }
 
-    def _get_page(pagina_1based: int, **datas: str) -> dict:
-        payload = build_cjsg_payload(pesquisa, page=pagina_1based, **{**kwargs, **datas})
+    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
+        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        payload = build_cjsg_payload(janela, page=pagina_1based)
         resp = request_fn(
             "POST",
             SEARCH_URL,
@@ -152,9 +141,16 @@ def cjsg_download_manager(
         teto=MAX_RESULTS,
         por_pagina=RESULTS_PER_PAGE,
         piso=PISO_DATA_JULGAMENTO,
-        buscar=lambda inicio, fim, pagina: _get_page(pagina, dt_inicio=inicio or "", dt_fim=fim or ""),
+        buscar=_get_page,
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
     )
-    return baixar_com_teto(busca, paginas, kwargs.get("dt_inicio"), kwargs.get("dt_fim"), auto_chunk=auto_chunk)
+    return baixar_com_teto(
+        busca,
+        inp.paginas_normalizadas,
+        inp.data_julgamento_inicio,
+        inp.data_julgamento_fim,
+        auto_chunk=inp.auto_chunk,
+        retomada=retomada,
+    )
