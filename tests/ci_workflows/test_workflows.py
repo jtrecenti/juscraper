@@ -142,7 +142,7 @@ def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
     jobs = yaml.safe_load((RAIZ / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]
     passos = jobs["pytest-piso-pandas"]["steps"]
     # A perna roda no menor Python suportado (o motivo está no tests.yml).
-    python_minimo = re.fullmatch(r">=\s*(\d+\.\d+)", projeto["project"]["requires-python"])
+    python_minimo = re.fullmatch(r">=\s*(\d+\.\d+)(?:\.\d+)?", projeto["project"]["requires-python"])
     assert python_minimo, projeto["project"]["requires-python"]
     pythons = [passo["with"]["python-version"] for passo in passos if "setup-uv" in passo.get("uses", "")]
     assert pythons == [python_minimo.group(1)]
