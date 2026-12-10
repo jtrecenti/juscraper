@@ -29,7 +29,6 @@ from juscraper.courts.tjap.schemas import InputCJSGTJAP
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
-from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
@@ -67,7 +66,6 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJMG, "order_by", [0, "2"], [99]),
     _literal(InputCJSGTJMG, "tamanho_pagina", [10, 20, 50], [99]),
     _literal(InputCJSGTJMG, "pesquisar_por", ["ementa", "acordao"], ["texto"]),
-    _literal(InputCJSGTJGO, "id_area", [0, 1, 2, "2"], [99]),
     _literal(InputCJSGTJPA, "sort_order", ["asc", "desc"], ["random"]),
     _literal(InputCJSGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["RANDOM"]),
     _literal(InputCJSGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
@@ -113,9 +111,6 @@ _LITERAL_CASES = [
     _literal(
         InputCJSGTJRN, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "I", "numero", ""], _TJRN_SEM_TERMO
     ),
-    # Opções do seletor "Instância" do Projudi; 1, 2 e 3 eram aceitos até a 0.5.0.
-    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151"], [1, 2, "3", 16, 99]),
-    _literal(InputCJSGTJGO, "id_serventia_subtipo", ["0", "14", "83", 0, 14], ["4", 99, True]),
     _literal(
         InputCJPGTJES,
         "ordenacao",
@@ -161,7 +156,6 @@ _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJDFT, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJPGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
-    (InputCJSGTJGO, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJMT, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesSTF, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesFalcao, "tamanho_pagina", {"pesquisa": "x"}, 5),
@@ -232,7 +226,6 @@ _FOREIGN_ALIAS_CASES = [
     (InputCJSGTJDFT, "items_per_page"),
     (InputCJSGTJES, "qtde_itens_pagina"),
     (InputCJPGTJES, "qtde_itens_pagina"),
-    (InputCJSGTJGO, "per_page"),
     (InputCJSGTJMG, "quantidade_por_pagina"),
     (InputCJSGTJMT, "linhas_por_pagina"),
 ]
@@ -263,7 +256,6 @@ class TestCrossTribunalAliasRejection:
 # para ``None``. A parametrização garante que cada tribunal afetado preserve o
 # contrato não-breaking: default ``None``, e ``""`` continua aceito.
 _CAT_C_CASES = [
-    (InputCJSGTJGO, "numero_processo"),
     (InputCJSGTJPB, "numero_processo"),
     (InputCJSGTJPB, "id_classe"),
     (InputCJSGTJPB, "id_orgao_julgador"),

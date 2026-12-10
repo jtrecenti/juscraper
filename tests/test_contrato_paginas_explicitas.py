@@ -3,7 +3,7 @@
 Contrato comum dos portais JSON (TJRN e TJRO, Elasticsearch, total em
 ``hits.total``; TJRS, Solr, ``numFound``; TJPA, ``data.totalPages``; TJBA, GraphQL, ``pageCount``; TJES,
 ``total_pages``; TJPB, ``total``) e dos HTML (TJSC, total no cabeçalho de toda
-página; TJPI, contagem "de um total de N"), como já valia para TJGO,
+página; TJPI, contagem "de um total de N"), como já valia para
 TJMG, TJRJ, TJTO e o eSAJ. A menor página pedida sai primeiro, porque é dela
 que vem o total (como no TJTO); as demais saem na ordem pedida. Os samples são
 respostas reais: a busca "dano moral" tem 69.440 resultados no TJRN e 23.109

@@ -58,7 +58,6 @@ ACEITA_SEM_CRITERIO[("stm", "listar_processos")] = (
 
 #: Endpoints em que a exigência de critério não pôde ser medida.
 SEM_SONDAGEM: dict[tuple[str, str], str] = {
-    ("tjgo", "cjsg"): "o portal exige o token Turnstile, e toda busca sem ele volta vazia",
     ("tjro", "cjsg"): "o WAF serve a página de bloqueio a todo pedido do raspador desde 30/11/2026",
     ("tjto", "cjpg"): "não sondado: o AWS WAF limita o portal a ~4 pedidos a cada 15 minutos",
 }
