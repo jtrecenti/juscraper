@@ -37,7 +37,7 @@ import requests
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
-from ...core.parse_utils import corpo_json
+from ...core.parse_utils import corpo_json_objeto
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -182,7 +182,7 @@ def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) ->
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            mensagem = _envelope(resp).get("userMessage")
+            mensagem = corpo_json_objeto(resp).get("userMessage")
             if mensagem:
                 raise BuscaRecusadaError(
                     str(mensagem), tribunal="Falcao", etapa="pesquisa", pagina=pagina, url=resp.url,
@@ -213,17 +213,11 @@ def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) ->
 NOTA_DO_BLOQUEIO = " O backend bloqueia o IP por horas depois de muitas requisições (HTTP 429)."
 
 
-def _envelope(resp: requests.Response) -> dict:
-    """O envelope de erro do backend (``userMessage``, ``developerMessage``); ``{}`` se o corpo não é um objeto JSON."""
-    corpo = corpo_json(resp)
-    return corpo if isinstance(corpo, dict) else {}
-
-
 def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
     """Levanta o 400 JSON do backend com as mensagens dele; o 400 sem JSON segue para ``raise_for_status``."""
     if resp.status_code != 400:
         return
-    envelope = _envelope(resp)
+    envelope = corpo_json_objeto(resp)  # ``userMessage`` e ``developerMessage`` do backend
     if envelope.get("developerMessage") == FALHA_PASSAGEIRA:
         raise FalhaPassageiraDoBackendError(
             f"O backend do Falcao falhou ao executar a busca (HTTP 400, {FALHA_PASSAGEIRA!r}) em {resp.url}. "

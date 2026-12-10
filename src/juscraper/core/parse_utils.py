@@ -30,7 +30,9 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   (``exigir_pagina``) levantar com página e URL; ``exigir_json`` decodifica
   e levanta ``InvalidJSONResponseError`` com a URL e o começo do corpo.
   Fora deles, ``.json()`` cru não é aceito em ``src/`` (ver
-  ``tests/core/test_leitura_json.py``).
+  ``tests/core/test_leitura_json.py``). ``corpo_json_objeto`` devolve o corpo
+  só quando ele é um objeto JSON, e ``{}`` no resto, para ler com ``.get`` um
+  campo opcional do envelope.
 * ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
   colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
   janelas de data, deixando de fora as da busca vazia.
@@ -47,7 +49,7 @@ import html
 import re
 from collections.abc import Iterable
 from datetime import date, datetime, time
-from typing import TYPE_CHECKING, TypeVar, overload
+from typing import TYPE_CHECKING, Any, TypeVar, overload
 
 import pandas as pd
 
@@ -520,6 +522,17 @@ def corpo_json(resposta: requests.Response) -> object:
         return resposta.json()
     except ValueError:  # ``json.JSONDecodeError`` herda de ``ValueError``
         return None
+
+
+def corpo_json_objeto(resposta: requests.Response) -> dict[str, Any]:
+    """O corpo JSON da ``resposta`` quando ele é um objeto; ``{}`` no resto.
+
+    Para ler com ``.get`` um campo opcional do envelope, como a mensagem de um
+    400, 403 ou 404 ou o ``access_token`` do SSO: o corpo que não é JSON, ou que
+    é lista ou valor solto, vira ``{}``, e o campo sai ``None``.
+    """
+    corpo = corpo_json(resposta)
+    return corpo if isinstance(corpo, dict) else {}
 
 
 @overload
