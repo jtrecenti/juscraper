@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -202,6 +202,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><a href="#juscraper.aggregators.datajud.client.DatajudScraper.download_path">download_path</a></td>
 <td>Diretório de download.</td>
 </tr>
+<tr class="even">
+<td><a href="#juscraper.aggregators.datajud.client.DatajudScraper.intervalo_entre_pedidos">intervalo_entre_pedidos</a></td>
+<td>O intervalo que separa a <code>sleep_time</code> ou mais os pedidos da instância ao portal.</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -274,7 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por tribunal consultado, com colunas <code>tribunal</code> (sigla), <code>alias</code> (índice ES), <code>count</code> (inteiro anulável <code>Int64</code>) e <code>relation</code> (<code>"eq"</code> exato ou <code>"gte"</code> truncado pelo cap interno do Elasticsearch). Quando a chamada falha para um tribunal, <code>count</code> é <code>&lt;NA&gt;</code> e a coluna <code>error</code> traz o motivo no vocabulário de <code>juscraper.core.failures.motivo_falha</code> (<code>"http_500"</code>, <code>"retry_esgotado_429"</code>, <code>"timeout"</code>, <code>"conexao"</code>, <code>"json_invalido"</code>), ou <code>"&lt;Classe&gt;: &lt;mensagem&gt;"</code> fora dele. A resposta 200 sem a contagem em <code>hits.total</code> (uma lista, por exemplo) sai <code>"json_invalido"</code>. A resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>), cuja contagem pode sair menor, sai <code>"RuntimeError: Resposta parcial do Elasticsearch: ..."</code>, com os motivos dos shards.</td>
+<td>Uma linha por tribunal consultado, com colunas <code>tribunal</code> (sigla), <code>alias</code> (índice ES), <code>count</code> (inteiro anulável <code>Int64</code>) e <code>relation</code> (<code>"eq"</code> exato ou <code>"gte"</code> truncado pelo cap interno do Elasticsearch). Quando a chamada falha para um tribunal, <code>count</code> é <code>&lt;NA&gt;</code> e a coluna <code>error</code> traz o motivo no vocabulário de <code>juscraper.core.failures.motivo_falha_ou_inesperada</code> (<code>"http_500"</code>, <code>"retry_esgotado_429"</code>, <code>"timeout"</code>, <code>"conexao"</code>, <code>"json_invalido"</code>, e <code>"resposta_inesperada"</code> fora do vocabulário). A resposta 200 sem a contagem em <code>hits.total</code> (uma lista, por exemplo) sai <code>"json_invalido"</code>. A resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>), cuja contagem pode sair menor, sai <code>"RuntimeError: Resposta parcial do Elasticsearch: ..."</code>, com os motivos dos shards.</td>
 </tr>
 </tbody>
 </table>
@@ -297,10 +301,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
+<td><code>Exception</code></td>
+<td>A outra falha que a matriz de falhas manda propagar (<code>ImportError</code>, interrupção), como veio.</td>
+</tr>
+<tr class="odd">
+<td></td>
 <td><code>TypeError</code></td>
 <td>Quando um kwarg desconhecido é passado.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido (ex.: <code>data_ajuizamento_*</code> ilegível, mesmo sozinho, ou com o início depois do fim), quando <code>ano_ajuizamento</code> coexiste com <code>data_ajuizamento_*</code>, quando <code>query</code> coexiste com filtros amigáveis, ou quando um nome em <code>tipos_movimentacao</code> não está mapeado, quando nem <code>tribunal</code> nem <code>numero_processo</code> são informados, ou quando a sigla não tem alias mapeado.</td>
@@ -387,7 +396,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Se uma falha HTTP, de parsing ou de paginação impedir a conclusão da coleta. <code>erro.resultado</code> contém os registros preservados e <code>erro.falhas</code> contém as causas. Na falha HTTP, a causa é a exceção original: <code>requests.HTTPError</code> (status em <code>.response.status_code</code>), <code>RetryExhaustedError</code> (429, 502 ou 503 em todas as tentativas, status em <code>.status_code</code>), <code>requests.Timeout</code>, erro de conexão ou <code>InvalidJSONResponseError</code> (resposta 200 que não é JSON, com URL, status e o começo do corpo em <code>.url</code>, <code>.status_code</code> e <code>.snippet</code>). O 401 (chave inválida) interrompe a coleta no alias em que ocorre: os aliases seguintes não são consultados, e a mensagem os lista e diz que a chave foi recusada, com o motivo do CNJ, onde está a chave vigente e como passá-la em <code>api_key=</code>. Resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>) também levanta, com os motivos dos shards na mensagem e os hits válidos da página em <code>erro.resultado</code>. Na página 1, <code>hits.total</code> fora do formato que <a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos"><code>contar_processos</code></a> exige (objeto com <code>value</code> inteiro e <code>relation</code> <code>"eq"</code>/<code>"gte"</code>) também. A busca cujo último <code>sort</code> não vem depois do <code>search_after</code> enviado (o cursor não avançou, e a página repetiria uma anterior) levanta, com causa <code>PaginaInesperadaError</code>.</td>
+<td>Se uma falha HTTP, de parsing ou de paginação impedir a conclusão da coleta. <code>erro.resultado</code> contém os registros preservados e <code>erro.falhas</code> contém as causas. Na falha HTTP, a causa é a exceção original: <code>requests.HTTPError</code> (status em <code>.response.status_code</code>), <code>RetryExhaustedError</code> (429, 502 ou 503 em todas as tentativas, status em <code>.status_code</code>), <code>requests.Timeout</code>, erro de conexão ou <code>InvalidJSONResponseError</code> (resposta 200 que não é JSON, com URL, status e o começo do corpo em <code>.url</code>, <code>.status_code</code> e <code>.snippet</code>). Resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>) também levanta, com os motivos dos shards na mensagem e os hits válidos da página em <code>erro.resultado</code>. Na página 1, <code>hits.total</code> fora do formato que <a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos"><code>contar_processos</code></a> exige (objeto com <code>value</code> inteiro e <code>relation</code> <code>"eq"</code>/<code>"gte"</code>) também. A busca cujo último <code>sort</code> não vem depois do <code>search_after</code> enviado (o cursor não avançou, e a página repetiria uma anterior) levanta, com causa <code>PaginaInesperadaError</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>requests</code>.<code>HTTPError</code></td>
+<td>No 401 (chave inválida), que interrompe a coleta no alias em que ocorre e sobe como veio, também com <code>retomada=</code> (o que foi gravado fica na pasta): os aliases seguintes não são consultados, e as notas do erro trazem as falhas dos aliases anteriores, os aliases não consultados, que a chave foi recusada, com o motivo do CNJ, onde está a chave vigente e como passá-la em <code>api_key=</code>.</td>
 </tr>
 </tbody>
 </table>
