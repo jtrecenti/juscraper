@@ -18,6 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -921,14 +922,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         entrada em ``falhas``; o 401 propaga (ver ``e_token_invalido``).
         """
         row = cast(dict[str, Any], doc_row.to_dict())
-        id_documento = row.get("id_documento")
-        numero_processo = row.get("numero_processo") or processo
-        # ``pd.isna`` cobre o ``NaN`` que o pandas põe no id ausente; ``NaN`` é
-        # truthy e passaria por ``not id_documento`` como id válido.
-        if pd.isna(id_documento) or id_documento == "":
+        # A célula lida como nos demais lotes: o ``NaN`` que o pandas põe no id
+        # ausente (truthy, passaria por ``not``) sai ``""``, e o id, sem espaços.
+        id_documento = texto_da_celula(row.get("id_documento"))
+        numero_processo = texto_da_celula(row.get("numero_processo")) or processo
+        if not id_documento:
             # A linha de falha de ``documentos`` não tem id e já foi contada no
             # aviso daquela chamada; o log fica para o documento que veio sem id.
-            if pd.isna(row.get(COLUNA_MOTIVO_FALHA)):
+            if celula_vazia(row.get(COLUNA_MOTIVO_FALHA)):
                 logger.warning(
                     "Documento sem id_documento no processo %s; pulando.",
                     numero_processo,
@@ -943,7 +944,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         with self._intervalo.pedido(self.sleep_time):
             if conteudos.texto:
                 raw, motivo_texto = buscar_conteudo(
-                    fetch_documento_texto, self._request_with_retry, cnj_clean, str(id_documento), self.BASE_URL,
+                    fetch_documento_texto, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
                 )
                 if motivo_texto is not None:
                     falhas.append(f"{descricao}, texto: {motivo_texto}")
@@ -951,7 +952,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 row["_raw_texto"] = raw
             if conteudos.binario:
                 row["binario"], motivo_binario = buscar_conteudo(
-                    fetch_documento_binario, self._request_with_retry, cnj_clean, str(id_documento), self.BASE_URL,
+                    fetch_documento_binario, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
                 )
                 if motivo_binario is not None:
                     falhas.append(f"{descricao}, binario: {motivo_binario}")

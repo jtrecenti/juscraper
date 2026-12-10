@@ -230,3 +230,21 @@ def test_pdf_ja_baixado_nao_e_pedido_de_novo_sem_retomada(tmp_path) -> None:
     assert _documentos_pedidos() == ids[1:]
     assert df.iloc[0]["pecas"] == [str(pasta_do_processo / f"{i}.pdf") for i in ids]
     assert all((pasta_do_processo / f"{i}.pdf").read_bytes() == pdf for i in ids)
+
+
+@responses.activate
+def test_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path) -> None:
+    """O ``diretorio`` em texto com barra no fim e em ``Path`` é a mesma busca: a pasta retoma, sem pedir nada."""
+    ids = _documentos("paginado")
+    pasta, diretorio = tmp_path / "retomada", tmp_path / "pecas"
+    trf1 = jus.scraper("trf1", sleep_time=0)
+    _registrar(CNJ_PAGINADO)
+    for id_documento in ids:
+        _registrar_pdf(id_documento)
+    trf1.cpopg([CNJ_PAGINADO], download_pecas=True, diretorio=f"{diretorio}/", retomada=pasta)
+    responses.reset()
+
+    df = trf1.cpopg([CNJ_PAGINADO], download_pecas=True, diretorio=diretorio, retomada=pasta)
+
+    assert not responses.calls
+    assert df["pecas"][0] == [str(diretorio / CNJ_PAGINADO / f"{i}.pdf") for i in ids]

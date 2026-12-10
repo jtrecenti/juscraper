@@ -16,6 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
@@ -44,10 +45,8 @@ logger = logging.getLogger("juscraper.cjpg_download")
 
 def _save_debug_html(response: requests.Response, download_path: str, error: Exception) -> Path:
     timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
-    debug_dir = Path(download_path) / "cjpg_debug"
-    debug_dir.mkdir(parents=True, exist_ok=True)
-    debug_file = debug_dir / f"cjpg_primeira_pagina_{timestamp}.html"
-    debug_file.write_text(response.text, encoding="utf-8")
+    debug_file = Path(download_path) / "cjpg_debug" / f"cjpg_primeira_pagina_{timestamp}.html"
+    gravar_arquivo(response.text.encode("utf-8"), debug_file)
     logging.getLogger("juscraper.cjpg_download").error(
         "Erro ao extrair número de páginas: %s. HTML salvo em: %s",
         str(error),
@@ -110,7 +109,7 @@ def _marca_nao_baixada(mensagem: str) -> str:
 
 
 def _save_page(path: Path, page: int, html: str) -> None:
-    path.joinpath(f"cjpg_{page:05d}.html").write_text(html, encoding="utf-8")
+    gravar_arquivo(html.encode("utf-8"), path / f"cjpg_{page:05d}.html")
 
 
 def _baixar_pagina(

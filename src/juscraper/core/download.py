@@ -127,9 +127,10 @@ def temporario(destino: Path) -> Path:
 def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
     """Grava ``conteudo`` em ``destino`` por arquivo temporário renomeado.
 
-    Um erro no meio (disco cheio, sem permissão) não deixa arquivo truncado
-    nem apaga o que já estava em ``destino``. Cria as pastas de ``destino``
-    que faltam.
+    Um erro no meio (disco cheio, sem permissão) ou a interrupção
+    (``KeyboardInterrupt``) não deixa arquivo truncado nem apaga o que já
+    estava em ``destino``; o temporário é apagado. Cria as pastas de
+    ``destino`` que faltam.
 
     Raises:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas ou da gravação.
@@ -140,9 +141,10 @@ def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
         provisorio.write_bytes(conteudo)
         provisorio.replace(destino)
     except OSError as exc:
+        raise erro_de_gravacao(exc) from exc
+    finally:  # depois da troca, o temporário já não existe
         with contextlib.suppress(OSError):
             provisorio.unlink(missing_ok=True)
-        raise erro_de_gravacao(exc) from exc
     return destino
 
 
@@ -156,7 +158,8 @@ def gravar_textos(destinos: dict[Path, str]) -> None:
 
     Raises:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas, da gravação
-            ou da renomeação; os temporários são apagados.
+            ou da renomeação; os temporários são apagados, também na
+            interrupção.
     """
     temporarios = {destino: temporario(destino) for destino in destinos}
     try:
@@ -166,10 +169,11 @@ def gravar_textos(destinos: dict[Path, str]) -> None:
         for destino, provisorio in temporarios.items():
             provisorio.replace(destino)
     except OSError as exc:
+        raise erro_de_gravacao(exc) from exc
+    finally:  # depois das trocas, os temporários já não existem
         for provisorio in temporarios.values():
             with contextlib.suppress(OSError):
                 provisorio.unlink(missing_ok=True)
-        raise erro_de_gravacao(exc) from exc
 
 
 def erro_de_gravacao(exc: OSError) -> ErroDeGravacaoError:

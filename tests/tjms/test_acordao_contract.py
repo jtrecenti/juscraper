@@ -13,6 +13,7 @@ no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import responses
@@ -106,6 +107,39 @@ def test_aviso_da_linha_sem_processo_cita_o_cd_acordao(tjms):
         tjms.baixar_acordaos(cjsg)
 
     assert "nan" not in str(avisos[0].message)
+
+
+def _cjsg_de_csv(pasta: Path) -> pd.DataFrame:
+    """A tabela do cjsg gravada em CSV e lida de volta, com a segunda linha sem processo nem código."""
+    arquivo = pasta / "cjsg.csv"
+    pd.DataFrame(
+        {"processo": ["p1", None], "cd_acordao": [CD_ACORDAO, None], "cd_foro": [CD_FORO, CD_FORO]}
+    ).to_csv(arquivo, index=False)
+    return pd.read_csv(arquivo)
+
+
+@responses.activate
+def test_baixar_acordaos_le_a_tabela_de_csv_com_celula_vazia(tjms, tmp_path):
+    """A coluna de códigos com célula vazia volta de CSV como ``float``: o código sai sem ``.0``; a vazia, recusada."""
+    _registrar()
+    cjsg = _cjsg_de_csv(tmp_path)
+    assert cjsg["cd_acordao"].dtype == "float64"
+
+    with pytest.warns(UserWarning, match=r"Falhas: \(sem processo nem cd_acordao\): entrada_invalida"):
+        resultado = tjms.baixar_acordaos(cjsg)
+
+    assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"), None]
+    assert resultado["motivo_falha"].tolist() == [None, "entrada_invalida"]
+
+
+@responses.activate
+def test_baixar_acordao_aceita_o_float_inteiro_do_numpy(tjms, tmp_path):
+    """A célula de uma coluna ``float32`` (de parquet, por exemplo) é ``np.float32``, que não é ``float``."""
+    _registrar()
+
+    caminho = tjms.baixar_acordao(np.float32(CD_ACORDAO), CD_FORO)
+
+    assert caminho == str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf")
 
 
 @responses.activate

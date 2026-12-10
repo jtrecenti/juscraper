@@ -10,16 +10,19 @@ import json
 import pickle
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from pathlib import Path, PureWindowsPath
+from typing import Any
 
 import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
-from juscraper.schemas import PaginasMixin, RetomadaMixin
+from juscraper.schemas import DiretorioMixin, PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
     PastaDeRetomada,
     Retomada,
+    _identidade,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
@@ -42,7 +45,7 @@ def _da_pasta(pasta: PastaDeRetomada, ler: Callable[[list], pd.DataFrame]) -> pd
 POR_PAGINA = 2
 
 
-class _Entrada(PaginasMixin, RetomadaMixin):
+class _Entrada(PaginasMixin, RetomadaMixin, DiretorioMixin):
     pesquisa: str = "dano"
 
 
@@ -280,6 +283,85 @@ def test_linha_cortada_e_tabela_ausente_sao_pedidas_de_novo(tmp_path):
 
     assert sorted(portal.pedidas) == [1, 3]
     assert len(df) == 5
+
+
+@pytest.mark.parametrize(
+    ("primeira", "segunda"),
+    [
+        ("pdfs/", Path("pdfs")),
+        (Path("pdfs"), "pdfs/"),
+        ("./pdfs", "pdfs"),
+        ("pdfs", Path("./pdfs/")),
+        ("a//b/./c/", "a/b/c"),
+    ],
+)
+def test_caminho_escrito_de_outro_jeito_e_a_mesma_busca(tmp_path, primeira, segunda):
+    pasta = tmp_path / "coleta"
+    _baixar(pasta, _Portal(), diretorio=primeira)
+    portal = _Portal()
+
+    _baixar(pasta, portal, diretorio=segunda)
+
+    assert portal.pedidas == []
+    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
+    assert manifesto["identidade"]["busca"]["diretorio"] == Path(segunda).as_posix()
+
+
+def test_caminho_relativo_e_absoluto_sao_buscas_diferentes(tmp_path):
+    """O caminho não é resolvido: ``pdfs`` e ``/abs/pdfs`` são buscas diferentes."""
+    pasta = tmp_path / "coleta"
+    _baixar(pasta, _Portal(), diretorio="pdfs")
+    portal = _Portal()
+
+    with pytest.raises(PastaRecusadaError, match="diretorio"):
+        _baixar(pasta, portal, diretorio=tmp_path / "pdfs")
+    assert portal.pedidas == []
+
+
+@pytest.mark.parametrize("segunda", ["pdfs/", Path("pdfs"), "./pdfs"])
+def test_manifesto_gravado_com_o_caminho_sem_normalizar_retoma(tmp_path, segunda):
+    """A pasta gravada antes da normalização (``"pdfs/"`` no manifesto) retoma com a pasta escrita de outro jeito."""
+    pasta = tmp_path / "coleta"
+    _baixar(pasta, _Portal(total=7), paginas=[1, 2], diretorio="pdfs/")
+    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
+    manifesto["identidade"]["busca"]["diretorio"] = "pdfs/"  # como a versão anterior gravava
+    (pasta / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
+    portal = _Portal(total=7)
+
+    _baixar(pasta, portal, paginas=[1, 2], diretorio=segunda)
+
+    assert portal.pedidas == []
+
+
+def test_diretorio_vazio_nao_e_a_pasta_atual(tmp_path):
+    """``diretorio=""`` é lido como ausente (``download_path``), e ``"."`` é a pasta atual: buscas diferentes."""
+    pasta = tmp_path / "coleta"
+    _baixar(pasta, _Portal(), diretorio="")
+
+    with pytest.raises(PastaRecusadaError, match="diretorio"):
+        _baixar(pasta, _Portal(), diretorio=".")
+
+
+def test_caminho_do_windows_entra_com_barra_normal(monkeypatch):
+    """A identidade não depende do sistema: no Windows, a barra invertida entra como ``/``, a do Linux."""
+    monkeypatch.setattr(_identidade, "PurePath", PureWindowsPath)
+
+    def normalizada(busca: dict[str, Any]) -> Any:
+        return _identidade.normalizar_caminhos({"busca": busca}, {"diretorio"})["busca"]
+
+    assert normalizada({"diretorio": "dados\\pdfs\\", "pesquisa": "a\\b"}) == {
+        "diretorio": "dados/pdfs", "pesquisa": "a\\b",
+    }
+    assert normalizada({"diretorio": "dados/pdfs/"}) == {"diretorio": "dados/pdfs"}
+
+
+def test_identidade_normaliza_so_o_campo_de_caminho():
+    """O texto de outro campo (``pesquisa``) entra como veio: só o campo de caminho é normalizado."""
+    busca = identidade_da_busca(
+        _Entrada(pesquisa="dano/", diretorio="./pdfs/"), tribunal="TESTE", metodo="cjsg"
+    )["busca"]
+
+    assert (busca["pesquisa"], busca["diretorio"]) == ("dano/", "pdfs")
 
 
 def test_pasta_com_outros_arquivos_levanta(tmp_path):

@@ -825,7 +825,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   folder holding the same search resumes it; a folder holding another search
   (any other parameter, including `paginas`) raises `PastaRecusadaError`, a
   `ValueError`, before any request, listing the parameters that differ, and
-  so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
+  so does a folder holding other files, listing them. A path parameter
+  (`diretorio`) is stored normalized, so `"pdfs/"`, `"./pdfs"` and
+  `Path("pdfs")` are the same search, also for a folder written before this
+  normalization; the path is not resolved against the current directory, so
+  `"pdfs"` and its absolute path are different searches. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
   request. A `*_parse` given the folder of another court or another method
   (the `cposg` folder passed to `cpopg_parse`, say) raises

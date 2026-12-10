@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
+from ...core.download import gravar_arquivo
 from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
 from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
 
@@ -197,8 +198,7 @@ def download_cjsg_pages(
 
     with pasta_da_chamada(download_path, "cjsg") as path:
         if n_pags == 0:
-            with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-                fp.write(first_html)
+            _gravar_pagina_cjsg(path, 1, first_html)
             logger.info("Nenhum resultado encontrado para a busca.")
             return str(path)
 
@@ -219,8 +219,7 @@ def download_cjsg_pages(
             if paginas_list:  # Sozinha, a página 1 não tem com quem ser comparada.
                 primeira = BeautifulSoup(first_html, "html.parser")
                 conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
-            with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-                fp.write(first_html)
+            _gravar_pagina_cjsg(path, 1, first_html)
         if not paginas_list:
             return str(path)
 
@@ -232,10 +231,18 @@ def download_cjsg_pages(
             soup = BeautifulSoup(resp.text, "html.parser")
             _raise_page_error(soup)
             conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
-            with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
-                fp.write(resp.text)
+            _gravar_pagina_cjsg(path, pag, resp.text)
 
         return str(path)
+
+
+def _gravar_pagina_cjsg(pasta: Path, pag: int, html: str) -> None:
+    """Grava a página em ``cjsg_NNNNN.html`` por :func:`~juscraper.core.download.gravar_arquivo`.
+
+    Em latin1, como a página chega e como o parse a lê. A queda no meio da
+    gravação não deixa página cortada com o nome final.
+    """
+    gravar_arquivo(html.encode("latin1"), pasta / f"cjsg_{pag:05d}.html")
 
 
 def baixar_cjsg_na_retomada(
