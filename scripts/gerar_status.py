@@ -5,9 +5,9 @@ import html
 import re
 import sys
 import tomllib
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError, model_validator
 
@@ -70,7 +70,7 @@ class Fonte(Modelo):
     observacoes: dict[str, Observacao] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def validar_endpoints(self):
+    def validar_endpoints(self) -> Self:
         """Impede duplicação de linhas e observações fora do inventário."""
         if len(set(self.endpoints)) != len(self.endpoints):
             raise ValueError("Endpoints duplicados.")
@@ -88,7 +88,7 @@ class Registro(Modelo):
     fontes: list[Fonte] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def validar_siglas(self):
+    def validar_siglas(self) -> Self:
         """Cada raspador aparece uma vez no inventário."""
         if len({fonte.sigla for fonte in self.fontes}) != len(self.fontes):
             raise ValueError("Siglas duplicadas.")
@@ -99,6 +99,11 @@ class Registro(Modelo):
 REFERENCIA = re.compile(
     "^" + re.escape(TEXTOS["gerado"]).replace(r"\{data\}", r"(\d{4}-\d{2}-\d{2})") + "$", re.MULTILINE
 )
+
+
+def data_de_hoje() -> date:
+    """A data de hoje no fuso da máquina, referência da geração e do vencimento."""
+    return datetime.now().astimezone().date()
 
 
 def escapar(texto: str) -> str:
@@ -217,12 +222,12 @@ def main() -> int:
         if argumentos.vencimento:
             # Só interessa o que venceu depois da geração: o que já aparece como vencido não pede nova geração.
             ja_exibidas = vencidas(registro, data_gravada(documentos))
-            pendentes = vencidas(registro, argumentos.data or date.today()) - ja_exibidas
+            pendentes = vencidas(registro, argumentos.data or data_de_hoje()) - ja_exibidas
             for nome in sorted(pendentes):
                 print(f"Vencida: {nome}")
             return int(bool(pendentes))
         # A sincronia reproduz a geração na data gravada; com a data corrente, o resultado mudaria no vencimento.
-        hoje = argumentos.data or (data_gravada(documentos) if argumentos.check else date.today())
+        hoje = argumentos.data or (data_gravada(documentos) if argumentos.check else data_de_hoje())
         bloco = renderizar(registro, hoje)
         alteracoes = []
         # Valida os dois documentos antes de escrever, evitando atualização parcial por erro de marcador.
