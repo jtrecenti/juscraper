@@ -43,10 +43,6 @@ EXCECOES = {
     "courts/tjmg/cposg_parse.py": (
         "consulta por número de processo; a página não traz ementas que citem a frase"
     ),
-    "courts/trf3/cjsg_download.py": (
-        "_check_lista procura o aviso no texto da página inteira; "
-        "pendente em outra sessão (AvisoVazio.presente)"
-    ),
 }
 
 
