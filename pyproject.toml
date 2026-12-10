@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "juscraper"
-version = "0.5.0"
+version = "0.6.0"
 description = "Raspador de tribunais e outros sistemas relacionados ao poder judiciário."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -56,25 +56,39 @@ dependencies = [
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
     "pydantic>=2.9",
+    # `retomada=` grava a tabela de cada unidade da coleta em Parquet. Piso 23.0.1:
+    # fora da faixa do PYSEC-2026-113 (#342). Da 23.0.1 à 25 o pyarrow carrega com
+    # o numpy 1 do piso do pandas (2.0); a 26, a primeira com wheel para o Python
+    # 3.15, exige o numpy 2 sem declará-lo, e quem fica no numpy 1 precisa de
+    # pyarrow<26 (a perna do piso do pandas no CI instala assim). Até a 0.6.0 o
+    # pyarrow ficava fora das dependências para não arrastar a versão dele para
+    # quem instala o juscraper (o conflito com o cudf no Colab, #25); a retomada
+    # uniforme em todos os métodos o tornou obrigatório (#9).
+    "pyarrow>=23.0.1",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
-    "unidecode>=1.3.8",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.5",
+    # Só para conferir utils.texto.para_ascii contra ele; o pacote não depende dele (GPLv2+).
+    "unidecode>=1.3.8",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.12.0",
     "responses>=0.25.0",
-    "pylint>=3.0.0",
-    "isort>=5.12.0",
-    "flake8>=6.0.0",
+    "pylint>=4.1.3",
     "mypy>=1.0.0",
     "ruff==0.15.12",
     "bandit>=1.9.4",
     "types-requests>=2.32.0",
+    # Dependências adicionais dos hooks do pre-commit, aqui para entrar no
+    # uv.lock, contra o qual tests/ci_workflows/test_workflows.py confere as
+    # versões dos hooks. O pandas-stubs segue a série do pandas do lock.
+    "pandas-stubs>=3.0,<3.1",
+    "types-PyYAML>=6.0",
+    "types-tqdm>=4.67",
     "pre-commit>=3.0.0",
     "nbmake>=1.5.0",
     "pytest-xdist>=3.0.0",
@@ -84,13 +98,15 @@ dev = [
     # Parser de docstring do quartodoc; aqui para os testes de docstring que
     # conferem o parser real rodarem no CI, que instala só este extra.
     "griffe>=2.3.2",
+    "hypothesis>=6.100",
 ]
 waf = [
     # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).
     "playwright>=1.49",
 ]
 tls = [
-    # TLS de navegador (curl_cffi) na consulta processual do TRF3, cujo Akamai não responde ao `requests`.
+    # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
+    # que não respondem ao `requests`.
     "curl_cffi>=0.7",
 ]
 stf = [
@@ -110,20 +126,18 @@ docs = [
     "jupyter>=1.0.0",
     "ipykernel>=6.29.5",
     "ipywidgets>=8.1.7",
-    # Engine de Parquet usada apenas pelos notebooks de docs/ (`df.to_parquet`).
-    # A biblioteca nunca importa pyarrow — manter aqui e nao em dependencies e o
-    # que impede o juscraper de arrastar a versao do pyarrow para quem o instala
-    # (era a origem do conflito com cudf no Colab, #25, e do alerta de pip-audit
-    # em projetos downstream, #342). Piso 23.0.1: primeira versao com wheel para
-    # todos os Pythons suportados e fora da faixa do PYSEC-2026-113.
-    "pyarrow>=23.0.1",
 ]
 web = [
     "flask>=3.1.1",
     "joblib>=1.5.0",
 ]
-tjmg = [
+captcha = [
+    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
     "txtcaptcha>=0.1.0",
+]
+tjmg = [
+    # Alias de `captcha`, mantido para quem ja instala `juscraper[tjmg]`.
+    "juscraper[captcha]",
 ]
 
 [project.urls]
@@ -179,6 +193,8 @@ exclude = [
 # Tool configurations
 [tool.pylint.main]
 load-plugins = ["pylint.extensions.docparams"]
+# Supressão que não suprime nada reprova (o fail-on também liga a mensagem).
+fail-on = ["useless-suppression"]
 
 [tool.pylint.format]
 max-line-length = 120
@@ -190,6 +206,9 @@ max-returns = 6
 max-branches = 15
 max-statements = 50
 max-parents = 7
+# A herança do BaseModel vem do pydantic, não do projeto: ele não conta no
+# max-parents dos schemas, que já somam vários mixins do projeto.
+ignored-parents = ["pydantic.main.BaseModel"]
 max-attributes = 10
 min-public-methods = 1
 max-public-methods = 25
@@ -209,7 +228,7 @@ valid-classmethod-first-arg = "cls"
 valid-metaclass-classmethod-first-arg = "mcs"
 
 [tool.pylint.imports]
-known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm", "unidecode"]
+known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm"]
 
 [tool.pylint.messages_control]
 disable = [
@@ -229,7 +248,7 @@ disable = [
     "import-error",
     "no-member",
     "unused-argument",
-    "broad-except",
+    "broad-exception-caught",
     "fixme",
     "invalid-name",
     "ungrouped-imports",
@@ -259,11 +278,28 @@ disable = [
 required-version = "==0.15.12"
 target-version = "py311"
 line-length = 120
-extend-exclude = ["tests/*/samples"]
+# Os notebooks de docs/ são páginas da documentação, com saídas, e nunca
+# passaram por lint; ficam fora do `ruff check` e do hook.
+extend-exclude = ["tests/*/samples", "*.ipynb"]
 force-exclude = true
 
 [tool.ruff.lint]
+# Preview só para as regras de espaço do pycodestyle, pelo código exato no select
+# (CONTRIBUTING.md > Gate de tipos, item 3).
+preview = true
+explicit-preview-rules = true
 select = [
+    "E", "W", "F",  # pycodestyle e pyflakes (o que o flake8 conferia)
+    "I",            # ordem dos imports (o que o isort conferia)
+    # pycodestyle em preview, pelo código exato. Ficam de fora os que o flake8
+    # também não conferia: E203, que briga com a formatação de fatias
+    # (`x[a + 1 :]`), e E226, E241 e E242, fora por padrão no pycodestyle. O
+    # E231 entra: o flake8 o dispensava pelos falsos positivos em f-string no
+    # Python 3.12, que o Ruff não tem.
+    "E111", "E112", "E113", "E114", "E115", "E116", "E117",
+    "E201", "E202", "E204", "E211", "E221", "E222", "E223", "E224", "E225", "E227", "E228", "E231",
+    "E251", "E252", "E261", "E262", "E265", "E266", "E271", "E272", "E273", "E274", "E275",
+    "E301", "E302", "E303", "E304", "E305", "E306", "E502", "W391",
     "UP006",  # PEP 585 (List -> list)
     "UP007",  # PEP 604 (Union[X, Y] -> X | Y)
     "UP035",  # deprecated import (typing.List -> builtins, etc.)
@@ -278,14 +314,6 @@ select = [
     "BLE", "TRY", "ARG", "ERA", "T20", "DTZ", "SLF", "S", "ANN", "D", "FBT", "PL", "PT",
     "PGH004", # `# noqa` sem codigo silenciaria todas as regras da linha
 ]
-# Codigos do flake8 (pycodestyle E/W e pyflakes F), que roda no pre-commit e que
-# o Ruff nao seleciona: o RUF100 (`# noqa` obsoleto) preserva os `# noqa` deles.
-# Os prefixos levam o digito porque `external` casa por prefixo, e "E" ou "F"
-# sozinhos casariam tambem ERA, EM, FBT e FURB, que o Ruff seleciona.
-external = [
-    "E1", "E2", "E3", "E4", "E5", "E7", "E9", "W1", "W2", "W3", "W5", "W6",
-    "F4", "F5", "F6", "F7", "F8", "F9",
-]
 ignore = [
     # Caracteres "ambiguos" em texto pt-BR sao legitimos. Docstrings e
     # comentarios usam EN DASH (travessao) e afins de proposito; nao
@@ -299,6 +327,9 @@ ignore = [
     "PLR2004",
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["juscraper"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -308,32 +339,10 @@ allow-star-arg-any = true
 [tool.ruff.lint.per-file-ignores]
 # Política permanente dos testes; as dispensas temporárias ficam em ruff.toml.
 "tests/**" = ["S", "ANN", "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
-
-[tool.isort]
-line_length = 120
-multi_line_output = 3
-include_trailing_comma = true
-force_grid_wrap = 0
-use_parentheses = true
-ensure_newline_before_comments = true
-known_first_party = ["juscraper"]
-known_third_party = [
-    "pandas",
-    "requests",
-    "beautifulsoup4",
-]
-
-[tool.flake8]
-max-line-length = 120
-extend-ignore = ["E203", "W503"]
-exclude = [
-    ".git",
-    "__pycache__",
-    ".venv",
-    "build",
-    "dist",
-    "*.egg-info",
-]
+# Os scripts de manutenção são CLIs: o print é a saída deles, e o subprocess
+# chama git, uv e o próprio Python com argumentos montados no script (o bandit
+# também só confere src/).
+"scripts/**" = ["T201", "S603", "S607"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -353,6 +362,14 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict_equality = true
+# `# type: ignore` sem código reprova (CONTRIBUTING.md > Gate de tipos).
+enable_error_code = ["ignore-without-code"]
+
+# Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs),
+# e o pyarrow (sem py.typed e pesado para o hook).
+[[tool.mypy.overrides]]
+module = ["browser_cookie3", "nbconvert.*", "pyarrow", "pyarrow.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

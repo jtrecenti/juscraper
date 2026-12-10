@@ -7,12 +7,17 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 """
 from __future__ import annotations
 
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, model_validator
 
-from ...schemas import DataPublicacaoMixin, OutputCJSGBase, SearchBase, TamanhoPagina
+from ...schemas import DataPublicacaoMixin, OutputCJSGBase, RetomadaMixin, SearchBase, TamanhoPagina
 from ...schemas.types import _coerce_id_filtro_unico
+
+# Opcoes do seletor "Instancia" do formulario do Projudi (nov/2026): ``15``
+# Tribunal, ``151`` Turma de Uniformizacao / Turmas Recursais, ``0`` todas.
+# Usado tambem nas assinaturas de ``TJGOScraper``.
+IdInstancia = Literal[0, 15, 151, "0", "15", "151"]
 
 # Codigos do seletor "Orgao" (lista ``tipos`` de ``js/ConsultaJurisprudencia.js``
 # do Projudi, nov/2026). ``"0"`` = todos. Usado tambem nas assinaturas de ``TJGOScraper``.
@@ -40,28 +45,20 @@ ORGAOS_POR_INSTANCIA_E_AREA: dict[tuple[str, str], frozenset[str]] = {
 }
 
 
-class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
+class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJGO ``cjsg`` / ``cjsg_download``.
 
-    Endpoint HTML Projudi. ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Filtro de data de publicacao vem de
+    Endpoint HTML Projudi. Filtro de data de publicacao vem de
     :class:`DataPublicacaoMixin`; o backend Projudi nao expoe filtro de data
     de julgamento — passar ``data_julgamento_inicio`` / ``data_julgamento_fim``
     levanta :class:`TypeError` via ``extra="forbid"`` herdado de
     :class:`SearchBase`.
 
-    A API publica do TJGO aceita datas em ISO (``YYYY-MM-DD``); o client
-    converte para o formato BR (``DD/MM/YYYY``) esperado pelo Projudi via
-    ``_br_date`` antes do POST.
+    As datas ficam em ``DD/MM/AAAA``, o formato do formulário do Projudi
+    (default de ``BACKEND_DATE_FORMAT``), e vão ao POST como estão.
     """
 
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
-
-    # Opcoes do seletor "Instancia" do formulario do Projudi (nov/2026): ``15``
-    # Tribunal, ``151`` Turma de Uniformizacao / Turmas Recursais, ``0`` todas.
-    # Mais ``1``, deprecado (ver ``_resolver_id_instancia`` no client).
-    id_instancia: Literal[0, 15, 151, 1, "0", "15", "151", "1"] = 0
+    id_instancia: IdInstancia = 0
     id_area: Literal[0, 1, 2, "0", "1", "2"] = 0
     # Inteiros sao aceitos e viram string.
     id_serventia_subtipo: Annotated[IdServentiaSubtipo, BeforeValidator(_coerce_id_filtro_unico)] = "0"
@@ -74,8 +71,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
 
         Replica ``inicializarAreas``/``atualizarAreas`` (com instancia ``151`` so
         ha a area ``0``) e ``filtrarOpcoes`` (o seletor "Orgao" so lista os
-        orgaos da instancia e da area escolhidas; ``0`` nao filtra). ``1``,
-        deprecado e fora do formulario, fica sem conferencia.
+        orgaos da instancia e da area escolhidas; ``0`` nao filtra).
         """
         instancia, area = str(self.id_instancia), str(self.id_area)
         orgao = self.id_serventia_subtipo
@@ -84,7 +80,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
                 f"id_area={area} nao existe com id_instancia=151: o formulario do Projudi "
                 "so oferece a area 0 (todas) nas Turmas Recursais."
             )
-        if orgao == "0" or instancia == "1":
+        if orgao == "0":
             return self
         aceitos = {
             codigo

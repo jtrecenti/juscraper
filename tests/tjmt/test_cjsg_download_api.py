@@ -14,13 +14,29 @@ from juscraper.courts.tjmt.download import (
     PRODUCTION_API_URL,
     TJMTConfigError,
     TJMTResponseError,
-    cjsg_download,
+    baixar_cjsg,
+    montar_busca,
 )
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 MAIN_URL = f"{PORTAL_URL}assets/main.js"
 CHUNK_URL = f"{PORTAL_URL}assets/config.js"
 TOKEN = "synthetic-token"
+
+
+def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
+    """A entrada de ``baixar_cjsg`` validada pelo schema, com as datas já em ISO.
+
+    O download confia na entrada validada; a recusa de entrada inválida se
+    confere pelo método público, mais abaixo.
+    """
+    return InputCJSGTJMT(pesquisa=pesquisa, **campos)
+
+
+def _baixar(inp: InputCJSGTJMT, **acesso: Any) -> list:
+    """``baixar_cjsg`` da busca que ``montar_busca`` monta para ``inp`` com ``acesso``."""
+    return baixar_cjsg(inp, montar_busca(inp, **acesso))
 
 
 class _RequestRecorder:
@@ -106,18 +122,28 @@ def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=Non
     }
 
 
+def _paginas(n, *, acordaos, por_pagina=10):
+    """``n`` páginas cheias, de ``por_pagina`` resultados de ``id`` diferente.
+
+    A conferência recusa página vazia ou repetida e, numa busca de várias
+    páginas, a página 1 que não traz ``por_pagina`` resultados.
+    """
+    return [
+        _page([{"id": pagina * por_pagina + item} for item in range(por_pagina)], acordaos=acordaos)
+        for pagina in range(n)
+    ]
+
+
 def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([
-        _page([{"tipo": "Acordao"}], acordaos=11),
-        _page([{"tipo": "Acordao"}], acordaos=11),
+        _page([{"tipo": "Acordao", "id": indice} for indice in range(10)], acordaos=11),
+        _page([{"tipo": "Acordao", "id": 10}], acordaos=11),
     ])
     session = requests.Session()
 
-    pages = cjsg_download(
-        "dano moral",
-        paginas=None,
-        quantidade_por_pagina=10,
+    pages = _baixar(
+        _inp("dano moral", tamanho_pagina=10),
         request_fn=request,
         session=session,
     )
@@ -145,15 +171,10 @@ def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
 
 def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
-    cjsg_download(
-        "dano moral",
-        paginas=[1, 3],
+    _baixar(
+        _inp("dano moral", paginas=[1, 3]),
         request_fn=request,
         session=requests.Session(),
     )
@@ -164,11 +185,7 @@ def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
 
 def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
     scraper = TJMTScraper()
     mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
@@ -182,11 +199,10 @@ def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
 
 def test_single_explicit_page_does_not_expand_integer_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=30) for _ in range(3)])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
-    cjsg_download(
-        "dano moral",
-        paginas=[3],
+    _baixar(
+        _inp("dano moral", paginas=[3]),
         request_fn=request,
         session=requests.Session(),
     )
@@ -197,15 +213,10 @@ def test_single_explicit_page_does_not_expand_integer_page(mocker):
 
 def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=20),
-        _page([], acordaos=20),
-    ])
+    request = _RequestRecorder(_paginas(2, acordaos=20))
 
-    cjsg_download(
-        "dano moral",
-        paginas=None,
-        quantidade_por_pagina=10,
+    _baixar(
+        _inp("dano moral", tamanho_pagina=10),
         request_fn=request,
         session=requests.Session(),
     )
@@ -216,23 +227,22 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "exception", "message"),
+    ("kwargs", "message"),
     [
-        ({"quantidade_por_pagina": 0}, ValueError, "tamanho_pagina deve ser maior que zero"),
-        ({"quantidade_por_pagina": -1}, ValueError, "tamanho_pagina deve ser maior que zero"),
-        ({"quantidade_por_pagina": 1.5}, TypeError, "tamanho_pagina deve ser um inteiro"),
-        ({"quantidade_por_pagina": True}, TypeError, "tamanho_pagina deve ser um inteiro"),
-        ({"tipo_consulta": "Outro"}, ValueError, "Tipo de consulta"),
+        ({"tamanho_pagina": 0}, "greater than or equal to 1"),
+        ({"tamanho_pagina": -1}, "greater than or equal to 1"),
+        ({"tamanho_pagina": 1.5}, "valid integer"),
+        ({"tipo_consulta": "Outro"}, "'Acordao' or 'DecisaoMonocratica'"),
     ],
 )
-def test_rejects_invalid_pagination_and_type_before_network(kwargs, exception, message):
-    with pytest.raises(exception, match=message):
-        cjsg_download(
-            "dano moral",
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-            **kwargs,
-        )
+def test_public_rejects_invalid_page_size_and_type_before_network(kwargs, message, mocker):
+    scraper = TJMTScraper()
+    request = mocker.patch.object(scraper, "_request_with_retry", side_effect=_NoNetwork())
+
+    with pytest.raises(ValidationError, match=message):
+        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **kwargs)
+
+    request.assert_not_called()
 
 
 def test_downloads_decisoes_with_tipo_consulta_2_and_specific_count(mocker):
@@ -241,11 +251,8 @@ def test_downloads_decisoes_with_tipo_consulta_2_and_specific_count(mocker):
         _page([{"tipo": "DecisaoMonocratica"}], acordaos=99, decisoes=1),
     ])
 
-    pages = cjsg_download(
-        "dano moral",
-        paginas=None,
-        tipo_consulta="DecisaoMonocratica",
-        quantidade_por_pagina=10,
+    pages = _baixar(
+        _inp("dano moral", tipo_consulta="DecisaoMonocratica", tamanho_pagina=10),
         request_fn=request,
         session=requests.Session(),
     )
@@ -259,9 +266,8 @@ def test_explicit_pages_are_one_based_and_empty_results_are_valid(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    pages = cjsg_download(
-        "termo inexistente",
-        paginas=range(1, 2),
+    pages = _baixar(
+        _inp("termo inexistente", paginas=range(1, 2)),
         request_fn=request,
         session=requests.Session(),
     )
@@ -286,9 +292,8 @@ def test_rejects_invalid_api_envelopes(response):
     request = _RequestRecorder([{**_page([], acordaos=0), **response}])
 
     with pytest.raises(TJMTResponseError):
-        cjsg_download(
-            "dano moral",
-            paginas=range(1, 2),
+        _baixar(
+            _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -298,9 +303,8 @@ def test_rejects_invalid_json_response():
     request = _RequestRecorder(["não é JSON"])
 
     with pytest.raises(TJMTResponseError, match="JSON válido"):
-        cjsg_download(
-            "dano moral",
-            paginas=range(1, 2),
+        _baixar(
+            _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -315,15 +319,17 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    cjsg_download(
-        "dano moral",
-        paginas=range(1, 2),
-        relator="  João   D'Ávila-Silva ",
-        orgao_julgador=" Câmara   Cível ",
-        tipo_processo="Cível",
-        classe=" Apelação   Cível ",
-        data_publicacao_inicio="19/07/2024",
-        data_publicacao_fim="19/07/2024",
+    _baixar(
+        _inp(
+            "dano moral",
+            paginas=range(1, 2),
+            relator="  João   D'Ávila-Silva ",
+            orgao_julgador=" Câmara   Cível ",
+            tipo_processo="Cível",
+            classe=" Apelação   Cível ",
+            data_publicacao_inicio="2024-07-19",
+            data_publicacao_fim="2024-07-19",
+        ),
         request_fn=request,
         session=requests.Session(),
     )
@@ -340,7 +346,7 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
         "thesaurus": "false",
         "exibirArquivados": "true",
         "periodoDataDe": "2024-07-19",
-        "periodoDataAte": "2024-07-19T23:59:59",
+        "periodoDataAte": "2024-07-19T23:59:59.9999999",
         "fqRelator": "JOAO D'AVILA-SILVA",
         "fqOrgaoJulgador": "CAMARA CIVEL",
         "tipoProcesso": "2",
@@ -370,7 +376,7 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
     assert params["fqOrgaoJulgador"] == "PRIMEIRA CAMARA"
     assert params["tipoProcesso"] == "1"
     assert params["periodoDataDe"] == "2024-07-19"
-    assert params["periodoDataAte"] == "2024-07-19T23:59:59"
+    assert params["periodoDataAte"] == "2024-07-19T23:59:59.9999999"
 
 
 def test_reuses_api_config_across_downloads_on_same_scraper(mocker):
@@ -399,6 +405,7 @@ def test_unauthorized_api_response_refreshes_config_and_replays_once(status, moc
 
     pages = scraper.cjsg_download("dano moral", paginas=1)
 
+    assert isinstance(pages, list)  # sem retomada, as páginas
     assert pages[0]["success"] is True
     assert request.discovery_count == 2
     assert request.api_tokens == ["stale-token", "renewed-token"]
@@ -450,11 +457,7 @@ def test_repeated_unauthorized_response_propagates_without_refresh_loop(api_stat
 
 def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
     scraper = TJMTScraper()
     mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
 
@@ -469,10 +472,8 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    cjsg_download(
-        "dano moral",
-        paginas=range(1, 2),
-        orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público",
+    _baixar(
+        _inp("dano moral", paginas=range(1, 2), orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público"),
         request_fn=request,
         session=requests.Session(),
     )
@@ -483,25 +484,15 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     )
 
 
-@pytest.mark.parametrize("filter_name", ["relator", "orgao_julgador", "classe"])
-def test_public_rejects_numeric_filter_ids_before_network(filter_name, mocker):
-    request = _NoNetwork()
-    scraper = TJMTScraper()
-    mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
-
-    with pytest.raises(ValidationError):
-        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **{filter_name: 123})
-
-
 @pytest.mark.parametrize(
     ("start", "end", "expected"),
     [
         ("2024-07-19", None, {"periodoDataDe": "2024-07-19"}),
-        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59"}),
+        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59.9999999"}),
         (
-            "19/07/2024",
-            "20/07/2024",
-            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59"},
+            "2024-07-19",
+            "2024-07-20",
+            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59.9999999"},
         ),
     ],
 )
@@ -509,11 +500,8 @@ def test_publication_date_bounds_are_optional_and_inclusive(start, end, expected
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    cjsg_download(
-        "dano moral",
-        paginas=range(1, 2),
-        data_publicacao_inicio=start,
-        data_publicacao_fim=end,
+    _baixar(
+        _inp("dano moral", paginas=range(1, 2), data_publicacao_inicio=start, data_publicacao_fim=end),
         request_fn=request,
         session=requests.Session(),
     )
@@ -531,10 +519,8 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    cjsg_download(
-        "dano moral",
-        paginas=range(1, 2),
-        tipo_processo=tipo_processo,
+    _baixar(
+        _inp("dano moral", paginas=range(1, 2), tipo_processo=tipo_processo),
         request_fn=request,
         session=requests.Session(),
     )
@@ -546,42 +532,38 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
 @pytest.mark.parametrize(
     ("filter_name", "value", "exception"),
     [
-        ("relator", 123, TypeError),
-        ("relator", "123", ValueError),
-        ("orgao_julgador", 123, TypeError),
-        ("orgao_julgador", "123", ValueError),
-        ("classe", 123, TypeError),
-        ("classe", "123", ValueError),
-        ("classe", ["Apelação Cível", 123], TypeError),
-        ("classe", "Apelação Cível, Agravo de Instrumento", ValueError),
-        ("classe", [], ValueError),
-        ("classe", ["", " "], ValueError),
-        ("tipo_processo", "942", ValueError),
-        ("tipo_processo", "Cível Criminal", ValueError),
+        ("relator", 123, ValidationError),
+        ("relator", "123", ValidationError),
+        ("orgao_julgador", 123, ValidationError),
+        ("orgao_julgador", "123", ValidationError),
+        ("classe", 123, ValidationError),
+        ("classe", "123", ValidationError),
+        ("classe", ["Apelação Cível", 123], ValidationError),
+        ("classe", ["Apelação Cível", "123"], ValidationError),
+        ("classe", "Apelação Cível, Agravo de Instrumento", ValidationError),
+        ("classe", [], ValidationError),
+        ("classe", ["", " "], ValidationError),
+        ("tipo_processo", "942", ValidationError),
+        ("tipo_processo", "Cível Criminal", ValidationError),
+        # A data inválida é recusada pelo pipeline de datas, antes do schema.
         ("data_publicacao_inicio", "2024-99-99", ValueError),
     ],
 )
-def test_rejects_invalid_supported_filters_before_network(filter_name, value, exception):
+def test_public_rejects_invalid_supported_filters_before_network(filter_name, value, exception, mocker):
+    scraper = TJMTScraper()
+    request = mocker.patch.object(scraper, "_request_with_retry", side_effect=_NoNetwork())
+
     with pytest.raises(exception):
-        cjsg_download(
-            "dano moral",
-            paginas=range(1, 2),
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-            **{filter_name: value},
-        )
+        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **{filter_name: value})
+
+    request.assert_not_called()
 
 
 def test_accepts_empty_filter_values():
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    pages = cjsg_download(
-        "dano moral",
-        paginas=range(1, 2),
-        relator="",
-        orgao_julgador="",
-        tipo_processo="",
-        classe="",
+    pages = _baixar(
+        _inp("dano moral", paginas=range(1, 2), relator="", orgao_julgador="", tipo_processo="", classe=""),
         request_fn=request,
         session=requests.Session(),
     )
@@ -594,9 +576,8 @@ def test_rejects_boolean_count(count):
     request = _RequestRecorder([_page([], acordaos=count)])
 
     with pytest.raises(TJMTResponseError, match="countAcordaoDocumento válido"):
-        cjsg_download(
-            "dano moral",
-            paginas=range(1, 2),
+        _baixar(
+            _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -607,15 +588,13 @@ def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
 
 
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
-    """Com mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
+    """Com ``auto_chunk=False`` e mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=176269)] * 100)
+    request = _RequestRecorder(_paginas(100, acordaos=176269, por_pagina=100))
 
     with pytest.warns(UserWarning, match=r"TJMT: a busca tem 1763 páginas, e o portal só entrega as 100 primeiras"):
-        pages = cjsg_download(
-            "dano moral",
-            paginas=None,
-            quantidade_por_pagina=100,
+        pages = _baixar(
+            _inp("dano moral", auto_chunk=False, tamanho_pagina=100),
             request_fn=request,
             session=requests.Session(),
         )
@@ -628,29 +607,16 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
 def test_paginas_none_no_teto_exato_nao_avisa(mocker):
     """Exatamente 10.000 resultados cabem no teto: baixa tudo, sem aviso."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=MAX_RESULTS)] * 100)
+    request = _RequestRecorder(_paginas(100, acordaos=MAX_RESULTS, por_pagina=100))
 
-    pages = cjsg_download(
-        "dano moral",
-        paginas=None,
-        quantidade_por_pagina=100,
+    pages = _baixar(
+        _inp("dano moral", tamanho_pagina=100),
         request_fn=request,
         session=requests.Session(),
     )
 
     assert len(pages) == 100
     assert _api_calls(request)[-1][2]["params"]["indicePagina"] == 99
-
-
-def test_tamanho_pagina_acima_do_teto_falha_antes_da_rede():
-    with pytest.raises(ValueError, match="tamanho_pagina deve ser no máximo 10000"):
-        cjsg_download(
-            "dano moral",
-            paginas=[1],
-            quantidade_por_pagina=MAX_RESULTS + 1,
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-        )
 
 
 @pytest.mark.parametrize(
@@ -660,10 +626,8 @@ def test_tamanho_pagina_acima_do_teto_falha_antes_da_rede():
 def test_pagina_alem_do_teto_falha_antes_da_rede(tamanho, paginas, ultima):
     mensagem = rf"TJMT: o portal só entrega as {ultima} primeiras páginas .* foi pedida a página {max(paginas)}\b"
     with pytest.raises(ValueError, match=mensagem):
-        cjsg_download(
-            "dano moral",
-            paginas=paginas,
-            quantidade_por_pagina=tamanho,
+        _baixar(
+            _inp("dano moral", paginas=paginas, tamanho_pagina=tamanho),
             request_fn=_NoNetwork(),
             session=requests.Session(),
         )
@@ -671,12 +635,10 @@ def test_pagina_alem_do_teto_falha_antes_da_rede(tamanho, paginas, ultima):
 
 def test_ultima_pagina_dentro_do_teto_e_baixada(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=176269)] * 1000)
+    request = _RequestRecorder(_paginas(1000, acordaos=176269))
 
-    cjsg_download(
-        "dano moral",
-        paginas=[1000],
-        quantidade_por_pagina=10,
+    _baixar(
+        _inp("dano moral", paginas=[1000], tamanho_pagina=10),
         request_fn=request,
         session=requests.Session(),
     )

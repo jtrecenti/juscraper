@@ -1,42 +1,48 @@
 """Validação local sem preencher limites de datas que o STF aceita abertos."""
 
+from typing import Any, TypeVar
+
 from pydantic import ValidationError
 
 from juscraper.utils.params import (
-    coerce_brazilian_date,
+    IntervaloDeDatas,
+    converter_intervalo_usuario,
     normalize_datas,
-    normalize_paginas,
     normalize_pesquisa,
-    pop_normalize_aliases,
+    pop_datas_canonicas,
     raise_on_extra_kwargs,
-    validate_intervalo_datas,
 )
 
+from .schemas import _InputFiltrosSTF
 
-def search_input(schema, method, pesquisa, paginas, kwargs):
-    """Normaliza aliases sem completar os limites de data ausentes."""
-    pesquisa = normalize_pesquisa(pesquisa, **kwargs)
+_Input = TypeVar("_Input", bound=_InputFiltrosSTF)
+
+# Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
+LimitesDatas = dict[str, IntervaloDeDatas]
+
+
+def search_input(
+    schema: type[_Input], method: str, pesquisa: str | None, kwargs: dict[str, Any],
+) -> tuple[_Input, LimitesDatas]:
+    """Valida a entrada sem completar os limites de data ausentes.
+
+    Devolve também os limites lidos, em ``date``, para a divisão por data da
+    coleta, que assim não relê o texto já convertido para o ``BACKEND_DATE_FORMAT``.
+    """
+    pesquisa = normalize_pesquisa(pesquisa)
     dates = normalize_datas(**kwargs)
-    pop_normalize_aliases(kwargs, include_canonical=True)
-    dates = {key: coerce_brazilian_date(value, schema.BACKEND_DATE_FORMAT) for key, value in dates.items()}
-    for axis in ("julgamento", "publicacao"):
-        inicio = dates[f"data_{axis}_inicio"]
-        fim = dates[f"data_{axis}_fim"]
-        # Validar o extremo isolado não deve preencher o limite ausente no payload.
-        validate_intervalo_datas(
-            inicio if inicio is not None else fim,
-            fim if fim is not None else inicio,
-            max_dias=None,
-            rotulo=f"data_{axis}",
-            formato=schema.BACKEND_DATE_FORMAT,
-        )
+    pop_datas_canonicas(kwargs)
+    limites = {
+        eixo: converter_intervalo_usuario(dates, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
+        for eixo in ("julgamento", "publicacao")
+    }
     try:
-        return schema(
+        entrada = schema(
             pesquisa=pesquisa,
-            paginas=normalize_paginas(paginas),
             **{key: value for key, value in dates.items() if value is not None},
             **kwargs,
         )
     except ValidationError as exc:
         raise_on_extra_kwargs(exc, method, schema_cls=schema)
         raise
+    return entrada, limites

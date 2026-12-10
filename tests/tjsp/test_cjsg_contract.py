@@ -8,7 +8,8 @@ Also covers the pre-request guard that raises ``QueryTooLongError`` when
 ``pesquisa`` exceeds 120 characters — exercising it without any HTTP
 interaction.
 """
-from typing import Any
+
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -88,6 +89,23 @@ def test_cjsg_pagina_repetida_baixa_uma_vez_e_alem_do_total_avisa(tmp_path, mock
     assert [(r.name, r.getMessage()) for r in caplog.records if r.name == "juscraper.tjsp"] == [
         ("juscraper.tjsp", "TJSP: página 999999 fora do intervalo 1-128554"),
     ]
+
+
+@responses.activate
+def test_cjsg_download_aceita_path_em_diretorio_so_nesta_chamada(tmp_path, mocker):
+    """``diretorio`` como ``Path`` vale só na chamada, e o caminho devolvido continua texto."""
+    mocker.patch("time.sleep")
+    _add_post("dano moral")
+    _add_get(1, "cjsg/results_normal_page_01.html")
+    alternativo = tmp_path / "alternativo"
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path / "padrao"))
+
+    pasta = scraper.cjsg_download("dano moral", paginas=1, diretorio=alternativo)
+
+    assert isinstance(pasta, str)
+    assert Path(pasta).is_relative_to(alternativo)
+    assert list(Path(pasta).rglob("*.htm*"))
+    assert not (tmp_path / "padrao").exists()
 
 
 @responses.activate
@@ -228,6 +246,8 @@ def test_cjsg_count_only_returns_int(tmp_path, mocker):
     assert n == 2571077  # totalResultadoAbaRetornoFiltro-A no sample
     # Garante que NAO houve fetch de pagina 2+. POST + 1 GET = 2 chamadas.
     assert len(responses.calls) == 2
+    # O TJSP recebe o UA do Chrome (``CJSG_CHROME_UA``) também no probe.
+    assert "Chrome/" in responses.calls[0].request.headers["User-Agent"]
 
 
 @responses.activate
@@ -259,78 +279,13 @@ def test_cjsg_count_only_ignora_paginas_com_warning(tmp_path, mocker):
     assert n == 2571077
 
 
-@responses.activate
-@pytest.mark.parametrize("alias", ["query", "termo"])
-def test_cjsg_alias_de_busca_sem_pesquisa(tmp_path, mocker, alias):
-    """``cjsg(query=...)`` sem ``pesquisa`` busca pelo alias.
-
-    ``pesquisa`` tem default ``""`` (issue #229). Esse default nao pode
-    contar como valor informado, senao o alias cai no erro de conflito
-    entre ``pesquisa`` e ``query`` em toda janela curta.
-    """
-    mocker.patch("time.sleep")
-    _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.warns(DeprecationWarning, match=f"'{alias}' está deprecado"):
-        df = scraper.cjsg(paginas=1, **{alias: "dano moral"})
-
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-@pytest.mark.parametrize("alias", ["query", "termo"])
-def test_cjsg_count_only_alias_de_busca_sem_pesquisa(tmp_path, mocker, alias):
-    """O probe ``count_only`` resolve o alias com a mesma regra do download."""
-    mocker.patch("time.sleep")
-    _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    filtros: dict[str, Any] = {alias: "dano moral"}
-    with pytest.warns(DeprecationWarning, match=f"'{alias}' está deprecado"):
-        n = scraper.cjsg(count_only=True, **filtros)
-
-    assert n == 2571077
-
-
-@pytest.mark.parametrize("count_only", [False, True])
-def test_cjsg_pesquisa_mais_alias_continua_conflito(tmp_path, count_only):
-    """``pesquisa`` nao vazia junto de ``query`` segue levantando ``ValueError``."""
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
-        with pytest.raises(ValueError, match=r"'pesquisa'.*'query'"):
-            scraper.cjsg("dano moral", query="outra coisa", count_only=count_only)
-        assert len(mock_http.calls) == 0
-
-
-@pytest.mark.parametrize("count_only", [False, True])
-def test_cjsg_alias_none_sem_pesquisa_levanta_type_error(tmp_path, count_only):
-    """``cjsg(query=None)`` sem ``pesquisa`` pede ``pesquisa`` em vez de buscar tudo.
-
-    Com alias presente, o default ``pesquisa=""`` vale como ausente; se o
-    alias tambem vier ``None``, nao ha termo nenhum e a chamada levanta
-    ``TypeError`` antes de qualquer requisicao, como ``cjpg`` e o caminho
-    dividido em janelas. Antes, a janela curta fazia uma busca aberta.
-    """
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
-        with pytest.raises(TypeError, match="'pesquisa'"):
-            scraper.cjsg(query=None, count_only=count_only)
-        assert len(mock_http.calls) == 0
-
-
 def test_cjsg_count_only_query_too_long_raises(tmp_path):
-    """TJSP cjsg + count_only=True mantem o guard de 120 chars (issue #92).
+    """TJSP cjsg + count_only=True mantem o limite de 120 chars (issue #92).
 
-    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes
-    de chegar a :meth:`cjsg_download` (onde o caminho normal corre
-    :func:`validate_pesquisa_length`). O override TJSP de
-    ``_cjsg_count_only`` precisa preservar o check para que
-    ``QueryTooLongError`` continue propagando limpo em vez de virar
-    backend-reject opaco.
+    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes de
+    chegar a :meth:`cjsg_download`; o probe de contagem monta o mesmo
+    :class:`InputCJSGTJSP`, e ``QueryTooLongError`` sai dele em vez de virar
+    recusa opaca do backend.
     """
     pesquisa = "a" * 121
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
@@ -348,7 +303,9 @@ def test_cjsg_count_only_auto_chunk_false_raises_on_long_window(tmp_path):
     ``ValueError`` canonico.
     """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.raises(ValueError, match="no máximo 1 ano"):
+    with pytest.raises(
+        ValueError, match=r"no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+    ):
         scraper.cjsg(
             "dano moral",
             data_julgamento_inicio="01/01/2020",

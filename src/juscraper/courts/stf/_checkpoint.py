@@ -1,16 +1,53 @@
-"""Checkpoint de páginas STF: dados duráveis antes do avanço do manifesto."""
+"""Pasta antiga da retomada do STF (``version`` 1), lida e retomada até a 0.8.0.
+
+Legado: a coleta nova grava no formato comum (:mod:`._coleta`, pelo motor de
+:mod:`juscraper.utils.pagination.retomada`). Este módulo só continua a pasta
+gravada antes dele, com ``DeprecationWarning`` (:func:`pasta_legada`), e sai na
+0.8.0 junto de :mod:`._collection`. A trava é a do motor.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TextIO
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from ...core.exceptions import PastaRecusadaError
+from ...utils.pagination.retomada import MANIFESTO, travar_pasta
+from . import download
+from ._coleta import document_ids
+
+AVISO_PASTA_LEGADA = (
+    "STF: a pasta de retomada {pasta} está no formato antigo do STF, que esta versão ainda lê e retoma, até a "
+    "0.8.0, quando o suporte a ele sai. Conclua nela esta coleta; a próxima, em pasta nova ou vazia, usa o "
+    "formato comum da retomada (Parquet)."
+)
+
+
+def pasta_legada(pasta: str | os.PathLike[str] | None) -> bool:
+    """Se ``pasta`` guarda o checkpoint antigo do STF.
+
+    É o manifesto sem ``formato``, com ``version`` e ``root`` ou
+    ``reference_time``. O manifesto ilegível não é do formato antigo: a pasta vai ao motor comum,
+    que a recusa como corrompida.
+    """
+    if pasta is None:
+        return False
+    try:
+        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(manifesto, dict) or "formato" in manifesto:
+        return False
+    # O manifesto do Falcão também tem ``version``, mas não ``root`` nem ``reference_time``.
+    return "version" in manifesto and ("root" in manifesto or "reference_time" in manifesto)
 
 
 def utc_now() -> str:
@@ -44,10 +81,14 @@ class Attempt(Record):
 
 
 class Window(Record):
-    """Registra cobertura e tentativas de um intervalo ou residual sem data."""
+    """Registra cobertura e tentativas de um intervalo ou residual sem data.
 
-    lower: str | None = None
-    upper: str | None = None
+    Os limites são ``date``; no manifesto, o pydantic os grava e lê como
+    ``AAAA-MM-DD`` e recusa outro texto na retomada.
+    """
+
+    lower: date | None = None
+    upper: date | None = None
     missing: bool = False
     total_before: int | None = Field(default=None, ge=0)
     total_after: int | None = Field(default=None, ge=0)
@@ -66,18 +107,6 @@ class Manifest(Record):
     root: Window
 
 
-def document_ids(rows: list[dict], base: str) -> list[tuple[str, str]]:
-    """Exige identidade por decisão, sem substituir ID pelo processo."""
-    ids = []
-    for row in rows:
-        if row.get("base") != base or not isinstance(row.get("id"), str) or not row["id"].strip():
-            raise ValueError("Documento STF sem identidade válida (base, id).")
-        ids.append((row["base"], row["id"]))
-    if len(set(ids)) != len(ids):
-        raise ValueError("IDs de documentos STF duplicados na página.")
-    return ids
-
-
 def _sync_directory(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY)
     try:
@@ -89,9 +118,7 @@ def _sync_directory(path: Path) -> None:
 class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
-    def __init__(self, directory, resume: bool, identity: dict):
-        if resume and directory is None:
-            raise ValueError("resume=True exige checkpoint_dir.")
+    def __init__(self, directory: str | Path | None, *, identity: dict) -> None:
         self.directory = Path(directory) if directory is not None else None
         self.memory: dict[str, list[dict]] = {}
         self.manifest = Manifest(version=1, identity=identity, reference_time=utc_now(), root=Window())
@@ -99,40 +126,41 @@ class Checkpoint:
         if self.directory is None:
             return
         try:
-            self._open(self.directory, resume, identity)
+            self._open(self.directory, identity=identity)
         except BaseException:
             self.close()
             raise
 
-    def _open(self, directory: Path, resume: bool, identity: dict) -> None:
-        import fcntl  # O bloqueio termina também quando o processo morre.
-
-        if resume and not directory.is_dir():
-            raise ValueError("Checkpoint inexistente para retomada.")
+    def _open(self, directory: Path, *, identity: dict) -> None:
+        """Retoma a pasta com o manifesto da mesma busca; a vazia ou ausente começa uma coleta nova."""
+        path = directory / MANIFESTO
         directory.mkdir(parents=True, exist_ok=True)
         _sync_directory(directory.parent)
-        if not resume and any(directory.iterdir()):
-            raise ValueError("checkpoint_dir ocupado; use resume=True ou outro diretório.")
-        self._lock = (directory / ".lock").open("a", encoding="utf-8")
-        try:
-            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise ValueError("Checkpoint já está em uso.") from exc
-        path = directory / "manifest.json"
-        if resume:
+        # Antes da trava, para não criar o .lock na pasta alheia.
+        if not path.exists() and any(p.name != ".lock" for p in directory.iterdir()):
+            raise ValueError(
+                "A pasta de retomada tem arquivos que não são de uma coleta do STF; use uma pasta vazia ou nova."
+            )
+        self._lock = travar_pasta(directory)  # a trava do motor comum: termina também quando o processo morre
+        # Com a trava, ninguém mais grava na pasta: o manifesto decide se retoma.
+        if path.exists():
             try:
-                self.manifest = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
-                if self.manifest.identity != identity:
-                    raise ValueError("Checkpoint incompatível com a consulta ou contrato atual.")
-                datetime.fromisoformat(self.manifest.reference_time)
-                self._validate(self.manifest.root)
-                self.validate_completed_ids(self.manifest.root)
+                self._carregar_manifesto(path, identity)
             except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise ValueError(f"Checkpoint incompatível ou corrompido: {exc}") from exc
+                raise PastaRecusadaError(
+                    f"A pasta de retomada guarda outra busca ou tem o checkpoint corrompido: {exc}"
+                ) from exc
         else:
-            if any(p.name != ".lock" for p in directory.iterdir()):
-                raise ValueError("checkpoint_dir ocupado.")
             self.save()
+
+    def _carregar_manifesto(self, path: Path, identity: dict) -> None:
+        """Lê o manifesto da retomada e confere identidade, horário de referência e janelas."""
+        self.manifest = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
+        if self.manifest.identity != identity:
+            raise ValueError("Checkpoint incompatível com a consulta ou contrato atual.")
+        datetime.fromisoformat(self.manifest.reference_time)
+        self._validate(self.manifest.root)
+        self.validate_completed_ids(self.manifest.root)
 
     def _validate(self, window: Window) -> None:
         self._validar_limites(window)
@@ -147,9 +175,6 @@ class Checkpoint:
 
     @staticmethod
     def _validar_limites(janela: Window) -> None:
-        for limite in (janela.lower, janela.upper):
-            if limite is not None:
-                date.fromisoformat(limite)
         if janela.lower and janela.upper and janela.lower > janela.upper:
             raise ValueError("Intervalo de checkpoint invertido.")
         if janela.missing and (janela.lower or janela.upper or janela.children):
@@ -184,7 +209,7 @@ class Checkpoint:
         elif janela.attempts[-1].total_after != janela.total_after:
             raise ValueError("Janela e tentativa com contagens diferentes.")
 
-    def _completed_rows(self, window: Window):
+    def _completed_rows(self, window: Window) -> Iterator[dict]:
         if window.children:
             for child in window.children:
                 yield from self._completed_rows(child)
@@ -216,22 +241,23 @@ class Checkpoint:
             return
         if not direita.lower or not direita.upper or esquerda.missing:
             raise ValueError("Partição sem limites.")
-        if date.fromisoformat(esquerda.upper) + timedelta(days=1) != date.fromisoformat(direita.lower):
+        if esquerda.upper + timedelta(days=1) != direita.lower:
             raise ValueError("Partição com lacuna ou sobreposição.")
         if (janela.lower and janela.lower != esquerda.lower) or (janela.upper and janela.upper != direita.upper):
             raise ValueError("Partição não cobre os limites da janela.")
 
     def _validate_attempt(self, attempt: Attempt) -> None:
-        from .download import MAX_REGISTROS
-
         size = self.manifest.identity["page_size"]
         requested = self.manifest.identity["pages"]
-        numbers = list(range(1, (attempt.total_before + size - 1) // size + 1)) if requested is None else requested
-        if attempt.total_after != attempt.total_before or [page.number for page in attempt.pages] != numbers:
+        n_pags = (attempt.total_before + size - 1) // size
+        numbers = list(range(1, n_pags + 1)) if requested is None else [p for p in requested if p <= n_pags]
+        # Checkpoint gravado antes do corte ao total traz também as páginas vazias além dele.
+        aceitas = (numbers, requested)
+        if attempt.total_after != attempt.total_before or [page.number for page in attempt.pages] not in aceitas:
             raise ValueError("Tentativa concluída com contagens ou páginas inconsistentes.")
         for page in attempt.pages:
             offset = (page.number - 1) * size
-            expected = max(0, min(size, MAX_REGISTROS - offset, attempt.total_before - offset))
+            expected = max(0, min(size, download.MAX_REGISTROS - offset, attempt.total_before - offset))
             if page.count != expected:
                 raise ValueError("Página de checkpoint incompleta.")
 
@@ -248,7 +274,7 @@ class Checkpoint:
             return
         temporary = self.directory / f"manifest-{uuid4().hex}.tmp"
         self._write(temporary, self.manifest.model_dump_json(indent=2).encode("utf-8"))
-        temporary.replace(self.directory / "manifest.json")
+        temporary.replace(self.directory / MANIFESTO)
         _sync_directory(self.directory)
 
     def page(self, rows: list[dict], number: int) -> Page:
@@ -276,7 +302,7 @@ class Checkpoint:
             raise ValueError("Conteúdo de página inválido.")
         return rows
 
-    def rows(self, window: Window):
+    def rows(self, window: Window) -> Iterator[dict]:
         """Lê apenas a tentativa concluída de cada folha."""
         if not window.completed_at:
             raise ValueError("Coleta incompleta.")

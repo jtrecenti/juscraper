@@ -101,6 +101,10 @@ samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 consulta pública do PJe de 1º grau. Precisa do extra `waf` (`uv sync --extra
 dev --extra waf` e `uv run playwright install chromium`): quando o AWS WAF
 desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
+Às vezes o WAF não desafia nem o cliente de linha de comando e responde o
+formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
+`waf_challenge.html` já gravado e grava os demais samples. Outro status (403,
+5xx) ou uma página que não é desafio nem formulário interrompe a captura.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -108,14 +112,25 @@ desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
 | `cpopg/search_one_result.html` | busca pelo `FOUND_CNJ` do script, com o token `ca` do detalhe |
 | `cpopg/detail_normal.html` | detalhe do `FOUND_CNJ`: movimentações e documentos numa página só, com 2 ou mais documentos |
 | `cpopg/search_no_results.html` | busca pelo `MISSING_CNJ`, sem token `ca` |
+| `cpopg/detail_paginated.html` | detalhe do `PAGINATED_CNJ`: 16 movimentações, 15 na página 1 e o paginador do Richfaces; documentos numa página só |
+| `cpopg/movs_page_2.html` | a página 2 das movimentações do `PAGINATED_CNJ` (POST do paginador, da mesma consulta), com a linha que falta |
 | `cpopg/waf_challenge.html` | página de desafio do AWS WAF (HTTP 202), pedida com `curl/8.7.1` + `Accept: text/html` |
+| `cpopg/search_sessao_expirada.html` | a busca do `MISSING_CNJ` numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
+| `cpopg/movs_page_sessao_expirada.html` | a página 2 das movimentações pedida numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
+| `cpopg/detail_acesso_negado.html` | o detalhe com um token `ca` que não vem de nenhuma busca: "Acesso negado!", com HTTP 200 |
+| `cpopg/peca_sessao_expirada.html` | o formulário de busca, aonde a peça pedida numa sessão sem o cookie do formulário chega depois de passar pelo `login.seam` |
+| `cpopg/peca.html` | a primeira peça do `PAGINATED_CNJ` no visualizador (`documentoSemLoginHTML.seam`), com o link "Gerar PDF" (`idProcDocBin`) que o raspador confere |
+| `cpopg/peca_erro.html` | a página de erro do PJe (`error.seam`), aonde vai a peça pedida com um `ca` válido e um `idProcessoDoc` que não existe |
 
 O `jsessionid`, o nó do servidor, os tokens dos links das peças e as chaves do
 desafio mudam a cada captura; as buscas vêm idênticas. Os contratos leem esses
 valores do próprio sample, mas os IDs JSF do formulário (`j_id245`, `j_id163`)
-ficam escritos no contrato: confira-os a cada recaptura. Se o processo passar
-de uma página de movimentações ou de documentos, o script para e pede outro
-CNJ; nada é gravado antes de todas as respostas serem conferidas.
+ficam escritos no contrato: confira-os a cada recaptura, como o campo do
+slider das movimentações de `detail_paginated.html` (`j_id147:j_id562:j_id563`).
+Se o `FOUND_CNJ` passar de uma página de movimentações ou de documentos, ou o
+`PAGINATED_CNJ` deixar de ter exatamente uma página extra de movimentações, o
+script para e pede outro CNJ; nada é gravado antes de todas as respostas
+serem conferidas.
 
 ## Agregadores
 

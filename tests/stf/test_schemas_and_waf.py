@@ -1,9 +1,9 @@
 """Schema domain checks and WAF token helper for STF."""
-import sys
 
 import pytest
 from pydantic import ValidationError
 
+from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.courts.stf._waf import obter_waf_token
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
@@ -15,7 +15,7 @@ def test_tamanho_pagina_acima_de_250_e_rejeitado():
 
 def test_base_fora_do_dominio_e_rejeitada():
     with pytest.raises(ValidationError):
-        InputContarDecisoesSTF(pesquisa="*", base="informativos")
+        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "base": "informativos"})
 
 
 def test_defaults():
@@ -25,10 +25,17 @@ def test_defaults():
 
 def test_contar_nao_aceita_tamanho_pagina():
     with pytest.raises(ValidationError):
-        InputContarDecisoesSTF(pesquisa="*", tamanho_pagina=10)
+        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
 
 
-def test_sem_playwright_orienta_a_instalar_o_extra(mocker):
-    mocker.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None})
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+@pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])
+def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
+    """O client os resolve antes do schema (``resolver_checkpoint_deprecado``)."""
+    with pytest.raises(ValidationError, match=antigo):
+        InputListarDecisoesSTF.model_validate({"pesquisa": "*", antigo: True})
+
+
+def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
+    extra_ausente("playwright.sync_api")
+    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[waf\]"):
         obter_waf_token()

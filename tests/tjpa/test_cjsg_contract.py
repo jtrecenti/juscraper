@@ -13,6 +13,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._helpers import load_sample
 
 CJSG_MIN_COLUMNS = {
@@ -29,7 +30,7 @@ def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
         status=200,
         content_type="application/json",
         match=[json_params_matcher(
-            build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1)
+            build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa), pagina_0based=pagina_1based - 1)
         )],
     )
 
@@ -78,8 +79,9 @@ def test_cjsg_no_results(mocker):
 def test_cjsg_download_pausa_so_entre_requisicoes(mocker, paginas, pausas):
     """Uma pausa de 1 s antes de cada requisição depois da primeira; nenhuma depois da última."""
     sleep = mocker.patch("time.sleep")
-    for pagina in (1, 2, 3):
-        _add_page("dano moral", pagina, "cjsg/results_normal_page_01.json")
+    # Uma página diferente para cada pedido: a conferência recusa a que repete outra.
+    for pagina, sample in enumerate(("results_normal_page_01", "results_normal_page_02", "single_page"), start=1):
+        _add_page("dano moral", pagina, f"cjsg/{sample}.json")
 
     jus.scraper("tjpa").cjsg_download("dano moral", paginas=paginas)
 

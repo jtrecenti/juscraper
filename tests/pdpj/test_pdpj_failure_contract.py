@@ -11,7 +11,6 @@ core por um mock, e os testes de backoff leem as esperas dele.
 """
 from __future__ import annotations
 
-import io
 import json
 import logging
 import warnings
@@ -25,8 +24,13 @@ import responses
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
-from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, fetch_documento_binario_url
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError, WafChallengeError
+from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, levantar_parcial_da_pesquisa
+from juscraper.core.exceptions import (
+    ColetaParcialError,
+    InvalidJSONResponseError,
+    RetryExhaustedError,
+    WafChallengeError,
+)
 from juscraper.core.failures import STATUS_CONSULTA_FALHA
 from juscraper.core.http import RequestPolicy
 from tests._helpers import load_sample, timeout_enviado, urls_enviadas
@@ -59,7 +63,6 @@ def _mock(path: str, status: int = 200, body: str | bytes | Exception = "", cont
 
 def _mock_sample(path: str, sample: str) -> None:
     _mock(path, body=load_sample("pdpj", sample))
-
 
 
 # ---------------------------------------------------------------------
@@ -137,20 +140,6 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
     assert timeout_enviado(responses.calls[0].request) == 7
     # Os perfis mesclados não têm acessor público.
     assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
-
-
-def test_fetch_documento_binario_url_usa_o_perfil_documento():
-    chamadas = []
-
-    def request_fn(_method, _url, **kwargs):
-        chamadas.append(kwargs)
-        resposta = requests.Response()
-        resposta.status_code = 200
-        resposta.raw = io.BytesIO(b'"https://temporaria"')
-        return resposta
-
-    assert fetch_documento_binario_url(request_fn, PROC, "doc-a") == "https://temporaria"
-    assert chamadas == [{"perfil": "documento"}]
 
 
 @responses.activate
@@ -235,6 +224,10 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     mensagem = str(avisos[0].message)
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
     assert f"processo {OUTRO}: nao_encontrado" in mensagem
+    assert (
+        f"processo {OUTRO}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
+        "com 404 na pesquisa por numeroProcesso. As linhas"
+    ) in mensagem
 
 
 @responses.activate
@@ -378,25 +371,54 @@ def test_lista_no_lugar_do_objeto_vira_json_invalido(metodo):
 
 
 @responses.activate
-def test_existe_resposta_sem_true_ou_false():
-    _mock(f"/processos/{PROC}/existe", body='{"existe": true}')
+def test_existe_aceita_o_booleano_json_com_espacos():
+    _mock(f"/processos/{PROC}/existe", body=" false\n")
+    assert _mk_scraper().existe(PROC) is False
+
+
+@pytest.mark.parametrize(
+    ("body", "forma_errada"),
+    [
+        ('{"existe": true}', True),
+        ("null", True),
+        ("<html>manutenção</html>", False),
+        # O corpo é lido como JSON: a grafia do Python ou em maiúsculas não é booleano JSON.
+        ("TRUE", False),
+        ("True", False),
+    ],
+    ids=["objeto", "null", "html", "maiusculas", "python"],
+)
+@responses.activate
+def test_existe_resposta_sem_true_ou_false(body, forma_errada):
+    _mock(f"/processos/{PROC}/existe", body=body)
     s = _mk_scraper()
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         s.existe(PROC)
+    assert info.value.forma_errada is forma_errada
     with pytest.warns(UserWarning, match="json_invalido"):
         df = s.existe([PROC])
     assert df.iloc[0]["motivo_falha"] == "json_invalido"
     assert df.iloc[0]["existe"] is None
 
 
-@pytest.mark.parametrize("body", ["muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]"])
+@pytest.mark.parametrize(
+    "body",
+    # ``count`` e ``valor`` não estão na especificação (``/processo-api/v2/api-docs``, v1.7.36).
+    [
+        "muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]", '{"count": 3}', '{"valor": 3}',
+        # ``int()`` aceitaria estes.
+        "-1", "+3", "1_000", '{"total": -2}',
+    ],
+)
 @responses.activate
 def test_contar_sem_inteiro_levanta_json_invalido(body):
     _mock("/processos:contar", body=body)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().contar(tribunal="TRF1")
+    # ``muitos``, ``+3`` e ``1_000`` não são JSON; os demais são JSON fora da forma.
+    assert info.value.forma_errada is (body not in {"muitos", "+3", "1_000"})
 
 
 # ---------------------------------------------------------------------
@@ -438,7 +460,31 @@ def test_contar_zero_legitimo():
 
 @responses.activate
 def test_pesquisa_levanta_na_falha_da_pagina_2():
-    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores."""
+    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores.
+
+    Agora a falha sobe como ``ColetaParcialError``, com a página 1 no ``resultado``.
+    """
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos",
+        body=load_sample("pdpj", "pesquisa/single_page.json"),
+        status=200,
+        content_type="application/json",
+    )
+    responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
+
+    with pytest.raises(ColetaParcialError) as parcial:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, RetryExhaustedError)
+    assert len(parcial.value.resultado) == 1
+    assert "faltam as pedidas da 2 em diante" in str(parcial.value)
+    assert "searchAfter" in urls_enviadas()[1]
+
+
+@responses.activate
+def test_pesquisa_falha_antes_de_pagina_pedida_sobe_como_veio():
+    """Com ``paginas=[2]``, a página 1 só passa o cursor: sem linha lida, a falha da 2 não vira parcial."""
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos",
@@ -449,9 +495,7 @@ def test_pesquisa_levanta_na_falha_da_pagina_2():
     responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
 
     with pytest.raises(RetryExhaustedError):
-        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
-
-    assert "searchAfter" in urls_enviadas()[1]
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[2])
 
 
 @responses.activate
@@ -465,8 +509,10 @@ def test_pesquisa_pagina_sem_content_levanta_em_vez_de_truncar():
     )
     responses.add(responses.GET, f"{BASE_URL}/processos", json={"content": None, "searchAfter": None}, status=200)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(ColetaParcialError) as parcial:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, InvalidJSONResponseError)
 
 
 @responses.activate
@@ -560,8 +606,9 @@ def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
 def test_pesquisa_forma_errada_levanta():
     _mock("/processos", body="[]")
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=1)
+    assert info.value.forma_errada
 
 
 # ---------------------------------------------------------------------
@@ -664,3 +711,12 @@ def test_falha_do_sso_interrompe_com_as_falhas_anteriores_na_nota(metodo):
 
     notas = " ".join(getattr(erro.value, "__notes__", []))
     assert "Antes da falha do SSO, 1 consulta(s) de processo falharam" in notas
+
+
+def test_nota_da_falha_da_pesquisa_entra_na_mensagem():
+    """A nota do erro da página sai na mensagem do ``ColetaParcialError``, que o ``{exc!r}`` não mostrava."""
+    exc = requests.HTTPError("503")
+    exc.add_note("Antes da falha do SSO, 1 página(s) falharam.")
+
+    with pytest.raises(ColetaParcialError, match=r"falhou \(HTTPError\('503'\) Antes da falha do SSO, 1 "):
+        levantar_parcial_da_pesquisa([{"numeroProcesso": "1"}], 2, exc)

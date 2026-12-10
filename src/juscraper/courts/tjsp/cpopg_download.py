@@ -1,59 +1,54 @@
-"""
-Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-"""
+"""Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG)."""
+from __future__ import annotations
+
 import logging
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from urllib.parse import parse_qs, urljoin, urlparse
+from typing import TYPE_CHECKING
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
-from tqdm import tqdm
 
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, avisar_falhas
+from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
+from ...core.exceptions import PaginaInesperadaError
+from ...core.failures import (
+    EXCECOES_DE_FALHA_POR_LINHA,
+    MOTIVOS_DEFINITIVOS,
+    avisar_falhas,
+    motivo_falha_ou_inesperada,
+)
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
-from .._esaj.acordao import busca_sem_informacoes
-from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, gravar_pdf, pdf_pela_pasta
-from .._esaj.prazos import TENTATIVAS as _TENTATIVAS
+from ...utils.pagination import PaginaEsperada, exigir_pagina
+from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, pdf_pela_pasta
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
-from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
+from .._esaj.processo import (
+    MarcacaoInesperadaError,
+    busca_sem_informacoes,
+    codigos_dos_links,
+    erro_da_busca,
+    listagem_de_processos,
+    pagina_do_processo,
+    problema_da_busca,
+)
+from ._falhas import TabelaDoProcesso, baixar_processos
+from ._tentativas import com_novas_tentativas, verificar_bloqueio
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
-
-class _InvalidProcessCodeError(ValueError):
-    """Erro de validação de identificador recebido do CPOPG."""
-
-
-# Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
-# sequência rápida na mesma sessão. O bloqueio passa em alguns segundos.
-_AVISO_CONSULTAS_SIMULTANEAS = "multiplas consultas simult"
-
-
-class _ConsultaBloqueadaError(RuntimeError):
-    """A busca voltou com o aviso de consultas simultâneas do e-SAJ."""
+_ETAPA_DA_BUSCA = "cpopg search.do"
 
 
 class _ProcessoNaoEncontradoError(LookupError):
     """A busca respondeu "Não existem informações disponíveis" para o CNJ."""
-
-
-def _verificar_bloqueio(texto):
-    """Levanta :class:`_ConsultaBloqueadaError` se a busca voltou com o aviso de consultas simultâneas."""
-    # Sem esta checagem, a página de aviso (que não tem links) faria o
-    # processo parecer inexistente.
-    if _AVISO_CONSULTAS_SIMULTANEAS in texto.lower():
-        raise _ConsultaBloqueadaError(
-            "e-SAJ bloqueou a busca por consultas simultâneas; aumente o sleep_time."
-        )
-
-
-def listagem_de_processos(soup):
-    """Contêiner da busca que lista processos; ``None`` quando a busca já é a página do processo."""
-    return soup.find('div', {'id': 'listagemDeProcessos'})
 
 
 # A página do processo traz o bloco de movimentações vazio e um botão "Exibir
@@ -62,6 +57,17 @@ def listagem_de_processos(soup):
 # cada página até a última. O fragmento só sai com a sessão que abriu o
 # processo: sem ela, o eSAJ devolve a div mensagemErroMovimentacoes.
 _ROTA_MOVIMENTACOES = "cpopg/carregarMovimentacoesAjax.do"
+# O PaginaInesperadaError destas conferências é falha passageira
+# (_tentativas.falha_passageira): cpopg_download_html_single refaz a busca,
+# como na falha de rede.
+_PAGINA_DO_PROCESSO = pagina_do_processo("TJSP", "cpopg show.do")
+_PRIMEIRA_PAGINA_DE_MOVIMENTACOES = PaginaEsperada(
+    "TJSP",
+    _ROTA_MOVIMENTACOES,
+    re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""").search,
+    "a primeira página das movimentações",
+    "falta #tabelaPrimeiraPaginaMovimentacoes; gravada, a resposta leria como processo sem movimentações",
+)
 _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
 _BOTAO_EXIBIR = re.compile(r'<div id="containerExibirMovimentacoes".*?</div>', re.DOTALL)
 
@@ -69,25 +75,14 @@ PASTA_DOCUMENTOS = "documentos"
 """Subpasta do processo onde ``download_pecas`` grava os PDFs."""
 
 
-def caminho_do_documento(pasta_processo, cd_documento):
+def caminho_do_documento(pasta_processo: str | Path, cd_documento: str) -> Path:
     """``<pasta do processo>/documentos/<cdDocumento>.pdf``; o parser e o download usam o mesmo."""
     return Path(pasta_processo) / PASTA_DOCUMENTOS / f"{safe_path_component(cd_documento, field='cdDocumento')}.pdf"
 
 
-def validar_download_pecas(baixar_movimentacoes, download_pecas):
-    """Recusa ``download_pecas`` onde não há links de documento para seguir."""
-    if not download_pecas:
-        return
-    if not baixar_movimentacoes:
-        raise ValueError(
-            "download_pecas=True exige baixar_movimentacoes=True: os documentos vêm das movimentações."
-        )
-
-
 # Todo erro de requests, e não só os de EXCECOES_DE_FALHA_POR_LINHA: um
-# TooManyRedirects que subisse de _PecasPublicas.baixar faria o retry de
-# cpopg_download_html_single refazer o processo inteiro cinco vezes e o
-# perder, quando o que falhou foi um documento.
+# TooManyRedirects que subisse de _PecasPublicas.baixar faria o processo
+# inteiro falhar, quando o que falhou foi um documento.
 _FALHAS_DE_DOCUMENTO: tuple[type[BaseException], ...] = (
     DocumentoIndisponivelError, requests.RequestException, *EXCECOES_DE_FALHA_POR_LINHA,
 )
@@ -107,62 +102,86 @@ class _PecasPublicas:
     ``falhas`` guarda o último motivo de cada documento: quando outro erro faz
     o processo ser refeito, o documento que falhou é pedido de novo e não deve
     sair duas vezes no aviso, nem sair nele se desta vez foi gravado.
+    ``passageiras`` guarda, por processo, o motivo da primeira peça que falhou
+    por motivo passageiro na última vez que ele foi baixado: é o que faz a
+    retomada pedir o processo de novo (:func:`~._falhas.baixar_processos`); a
+    peça de falha definitiva fica.
+
+    ``pasta``, quando dada, é a base dos PDFs (``<pasta>/cpopg/<cnj>/documentos``)
+    no lugar da pasta do HTML: a retomada baixa cada processo numa pasta
+    temporária e grava os PDFs direto no destino, onde o PDF já baixado numa
+    sessão anterior não é pedido de novo.
     """
 
     sleep_time: float
     falhas: dict[str, str] = field(default_factory=dict)
+    pasta: str | Path | None = None
+    passageiras: dict[str, str] = field(default_factory=dict)
 
-    def baixar(self, html, sessao, url_base, pasta_processo, id_limpo):
-        """Grava em ``pasta_processo`` o PDF de cada documento público de ``html`` que ainda não está lá."""
-        def get(url):
+    def baixar(
+        self, html: str, sessao: requests.Session, url_base: str, pasta_processo: str | Path, id_limpo: str,
+    ) -> None:
+        """Grava em ``pasta_processo`` (ou na de :attr:`pasta`) o PDF de cada documento público de ``html``."""
+        if self.pasta is not None:
+            pasta_processo = Path(self.pasta, "cpopg", id_limpo)
+
+        def get(url: str) -> requests.Response:
             time.sleep(self.sleep_time)
             resposta = sessao.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
             return resposta
 
+        self.passageiras.pop(id_limpo, None)
         for documento in documentos_vinculados(html):
             destino = caminho_do_documento(pasta_processo, documento.cd_documento)
-            if not documento.publico or destino.is_file():
+            if not documento.publico:
                 continue
             chave = f"{id_limpo}/{documento.cd_documento}"
+            pedir = partial(pdf_pela_pasta, get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             try:
-                conteudo = pdf_pela_pasta(get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
+                baixar_pdf(destino, pedir)
             except _FALHAS_DE_DOCUMENTO as erro:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
-                self.falhas[chave] = _motivo_do_documento(erro)
+                self.falhas[chave] = motivo = motivo_falha_ou_inesperada(erro)
+                if motivo not in MOTIVOS_DEFINITIVOS:
+                    self.passageiras.setdefault(id_limpo, motivo)
                 continue
-            gravar_pdf(conteudo, destino)
             self.falhas.pop(chave, None)
 
 
-def _motivo_do_documento(erro):
-    """Motivo de falha de um documento; erro de requests fora do vocabulário vira ``resposta_inesperada``."""
-    if isinstance(erro, DocumentoIndisponivelError):
-        return erro.motivo
-    return motivo_do_processo(erro)
-
-
-def cpopg_download_html(
-    id_cnj_list,
-    session,
-    u_base,
-    download_path,
-    sleep_time=0.5,
-    get_links_callback=None,
+def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
+    id_cnj_list: list,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
     *,
-    baixar_movimentacoes=True,
-    download_pecas=False,
+    baixar_movimentacoes: bool = True,
+    download_pecas: bool = False,
+    retomada: Retomada | None = None,
+    tabela_do_processo: TabelaDoProcesso | None = None,
+    pasta_pecas: str | Path | None = None,
 ) -> dict[str, str]:
-    """
-    Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
-    id_cnj_list: list of CNJs
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    download_pecas: with True, also saves the PDF of each public document of the movements
+    """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
+
+    Args:
+        id_cnj_list: Números CNJ dos processos.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links da busca já parseada.
+            Default ``None``, que usa :func:`links_da_busca`.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        download_pecas: Com ``True``, grava também o PDF de cada documento público das movimentações.
+        retomada: A pasta da coleta retomável; com ela, cada processo vai para
+            a pasta como ``tabela_do_processo`` (:func:`~._falhas.baixar_processos`).
+        tabela_do_processo: As tabelas de um processo, obrigatória com ``retomada``.
+        pasta_pecas: Base dos PDFs de ``download_pecas``, no lugar de
+            ``download_path`` (:class:`_PecasPublicas`). Com ``retomada``, a
+            peça que falhou por motivo passageiro faz a pasta pedir o processo
+            de novo.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -171,240 +190,257 @@ def cpopg_download_html(
             ``entrada_invalida``. Vazio quando todos foram baixados. As falhas
             ficam gravadas em ``<download_path>/cpopg``, de onde
             ``cpopg_parse_manager`` as lê; o ``UserWarning`` delas sai de
-            ``TJSPScraper.cpopg_download``.
+            ``TJSPScraper.cpopg_download``. O laço e o motivo de cada falha
+            são os do cposg (:func:`~._falhas.baixar_processos`).
     """
-    pecas = _PecasPublicas(sleep_time) if download_pecas else None
-    falhas: dict[str, str] = {}
-    n_items = len(id_cnj_list)
-    for idp in tqdm(id_cnj_list, total=n_items, desc="Baixando processos"):
-        # Entrada que não é texto vira chave ``str``, como no registro que o parse lê.
-        cnj = chave_do_registro(idp)
-        if cnj_invalido(idp):
-            falhas[cnj] = MOTIVO_ENTRADA_INVALIDA
-            continue
+    pecas = _PecasPublicas(sleep_time, pasta=pasta_pecas) if download_pecas else None
+
+    def baixar(id_cnj: str) -> bool:
         try:
             cpopg_download_html_single(
-                idp,
-                session,
-                u_base,
-                download_path,
-                sleep_time,
-                get_links_callback,
-                baixar_movimentacoes=baixar_movimentacoes,
-                pecas=pecas,
+                id_cnj, session, u_base, download_path, sleep_time, get_links_callback,
+                baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
         except _ProcessoNaoEncontradoError:
-            falhas[cnj] = MOTIVO_NAO_ENCONTRADO
-        except (OSError, UnicodeDecodeError, ValueError,
-                AttributeError, RuntimeError, requests.RequestException) as e:
-            logger.error(
-                "Erro ao baixar o processo %s: %s",
-                idp,
-                e
-            )
-            falhas[cnj] = motivo_do_processo(e)
-    if pecas is not None:
-        avisar_falhas(
-            [f"{chave}: {motivo}" for chave, motivo in pecas.falhas.items()],
-            "TJSPScraper.cpopg_download",
-            "download(s) de documento público",
+            return False
+        return True
+
+    try:
+        return baixar_processos(
+            id_cnj_list, Path(download_path, 'cpopg'), baixar, logger,
+            retomada=retomada, tabela_do_processo=tabela_do_processo,
+            motivo_das_pecas=None if pecas is None else pecas.passageiras.get,
         )
-    registrar_falhas(Path(download_path, 'cpopg'), id_cnj_list, falhas)
-    return falhas
+    finally:
+        # Também quando um erro do raspador encerra o lote: a falha do
+        # documento não fica registrada em outro lugar.
+        if pecas is not None:
+            avisar_falhas(
+                [f"{chave}: {motivo}" for chave, motivo in pecas.falhas.items()],
+                "TJSPScraper.cpopg_download",
+                "download(s) de documento público",
+            )
 
 
-def cpopg_download_html_single(
-    id_cnj,
-    session,
-    u_base,
-    download_path,
-    sleep_time=0.5,
-    get_links_callback=None,
+def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
+    id_cnj: str,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
     *,
-    baixar_movimentacoes=True,
-    pecas=None,
-):
-    """
-    Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-    id_cnj: CNJ of the process
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    pecas: a _PecasPublicas, when the public documents are wanted too
+    baixar_movimentacoes: bool = True,
+    pecas: _PecasPublicas | None = None,
+) -> str:
+    """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
+
+    Refaz a busca só na falha passageira, como o cposg
+    (:func:`~._tentativas.com_novas_tentativas`); as demais saem na primeira
+    tentativa. O documento já baixado, com as movimentações e os PDFs, não é
+    pedido de novo na tentativa seguinte.
+
+    Args:
+        id_cnj: Número CNJ do processo.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links da busca já parseada.
+            Default ``None``, que usa :func:`links_da_busca`.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
+
+    Returns:
+        Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"
     logger.info("Salvando em %s", path)
-    if not Path(path).is_dir():
-        Path(path).mkdir(parents=True)
-    if _ja_baixado(path, baixar_movimentacoes, pecas is not None):
+    try:
+        Path(path).mkdir(parents=True, exist_ok=True)
+    except OSError as erro:
+        raise erro_de_gravacao(erro) from erro
+    if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
+    extrair_links = get_links_callback or links_da_busca
     time.sleep(sleep_time)
-    id_format = format_cnj(id_clean)
-    p = split_cnj(id_clean)
-    u = f"{u_base}cpopg/search.do"
-    parms = {
-        'conversationId': '',
-        'cbPesquisa': 'NUMPROC',
-        'numeroDigitoAnoUnificado': f"{p['num']}-{p['dv']}.{p['ano']}",
-        'foroNumeroUnificado': p['orgao'],
-        'dadosConsulta.valorConsultaNuUnificado': id_format,
-        'dadosConsulta.valorConsulta': '',
-        'dadosConsulta.tipoNuProcesso': 'UNIFICADO'
-    }
-    ultimo_erro: Exception | None = None
-    for tentativa in range(_TENTATIVAS):
-        try:
-            r = session.get(u, params=parms, timeout=_TIMEOUT)
-            r.raise_for_status()
-            _verificar_bloqueio(r.text)
-            if 'mensagemRetorno' in r.text and busca_sem_informacoes(BeautifulSoup(r.text, 'html.parser')):
-                raise _ProcessoNaoEncontradoError(id_clean)
-            if get_links_callback is None:
-                raise RuntimeError(
-                    "get_links_callback precisa ser"
-                    "fornecido para extrair links do HTML."
-                )
-            links = get_links_callback(r)
-            codigos_processo = _extrair_codigos_processo(links)
-            _salvar_resultados_html(
-                r, links, id_clean, path, session, u_base, codigos_processo,
-                baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
-            )
-            break
-        except _InvalidProcessCodeError:
-            # O código inválido veio da resposta do tribunal e não muda com
-            # nova tentativa; sai antes do except genérico, que capturaria o
-            # ValueError e repetiria a busca quatro vezes à toa.
-            raise
-        except _ConsultaBloqueadaError as e:
-            ultimo_erro = e
-            _esperar_desbloqueio(tentativa, sleep_time, id_clean)
-        except (OSError, UnicodeDecodeError, ValueError,
-                AttributeError, requests.RequestException) as e:
-            ultimo_erro = e
-            logger.error(
-                "Erro ao conectar ao site (processo %s)."
-                "Tentando novamente em %.1f segundos. (%s)",
-                id_cnj,
-                sleep_time,
-                e
-            )
-            time.sleep(sleep_time)
-    else:
-        raise RuntimeError(
-            f"Processo {id_clean}: {_TENTATIVAS} tentativas sem sucesso; último erro: {ultimo_erro}"
-        ) from ultimo_erro
+    # Documentos completos de uma tentativa que falhou depois deles.
+    concluidos: dict[str, str] = {}
+
+    def baixar() -> dict[str, str]:
+        busca = _buscar(session, u_base, id_clean)
+        soup = BeautifulSoup(busca.text, 'html.parser')
+        links, codigos_processo = _ler_busca(soup, busca, id_clean, extrair_links)
+        return _baixar_documentos(
+            busca, soup, links, codigos_processo, session, u_base, path, id_clean,
+            baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
+        )
+
+    _gravar_documentos(com_novas_tentativas(baixar, id_clean, sleep_time, logger), path, id_clean)
     return path
 
 
-def _esperar_desbloqueio(tentativa, sleep_time, id_clean):
-    """Recuo exponencial (piso de 1 s) antes de repetir a busca bloqueada; nenhum depois da última."""
-    if tentativa == _TENTATIVAS - 1:
-        return
-    espera = max(sleep_time, 1) * 2 ** tentativa
-    logger.warning(
-        "e-SAJ bloqueou a busca do processo %s por consultas simultâneas. "
-        "Tentando novamente em %.1f segundos.",
-        id_clean,
-        espera,
-    )
-    time.sleep(espera)
+def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
+    """Links de ``show.do`` da busca do cpopg já parseada: os da listagem ou o do processo aberto."""
+    lista = listagem_de_processos(bsoup)
+    links: list[str] = []
+    if lista is None:
+        id_tag = bsoup.find('form', {'id': 'popupSenha'})
+        if id_tag is None:
+            return links
+        href = id_tag.get('action')
+        if href is not None and 'show.do' in str(href):
+            links.append(str(href))
+    else:
+        # A listagem também traz âncoras de interface, como o colapso
+        # "Incidentes e recursos" (href="#"); só os links para show.do
+        # são processos.
+        links.extend(
+            str(a['href']) for a in lista.find_all('a', href=True)
+            if 'show.do' in str(a['href'])
+        )
+    return links
 
 
-def _ja_baixado(path, baixar_movimentacoes, download_pecas):
+def _buscar(sessao: requests.Session, url_base: str, id_limpo: str) -> requests.Response:
+    """A busca do CNJ no ``search.do``; status de erro e bloqueio por consultas simultâneas levantam."""
+    partes = split_cnj(id_limpo)
+    resposta = sessao.get(f"{url_base}cpopg/search.do", params={
+        'conversationId': '',
+        'cbPesquisa': 'NUMPROC',
+        'numeroDigitoAnoUnificado': f"{partes['num']}-{partes['dv']}.{partes['ano']}",
+        'foroNumeroUnificado': partes['orgao'],
+        'dadosConsulta.valorConsultaNuUnificado': format_cnj(id_limpo),
+        'dadosConsulta.valorConsulta': '',
+        'dadosConsulta.tipoNuProcesso': 'UNIFICADO'
+    }, timeout=_TIMEOUT)
+    resposta.raise_for_status()
+    verificar_bloqueio(resposta.text)
+    return resposta
+
+
+def _ler_busca(
+    soup: BeautifulSoup,
+    busca: requests.Response,
+    id_limpo: str,
+    get_links_callback: Callable[[BeautifulSoup], list[str]],
+) -> tuple[list[str], list[str]]:
+    """Links e códigos dos processos que a busca devolveu.
+
+    Levanta ``_ProcessoNaoEncontradoError`` para a busca sem informações e
+    ``PaginaInesperadaError`` para a página que não é a listagem nem a do
+    processo (a página de erro do eSAJ com HTTP 200, que costuma passar ao
+    refazer a busca). Na página certa, a marcação que o código não lê (busca
+    sem links, link sem código, como no cposg) levanta
+    :class:`~juscraper.courts._esaj.processo.MarcacaoInesperadaError`, e o
+    código impróprio para nome de arquivo, ``ValueError``; nenhum dos dois
+    repete a busca.
+    """
+    if busca_sem_informacoes(soup):
+        raise _ProcessoNaoEncontradoError(id_limpo)
+    if listagem_de_processos(soup) is None and not _PAGINA_DO_PROCESSO.reconhece(busca.text):
+        problema = problema_da_busca(soup, id_limpo, _PAGINA_DO_PROCESSO)
+        raise erro_da_busca("TJSP", _ETAPA_DA_BUSCA, problema, busca.url)
+    links = get_links_callback(soup)
+    if not links:
+        problema = f"nenhum link de processo encontrado na busca de {id_limpo}"
+        raise erro_da_busca("TJSP", _ETAPA_DA_BUSCA, problema, busca.url, MarcacaoInesperadaError)
+    codigos = codigos_dos_links(links, id_limpo, "TJSP", _ETAPA_DA_BUSCA, busca.url)
+    return links, [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
+
+
+def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Indica se a pasta do processo já tem o download completo; ver :func:`_incompleto`."""
     # Os documentos de um processo são gravados juntos no fim
-    # (_salvar_resultados_html), então um .html na pasta indica o processo
+    # (_gravar_documentos), então um .html na pasta indica o processo
     # inteiro. O de 0 byte vem de versão que gravava antes de ler a resposta.
     salvos = [
         file for file in Path(path).iterdir() if file.name.endswith('.html') and file.stat().st_size > 0
     ]
-    return bool(salvos) and not _incompleto(salvos, baixar_movimentacoes, download_pecas)
+    return bool(salvos) and not _incompleto(
+        salvos, baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
+    )
 
 
-def _extrair_codigos_processo(links):
-    """Extrai e valida códigos para uso nos nomes dos arquivos."""
-    codigos_processo = []
-    for link in links:
-        parametros = parse_qs(urlparse(link).query)
-        codigos = parametros.get('processo.codigo', [])
-        if not codigos:
-            raise RuntimeError(f"Link sem 'processo.codigo': {link}")
-        try:
-            codigo_seguro = safe_path_component(codigos[0], field="processo.codigo")
-        except ValueError as exc:
-            raise _InvalidProcessCodeError(str(exc)) from exc
-        codigos_processo.append(codigo_seguro)
-    return codigos_processo
-
-
-def _salvar_resultados_html(
-    resposta, links, id_limpo, caminho, sessao, url_base, codigos_processo,
+def _baixar_documentos(  # noqa: PLR0913 - a busca lida, a sessão, a pasta e o estado da tentativa
+    resposta: requests.Response,
+    soup: BeautifulSoup,
+    links: list[str],
+    codigos_processo: list[str],
+    sessao: requests.Session,
+    url_base: str,
+    caminho: str,
+    id_limpo: str,
     *,
-    baixar_movimentacoes=True,
-    pecas=None,
-):
-    """Salva a busca ou os documentos individuais.
+    baixar_movimentacoes: bool,
+    pecas: _PecasPublicas | None,
+    concluidos: dict[str, str],
+) -> dict[str, str]:
+    """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.
 
-    Os documentos ficam em memória até o último ser baixado e só então são
-    gravados, cada um por arquivo temporário renomeado: uma falha no meio não
-    deixa na pasta parte dos documentos, nem um ``.html`` vazio, e o teste de
-    "já baixado" em :func:`cpopg_download_html_single` continua valendo.
+    Cada documento completo (com as movimentações e, com ``pecas``, os PDFs)
+    entra em ``concluidos``, que sobrevive à tentativa: o documento que já
+    está lá não é pedido de novo. Os documentos ficam em memória até o último
+    ser baixado; quem chama os grava com :func:`_gravar_documentos`.
     """
-    if len(links) == 0:
-        logger.error("Nenhum link encontrado para o processo %s.", id_limpo)
-        raise RuntimeError(f"Nenhum link encontrado para o processo {id_limpo}.")
-    documentos = {}
     # Uma lista com um único processo (e o colapso "Incidentes e recursos")
     # não é a página dele: o show.do ainda precisa ser pedido.
-    if len(links) == 1 and listagem_de_processos(BeautifulSoup(resposta.text, 'html.parser')) is None:
-        documentos[codigos_processo[0]] = _completar_documento(
-            resposta.text, sessao, url_base, codigos_processo[0], caminho, id_limpo,
-            baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
+    busca_e_o_processo = len(links) == 1 and listagem_de_processos(soup) is None
+    for link, codigo in zip(links, codigos_processo, strict=True):
+        if codigo in concluidos:
+            continue
+        if busca_e_o_processo:
+            html = exigir_pagina(resposta.text, _PAGINA_DO_PROCESSO, url=resposta.url)
+        else:
+            html = _show_do(sessao, urljoin(url_base, link), id_limpo, codigo)
+        # As movimentações de cada documento saem logo depois do show.do
+        # dele, enquanto a sessão está nesse processo.
+        concluidos[codigo] = _completar_documento(
+            html, sessao, url_base, codigo, caminho, id_limpo, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
         )
-    else:
-        for indice, link in enumerate(links):
-            # urljoin junta base e href com barra simples; "//cpopg/show.do" dá 404.
-            resposta_documento = sessao.get(urljoin(url_base, link), timeout=_TIMEOUT)
-            if resposta_documento.status_code != 200:
-                raise requests.HTTPError(
-                    f"A consulta ao site falhou. Processo: {id_limpo}; "
-                    f"código: {codigos_processo[indice]}; status code {resposta_documento.status_code}.",
-                    response=resposta_documento,
-                )
-            # As movimentações de cada documento saem logo depois do show.do
-            # dele, enquanto a sessão está nesse processo.
-            documentos[codigos_processo[indice]] = _completar_documento(
-                resposta_documento.text, sessao, url_base, codigos_processo[indice], caminho, id_limpo,
-                baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
-            )
-    # .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.
+    return {codigo: concluidos[codigo] for codigo in codigos_processo}
+
+
+def _show_do(sessao: requests.Session, url: str, id_limpo: str, codigo: str) -> str:
+    """A página de um processo da listagem, conferida; status diferente de 200 levanta ``HTTPError``."""
+    # urljoin junta base e href com barra simples; "//cpopg/show.do" dá 404.
+    resposta = sessao.get(url, timeout=_TIMEOUT)
+    if resposta.status_code != 200:
+        raise requests.HTTPError(
+            f"A consulta ao site falhou. Processo: {id_limpo}; código: {codigo}; "
+            f"status code {resposta.status_code}.",
+            response=resposta,
+        )
+    return exigir_pagina(resposta.text, _PAGINA_DO_PROCESSO, url=resposta.url)
+
+
+def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) -> None:
+    """Grava os documentos do processo juntos (:func:`~juscraper.core.download.gravar_textos`).
+
+    Uma falha no meio não deixa na pasta parte dos documentos, nem um
+    ``.html`` vazio, e o teste de "já baixado" em
+    :func:`cpopg_download_html_single` continua valendo (#455). O erro de
+    disco sai ``ErroDeGravacaoError`` (``erro_de_gravacao``).
+    """
+    # O temporário (``<nome>.html.tmp``) que uma queda deixa não entra no glob do parse (``*.html``).
     destinos = {Path(caminho) / f"{id_limpo}_{codigo}.html": html for codigo, html in documentos.items()}
-    temporarios = []
-    try:
-        # Todos os .tmp primeiro: um erro de disco no segundo documento não
-        # pode deixar o primeiro já renomeado para .html.
-        for destino, html in destinos.items():
-            temporario = destino.with_suffix('.tmp')
-            temporarios.append(temporario)
-            temporario.write_text(html, encoding='utf-8')
-    except OSError:
-        for temporario in temporarios:
-            temporario.unlink(missing_ok=True)
-        raise
-    for destino in destinos:
-        logger.info("Salvando em %s", destino)
-        destino.with_suffix('.tmp').replace(destino)
+    logger.info("Salvando em %s", ", ".join(map(str, destinos)))
+    gravar_textos(destinos)
 
 
-def _completar_documento(
-    html, sessao, url_base, codigo_processo, caminho, id_limpo, *, baixar_movimentacoes, pecas,
-):
+def _completar_documento(  # noqa: PLR0913 - sessão, URL e pasta do processo e as opções do download
+    html: str,
+    sessao: requests.Session,
+    url_base: str,
+    codigo_processo: str,
+    caminho: str,
+    id_limpo: str,
+    *,
+    baixar_movimentacoes: bool,
+    pecas: _PecasPublicas | None,
+) -> str:
     """Movimentações do documento e, com ``pecas``, os PDFs delas, antes do show.do seguinte.
 
     Os PDFs saem na sessão que acabou de listar as movimentações: ver :class:`_PecasPublicas`.
@@ -417,7 +453,7 @@ def _completar_documento(
     return html
 
 
-def _incompleto(salvos, baixar_movimentacoes, download_pecas):
+def _incompleto(salvos: list[Path], *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Processo salvo que o pedido atual manda baixar de novo.
 
     Falta o que foi pedido: as movimentações, ou o PDF de algum documento
@@ -428,20 +464,22 @@ def _incompleto(salvos, baixar_movimentacoes, download_pecas):
     return download_pecas and any(map(_falta_documento, salvos))
 
 
-def _falta_documento(arquivo):
+def _falta_documento(arquivo: Path) -> bool:
     """HTML salvo com documento público cujo PDF não está na pasta do processo."""
     return any(
-        documento.publico and not caminho_do_documento(arquivo.parent, documento.cd_documento).is_file()
+        documento.publico and not pdf_ja_baixado(caminho_do_documento(arquivo.parent, documento.cd_documento))
         for documento in documentos_vinculados(arquivo.read_text(encoding='utf-8'))
     )
 
 
-def _sem_movimentacoes(arquivo):
+def _sem_movimentacoes(arquivo: Path) -> bool:
     """HTML salvo sem as movimentações, com ou sem o botão (baixar_movimentacoes=False o tira)."""
     return _CONTAINER_VAZIO.search(arquivo.read_text(encoding='utf-8')) is not None
 
 
-def _incluir_movimentacoes(html, sessao, url_base, codigo_processo, *, baixar_movimentacoes=True):
+def _incluir_movimentacoes(
+    html: str, sessao: requests.Session, url_base: str, codigo_processo: str, *, baixar_movimentacoes: bool = True,
+) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
@@ -456,16 +494,12 @@ def _incluir_movimentacoes(html, sessao, url_base, codigo_processo, *, baixar_mo
     if not baixar_movimentacoes:
         return _BOTAO_EXIBIR.sub('', html, count=1)
     primeira = _pagina_movimentacoes(sessao, url_base, codigo_processo, cursor=None)
-    bloco = BeautifulSoup(primeira, 'html.parser')
-    if bloco.find('tbody', id='tabelaPrimeiraPaginaMovimentacoes') is None:
-        # Sem a tabela, o arquivo gravado leria como processo sem
-        # movimentações; ValueError faz o retry refazer a busca.
-        raise ValueError(
-            f"Movimentações do processo {codigo_processo}: a primeira página veio fora do formato conhecido."
-        )
+    bloco = BeautifulSoup(exigir_pagina(primeira, _PRIMEIRA_PAGINA_DE_MOVIMENTACOES), 'html.parser')
     entrada_cursor = bloco.find('input', id='cursorMovimentacoesPaginado')
     if entrada_cursor is not None:
-        _anexar_paginas_seguintes(bloco, sessao, url_base, codigo_processo, entrada_cursor.get('value'))
+        _anexar_paginas_seguintes(
+            bloco, sessao, url_base, codigo_processo, str(entrada_cursor.get('value') or ''),
+        )
     paginacao = bloco.find('div', id='divLinkMovimentacoesPaginado')
     if paginacao is not None:
         paginacao.decompose()
@@ -475,22 +509,22 @@ def _incluir_movimentacoes(html, sessao, url_base, codigo_processo, *, baixar_mo
     )
 
 
-def _anexar_paginas_seguintes(bloco, sessao, url_base, codigo_processo, cursor):
+def _anexar_paginas_seguintes(
+    bloco: BeautifulSoup, sessao: requests.Session, url_base: str, codigo_processo: str, cursor: str,
+) -> None:
     """Segue o cursor e anexa as linhas de cada página em ``tabelaOutrasPaginasMovimentacoes``.
 
     Cursor repetido, página sem linhas ou página igual à anterior levantam
-    ``RuntimeError``: o eSAJ já devolveu a mesma página com um cursor novo a
-    cada chamada (#474), e seguir o cursor não terminaria.
+    :class:`~juscraper.courts._esaj.processo.MarcacaoInesperadaError`, como
+    no cposg: o eSAJ já devolveu a mesma página com um cursor novo a cada
+    chamada (#474), e seguir o cursor não terminaria.
     """
     outras_paginas = bloco.find('tbody', id='tabelaOutrasPaginasMovimentacoes')
-    vistos = set()
+    vistos: set[str] = set()
     anterior = [str(linha) for linha in bloco.find_all('tr', class_='containerMovimentacao')]
     while cursor:
         if outras_paginas is None or cursor in vistos:
-            raise RuntimeError(
-                f"Movimentações do processo {codigo_processo}: a paginação não avançaria "
-                f"(cursor {cursor!r})."
-            )
+            raise _paginacao_parada(codigo_processo, f"a paginação não avançaria (cursor {cursor!r})")
         vistos.add(cursor)
         pagina = BeautifulSoup(
             f"<table><tbody>{_pagina_movimentacoes(sessao, url_base, codigo_processo, cursor)}</tbody></table>",
@@ -498,23 +532,25 @@ def _anexar_paginas_seguintes(bloco, sessao, url_base, codigo_processo, cursor):
         )
         linhas = pagina.find_all('tr', class_='containerMovimentacao')
         if not linhas:
-            raise RuntimeError(
-                f"Movimentações do processo {codigo_processo}: página sem linhas no cursor {cursor!r}."
-            )
+            raise _paginacao_parada(codigo_processo, f"página sem linhas no cursor {cursor!r}")
         atual = [str(linha) for linha in linhas]
         if atual == anterior:
-            raise RuntimeError(
-                f"Movimentações do processo {codigo_processo}: o cursor {cursor!r} repetiu a página anterior."
-            )
+            raise _paginacao_parada(codigo_processo, f"o cursor {cursor!r} repetiu a página anterior")
         anterior = atual
         outras_paginas.extend(linhas)
         linha_cursor = pagina.find('tr', id='trCursorMovimentacoes')
-        cursor = linha_cursor.get('data-cursor') if linha_cursor else None
+        cursor = str(linha_cursor.get('data-cursor') or '') if linha_cursor else ''
     if outras_paginas is not None:
         del outras_paginas['style']
 
 
-def _pagina_movimentacoes(sessao, url_base, codigo_processo, cursor):
+def _paginacao_parada(codigo_processo: str, problema: str) -> MarcacaoInesperadaError:
+    return MarcacaoInesperadaError(
+        f"Movimentações do processo {codigo_processo}: {problema}.", tribunal="TJSP", etapa=_ROTA_MOVIMENTACOES,
+    )
+
+
+def _pagina_movimentacoes(sessao: requests.Session, url_base: str, codigo_processo: str, cursor: str | None) -> str:
     """Uma página do carregarMovimentacoesAjax.do; ``cursor=None`` pede a primeira."""
     parametros = {'processo.codigo': codigo_processo}
     if cursor:
@@ -526,9 +562,12 @@ def _pagina_movimentacoes(sessao, url_base, codigo_processo, cursor):
             response=resposta,
         )
     if 'mensagemErroMovimentacoes' in resposta.text:
-        # ValueError: o retry de cpopg_download_html_single refaz a busca,
-        # que reabre o processo na sessão.
-        raise ValueError(
-            f"O eSAJ recusou as movimentações do processo {codigo_processo}."
+        # Falha passageira: cpopg_download_html_single refaz a busca, que
+        # reabre o processo na sessão.
+        raise PaginaInesperadaError(
+            f"TJSP {_ROTA_MOVIMENTACOES}: o eSAJ recusou as movimentações do processo {codigo_processo}.",
+            tribunal="TJSP",
+            etapa=_ROTA_MOVIMENTACOES,
+            url=resposta.url,
         )
     return resposta.text

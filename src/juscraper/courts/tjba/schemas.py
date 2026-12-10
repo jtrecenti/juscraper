@@ -14,6 +14,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
@@ -22,14 +23,11 @@ from ...schemas import (
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
-class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJBA ``cjsg`` / ``cjsg_download``.
 
-    Endpoint GraphQL. ``pesquisa`` aceita os aliases deprecados ``query`` /
-    ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`, que
-    roda *antes* deste modelo. Apos a normalizacao, os kwargs que sobram
-    caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`. Filtro de data de publicacao vem de
+    Endpoint GraphQL. Kwargs desconhecidos sao rejeitados por
+    ``extra="forbid"`` herdado de :class:`SearchBase`. Filtro de data de publicacao vem de
     :class:`DataPublicacaoMixin`.
 
     ``BACKEND_DATE_FORMAT="%Y-%m-%d"`` (ISO) — o backend GraphQL aceita

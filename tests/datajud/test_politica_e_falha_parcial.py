@@ -449,6 +449,22 @@ def test_hit_sem_source_apos_pagina_valida_gera_erro_preservando_parcial():
 
 
 @responses.activate
+def test_source_que_nao_e_objeto_gera_erro_em_vez_de_coluna_0():
+    """Com ``mostrar_movs=True``, o texto do ``_source`` entrava no DataFrame como coluna ``0``, sem erro."""
+    pagina1 = _pagina(1, tamanho=1, total=1)
+    pagina1["hits"]["hits"][0]["_source"] = "não é objeto"
+    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    responses.add(responses.POST, URL_TJSP, json=pagina1, status=200)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10, mostrar_movs=True)
+
+    assert isinstance(exc_info.value.__cause__, TypeError)
+    assert "'_source'" in str(exc_info.value.__cause__)
+    assert exc_info.value.resultado.empty
+
+
+@responses.activate
 def test_erro_parcial_informa_alias_pagina_total_e_causa():
     scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
     responses.add(
@@ -854,3 +870,70 @@ def test_falha_de_parse_com_paginas_que_pula_a_primeira_informa_o_total(monkeypa
         )
 
     assert "0 registro(s) recebido(s) de 25 encontrado(s)" in str(exc_info.value)
+
+
+_DIAGNOSTICO_PAGINA_2 = (
+    "DataJud: coleta parcial. DataJud: falha ao consultar alias 'api_publica_tjsp' na página 2. "
+    "Resultados parciais em erro.resultado: 10 registro(s) recebido(s) de 25 encontrado(s) pela consulta."
+)
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "motivo", "causa"),
+    [
+        pytest.param(
+            [], "Resposta inválida: campo 'hits' deve ser um objeto.",
+            TypeError("Campo 'hits' da resposta DataJud deve ser um objeto."), id="resposta-lista",
+        ),
+        pytest.param(
+            {"hits": {}}, "Resposta inválida: campo 'hits.hits' ausente.",
+            ValueError("Campo obrigatório 'hits.hits' ausente na resposta DataJud."), id="hits-hits-ausente",
+        ),
+        pytest.param(
+            {"hits": {"hits": "texto"}}, "Resposta inválida: campo 'hits.hits' deve ser uma lista.",
+            ValueError("Campo 'hits.hits' da resposta DataJud deve ser uma lista."), id="hits-hits-texto",
+        ),
+        pytest.param(
+            {"hits": {"hits": ["texto"]}}, "Resposta inválida: cada hit deve ser um objeto.",
+            TypeError("Cada elemento de 'hits.hits' da resposta DataJud deve ser um objeto."), id="hit-texto",
+        ),
+        pytest.param(
+            None, "Causa: ConnectionError: falha simulada.", requests.ConnectionError("falha simulada"),
+            id="conexao",
+        ),
+    ],
+)
+def test_falha_na_pagina_2_diz_onde_parou_quanto_veio_e_por_que(monkeypatch, pagina_2, motivo, causa):
+    """A mensagem traz alias, página, recebidos e total; a causa vai em ``falhas`` e em ``__cause__``."""
+    _instalar_paginas(monkeypatch, [_pagina(1), pagina_2])
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+
+    erro = exc_info.value
+    assert str(erro) == f"{_DIAGNOSTICO_PAGINA_2} {motivo}"
+    assert len(erro.resultado) == 10
+    [(_, _, recebida)] = erro.falhas
+    assert erro.__cause__ is recebida
+    assert (type(recebida), str(recebida)) == (type(causa), str(causa))
+
+
+def test_politica_pula_o_perfil_desconhecido_e_confere_o_busca():
+    """O perfil desconhecido não esconde o campo recusado no ``busca``, citado em seguida."""
+    with pytest.raises(ValueError, match="só aceita"):
+        jus.scraper("datajud", politica={"listagem": {"timeout": 90}, "busca": {"retryable_statuses": [500]}})
+
+
+def test_nota_da_coleta_parcial_do_alias_entra_na_mensagem(monkeypatch):
+    """As notas do ``ColetaParcialError`` de um alias vão para a mensagem da coleta, que o ``str`` não mostrava."""
+    parcial = ColetaParcialError(
+        "DataJud: falha no alias.", resultado=pd.DataFrame(), falhas=[(None, None, ValueError("x"))]
+    )
+    parcial.add_note("Os arquivos baixados ficaram em /tmp/x.")
+
+    def falhar(_self, **_kwargs):
+        raise parcial
+
+    monkeypatch.setattr(datajud_client.DatajudScraper, "_listar_processos_por_alias", falhar)
+    with pytest.raises(ColetaParcialError, match=r"falha no alias\. Os arquivos baixados ficaram em /tmp/x\."):
+        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")

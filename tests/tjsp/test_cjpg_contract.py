@@ -137,16 +137,6 @@ def test_cjpg_query_too_long_raises(tmp_path):
         scraper.cjpg(pesquisa, paginas=1)
 
 
-def test_cjpg_query_too_long_via_alias_raises(tmp_path):
-    """Pre-request guard tambem cobre o caso do alias `query` resolvido pelo
-    pipeline (refs #174 — validate_pesquisa_length roda apos consumir
-    o alias)."""
-    long_query = "a" * 121
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.warns(DeprecationWarning), pytest.raises(QueryTooLongError):
-        scraper.cjpg(paginas=1, query=long_query)
-
-
 @responses.activate
 def test_cjpg_count_only_returns_int(tmp_path, mocker):
     """``count_only=True`` short-circuits to int after the initial GET (#92)."""
@@ -260,7 +250,7 @@ def test_cjpg_pagina_que_falha_no_parse_levanta_coleta_parcial(tmp_path, mocker)
         match=[query_param_matcher({"pagina": "2", "conversationId": ""})],
     )
 
-    falha_na_pagina_2 = r"cjpg: 1 de 2 página\(s\) falharam: cjpg_00002\.html\."
+    falha_na_pagina_2 = r"cjpg: 1 de 2 página\(s\) em .+ falharam: cjpg_00002\.html\."
     with pytest.raises(ColetaParcialError, match=falha_na_pagina_2) as erro:
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
@@ -269,7 +259,9 @@ def test_cjpg_pagina_que_falha_no_parse_levanta_coleta_parcial(tmp_path, mocker)
     # O parcial sai no formato do retorno completo, com ``None`` no texto ausente.
     pd.testing.assert_frame_equal(erro.value.resultado, _texto_ausente_como_none(erro.value.resultado))
     assert len(erro.value.falhas) == 1
-    assert not list(tmp_path.rglob("*.html"))
+    # A pasta fica para reler a página perdida, e a mensagem diz onde.
+    [perdida] = tmp_path.rglob("cjpg_00002.html")
+    assert f" em {perdida.parent.resolve()} falharam" in str(erro.value)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -281,6 +273,45 @@ def test_cjpg_pagina_de_erro_no_meio_da_coleta_levanta_coleta_parcial(tmp_path, 
 
     with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*Captcha") as erro:
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(erro.value.resultado) == 10
+
+
+@pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjpg_pagina_que_repete_a_anterior_levanta_coleta_parcial(tmp_path, mocker, sigla):
+    """Página 2 com as sentenças da 1 (o portal ignorou o pedido) não entra duplicada: sobe com a 1 lida."""
+    mocker.patch("time.sleep")
+    scraper = jus.scraper(sigla, download_path=str(tmp_path))
+    base = f"{scraper.BASE_URL}cjpg"
+    primeira = load_sample_bytes(sigla, "cjpg/results_normal_page_01.html")
+    responses.add(responses.GET, f"{base}/pesquisar.do", body=primeira, content_type="text/html; charset=utf-8")
+    responses.add(responses.GET, f"{base}/trocarDePagina.do", body=primeira, content_type="text/html; charset=utf-8")
+
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*repete os itens da página 1") as erro:
+        scraper.cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(erro.value.resultado) == 10
+
+
+@pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjpg_pagina_seguinte_de_outro_tipo_levanta_coleta_parcial(tmp_path, mocker, sigla):
+    """A página da busca vazia (aviso no ``div.aviso``) no lugar da página 2, dentro do total, não vira página lida."""
+    mocker.patch("time.sleep")
+    scraper = jus.scraper(sigla, download_path=str(tmp_path))
+    base = f"{scraper.BASE_URL}cjpg"
+    responses.add(
+        responses.GET, f"{base}/pesquisar.do",
+        body=load_sample_bytes(sigla, "cjpg/results_normal_page_01.html"), content_type="text/html; charset=utf-8",
+    )
+    responses.add(
+        responses.GET, f"{base}/trocarDePagina.do",
+        body=load_sample_bytes(sigla, "cjpg/no_results.html"), content_type="text/html; charset=utf-8",
+    )
+
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*veio sem sentenças, mas deveria") as erro:
+        scraper.cjpg("dano moral", paginas=range(1, 3))
 
     assert len(erro.value.resultado) == 10
 
@@ -311,7 +342,24 @@ def test_cjpg_pagina_que_falha_em_todas_as_tentativas_levanta_coleta_parcial(tmp
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
     responses.add(responses.GET, f"{BASE}/trocarDePagina.do", body="<html>erro</html>", status=500)
 
-    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*página 2 não baixada após 5 tentativas.*500"):
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*página 2 não baixada após 5 tentativa\(s\).*500"):
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
     assert len(responses.calls) == 1 + 5
+
+
+@pytest.mark.parametrize("resposta", [{"status": 404, "body": ""}, {"body": requests.TooManyRedirects("laço")}])
+@responses.activate
+def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_path, mocker, resposta):
+    """404 e ``TooManyRedirects`` dariam o mesmo a cada pedido: a página sai na primeira, como no cpopg e no cposg.
+
+    Antes, o cjpg repetia todo ``RequestException`` cinco vezes.
+    """
+    mocker.patch("time.sleep")
+    _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
+    responses.add(responses.GET, f"{BASE}/trocarDePagina.do", **resposta)
+
+    with pytest.raises(ColetaParcialError, match=r"página 2 não baixada após 1 tentativa\(s\)"):
+        jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(responses.calls) == 1 + 1

@@ -1,6 +1,6 @@
 """Offline contract tests for TRF5 ``cpopg`` (PJe consulta pública).
 
-Same shape as ``tests/trf1/test_cpopg_contract.py``. Distinct from the TRF1
+Same shape as the TJPE contracts (``_trf`` family). Distinct from the TJPE
 suite to keep sample fixtures and matchers independent — TRF5 ships
 different form field IDs (``j_id162`` vs ``j_id165``).
 """
@@ -15,7 +15,13 @@ import responses
 import juscraper as jus
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.parse import COLUNAS_DETALHE, parse_detail
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    corpo_form_parcial_matcher,
+    load_sample,
+    load_sample_bytes,
+    url_enviada,
+)
 
 # O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
 # samples guardam os bytes crus.
@@ -189,54 +195,13 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
     mkdtemp = mocker.spy(tempfile, "mkdtemp")
     with pytest.warns(UserWarning, match=r"^TRF5Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = scraper.cpopg("00584573120254058000", diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     consultar.assert_called_once_with("00584573120254058000", None)
     assert "pecas" not in df.columns
     assert not diretorio.exists()
     # Sem peças, o diretório temporário padrão não é criado.
     mkdtemp.assert_not_called()
-
-
-@responses.activate
-def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
-    """The Richfaces AJAX fragment is UTF-8; ``fetch_movs_page`` must not latin-1 it.
-
-    Regression for the double-encoding bug where accented movimentação text came
-    back mojibaked (``petição`` -> ``petiÃ§Ã£o``) because the UTF-8 partial
-    response was decoded as latin-1. Serves the *raw bytes* of the page-2
-    fragment recorded by ``tests/fixtures/capture/trf5.py`` and asserts the
-    decoded text carries clean accents.
-
-    The paginated process's detail page is not kept as a sample, so we build a synthetic
-    ``MovsPagination`` — the focus here is the decode, not the slider extraction
-    (covered live by ``test_cpopg_returns_all_movs_pages``).
-    """
-    from juscraper.courts._trf.download import DETAIL_PATH, MovsPagination, fetch_movs_page
-
-    info = MovsPagination(
-        form_id="j_id156",
-        slider_input_name="j_id156:j_id220:j_id221Slider",
-        ajax_source_name="j_id156:j_id220:j_id221",
-        container_id="j_id156:processoEventoPanel",
-        max_pages=2,
-        view_state="-1234567890",
-    )
-
-    scraper = jus.scraper("trf5", sleep_time=0)
-    responses.add(
-        responses.POST,
-        scraper.BASE_URL + DETAIL_PATH,
-        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),  # raw UTF-8 bytes
-        status=200,
-        content_type="text/xml; charset=UTF-8",
-    )
-
-    fragment = fetch_movs_page(scraper, scraper.BASE_URL, info, 2, "ca-token")
-
-    assert "ç" in fragment, "fragmento sem acento — decode suspeito"
-    assert "Ã§" not in fragment and "Ã£" not in fragment, (
-        "mojibake: fragmento UTF-8 decodificado como latin-1"
-    )
 
 
 @responses.activate
@@ -325,3 +290,257 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     assert list(df["id_cnj"]) == ["00584573120254058000", "00584573120254058001"]
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
     assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
+
+
+# Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta).
+# Os samples de erro são o que o TRF5 devolveu com HTTP 200 em 28/11/2026
+# (``tests/fixtures/capture/trf5.py``): o redirecionamento Ajax para o login
+# numa sessão sem o cookie do formulário e o "Acesso negado!" do detalhe com
+# um token ``ca`` que não é de nenhuma busca.
+
+# O processo do detalhe paginado (24 movimentações, 2 páginas de 15).
+CNJ_PAGINADO = "08102157820254058300"
+
+
+def _registrar_ate_o_detalhe(detalhe: str, tribunal: str = "trf5") -> None:
+    """Formulário e busca com um resultado do TRF5, e o sample ``detalhe`` de ``tribunal`` como detalhe."""
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes(tribunal, f"cpopg/{detalhe}"), content_type=HTML_LATIN1
+    )
+
+
+def _pedidos() -> list[str]:
+    """A etapa de cada pedido enviado, na ordem: ``formulario``, ``busca``, ``detalhe`` ou ``pagina``."""
+    etapas = {
+        ("GET", LIST_URL): "formulario",
+        ("POST", LIST_URL): "busca",
+        ("GET", DETAIL_URL): "detalhe",
+        ("POST", DETAIL_URL): "pagina",
+    }
+    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
+
+
+def _motivo_do_cpopg(cnj: str) -> str | None:
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(cnj)
+    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    motivo: str | None = df.iloc[0]["motivo_falha"]
+    return motivo
+
+
+@responses.activate
+def test_cpopg_busca_com_sessao_expirada_nao_vira_processo_ausente() -> None:
+    """O redirecionamento para o login sai ``resposta_inesperada`` se a sessão renovada também expira.
+
+    Antes, a busca sem token ``ca`` era lida como processo ausente da
+    consulta pública, com ``motivo_falha`` ``None``. A sessão é renovada uma
+    vez só por CNJ: um formulário novo e uma segunda busca, sem terceira.
+    """
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
+    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca"]
+
+
+@responses.activate
+def test_cpopg_renova_a_sessao_expirada_na_busca_e_o_lote_segue() -> None:
+    """A busca que volta como o redirecionamento para o login renova a sessão, e o CNJ e os seguintes saem lidos.
+
+    Antes, o raspador guardava os ids do formulário da primeira sessão e não a
+    reabria: expirada a sessão no meio do lote, todos os CNJs seguintes saíam
+    ``resposta_inesperada``.
+    """
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(["00584573120254058000", "00584573120254058000"])
+
+    assert list(df["motivo_falha"]) == [None, None]
+    assert list(df["processo"]) == ["0058457-31.2025.4.05.8000"] * 2
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca", "detalhe", "busca", "detalhe"]
+
+
+@responses.activate
+def test_cpopg_detalhe_acesso_negado_nao_vira_linha_vazia() -> None:
+    """O "Acesso negado!" do detalhe (token ``ca`` vencido), com HTTP 200, sai ``resposta_inesperada``.
+
+    Antes, a página virava uma linha com o detalhe todo ``None`` e sem motivo.
+    """
+    _registrar_ate_o_detalhe("detail_acesso_negado.html")
+    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes() -> None:
+    """As 24 movimentações do detalhe paginado: 15 do detalhe e 9 da página 2 do paginador."""
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
+        content_type="text/xml;charset=UTF-8",
+        match=[corpo_form_parcial_matcher({"j_id146:j_id561:j_id562": "2"})],
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    movimentacoes = df.iloc[0]["movimentacoes"]
+    assert len(movimentacoes) == 24
+    assert len({(m["data"], m["descricao"]) for m in movimentacoes}) == 24
+    assert df.iloc[0]["motivo_falha"] is None
+
+
+@responses.activate
+def test_cpopg_pagina_2_com_sessao_expirada_nao_vira_detalhe_menor() -> None:
+    """A página 2 que volta como redirecionamento para o login derruba o processo.
+
+    Antes, o fragmento sem linhas era juntado ao detalhe, que saía com as 15
+    movimentações da página 1 das 24, sem aviso.
+    """
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
+    assert _motivo_do_cpopg(CNJ_PAGINADO) == "resposta_inesperada"
+    assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
+
+
+@responses.activate
+def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
+    """A página 2 que volta como o redirecionamento para o login renova a sessão e refaz o CNJ desde a busca."""
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
+        content_type="text/xml;charset=UTF-8",
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 24
+    assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
+
+
+def _buscas(*samples: str) -> None:
+    """O formulário (em toda sessão), o detalhe e as buscas, na ordem, cada uma com ``search_<sample>.html``."""
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+    for sample in samples:
+        responses.add(responses.POST, LIST_URL, body=load_sample("trf5", f"cpopg/search_{sample}.html"))
+
+
+CNJS = ["00584573120254058000"] * 4
+
+
+@responses.activate
+def test_cpopg_encerra_o_lote_quando_a_sessao_renovada_volta_expirada_duas_vezes_seguidas() -> None:
+    """Depois de 2 renovações seguidas que voltam expiradas, os CNJs restantes saem sem pedido.
+
+    Antes, cada CNJ do lote custava dois formulários e duas buscas, e saía
+    ``resposta_inesperada`` do mesmo jeito.
+    """
+    _buscas("sessao_expirada")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 4
+    # O 2º CNJ vai direto à busca, na sessão aberta pela renovação do 1º.
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca", "busca", "formulario", "busca"]
+
+
+@responses.activate
+def test_cpopg_renovacao_que_da_certo_zera_a_conta() -> None:
+    """Entre duas renovações que falham, uma que dá certo recomeça a conta, e o lote segue."""
+    _buscas(
+        "sessao_expirada", "sessao_expirada",  # CNJ 1: a renovação falha (1)
+        "sessao_expirada", "one_result",  # CNJ 2: a renovação dá certo (0)
+        "sessao_expirada", "sessao_expirada",  # CNJ 3: falha (1)
+        "sessao_expirada", "sessao_expirada",  # CNJ 4: falha (2), sem CNJ depois
+    )
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada", None, "resposta_inesperada", "resposta_inesperada"]
+    assert _pedidos().count("busca") == 8
+
+
+@responses.activate
+def test_cpopg_sem_teto_de_renovacoes_consulta_todos_os_cnjs() -> None:
+    """``max_renovacoes_falhas_seguidas=None`` não encerra o lote."""
+    _buscas("sessao_expirada")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0, max_renovacoes_falhas_seguidas=None).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 4
+    assert _pedidos() == ["formulario", "busca"] * 2 + ["busca", "formulario", "busca"] * 3
+
+
+@pytest.mark.parametrize(("valor", "erro"), [(0, ValueError), ("2", TypeError), (2.0, TypeError), (True, TypeError)])
+def test_max_renovacoes_falhas_seguidas_invalido(valor: object, erro: type[Exception]) -> None:
+    """O teto inválido levanta exatamente ``erro``, com a mensagem começando pelo nome do parâmetro."""
+    with pytest.raises(erro, match=r"^max_renovacoes_falhas_seguidas deve ser None ou um inteiro") as exc_info:
+        jus.scraper("trf5", max_renovacoes_falhas_seguidas=valor)
+    assert type(exc_info.value) is erro
+
+
+CNJ_AUSENTE = "00000000020994050000"
+
+
+def _interromper(_request):
+    raise KeyboardInterrupt
+
+
+def _formulario() -> None:
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+
+
+@responses.activate
+def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> None:
+    """Família ``_trf``: cada CNJ vai para a pasta como a linha do ``cpopg``; a retomada pede só o que falta."""
+    cnjs = [CNJ_AUSENTE, CNJS[0]]
+    trf5 = jus.scraper("trf5", sleep_time=0)
+    _formulario()
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    responses.add_callback(responses.POST, LIST_URL, callback=_interromper)
+    pasta = tmp_path / "retomada"
+    with pytest.raises(KeyboardInterrupt):
+        trf5.cpopg(cnjs, retomada=pasta)
+    assert trf5.cpopg_parse(str(pasta))["id_cnj"].tolist() == [CNJ_AUSENTE]
+
+    responses.reset()
+    _registrar_ate_o_detalhe("detail_normal.html")
+    resultado = trf5.cpopg(cnjs, retomada=pasta)
+    assert _pedidos().count("busca") == 1
+
+    responses.reset()
+    _formulario()
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+    sem_pasta = jus.scraper("trf5", sleep_time=0).cpopg(cnjs)
+    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
+    assert resultado["processo"].tolist()[1] == "0058457-31.2025.4.05.8000"

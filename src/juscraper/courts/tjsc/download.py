@@ -2,7 +2,16 @@
 import re
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade
+from juscraper.utils.pagination import (
+    Contagem,
+    Retomada,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    extract_count_with_cascade,
+)
+
+from .parse import cjsg_parse_manager
+from .schemas import InputCJSGTJSC
 
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
@@ -15,32 +24,28 @@ PERFIL_CJSG = "cjsg"
 RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 
 
-def build_cjsg_form_body(
-    pesquisa: str,
-    page: int = 1,
-    buscar_em: str = "ementa",
-    processo: str = "",
-    dt_decisao_inicio: str = "",
-    dt_decisao_fim: str = "",
-    dt_publicacao_inicio: str = "",
-    dt_publicacao_fim: str = "",
-    num_resultados: int = RESULTS_PER_PAGE,
-) -> dict:
+def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
     """Build the form-encoded body for the TJSC CJSG eproc endpoint.
 
     ``buscar_em`` (``"ementa"`` ou ``"inteiro_teor"``) vai em ``rdoCampo``
-    com os valores do portal, ``"E"`` ou ``"I"``.
+    com os valores do portal, ``"E"`` ou ``"I"``. Filtro ausente vai vazio.
+
+    Args:
+        inp: Entrada validada da busca; as datas já no ``BACKEND_DATE_FORMAT``
+            do schema (``DD/MM/AAAA``). A data de julgamento vai nos campos
+            ``dtDecisao*`` do portal.
+        page: Página pedida (``hdnPaginaAtual``), 1-based.
     """
     return {
-        "txtPesquisa": pesquisa,
-        "rdoCampo": RDO_CAMPO[buscar_em],
-        "txtProcesso": processo,
-        "dtDecisaoInicio": dt_decisao_inicio,
-        "dtDecisaoFim": dt_decisao_fim,
-        "dtPublicacaoInicio": dt_publicacao_inicio,
-        "dtPublicacaoFim": dt_publicacao_fim,
+        "txtPesquisa": inp.pesquisa,
+        "rdoCampo": RDO_CAMPO[inp.buscar_em],
+        "txtProcesso": inp.processo or "",
+        "dtDecisaoInicio": inp.data_julgamento_inicio or "",
+        "dtDecisaoFim": inp.data_julgamento_fim or "",
+        "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
+        "dtPublicacaoFim": inp.data_publicacao_fim or "",
         "hdnPaginaAtual": str(page),
-        "numResultadosPorPagina": str(num_resultados),
+        "numResultadosPorPagina": str(RESULTS_PER_PAGE),
     }
 
 
@@ -49,50 +54,72 @@ def cjsg_url_for_page(page: int) -> str:
     return AJAX_URL if page > 1 else SEARCH_URL
 
 
-_PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("h2.mb-0",)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(\d+)\s*documentos?\s*encontrados?", re.IGNORECASE),
-)
+# A contagem do ``h2`` acima dos resultados, lida no HTML bruto: o rótulo
+# "N documentos encontrados" inteiro é o que a regex exige.
+_CONTAGEM_RE = re.compile(r"(\d+)\s*documentos?\s*encontrados?", re.IGNORECASE)
 
 
-def _get_total_pages(html: str, per_page: int = RESULTS_PER_PAGE) -> int:
-    """Extract total page count from the TJSC response."""
-    total = extract_count_with_cascade(
-        html,
-        css_selectors=_PAGINATION_CSS_SELECTORS,
-        regex_patterns=_PAGINATION_REGEXES,
-        fallback_max_int=False,
-    )
-    if total is None:
-        return 1
-    return max(1, (total + per_page - 1) // per_page)
+# Cada documento é um ``div.resultadoItem`` (o seletor do parser) com
+# ``id="resultado<id do documento>"``, em qualquer ordem de atributos.
+_DOCUMENTO_ID = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)[^>]*\bid="resultado(\d+)"')
+
+
+def _documentos(html: str) -> tuple[int, list[str]] | None:
+    """Documentos da página e os ids deles, na ordem; ``None`` quando ela não traz "N documentos encontrados".
+
+    Toda página de resultados traz a contagem, inclusive a busca vazia ("0
+    documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
+    roda no HTML bruto, como em :func:`_contagem`: a página passa de 900 KB,
+    e parseá-la só para conferir custaria mais que a requisição.
+    """
+    if _CONTAGEM_RE.search(html) is None:
+        return None
+    ids = _DOCUMENTO_ID.findall(html)
+    return len(ids), ids
+
+
+def _contagem(html: str) -> Contagem:
+    """Totais de documentos e de páginas pela contagem "N documentos encontrados".
+
+    A regex roda no HTML bruto, sem parsear a página: a primeira ocorrência é
+    a do ``h2`` acima dos resultados. A busca vazia traz "0 documentos
+    encontrados" e dá 1 página; sem a contagem (markup novo, página de erro),
+    :func:`resolve_total_pages` levanta.
+    """
+    n_documentos = extract_count_with_cascade(html, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
+    return contagem_pelos_resultados(n_documentos, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas=None,
+    inp: InputCJSGTJSC,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML results from the TJSC jurisprudence search.
 
     Returns a list of raw HTML strings (one per page).
 
     Args:
-        pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        inp: Entrada validada da busca: termo, filtros e ``paginas`` (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJSCScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
-        **kwargs: Additional filter parameters.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
+
+    Raises:
+        PaginaInesperadaError: Quando a página lida não traz "N documentos
+            encontrados" (markup novo, página de erro), ou quando uma página
+            dentro do total vem sem documento ou com os documentos de outra.
+            Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
-        data = build_cjsg_form_body(pesquisa=pesquisa, page=pagina_1based, **kwargs)
+        data = build_cjsg_form_body(inp, page=pagina_1based)
         url = cjsg_url_for_page(pagina_1based)
         # Seguir um redirecionamento transformaria o POST em GET sem o
         # formulário: a busca voltaria sem termo nem filtros, sem erro (#495).
@@ -111,4 +138,14 @@ def cjsg_download_manager(
         return resp.text
 
     # Toda página traz o total no cabeçalho, inclusive as da paginação AJAX.
-    return baixar_paginas_pedidas(paginas, _get_page, _get_total_pages, tribunal="TJSC", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        _get_page,
+        _contagem,
+        tribunal="TJSC",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        itens_da_pagina=_documentos,
+        itens="documentos",
+        retomada=retomada,
+    )

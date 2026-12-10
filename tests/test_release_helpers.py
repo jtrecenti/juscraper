@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from helpers import run_filtro_data_unica
+
+from tests.helpers import run_filtro_data_unica
 
 _LINHA = {"data_julgamento": "2025-02-20", "data_publicacao": "2025-03-11"}
 

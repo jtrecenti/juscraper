@@ -32,14 +32,21 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
-from juscraper.courts._esaj.acordao import paginas_movimentacoes
+from juscraper.core.download import tem_cabecalho_pdf
+
+# Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
+# (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
+# navegador, e os matchers de payload dos contratos dependem disso.
+from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
+from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
+from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
 from juscraper.courts.tjsp.cpopg_parse import _split_party_cell
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
 from ._util import (
-    TJSP_CHROME_HEADERS,
     build_session,
     capture_acordao_samples,
+    capture_cjpg_sem_campo,
     capture_cjsg_samples,
     dump,
     fetch_cjpg_page1,
@@ -51,6 +58,8 @@ from ._util import (
 logger = logging.getLogger(__name__)
 
 ESAJ_BASE = "https://esaj.tjsp.jus.br/"
+# Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
+OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
 # CNJ used by the existing integration tests (tests/tjsp/test_cpopg.py).
 # If it disappears from the TJSP index, pass --cnj to override.
@@ -203,17 +212,17 @@ def capture_cjpg() -> None:
         r2 = _fetch_cjpg_page_n(session, 2)
         dump(dest / "results_normal_page_02.html", r2.content)
         logger.info("[tjsp] cjpg typical ('dano moral') → 2 pages saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg typical FAILED: %s", exc)
 
     try:
         capture_cjpg_single_page()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg single_page FAILED: %s", exc)
 
     try:
         capture_cjpg_sentenca_sem_bens()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg sentenca_nao_foram_encontrados FAILED: %s", exc)
 
     try:
@@ -221,8 +230,13 @@ def capture_cjpg() -> None:
         r_none = fetch_cjpg_page1(session, ESAJ_BASE, "juscraper_probe_zero_hits_xyzqwe")
         dump(dest / "no_results.html", r_none.content)
         logger.info("[tjsp] cjpg no_results → saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
+
+    try:
+        capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
 
 
 # ---------- cpopg html ---------------------------------------------------
@@ -254,15 +268,24 @@ def capture_cpopg_html(cnj: str) -> None:
     dump(dest / "search.html", r_search.content)
     logger.info("[tjsp] cpopg html search for %s → saved", cnj)
 
-    # Número sem processo: "Não existem informações disponíveis" (#460).
+    # Número sem processo: "Não existem informações disponíveis" (#460). Numa
+    # sessão nova: na mesma, logo depois da busca acima, o eSAJ responde
+    # "Foram identificadas multiplas consultas simultâneas" (30/11/2026).
     params_inexistente = {
         **params,
         "numeroDigitoAnoUnificado": "0000001-12.2024",
         "foroNumeroUnificado": "0100",
         "dadosConsulta.valorConsultaNuUnificado": CPOPG_CNJ_INEXISTENTE,
     }
-    r_inexistente = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params_inexistente, timeout=60)
+    r_inexistente = build_session(headers=TJSP_CHROME_HEADERS).get(
+        f"{ESAJ_BASE}cpopg/search.do", params=params_inexistente, timeout=60
+    )
     r_inexistente.raise_for_status()
+    if not busca_sem_informacoes(BeautifulSoup(r_inexistente.content, "html.parser")):
+        raise RuntimeError(
+            f"[tjsp] {CPOPG_CNJ_INEXISTENTE}: esperava 'Não existem informações disponíveis'; "
+            "search_sem_informacoes.html não foi regravado"
+        )
     dump(dest / "search_sem_informacoes.html", r_inexistente.content)
     logger.info("[tjsp] cpopg html search for %s → saved", CPOPG_CNJ_INEXISTENTE)
 
@@ -283,6 +306,36 @@ def capture_cpopg_html(cnj: str) -> None:
     r_show.raise_for_status()
     dump(dest / "show_real.html", r_show.content)
     logger.info("[tjsp] cpopg html show for codigo=%s → saved", cd)
+
+
+def capture_cpopg_busca_com_erro() -> None:
+    """``search.do`` do cpopg que responde HTTP 200 com a página de erro do eSAJ (``#mensagemRetorno``).
+
+    A página de erro que passa ao refazer a busca ("Não foi possível executar
+    esta operação") não se provoca. A de tipo de pesquisa inválido tem a mesma
+    marcação (o formulário com ``#mensagemRetorno``, sem listagem nem
+    processo) e sai sempre que ``dadosConsulta.tipoNuProcesso`` não é um tipo
+    do eSAJ (30/11/2026: "O tipo de pesquisa informado é inválido.").
+    """
+    dest = samples_dir_for("tjsp", "cpopg")
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    session.get(f"{ESAJ_BASE}cpopg/open.do", timeout=60)
+    num, dv_ano = DEFAULT_CNJ.split("-")
+    params = {
+        "conversationId": "",
+        "cbPesquisa": "NUMPROC",
+        "numeroDigitoAnoUnificado": f"{num}-{dv_ano[:7]}",
+        "foroNumeroUnificado": DEFAULT_CNJ[-4:],
+        "dadosConsulta.valorConsultaNuUnificado": DEFAULT_CNJ,
+        "dadosConsulta.valorConsulta": "",
+        "dadosConsulta.tipoNuProcesso": "INVALIDO",
+    }
+    resposta = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params, timeout=60)
+    resposta.raise_for_status()
+    if "mensagemRetorno" not in resposta.text:
+        raise RuntimeError("cpopg search.do com tipo inválido não trouxe #mensagemRetorno")
+    dump(dest / "search_mensagem_de_erro.html", resposta.content)
+    logger.info("[tjsp] cpopg html search com erro → saved")
 
 
 # Processo com "Outros assuntos" no bloco maisDetalhes, que vira a coluna
@@ -402,7 +455,7 @@ def capture_cposg_html(cnj: str) -> None:
     if cd_movimentacoes:
         paginas = paginas_movimentacoes(
             lambda url, **kw: session.get(url, timeout=60, **kw),
-            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cnj, cd_movimentacoes.group(1),
+            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cd_movimentacoes.group(1), "TJSP",
         )
         for numero, pagina in enumerate(paginas, start=1):
             dump(dest / f"movimentacoes_pagina_{numero}.html", pagina.encode("utf-8"))
@@ -421,14 +474,15 @@ def capture_cposg_html(cnj: str) -> None:
 
 # ---------- acordao (movimentacao) --------------------------------------
 
-# Apelação julgada em 21/09/2026 com dois embargos (incidentes 50000 e 50001,
-# cada um com cdProcesso próprio no modal). O cjsg dá 28/10/2026 para o
-# acórdão dos embargos 50000, registrado em 30/10; 22/09/2026 passa pelas
-# certidões antes de chegar a ele.
+# modal_incidentes: apelação com dois embargos, o 50000 já unificado ao principal.
+# embargos_no_incidente: acórdão dos embargos ainda no incidente; trocar de
+# processo quando o eSAJ o unificar. Detalhes na docstring de
+# tests/tjsp/test_acordao_contract.py.
 ACORDAO_CASOS = [
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "21/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "22/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "28/10/2026"),
+    ("embargos_no_incidente", "1041967-28.2025.8.26.0100", "25/11/2026"),
 ]
 
 
@@ -439,6 +493,19 @@ def capture_acordao() -> None:
     listou; sem as movimentações carregadas ele devolve uma página HTML.
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
+    capture_verificar_acesso_nao_listado()
+    capture_getarquivo_sem_caschecked()
+
+
+def capture_verificar_acesso_nao_listado() -> None:
+    """Grava a recusa de ``verificarAcessoMovimentacao.do`` sem as movimentações carregadas.
+
+    Se o eSAJ devolver a URL da pasta digital, avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: Nem a recusa nem a URL da pasta; nada é gravado.
+    """
     cnj = "1502870-48.2020.8.26.0161"
     session = build_session(headers=TJSP_CHROME_HEADERS)
     session.get(f"{ESAJ_BASE}cposg/search.do", params={
@@ -450,8 +517,49 @@ def capture_acordao() -> None:
     r = session.get(f"{ESAJ_BASE}cposg/verificarAcessoMovimentacao.do", params={
         "cdDocumento": "16", "origemRecurso": "M", "cdProcesso": "RI009HVDD0000", "conversationId": "",
     }, timeout=60)
+    if r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
+        logger.warning(
+            "[tjsp] verificarAcesso liberou o documento sem as movimentações carregadas; "
+            "verificar_acesso_nao_listado.html fica como está"
+        )
+        return
+    if OPERACAO_RECUSADA not in r.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a recusa de verificarAcessoMovimentacao.do, veio HTTP {r.status_code} sem ela; "
+            "nada foi gravado"
+        )
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
+
+
+def capture_getarquivo_sem_caschecked() -> None:
+    """Capture the CAS redirect page ``cjsg/getArquivo.do`` serves without ``casChecked``.
+
+    With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
+    without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
+    JavaScript. The code is the first row of ``cjsg/single_page.html``. Se
+    vier o PDF, avisa e o sample gravado fica como está.
+
+    Raises:
+        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
+    """
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    r = session.get(
+        f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
+    )
+    if tem_cabecalho_pdf(r.content):
+        logger.warning(
+            "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
+        )
+        return
+    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
+    if b"casChecked=true" not in r.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
+            "sem ela; nada foi gravado"
+        )
+    dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
+    logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
 
 # ---------- documentos públicos (peças do cpopg e sentença do cjpg) -------
@@ -470,6 +578,26 @@ def _redirecionamento(session: requests.Session, url: str, params: dict) -> str:
     if resposta.status_code != 302:
         raise RuntimeError(f"{url}: esperava 302, veio {resposta.status_code}")
     return resposta.headers["Location"]
+
+
+def gravar_acesso_nao_validado(resposta: requests.Response) -> None:
+    """Grava ``documentos/acesso_nao_validado.html`` se ``resposta`` for a recusa da pasta, como no raspador.
+
+    Se vier a pasta (com ``parametros``), avisa e o sample gravado fica como
+    está.
+
+    Raises:
+        RuntimeError: Nem a recusa nem a pasta; nada é gravado.
+    """
+    if parse_parametros_pasta(resposta.text) is not None:
+        logger.warning("[tjsp] a pasta abriu sem listar o documento; acesso_nao_validado.html fica como está")
+        return
+    if _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a recusa da pasta ({_ACESSO_NAO_VALIDADO!r}), veio HTTP {resposta.status_code} "
+            "sem ela; nada foi gravado"
+        )
+    dump(samples_dir_for("tjsp", "documentos") / "acesso_nao_validado.html", resposta.content)
 
 
 def capture_documentos() -> None:
@@ -492,7 +620,7 @@ def capture_documentos() -> None:
     resposta = session.get(
         abrir, params={"processo.codigo": DOCUMENTOS_CD_PROCESSO, "cdDocumento": DOCUMENTOS_PUBLICOS[0]}, timeout=60,
     )
-    dump(dest / "acesso_nao_validado.html", resposta.content)
+    gravar_acesso_nao_validado(resposta)
     time.sleep(1.5)
 
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -610,7 +738,8 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_outros_assuntos", "cposg_html", "acordao", "documentos", "arvores",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
+            "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -620,6 +749,7 @@ def main() -> None:
         ("cjsg", lambda: capture_cjsg()),
         ("cjpg", lambda: capture_cjpg()),
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
+        ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
@@ -632,7 +762,7 @@ def main() -> None:
             continue
         try:
             fn()
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as exc:
             logger.warning("[tjsp] %s FAILED: %s", name, exc)
 
     root: Path = samples_dir_for("tjsp", "cjsg").parent

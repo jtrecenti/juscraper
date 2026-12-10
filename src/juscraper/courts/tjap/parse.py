@@ -3,6 +3,15 @@ import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, html_para_texto
 
+from .download import _raise_for_error_envelope
+
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "numero_acordao", "classe", "relator", "lotacao", "comarca", "votacao",
+    "data_julgamento", "data_publicacao", "ementa", "id", "identificador",
+    "data_registro",
+]
+
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Extract relevant data from the raw TJAP API responses.
@@ -11,9 +20,16 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     Args:
         resultados_brutos: List of raw JSON responses from the TJAP API.
+
+    Raises:
+        TJAPSecurityCheckError: Uma resposta é o envelope da verificação de
+            segurança (Turnstile), como no download.
+        TJAPApiError: Uma resposta é outro envelope de erro, como a recusa
+            da busca sem critério; o envelope da busca vazia não conta.
     """
     registros = []
     for response in resultados_brutos:
+        _raise_for_error_envelope(response)
         items = response.get("dados", [])
         if not isinstance(items, list):
             continue
@@ -35,18 +51,6 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             }
             registros.append(registro)
 
-    df = pd.DataFrame(registros)
-    if df.empty:
-        return df
-
+    df = pd.DataFrame(registros, columns=_COLUNAS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao", "data_registro"])
-
-    principais = [
-        "processo", "numero_acordao", "classe", "relator", "lotacao",
-        "comarca", "votacao", "data_julgamento", "data_publicacao", "ementa",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
-    df = df[cols_principais + cols_restantes]
-
     return df

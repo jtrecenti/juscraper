@@ -12,10 +12,15 @@ ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** d
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
     import pandas as pd
+    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -44,15 +49,38 @@ class _RecriaSemInit(Exception):
         self.__cause__ = causa
 
 
+TRECHO_DO_CORPO = 200
+"""Quantos caracteres do começo do corpo vão na mensagem de erro de uma resposta inválida."""
+
+
+_HEAPTYPE = 1 << 9
+"""``Py_TPFLAGS_HEAPTYPE``: a classe foi definida em Python, e não em C."""
+
+
 def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
-    # ``BaseException.__new__`` já guarda ``args``; o ``__init__`` fica de fora.
-    return cls.__new__(cls, *args)
+    # O ``__init__`` fica de fora. O ``__new__`` é o da base em C que dá o formato do objeto, pela cadeia de
+    # ``__base__``, e não o primeiro do MRO: no erro que também é ``requests.HTTPError``, o MRO acha
+    # ``ValueError.__new__``, que o Python recusa porque o formato é o do ``OSError``. E o ``OSError`` de
+    # ``__init__`` próprio deixa ``args`` vazio para o ``__init__`` preencher; por isso ``args`` é reposto.
+    base = cls
+    while base.__flags__ & _HEAPTYPE:
+        base = cast("type[BaseException]", base.__base__)
+    erro = base.__new__(cls, *args)
+    erro.args = args
+    return erro
 
 
 class RetryExhaustedError(_RecriaSemInit):
     """Levantada quando ``_request_with_retry`` esgota o número de tentativas."""
 
-    def __init__(self, status_code: int | None, attempts: int):
+    def __init__(self, status_code: int | None, attempts: int) -> None:
+        """Guarda o último status e o número de tentativas.
+
+        Args:
+            status_code: Status HTTP da última tentativa; ``None`` quando ela
+                falhou sem resposta.
+            attempts: Número de tentativas feitas.
+        """
         self.status_code = status_code
         self.attempts = attempts
         super().__init__(
@@ -64,12 +92,227 @@ class HTTPSemanticError(Exception):
     """Base para respostas HTTP-200 semanticamente erradas (página de erro disfarçada)."""
 
 
+class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, RuntimeError):
+    """A resposta não é a página que o fluxo espera, ou contradiz a contagem da busca.
+
+    Levantada pelos helpers de :mod:`juscraper.utils.pagination` que conferem
+    cada resposta antes de se ler algo dela: ``exigir_pagina`` (página de
+    outro tipo, como formulário, sessão expirada ou etapa intermediária),
+    ``ConferenciaDePaginas`` e ``baixar_paginas_pedidas`` (página dentro do total
+    sem itens, ou que repete uma anterior) e ``resolve_total_pages``
+    (contagem ausente ou menor que as linhas da página). Sem a conferência,
+    essas respostas viram busca vazia ou coleta menor sem erro.
+
+    Vira o motivo :data:`juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`.
+    Herda de ``ValueError`` e de ``RuntimeError``, os erros que esses
+    caminhos levantavam antes dela, para que o ``except`` de quem já os
+    capturava continue valendo.
+
+    Attributes:
+        tribunal: Sigla do tribunal ou nome do agregador.
+        etapa: Onde a conferência falhou (``"contagem"``, ``"paginação"``,
+            ``"cjsg"``, ``"passo 3: escolha do tipo"``).
+        pagina: Página da busca, quando a etapa é paginada.
+        url: Endereço da resposta, quando conhecido.
+    """
+
+    def __init__(
+        self,
+        mensagem: str,
+        *,
+        tribunal: str,
+        etapa: str,
+        pagina: int | None = None,
+        url: str | None = None,
+    ) -> None:
+        """Guarda o contexto da conferência que falhou.
+
+        Args:
+            mensagem: Texto do erro.
+            tribunal: Sigla do tribunal ou nome do agregador.
+            etapa: Onde a conferência falhou.
+            pagina: Página da busca, quando a etapa é paginada.
+            url: Endereço da resposta, quando conhecido.
+        """
+        self.tribunal = tribunal
+        self.etapa = etapa
+        self.pagina = pagina
+        self.url = url
+        super().__init__(mensagem)
+
+
+class BuscaRecusadaError(PaginaInesperadaError):
+    """O portal recusou a busca e disse por quê.
+
+    É a página de recusa que o raspador reconhece: o formulário de volta com
+    a mensagem de validação do portal (eSAJ ``#mensagemRetorno``, TJMG
+    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados, numa resposta
+    HTTP 200, ou o envelope JSON de erro com status de erro (Falcão e STF).
+    A mensagem do
+    erro traz o texto do portal, para quem usa a biblioteca saber o que
+    corrigir na busca, em vez de um aviso genérico de página inesperada. Os
+    critérios que o portal exige e que a biblioteca conhece são conferidos
+    antes da requisição, no schema; este erro é a recusa que chega mesmo
+    assim.
+
+    Herda de :class:`PaginaInesperadaError`: segue o mesmo caminho na coleta
+    (``ColetaParcialError`` com as páginas anteriores, motivo
+    ``resposta_inesperada``) e continua capturada por quem já capturava a
+    página inesperada.
+
+    Attributes:
+        mensagem_do_portal: O texto da recusa, como o portal o mostra.
+    """
+
+    def __init__(
+        self,
+        mensagem_do_portal: str,
+        *,
+        tribunal: str,
+        etapa: str,
+        pagina: int | None = None,
+        url: str | None = None,
+    ) -> None:
+        """Guarda a mensagem do portal e o contexto da busca recusada.
+
+        Args:
+            mensagem_do_portal: O texto da recusa, como o portal o mostra.
+            tribunal: Sigla do tribunal ou nome do agregador.
+            etapa: Onde a recusa chegou (``"cjpg"``, ``"contagem"``).
+            pagina: Página da busca, quando a etapa é paginada.
+            url: Endereço da resposta, quando conhecido.
+        """
+        self.mensagem_do_portal = mensagem_do_portal
+        super().__init__(
+            f'{tribunal} {etapa}: o portal recusou a busca: "{mensagem_do_portal}"',
+            tribunal=tribunal,
+            etapa=etapa,
+            pagina=pagina,
+            url=url,
+        )
+
+
 class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
     """O portal recusou o captcha resolvido em todas as tentativas de uma consulta.
 
     Vira o motivo :data:`juscraper.core.failures.MOTIVO_CAPTCHA_ESGOTADO`.
     Herda de ``RuntimeError``, que era o erro levantado antes dela.
     """
+
+
+class ExtraAusenteError(_RecriaSemInit, ImportError):
+    """Falta o pacote de um extra opcional do juscraper (``pip install 'juscraper[<extra>]'``).
+
+    O import tardio de um extra opcional passa por :func:`importando_extra`,
+    que só levanta esta exceção quando falta o próprio pacote; ``raise
+    ImportError(...)`` escrito à mão não passa no gate de
+    ``tests/core/test_extra_ausente.py``. Não vira
+    falha da linha: nenhuma consulta seguinte passaria, e a mensagem diz o que
+    instalar. Os lotes a deixam propagar por ``except ExtraAusenteError``, e o
+    WAF, por ``except ImportError``.
+    Herda de ``ImportError``, o erro levantado antes dela, e ``name`` é o
+    pacote que falta.
+
+    Attributes:
+        pacote: Módulo que não pôde ser importado (``"playwright"``).
+        extra: Extra do juscraper que o traz (``"waf"``).
+        tribunal: Sigla do tribunal que precisou do pacote, ou ``None``
+            quando o uso não é de um tribunal só (o login pelo gov.br).
+    """
+
+    def __init__(
+        self,
+        pacote: str,
+        extra: str,
+        *,
+        uso: str,
+        tribunal: str | None = None,
+        complemento: str = "",
+    ) -> None:
+        """Monta a mensagem comum com o uso, o pacote e o extra a instalar.
+
+        Args:
+            pacote: Módulo que não pôde ser importado.
+            extra: Extra do juscraper que o traz.
+            uso: O que precisa do pacote, em minúscula (``"a leitura do
+                captcha de imagem"``); abre a mensagem.
+            tribunal: Sigla do tribunal, que vai no começo da mensagem.
+            complemento: Frase acrescentada ao fim, como um passo a mais
+                da instalação ou outro caminho sem o extra.
+        """
+        self.pacote = pacote
+        self.extra = extra
+        self.tribunal = tribunal
+        sujeito = f"{tribunal}: {uso}" if tribunal else uso[:1].upper() + uso[1:]
+        mensagem = (
+            f"{sujeito} precisa do pacote opcional `{pacote}`. "
+            f"Instale o extra que o traz: `pip install 'juscraper[{extra}]'`."
+        )
+        super().__init__(f"{mensagem} {complemento}" if complemento else mensagem, name=pacote)
+
+    def __setstate__(self, state: object) -> None:
+        """Restaura também ``name`` e ``msg`` do ``ImportError``, que não ficam no ``__dict__``."""
+        super().__setstate__(state)
+        self.name = self.pacote
+        self.msg = str(self.args[0]) if self.args else ""
+
+
+def falta_o_pacote(exc: ImportError, pacote: str) -> bool:
+    """Diz se ``exc`` é a falta de ``pacote`` (``ModuleNotFoundError`` dele ou de um submódulo).
+
+    Os demais ``ImportError`` são do pacote instalado e quebrado: uma
+    dependência dele ausente (o ``greenlet`` do Playwright), versão sem o nome
+    importado (``cannot import name``) ou extensão nativa que não carrega.
+    """
+    nome = exc.name or ""
+    return isinstance(exc, ModuleNotFoundError) and (nome == pacote or nome.startswith(f"{pacote}."))
+
+
+@contextmanager
+def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
+    """Envolve o import tardio de um extra opcional: falta do pacote vira ``erro``, e o resto sobe como veio.
+
+    Só vira ``erro`` (com o original encadeado) o ``ImportError`` de
+    :func:`falta_o_pacote`. Os demais sobem como vieram, porque a mensagem de
+    ``erro`` mandaria instalar o que já está instalado.
+
+    Args:
+        erro: O erro a levantar quando o pacote falta.
+
+    Raises:
+        ExtraAusenteError: ``erro``, quando o pacote falta.
+        ImportError: O original, quando o pacote está instalado e não carrega.
+    """
+    try:
+        yield
+    except ImportError as exc:
+        if not falta_o_pacote(exc, erro.pacote):
+            raise
+        raise erro from exc
+
+
+class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
+    """O raspador precisa ler um captcha de imagem, e o ``txtcaptcha`` (extra ``[captcha]``) não está instalado.
+
+    Levantada por :func:`juscraper.core.captcha.exigir_txtcaptcha`, com o
+    ``ImportError`` original encadeado. Herda de :class:`ExtraAusenteError`,
+    que é ``ImportError`` (o erro que o TRF6 levantava antes dela), e de
+    ``RuntimeError`` (o do TJMG), para que o ``except`` de quem já os
+    capturava continue valendo.
+
+    Attributes:
+        tribunal: Sigla do tribunal cujo captcha seria lido.
+    """
+
+    tribunal: str
+
+    def __init__(self, tribunal: str) -> None:
+        """Monta a mensagem com o tribunal e o extra a instalar.
+
+        Args:
+            tribunal: Sigla do tribunal cujo captcha seria lido.
+        """
+        super().__init__("txtcaptcha", "captcha", uso="a leitura do captcha de imagem", tribunal=tribunal)
 
 
 class BotChallengeBlockedError(_RecriaSemInit):
@@ -105,7 +348,16 @@ class BotChallengeBlockedError(_RecriaSemInit):
         *,
         bot_manager: str = "Akamai",
         mensagem: str | None = None,
-    ):
+    ) -> None:
+        """Guarda o contexto do bloqueio e monta a mensagem.
+
+        Args:
+            tribunal: Sigla do tribunal ou nome do agregador.
+            url: Endereço bloqueado.
+            reference: Referência que o bot manager informa no corpo, quando há.
+            bot_manager: Nome do bloqueador na mensagem. Default ``"Akamai"``.
+            mensagem: Texto que substitui a mensagem padrão do HTTP 403.
+        """
         self.tribunal = tribunal
         self.url = url
         self.reference = reference
@@ -149,7 +401,15 @@ class WafChallengeError(BotChallengeBlockedError):
     tentar de novo a cada item relançaria o navegador.
     """
 
-    def __init__(self, tribunal: str, url: str, motivo: str | None = None):
+    def __init__(self, tribunal: str, url: str, motivo: str | None = None) -> None:
+        """Monta a mensagem do desafio repetido ou do cookie não obtido.
+
+        Args:
+            tribunal: Sigla do tribunal.
+            url: Endereço desafiado.
+            motivo: Por que o cookie ``aws-waf-token`` não foi obtido; ``None``
+                quando o WAF desafiou de novo logo depois da renovação.
+        """
         if motivo is None:
             mensagem = (
                 f"O WAF do {tribunal} desafiou de novo logo apos a renovacao do cookie "
@@ -158,6 +418,16 @@ class WafChallengeError(BotChallengeBlockedError):
         else:
             mensagem = f"O WAF do {tribunal} desafiou em {url}, e o cookie aws-waf-token nao foi obtido: {motivo}"
         super().__init__(tribunal, url, bot_manager="AWS WAF", mensagem=mensagem)
+
+
+class PastaRecusadaError(ValueError):
+    """A pasta de ``retomada=`` não serve para esta busca; repetir a chamada não resolve.
+
+    Subclasse de ``ValueError``: outra busca, arquivos alheios, manifesto
+    corrompido, outra execução na pasta ou o caminho da coleta que mudou.
+    Nunca vira ``ColetaParcialError`` (``Retomada.coleta_parcial``),
+    cuja mensagem manda repetir a mesma chamada.
+    """
 
 
 class ColetaParcialError(_RecriaSemInit, RuntimeError):
@@ -177,54 +447,214 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     ``falhas`` vem como ``(None, None, excecao)``; o alias e a página estão
     na mensagem.
 
-    O ``cjpg`` do TJSP também o levanta quando parte das páginas baixadas não
-    pode ser lida: ``resultado`` traz as páginas lidas, e cada item de
+    O ``cjsg`` e o ``cjpg`` do eSAJ também o levantam quando parte das páginas
+    baixadas não pode ser lida: ``resultado`` traz o DataFrame das páginas lidas, e cada item de
     ``falhas`` vem como ``(None, None, excecao)``, com o arquivo na mensagem.
 
-    O ``cjsg`` do TJMG, o do TJPR e o ``cjsg``/``cjpg`` do TJTO o levantam quando uma
-    página falha depois das tentativas (no TJTO, também pelo bloqueio do AWS
-    WAF): a busca para ali, ``resultado`` traz as páginas anteriores, e
-    ``falhas`` tem um item ``(None, None, excecao)``; as páginas que faltam
-    estão na mensagem.
+    O ``cjsg``/``cjpg`` paginado dos demais tribunais (o laço comum de
+    :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), o
+    ``listar_comunicacoes`` do ComunicaCNJ e a ``pesquisa`` do PDPJ o levantam
+    quando uma página falha depois das tentativas, com outra pedida já
+    baixada (no TJTO, também pelo bloqueio do AWS WAF; no TJRS, também pelo
+    erro do Solr no lugar dos resultados): a busca para ali, ``resultado``
+    traz as páginas anteriores, já lidas, e ``falhas``
+    tem um item ``(None, None, excecao)``; as páginas que faltam estão na
+    mensagem.
+
+    A busca de ``auto_chunk`` dos portais sem índice de listas (TJBA, TJMT,
+    TJPA, TJPB, TJRO, ComunicaCNJ e Falcão), pela
+    :func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`, segue
+    a mesma regra, com a busca dividida por data ou não: dividida, a mensagem
+    diz o intervalo de datas que falta e ``falhas`` traz a janela que falhou;
+    não dividida, a mensagem diz as páginas que faltam, como no laço comum.
+
+    Em todos esses casos, ``resultado`` é um ``DataFrame``: o parse do que
+    foi baixado, também quando o erro sobe de um ``*_download``, que no
+    retorno completo devolve as páginas brutas. Quem levanta o erro lê antes
+    as páginas (no laço comum, pelo ``ler_parcial``). O filtro que o
+    ``cjsg`` aplica depois do parse, como o de ``data_julgamento`` do TJPB,
+    só vale no parcial do ``cjsg``.
+
+    Com ``retomada=``, ``resultado`` traz as tabelas da pasta, lidas no
+    primeiro acesso, e não quando a coleta para: numa pasta de dezenas de
+    milhares de páginas, o erro sobe sem esperar a leitura. A falha dessa
+    leitura sobe no acesso, com uma nota; o pickle e o ``copy`` do erro leem
+    a pasta antes.
 
     O ``__cause__`` é a exceção da primeira falha.
     """
 
     def __init__(
-        self, mensagem: str, *, resultado: pd.DataFrame, falhas: list[tuple[str | None, str | None, Exception]]
-    ):
+        self,
+        mensagem: str,
+        *,
+        resultado: pd.DataFrame | Callable[[], pd.DataFrame],
+        falhas: list[tuple[str | None, str | None, Exception]],
+    ) -> None:
+        """Guarda o resultado parcial e as falhas.
+
+        Args:
+            mensagem: Texto do erro, com o que faltou coletar.
+            resultado: DataFrame do que foi coletado antes da falha, ou a
+                função sem argumentos que o lê, chamada no primeiro acesso a
+                ``resultado``.
+            falhas: Lista de ``(inicio, fim, excecao)`` das partes que falharam.
+        """
         super().__init__(mensagem)
-        self.resultado = resultado
+        if callable(resultado):
+            self._ler_resultado = resultado
+        else:
+            self.resultado = resultado
         self.falhas = falhas
 
+    @cached_property
+    def resultado(self) -> pd.DataFrame:
+        """O DataFrame do que foi coletado antes da falha, lido no primeiro acesso quando o erro guarda a leitura."""
+        lido = self._ler_resultado()
+        # Guardado antes de soltar a leitura, que prende a coleta: outro acesso já acha o valor.
+        self.__dict__["resultado"] = lido
+        self.__dict__.pop("_ler_resultado", None)
+        return lido
 
-class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError):
-    """Resposta com status < 400 cujo corpo não é JSON válido, mesmo após retries.
+    def ajustar_resultado(self, ajuste: Callable[[pd.DataFrame], pd.DataFrame]) -> None:
+        """Troca ``resultado`` por ``ajuste(resultado)``; com a leitura ainda por fazer, o ajuste vem depois dela.
+
+        É o ``erro.resultado = ajuste(erro.resultado)`` de quem relança o
+        erro (a normalização da saída, um filtro do ``cjsg``), sem ler a pasta
+        de ``retomada`` antes do acesso.
+        """
+        if "resultado" in self.__dict__:
+            self.resultado = ajuste(self.resultado)
+            return
+        ler = self._ler_resultado
+        self._ler_resultado = lambda: ajuste(ler())
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Lê o ``resultado`` antes: a função que o lê não vai no pickle.
+
+        Se a leitura falha, o erro vai assim mesmo, e o ``resultado`` da cópia
+        levanta essa falha: a falha da página não se perde no pickle.
+        """
+        recriar, args, (atributos, causa) = cast(
+            "tuple[object, object, tuple[dict[str, object], BaseException | None]]", super().__reduce__()
+        )
+        atributos = {nome: valor for nome, valor in atributos.items() if nome != "_ler_resultado"}
+        if "resultado" not in atributos:
+            try:
+                atributos["resultado"] = self.resultado
+            except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
+                atributos["_ler_resultado"] = partial(_relancar, falha.with_traceback(None))
+        return recriar, args, (atributos, causa)
+
+
+def _relancar(erro: BaseException) -> pd.DataFrame:
+    """O ``resultado`` da cópia de um ``ColetaParcialError`` cuja leitura falhou: a mesma falha, sem acumular frames."""
+    raise erro.with_traceback(None)
+
+
+class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
+    """Resposta com status < 400 cujo corpo não é o JSON esperado.
 
     Levantada por ``HTTPScraper._request_with_retry`` quando chamado com
     ``expect_json=True`` e o backend devolve corpo vazio/não-JSON num status de
     sucesso de forma persistente (ex.: o backend Solr do TJES devolve
-    esporadicamente HTTP 200 com corpo vazio — ver #275). Substitui o
-    ``json.JSONDecodeError`` opaco por um erro com contexto da requisição.
+    esporadicamente HTTP 200 com corpo vazio — ver #275), e por
+    :func:`juscraper.core.parse_utils.exigir_json`, que lê o corpo sem nova
+    tentativa. Também cobre o JSON válido na forma que o endpoint não usa
+    (lista no lugar de objeto, objeto sem a chave esperada): então
+    ``forma_errada`` vale ``True`` e a mensagem diz que o corpo é JSON, mas
+    fora da forma esperada, para quem lê procurar a mudança de contrato da API
+    e não um corpo quebrado. Substitui o ``json.JSONDecodeError`` opaco por um
+    erro com contexto da requisição. :meth:`da_resposta` monta o primeiro caso e
+    :meth:`fora_da_forma`, o segundo.
+
+    Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
+    caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
+    o capturava continue valendo.
     """
 
-    def __init__(
+    # Default de classe: o pickle de antes do atributo não o traz no estado.
+    forma_errada: bool = False
+
+    def __init__(  # noqa: PLR0913 - construtor publicado: os cinco posicionais ficam, forma_errada só por nome
         self,
         url: str,
         status_code: int,
         attempts: int,
         content_type: str | None = None,
         snippet: str | None = None,
-    ):
+        *,
+        forma_errada: bool = False,
+    ) -> None:
+        """Guarda o contexto da requisição e monta a mensagem.
+
+        Args:
+            url: Endereço da requisição.
+            status_code: Status HTTP da resposta.
+            attempts: Número de tentativas feitas.
+            content_type: Cabeçalho ``Content-Type`` da resposta.
+            snippet: Início do corpo da resposta, para a mensagem.
+            forma_errada: ``True`` quando o corpo é JSON, mas fora da forma
+                que o endpoint usa; muda o começo da mensagem.
+        """
         self.url = url
         self.status_code = status_code
         self.attempts = attempts
         self.content_type = content_type
         self.snippet = snippet
+        self.forma_errada = forma_errada
+        problema = "Resposta JSON fora da forma esperada" if forma_errada else "Resposta sem JSON válido"
         msg = (
-            f"Resposta sem JSON válido em {url} após {attempts} tentativa(s) "
+            f"{problema} em {url} após {attempts} tentativa(s) "
             f"(status {status_code}, content-type {content_type!r})."
         )
         if snippet and snippet.strip():
             msg += f" Início do corpo: {snippet!r}"
         super().__init__(msg)
+
+    @classmethod
+    def da_resposta(
+        cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
+    ) -> InvalidJSONResponseError:
+        """O erro do corpo que não é JSON, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
+
+        Fora do núcleo, o corpo se lê com ``exigir_json``, que já levanta este
+        erro; o raspador usa :meth:`fora_da_forma`.
+
+        Args:
+            response: A resposta cujo corpo não é JSON.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``;
+                quem montou a URL da requisição pode passá-la, para a mensagem
+                trazer o endereço pedido mesmo depois de um redirecionamento.
+            attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
+                tentativa.
+        """
+        return cls._da_resposta(response, url, attempts, forma_errada=False)
+
+    @classmethod
+    def fora_da_forma(cls, response: requests.Response, *, url: str | None = None) -> InvalidJSONResponseError:
+        """O erro do corpo JSON que não tem a forma do endpoint, com o mesmo contexto de :meth:`da_resposta`.
+
+        Para a forma interna conferida depois de ``exigir_json`` (objeto sem a
+        chave esperada, item que não é objeto); o tipo do topo, ``exigir_json``
+        confere com ``forma``. A mensagem diz que o corpo é JSON, e
+        ``forma_errada`` vale ``True``.
+
+        Args:
+            response: A resposta com o JSON fora da forma.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``.
+        """
+        return cls._da_resposta(response, url, 1, forma_errada=True)
+
+    @classmethod
+    def _da_resposta(
+        cls, response: requests.Response, url: str | None, attempts: int, *, forma_errada: bool
+    ) -> InvalidJSONResponseError:
+        return cls(
+            url if url is not None else response.url,
+            response.status_code,
+            attempts,
+            response.headers.get("Content-Type"),
+            response.text[:TRECHO_DO_CORPO],
+            forma_errada=forma_errada,
+        )

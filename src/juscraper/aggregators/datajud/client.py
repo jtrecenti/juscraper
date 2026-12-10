@@ -1,13 +1,14 @@
-"""
-Orchestrates the flow for DATAJUD (user entry point) - API BASED
-"""
+"""Orchestrates the flow for DATAJUD (user entry point) - API BASED."""
+from __future__ import annotations
+
 import functools
 import logging
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, cast
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -21,10 +22,22 @@ from ...core.failures import (
     e_token_invalido,
     exemplos_do_aviso,
     motivo_falha,
+    status_http,
+    texto_do_erro,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
+from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
-from ...utils.params import normalize_paginas, pop_deprecated_alias, raise_on_extra_kwargs
+from ...utils.pagination import (
+    ColetaPorCursor,
+    Paginas,
+    baixar_com_retomada,
+    maior_pagina,
+    pagina_pedida,
+    paginas_unicas,
+    tabela_da_retomada,
+)
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -33,7 +46,7 @@ from .download import (
 )
 
 # Import mappings for tribunal and justice aliases.
-from .mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
+from .mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS
 from .paginacao import (
     _descrever_resposta_parcial,
     _falha_pagina,
@@ -44,13 +57,17 @@ from .paginacao import (
     _size_do_pedaco,
     _teto_apos_busca,
     _total_primeira_pagina,
+    _verificar_avanco,
     _verificar_data_frame_vazio,
     _verificar_fim_pagina,
     _verificar_pagina_vazia,
     _verificar_resposta_parcial,
 )
-from .parse import contagem_da_resposta, parse_datajud_api_response
+from .parse import COLUNAS_BUSCA_VAZIA, contagem_da_resposta, parse_datajud_api_response
 from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 # Mapping inverso pra rotular o DataFrame devolvido por ``contar_processos``
 # com a sigla do tribunal (não só o alias-índice do Elasticsearch).
@@ -58,38 +75,7 @@ ALIAS_TO_TRIBUNAL = {alias: sigla for sigla, alias in TRIBUNAL_TO_ALIAS.items()}
 
 logger = logging.getLogger(__name__)
 
-DatajudFilterInput = InputListarProcessosDataJud | InputContarProcessosDataJud
 AliasSelection = tuple[str, str | list[str] | None]
-
-
-def _pop_plural_aliases(kwargs: dict) -> None:
-    """Popa aliases plurais deprecados antes de instanciar o schema.
-
-    Refs #232 — singular canonico (``assunto``); ``assuntos`` (plural) emite
-    :class:`DeprecationWarning` e segue funcionando. Passar plural + singular
-    juntos -> :class:`ValueError` (uso conflitante).
-    """
-    if "assuntos" not in kwargs:
-        return
-    if kwargs.get("assunto") is not None:
-        kwargs.pop("assuntos")
-        raise ValueError(
-            "Nao e possivel passar 'assunto' e 'assuntos' simultaneamente."
-        )
-    kwargs["assunto"] = pop_deprecated_alias(kwargs, "assuntos", "assunto")
-
-
-def _resolve_movimentos_codigo(inp: DatajudFilterInput) -> list[int] | None:
-    """Combina categorias amigáveis e códigos TPU preservando a ordem."""
-    if not inp.tipos_movimentacao and not inp.movimentos_codigo:
-        return None
-    codigos = [
-        codigo
-        for tipo in inp.tipos_movimentacao or []
-        for codigo in TIPOS_MOVIMENTACAO[tipo]
-    ]
-    codigos.extend(inp.movimentos_codigo or [])
-    return list(dict.fromkeys(codigos))
 
 
 def _resolve_cnj_alias(numero_processo: str) -> tuple[str, str] | None:
@@ -137,8 +123,7 @@ def _descrever_causa(exc: Exception) -> str:
     """Resume a falha de transporte para a mensagem do erro, com o status HTTP quando houver."""
     if isinstance(exc, RetryExhaustedError):
         return f"HTTP {exc.status_code} em todas as {exc.attempts} tentativas"
-    status = getattr(getattr(exc, "response", None), "status_code", None)
-    if isinstance(exc, requests.HTTPError) and status is not None:
+    if (status := status_http(exc)) is not None:
         return f"HTTP {status}"
     if _e_timeout_de_leitura(exc):
         return "timeout"
@@ -198,7 +183,7 @@ def _parse_pagina(
 ) -> pd.DataFrame:
     """Converte uma página; a falha sobe como coleta parcial, com a resposta parcial da página, se houver."""
     try:
-        return parse_datajud_api_response(api_response, mostrar_movs)
+        return parse_datajud_api_response(api_response, mostrar_movs=mostrar_movs)
     except Exception as exc:
         partes = (diagnostico, _descrever_resposta_parcial(api_response), "Erro ao parsear a resposta.")
         raise ColetaParcialError(
@@ -206,6 +191,89 @@ def _parse_pagina(
             resultado=pd.DataFrame(),
             falhas=[(None, None, exc)],
         ) from exc
+
+
+def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | None]:
+    """``(search_after, recebidos, percorridos, total)`` de onde o cursor do alias continua.
+
+    ``total`` é o da sessão que começou a percorrer o cursor; ``(None, 0, 0, None)`` no começo.
+    """
+    anterior = cast("dict[str, Any]", cursor or {})
+    return (
+        anterior.get("search_after"), anterior.get("recebidos", 0), anterior.get("percorridos", 0),
+        anterior.get("total"),
+    )
+
+
+def _estado_do_cursor(
+    search_after: list[Any] | None, percorridos: int, recebidos: int, total: int | None
+) -> dict[str, Any] | None:
+    """O cursor gravado com a busca, de onde a sessão seguinte continua; ``None`` no fim do cursor.
+
+    Guarda também o ``total`` da sessão que começou a percorrer o cursor, de
+    onde sai a folga do término prematuro (``_FimPagina.folga``). No fim, a retomada que
+    encontra a última busca gravada sem o :meth:`Retomada.concluir` (a sessão
+    caiu entre os dois) conclui a parte, em vez de recomeçar o cursor do início.
+    """
+    if search_after is None:
+        return None
+    return {"search_after": search_after, "percorridos": percorridos, "recebidos": recebidos, "total": total}
+
+
+def _base_e_folga(total_base: int | None, total: int) -> tuple[int, int]:
+    """O total da sessão que começou o cursor (``total`` no começo) e o quanto o de agora cresceu desde ela.
+
+    O crescimento é a folga do término prematuro (``_FimPagina.folga``): o processo que entrou antes do cursor
+    não aparece no percorrido; o que saiu não deixa falta.
+    """
+    base = total if total_base is None else total_base
+    return base, max(0, total - base)
+
+
+def _pagina_por_buscar(pagina: int, last_page: int | None) -> bool:
+    """A página ainda está no alcance da coleta: sem ``paginas``, até o fim do cursor; com ela, até a maior pedida."""
+    return last_page is None or pagina <= last_page
+
+
+def _conferir_busca(
+    api_response: dict[str, Any],
+    hits: list[dict[str, Any]],
+    effective_size: int,
+    total_info: dict[str, Any] | None,
+    contexto: tuple[_FimPagina, int, bool],
+) -> None:
+    """Conferências da busca entregue: resposta parcial e, no fim do cursor, término prematuro.
+
+    ``contexto`` é o da página, com os processos percorridos e se o cursor acabou nela.
+    """
+    fim_pagina, percorridos, fim_do_cursor = contexto
+    _verificar_resposta_parcial(api_response, total_info, fim_pagina)
+    if fim_do_cursor:
+        _verificar_fim_pagina(hits, effective_size, total_info, percorridos, fim_pagina)
+
+
+def _levantar_coleta_parcial(
+    diagnosticos: list[str],
+    falhas: list[tuple[str | None, str | None, Exception]],
+    causa: Exception,
+    resultado: pd.DataFrame,
+    retomada: Retomada | None,
+) -> NoReturn:
+    """O ``ColetaParcialError`` dos aliases; com a pasta, ``resultado`` é ela inteira, também das sessões anteriores."""
+    mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
+    erro = None if retomada is None else retomada.coleta_parcial(causa, _tabela_vazia, mensagem)
+    if erro is None:
+        erro = ColetaParcialError(mensagem, resultado=resultado, falhas=falhas)
+    erro.falhas = falhas
+    raise erro from causa
+
+
+def _tabela_vazia() -> pd.DataFrame:
+    return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+
+
+def _juntar_frames(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 class DatajudScraper(HTTPScraper):
@@ -223,7 +291,7 @@ class DatajudScraper(HTTPScraper):
     DEFAULT_API_KEY = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
     BASE_API_URL = "https://api-publica.datajud.cnj.jus.br"
 
-    # Schema pydantic detectado por ``tests/schemas/test_signature_parity._is_wired``.
+    # Schema pydantic da API publica (``extra="forbid"``) de ``listar_processos``.
     INPUT_LISTAR_PROCESSOS = InputListarProcessosDataJud
 
     PREFIXO_DIRETORIO_TEMPORARIO = "datajud_api_"
@@ -255,7 +323,7 @@ class DatajudScraper(HTTPScraper):
         download_path: str | None = None,  # For temporary files if needed
         sleep_time: float = 0.5,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
         """Cria o raspador do DataJud.
 
         Args:
@@ -331,7 +399,7 @@ class DatajudScraper(HTTPScraper):
                         f"{campo} inválido em politica={{{nome!r}: ...}}: {ajuste[campo]!r}. {dica}"
                     )
 
-    def contar_processos(self, **kwargs) -> pd.DataFrame:
+    def contar_processos(self, **kwargs: Any) -> pd.DataFrame:
         """Conta processos no DataJud sem baixar nenhum documento.
 
         Útil para análise de viabilidade — antes de uma raspagem grande,
@@ -344,16 +412,36 @@ class DatajudScraper(HTTPScraper):
         (``tribunal``, ``numero_processo``, ``ano_ajuizamento``, ``classe``,
         ``assunto``, ``data_ajuizamento_inicio``/``_fim``,
         ``tipos_movimentacao``, ``movimentos_codigo``, ``orgao_julgador``,
-        ``query``), excluindo apenas os parametros de paginacao
-        (``paginas``, ``tamanho_pagina``, ``mostrar_movs``) — nao ha
-        paginacao numa contagem. Veja a docstring de
-        :meth:`listar_processos` para a semantica de cada filtro
+        ``query``), excluindo apenas os parâmetros de paginação
+        (``paginas``, ``tamanho_pagina``, ``mostrar_movs``) — não há
+        paginação numa contagem. Veja a docstring de
+        :meth:`listar_processos` para a semântica de cada filtro
         (formato dual ISO+compacto em ``dataAjuizamento``, mapping
-        amigavel de ``tipos_movimentacao``, escape-hatch ``query``).
+        amigável de ``tipos_movimentacao``, escape-hatch ``query``).
 
         Args:
             **kwargs: Filtros aceitos pelo schema
-                :class:`InputContarProcessosDataJud`.
+                :class:`InputContarProcessosDataJud`, os mesmos de
+                :meth:`listar_processos`, onde está a semântica de cada um:
+
+                * ``numero_processo`` (str | list[str] | None): CNJ ou lista
+                  de CNJs; sem ``tribunal``, o índice vem dos dígitos do CNJ.
+                * ``tribunal`` (str | None): Sigla do tribunal (``"TJSP"``).
+                * ``ano_ajuizamento`` (int | None): Ano de ajuizamento.
+                * ``classe`` (str | None): Código da classe processual CNJ.
+                * ``assunto`` (list[str | int] | None): Códigos de assuntos
+                  CNJ.
+                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim``
+                  (str | date | None): Intervalo de ajuizamento, em
+                  ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``tipos_movimentacao`` (list[str] | None): Categorias de
+                  movimentação (``"decisao"``, ``"sentenca"``...).
+                * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
+                  de movimentos.
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador.
+                * ``query`` (dict[str, Any] | None): Query Elasticsearch que
+                  substitui todos os filtros acima.
 
         Returns:
             Uma linha por tribunal consultado, com colunas
@@ -376,12 +464,13 @@ class DatajudScraper(HTTPScraper):
                 contagem; as falhas anteriores vão numa nota do erro.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``data_ajuizamento_*`` fora de ISO 8601), quando
+                ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
+                início depois do fim), quando
                 ``ano_ajuizamento`` coexiste com ``data_ajuizamento_*``,
-                quando ``query`` coexiste com filtros amigaveis, ou
-                quando um nome em ``tipos_movimentacao`` nao esta mapeado.
-            ValueError: Quando nem ``tribunal`` nem ``numero_processo``
-                são informados, ou quando a sigla não tem alias mapeado.
+                quando ``query`` coexiste com filtros amigáveis, ou
+                quando um nome em ``tipos_movimentacao`` não está mapeado,
+                quando nem ``tribunal`` nem ``numero_processo`` são
+                informados, ou quando a sigla não tem alias mapeado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -398,11 +487,10 @@ class DatajudScraper(HTTPScraper):
             ...     tipos_movimentacao=["decisao"],
             ... )
 
-        See also:
+        See Also:
             :meth:`listar_processos` — usa o mesmo conjunto de filtros mas
             baixa os processos.
         """
-        _pop_plural_aliases(kwargs)
         try:
             inp = InputContarProcessosDataJud(**kwargs)
         except ValidationError as exc:
@@ -414,8 +502,6 @@ class DatajudScraper(HTTPScraper):
             numero_processo=inp.numero_processo,
         )
 
-        movimentos_codigo = _resolve_movimentos_codigo(inp)
-
         # ``_resolve_aliases`` devolve uma list[(alias, cnjs_pra_esse_alias)]
         # — segue o mesmo padrão do ``listar_processos`` para que ``numero_processo``
         # cruzando vários tribunais funcione (cada tribunal recebe só os seus CNJs).
@@ -425,17 +511,7 @@ class DatajudScraper(HTTPScraper):
             # depois do último, como entre as páginas de ``listar_processos``.
             if indice:
                 time.sleep(self.sleep_time)
-            payload = build_contar_processos_payload(
-                numero_processo=cnjs,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
-                movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-            )
+            payload = build_contar_processos_payload(inp, numero_processo=cnjs)
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
                 api_response = self._buscar(alias, payload)
@@ -465,14 +541,7 @@ class DatajudScraper(HTTPScraper):
 
     def _buscar(self, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
         """Busca no alias pelo perfil ``"busca"``; falhas sobem como em :func:`call_datajud_api`."""
-        return call_datajud_api(
-            base_url=self.BASE_API_URL,
-            alias=alias,
-            api_key=self.api_key,
-            requisitar=functools.partial(self._request_with_retry, perfil="busca"),
-            query_payload=query_payload,
-            verbose=self.verbose > 1,
-        )
+        return call_datajud_api(scraper=self, alias=alias, query_payload=query_payload)
 
     def _resolve_aliases(
         self,
@@ -486,136 +555,125 @@ class DatajudScraper(HTTPScraper):
         reutilizada por :meth:`contar_processos` sem duplicar código.
         """
         if tribunal:
-            alias = TRIBUNAL_TO_ALIAS.get(tribunal.upper())
-            if not alias:
-                raise ValueError(
-                    f"Tribunal {tribunal!r} não encontrado nos mappings do DataJud. "
-                    f"Verifique a sigla (ex: TJSP, TRT2, TRE-SP)."
-                )
-            return [(alias, numero_processo)]
-        if numero_processo:
-            return _group_cnjs_by_alias(numero_processo)
-        raise ValueError(
-            "É necessário especificar 'tribunal' (sigla) ou 'numero_processo' (CNJ)."
-        )
+            return [(TRIBUNAL_TO_ALIAS[tribunal.upper()], numero_processo)]
+        # O schema exige ``tribunal`` ou ``numero_processo`` e recusa a sigla sem alias.
+        return _group_cnjs_by_alias(numero_processo or [])
 
     def listar_processos(
         self,
-        paginas: int | list | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """Lista processos do DataJud via API publica do CNJ.
+        """Lista processos do DataJud via API pública do CNJ.
 
-        Filtros sao validados pelo schema :class:`InputListarProcessosDataJud`
+        Filtros são validados pelo schema :class:`InputListarProcessosDataJud`
         (``extra="forbid"``); kwargs desconhecidos viram ``TypeError`` com a
         mensagem ``DatajudScraper.listar_processos() got unexpected keyword
         argument(s): '<nome>'`` em vez de serem silenciosamente ignorados.
 
         Args:
+            paginas: Páginas 1-based. Aceita as 4 formas do contrato
+                único (refs #118): ``int`` (``3`` -> ``range(1, 4)``),
+                ``list`` (``[3, 5]`` devolve só as páginas 3 e 5), ``range``
+                (respeita ``start``/``stop``/``step``) e ``None`` (default,
+                todas). Como o cursor ``search_after`` só avança, a coleta
+                percorre as páginas de 1 até a maior pedida e descarta as que
+                não foram pedidas; o resultado vem na ordem do cursor.
             **kwargs: Filtros aceitos pelo schema
                 :class:`InputListarProcessosDataJud`. Listados abaixo (todos
                 opcionais; ``None`` = sem filtro):
 
                 * ``numero_processo`` (str | list[str] | None): CNJ formatado ou
                   lista de CNJs. Quando informado sem ``tribunal``, o alias-
-                  indice e inferido pelos digitos ``id_justica`` (pos. 14) +
-                  ``id_tribunal`` (pos. 15-16). CNJs invalidos ou nao
-                  mapeados emitem ``UserWarning`` e sao ignorados.
+                  índice é inferido pelos dígitos ``id_justica`` (pos. 14) +
+                  ``id_tribunal`` (pos. 15-16). CNJs inválidos ou não
+                  mapeados emitem ``UserWarning`` e são ignorados.
                 * ``tribunal`` (str | None): Sigla do tribunal (ex.: ``"TJSP"``,
                   ``"TRT2"``, ``"TRE-SP"``). Mutuamente exclusivo com
-                  inferencia via ``numero_processo``.
+                  inferência via ``numero_processo``.
                 * ``ano_ajuizamento`` (int | None): Filtra por ano de ajuizamento.
                   Backend recebe ``range`` dual em ``dataAjuizamento`` (ISO
                   ``YYYY-01-01`` + compacto ``YYYYMMDDhhmmss``). Mutuamente
                   exclusivo com ``data_ajuizamento_inicio``/``_fim``.
-                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str | None):
-                  Range de data de ajuizamento, formato ``YYYY-MM-DD`` (ISO
-                  8601). Backend recebe ``bool.should`` com 2 ``range`` em
-                  ``dataAjuizamento`` (ISO + compacto), mesmo padrao dual-
+                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str | date | None):
+                  Range de data de ajuizamento, em ``DD/MM/AAAA``,
+                  ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD`` ou ``date``,
+                  como no resto da biblioteca. Backend recebe ``bool.should`` com 2 ``range`` em
+                  ``dataAjuizamento`` (ISO + compacto), mesmo padrão dual-
                   format do ``ano_ajuizamento`` (refs #51). Pode informar
-                  apenas inicio, apenas fim, ou ambos. **Nao** ha alias
-                  ``data_inicio``/``data_fim`` aqui (a convencao generica
-                  do projeto mapeia esses para ``data_julgamento_*``, e o
-                  DataJud filtra por ajuizamento, nao julgamento).
-                * ``classe`` (str | None): Codigo da classe processual CNJ.
-                * ``assunto`` (list[str | int] | None): Lista de codigos de
+                  apenas início, apenas fim, ou ambos. O nome diz a data:
+                  o DataJud filtra por ajuizamento, não por julgamento.
+                * ``classe`` (str | None): Código da classe processual CNJ.
+                * ``assunto`` (list[str | int] | None): Lista de códigos de
                   assuntos CNJ (TPU). Aceita int e str — int e a forma
-                  natural (codigos TPU sao inteiros); str e aceita por
+                  natural (códigos TPU são inteiros); str é aceita por
                   compatibilidade. O schema normaliza para str antes do
-                  payload, ja que o Elasticsearch coage int -> str em
+                  payload, já que o Elasticsearch coage int -> str em
                   campos ``keyword``. Backend: ``terms`` em
-                  ``assuntos.codigo``. ``assuntos`` (plural) e aceito como
-                  alias deprecado. Refs #232.
-                * ``tipos_movimentacao`` (list[str] | None): Nomes amigaveis de
-                  categorias de movimentacao (ex.: ``["decisao", "sentenca"]``).
+                  ``assuntos.codigo``.
+                * ``tipos_movimentacao`` (list[str] | None): Nomes amigáveis de
+                  categorias de movimentação (ex.: ``["decisao", "sentenca"]``).
                   Resolvidos via ``TIPOS_MOVIMENTACAO`` para uma lista plana
-                  de codigos TPU CNJ. Para nomes nao mapeados, usar
+                  de códigos TPU CNJ. Para nomes não mapeados, usar
                   ``movimentos_codigo`` direto. Categorias atuais:
                   ``decisao``, ``sentenca``, ``julgamento``, ``tutela``,
                   ``transito_julgado``.
-                * ``movimentos_codigo`` (list[int | str] | None): Codigos TPU
-                  CNJ diretos. Aceita int e str — int e a forma natural;
-                  str e aceita por conveniencia (ex.: vinda de planilha/
-                  CSV) e normalizada para int antes do payload.
+                * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
+                  CNJ diretos. Aceita int e str — int é a forma natural;
+                  str é aceita por conveniência (ex.: vinda de planilha/
+                  CSV) é normalizada para int antes do payload.
                   Concatenado com a lista resolvida de
-                  ``tipos_movimentacao`` (uniao). Backend: ``terms`` em
+                  ``tipos_movimentacao`` (união). Backend: ``terms`` em
                   ``movimentos.codigo``.
-                * ``orgao_julgador`` (str | None): Nome do orgao julgador (ex.:
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador (ex.:
                   ``"Vara Civel de Brasilia"``). Backend: ``match`` em
                   ``orgaoJulgador.nome``.
                 * ``query`` (dict[str, Any] | None): **Override total** da query Elasticsearch.
                   Quando fornecido, vira a chave ``query`` do payload
                   literalmente. Mutuamente exclusivo com TODOS os filtros
-                  amigaveis acima (``numero_processo``, ``ano_ajuizamento``,
+                  amigáveis acima (``numero_processo``, ``ano_ajuizamento``,
                   ``classe``, ``assunto``, ``data_ajuizamento_*``,
                   ``tipos_movimentacao``, ``movimentos_codigo``,
-                  ``orgao_julgador``). Exige ``tribunal`` explicito (sem
-                  inferencia via CNJ). Em troca, oferece paridade com
-                  requisicao direta a ``/<alias>/_search`` —
+                  ``orgao_julgador``). Exige ``tribunal`` explícito (sem
+                  inferência via CNJ). Em troca, oferece paridade com
+                  requisição direta a ``/<alias>/_search`` —
                   ``must_not``, ``should`` com ``minimum_should_match``,
-                  ``range`` em campos arbitrarios, ``wildcard``, ``nested``,
-                  etc. ``size``/``sort``/``_source``/``search_after`` (paginacao)
+                  ``range`` em campos arbitrários, ``wildcard``, ``nested``,
+                  etc. ``size``/``sort``/``_source``/``search_after`` (paginação)
                   continuam sendo controlados pela biblioteca. Shape oficial
                   documentado em https://datajud-wiki.cnj.jus.br/api-publica/.
                 * ``mostrar_movs`` (bool): Se ``True``, inclui
                   ``movimentos``/``movimentacoes`` no ``_source``. Default
-                  ``False`` (paginacao mais leve).
-                * ``paginas`` (int | list[int] | range): Intervalo 1-based.
-                  Aceita as 4 formas do contrato unico (refs #118):
-                  ``int`` (``3`` -> ``range(1, 4)``), ``list``
-                  (``[3, 5]`` -> ``range(3, 6)``, baixa 3-5 contiguamente
-                  porque o cursor ``search_after`` e forwards-only),
-                  ``range`` (respeita ``start``/``stop``/``step``) e ``None``
-                  (default, todas). Como o cursor e sequencial, ranges que
-                  comecam depois de 1 percorrem e descartam as paginas
-                  anteriores antes de devolver apenas as solicitadas.
-                * ``tamanho_pagina`` (int): Hits por requisicao (default
-                  5000, range 10-10000 conforme cap da API publica). Em
+                  ``False`` (paginação mais leve).
+                * ``tamanho_pagina`` (int): Hits por requisição (default
+                  5000, range 10-10000 conforme cap da API pública). Em
                   caso de ``HTTP 504``/``Timeout``, o client refaz a
                   chamada com ``size // 4`` automaticamente (1 retry,
-                  ``UserWarning``) e passa a buscar cada pagina em pedacos
-                  desse tamanho; ``paginas`` continua contando paginas de
-                  ``tamanho_pagina``. Ainda assim, valores proximos de
-                  10000 sao instaveis na pratica.
-
-        Aliases deprecados:
-            Sem aliases nesta API — DataJud nao tem ``pesquisa`` nem
-            filtros de data baseados em ``DD/MM/AAAA``, entao o
-            pipeline canonico ``normalize_pesquisa``/``normalize_datas``
-            nao se aplica. Todos os filtros aceitam apenas o nome
-            canonico listado acima.
+                  ``UserWarning``) e passa a buscar cada página em pedaços
+                  desse tamanho; ``paginas`` continua contando páginas de
+                  ``tamanho_pagina``. Ainda assim, valores próximos de
+                  10000 são instáveis na pratica.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada busca vai para ela com o cursor
+                  ``search_after`` da seguinte, cada alias na sua parte, e
+                  repetir a chamada com os mesmos parâmetros e a mesma pasta
+                  continua de onde parou: o alias concluído não é pedido de
+                  novo, e o incompleto segue do cursor da última busca
+                  gravada. O retorno e o ``resultado`` do
+                  ``ColetaParcialError`` trazem a pasta inteira. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (traduzido de
+            TypeError: Quando um kwarg desconhecido é passado (traduzido de
                 ``ValidationError`` por ``raise_on_extra_kwargs``).
-            ValidationError: Quando um filtro tem formato invalido (ex.:
-                ``ano_ajuizamento`` nao-int, ``data_ajuizamento_*`` fora de
-                ISO 8601), quando ``ano_ajuizamento`` coexiste com
+            ValidationError: Quando um filtro tem formato inválido (ex.:
+                ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` ilegível,
+                mesmo sozinho, ou com o início depois do fim), quando ``ano_ajuizamento`` coexiste com
                 ``data_ajuizamento_*``, quando ``query`` coexiste com
-                filtros amigaveis, ou quando um nome em ``tipos_movimentacao``
-                nao esta mapeado.
-            ValueError: Quando nem ``tribunal`` nem ``numero_processo`` sao
-                informados, ou quando a sigla nao tem alias mapeado.
+                filtros amigáveis, quando um nome em ``tipos_movimentacao``
+                não está mapeado, quando nem ``tribunal`` nem
+                ``numero_processo`` são informados, ou quando a sigla não tem
+                alias mapeado.
             ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
                 impedir a conclusão da coleta. ``erro.resultado`` contém os
                 registros preservados e ``erro.falhas`` contém as causas. Na
@@ -623,7 +681,9 @@ class DatajudScraper(HTTPScraper):
                 (status em ``.response.status_code``), ``RetryExhaustedError``
                 (429, 502 ou 503 em todas as tentativas, status em
                 ``.status_code``), ``requests.Timeout``, erro de conexão ou
-                ``requests.JSONDecodeError`` (resposta 200 que não é JSON).
+                ``InvalidJSONResponseError`` (resposta 200 que não é JSON, com
+                URL, status e o começo do corpo em ``.url``, ``.status_code`` e
+                ``.snippet``).
                 O 401 (chave inválida) interrompe a coleta no alias em que
                 ocorre: os aliases seguintes não são consultados, e a mensagem
                 os lista.
@@ -633,6 +693,10 @@ class DatajudScraper(HTTPScraper):
                 ``erro.resultado``. Na página 1, ``hits.total`` fora do
                 formato que :meth:`contar_processos` exige (objeto com
                 ``value`` inteiro e ``relation`` ``"eq"``/``"gte"``) também.
+                A busca cujo último ``sort`` não vem depois do
+                ``search_after`` enviado (o cursor não avançou, e a página
+                repetiria uma anterior) levanta, com causa
+                ``PaginaInesperadaError``.
 
         Returns:
             Um DataFrame com uma linha por processo. ``extra``
@@ -663,36 +727,45 @@ class DatajudScraper(HTTPScraper):
             ...     paginas=1,
             ... )
 
-        See also:
+        See Also:
             :class:`InputListarProcessosDataJud` — fonte da verdade dos
             filtros aceitos.
         """
         paginas_norm = normalize_paginas(paginas)
-        _pop_plural_aliases(kwargs)
         try:
             inp = InputListarProcessosDataJud(paginas=paginas_norm, **kwargs)
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "DatajudScraper.listar_processos()")
             raise
-        # Listas viram o intervalo contiguo exigido pelo cursor forwards-only.
-        paginas_datajud = inp.paginas_normalizadas
-        if isinstance(paginas_datajud, list):
-            paginas_datajud = range(min(paginas_datajud), max(paginas_datajud) + 1)
-
         aliases = self._resolve_aliases(
             tribunal=inp.tribunal,
             numero_processo=inp.numero_processo,
         )
-        return self._listar_aliases(aliases, inp, _resolve_movimentos_codigo(inp), paginas_datajud)
+        coletado = baixar_com_retomada(
+            inp,
+            tribunal="DataJud",
+            metodo="listar_processos",
+            unidade="cursor",
+            baixar=lambda retomada: self._listar_aliases(aliases, inp, inp.paginas_normalizadas, retomada),
+        )
+        if isinstance(coletado, str):
+            return tabela_da_retomada(
+                coletado, lambda _: _tabela_vazia(), tribunal="DataJud", metodo="listar_processos",
+            )
+        return coletado
 
     def _listar_aliases(
         self,
         aliases: list[AliasSelection],
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
-        paginas: range | None,
+        paginas: Paginas | None,
+        retomada: Retomada | None = None,
     ) -> pd.DataFrame:
-        """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 encerra a coleta."""
+        """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 encerra a coleta.
+
+        Com ``retomada``, cada alias grava na sua parte da pasta, e o
+        ``ColetaParcialError`` traz a pasta inteira em ``resultado``.
+        """
         frames = []
         falhas = []
         diagnosticos = []
@@ -703,13 +776,13 @@ class DatajudScraper(HTTPScraper):
                     alias=alias,
                     numero_processo=cnjs,
                     inp=inp,
-                    movimentos_codigo=movimentos_codigo,
                     paginas=paginas,
+                    retomada=None if retomada is None else retomada.parte(alias),
                 )
             except ColetaParcialError as exc:
                 frame = exc.resultado
                 falhas.extend(exc.falhas)
-                diagnosticos.append(str(exc))
+                diagnosticos.append(texto_do_erro(exc))
                 token_recusado = next((causa for *_, causa in exc.falhas if e_token_invalido(causa)), None)
             frames.append(frame)
             if token_recusado is not None:  # A chave inválida recusa todos os aliases.
@@ -717,11 +790,9 @@ class DatajudScraper(HTTPScraper):
         if nao_consultados := aliases[len(frames):]:
             diagnosticos.append(_aliases_nao_consultados(nao_consultados))
 
-        non_empty = [frame for frame in frames if not frame.empty]
-        resultado = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame()
+        resultado = juntar_tabelas(frames, _tabela_vazia())
         if falhas:
-            mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
-            raise ColetaParcialError(mensagem, resultado=resultado, falhas=falhas) from token_recusado or falhas[0][2]
+            _levantar_coleta_parcial(diagnosticos, falhas, token_recusado or falhas[0][2], resultado, retomada)
         return resultado
 
     def _listar_processos_por_alias(
@@ -730,12 +801,23 @@ class DatajudScraper(HTTPScraper):
         alias: str,
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
-        paginas: range | None,
+        paginas: Paginas | None,
+        retomada: Retomada | None = None,
     ) -> pd.DataFrame:
-        """Percorre o cursor físico e agrega somente as páginas solicitadas."""
-        frames: list[pd.DataFrame] = []
-        total = None if paginas is None else len(paginas)
+        """Percorre o cursor físico e agrega somente as páginas solicitadas.
+
+        Com ``retomada`` (a parte do alias), cada busca vai para a pasta com o
+        estado do cursor depois dela, e a não pedida, sem linhas, só pelo
+        estado; o iterador confere a busca (resposta parcial, fim do cursor
+        antes do total) antes de entregá-la, e a que levanta ali não fica na
+        pasta: a retomada a pede de novo.
+        O fim do cursor conclui a parte. As linhas ficam na pasta, e o
+        retorno, vazio.
+        """
+        coleta: ColetaPorCursor[pd.DataFrame] = ColetaPorCursor(
+            retomada, lambda frame: _tabela_vazia() if frame is None else frame,
+        )
+        total = None if paginas is None else len(paginas_unicas(paginas))
         pbar = tqdm(
             total=total,
             desc=f"Paginando {alias}",
@@ -748,14 +830,15 @@ class DatajudScraper(HTTPScraper):
             # página 1, que alimenta o diagnóstico mesmo com ``paginas`` que a pula,
             # e os hits das páginas pedidas antes desta, a mesma contagem das
             # mensagens de falha do próprio iterador.
-            for current_page, api_response, total_info, recebidos in self._iter_process_pages(
+            for current_page, api_response, total_info, recebidos, estado in self._iter_process_pages(
                 alias=alias,
                 numero_processo=numero_processo,
                 inp=inp,
-                movimentos_codigo=movimentos_codigo,
                 paginas=paginas,
+                coleta=coleta,
             ):
-                if paginas is not None and current_page not in paginas:
+                if not pagina_pedida(paginas, current_page):
+                    coleta.guardar(None, estado)
                     continue
                 frame = _parse_pagina(
                     api_response,
@@ -774,17 +857,26 @@ class DatajudScraper(HTTPScraper):
                         current_page,
                     )
                     break
-                frames.append(frame)
+                coleta.guardar(frame, estado)
                 # Depois do fallback, a página chega em pedaços: a barra avança no primeiro.
                 pbar.update(int(current_page != ultima_pagina_contada))
                 ultima_pagina_contada = current_page
         except ColetaParcialError as exc:
-            exc.resultado = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+            exc.resultado = _juntar_frames(coleta.guardadas)
             raise
         finally:
             pbar.close()
+        coleta.concluir()
+        return _juntar_frames(coleta.guardadas)
 
-        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    def _buscar_pedaco(
+        self, alias: str, query_payload: dict[str, Any], diagnostico: Callable[[], str],
+    ) -> dict[str, Any]:
+        """Uma busca do cursor; a falha de transporte sobe como coleta parcial, com o diagnóstico da página."""
+        try:
+            return self._buscar(alias, query_payload)
+        except FALHAS_DE_TRANSPORTE as exc:
+            _falha_pagina(diagnostico() + _sufixo_causa(exc), exc)
 
     def _iter_process_pages(
         self,
@@ -792,9 +884,9 @@ class DatajudScraper(HTTPScraper):
         alias: str,
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
-        paginas: range | None,
-    ) -> Iterator[tuple[int, dict[str, Any], dict[str, Any] | None, int]]:
+        paginas: Paginas | None,
+        coleta: ColetaPorCursor[pd.DataFrame],
+    ) -> Iterator[tuple[int, dict[str, Any], dict[str, Any] | None, int, dict[str, Any] | None]]:
         """Percorre o cursor físico até a última página necessária.
 
         Entrega cada busca com o número da página de ``tamanho_pagina`` a que
@@ -804,43 +896,48 @@ class DatajudScraper(HTTPScraper):
         fallback de 504/timeout, uma página chega em vários pedaços do
         ``size`` reduzido, cortados na fronteira dela, para que ``paginas``
         continue contando páginas do tamanho pedido (#513).
+
+        Entrega também o estado do cursor depois da busca (``search_after``,
+        ``percorridos``, ``recebidos``; ``None`` no fim), que ``coleta``
+        guarda com ela (a unidade da retomada é a busca, e conta os pedaços)
+        e de onde a sessão seguinte continua. A retomada volta ao ``size`` de
+        ``tamanho_pagina``, e o primeiro pedaço corta na fronteira da página
+        em que parou: o fallback é da sessão que o sofreu. O total lido na
+        primeira busca de cada sessão vai para :meth:`ColetaPorCursor.observar`,
+        que avisa quando mudou; o total da sessão que começou a percorrer o
+        cursor vai com ele, para a folga do término prematuro
+        (``_FimPagina.folga``). Com a pasta, a busca passa pelas conferências
+        antes de entregue: a que falha não vai para a pasta, e a retomada a
+        pede de novo.
         """
-        current_page = 1
+        if coleta.concluida:  # parte concluída numa sessão anterior
+            return
+        # ``recebidos`` e o total alimentam o diagnóstico do ColetaParcialError: quanto já veio
+        # das páginas pedidas e quanto a consulta encontrou (``hits.total`` da página 1).
+        search_after, recebidos, percorridos, total_base = _estado_inicial(coleta.cursor)
         tamanho_pagina = inp.tamanho_pagina
         # Teto de cada busca: começa em ``tamanho_pagina`` e só cai com o fallback.
         size_maximo = tamanho_pagina
-        search_after: list[Any] | None = None
-        last_page = None if paginas is None else paginas[-1]
-        # Alimentam o diagnóstico do ColetaParcialError: quanto já veio das páginas pedidas e
-        # quanto a consulta encontrou (``hits.total`` da página 1).
-        recebidos = 0
-        percorridos = 0
+        last_page = None if paginas is None else maior_pagina(paginas)
+        current_page = percorridos // tamanho_pagina + 1
         total_info: dict[str, Any] | None = None
-        while last_page is None or current_page <= last_page:
+        folga = 0
+        while _pagina_por_buscar(current_page, last_page):
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
             query_payload = build_listar_processos_payload(
+                inp,
                 numero_processo=numero_processo,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
-                movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-                mostrar_movs=inp.mostrar_movs,
                 tamanho_pagina=size_pedido,
                 search_after=search_after,
             )
-            try:
-                api_response = self._buscar(alias, query_payload)
-            except FALHAS_DE_TRANSPORTE as exc:
-                mensagem = _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
-                _falha_pagina(mensagem + _sufixo_causa(exc), exc)
+            diagnostico = functools.partial(_mensagem_falha_parcial, alias, current_page, recebidos, total_info)
+            api_response = self._buscar_pedaco(alias, query_payload, diagnostico)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
+            _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
+                total_base, folga = _base_e_folga(total_base, total_info["value"])
             effective_size = query_payload["size"]
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
@@ -850,18 +947,27 @@ class DatajudScraper(HTTPScraper):
                 effective_size=effective_size,
             )
             recebidos_antes = recebidos
-            if paginas is None or current_page in paginas:
+            if pagina_pedida(paginas, current_page):
                 recebidos += len(hits)
             proxima_pagina = percorridos // tamanho_pagina + 1
-            contexto = _FimPagina(alias, current_page, recebidos, last_page, proxima_pagina)
+            contexto = _FimPagina(alias, current_page, recebidos, last_page, proxima_pagina, folga)
             _verificar_pagina_vazia(api_response, effective_size, total_info, percorridos, contexto)
-            yield current_page, api_response, total_info, recebidos_antes
-            # Depois do ``yield``: o consumidor já guardou os hits válidos da página.
-            _verificar_resposta_parcial(api_response, total_info, contexto)
+            conferir = functools.partial(
+                _conferir_busca, api_response, hits, effective_size, total_info,
+                (contexto, percorridos, next_search_after is None),
+            )
+            if coleta.na_pasta:  # antes do ``yield``: a busca que falha não vai para a pasta
+                conferir()
+            # Só a primeira busca da sessão, e depois das conferências: o total da resposta parcial não conta.
+            coleta.observar(-(-total_info["value"] // tamanho_pagina), total_info["value"])
+            yield current_page, api_response, total_info, recebidos_antes, _estado_do_cursor(
+                next_search_after, percorridos, recebidos, total_base,
+            )
+            if not coleta.na_pasta:  # depois do ``yield``: o consumidor já guardou os hits válidos
+                conferir()
             if next_search_after is None:
-                _verificar_fim_pagina(hits, effective_size, total_info, percorridos, contexto)
                 return
             search_after = next_search_after
             current_page = proxima_pagina
-            if last_page is None or current_page <= last_page:
+            if _pagina_por_buscar(current_page, last_page):
                 time.sleep(self.sleep_time)

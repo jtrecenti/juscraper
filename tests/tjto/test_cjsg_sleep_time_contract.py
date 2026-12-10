@@ -12,6 +12,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._helpers import load_sample
 
 SLEEP_VALUE = 0.42
@@ -25,7 +26,7 @@ def _add_post(query: str, *, start: int, sample_path: str, instancia: str = "2")
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(query, start=start, tip_criterio_inst=instancia),
+            build_cjsg_payload(InputCJSGTJTO(pesquisa=query), start=start, instancia=instancia),
             allow_blank=True,
         )],
     )

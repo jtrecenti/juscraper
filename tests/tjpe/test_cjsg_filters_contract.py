@@ -5,7 +5,9 @@ TJPE e JSF/RichFaces: filtros viajam como campos form-urlencoded no corpo do
 a suite usa ``OrderedRegistry`` (mesmo padrao do
 :mod:`tests.tjpe.test_cjsg_contract`) e cada teste registra GET + POST em ordem.
 
-Cada teste responde o POST com ``no_results.html`` ("Nenhum documento
+Os testes passam ``meio_tramitacao``, para uma busca só, salvo o da data de
+julgamento, que faz as duas e usa a amostra dessa busca. Cada teste
+responde o POST com ``no_results.html`` ("Nenhum documento
 encontrado"). O scraper reconhece a pagina por :func:`is_sem_resultados_page`
 e retorna lista vazia, com ``UserWarning``, antes de qualquer AJAX de
 paginacao — duas chamadas HTTP bastam para fechar o contrato dos campos do
@@ -18,17 +20,22 @@ em :func:`test_cjsg_unknown_kwarg_raises`.
 """
 from __future__ import annotations
 
-import warnings
 from datetime import date, datetime, timezone
 
 import pandas as pd
 import pytest
 import responses
+from responses.matchers import urlencoded_params_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
-from tests.tjpe.test_cjsg_contract import CONSULTA_URL
+from tests._helpers import (
+    ALIASES_REMOVIDOS,
+    assert_unknown_kwarg_raises,
+    load_sample,
+    urlencoded_body_subset_matcher,
+)
+from tests.tjpe.test_cjsg_contract import CONSULTA_URL, DOIS_TIPOS, ESCOLHA_URL
 
 FORM = "formPesquisaJurisprudencia"
 
@@ -46,11 +53,11 @@ def _add_get_consulta() -> None:
     )
 
 
-def _add_post_no_results(*, match=None) -> None:
+def _add_post_consulta(sample: str = "cjsg/no_results.html", *, match=None) -> None:
     responses.add(
         responses.POST,
         CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/no_results.html"),
+        body=load_sample("tjpe", sample),
         status=200,
         content_type="text/html; charset=UTF-8",
         match=match or [],
@@ -72,7 +79,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         f"{FORM}:tipoAcordao": "on",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     df = jus.scraper("tjpe").cjsg(
         "dano moral",
@@ -89,6 +96,78 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     assert df.empty
 
 
+#: Corpo do POST que o navegador mandou ao clicar em "Pesquisar" (Chrome,
+#: 01/12/2026): "dano", 15/01/2025 nas duas datas do calendário e só
+#: "Acórdãos" marcado. ViewState e id do botão trocados pelos da
+#: ``step_01_consulta.html``. O portal trouxe 27 acórdãos, os mesmos do raspador.
+CORPO_DO_NAVEGADOR = {
+    FORM: FORM,
+    f"{FORM}:inputBuscaSimples": "dano",
+    f"{FORM}:checkAtivarExplicacoes": "on",
+    "tipo_processo": "NPU",
+    f"{FORM}:j_id46": "",
+    f"{FORM}:j_id48": "",
+    f"{FORM}:numeroAntigoDigito": "",
+    f"{FORM}:numeroAntigoBarramento": "",
+    f"{FORM}:j_id59InputDate": "15/01/2025",
+    f"{FORM}:j_id59InputCurrentDate": "01/2025",
+    f"{FORM}:periodoFimInputDate": "15/01/2025",
+    f"{FORM}:periodoFimInputCurrentDate": "01/2025",
+    f"{FORM}:selectRelator": "",
+    f"{FORM}:selectClasseCNJ": "",
+    f"{FORM}:selectAssuntoCNJ": "",
+    f"{FORM}:selectMeioTramitacao": "",
+    f"{FORM}:tipoAcordao": "on",
+    "javax.faces.ViewState": "j_id1",
+    f"{FORM}:j_id101": f"{FORM}:j_id101",
+}
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_data_de_julgamento_vai_como_no_navegador(mocker):
+    """A busca com data manda o corpo do navegador, salvo quatro campos.
+
+    O raspador não manda a caixa "ativar explicações" (só muda a tela), manda
+    o mês do calendário congelado (com ele, a busca trouxe os mesmos 27
+    acórdãos, 01/12/2026), marca os dois tipos de decisão, como o formulário
+    abre, para ler a contagem de cada um na escolha, e, no lugar do meio
+    vazio ("Ambos"), faz a busca com ``"FISICO"`` e depois com
+    ``"ELETRONICO"``. A escolha da segunda é a de outra busca: o que se
+    confere aqui é o corpo. A primeira responde "Nenhum
+    documento encontrado", sem aviso, porque a segunda traz a amostra dessa
+    busca, conferida antes de gravada; cada linha sai com a data pedida.
+    """
+    mocker.patch("time.sleep")
+    esperado = {
+        **CORPO_DO_NAVEGADOR,
+        f"{FORM}:j_id59InputCurrentDate": "04/2026",
+        f"{FORM}:periodoFimInputCurrentDate": "04/2026",
+        **DOIS_TIPOS,
+    }
+    del esperado[f"{FORM}:checkAtivarExplicacoes"]
+    _add_get_consulta()
+    _add_post_consulta(
+        match=[urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "FISICO"}, allow_blank=True)]
+    )
+    _add_get_consulta()
+    _add_post_consulta(
+        "cjsg/escolha_janela.html",
+        match=[
+            urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "ELETRONICO"}, allow_blank=True)
+        ],
+    )
+    responses.add(
+        responses.POST, ESCOLHA_URL, body=load_sample("tjpe", "cjsg/data_julgamento_resultado.html"), status=200
+    )
+
+    df = jus.scraper("tjpe").cjsg(
+        "dano", paginas=1, data_julgamento_inicio="15/01/2025", data_julgamento_fim="15/01/2025"
+    )
+
+    assert len(df) == 5
+    assert set(df["data_julgamento"]) == {date(2025, 1, 15)}
+
+
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
@@ -99,146 +178,33 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
         f"{FORM}:periodoFimInputDate": "31/03/2024",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     resultado = getattr(jus.scraper("tjpe"), metodo)(
         "dano moral",
         paginas=1,
         data_julgamento_inicio=date(2024, 1, 1),
         data_julgamento_fim=datetime(2024, 3, 31, 15, 30, tzinfo=timezone.utc),
+        meio_tramitacao="FISICO",
     )
     assert len(resultado) == 0
 
 
+@pytest.mark.parametrize("tipo_decisao", ["acordaos", "monocraticas", "todos"])
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_tipo_decisao_monocraticas_marks_only_monocratica_checkbox(mocker):
-    """``tipo_decisao='monocraticas'`` ativa so o checkbox tipoDecisaoMonocratica."""
-    mocker.patch("time.sleep")
+def test_cjsg_qualquer_tipo_decisao_marca_os_dois_tipos(mocker, tipo_decisao):
+    """A busca marca tipoAcordao, tipoDecisaoMonocratica e tipoTodos, qualquer que seja o ``tipo_decisao``.
 
-    monocratica = f"{FORM}:tipoDecisaoMonocratica"
-    acordao = f"{FORM}:tipoAcordao"
-    todos = f"{FORM}:tipoTodos"
-
-    def assert_only_monocratica(request):
-        parsed = corpo_form_enviado(request)
-        if parsed.get(monocratica) != "on":
-            return False, "tipoDecisaoMonocratica ausente"
-        if acordao in parsed:
-            return False, "tipoAcordao nao deveria estar presente"
-        if todos in parsed:
-            return False, "tipoTodos nao deveria estar presente"
-        return True, ""
-
-    _add_get_consulta()
-    _add_post_no_results(match=[assert_only_monocratica])
-
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_tipo_decisao_todos_marks_all_three_checkboxes(mocker):
-    """``tipo_decisao='todos'`` ativa tipoAcordao + tipoDecisaoMonocratica + tipoTodos."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:tipoAcordao": "on",
-        f"{FORM}:tipoDecisaoMonocratica": "on",
-        f"{FORM}:tipoTodos": "on",
-    }
-    _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
-
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """O alias deprecado ``query`` e normalizado antes do form ser montado."""
+    Só a escolha com os dois tipos diz se a busca chegou ao teto de 1000
+    documentos, que o portal aplica aos dois somados; o tipo pedido é
+    escolhido nela.
+    """
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:inputBuscaSimples": "dano moral"})]
-    )
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(DOIS_TIPOS)])
 
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpe").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao=tipo_decisao, meio_tramitacao="FISICO")
     assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """O alias deprecado ``termo`` tambem e normalizado para ``pesquisa``."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:inputBuscaSimples": "dano moral"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpe").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_classe_cnj_alias_emits_deprecation_warning(mocker):
-    """``classe_cnj`` e alias deprecado de ``classe`` (consumido por
-    :func:`resolve_deprecated_alias` no client antes do envio)."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectClasseCNJ": "100"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="classe_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, classe_cnj="100")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_assunto_cnj_alias_emits_deprecation_warning(mocker):
-    """``assunto_cnj`` e alias deprecado de ``assunto``."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectAssuntoCNJ": "200"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="assunto_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, assunto_cnj="200")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio`` / ``data_fim`` mapeiam para ``data_julgamento_inicio`` /
-    ``data_julgamento_fim`` via :func:`normalize_datas` e chegam ao form com o
-    mesmo formato passado pelo usuario (``DD/MM/AAAA``)."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:j_id59InputDate": "01/01/2024",
-        f"{FORM}:periodoFimInputDate": "31/03/2024",
-    }
-    _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        df = jus.scraper("tjpe").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="01/01/2024",
-            data_fim="31/03/2024",
-        )
-
-    assert df.empty
-    msgs = [str(w.message) for w in caught if issubclass(w.category, DeprecationWarning)]
-    assert any("data_inicio" in m and "deprecado" in m for m in msgs)
-    assert any("data_fim" in m and "deprecado" in m for m in msgs)
 
 
 def test_cjsg_unknown_kwarg_raises():
@@ -251,4 +217,16 @@ def test_cjsg_unknown_kwarg_raises():
         "kwarg_inventado",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpe"), metodo),
+        [*ALIASES_REMOVIDOS, "classe_cnj", "assunto_cnj"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPEScraper.{metodo}()",
     )

@@ -1,0 +1,43 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "participante": "COSTA & TAVARES TRANSPORTES RODOVIARIOS DE CARGAS LTDA - CNPJ: 14.752.202/0001-02 (AGRAVANTE)",
+   "nome": "COSTA & TAVARES TRANSPORTES RODOVIARIOS DE CARGAS LTDA",
+   "tipo": "AGRAVANTE",
+   "procuradoria": null,
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": true,
+   "segredoJustica": false
+  },
+  {
+   "participante": "MATHEUS GOMES SETTI - OAB PR114501-A - CPF: ***.895.379-** (ADVOGADO)",
+   "nome": "MATHEUS GOMES SETTI",
+   "tipo": "ADVOGADO",
+   "procuradoria": null,
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": false,
+   "segredoJustica": false
+  },
+  {
+   "participante": "TIAGO GABRIEL WACULICZ ANDRADE - OAB PR114325 - CPF: ***.199.679-** (ADVOGADO)",
+   "nome": "TIAGO GABRIEL WACULICZ ANDRADE",
+   "tipo": "ADVOGADO",
+   "procuradoria": null,
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": false,
+   "segredoJustica": false
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 10,
+  "count": 3
+ }
+}

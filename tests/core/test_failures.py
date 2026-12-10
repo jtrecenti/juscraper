@@ -2,25 +2,29 @@
 from __future__ import annotations
 
 import logging
-from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
 import requests
 
 from juscraper.core import failures
+from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    ExtraAusenteError,
     InvalidJSONResponseError,
+    PaginaInesperadaError,
     RetryExhaustedError,
+    TxtcaptchaAusenteError,
     WafChallengeError,
 )
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
     EXEMPLOS_NO_AVISO,
+    MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
     STATUS_TOKEN_INVALIDO,
@@ -29,11 +33,16 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    descrever_erro,
+    e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    status_http,
+    texto_do_erro,
 )
 
 
@@ -134,15 +143,86 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
-def test_motivo_falha_ou_inesperada():
-    assert motivo_falha_ou_inesperada(_http_error(404)) == "http_404"
-    assert motivo_falha_ou_inesperada(requests.TooManyRedirects()) == "resposta_inesperada"
-    assert motivo_falha_ou_inesperada(ValueError("layout")) == "resposta_inesperada"
+def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
+    """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
+    falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
+    with pytest.warns(UserWarning, match=r"nao_encontrado\. nao_encontrado: a fonte diz 404\. Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
+
+
+@pytest.mark.parametrize(
+    ("falhas", "sinal"),
+    [
+        (["processo 1: timeout"], "a fonte diz 404"),
+        (["processo 2: nao_encontrado"], None),
+    ],
+    ids=["sem_nao_encontrado", "sem_sinal"],
+)
+def test_avisar_falhas_sem_nao_encontrado_ou_sem_sinal_nao_acrescenta_frase(falhas, sinal):
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado=sinal)
+
+
+class _ComMotivo(RuntimeError, failures.ErroComMotivo):
+    motivo = "limite_de_requisicoes"
+
+
+class _BaseDeFamilia(failures.ErroComMotivo):
+    """Base de família que deixa o ``motivo`` para as subclasses."""
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
+        (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
+        (_BaseDeFamilia("levantada direto"), "resposta_inesperada"),
+        (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
+        (OSError("leitura"), "resposta_inesperada"),
+        (_http_error(404), "http_404"),
+        (requests.TooManyRedirects(), "resposta_inesperada"),
+        (ValueError("layout"), "resposta_inesperada"),
+        (RetryExhaustedError(None, 3), "resposta_inesperada"),
+        (requests.HTTPError("sem resposta"), "resposta_inesperada"),
+    ],
+)
+def test_motivo_falha_ou_inesperada(exc, esperado):
+    """É a fonte única do motivo: o erro de gravação e o ``motivo`` da ``ErroComMotivo`` saem daqui, e não de cada lote.
+
+    O que :func:`motivo_falha` recusa (sem status ou sem resposta) sai
+    ``resposta_inesperada``, em vez de levantar ``TypeError`` no ``except`` do lote.
+    """
+    assert motivo_falha_ou_inesperada(exc) == esperado
+
+
+def test_pagina_inesperada_tem_motivo_resposta_inesperada():
+    erro = PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg")
+    assert motivo_falha(erro) == MOTIVO_RESPOSTA_INESPERADA
+    assert motivo_falha_ou_inesperada(erro) == MOTIVO_RESPOSTA_INESPERADA
 
 
 def test_avisar_falhas_sem_falha_nao_avisa(recwarn):
     avisar_falhas([], "Scraper.metodo", "download(s) de documento")
     assert len(recwarn) == 0
+
+
+def test_descrever_erro_traz_o_repr_e_as_notas():
+    erro = ValueError("x")
+    assert descrever_erro(erro) == "ValueError('x')"
+    erro.add_note("Primeira.")
+    erro.add_note("Segunda.")
+    # Sem o ponto final, que a frase de quem chama fecha.
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda"
+    assert texto_do_erro(erro) == "x Primeira. Segunda."
+
+
+def test_descrever_erro_aceita_nota_que_nao_e_texto():
+    """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
+    erro = ValueError("x")
+    vars(erro)["__notes__"] = [42]
+    assert descrever_erro(erro) == "ValueError('x') 42"
+    vars(erro)["__notes__"] = "não é lista"
+    assert descrever_erro(erro) == "ValueError('x')"
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():
@@ -170,6 +250,35 @@ def test_anotar_falhas_anteriores_so_com_falhas():
 def test_e_token_invalido(exc, esperado):
     assert e_token_invalido(exc) is esperado
     assert STATUS_TOKEN_INVALIDO == 401
+
+
+@pytest.mark.parametrize(
+    ("exc", "status", "esperado"),
+    [
+        (_http_error(404), 404, True),
+        (_http_error(404), 401, False),
+        (requests.HTTPError("sem resposta"), 404, False),
+        (RetryExhaustedError(404, 3), 404, False),
+        (requests.ConnectionError(), 404, False),
+    ],
+)
+def test_e_status(exc, status, esperado):
+    """Só o ``HTTPError`` com resposta e o status pedido; o ``RetryExhaustedError`` não é ``HTTPError``."""
+    assert e_status(exc, status) is esperado
+    assert e_status(exc, 500, status) is esperado
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (_http_error(503), 503),
+        (requests.HTTPError("sem resposta"), None),
+        (RetryExhaustedError(503, 3), None),
+        (requests.Timeout(), None),
+    ],
+)
+def test_status_http(exc, esperado):
+    assert status_http(exc) == esperado
 
 
 @pytest.mark.parametrize(
@@ -216,10 +325,20 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
-def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch):
-    """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
+def _relogio(mocker, *instantes: float) -> list[float]:
+    """As esperas do lote; o relógio do intervalo parado em 0 (espera = ``sleep_time``) ou nos ``instantes``."""
     pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
+    if instantes:
+        mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
+    else:
+        mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+    return pausas
+
+
+def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
+    """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
+    pausas = _relogio(mocker)
     motivos = {"a": None, "b": "http_500", "c": "bloqueio_anti_bot"}
     consultados: list[str] = []
 
@@ -240,14 +359,26 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(monkeypatch)
     assert consultas[3].pecas is not consultas[4].pecas
 
 
-def test_consultar_em_lote_sem_pausa_depois_do_ultimo(monkeypatch):
-    pausas: list[float] = []
-    monkeypatch.setattr(failures, "time", SimpleNamespace(sleep=pausas.append))
+def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
+    pausas = _relogio(mocker)
     consultas = consultar_em_lote(
         ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
+    """O intervalo conta do fim de uma consulta ao começo da seguinte: o processamento no meio abate da espera.
+
+    O laço é o de ``IntervaloEntrePedidos``, o mesmo da divisão por data e do eSAJ.
+    """
+    # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
+    pausas = _relogio(mocker, 10.0, 10.4, 11.4)
+    consultar_em_lote(
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
+    )
+    assert pausas == [pytest.approx(0.6)]
 
 
 def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():
@@ -292,6 +423,11 @@ def test_linhas_de_processos():
     ]
 
 
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
+
+
 def test_avisar_falhas_de_processos():
     esperado = r"X\.cpopg: 1 consulta\(s\) de processo falharam. Falhas: processo 2: timeout\."
     with pytest.warns(UserWarning, match=esperado):
@@ -321,12 +457,28 @@ def _buscar(erro: BaseException | None, html: str | None = None):
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
+        # Só o extra ausente propaga; outro ``ImportError`` é falha do CNJ.
+        (_buscar(ImportError("módulo interno")), (None, "resposta_inesperada")),
     ],
 )
 def test_consultar_processo(buscar, esperado):
     assert consultar_processo(buscar, "1", tribunal="TRF6", logger=logging.getLogger("teste")) == esperado
 
 
-def test_consultar_processo_propaga_import_error():
-    with pytest.raises(ImportError):
-        consultar_processo(_buscar(ImportError("txtcaptcha")), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+def test_consultar_processo_propaga_extra_ausente():
+    erro = TxtcaptchaAusenteError("TRF6")
+    with pytest.raises(ExtraAusenteError) as capturado:
+        consultar_processo(_buscar(erro), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+    assert capturado.value is erro
+
+
+def test_consultar_processo_busca_o_cnj_pedido():
+    pedidos: list[str] = []
+
+    def buscar(cnj: str) -> str:
+        pedidos.append(cnj)
+        return "<html>"
+
+    consultar_processo(buscar, "0000001-02.2024.4.01.3400", tribunal="TRF1", logger=logging.getLogger("teste"))
+
+    assert pedidos == ["0000001-02.2024.4.01.3400"]

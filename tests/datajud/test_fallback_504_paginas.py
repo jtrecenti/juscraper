@@ -18,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 
 URL = f"{datajud_client.DatajudScraper.BASE_API_URL}/api_publica_tjsp/_search"
 TOTAL = 2000
@@ -30,8 +30,13 @@ def _instalar_indice(
     *,
     com_sort: bool = True,
     total_a_partir_da_3a: object = TOTAL_EXATO,
+    ignoram_o_cursor: frozenset[int] = frozenset(),
 ) -> list[int]:
-    """Simula o ``_search`` com cursor ``search_after``; devolve os ``size`` pedidos."""
+    """Simula o ``_search`` com cursor ``search_after``; devolve os ``size`` pedidos.
+
+    As chamadas em ``ignoram_o_cursor`` (contadas a partir de 1) recomeçam do
+    primeiro processo, como o índice que ignora o ``search_after``.
+    """
     sizes: list[int] = []
 
     def responder(request):
@@ -39,10 +44,10 @@ def _instalar_indice(
         sizes.append(corpo["size"])
         if len(sizes) in chamadas_com_504:
             return 504, {}, ""
-        inicio = corpo.get("search_after", [0])[0]
+        inicio = 0 if len(sizes) in ignoram_o_cursor else corpo.get("search_after", [0])[0]
         fim = min(inicio + corpo["size"], TOTAL)
         hits = [
-            {"_source": {"numeroProcesso": f"{n:04d}"}, **({"sort": [n]} if com_sort else {})}
+            {"_id": f"id-{n:04d}", "_source": {"numeroProcesso": f"{n:04d}"}, **({"sort": [n]} if com_sort else {})}
             for n in range(inicio + 1, fim + 1)
         ]
         total = TOTAL_EXATO if len(sizes) <= 2 else total_a_partir_da_3a
@@ -148,3 +153,32 @@ def test_total_da_pagina_1_vem_so_do_primeiro_pedaco(scraper):
         df = scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=400)
 
     assert df["numeroProcesso"].tolist() == _numeros(1, 400)
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("tamanho_pagina", "pedaco_repetido", "mensagem"),
+    [
+        # 504 em size=400; os pedaços seguintes têm 100, e o 2º repete o 1º inteiro.
+        (400, 3, "devolveu o mesmo cursor da requisição"),
+        # 504 em size=450; os pedaços seguintes têm 112, 85, 85, 84, e o de 85 recomeça
+        # do início: termina no processo 85, antes do cursor enviado (112).
+        (450, 3, r"devolveu um cursor anterior ao da requisição \(\[112\]\)"),
+    ],
+)
+def test_pedaco_que_repete_outro_da_mesma_pagina_levanta(scraper, tamanho_pagina, pedaco_repetido, mensagem):
+    """Depois do fallback, o pedaço que recomeça do início não entra no resultado (o cursor não avançou).
+
+    Antes, a conferência pelos ``_id`` só comparava páginas diferentes, e os
+    pedaços da página 1 tinham todos o número 1: os processos repetidos
+    entravam no resultado.
+    """
+    _instalar_indice({1}, ignoram_o_cursor=frozenset({pedaco_repetido}))
+
+    with pytest.warns(UserWarning, match="504/timeout"), pytest.raises(ColetaParcialError, match=mensagem) as erro:
+        scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=tamanho_pagina)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 1
+    primeiro_pedaco = tamanho_pagina // 4
+    assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, primeiro_pedaco)
