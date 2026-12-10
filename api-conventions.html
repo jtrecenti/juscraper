@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -452,6 +452,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#migration-guide" id="toc-migration-guide" class="nav-link" data-scroll-target="#migration-guide">Migration Guide</a>
   <ul class="collapse">
   <li><a href="#juscraper.utils.sanitize_filename-deprecated-no-replacement" id="toc-juscraper.utils.sanitize_filename-deprecated-no-replacement" class="nav-link" data-scroll-target="#juscraper.utils.sanitize_filename-deprecated-no-replacement"><code>juscraper.utils.sanitize_filename</code>: deprecated, no replacement</a></li>
+  <li><a href="#jusbrscraper.auth_firefox-deprecated-use-auth_govbr" id="toc-jusbrscraper.auth_firefox-deprecated-use-auth_govbr" class="nav-link" data-scroll-target="#jusbrscraper.auth_firefox-deprecated-use-auth_govbr"><code>JusbrScraper.auth_firefox()</code>: deprecated, use <code>auth_govbr()</code></a></li>
   <li><a href="#deprecated-names-and-values-removed-in-0.7.0" id="toc-deprecated-names-and-values-removed-in-0.7.0" class="nav-link" data-scroll-target="#deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</a></li>
   <li><a href="#from-query-termo-to-pesquisa" id="toc-from-query-termo-to-pesquisa" class="nav-link" data-scroll-target="#from-query-termo-to-pesquisa">From <code>query</code> / <code>termo</code> to <code>pesquisa</code></a></li>
   <li><a href="#from-_de_ate-and-data_iniciofim-to-_inicio_fim" id="toc-from-_de_ate-and-data_iniciofim-to-_inicio_fim" class="nav-link" data-scroll-target="#from-_de_ate-and-data_iniciofim-to-_inicio_fim">From <code>_de/_ate</code> and <code>data_inicio/fim</code> to <code>_inicio/_fim</code></a></li>
@@ -806,6 +807,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.utils.sanitize_filename-deprecated-no-replacement" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.utils.sanitize_filename-deprecated-no-replacement"><code>juscraper.utils.sanitize_filename</code>: deprecated, no replacement</h3>
 <p><code>juscraper.utils.sanitize_filename</code> is deprecated since 0.7.0 and will be removed in 0.8.0. No part of juscraper uses it, and there is no replacement. Until then it still returns the same file name and emits a <code>DeprecationWarning</code>. If your code needs it, copy the function into your own project.</p>
+</section>
+<section id="jusbrscraper.auth_firefox-deprecated-use-auth_govbr" class="level3">
+<h3 class="anchored" data-anchor-id="jusbrscraper.auth_firefox-deprecated-use-auth_govbr"><code>JusbrScraper.auth_firefox()</code>: deprecated, use <code>auth_govbr()</code></h3>
+<p><code>JusbrScraper.auth_firefox()</code> is deprecated since 0.7.0 and will be removed in 0.8.0. Until then it still works, with the <code>firefox</code> extra, and emits a <code>DeprecationWarning</code>. It reads the PDPJ SSO session from the Firefox profile and does not keep the refresh token, so collection stops when the access token expires. Migrate to <code>auth_govbr()</code>, with the <code>govbr</code> extra (<code>pip install 'juscraper[govbr]'</code>): it logs in through gov.br in Chrome, Chromium or Edge, caches the token and renews it on its own (see <a href="./setup.html#jusbr-and-pdpj-authentication">Setup and access</a>). Where no windowed browser is available, pass a token you already have to <code>auth(token)</code>.</p>
 </section>
 <section id="deprecated-names-and-values-removed-in-0.7.0" class="level3">
 <h3 class="anchored" data-anchor-id="deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</h3>

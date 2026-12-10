@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -543,7 +543,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>jusbr.auth_govbr()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>If no browser is found, pass its executable to <code>auth_govbr(navegador=...)</code>. The token is cached in <code>~/.config/juscraper/pdpj_token.json</code> (or under <code>$XDG_CONFIG_HOME/juscraper/</code>), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to <code>auth(token)</code> or set the <code>PDPJ_JWT</code> environment variable (JusBR also accepts <code>JUSBR_JWT</code>).</p>
-<p>On JusBR, <code>auth_firefox()</code> reuses the SSO session already open in Firefox and requires the <code>firefox</code> extra (<code>pip install 'juscraper[firefox]'</code>).</p>
+<p>On JusBR, <code>auth_firefox()</code> reuses the SSO session already open in Firefox and requires the <code>firefox</code> extra (<code>pip install 'juscraper[firefox]'</code>). It is deprecated since 0.7.0 and will be removed in 0.8.0; use <code>auth_govbr()</code> instead (<a href="./api-conventions.html#jusbrscraper.auth_firefox-deprecated-use-auth_govbr">migration</a>).</p>
 </section>
 <section id="blocked-portals" class="level2">
 <h2 class="anchored" data-anchor-id="blocked-portals">Blocked portals</h2>
