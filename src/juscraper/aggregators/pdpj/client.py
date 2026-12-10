@@ -579,6 +579,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 * ``situacao_parte`` (str | None): situação da parte
                 * ``nome_representante`` (str | None): nome do representante
                 * ``oab_representante`` (str | None): OABs separadas por vírgula, como "GO64656,SP12345"
+                * ``cpf_representante`` (str | None): CPF do representante, com ou sem formatação
                 * ``href`` (str | None): caminho da pessoa no endpoint ``/pessoas``, como
                   "/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09"
                 * ``id_classe`` (str | None): códigos numéricos separados por vírgula
@@ -702,7 +703,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 * ``id_fonte_dados_codex`` / ``numero_historico`` / ``href`` (str | None)
                 * ``cpf_cnpj_parte`` / ``nome_parte`` / ``outro_nome_parte`` (str | None)
                 * ``polo_parte`` / ``situacao_parte`` (str | None)
-                * ``nome_representante`` / ``oab_representante`` (str | None)
+                * ``nome_representante`` / ``oab_representante`` / ``cpf_representante`` (str | None)
                 * ``id_classe`` / ``id_assunto_judicial`` (str | None)
                 * ``id_orgao_julgador`` (str | list[str] | None)
                 * ``instancia`` / ``segmento_justica`` / ``tribunal`` (str | None)
