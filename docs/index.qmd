@@ -119,7 +119,7 @@ Some portals block automated access. The full account of each case, with the exc
 
 > ⚠️ **TJSE — no scraper:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. `jus.scraper("tjse")` raises an error with the explanation. See [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
-> ⚠️ **STM — IP-based blocking:** the case law portal rejects datacenter connections from outside Brazil; use another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
+> ⚠️ **STM — IP-based blocking:** the case law portal rejected every request from a datacenter IP address outside Brazil (probe on 16 November 2026), and the scraper raises `BotChallengeBlockedError` or stops the batch with the reason `bloqueio_anti_bot`; try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
 
 ## What sets juscraper apart
 
@@ -143,9 +143,7 @@ Because the package is complex and niche, its scope is restricted to keep it sim
 - [O que os sistemas fazem sem avisar](condutas-dos-sistemas.qmd) (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;
 - example notebooks for each court and aggregator, in the "Exemplos" section of the sidebar.
 
-::: {.callout-warning}
-## Notebook runtime and Google Colab
-
+::: {.callout-warning title="Notebook runtime and Google Colab"}
 These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project's reference environment; a connection failure on Colab does not, by itself, indicate a `juscraper` regression.
 :::
 

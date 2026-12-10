@@ -6,14 +6,8 @@ For lifecycle stages and the warning-to-removal process, see the project's [depr
 
 ## Main methods
 
-Most courts implement some of the methods below; the coverage table on the
-[home page](index.qmd#coverage) shows which ones each court and aggregator has
-(the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
-
-- `.cpopg()`: first-instance case lookup
-- `.cposg()`: second-instance case lookup
-- `.cjsg()`: second-instance case law search
-- `.cjpg()`: first-instance decision search
+The [coverage table](index.qmd#coverage) on the home page lists the main
+methods and which ones each court and aggregator has.
 
 `.cpopg()` and `.cposg()` take a case number in the CNJ format
 (NNNNNNN-DD.AAAA.J.TT.OOOO), with or without separators, and return a `dict` of

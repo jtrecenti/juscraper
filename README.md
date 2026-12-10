@@ -123,7 +123,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJSE — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
-> ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusa conexões de datacenter fora do Brasil; use outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
+> ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusou todos os pedidos de um IP de datacenter fora do Brasil (sonda de 16/11/2026), e o raspador levanta `BotChallengeBlockedError` ou encerra o lote com o motivo `bloqueio_anti_bot`; tente outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
 
 ## Diferenciais
 
@@ -151,7 +151,7 @@ A documentação completa, em inglês, está em <https://jtrecenti.github.io/jus
 
 ## Contribuição
 
-Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de cada área, está no [CONTRIBUTING.md](CONTRIBUTING.md). Este projeto segue um [Código de Conduta](CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
+Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de cada área, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
 
 ## Licença
 

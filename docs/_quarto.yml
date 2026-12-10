@@ -42,12 +42,10 @@ website:
           text: "Home"
         - href: reference/index.qmd
           text: "Referência da API"
+        # Sem `text:`: o Quarto usa o título da página, que o README e o index citam.
         - href: api-conventions.qmd
-          text: "Convenções da API"
         - href: setup.qmd
-          text: "Extras, login e portais bloqueados"
         - href: stf.qmd
-          text: "STF: coleta integral"
         - href: condutas-dos-sistemas.qmd
           text: "O que os sistemas fazem sem avisar"
         - section: "Exemplos"
