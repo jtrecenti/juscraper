@@ -26,7 +26,12 @@ from .contagem import (
     resolve_total_pages,
 )
 from .cursor import ColetaPorCursor
-from .laco import baixar_paginas_pedidas, levantar_coleta_parcial, mensagem_de_coleta_parcial
+from .laco import (
+    baixar_paginas_pedidas,
+    levantar_coleta_parcial,
+    mensagem_de_coleta_parcial,
+    nota_das_paginas_nao_lidas,
+)
 from .retomada import (
     PastaDeRetomada,
     Retomada,
@@ -77,6 +82,7 @@ __all__ = [
     "maior_pagina",
     "menor_pagina",
     "mensagem_de_coleta_parcial",
+    "nota_das_paginas_nao_lidas",
     "pagina_pedida",
     "paginas_declaradas_json",
     "paginas_no_intervalo",

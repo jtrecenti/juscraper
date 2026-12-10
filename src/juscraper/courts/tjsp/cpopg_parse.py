@@ -109,7 +109,7 @@ def cpopg_parse_manager(
     result = _com_falhas(parsed, falhas, sem_arquivo)
     avisar_falhas_de_processo(
         sem_arquivo,
-        [f"{file}: {MOTIVO_RESPOSTA_INESPERADA} ({error})" for file, error in falhas],
+        [f"{file}: {MOTIVO_RESPOSTA_INESPERADA} ({descrever_erro(error)})" for file, error in falhas],
         metodo,
         "Eles saem na tabela basicos",
     )

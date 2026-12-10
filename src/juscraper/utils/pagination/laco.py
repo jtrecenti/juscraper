@@ -270,6 +270,20 @@ class _Parcial(Generic[_Pagina]):
         levantar_coleta_parcial(self.ler, baixadas, exc, lambda: self.mensagem(faltando, len(baixadas), exc))
 
 
+def nota_das_paginas_nao_lidas(n_paginas: int, erro_de_leitura: Exception, quais: str = "baixadas antes") -> str:
+    """A nota da falha que sobe quando as ``n_paginas`` já baixadas não puderam ser lidas.
+
+    Diz que essas páginas não entram no resultado, e não que o resultado se
+    perdeu: uma camada de fora (a divisão por data, o outro meio do TJPE, a
+    pasta da ``retomada``) pode levantar o ``ColetaParcialError`` com outro
+    ``.resultado``, e a nota vai para a mensagem dele.
+    """
+    return (
+        f"As {n_paginas} página(s) {quais} não puderam ser lidas ({descrever_erro(erro_de_leitura)}); "
+        f"essas {n_paginas} página(s) não entram no resultado."
+    )
+
+
 def levantar_coleta_parcial(
     ler: Callable[[list[_Pagina]], pd.DataFrame],
     baixadas: list[_Pagina],
@@ -299,10 +313,7 @@ def levantar_coleta_parcial(
     try:
         resultado = ler(baixadas)
     except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
-        exc.add_note(
-            f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas "
-            f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
-        )
+        exc.add_note(nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura))
         return
     raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
 

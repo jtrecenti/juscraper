@@ -9,7 +9,7 @@ from bs4.element import Comment, PageElement, Script, Stylesheet, Tag, TemplateS
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro
 from .._esaj.parse import FALHAS_DE_LEITURA
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
 from .cpopg_parse import _split_incident_header, arquivos_candidatos
@@ -103,7 +103,7 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
         try:
             linhas = cposg_parse_single_html(arq)
         except FALHAS_DE_LEITURA as e:
-            linhas, erro = [], str(e)
+            linhas, erro = [], descrever_erro(e)
         else:
             # Todo arquivo do download é a página de um processo; a que não
             # rende linha (página de erro do eSAJ gravada como processo) é falha.

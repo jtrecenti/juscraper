@@ -642,7 +642,7 @@ def test_falha_na_primeira_pagina_lanca_erro_parcial_com_diagnostico(monkeypatch
     assert "página 1. Resultados parciais em erro.resultado: nenhum registro recebido" in mensagem
     # A dica de recorte e timeout fica para a falha por timeout
     # (``test_falhas_http.py``); aqui a causa é erro de conexão.
-    assert mensagem.endswith("Causa: ConnectionError: falha simulada.")
+    assert mensagem.endswith("Causa: ConnectionError('falha simulada').")
     assert exc_info.value.resultado.empty
     assert len(exc_info.value.falhas) == 1
     assert isinstance(exc_info.value.falhas[0][2], Exception)
@@ -733,7 +733,7 @@ def test_total_da_pagina_1_segue_a_regra_de_contar_processos(monkeypatch, total)
 
     erro = exc_info.value
     assert "página 1" in str(erro)
-    assert "Resposta inválida: Campo 'hits.total' da resposta DataJud" in str(erro)
+    assert "Resposta inválida: TypeError(\"Campo 'hits.total' da resposta DataJud" in str(erro)
     assert erro.resultado.empty
     assert isinstance(erro.__cause__, TypeError)
     assert contagem["error"].tolist() == ["json_invalido"]
@@ -898,7 +898,7 @@ _DIAGNOSTICO_PAGINA_2 = (
             TypeError("Cada elemento de 'hits.hits' da resposta DataJud deve ser um objeto."), id="hit-texto",
         ),
         pytest.param(
-            None, "Causa: ConnectionError: falha simulada.", requests.ConnectionError("falha simulada"),
+            None, "Causa: ConnectionError('falha simulada').", requests.ConnectionError("falha simulada"),
             id="conexao",
         ),
     ],
