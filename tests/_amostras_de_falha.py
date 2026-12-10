@@ -13,25 +13,27 @@ nunca escrito à mão: :func:`esperado_no_lote`, :func:`esperado_sem_encerrament
 from __future__ import annotations
 
 import errno
-from collections.abc import Callable
-from pathlib import Path
-from typing import NamedTuple
+import functools
+import warnings
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any, NamedTuple
 
 import pandas as pd
 import pytest
 import requests
 
-from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
+from juscraper.aggregators._pdpj_sso.renovacao import RenovacaoPdpjError, SsoPdpjIndisponivelError
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     ColetaParcialError,
+    CredencialRecusadaError,
     ExtraAusenteError,
     FalhaDeAutenticacaoError,
     PaginaInesperadaError,
     PastaRecusadaError,
     RetryExhaustedError,
-    SessaoDoPortalRecusadaError,
 )
 from juscraper.core.failures import (
     MOTIVOS_QUE_ENCERRAM,
@@ -55,9 +57,10 @@ def erro_http(status: int) -> requests.HTTPError:
 AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "ImportError": lambda: ImportError("cannot import name 'x' from 'y'"),
     "ExtraAusenteError": lambda: ExtraAusenteError("curl_cffi", "tls", uso="a consulta"),
-    "HTTPError 401": lambda: erro_http(401),
+    "CredencialRecusadaError": lambda: CredencialRecusadaError("401 Client Error", response=erro_http(401).response),
     "FalhaDeAutenticacaoError": lambda: FalhaDeAutenticacaoError("o login não vale mais"),
-    "ErroSsoPdpj": lambda: SsoPdpjIndisponivelError("o SSO não respondeu"),
+    "ErroSsoPdpj": lambda: RenovacaoPdpjError("o SSO recusou a renovação"),
+    "SsoPdpjIndisponivelError": lambda: SsoPdpjIndisponivelError("o SSO não respondeu"),
     "PastaRecusadaError": lambda: PastaRecusadaError("a pasta é de outra busca"),
     "ColetaParcialError": lambda: ColetaParcialError("parte falhou", resultado=pd.DataFrame(), falhas=[]),
     "KeyboardInterrupt": KeyboardInterrupt,
@@ -66,9 +69,7 @@ AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "PecasEncerradasError": lambda: SessaoRenovadaExpiradaError("a sessão expirou de novo"),
     "HTTPError 500": lambda: erro_http(500),
     "HTTPError 404": lambda: erro_http(404),
-    "SessaoDoPortalRecusadaError": lambda: SessaoDoPortalRecusadaError(
-        "401 Client Error", response=erro_http(401).response
-    ),
+    "HTTPError 401": lambda: erro_http(401),
     "RetryExhaustedError": lambda: RetryExhaustedError(503, 4),
     "Timeout": lambda: requests.ReadTimeout("sem resposta"),
     "ConnectionError": lambda: requests.ConnectionError("conexão recusada"),
@@ -118,25 +119,35 @@ def esperado_sem_encerramento(exc: BaseException) -> str:
     return LINHA if destino_da_falha(exc) is Destino.LINHA else SOBE
 
 
-def esperado_so_propaga(exc: BaseException) -> str:
-    """O ponto em que só a falha que propaga sobe, e as demais ficam no registro do item.
+def sobe_se_propaga(senao: str) -> Callable[[BaseException], str]:
+    """O esperado do ponto em que só a falha que propaga sobe; a outra dá ``senao`` (a linha, a nota, a tradução)."""
 
-    É o parse depois de todos os pedidos (``linhas_de_processos``), em que
-    não há lote a encerrar, e o pedido acessório depois do arquivo gravado
-    (a checagem de empate do acórdão do eSAJ), que não pode custar o arquivo:
-    o bloqueio fica para o item seguinte encontrar. Também a leitura das
-    páginas baixadas que falha, que vira nota no erro da página.
-    """
-    return SOBE if destino_da_falha(exc) is Destino.PROPAGA else LINHA
+    def esperado(exc: BaseException) -> str:
+        return SOBE if destino_da_falha(exc) is Destino.PROPAGA else senao
+
+    return esperado
+
+
+esperado_so_propaga = sobe_se_propaga(LINHA)
+"""O ponto em que só a falha que propaga sobe, e as demais ficam no registro do item.
+
+É o parse depois de todos os pedidos (``linhas_de_processos``), em que não há
+lote a encerrar, e o pedido acessório depois do arquivo gravado (a checagem
+de empate do acórdão do eSAJ), que não pode custar o arquivo: o bloqueio fica
+para o item seguinte encontrar. Também a leitura das páginas baixadas que
+falha, que vira nota no erro da página.
+"""
 
 
 def esperado_na_pagina(exc: BaseException) -> str:
-    """O laço de páginas com algo baixado: a falha que não propaga e que repetir resolve vira coleta parcial.
+    """O laço de páginas com algo baixado: a falha (``Exception``) que repetir resolve vira coleta parcial.
 
     A outra sobe como veio, inclusive a interrupção manual, que repetir
-    resolve, mas não é falha da coleta.
+    resolve, mas não é falha da coleta. A falha de autenticação passageira
+    (o SSO fora do ar) propaga no lote, mas vira coleta parcial aqui: repetir
+    a chamada pode passar, e as páginas baixadas ficam no erro.
     """
-    return PARCIAL if destino_da_falha(exc) is not Destino.PROPAGA and repetir_resolve(exc) else SOBE
+    return PARCIAL if isinstance(exc, Exception) and repetir_resolve(exc) else SOBE
 
 
 def esperado_na_nota(exc: BaseException) -> str:
@@ -159,17 +170,51 @@ UMA_TENTATIVA = "uma tentativa"
 NOVA_TENTATIVA = "nova tentativa"
 
 
+Harness = Callable[[BaseException, pytest.FixtureRequest, pytest.MonkeyPatch], str]
+"""``rodar(exc, request, monkeypatch)``; o harness que usa pasta a pede: ``request.getfixturevalue("tmp_path")``."""
+
+
 class Ponto(NamedTuple):
     """Um ponto da matriz: o esperado (das funções ``esperado_*``) e o harness que roda o código real.
 
-    ``rodar(exc, tmp_path, monkeypatch)`` injeta ``exc`` onde o ponto a
+    ``rodar(exc, request, monkeypatch)`` injeta ``exc`` onde o ponto a
     captura e devolve a observação (:data:`LINHA`, :data:`ENCERRA`,
     :data:`SOBE`, :data:`PARCIAL`...). O harness não decide o esperado: só
     observa.
     """
 
     esperado: Callable[[BaseException], str | frozenset[str]]
-    rodar: Callable[[BaseException, Path, pytest.MonkeyPatch], str]
+    rodar: Harness
+
+
+def levantar(exc: BaseException) -> Callable[..., Any]:
+    """Uma função que levanta ``exc`` com quaisquer argumentos: o pedido ou o parse do ponto trocado no harness."""
+
+    def levantar_(*_args: object, **_kwargs: object) -> Any:
+        raise exc
+
+    return levantar_
+
+
+def sem_avisos(harness: Harness) -> Harness:
+    """O harness com os avisos do lote e da divisão ignorados: o pytest os tornaria erro (``filterwarnings``)."""
+
+    @functools.wraps(harness)
+    def rodar(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return harness(exc, request, monkeypatch)
+
+    return rodar
+
+
+@contextmanager
+def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Sem as pausas (``time.sleep``) e com os avisos ignorados, no trecho do harness que chama o raspador."""
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        yield
 
 
 def sobe_ou(exc: BaseException, chamar: Callable[[], object]) -> str | None:

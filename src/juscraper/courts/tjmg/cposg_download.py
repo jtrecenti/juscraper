@@ -34,8 +34,7 @@ from juscraper.core.failures import (
     avisar_falhas,
     consultar_em_lote,
     e_status,
-    falha_propaga,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
     motivo_que_encerra,
 )
 from juscraper.core.http import RequestFn
@@ -150,17 +149,13 @@ class _Lote:
     def pagina(self, url: str, numero: str) -> tuple[str | None, str | None]:
         """``(html, None)`` da pagina, ou ``(None, motivo)`` quando a consulta falha ou o lote ja parou.
 
-        A falha que vira linha na matriz de falhas
-        (:func:`~juscraper.core.failures.destino_da_falha`: transporte,
-        resposta fora do formato) e o captcha recusado saem com o motivo de
-        :func:`motivo_falha_ou_inesperada`, sem abortar o lote; o motivo do
-        bloqueio anti-bot encerra o lote em
-        :func:`~juscraper.core.failures.consultar_em_lote`. O HTTP 401, que
-        aqui e o captcha recusado depois de aceito, vira linha em vez de
-        propagar como o 401 de token. Efeito colateral: um bloqueio de IP via
-        403/429 nao interrompe o lote, que so avisa no fim. A falha de captcha soma na
-        contagem; qualquer outro resultado a zera, inclusive a falha de
-        transporte da imagem do captcha ou da validacao DWR, que sai como a
+        A falha sai com o motivo de :func:`~juscraper.core.failures.motivo_do_item`,
+        e o destino dela e o de :func:`~juscraper.core.failures.destino_da_falha`.
+        Proprio daqui: o HTTP 401 e o captcha recusado depois de aceito, e o
+        403/429 de um bloqueio de IP nao interrompe o lote, que so avisa no
+        fim. A falha de captcha soma na contagem; qualquer outro resultado a
+        zera, inclusive a falha de transporte da imagem do captcha ou da
+        validacao DWR, que sai como a
         falha de transporte que e (``CONTRIBUTING.md`` > **Consulta cposg do
         TJMG**). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
         do lote (:attr:`intervalo`).
@@ -171,14 +166,11 @@ class _Lote:
         try:
             with self.intervalo.pedido(self.sleep_time):
                 html = _get(self.request_fn, url, numero)
-        except Exception as exc:
-            captcha = _falha_de_captcha(exc)
-            # O 401 do TJMG e o captcha recusado, e nao o token: vira linha, e nao propaga como o 401.
-            if not captcha and falha_propaga(exc):
-                raise
+        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+            motivo = motivo_do_item(exc)
             logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
-            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if captcha else 0
-            return None, motivo_falha_ou_inesperada(exc)
+            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(exc) else 0
+            return None, motivo
         self.falhas_de_captcha_seguidas = 0
         return html, None
 

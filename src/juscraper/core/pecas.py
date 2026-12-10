@@ -44,7 +44,11 @@ class PecasEncerradasError(ErroQueEncerra):
     subclasse que a família levanta, como a sessão do PJe renovada nas
     peças que expira de novo
     (:class:`~juscraper.courts._trf.download.SessaoRenovadaExpiradaError`).
+    Encerra só as peças do processo, e não o lote: o motivo dela fica fora de
+    :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`.
     """
+
+    encerra_o_lote = False
 
 
 class Peca(NamedTuple):
@@ -117,13 +121,12 @@ def baixar_pecas(
     chamada, ou a retomada pedir de novo o processo
     (:meth:`ConsultaComPecas.motivo_na_pasta`), baixa só as peças que faltam. O erro ao pedir
     uma peça a põe em ``pecas_falhas`` com o motivo da exceção, e as
-    seguintes continuam. A falha de
-    :data:`~juscraper.core.failures.Destino.ENCERRA` (o bloqueio anti-bot ao
-    pedir, o erro ao gravar de :func:`~juscraper.core.download.gravar_arquivo`,
-    que cria a pasta do processo, e o :class:`PecasEncerradasError` que
-    ``pedir`` levanta) para as peças do processo (:func:`encerrar_pecas`). A
-    de :data:`~juscraper.core.failures.Destino.PROPAGA` (``ImportError``, o
-    401) sobe.
+    seguintes continuam; o destino de cada falha é o de
+    :func:`~juscraper.core.failures.destino_da_falha`. Próprio daqui: a
+    falha de :data:`~juscraper.core.failures.Destino.ENCERRA` (também o erro
+    ao gravar de :func:`~juscraper.core.download.gravar_arquivo`, que cria a
+    pasta do processo) para só as peças do processo (:func:`encerrar_pecas`),
+    e o lote de fora decide pelo motivo.
 
     Args:
         bruto: O que o download do processo devolveu, que segue na consulta.
@@ -166,9 +169,9 @@ def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[
 def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
     """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro.
 
-    Só a falha de :data:`~juscraper.core.failures.Destino.LINHA` vira a falha
-    da peça; a que encerra (bloqueio, :class:`PecasEncerradasError`) e a que
-    propaga (``ImportError``, o 401) sobem.
+    Só a falha de :data:`~juscraper.core.failures.Destino.LINHA`
+    (:func:`~juscraper.core.failures.destino_da_falha`) vira a falha da peça;
+    as outras sobem a :func:`baixar_pecas`.
     """
     try:
         return peca.pedir()

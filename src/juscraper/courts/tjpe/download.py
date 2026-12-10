@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from juscraper.core.failures import descrever_erro, falha_propaga, repetir_resolve, texto_do_erro
+from juscraper.core.failures import causa_do_parcial, descrever_erro, repetir_resolve, texto_do_erro
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
@@ -31,7 +31,7 @@ from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
     extract_count_with_cascade,
-    nota_das_paginas_nao_lidas,
+    ler_as_baixadas,
     recusar_alem_do_teto,
 )
 from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
@@ -917,20 +917,19 @@ def _levantar_parcial_dos_meios(
         return
     partes: list[pd.DataFrame] = []
     if baixadas:
-        try:
-            partes.append(cjsg_parse(baixadas, tipo_decisao=tipo_decisao))
-        except Exception as erro_de_leitura:
-            if falha_propaga(erro_de_leitura):
-                raise
-            nota = nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura, "do meio anterior")
-            exc.add_note(f"Essa é a busca com meio_tramitacao={meio!r}. {nota}")
+        lidas = ler_as_baixadas(
+            functools.partial(cjsg_parse, tipo_decisao=tipo_decisao), baixadas, exc,
+            "do meio anterior", f"Essa é a busca com meio_tramitacao={meio!r}. ",
+        )
+        if lidas is None:
             return
+        partes.append(lidas)
     if parcial is not None:
         partes.append(parcial.resultado)
         mensagem = (
             f"{texto_do_erro(parcial)} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
         )
-        falhas, causa = parcial.falhas, parcial.__cause__
+        falhas, causa = parcial.falhas, causa_do_parcial(parcial)
     else:
         mensagem = (
             f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({descrever_erro(exc)}), e a coleta parou; "

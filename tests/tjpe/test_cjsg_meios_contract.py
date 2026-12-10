@@ -283,6 +283,24 @@ def test_coleta_parcial_do_meio_entrega_a_causa_e_as_falhas_dela(mocker):
     assert erro.value.falhas == [(None, None, causa)]
 
 
+@pytest.mark.parametrize("com_falha", [True, False], ids=["causa-da-1a-falha", "sem-falhas"])
+def test_coleta_parcial_do_meio_sem_causa_nao_apaga_a_cadeia(mocker, com_falha):
+    """O ``ColetaParcialError`` do meio sem ``__cause__`` não vira ``from None``.
+
+    Sem causa, vale a exceção da primeira falha; sem falhas, o próprio
+    parcial. Antes, ``from parcial.__cause__`` com ``None`` apagava a cadeia.
+    """
+    mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
+    causa = requests.HTTPError("404 na página 2")
+    falhas: list[tuple[str | None, str | None, Exception]] = [(None, None, causa)] if com_falha else []
+    parcial = ColetaParcialError("TJPE: a página 2 falhou.", resultado=pd.DataFrame({"n": [2]}), falhas=falhas)
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _levantar_parcial_dos_meios(parcial, ["<html/>"], "ELETRONICO", None, "acordaos")
+
+    assert erro.value.__cause__ is (causa if com_falha else parcial)
+
+
 def test_nota_da_coleta_parcial_do_meio_entra_na_mensagem(mocker):
     """O ``ColetaParcialError`` da paginação do meio leva as notas dele para a mensagem final."""
     mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))

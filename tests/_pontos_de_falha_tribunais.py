@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import e_status, falha_propaga
+from juscraper.core.failures import falha_propaga
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download
 from juscraper.courts._esaj.acordao import Movimentacao
@@ -31,9 +31,8 @@ from juscraper.courts._esaj.cjpg_download import PaginaNaoBaixadaError, _extract
 from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjmg.captcha import STATUS_SESSAO_EXPIRADA
 from juscraper.courts.tjpe import download as tjpe_download
-from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, _levantar_parcial_dos_meios, cjsg_download_dos_meios
+from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_dos_meios
 from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import _tentativas, cpopg_parse, cposg_parse
 from juscraper.courts.tjsp import cpopg_download as tjsp_cpopg
@@ -56,6 +55,7 @@ from tests._amostras_de_falha import (
     esperado_no_lote,
     esperado_sem_encerramento,
     esperado_so_propaga,
+    levantar,
     sobe_ou,
 )
 
@@ -91,20 +91,14 @@ def _sobe_ou_traduz(exc: BaseException, chamar: Any) -> str:
     return "voltou sem erro"
 
 
-def _levantar(exc: BaseException) -> Any:
-    def levantar(*_args: object, **_kwargs: object) -> Any:
-        raise exc
-
-    return levantar
-
-
 # ---------------------------------------------------------------------------
 # eSAJ
 # ---------------------------------------------------------------------------
 
 
-def _acordao_por_processo(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _acordao_por_processo(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O acórdão gravado, e a checagem de empate entre incidentes levanta ``exc``."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     mov = Movimentacao("CD1", date(2024, 1, 2), "DOC1", "Acórdão", 0)
     monkeypatch.setattr(scraper, "_abrir_processo", lambda _cnj: [("CD1", "<html></html>")])
@@ -112,19 +106,20 @@ def _acordao_por_processo(exc: BaseException, tmp_path: Path, monkeypatch: pytes
     monkeypatch.setattr(scraper, "_destino_do_acordao", lambda *_args: tmp_path / "acordao.pdf")
     monkeypatch.setattr(scraper, "_parametros_do_acordao", lambda *_args: {"cdDocumento": "DOC1"})
     monkeypatch.setattr(scraper, "_gravar_pdf", lambda *_args: str(tmp_path / "acordao.pdf"))
-    monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", _levantar(exc))
+    monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", levantar(exc))
     return sobe_ou(exc, lambda: scraper.baixar_acordao_por_processo("1000149-71.2024.8.26.0346", "01/01/2024")) or LINHA
 
 
-def _contagem_do_cjpg(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _contagem_do_cjpg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """A contagem de páginas levanta ``exc``: a da página vira o erro com o HTML salvo (:data:`LINHA`)."""
-    monkeypatch.setattr(cjpg_download, "cjpg_n_pags", _levantar(exc))
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monkeypatch.setattr(cjpg_download, "cjpg_n_pags", levantar(exc))
     resposta = requests.Response()
     resposta._content = b"<html></html>"  # noqa: SLF001 - a resposta mínima que o helper lê
     return _sobe_ou_traduz(exc, lambda: _extract_page_count(resposta, str(tmp_path), "TJSP"))
 
 
-def _pagina_do_cjpg(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _pagina_do_cjpg(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Cada pedido da página levanta ``exc``; conta os pedidos até a desistência."""
     sessao = Mock()
     sessao.get.side_effect = exc
@@ -141,8 +136,9 @@ def _pagina_do_cjpg(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.Mo
     return "voltou sem erro"
 
 
-def _leitura_do_diretorio(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois arquivos; a leitura do 1º levanta ``exc``. O arquivo perdido vai para o ``ColetaParcialError``."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     for nome in ("a.html", "b.html"):
         (tmp_path / nome).write_text("<html></html>", encoding="utf-8")
 
@@ -178,14 +174,16 @@ class _EnvelopeQueLevanta(dict):
         raise self.exc
 
 
-def _documentos_do_processo(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _documentos_do_processo(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """A leitura dos documentos do envelope levanta ``exc``: as peças do processo são puladas (:data:`LINHA`)."""
     scraper = jus.scraper("trf3")
     ler = scraper._documentos_do_processo  # noqa: SLF001 - o ponto é o método privado da família
     return sobe_ou(exc, lambda: ler("cnj", _EnvelopeQueLevanta(exc))) or LINHA
 
 
-def _recurso_paginado(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O 1º recurso paginado levanta ``exc``; os demais vêm vazios."""
     monkeypatch.setattr(pje_download, "buscar_processo", lambda *_args: {})
     monkeypatch.setattr(pje_download, "_escolher_processo", lambda *_args: {"idProcesso": "abc123"})
@@ -215,19 +213,7 @@ def _recurso_paginado(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.M
 # ---------------------------------------------------------------------------
 
 
-def esperado_no_lote_do_tjmg(exc: BaseException) -> str:
-    """O laço de itens, salvo o 401: no ``cposg`` do TJMG ele é o captcha expirado, falha do número (D3).
-
-    ``repetir_revalidando`` já revalidou o captcha antes; o 401 que chega ao
-    ``except`` do lote é o captcha recusado depois de aceito
-    (``CONTRIBUTING.md`` > **Consulta cposg do TJMG**).
-    """
-    if e_status(exc, STATUS_SESSAO_EXPIRADA):
-        return LINHA
-    return esperado_no_lote(exc)
-
-
-def _cposg_do_tjmg(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois números; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     pedidos: list[str] = []
 
@@ -251,7 +237,7 @@ class _InputDosMeios:
         return SimpleNamespace(**{"tipo_decisao": self.tipo_decisao, "pesquisa": self.pesquisa, **update})
 
 
-def _meios_do_tjpe(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """A busca do 1º meio traz uma página; a do 2º levanta ``exc``."""
     primeiro = MEIOS_DE_TRAMITACAO[0]
 
@@ -267,36 +253,21 @@ def _meios_do_tjpe(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.Monk
     except BaseException as erro:
         if erro is exc:
             return SOBE
-        if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:
-            return PARCIAL
+        # Antes do PARCIAL: o de dentro sem causa nem falhas vira a causa do novo (``causa_do_parcial``).
         if isinstance(exc, ColetaParcialError) and isinstance(erro, ColetaParcialError):
             return JUNTA
+        if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:
+            return PARCIAL
         raise
     return "voltou sem erro"
 
 
-def _leitura_do_parcial_dos_meios(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A falha do 2º meio com páginas do 1º, cuja leitura levanta ``exc``: vira nota no erro do meio."""
-    monkeypatch.setattr(tjpe_download, "cjsg_parse", _levantar(exc))
-    falha_do_meio = requests.ConnectionError("caiu")
-
-    def levantar() -> None:
-        _levantar_parcial_dos_meios(
-            falha_do_meio, ["<html>pagina</html>"], "ELETRONICO", None, "acordaos",
-        )
-
-    subiu = sobe_ou(exc, levantar)
-    if subiu:
-        return subiu
-    return LINHA if any("não puderam ser lidas" in nota for nota in falha_do_meio.__notes__) else "sem nota"
-
-
-def _ementa_do_tjpr(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
     celula = BeautifulSoup('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>', "html.parser").td
     assert celula is not None
     ementa: list[str | None] = []
-    subiu = sobe_ou(exc, lambda: ementa.append(_extract_ementa(celula, "1", "dano", _levantar(exc))))
+    subiu = sobe_ou(exc, lambda: ementa.append(_extract_ementa(celula, "1", "dano", levantar(exc))))
     if subiu:
         return subiu
     return LINHA if ementa[0] and "Erro ao buscar ementa completa" in ementa[0] else "sem aviso"
@@ -310,8 +281,9 @@ CNJ_1 = "1000149-71.2024.8.26.0346"
 CNJ_2 = "0000001-12.2024.8.26.0100"
 
 
-def _baixar_um_do_tjsp(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _baixar_um_do_tjsp(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois CNJs; o download do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     pedidos: list[str] = []
 
     def baixar(cnj: str) -> bool:
@@ -324,7 +296,9 @@ def _baixar_um_do_tjsp(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.
     return subiu or (LINHA if pedidos == [CNJ_1, CNJ_2] else ENCERRA)
 
 
-def _novas_tentativas_do_tjsp(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _novas_tentativas_do_tjsp(
+    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
     """Toda tentativa levanta ``exc``; conta as tentativas até a desistência."""
     monkeypatch.setattr(_tentativas.time, "sleep", lambda _segundos: None)
     baixar = Mock(side_effect=exc)
@@ -337,27 +311,32 @@ def _novas_tentativas_do_tjsp(exc: BaseException, _tmp_path: Path, monkeypatch: 
     return "voltou sem erro"
 
 
-def _documento_publico_do_tjsp(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _documento_publico_do_tjsp(
+    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
     """Um documento público; o PDF dele levanta ``exc``. A falha fica no documento (:data:`LINHA`)."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     documento = SimpleNamespace(cd_documento="D1", publico=True, url="/doc")
     monkeypatch.setattr(tjsp_cpopg, "documentos_vinculados", lambda _html: [documento])
-    monkeypatch.setattr(tjsp_cpopg, "baixar_pdf", _levantar(exc))
+    monkeypatch.setattr(tjsp_cpopg, "baixar_pdf", levantar(exc))
     pecas = _PecasPublicas(0.0, IntervaloEntrePedidos())
     subiu = sobe_ou(exc, lambda: pecas.baixar("<html></html>", Mock(), "https://esaj.exemplo", tmp_path, "1"))
     return subiu or (LINHA if pecas.falhas else "sem falha")
 
 
-def _leitura_do_cpopg(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _leitura_do_cpopg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O parse do arquivo levanta ``exc``: o arquivo vai para as falhas, que viram linha ``resposta_inesperada``."""
-    monkeypatch.setattr(cpopg_parse, "cpopg_parse_single", _levantar(exc))
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monkeypatch.setattr(cpopg_parse, "cpopg_parse_single", levantar(exc))
     lidos: list[Any] = []
     subiu = sobe_ou(exc, lambda: lidos.append(_ler_arquivos([tmp_path / "a.html"])))
     return subiu or (LINHA if lidos[0][1] else "sem falha")
 
 
-def _leitura_do_cposg(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _leitura_do_cposg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O parse do arquivo levanta ``exc``: o processo sai na linha ``resposta_inesperada``."""
-    monkeypatch.setattr(cposg_parse, "cposg_parse_single_html", _levantar(exc))
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monkeypatch.setattr(cposg_parse, "cposg_parse_single_html", levantar(exc))
     lidos: list[Any] = []
     subiu = sobe_ou(exc, lambda: lidos.append(_linhas([tmp_path / "a.html"], {})))
     return subiu or (LINHA if lidos[0][1] else "sem falha")
@@ -374,11 +353,8 @@ PONTOS: dict[str, Ponto] = {
         esperado_sem_encerramento, _documentos_do_processo
     ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
-    "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote_do_tjmg, _cposg_do_tjmg),
+    "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjpe/download.py:cjsg_download_dos_meios": Ponto(esperado_nos_meios, _meios_do_tjpe),
-    "courts/tjpe/download.py:_levantar_parcial_dos_meios": Ponto(
-        esperado_so_propaga, _leitura_do_parcial_dos_meios
-    ),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
     "courts/tjsp/_falhas.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/tjsp/_tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
