@@ -209,9 +209,10 @@ class TestReturnShape:
 
         assert info.value.response.status_code == 401
         assert consultados == ["api_publica_tjsp", "api_publica_tjrs"]
-        assert info.value.__notes__ == [
+        assert info.value.__notes__[0] == (
             "Antes do 401, 1 contagem(ns) de tribunal falharam. Falhas: api_publica_tjsp: timeout."
-        ]
+        )
+        assert info.value.__notes__[1].startswith("A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401).")
         assert len(pausas) == 1
 
     @responses.activate

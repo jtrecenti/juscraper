@@ -18,6 +18,8 @@ Cenários capturados:
                                     ``client.py:_listar_processos_por_alias``).
     single_page.json              — busca cujos hits cabem em uma única página.
     no_results.json               — ``hits.hits == []``.
+    chave_invalidada_401.json     — corpo do HTTP 401 da chave pública que o
+                                    CNJ invalidou (``CHAVE_INVALIDADA``).
 
 O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
@@ -46,6 +48,9 @@ logger = logging.getLogger(__name__)
 
 API_KEY = DatajudScraper.DEFAULT_API_KEY
 BASE_API_URL = DatajudScraper.BASE_API_URL
+# Chave pública que o CNJ invalidou (id ``p6Gc9YkBZuTDd2BzwPmv``), recusada com 401
+# desde 09/12/2026: grava o sample do 401 mesmo depois que a chave padrão mudar.
+CHAVE_INVALIDADA = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
 
 
 def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
@@ -111,6 +116,20 @@ def _capture(
     return body
 
 
+def capturar_chave_invalidada(session: requests.Session, dest: Path) -> None:
+    """Grava o corpo do 401 da ``CHAVE_INVALIDADA``, conferido como o raspador o lê."""
+    response = session.post(
+        f"{BASE_API_URL}/api_publica_tjdft/_search",
+        json=build_payload(tribunal="TJDFT", tamanho_pagina=10),
+        headers={"Authorization": f"APIKey {CHAVE_INVALIDADA}", "Content-Type": "application/json"},
+        timeout=60,
+    )
+    if response.status_code != 401 or "has been invalidated" not in response.text:
+        raise SystemExit(f"[datajud] chave_invalidada_401.json: HTTP {response.status_code}, sem a chave invalidada.")
+    dump(dest / "chave_invalidada_401.json", response.content)
+    logger.info("[datajud] wrote chave_invalidada_401.json")
+
+
 def main() -> None:
     """Capture the four samples from the live DataJud API.
 
@@ -123,6 +142,7 @@ def main() -> None:
     dest = samples_dir_for("datajud", endpoint="listar_processos")
 
     session = requests.Session()
+    capturar_chave_invalidada(session, dest)
 
     # 1) Multi-page (page 1): tribunal=TJSP + tamanho_pagina=10 (no filters).
     #    Pulls the 10 documents with the smallest id.keyword in the TJSP

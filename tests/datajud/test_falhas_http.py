@@ -9,6 +9,7 @@ com espera pelo perfil ``"busca"``, e a falha que sobra chega ao
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -16,6 +17,7 @@ import pytest
 import requests
 import responses
 
+from juscraper.aggregators.datajud.chave import WIKI_DA_CHAVE
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import call_datajud_api
 from juscraper.core import http as core_http
@@ -24,6 +26,12 @@ from tests._helpers import corpo_json_enviado
 
 URL_TJAC = f"{DatajudScraper.BASE_API_URL}/api_publica_tjac/_search"
 URL_TJAL = f"{DatajudScraper.BASE_API_URL}/api_publica_tjal/_search"
+URL_TJDFT = f"{DatajudScraper.BASE_API_URL}/api_publica_tjdft/_search"
+# Corpo real do 401 de 09/12/2026, com a chave pública que o CNJ invalidou.
+CORPO_CHAVE_INVALIDADA = (
+    Path(__file__).parent / "samples" / "listar_processos" / "chave_invalidada_401.json"
+).read_bytes()
+MOTIVO_CHAVE_INVALIDADA = "API key: api key [p6Gc9YkBZuTDd2BzwPmv] has been invalidated"
 CORPO_429 = {
     "error": {
         "root_cause": [{"type": "es_rejected_execution_exception", "reason": "rejected execution"}],
@@ -267,7 +275,7 @@ def test_status_nao_repetivel_chega_ao_erro_parcial_com_a_resposta():
     assert isinstance(causa, requests.HTTPError)
     assert causa.response.status_code == 401
     assert erro.__cause__ is causa
-    assert str(erro).endswith("Causa: HTTP 401.")
+    assert "Causa: HTTP 401.; A chave padrão do juscraper foi recusada pelo CNJ" in str(erro)
 
 
 @responses.activate
@@ -290,9 +298,10 @@ def test_401_interrompe_a_coleta_nos_aliases_seguintes():
     ((*_, causa),) = erro.falhas
     assert isinstance(causa, requests.HTTPError)
     assert causa.response.status_code == 401
-    assert str(erro).endswith(
-        "HTTP 401 (chave da API recusada): alias(es) não consultado(s): 'api_publica_tjap', 'api_publica_tjam'"
-    )
+    assert (
+        "HTTP 401 (chave da API recusada): alias(es) não consultado(s): 'api_publica_tjap', 'api_publica_tjam'; "
+        "A chave padrão do juscraper foi recusada pelo CNJ"
+    ) in str(erro)
 
 
 @responses.activate
@@ -313,7 +322,71 @@ def test_401_depois_de_outra_falha_e_a_causa_do_erro():
     erro = exc_info.value
     assert [type(causa) for *_, causa in erro.falhas] == [requests.ConnectionError, requests.HTTPError]
     assert erro.__cause__ is erro.falhas[1][2]
-    assert str(erro).endswith("Causa: HTTP 401.")
+    assert "Causa: HTTP 401.; A chave padrão do juscraper foi recusada pelo CNJ" in str(erro)
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_chave_padrao_invalidada_diz_o_que_fazer():
+    """O 401 da chave que o CNJ invalidou em 09/12/2026 dizia só ``Causa: HTTP 401.``.
+
+    A mensagem passa a dizer que a chave foi recusada, com o motivo do CNJ, onde
+    está a chave vigente e como passá-la.
+    """
+    responses.add(responses.POST, URL_TJDFT, body=CORPO_CHAVE_INVALIDADA, status=401,
+                  content_type="application/json")
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        _scraper().listar_processos(tribunal="TJDFT", paginas=1, tamanho_pagina=10)
+
+    erro = exc_info.value
+    assert isinstance(erro.__cause__, requests.HTTPError)
+    assert erro.__cause__.response.status_code == 401
+    assert str(erro).endswith(
+        f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA}). O CNJ troca a "
+        f"chave pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
+        "jus.scraper('datajud', api_key='<chave>')."
+    )
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
+    responses.add(responses.POST, URL_TJDFT, body=CORPO_CHAVE_INVALIDADA, status=401,
+                  content_type="application/json")
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        DatajudScraper(verbose=0, sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
+
+    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in str(
+        exc_info.value
+    )
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_401_sem_corpo_json_explica_a_chave_sem_o_motivo():
+    responses.add(responses.POST, URL_TJDFT, body="<html>Unauthorized</html>", status=401)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        _scraper().listar_processos(tribunal="TJDFT")
+
+    assert "A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401). O CNJ troca" in str(exc_info.value)
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_contar_processos_anota_o_que_fazer_com_a_chave_invalidada():
+    responses.add(responses.POST, URL_TJDFT, body=CORPO_CHAVE_INVALIDADA, status=401,
+                  content_type="application/json")
+
+    with pytest.raises(requests.HTTPError) as exc_info:
+        _scraper().contar_processos(tribunal="TJDFT")
+
+    assert exc_info.value.response.status_code == 401
+    (nota,) = exc_info.value.__notes__
+    assert nota.startswith(f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})")
+    assert WIKI_DA_CHAVE in nota
 
 
 @responses.activate

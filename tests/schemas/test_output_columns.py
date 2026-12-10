@@ -411,7 +411,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
                                                     "BuscaRecusadaError no download e não chega ao parser"},
     ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
-    ("datajud", "listar_processos"): Leitura(_json_solto, parse_datajud_api_response),
+    ("datajud", "listar_processos"): Leitura(
+        _json_solto, parse_datajud_api_response,
+        ignorar={"chave_invalidada_401.json": "corpo do HTTP 401 da chave que o CNJ invalidou; levanta "
+                                              "HTTPError no download e não chega ao parser"},
+    ),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(
         _detalhes_jusbr,
