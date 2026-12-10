@@ -104,9 +104,10 @@ def texto_da_celula(valor: object) -> str | None:
     códigos do eSAJ e do TSE saem daqui, e a mesma célula dá o mesmo texto
     nos três. A célula vazia (:func:`celula_vazia`) sai ``""``. O ``float``
     de valor inteiro, também o do numpy (o código de uma coluna lida de CSV
-    ou parquet com célula vazia), sai sem o ``.0``; o texto, sem os espaços
-    das pontas. O ``bool`` não é código nem rótulo e sai ``None``: quem lê
-    o código o recusa, e o rótulo passa à coluna seguinte.
+    ou parquet com célula vazia), sai sem o ``.0`` (:func:`_inteiro_exato`);
+    o texto, sem os espaços das pontas. O ``bool`` não é código nem rótulo e
+    sai ``None``: quem lê o código o recusa, e o rótulo passa à coluna
+    seguinte.
 
     Examples: Exemplo
         >>> import numpy as np
@@ -119,9 +120,22 @@ def texto_da_celula(valor: object) -> str | None:
         return ""
     if isinstance(valor, (bool, np.bool_)):
         return None
-    if isinstance(valor, (float, np.floating)) and float(valor).is_integer():
-        return str(int(valor))
+    if _inteiro_exato(valor):
+        return str(int(cast(float, valor)))
     return str(valor).strip()
+
+
+def _inteiro_exato(valor: object) -> bool:
+    """``float`` (também o do numpy) de valor inteiro abaixo de onde o tipo começa a arredondar inteiros.
+
+    A partir de ``2 ** (mantissa + 1)`` o tipo pula inteiros, e o valor lido
+    pode ser o vizinho do código gravado: no ``np.float32`` (``2 ** 24``,
+    16.777.216), o ``cdAcordao`` 20401627 do TJSP vira 20401628. Esse valor
+    fica com o texto do ``float`` (``2.0401628e+07``), que nenhum código aceita.
+    """
+    if not isinstance(valor, (float, np.floating)) or not float(valor).is_integer():
+        return False
+    return abs(float(valor)) < 2 ** (np.finfo(type(valor)).nmant + 1)
 
 
 def rotulo_da_linha(linha: object, *colunas: str) -> str:

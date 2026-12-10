@@ -571,6 +571,19 @@ def test_download_documents_401_no_meio_do_lote_anota_falhas_anteriores():
 
 
 @responses.activate
+def test_download_documents_le_id_e_processo_da_tabela_de_csv(tmp_path):
+    """A tabela que voltou de CSV: o id é pedido sem os espaços, e o ``numero_processo`` vazio dá lugar ao processo."""
+    _mock_text_endpoint("doc-b", "texto b\n")
+    arquivo = tmp_path / "documentos.csv"
+    _docs_df(" doc-b ").assign(numero_processo=None).to_csv(arquivo, index=False)
+
+    out = _mk_scraper().download_documents(pd.read_csv(arquivo, dtype={"processo": str}))
+
+    assert out.iloc[0]["texto"] == "texto b"
+    assert [url.rsplit("/", 2)[-2] for url in urls_enviadas()] == ["doc-b"]
+
+
+@responses.activate
 @pytest.mark.parametrize("id_ausente", [float("nan"), pd.NA, "  "])
 def test_download_documents_id_nan_nao_ocupa_vaga_nem_vira_requisicao(caplog, id_ausente):
     """``NaN`` no id (o que o pandas põe no id ausente), ``pd.NA`` e o id em branco são pulados como ``None``."""

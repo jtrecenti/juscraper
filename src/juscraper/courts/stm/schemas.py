@@ -118,8 +118,10 @@ def _modais_da_celula(valor: object) -> list[str] | None:
 def _celula(valor: object) -> object:
     """O id da entrada como valor do Python: o texto sem os espaços das pontas, a célula vazia como ``None``.
 
-    A célula vazia é a de :func:`~juscraper.core.lote.celula_vazia`; o
-    escalar do numpy (a célula de uma coluna de números) vira o do Python.
+    O texto em branco sai ``""``, e a célula vazia que não é texto (a de
+    :func:`~juscraper.core.lote.celula_vazia`), ``None``; os dois saem
+    ``entrada_invalida`` no lote. O escalar do numpy (a célula de uma coluna
+    de números) vira o do Python.
     """
     if isinstance(valor, str):
         return valor.strip()

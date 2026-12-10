@@ -191,6 +191,12 @@ CELULAS = [
     (3834193, False, "3834193"),
     (1.5, False, "1.5"),
     (np.float32(1.5), False, "1.5"),
+    # O ``float32`` só guarda inteiros exatos até 2 ** 24: acima, o valor pode ser o vizinho do código
+    # (20401627 vira 20401628) e fica com o texto do ``float``, que nenhum código aceita.
+    (np.float32(16777215), False, "16777215"),
+    (np.float32(20401627), False, "2.0401628e+07"),
+    (float(2**53 - 1), False, "9007199254740991"),
+    (float(2**53), False, "9007199254740992.0"),
     (-7, False, "-7"),
     (True, False, None),
     (False, False, None),
