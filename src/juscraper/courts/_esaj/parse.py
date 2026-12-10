@@ -502,8 +502,11 @@ def ler_diretorio(
         ValueError: Quando todos os arquivos falham.
     """
     # Em ordem: a listagem do sistema de arquivos não tem ordem garantida (o ext4 não ordena), e ela
-    # decide a ordem das linhas.
-    arquivos = sorted(f for f in diretorio.rglob("*.ht*") if f.is_file())
+    # decide a ordem das linhas. Pela extensão, e não só pelo glob: ``*.ht*`` pega também o temporário
+    # (``cjsg_00001.html.tmp``) que uma queda no meio da gravação deixa.
+    arquivos = sorted(
+        f for f in diretorio.rglob("*.ht*") if f.is_file() and f.suffix.lower() in {".htm", ".html"}
+    )
     resultados = []
     falhas: list[tuple[Path, Exception]] = []
     for arquivo in tqdm(arquivos, desc="Processando documentos"):
