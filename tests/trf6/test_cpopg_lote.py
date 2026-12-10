@@ -39,7 +39,7 @@ def test_padrao_tres_captchas_por_cnj_e_tres_cnjs_seguidos() -> None:
 def test_pausa_sleep_time_entre_cnjs(mocker: Any, kwargs: dict[str, float], pausa: float) -> None:
     pausas: list[float] = []
     mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     for _ in range(3):
         _consulta("detail_normal.html")
 

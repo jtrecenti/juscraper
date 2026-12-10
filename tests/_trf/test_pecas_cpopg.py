@@ -66,7 +66,7 @@ def test_pausa_sleep_time_antes_de_cada_peca(monkeypatch: pytest.MonkeyPatch, tm
     """Com ``sleep_time``, cada peça é pedida depois de uma pausa, inclusive a 1ª, que vem logo depois do detalhe."""
     sleep = Mock()
     monkeypatch.setattr("time.sleep", sleep)
-    monkeypatch.setattr("juscraper.core.intervalo.time.monotonic", lambda: 0.0)  # a espera inteira
+    monkeypatch.setattr("juscraper.core.intervalo.monotonic", lambda: 0.0)  # a espera inteira
     _ate_o_detalhe()
     _peca()
     _peca()

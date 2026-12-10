@@ -520,6 +520,9 @@ def cjsg_download_manager(
     """
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
+    # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
+    intervalo = IntervaloEntrePedidos()
+    intervalo.marcar_pedido()
     paginas = inp.paginas_normalizadas
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
     if paginas is not None and maior_pagina(paginas) == 1 and retomada is None:
@@ -542,10 +545,6 @@ def cjsg_download_manager(
         )
     n_pags = max([1, *(n for _, n in tables)])
     form = _pagination_form(soup) if n_pags > 1 else {}
-
-    # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
-    intervalo = IntervaloEntrePedidos()
-    intervalo.marcar_pedido()
 
     def buscar(pagina: int) -> str:
         return _download_page(request_fn, form, pagina, tables, partial(intervalo.pedido, sleep_time))

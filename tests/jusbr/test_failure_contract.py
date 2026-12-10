@@ -545,7 +545,7 @@ def test_falha_da_listagem_tambem_pausa(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.25)
     scraper.auth(_jwt())
     pausa = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
     _add_lista(CNJ_2, status=403, json={"erro": "negado"})
 

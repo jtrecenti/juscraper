@@ -223,7 +223,7 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
 def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(tribunal, mocker):
     """Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801)."""
     sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     _registrar_busca(tribunal)
 
     jus.scraper(tribunal, sleep_time=0.25).cjsg_download("dano moral", paginas=[2, 3])

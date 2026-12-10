@@ -32,7 +32,7 @@ def pausas(monkeypatch) -> list[float]:
     """Registra o ``sleep_time`` entre tribunais, sem dormir; o relógio do intervalo parado, a espera inteira."""
     registradas: list[float] = []
     monkeypatch.setattr("juscraper.core.intervalo.time.sleep", registradas.append)
-    monkeypatch.setattr("juscraper.core.intervalo.time.monotonic", lambda: 0.0)
+    monkeypatch.setattr("juscraper.core.intervalo.monotonic", lambda: 0.0)
     return registradas
 
 

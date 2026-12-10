@@ -441,7 +441,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
     """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
     sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     scraper = _authenticated_scraper(sleep_time=0.25)
     documentos = [
         "metadata-invalida",

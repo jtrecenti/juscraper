@@ -13,7 +13,7 @@ def espera(mocker):
 
 
 def _relogio(mocker, *instantes):
-    return mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
+    return mocker.patch("juscraper.core.intervalo.monotonic", side_effect=instantes)
 
 
 def test_primeiro_pedido_nao_espera(mocker, espera):

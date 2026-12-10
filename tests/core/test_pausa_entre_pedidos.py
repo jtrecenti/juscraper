@@ -10,8 +10,9 @@ motivo.
 
 Fragilidade: o gate vê ``time.sleep(...)`` e ``sleep`` importado de
 ``time``; um apelido (``dormir = time.sleep``) passa. O efeito, o desconto
-na espera, é conferido pelos testes do laço (``tests/utils/test_laco_comum.py``
-e vizinhos) e pelos contratos que paralisam o relógio de ``core.intervalo``.
+na espera, é conferido pelos testes do laço
+(``tests/utils/test_pagination_util.py::TestBaixarPaginasPedidas``) e pelos
+contratos que param o relógio de ``core.intervalo``.
 """
 from __future__ import annotations
 

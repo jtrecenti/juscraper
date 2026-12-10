@@ -20,6 +20,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts.stf._checkpoint import Checkpoint
+from tests._helpers import relogio_do_intervalo
 from tests.stf._collection_helpers import (
     Source,
     coletar_no_formato_antigo,
@@ -312,3 +313,21 @@ def test_manifest_replace_failure_keeps_previous_progress(stf, tmp_path, monkeyp
     assert not state["root"]["attempts"][-1]["pages"]
     assert list(tmp_path.glob("manifest-*.tmp"))
     assert len(retomar(stf, retomada=tmp_path)) == 3
+
+
+@responses.activate
+def test_pausa_de_sleep_time_entre_as_buscas_da_pasta_antiga(tmp_path, mocker):
+    """Cada busca depois da primeira (contagem, páginas, recontagem) sai a ``sleep_time`` da anterior.
+
+    Três decisões em páginas de duas: a contagem, as páginas 1 e 2 e a
+    recontagem que fecha a janela, quatro buscas e três pausas.
+    """
+    pausas = relogio_do_intervalo(mocker)
+    source = Source(make_rows(3)).install()
+    stf = jus.scraper("stf", waf_token="secret-test-token", sleep_time=0.25)
+
+    df = coletar_no_formato_antigo(stf, tamanho_pagina=2, retomada=tmp_path)
+
+    assert len(df) == 3
+    assert len(source.payloads) == 4
+    assert pausas == [0.25, 0.25, 0.25]

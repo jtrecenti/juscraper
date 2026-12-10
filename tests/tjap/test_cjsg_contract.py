@@ -9,7 +9,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
 
 BASE = "https://tucujuris.tjap.jus.br/api/publico/consultar-jurisprudencia"
 CJSG_MIN_COLUMNS = {"processo", "numero_acordao", "classe", "relator", "data_julgamento", "ementa"}
@@ -157,6 +157,20 @@ def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
 
     assert len(responses.calls) == 1
     assert len(brutos) == 1
+
+
+@responses.activate
+def test_cjsg_pausa_de_sleep_time_so_entre_as_paginas(mocker):
+    """Três páginas, duas pausas: a primeira não espera, e a última não espera depois de chegar."""
+    pausas = relogio_do_intervalo(mocker)
+    _add_page("dano moral", "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", "cjsg/results_normal_page_02.json", offset=20)
+    _add_page("dano moral", "cjsg/single_page.json", offset=40)
+
+    brutos = jus.scraper("tjap", sleep_time=0.25).cjsg_download("dano moral")
+
+    assert len(brutos) == 3
+    assert pausas == [0.25, 0.25]
 
 
 # --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---

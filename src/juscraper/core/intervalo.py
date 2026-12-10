@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from time import monotonic  # importado: o teste troca este relógio sem trocar o do processo
 
 
 class IntervaloEntrePedidos:
@@ -40,13 +41,13 @@ class IntervaloEntrePedidos:
         """
         with self._trava:
             if self._ultimo is not None and intervalo:
-                espera = intervalo - (time.monotonic() - self._ultimo)
+                espera = intervalo - (monotonic() - self._ultimo)
                 if espera > 0:
                     time.sleep(espera)
             try:
                 yield
             finally:
-                self._ultimo = time.monotonic()
+                self._ultimo = monotonic()
 
     def marcar_pedido(self) -> None:
         """Conta como o anterior um pedido feito fora do objeto, que acabou agora.
@@ -55,4 +56,4 @@ class IntervaloEntrePedidos:
         a página 1 que abriu a busca, os envelopes antes das peças.
         """
         with self._trava:
-            self._ultimo = time.monotonic()
+            self._ultimo = monotonic()

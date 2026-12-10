@@ -135,11 +135,12 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+    intervalo = scraper._intervalo  # noqa: SLF001 - API interna do pacote (#201)
+    with intervalo.pedido(scraper.sleep_time):
         scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
         )
-    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+    with intervalo.pedido(scraper.sleep_time):
         first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "GET",
             first_page_url,

@@ -47,7 +47,7 @@ def _add_post_initial(sample_path: str):
 def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     """Valor passado em ``jus.scraper(..., sleep_time=X)`` aparece em ``time.sleep``."""
     sleep_mock = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     add_get_initial()
     _add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()

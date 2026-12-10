@@ -584,13 +584,13 @@ def relogio_do_intervalo(mocker: Any, *instantes: float) -> list[float]:
 
     Parado (sem ``instantes``), cada espera é o ``sleep_time`` inteiro, e o
     teste confere o número e o valor das pausas como antes do intervalo. Com
-    ``instantes``, ``time.monotonic`` devolve um por leitura, na ordem: o fim
+    ``instantes``, o relógio dele devolve um por leitura, na ordem: o fim
     de cada pedido e, antes do seguinte, o instante em que ele começa.
     """
     pausas: list[float] = []
     mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
     if instantes:
-        mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
+        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=instantes)
     else:
-        mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+        mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
     return pausas

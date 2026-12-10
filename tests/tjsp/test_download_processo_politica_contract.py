@@ -86,7 +86,7 @@ def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str,
 
 @pytest.fixture(autouse=True)
 def pausa(mocker):
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     return mocker.patch("time.sleep")
 
 

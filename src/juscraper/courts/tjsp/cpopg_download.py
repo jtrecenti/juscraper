@@ -118,10 +118,10 @@ class _PecasPublicas:
     """
 
     sleep_time: float
+    intervalo: IntervaloEntrePedidos
     falhas: dict[str, str] = field(default_factory=dict)
     pasta: str | Path | None = None
     passageiras: dict[str, str] = field(default_factory=dict)
-    intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
 
     def baixar(
         self, html: str, sessao: requests.Session, url_base: str, pasta_processo: str | Path, id_limpo: str,
@@ -206,7 +206,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             são os do cposg (:func:`~._falhas.baixar_processos`).
     """
     intervalo = intervalo or IntervaloEntrePedidos()
-    pecas = _PecasPublicas(sleep_time, pasta=pasta_pecas, intervalo=intervalo) if download_pecas else None
+    pecas = _PecasPublicas(sleep_time, intervalo, pasta=pasta_pecas) if download_pecas else None
 
     def baixar(id_cnj: str) -> bool:
         try:

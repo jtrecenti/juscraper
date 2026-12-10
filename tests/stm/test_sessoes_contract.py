@@ -74,7 +74,7 @@ def _stm(sleep_time: float = 0):
 
 @pytest.fixture(autouse=True)
 def sem_espera(mocker):
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     return mocker.patch("time.sleep")
 
 

@@ -79,7 +79,7 @@ def test_cjsg_no_results(mocker):
 def test_cjsg_download_pausa_so_entre_requisicoes(mocker, paginas, pausas):
     """Uma pausa de 1 s antes de cada requisição depois da primeira; nenhuma depois da última."""
     sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     # Uma página diferente para cada pedido: a conferência recusa a que repete outra.
     for pagina, sample in enumerate(("results_normal_page_01", "results_normal_page_02", "single_page"), start=1):
         _add_page("dano moral", pagina, f"cjsg/{sample}.json")

@@ -301,9 +301,10 @@ class TRFConsultaScraper(HTTPScraper):
         if not ca:
             return None
         detail = fetch_detail(self, self.BASE_URL, ca)
+        # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
+        self._intervalo.marcar_pedido()
         for tabela in (MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
-        self._intervalo.marcar_pedido()  # a 1ª peça espera o intervalo desde o detalhe
         return detail
 
     def _baixar(

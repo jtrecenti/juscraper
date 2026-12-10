@@ -32,8 +32,8 @@ class TJAPScraper(HTTPScraper):
         """Cria o raspador.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
+            sleep_time: Intervalo mínimo, em segundos, entre o fim de um
+                pedido de página e o começo do seguinte. Default 1.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.

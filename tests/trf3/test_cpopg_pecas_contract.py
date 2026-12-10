@@ -130,7 +130,7 @@ def test_cpopg_download_pecas_usa_download_path(tmp_path) -> None:
 def test_cpopg_download_pecas_espera_sleep_time_antes_de_cada_peca(mocker, tmp_path) -> None:
     """Com ``download_pecas``, as 3 peças somam 3 pausas às 4 das páginas de movimentações."""
     sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     ids = _registrar_pdfs_do_paginado()
 
