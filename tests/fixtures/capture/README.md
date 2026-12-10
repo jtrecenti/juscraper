@@ -203,14 +203,17 @@ Saida em `tests/datajud/samples/listar_processos/`:
 
 | Arquivo | Conteudo |
 |---|---|
-| `results_normal_page_01.json` | `tribunal=TJSP` + `tamanho_pagina=2`: exatamente 2 hits, cada um com campo `sort`. |
+| `results_normal_page_01.json` | `tribunal=TJSP` + `tamanho_pagina=10`: exatamente 10 hits, cada um com campo `sort`. |
 | `results_normal_page_02.json` | mesma busca + `search_after` do hit final da p1. |
 | `single_page.json` | `numero_processo=<CNJ_TJSP>` + `tamanho_pagina=1000`: 1 hit (`< tamanho_pagina` forca break). |
 | `no_results.json` | `numero_processo="00000000000000000000"` (estruturalmente valido, inexistente): `hits.hits == []`. |
+| `single_page_com_movs.json` | o processo do `single_page.json` com `mostrar_movs=True`: `_source.movimentos` real, cortado nas 3 primeiras (`MOVS_NO_SAMPLE`). `python -m tests.fixtures.capture.datajud com_movs` captura so este cenario, lendo o CNJ do `single_page.json` gravado. |
 
-Saneamento pos-captura: remove `highlight` (defesa) e trunca arrays
-residuais de `movimentos`/`movimentacoes` no `_source` — capturas usam
-`mostrar_movs=False`, mas o trim e rede de seguranca.
+Saneamento pos-captura: remove `highlight` (defesa) e corta os arrays de
+`movimentos`/`movimentacoes` no `_source`. Nos cenarios com
+`mostrar_movs=False` o corte zera os arrays (rede de seguranca: o payload ja
+os exclui no servidor); no `single_page_com_movs.json` guarda as
+`MOVS_NO_SAMPLE` primeiras.
 
 O body Elasticsearch e construido por
 `build_listar_processos_payload` em `aggregators/datajud/download.py` —
