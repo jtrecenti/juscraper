@@ -60,7 +60,8 @@ def _inteiro_exato(valor: object) -> TypeGuard[float | np.floating[Any]]:
     A partir de ``2 ** (mantissa + 1)`` o tipo pula inteiros, e o valor lido
     pode ser o vizinho do código gravado: no ``np.float32`` (``2 ** 24``,
     16.777.216), o ``cdAcordao`` 20401627 do TJSP vira 20401628. Esse valor
-    fica com o texto do ``float`` (``2.0401628e+07``), que nenhum código aceita.
+    fica com o texto do ``float`` (``20401628.0`` ou ``2.0401628e+07``,
+    conforme o numpy), que nenhum código aceita.
     """
     if not isinstance(valor, (float, np.floating)):
         return False
