@@ -175,6 +175,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="./api-conventions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">API Conventions</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./setup.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Setup and access</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./stf.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">STF collection and checkpoints</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="./condutas-dos-sistemas.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">O que os sistemas fazem sem avisar</span></a>
   </div>
@@ -426,20 +444,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#with-pip" id="toc-with-pip" class="nav-link" data-scroll-target="#with-pip">With pip</a></li>
   <li><a href="#development-version" id="toc-development-version" class="nav-link" data-scroll-target="#development-version">Development version</a></li>
   </ul></li>
-  <li><a href="#usage" id="toc-usage" class="nav-link" data-scroll-target="#usage">Usage</a></li>
-  <li><a href="#implementations" id="toc-implementations" class="nav-link" data-scroll-target="#implementations">Implementations</a>
+  <li><a href="#quick-example" id="toc-quick-example" class="nav-link" data-scroll-target="#quick-example">Quick example</a></li>
+  <li><a href="#coverage" id="toc-coverage" class="nav-link" data-scroll-target="#coverage">Coverage</a>
   <ul class="collapse">
   <li><a href="#available-courts" id="toc-available-courts" class="nav-link" data-scroll-target="#available-courts">Available courts</a></li>
   <li><a href="#available-aggregators" id="toc-available-aggregators" class="nav-link" data-scroll-target="#available-aggregators">Available aggregators</a></li>
-  <li><a href="#example-notebooks" id="toc-example-notebooks" class="nav-link" data-scroll-target="#example-notebooks">Example notebooks</a></li>
   </ul></li>
-  <li><a href="#additional-information" id="toc-additional-information" class="nav-link" data-scroll-target="#additional-information">Additional information</a>
-  <ul class="collapse">
-  <li><a href="#what-sets-juscraper-apart" id="toc-what-sets-juscraper-apart" class="nav-link" data-scroll-target="#what-sets-juscraper-apart">What sets <code>juscraper</code> apart</a></li>
+  <li><a href="#what-sets-juscraper-apart" id="toc-what-sets-juscraper-apart" class="nav-link" data-scroll-target="#what-sets-juscraper-apart">What sets juscraper apart</a></li>
   <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">Limitations</a></li>
-  </ul></li>
+  <li><a href="#documentation" id="toc-documentation" class="nav-link" data-scroll-target="#documentation">Documentation</a></li>
   <li><a href="#contributing" id="toc-contributing" class="nav-link" data-scroll-target="#contributing">Contributing</a></li>
   <li><a href="#license" id="toc-license" class="nav-link" data-scroll-target="#license">License</a></li>
+  <li><a href="#about" id="toc-about" class="nav-link" data-scroll-target="#about">About</a>
+  <ul class="collapse">
+  <li><a href="#why-not-a-juscraper-in-r" id="toc-why-not-a-juscraper-in-r" class="nav-link" data-scroll-target="#why-not-a-juscraper-in-r">Why not a <code>juscraper</code> in R?</a></li>
+  <li><a href="#credits" id="toc-credits" class="nav-link" data-scroll-target="#credits">Credits</a></li>
+  </ul></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.com/jtrecenti/juscraper/edit/main/docs/index.qmd" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></nav>
     </div>
@@ -465,7 +485,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>Scraper for Brazilian courts and other systems of the Brazilian judiciary.</p>
+<p>Scraper for Brazilian courts and other systems of the Brazilian judiciary. It collects case law, cases and documents from superior, state and federal courts and from national aggregators, and returns the data as pandas tables.</p>
 <section id="installation" class="level2">
 <h2 class="anchored" data-anchor-id="installation">Installation</h2>
 <section id="with-uv-recommended" class="level3">
@@ -482,29 +502,31 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="development-version">Development version</h3>
 <p>To install the latest version from the repository:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install git+https://github.com/jtrecenti/juscraper.git</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Some courts need optional dependencies, and JusBR and PDPJ need a gov.br login. What to install in each case is in <a href="./setup.html">Setup and access</a>.</p>
 </section>
 </section>
-<section id="usage" class="level2">
-<h2 class="anchored" data-anchor-id="usage">Usage</h2>
+<section id="quick-example" class="level2">
+<h2 class="anchored" data-anchor-id="quick-example">Quick example</h2>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>tjsp <span class="op">=</span> jus.scraper(<span class="st">'tjsp'</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>dados_cjpg <span class="op">=</span> tjsp.cjpg(<span class="st">'league of legends'</span>, paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">4</span>))</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>dados_cjpg.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>The package covers the basic needs of querying case data in a set of courts.</p>
-<p>Most courts implement some of the methods below; the tables in the Implementations section show which ones each court and aggregator has (the STF, for example, has <code>listar_decisoes</code> and <code>contar_decisoes</code> instead):</p>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>tjsp <span class="op">=</span> jus.scraper(<span class="st">"tjsp"</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Second-instance case law: first page of results</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>dados <span class="op">=</span> tjsp.cjsg(<span class="st">"golpe do pix"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Found </span><span class="sc">{</span><span class="bu">len</span>(dados)<span class="sc">}</span><span class="ss"> results"</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>dados.head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="coverage" class="level2">
+<h2 class="anchored" data-anchor-id="coverage">Coverage</h2>
+<p>Most courts implement some of the methods below; the tables in this section show which ones each court and aggregator has (the STF, for example, has <code>listar_decisoes</code> and <code>contar_decisoes</code> instead):</p>
 <ul>
 <li><code>.cpopg()</code>: first-instance case lookup</li>
 <li><code>.cposg()</code>: second-instance case lookup</li>
 <li><code>.cjsg()</code>: second-instance case law search</li>
 <li><code>.cjpg()</code>: first-instance decision search</li>
 </ul>
-<p><code>.cpopg()</code> and <code>.cposg()</code> take a case number in the CNJ format (NNNNNNN-DD.AAAA.J.TT.OOOO), with or without separators, and return a <code>dict</code> of tables with the case elements (basic data, parties, docket entries and other court-specific tables).</p>
-<p><code>.cjsg()</code> takes case law search parameters (which vary by court) and returns a table with the results. Many courts limit pagination on broad searches (searches that return many results). In those cases the method warns the user with the total number of results and asks for confirmation before downloading all of them.</p>
-</section>
-<section id="implementations" class="level2">
-<h2 class="anchored" data-anchor-id="implementations">Implementations</h2>
+<p>What each method takes and returns is in <a href="./api-conventions.html#main-methods">Main methods</a>, in the API conventions.</p>
 <!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
 <section id="available-courts" class="level3">
 <h3 class="anchored" data-anchor-id="available-courts">Available courts</h3>
@@ -684,31 +706,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <!-- tabela-cobertura:fim -->
+<p>The aggregators: DataJud is the CNJ public API of case metadata; ComunicaCNJ, the CNJ API of procedural communications; Falcao, the national labor case law (TST and TRTs); JusBR and PDPJ, the case lookup of the Digital Platform of the Judiciary (PDPJ), which requires a <a href="./setup.html#jusbr-and-pdpj-authentication">gov.br login</a>.</p>
+<p>Some portals block automated access. The full account of each case, with the exceptions the scraper raises, is in <a href="./setup.html#blocked-portals">Blocked portals</a>.</p>
 <blockquote class="blockquote">
-<p>⚠️ <strong>TJAP — <code>cjsg</code> unavailable:</strong> since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies <code>"A verificação de segurança falhou"</code>. In that case <code>cjsg</code> raises <code>TJAPSecurityCheckError</code> with an explanation instead of silently returning empty. There is no workaround through the public API. See <a href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
+<p>⚠️ <strong>TJAP — <code>cjsg</code> unavailable:</strong> the case law search requires a CAPTCHA (Cloudflare Turnstile) that the scraper does not solve, and <code>cjsg</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>TJGO — no scraper:</strong> since 12 November 2026 (Projudi 3.194.1), the <a href="https://projudi.tjgo.jus.br/ConsultaJurisprudencia">TJGO jurisprudence search</a> only returns results in a session that passed a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> challenge, validated server-side. Without it the portal answers every search with an empty page (HTTP 200), identical to a search that genuinely matches nothing. The challenge asks a person to click, and Cloudflare refuses the click in a browser driven by automation (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJGO scraper was removed: <code>jus.scraper("tjgo")</code> raises <code>ValueError</code> with this explanation. Full diagnosis in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md"><code>docs/captcha/tjgo_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
+<p>⚠️ <strong>TJGO — no scraper:</strong> since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click and, without it, comes back empty, with no error message. The scraper was removed, and <code>jus.scraper("tjgo")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>TSE — no jurisprudence search:</strong> the search of the <a href="https://jurisprudencia.tse.jus.br/">TSE jurisprudence portal</a> requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies <code>"Falha na verificação antirrobô."</code> (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: <code>baixar_inteiro_teor(codigo_decisao)</code>, which downloads the PDF of a decision given its code, <code>baixar_inteiros_teores(codigos_decisao)</code>, which does the same for several codes, and the catalogs of the search form (<code>listar_classes</code>, <code>listar_relatores</code>, <code>listar_eleicoes</code> and <code>listar_normas</code>). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take <code>tribunal="tre-sp"</code> (or <code>"tres"</code>, the 27 together). <code>cjsg</code> raises <code>NotImplementedError</code> with this explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
+<p>⚠️ <strong>TSE — no case law search:</strong> the search requires a CAPTCHA that the scraper does not solve. The scraper downloads the full text of TSE and TRE decisions by their codes, and the catalogs of the search form. See <a href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>TJSE — no scraper:</strong> the <a href="https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse">TJSE jurisprudence search</a> requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token, validated server-side. Without it the portal answers every search with <code>"Captcha inválido"</code> (HTTP 200), and there is no other public search route. The challenge asks a person to click (“Confirme que é humano”) even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. <code>jus.scraper("tjse")</code> raises <code>ValueError</code> with this explanation. Full diagnosis, with a reproduction script, in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md"><code>docs/captcha/tjse_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
+<p>⚠️ <strong>TJSE — no scraper:</strong> the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. <code>jus.scraper("tjse")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>STM — IP-based blocking:</strong> the <a href="https://jurisprudencia.stm.jus.br/">STM jurisprudence portal</a> sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a “Request Rejected” page served as HTTP 200 (probe on 2026-11-16). In that case <code>cjsg</code>, <code>listar_processos</code> and <code>baixar_inteiro_teor</code> raise <code>BotChallengeBlockedError</code>, and <code>baixar_modais</code>, <code>movimentacoes</code> and <code>baixar_inteiros_teores</code> stop the batch with <code>motivo_falha="bloqueio_anti_bot"</code> (with <code>retomada=</code>, it raises <code>ColetaParcialError</code>); try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (<code>listar_sessoes</code>, <code>pautas</code>) come from the second-instance eproc, which is not behind that WAF.</p>
+<p>⚠️ <strong>STM — IP-based blocking:</strong> the case law portal rejected every request from a datacenter IP address outside Brazil (probe on 16 November 2026), and the scraper raises <code>BotChallengeBlockedError</code> or stops the batch with the reason <code>bloqueio_anti_bot</code>; try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (<code>listar_sessoes</code> and <code>pautas</code>) are not behind that block.</p>
 </blockquote>
-<p>Falcao covers national labor jurisprudence (TST and TRTs).</p>
-<section id="jusbr-and-pdpj-authentication" class="level4">
-<h4 class="anchored" data-anchor-id="jusbr-and-pdpj-authentication">JusBR and PDPJ authentication</h4>
-<p>JusBR and PDPJ share the same JWT from the PJe SSO. With the <code>govbr</code> extra (<code>pip install 'juscraper[govbr]'</code>), <code>auth_govbr()</code> opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own. If no browser is found, pass its executable to <code>auth_govbr(navegador=...)</code>. The token is cached in <code>~/.config/juscraper/pdpj_token.json</code> (or under <code>$XDG_CONFIG_HOME/juscraper/</code>), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to <code>auth(token)</code> or set the <code>PDPJ_JWT</code> environment variable (JusBR also accepts <code>JUSBR_JWT</code>).</p>
-<p>On JusBR, <code>auth_firefox()</code> reuses the SSO session already open in Firefox and requires the <code>firefox</code> extra (<code>pip install 'juscraper[firefox]'</code>).</p>
 </section>
 </section>
-<section id="example-notebooks" class="level3">
-<h3 class="anchored" data-anchor-id="example-notebooks">Example notebooks</h3>
-<div class="callout callout-style-default callout-warning callout-titled">
+<section id="what-sets-juscraper-apart" class="level2">
+<h2 class="anchored" data-anchor-id="what-sets-juscraper-apart">What sets juscraper apart</h2>
+<ul>
+<li><strong>Raw data under control:</strong> each main method splits into <code>*_download</code>, which fetches the portal’s responses, and <code>*_parse</code>, which reads them; calling the two steps keeps the original HTML or JSON (<a href="./api-conventions.html#download-and-parse-in-two-steps">Download and parse in two steps</a>).</li>
+<li><strong>Long collections resume where they stopped:</strong> each page read can be stored in a folder, and repeating the call downloads only what is missing (<a href="./api-conventions.html#resumable-collection-retomada">Resumable collection</a>).</li>
+<li><strong>Failures in sight:</strong> a case or document that fails (not found, blocked, invalid response) stays in the table with the reason, instead of vanishing from the result (<a href="./api-conventions.html#per-row-failures">Per-row failures</a>).</li>
+</ul>
+</section>
+<section id="limitations" class="level2">
+<h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
+<p>Because the package is complex and niche, its scope is restricted to keep it simple to use.</p>
+<ul>
+<li>The package does not parallelize requests; users who want parallel requests must build that themselves.</li>
+<li>The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.</li>
+</ul>
+</section>
+<section id="documentation" class="level2">
+<h2 class="anchored" data-anchor-id="documentation">Documentation</h2>
+<ul>
+<li><a href="./reference/index.html">API reference</a>: each scraper, with the parameters of each method;</li>
+<li><a href="./api-conventions.html">API conventions</a>: parameter names, dates, pagination, resumable collection, per-row failures and migration guide;</li>
+<li><a href="./setup.html">Setup and access</a>: optional dependencies, gov.br login and blocked portals;</li>
+<li><a href="./stf.html">STF collection and checkpoints</a>: full collection of the STF;</li>
+<li><a href="./condutas-dos-sistemas.html">O que os sistemas fazem sem avisar</a> (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;</li>
+<li>example notebooks for each court and aggregator, in the “Exemplos” section of the sidebar.</li>
+</ul>
+<div class="callout callout-style-default callout-warning callout-titled" title="Notebook runtime and Google Colab">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
@@ -721,69 +764,28 @@ Notebook runtime and Google Colab
 <p>These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project’s reference environment; a connection failure on Colab does not, by itself, indicate a <code>juscraper</code> regression.</p>
 </div>
 </div>
-<ul>
-<li><a href="./notebooks/tjac.html">TJAC example</a></li>
-<li><a href="./notebooks/tjal.html">TJAL example</a></li>
-<li><a href="./notebooks/tjam.html">TJAM example</a></li>
-<li><a href="./notebooks/tjap.html">TJAP example</a></li>
-<li><a href="./notebooks/tjba.html">TJBA example</a></li>
-<li><a href="./notebooks/tjce.html">TJCE example</a></li>
-<li><a href="./notebooks/tjdft.html">TJDFT example</a></li>
-<li><a href="./notebooks/tjes.html">TJES example</a></li>
-<li><a href="./notebooks/tjmg.html">TJMG example</a></li>
-<li><a href="./notebooks/tjms.html">TJMS example</a></li>
-<li><a href="./notebooks/tjmt.html">TJMT example</a></li>
-<li><a href="./notebooks/tjpa.html">TJPA example</a></li>
-<li><a href="./notebooks/tjpb.html">TJPB example</a></li>
-<li><a href="./notebooks/tjpe.html">TJPE example</a></li>
-<li><a href="./notebooks/tjpi.html">TJPI example</a></li>
-<li><a href="./notebooks/tjpr.html">TJPR example</a></li>
-<li><a href="./notebooks/tjrj.html">TJRJ example</a></li>
-<li><a href="./notebooks/tjrn.html">TJRN example</a></li>
-<li><a href="./notebooks/tjro.html">TJRO example</a></li>
-<li><a href="./notebooks/tjrr.html">TJRR example</a></li>
-<li><a href="./notebooks/tjrs.html">TJRS example</a></li>
-<li><a href="./notebooks/tjsc.html">TJSC example</a></li>
-<li><a href="./notebooks/tjsp.html">TJSP example</a></li>
-<li><a href="./notebooks/tjto.html">TJTO example</a></li>
-<li><a href="./notebooks/trf3.html">TRF3 example</a></li>
-<li><a href="./notebooks/trf5.html">TRF5 example</a></li>
-<li><a href="./notebooks/trf6.html">TRF6 example</a></li>
-<li><a href="./notebooks/tse.html">TSE example</a></li>
-<li><a href="./notebooks/stm.html">STM example</a></li>
-<li><a href="./notebooks/datajud.html">Datajud example</a></li>
-<li><a href="./notebooks/falcao.html">Falcao example</a></li>
-<li><a href="./notebooks/jusbr.html">JusBR example</a></li>
-<li><a href="./notebooks/pdpj.html">PDPJ example</a></li>
-</ul>
-</section>
-</section>
-<section id="additional-information" class="level2">
-<h2 class="anchored" data-anchor-id="additional-information">Additional information</h2>
-<section id="what-sets-juscraper-apart" class="level3">
-<h3 class="anchored" data-anchor-id="what-sets-juscraper-apart">What sets <code>juscraper</code> apart</h3>
-<ul>
-<li>Control over raw files: the package provides an interface to download and store the raw files (HTML and JSON, for example) of each case. By default, raw files are discarded once the data is parsed, except for files that failed to parse.</li>
-</ul>
-</section>
-<section id="limitations" class="level3">
-<h3 class="anchored" data-anchor-id="limitations">Limitations</h3>
-<p>Because the package is complex and niche, its scope is restricted to keep it simple to use.</p>
-<ul>
-<li>The package does not parallelize requests; users who want parallel requests must build that themselves.</li>
-<li>The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.</li>
-</ul>
-</section>
 </section>
 <section id="contributing" class="level2">
 <h2 class="anchored" data-anchor-id="contributing">Contributing</h2>
-<p>Interested in contributing? See the guidelines in <a href="https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This project is released with a Code of Conduct; by contributing, you agree to abide by its terms.</p>
+<p>Interested in contributing? The contributing guide, with the development setup, the tests and the rules of each area, is in <a href="https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This project is released with a <a href="https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md">Code of Conduct</a>; by contributing, you agree to abide by its terms.</p>
 </section>
 <section id="license" class="level2">
 <h2 class="anchored" data-anchor-id="license">License</h2>
 <p><code>juscraper</code> was created by Julio Trecenti. It is licensed under the terms of the MIT license.</p>
+</section>
+<section id="about" class="level2">
+<h2 class="anchored" data-anchor-id="about">About</h2>
+<section id="why-not-a-juscraper-in-r" class="level3">
+<h3 class="anchored" data-anchor-id="why-not-a-juscraper-in-r">Why not a <code>juscraper</code> in R?</h3>
+<p>The <code>juscraper</code> package was first written in Python for the Data Science in Law classes at Insper. There was neither incentive nor time to build an R alternative.</p>
+<p>R solutions for these scrapers already exist, such as the <code>tjsp</code> and <code>stj</code> packages, but the community has converged on Python solutions, which are currently more popular.</p>
+</section>
+<section id="credits" class="level3">
+<h3 class="anchored" data-anchor-id="credits">Credits</h3>
+<p><code>juscraper</code> was created with <a href="https://cookiecutter.readthedocs.io/en/latest/"><code>cookiecutter</code></a> and the <code>py-pkgs-cookiecutter</code> <a href="https://github.com/py-pkgs/py-pkgs-cookiecutter">template</a>.</p>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->
