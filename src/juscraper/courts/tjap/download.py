@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
@@ -10,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import corpo_json
 from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
 from juscraper.utils.pagination.chaves import chaves_canonicas
@@ -181,8 +181,8 @@ def cjsg_download_manager(
             uso normal e ``TJAPScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
-        sleep_time: Pausa, em segundos, depois de cada requisição; o client
-            passa ``self.sleep_time``.
+        sleep_time: Intervalo mínimo, em segundos, do fim de uma requisição
+            ao começo da seguinte; o client passa ``self.sleep_time``.
         retomada: A pasta da coleta retomável: cada página vai para ela como
             a tabela do ``cjsg``, e a gravada não é pedida de novo, nem espera
             ``sleep_time``. Sem o total no portal, a página curta gravada
@@ -209,17 +209,19 @@ def cjsg_download_manager(
     for gravada_n, gravada in destino.gravadas.items():
         conferencia.registrar(gravada_n, gravada.chaves)
 
+    intervalo = IntervaloEntrePedidos()
+
     def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = _build_payload(inp, offset=offset)
-        resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
+        with intervalo.pedido(sleep_time):
+            resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
         data = corpo_json(resp)
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
         pagina = cast(dict, exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL))
         conferencia.conferir(pagina_1based, _n_itens(pagina), chaves=_ids(pagina), url=BASE_URL)
-        time.sleep(sleep_time)
         return pagina
 
     def _obter(pagina_1based: int) -> int:

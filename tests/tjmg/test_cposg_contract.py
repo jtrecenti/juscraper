@@ -42,6 +42,7 @@ from tests._helpers import (
     corpo_enviado,
     load_sample,
     load_sample_bytes,
+    relogio_do_intervalo,
     timeout_enviado,
     urls_enviadas,
 )
@@ -133,6 +134,26 @@ def test_cposg_multi_recursos_one_row_each(scraper):
     assert apelante["nome"] == "RAFAELA LUCIA MARCELINO"
     assert [a["oab"] for a in apelante["advogados"]] == ["159502N/MG", "164867N/MG", "182853N/MG"]
     assert df.iloc[1]["partes"][1]["tipo"] == "Embargado"
+
+
+@responses.activate
+def test_cposg_pausa_de_sleep_time_entre_as_paginas_do_lote(mocker):
+    """Cada página do lote, de resultado ou de partes, sai a ``sleep_time`` da anterior; a primeira não espera.
+
+    Dois números, um com um recurso e outro com dois: cinco páginas, quatro pausas.
+    """
+    pausas = relogio_do_intervalo(mocker)
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add(RESULTADO_URL, "50003445720258130461", "resultado_multi")
+    _add(PARTES_URL, "10000261492847001", "partes_multi_1")
+    _add(PARTES_URL, "10000261492847002", "partes_multi_2")
+
+    df = jus.scraper("tjmg", sleep_time=0.25).cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])
+
+    assert len(df) == 3
+    assert len(responses.calls) == 5
+    assert pausas == [0.25] * 4
 
 
 @responses.activate

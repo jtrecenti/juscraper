@@ -140,7 +140,8 @@ def test_time_sleep_sem_literal():
 
     Tropeço, não garantia: a constante nomeada passa, e serve para a espera
     que não é requisição ao portal, como a leitura de arquivo local no login
-    do PDPJ.
+    do PDPJ. Onde o ``time.sleep`` pode aparecer está no gate de
+    ``tests/core/test_pausa_entre_pedidos.py``; este confere só o literal.
     """
     literais = [
         f"{rel}:{no.lineno}"

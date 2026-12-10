@@ -51,7 +51,8 @@ def _sopa_recebida(extrair: Mock) -> str:
 
 @pytest.fixture
 def contexto(tmp_path, mocker):
-    pausa = mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    # As esperas entre tentativas (``_tentativas``); sozinho, sem o intervalo do lote, o processo não espera antes.
+    pausa = mocker.patch("time.sleep")
     sessao = Mock()
     resposta = _documento("Busca com acentuação")
     sessao.get.return_value = resposta
@@ -75,7 +76,7 @@ def test_link_unico_salva_busca_sem_requisicao_adicional(tmp_path, contexto):
         "dadosConsulta.tipoNuProcesso": "UNIFICADO",
     }, timeout=_TIMEOUT)
     assert _sopa_recebida(extrair) == resposta.text
-    pausa.assert_called_once_with(0.2)
+    pausa.assert_not_called()
 
 
 def test_status_da_busca_nao_e_verificado(tmp_path, contexto):
@@ -84,7 +85,7 @@ def test_status_da_busca_nao_e_verificado(tmp_path, contexto):
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == resposta.text
     assert sessao.get.call_count == 1
-    pausa.assert_called_once_with(0.2)
+    pausa.assert_not_called()
 
 
 def test_cache_html_e_respeitado_antes_da_busca(tmp_path, contexto):
@@ -115,7 +116,7 @@ def test_busca_sem_links_nao_repete_busca(tmp_path, contexto):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
-    pausa.assert_called_once_with(0.2)
+    pausa.assert_not_called()
 
 
 def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
@@ -131,7 +132,7 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     assert motivo_do_processo(erro) == "resposta_inesperada"
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
-    pausa.assert_called_once_with(0.2)
+    pausa.assert_not_called()
 
 
 def test_callback_ausente_usa_os_links_da_busca(tmp_path, contexto):
@@ -149,7 +150,7 @@ def test_bloqueio_por_consultas_simultaneas_espera_e_repete_busca(tmp_path, cont
     sessao.get.side_effect = [bloqueio, bloqueio, resposta]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     # Recuo progressivo com piso de 1 segundo; o callback só vê a busca boa.
-    assert pausa.call_args_list == [call(0.2), call(1), call(2)]
+    assert pausa.call_args_list == [call(1), call(2)]
     assert _sopa_recebida(extrair) == resposta.text
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == resposta.text
 
@@ -161,7 +162,7 @@ def test_bloqueio_persistente_levanta_erro(tmp_path, contexto):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert sessao.get.call_count == 5
     # Sem espera depois da última tentativa: nada viria depois dela.
-    assert pausa.call_args_list == [call(0.2), call(1), call(2), call(4), call(8)]
+    assert pausa.call_args_list == [call(1), call(2), call(4), call(8)]
     extrair.assert_not_called()
     assert list(diretorio.iterdir()) == []
 
@@ -193,8 +194,8 @@ def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contex
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert excinfo.value.__cause__ is erro
     assert sessao.get.call_count == 5
-    # A pausa inicial e uma entre cada par de tentativas; nenhuma depois da última.
-    assert pausa.call_args_list == [call(0.2)] * 5
+    # Uma entre cada par de tentativas; nenhuma depois da última.
+    assert pausa.call_args_list == [call(0.2)] * 4
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
@@ -218,7 +219,7 @@ def test_erro_que_nao_e_passageiro_nao_repete_a_busca(tmp_path, contexto, erro, 
     assert excinfo.value is erro
     assert motivo_do_processo(excinfo.value) == motivo
     assert sessao.get.call_count == 1
-    pausa.assert_called_once_with(0.2)
+    pausa.assert_not_called()
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
@@ -233,7 +234,7 @@ def test_show_do_fora_do_formato_repete_a_busca(tmp_path, contexto):
     assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
         BASE + "cpopg/search.do", URLS_DOCUMENTOS[0], BASE + "cpopg/search.do", *URLS_DOCUMENTOS,
     ]
-    assert pausa.call_args_list == [call(0.2)] * 2
+    assert pausa.call_args_list == [call(0.2)]
     assert sorted(f.name for f in diretorio.iterdir()) == [f"{CNJ_LIMPO}_PRIMEIRO.html", f"{CNJ_LIMPO}_SEGUNDO.html"]
 
 
@@ -264,7 +265,7 @@ def test_falha_parcial_repete_busca_sem_refazer_o_documento_completo(tmp_path, c
     ]
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Decisão")
     assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
-    assert pausa.call_args_list == [call(0.2)] * 2
+    assert pausa.call_args_list == [call(0.2)]
 
 
 def test_codigos_validados_antes_de_baixar_documentos(tmp_path, contexto):

@@ -33,7 +33,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     tmp_path, mocker, codigo_invalido,
 ):
     """``processo.codigo`` inválido deve falhar antes de gravar o HTML."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.sleep")
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
@@ -56,7 +56,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     tmp_path, mocker,
 ):
     """Todos os códigos devem ser validados antes de qualquer GET de documento."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.sleep")
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     links = [
@@ -81,7 +81,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
 
 def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
     """Um processo inválido não interrompe o lote nem causa cinco retries."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.sleep")
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(side_effect=[
@@ -117,7 +117,7 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
 
 def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker):
     """ValueError de gravação sai na primeira tentativa: gravar de novo daria o mesmo erro."""
-    pausa = mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    pausa = mocker.patch("time.sleep")
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[
@@ -141,7 +141,7 @@ def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker)
     assert sessao.get.call_count == 1
     assert extrair.call_count == 1
     assert gravar.call_count == 1
-    assert pausa.call_count == 1
+    pausa.assert_not_called()  # nenhuma nova tentativa, e sozinho o processo não espera antes
 
 
 # ---------- cposg (HTML) ------------------------------------------------

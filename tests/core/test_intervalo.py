@@ -13,7 +13,7 @@ def espera(mocker):
 
 
 def _relogio(mocker, *instantes):
-    return mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
+    return mocker.patch("juscraper.core.intervalo.monotonic", side_effect=instantes)
 
 
 def test_primeiro_pedido_nao_espera(mocker, espera):
@@ -88,6 +88,30 @@ def test_cada_pedido_usa_o_proprio_intervalo(mocker, espera):
         pass
 
     espera.assert_called_once_with(1.0)
+
+
+def test_pedido_marcado_conta_como_o_anterior(mocker, espera):
+    # A página 1, feita fora do objeto, chega em 100; a 2 começa em 101.
+    _relogio(mocker, 100.0, 101.0, 102.0)
+    intervalo = IntervaloEntrePedidos()
+
+    intervalo.marcar_pedido()
+    with intervalo.pedido(4):
+        pass
+
+    espera.assert_called_once_with(3.0)
+
+
+def test_pedido_aninhado_nao_espera_de_novo(mocker, espera):
+    # O de fora espera até 104; o de dentro começa em 104 e acha o anterior em 100.
+    _relogio(mocker, 100.0, 101.0, 104.0, 105.0, 106.0)
+    intervalo = IntervaloEntrePedidos()
+
+    intervalo.marcar_pedido()
+    with intervalo.pedido(4), intervalo.pedido(4):
+        pass
+
+    espera.assert_called_once_with(3.0)
 
 
 def test_threads_fazem_um_pedido_por_vez():

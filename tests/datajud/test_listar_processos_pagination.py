@@ -49,7 +49,7 @@ def _install_pages(monkeypatch, pages: Iterable[dict[str, Any] | None]):
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-    monkeypatch.setattr(datajud_client.time, "sleep", lambda _: None)
+    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
     return calls
 
 

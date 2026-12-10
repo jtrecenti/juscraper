@@ -24,7 +24,7 @@ from juscraper.utils.divisao_por_data import (
 )
 from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
-from tests._helpers import com_nota, pasta_da_retomada
+from tests._helpers import com_nota, pasta_da_retomada, relogio_do_intervalo
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -588,12 +588,24 @@ def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_pag
 
 def test_intervalo_entre_todas_as_requisicoes_menos_antes_da_primeira(mocker):
     sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
     portal = _Portal(_um_por_dia(25), teto=6)
 
     _baixar(portal, sleep_time=0.5)
 
     assert [chamada.args for chamada in sleep.call_args_list] == [(0.5,)] * (len(portal.pedidos) - 1)
+
+
+def test_primeira_ja_baixada_conta_como_a_requisicao_anterior(mocker):
+    """A página 1 que quem chamou acabou de baixar conta: o primeiro pedido da divisão espera ``sleep_time``."""
+    pausas = relogio_do_intervalo(mocker)
+    portal = _Portal(_um_por_dia(25), teto=6)
+    primeira = portal.buscar(None, None, 1)
+    portal.pedidos.clear()
+
+    baixar_dividindo_por_data(_busca(portal, 0.5), None, None, primeira=primeira)
+
+    assert pausas == [0.5] * len(portal.pedidos)
 
 
 def test_pagina_que_nao_divide_o_teto_para_na_ultima_pagina_inteira():
@@ -1212,7 +1224,7 @@ def test_janela_sem_lista_a_pedir_nao_pede_nem_espera_o_intervalo(mocker):
     coleta parava; o TJPE fingia a lista vazia, com uma pausa a mais por janela.
     """
     sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6, pedidas=("a",))
 
     paginas = baixar_com_teto(portal.busca(sleep_time=0.5), None, None, None, auto_chunk=True)

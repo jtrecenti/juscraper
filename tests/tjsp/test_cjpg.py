@@ -22,7 +22,7 @@ from juscraper.courts._esaj.cjpg_parse import (
 )
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, relogio_do_intervalo
 
 
 def _pagina(corpo: str) -> str:
@@ -411,7 +411,7 @@ class TestCJPGDownload1Based:
         assert mock_session.get.call_count == 1
 
     def test_sparse_page_list_discards_unavailable_pages(self, tmp_path, mocker):
-        sleep = mocker.patch("juscraper.courts._esaj.cjpg_download.time.sleep")
+        pausas = relogio_do_intervalo(mocker)
 
         _, files, _, mock_session, _, _ = self._download_with_mocks(
             tmp_path,
@@ -425,7 +425,7 @@ class TestCJPGDownload1Based:
         assert mock_session.get.call_args_list[1:] == [
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=3&conversationId=", timeout=_TIMEOUT)
         ]
-        sleep.assert_called_once_with(0.25)
+        assert pausas == [0.25]
 
     def test_pagina_zero_repetida_e_alem_do_total(self, tmp_path, mocker, caplog):
         """Página 0 e além do total saem num aviso no logger do tribunal; a repetida baixa uma vez."""
@@ -452,7 +452,7 @@ class TestCJPGDownload1Based:
         ]
 
     def test_range_step_preserves_page_order_and_request_urls(self, tmp_path, mocker):
-        sleep = mocker.patch("juscraper.courts._esaj.cjpg_download.time.sleep")
+        pausas = relogio_do_intervalo(mocker)
 
         _, files, _, mock_session, _, _ = self._download_with_mocks(
             tmp_path,
@@ -471,7 +471,7 @@ class TestCJPGDownload1Based:
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=3&conversationId=", timeout=_TIMEOUT),
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=5&conversationId=", timeout=_TIMEOUT),
         ]
-        assert sleep.call_args_list == [call(0.4), call(0.4)]
+        assert pausas == [0.4, 0.4]
 
     def test_count_error_saves_debug_html_and_preserves_cause(self, tmp_path, mocker, caplog):
         mock_session = MagicMock()

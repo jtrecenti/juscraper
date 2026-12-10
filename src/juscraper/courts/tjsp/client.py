@@ -588,6 +588,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             retomada=retomada,
             tabela_do_processo=tabela_do_processo,
             pasta_pecas=pasta_pecas,
+            intervalo=self._intervalo,
         )
 
     def _na_retomada(
@@ -814,6 +815,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             sleep_time=self.sleep_time,
             retomada=retomada,
             tabela_do_processo=tabela_do_processo,
+            intervalo=self._intervalo,
         )
 
     def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:

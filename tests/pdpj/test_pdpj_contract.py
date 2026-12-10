@@ -30,7 +30,7 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados, relogio_do_intervalo
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
 # decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
@@ -308,6 +308,28 @@ def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
     cursores = [params_enviados(call.request).get("searchAfter") for call in responses.calls]
     timestamp, id_processo = pagina["searchAfter"]
     assert cursores == [None, *(f"{timestamp},{id_processo}-{n}" for n in range(6))]
+
+
+@responses.activate
+def test_pesquisa_pausa_de_sleep_time_entre_as_paginas_do_cursor(mocker):
+    """Três páginas do cursor, duas pausas: a primeira não espera, e a do fim do cursor não espera depois."""
+    pausas = relogio_do_intervalo(mocker)
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    for n in range(3):
+        conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
+        cursor = None if n == 2 else ["1700000000000", f"cursor-{n}"]
+        responses.add(
+            responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo, "searchAfter": cursor},
+            status=200,
+        )
+    raspador = jus.scraper("pdpj", sleep_time=0.25)
+    raspador.auth(FAKE_TOKEN)
+
+    df = raspador.pesquisa(tribunal="TRF1")
+
+    assert len(responses.calls) == 3
+    assert len(df) == 3 * len(pagina["content"])
+    assert pausas == [0.25, 0.25]
 
 
 @pytest.mark.parametrize("paginas", [True, [True], [1, True]])

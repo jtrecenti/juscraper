@@ -78,7 +78,8 @@ class STFScraper(HTTPScraper):
                 buscas vao sem cookie; se o WAF desafiar, o scraper obtem um com o
                 Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
             verbose: Nivel de log.
-            sleep_time: Pausa em segundos entre paginas. Default ``1.0``.
+            sleep_time: Intervalo mínimo, em segundos, entre o fim de uma busca
+                e o começo da seguinte. Default ``1.0``.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
                 (``download_path`` e ``politica``); nome desconhecido levanta
                 ``TypeError``.

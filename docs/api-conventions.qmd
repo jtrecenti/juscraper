@@ -1433,7 +1433,7 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised (apart from the single repeat in the row above) | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only) |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
-| Inter-request pause | `sleep_time=1.0` from the scraper constructor | `jus.scraper("tjsp", sleep_time=5.0)` |
+| Inter-request pause | `sleep_time=1.0` from the scraper constructor: the minimum interval from the end of one request to the start of the next, so the time spent in between (reading the page, writing to the `retomada` folder) counts toward it | `jus.scraper("tjsp", sleep_time=5.0)` |
 
 TRF6 `cpopg` does not inherit from `HTTPScraper` (its lookup is a captcha
 loop on its own session) and has no HTTP profiles: its request deadline is

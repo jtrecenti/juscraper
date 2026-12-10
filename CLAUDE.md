@@ -37,6 +37,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Schemas pydantic | `CONTRIBUTING.md` > **Schemas pydantic** |
 | Docstrings com filtros em `**kwargs` | `CONTRIBUTING.md` > **Docstrings de métodos públicos com kwargs** |
 | HTTP, retry, falhas por linha, coleta parcial | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** |
+| Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Pausa entre pedidos** |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes) | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Extra opcional ausente** |
 | Busca que o portal recusa (sem termo ou campo) ou página de bloqueio | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Recusa e bloqueio do portal** |
 | Laço de páginas, `paginas` explícito | `CONTRIBUTING.md` > **Seleção de páginas** |

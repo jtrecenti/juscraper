@@ -7,7 +7,6 @@ A autenticacao e via JWT no header ``Authorization: Bearer <token>``.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
@@ -32,6 +31,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
@@ -191,7 +191,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             verbose: Nivel de log.
             download_path: Diretorio de download.
-            sleep_time: Pausa entre requisicoes de itens, em segundos.
+            sleep_time: Intervalo minimo, em segundos, entre os pedidos de um
+                item (pagina da pesquisa, processo, documento) e os do seguinte.
             token: JWT do SSO da PDPJ, validado por :meth:`auth`. ``None``
                 carrega a credencial de ``PDPJ_JWT`` ou do cache de
                 :meth:`auth_govbr`; ``""`` e sem nenhuma exigem :meth:`auth`
@@ -217,6 +218,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             politica=politica,
         )
         self.token: str | None = None
+        self._intervalo = IntervaloEntrePedidos()
         if token:
             self.auth(token)
         elif token is None:
@@ -866,7 +868,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 list(docs_df.groupby("processo", sort=False)),
                 baixar,
                 lambda linhas: tabela(linhas, colunas),
-                sleep_time=0,  # a pausa é por documento
+                sleep_time=0,  # o intervalo é por documento, em _download_document
                 sem_consulta=lambda _grupo, _motivo: [],
                 inp=inp,
                 tribunal="PDPJ",
@@ -938,22 +940,22 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         cnj_clean = clean_cnj(str(numero_processo))
         descricao = f"processo {numero_processo}, documento {id_documento}"
         motivo_texto = motivo_binario = None
-        if conteudos.texto:
-            raw, motivo_texto = buscar_conteudo(
-                fetch_documento_texto, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
-            )
-            if motivo_texto is not None:
-                falhas.append(f"{descricao}, texto: {motivo_texto}")
-            row["texto"] = clean_document_text(raw)
-            row["_raw_texto"] = raw
-        if conteudos.binario:
-            row["binario"], motivo_binario = buscar_conteudo(
-                fetch_documento_binario, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
-            )
-            if motivo_binario is not None:
-                falhas.append(f"{descricao}, binario: {motivo_binario}")
+        # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
+        with self._intervalo.pedido(self.sleep_time):
+            if conteudos.texto:
+                raw, motivo_texto = buscar_conteudo(
+                    fetch_documento_texto, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
+                )
+                if motivo_texto is not None:
+                    falhas.append(f"{descricao}, texto: {motivo_texto}")
+                row["texto"] = clean_document_text(raw)
+                row["_raw_texto"] = raw
+            if conteudos.binario:
+                row["binario"], motivo_binario = buscar_conteudo(
+                    fetch_documento_binario, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,
+                )
+                if motivo_binario is not None:
+                    falhas.append(f"{descricao}, binario: {motivo_binario}")
         # Uma coluna de motivo para duas requisições: o texto tem precedência.
         row[COLUNA_MOTIVO_FALHA] = motivo_texto if motivo_texto is not None else motivo_binario
-        if self.sleep_time:
-            time.sleep(self.sleep_time)
         return row

@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from juscraper.courts._pje_api import download
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, baixar_recurso_paginado, token_valido
 from juscraper.courts._pje_api.parse import parse_processo
 from juscraper.courts.trf3.download import APLICACAO_1G
+from tests._helpers import relogio_do_intervalo
 from tests.trf3._api import SAMPLES, bruto_do_cenario, id_processo_do_cenario, paginas_do_cenario
 
 _COLUNA_DO_RECURSO = {
@@ -58,7 +58,7 @@ def test_paginacao_espera_sleep_time_entre_paginas(mocker) -> None:
         pedidas.append(params["page"])
         return _Resp(next(respostas))
 
-    sleep = mocker.patch.object(download.time, "sleep")
+    pausas = relogio_do_intervalo(mocker)
     id_processo = id_processo_do_cenario("cpopg", "paginado")
     resultado = baixar_recurso_paginado(
         request_fn, APLICACAO_1G, id_processo, "movimentacoes", sleep_time=0.7
@@ -66,7 +66,7 @@ def test_paginacao_espera_sleep_time_entre_paginas(mocker) -> None:
 
     assert pedidas == [0, 1, 2, 3, 4]
     assert len(resultado) == 5
-    assert sleep.call_args_list == [mocker.call(0.7)] * 4
+    assert pausas == [0.7] * 4
 
 
 def test_token_valido_aceita_os_tokens_dos_samples() -> None:

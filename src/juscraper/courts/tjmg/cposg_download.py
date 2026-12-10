@@ -19,9 +19,8 @@ captcha na mesma sessao e repetir a pagina (:mod:`.captcha`), como no ``cjsg``.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -39,6 +38,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
 )
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
@@ -127,21 +127,20 @@ class _Lote:
     sleep_time: float
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
-    consultou: bool = False
+    intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
 
     def numero(self, numero: str) -> _Consulta:
         """O resultado e as partes de um numero, como o item de :func:`cposg_download`.
 
-        Espera ``sleep_time`` antes de cada pagina, salvo a primeira do lote.
+        Cada pagina sai a ``sleep_time`` ou mais do fim da anterior do lote; a primeira, sem espera.
         """
-        resultado, motivo = self.pagina(RESULTADO_URL, numero, pausar=self.consultou)
-        self.consultou = True
+        resultado, motivo = self.pagina(RESULTADO_URL, numero)
         partes: dict[str, str | None] = {}
         motivos_partes: dict[str, str | None] = {}
         if resultado is not None:
             motivo = motivo_do_resultado(resultado)
             for n in extract_partes_ids(resultado):
-                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n, pausar=True)
+                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
         return _Consulta({
             "id_cnj": numero,
             "resultado": resultado,
@@ -150,7 +149,7 @@ class _Lote:
             "motivo_falha_partes": motivos_partes,
         })
 
-    def pagina(self, url: str, numero: str, *, pausar: bool) -> tuple[str | None, str | None]:
+    def pagina(self, url: str, numero: str) -> tuple[str | None, str | None]:
         """``(html, None)`` da pagina, ou ``(None, motivo)`` quando a consulta falha ou o lote ja parou.
 
         Falha de transporte e captcha recusado (:data:`FALHAS_DA_CONSULTA`)
@@ -160,15 +159,15 @@ class _Lote:
         contagem; qualquer outro resultado a zera, inclusive a falha de
         transporte da imagem do captcha ou da validacao DWR, que sai como a
         falha de transporte que e (``CONTRIBUTING.md`` > **Consulta cposg do
-        TJMG**). ``pausar`` espera ``sleep_time`` antes da requisicao.
+        TJMG**). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
+        do lote (:attr:`intervalo`).
         """
         if self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
             self.sem_consulta += 1
             return None, MOTIVO_CAPTCHA_ESGOTADO
-        if pausar and self.sleep_time:
-            time.sleep(self.sleep_time)
         try:
-            html = _get(self.request_fn, url, numero)
+            with self.intervalo.pedido(self.sleep_time):
+                html = _get(self.request_fn, url, numero)
         except FALHAS_DA_CONSULTA as exc:
             logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
             self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(exc) else 0
@@ -309,7 +308,7 @@ def baixar_numeros(
         tqdm(numeros, desc="TJMG cposg"),
         lote.numero,
         _sem_encerramento,
-        sleep_time=0,  # a pausa e por pagina, no _Lote
+        sleep_time=0,  # o intervalo e por pagina, no _Lote
         retomada=retomada,
         tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
     )
