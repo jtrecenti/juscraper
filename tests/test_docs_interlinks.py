@@ -23,13 +23,16 @@ from pathlib import Path
 
 import yaml
 
+from tests._ast_do_pacote import MODULO, arvores_do_pacote, nome_qualificado, nos_com_escopo
+
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
-FONTE = RAIZ / "src" / "juscraper"
 
 # O griffe compara o tipo da seção sem distinguir maiúsculas, e o quartodoc
-# converte os papéis quando o título, em minúsculas, é "see also".
-_TITULO_SEE_ALSO = re.compile(r"see also:\s*", re.IGNORECASE)
+# converte os papéis quando o título, em minúsculas, é "see also". O título
+# da página copia o da docstring, então só ``See Also:`` passa: com ``See
+# also:``, a seção sai com outro título que nas demais páginas.
+_TITULO_SEE_ALSO = re.compile(r"See Also:\s*")
 _LINHA_SEE_ALSO = re.compile(r"\s*see also\s*:", re.IGNORECASE)
 
 # SHA-256 de interlinks.lua em machow/quartodoc, tag v0.11.1. Ao atualizar a
@@ -38,23 +41,14 @@ _LINHA_SEE_ALSO = re.compile(r"\s*see also\s*:", re.IGNORECASE)
 _SHA256_INTERLINKS_LUA = "491cc9bf90b3d0bb6eca50ba1b32dcfa87d900d44723fdd8a17af88d3108dbe6"
 
 
-def _docstrings(caminho: Path) -> Iterator[tuple[str, str]]:
+def _docstrings(arvore: ast.Module) -> Iterator[tuple[str, str]]:
     """Gera ``(qualname, docstring)`` do módulo e de cada classe e função."""
-    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-
-    def percorrer(no: ast.AST, prefixo: str) -> Iterator[tuple[str, str]]:
-        for filho in ast.iter_child_nodes(no):
-            if isinstance(filho, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                nome = f"{prefixo}{filho.name}"
-                texto = ast.get_docstring(filho)
-                if texto:
-                    yield nome, texto
-                yield from percorrer(filho, f"{nome}.")
-
     texto_modulo = ast.get_docstring(arvore)
     if texto_modulo:
-        yield "<módulo>", texto_modulo
-    yield from percorrer(arvore, "")
+        yield MODULO, texto_modulo
+    for escopo, no, _funcao in nos_com_escopo(arvore):
+        if isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and (texto := ast.get_docstring(no)):
+            yield nome_qualificado(escopo, no), texto
 
 
 def _varrer_see_also(docstring: str) -> tuple[list[str], list[str]]:
@@ -90,9 +84,9 @@ def _varrer_see_also(docstring: str) -> tuple[list[str], list[str]]:
 def _varrer_fonte() -> tuple[list[str], list[str]]:
     casos = []
     fora_do_formato = []
-    for caminho in sorted(FONTE.rglob("*.py")):
-        relativo = caminho.relative_to(RAIZ).as_posix()
-        for qualname, docstring in _docstrings(caminho):
+    for caminho, arvore in arvores_do_pacote().items():
+        relativo = f"src/juscraper/{caminho}"
+        for qualname, docstring in _docstrings(arvore):
             corpos, titulos_ruins = _varrer_see_also(docstring)
             for n, _corpo in enumerate(corpos):
                 casos.append(f"{relativo}::{qualname}#{n}")

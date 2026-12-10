@@ -16,10 +16,12 @@ from urllib.parse import urlencode
 
 import pandas as pd
 
-from ...core.lote import DownloadEmLote, baixar_em_lote
-from .acordao import EntradaInvalidaError, codigo_da_linha
+from ...core.download import baixar_pdf
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
-from .pasta import DocumentoIndisponivelError, gravar_pdf, pdf_pela_pasta
+from .pasta import pdf_pela_pasta
+from .schemas import InputBaixarSentencasEsaj
 
 logger = logging.getLogger("juscraper._esaj.sentenca")
 
@@ -42,11 +44,10 @@ _FORMATOS = {
 _LOTE_SENTENCA = DownloadEmLote(
     origem="cjpg",
     colunas=COLUNAS_CODIGOS_SENTENCA,
-    erros_com_motivo=(DocumentoIndisponivelError, EntradaInvalidaError),
     coluna_caminho=COLUNA_CAMINHO_SENTENCA,
     descricao="download(s) de sentença",
     logger=logger,
-    rotulo=lambda linha: f"{linha.cd_processo}/{linha.cd_documento}",
+    rotulo=lambda linha: f"{rotulo_da_linha(linha, 'cd_processo')}/{rotulo_da_linha(linha, 'cd_documento')}",
 )
 
 
@@ -56,10 +57,10 @@ class EsajSentencaScraper(EsajSearchScraper):
     def baixar_sentenca(
         self,
         cd_processo: str,
-        cd_foro: str,
-        cd_documento: str,
-        nm_alias: str | None = None,
-        diretorio: str | None = None,
+        cd_foro: str | float,
+        cd_documento: str | float,
+        nm_alias: str | float | None = None,
+        diretorio: str | Path | None = None,
     ) -> str:
         """Baixa o PDF da sentença de uma linha do cjpg.
 
@@ -68,13 +69,19 @@ class EsajSentencaScraper(EsajSearchScraper):
         texto na coluna ``decisao``; o PDF guarda a formatação e as
         assinaturas).
 
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
+        sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
+        baixado outra vez.
+
         Args:
-            cd_processo (str): Coluna ``cd_processo`` do cjpg.
-            cd_foro (str): Coluna ``cd_foro`` do cjpg.
-            cd_documento (str): Coluna ``cd_documento`` do cjpg.
-            nm_alias (str | None): Coluna ``nm_alias`` do cjpg, que costuma vir
-                vazia no TJSP. Default ``None``.
-            diretorio (str | None): Pasta de destino. Default
+            cd_processo: Coluna ``cd_processo`` do cjpg.
+            cd_foro: Coluna ``cd_foro`` do cjpg; o ``float``
+                inteiro (``126.0``) da coluna lida de CSV também vale.
+            cd_documento: Coluna ``cd_documento`` do cjpg,
+                também como ``float`` inteiro.
+            nm_alias: Coluna ``nm_alias`` do cjpg, que costuma
+                vir vazia no TJSP (``NaN`` quando lida de CSV). Default ``None``.
+            diretorio: Pasta de destino. Default
                 :attr:`download_path`. O PDF vai para
                 ``<diretorio>/sentencas/<cd_processo>_<cd_documento>.pdf``.
 
@@ -82,14 +89,14 @@ class EsajSentencaScraper(EsajSearchScraper):
             EntradaInvalidaError: Código vazio ou fora do formato do eSAJ.
                 Herda de ``ValueError``.
             PastaInesperadaError: A página da pasta não veio.
-            DocumentoNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF``.
+            DocumentoNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF-``.
 
         Returns:
             Caminho do PDF gravado.
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> df = tjsp.cjpg("atraso de voo", paginas=1)
             >>> linha = df.iloc[0]
             >>> caminho = tjsp.baixar_sentenca(linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias)
@@ -108,27 +115,39 @@ class EsajSentencaScraper(EsajSearchScraper):
                 "cdDocumento": codigos["cd_documento"],
             }
         )
-        conteudo = pdf_pela_pasta(
-            self._get_espacado,
-            f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}",
-            self.BASE_URL,
-            codigos["cd_documento"],
-        )
         destino = (
             Path(diretorio or self.download_path)
             / "sentencas"
             / f"{codigos['cd_processo']}_{codigos['cd_documento']}.pdf"
         )
-        return str(gravar_pdf(conteudo, destino))
 
-    def baixar_sentencas(self, cjpg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
+        def pedir() -> bytes:
+            url = f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}"
+            return pdf_pela_pasta(self._get_espacado, url, self.BASE_URL, codigos["cd_documento"])
+
+        return baixar_pdf(destino, pedir)
+
+    def baixar_sentencas(
+        self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
         """Baixa o PDF da sentença de cada linha do cjpg; ver :meth:`baixar_sentenca`.
 
         Args:
-            cjpg (pd.DataFrame): Saída de ``cjpg``, ou qualquer tabela com as
+            cjpg: Saída de ``cjpg``, ou qualquer tabela com as
                 colunas ``cd_processo``, ``cd_foro``, ``nm_alias`` e
                 ``cd_documento``.
-            diretorio (str | None): Pasta de destino. Default :attr:`download_path`.
+            diretorio: Pasta de destino. Default :attr:`download_path`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma tabela e
+                a mesma pasta baixa só as que faltam ou que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                tabela devolvida é a da pasta, com índice novo. A pasta com
+                outra tabela levanta ``PastaRecusadaError`` antes de qualquer
+                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+
+        Raises:
+            pydantic.ValidationError: ``cjpg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
 
         Returns:
             As linhas de entrada com ``caminho_sentenca`` (``None``
@@ -137,13 +156,24 @@ class EsajSentencaScraper(EsajSearchScraper):
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
                 também num único ``UserWarning`` ao fim. O primeiro
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
-                com o mesmo motivo, sem pedido ao tribunal.
+                com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
+                o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
+                gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
+            >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
+            >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
+        inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjpg,
+            inp.cjpg,
             lambda linha: self.baixar_sentenca(
-                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio
+                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
             ),
             _LOTE_SENTENCA,
             f"{type(self).__name__}.baixar_sentencas",
+            inp=inp,
+            tribunal=self.tribunal_name,
         )

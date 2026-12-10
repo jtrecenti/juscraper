@@ -9,12 +9,14 @@ from juscraper.aggregators._pdpj_sso.credencial import CredencialPdpj
 from juscraper.aggregators._pdpj_sso.renovacao import (
     CLIENT_ID,
     TOKEN_URL,
+    AuthPdpj,
     RenovacaoPdpjError,
     SsoPdpjIndisponivelError,
     renovar,
 )
 from juscraper.aggregators.jusbr.download import fetch_document_text
 from juscraper.aggregators.pdpj.download import BASE_URL
+from tests._helpers import timeout_enviado
 from tests.pdpj_sso._jwt import token
 
 _EXISTE_URL = f"{BASE_URL}/processos/00000000000000000000/existe"
@@ -26,7 +28,8 @@ def _scraper_do_cache(credencial, nome="pdpj"):
 
 
 def test_access_vencido_renova_uma_vez_e_regrava_o_cache():
-    antigo = CredencialPdpj(token(-60, sub="antigo"), token(3600, sub="refresh"))
+    refresh_antigo = token(3600, sub="refresh")
+    antigo = CredencialPdpj(token(-60, sub="antigo"), refresh_antigo)
     novo_access, novo_refresh = token(sub="novo"), token(7200, sub="refresh-novo")
     scraper = _scraper_do_cache(antigo)
     with responses.RequestsMock() as mocked:
@@ -35,7 +38,7 @@ def test_access_vencido_renova_uma_vez_e_regrava_o_cache():
             json={"access_token": novo_access, "refresh_token": novo_refresh},
             match=[responses.matchers.urlencoded_params_matcher({
                 "grant_type": "refresh_token",
-                "refresh_token": antigo.refresh_token,
+                "refresh_token": refresh_antigo,
                 "client_id": CLIENT_ID,
             })],
         )
@@ -233,7 +236,7 @@ def test_sso_fora_do_ar_nao_e_requests_exception():
 def test_erro_de_rede_no_sso_vira_indisponivel():
     with responses.RequestsMock() as mocked:
         mocked.post(TOKEN_URL, body=requests.ConnectionError("sem rede"))
-        with pytest.raises(SsoPdpjIndisponivelError):
+        with pytest.raises(SsoPdpjIndisponivelError, match=r"nao respondeu .*\(ConnectionError\); tente de novo"):
             renovar("refresh")
 
 
@@ -308,3 +311,69 @@ def test_pdpj_com_token_vazio_nao_carrega_o_cache():
     scraper = jus.scraper("pdpj", token="", sleep_time=0)
     assert scraper.token is None
     assert scraper.session.auth is None
+
+
+def test_renovar_tem_prazo_de_30_segundos():
+    """Sem ``timeout``, um SSO que nao responde prenderia a requisicao do usuario para sempre."""
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, json={"access_token": "novo"})
+        renovar("refresh")
+        assert timeout_enviado(mocked.calls[0].request) == 30.0
+
+
+def test_erro_http_do_sso_cita_o_status():
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, status=503)
+        with pytest.raises(SsoPdpjIndisponivelError, match=r"respondeu HTTP 503 .*; tente de novo"):
+            renovar("refresh")
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [{"json": []}, {"body": "<html>manutencao</html>"}, {"json": {"access_token": ""}}, {"json": {"access_token": 5}}],
+    ids=["lista", "nao-json", "access-vazio", "access-numero"],
+)
+def test_resposta_2xx_sem_access_token_texto_e_recusa(corpo):
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, status=200, **corpo)
+        with pytest.raises(RenovacaoPdpjError, match="sem access_token"):
+            renovar("refresh")
+
+
+def test_access_do_cache_perto_de_vencer_nao_e_adotado():
+    """O access do cache dentro da margem de renovacao venceria na requisicao: renova em vez de adotar."""
+    scraper = _scraper_do_cache(CredencialPdpj(token(-60, sub="a1"), token(3600)))
+    salvar_credencial(CredencialPdpj(token(10, sub="a2"), token(3600)))
+    novo = token(sub="novo")
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.get(_EXISTE_URL, status=200)
+        scraper.session.get(_EXISTE_URL)
+        assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
+
+
+@pytest.mark.parametrize("ler_cache", [None, carregar_credencial_cache], ids=["sem-leitura-do-cache", "cache-ausente"])
+def test_renova_sem_credencial_no_cache(ler_cache):
+    """Sem leitura do cache (``salvar=False``) ou com o arquivo ausente, renova com o proprio refresh."""
+    refresh = token(3600, sub="r")
+    auth = AuthPdpj(CredencialPdpj(token(-60), refresh), ler_cache=ler_cache)
+    sessao = requests.Session()
+    sessao.auth = auth
+    novo = token(sub="novo")
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, json={"access_token": novo}, match=[responses.matchers.urlencoded_params_matcher(
+            {"grant_type": "refresh_token", "refresh_token": refresh, "client_id": CLIENT_ID})])
+        mocked.get(_EXISTE_URL, status=200)
+        sessao.get(_EXISTE_URL)
+        assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
+
+
+def test_renovacao_atualiza_o_cabecalho_fixo_da_sessao():
+    """Quem le ``session.headers`` diretamente ve o token renovado."""
+    scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
+    novo = token(sub="novo")
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.get(_EXISTE_URL, status=200)
+        scraper.session.get(_EXISTE_URL)
+    assert scraper.session.headers["Authorization"] == f"Bearer {novo}"

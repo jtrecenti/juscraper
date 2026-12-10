@@ -8,8 +8,6 @@ com espera pelo perfil ``"busca"``, e a falha que sobra chega ao
 """
 from __future__ import annotations
 
-import functools
-import json
 import logging
 from typing import Any
 
@@ -18,12 +16,20 @@ import pytest
 import requests
 import responses
 
+from juscraper.aggregators.datajud.chave import WIKI_DA_CHAVE
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import call_datajud_api
 from juscraper.core import http as core_http
-from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
+from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.failures import notas_do_erro
+from tests._helpers import corpo_json_enviado, load_sample_bytes
 
 URL_TJAC = f"{DatajudScraper.BASE_API_URL}/api_publica_tjac/_search"
+URL_TJAL = f"{DatajudScraper.BASE_API_URL}/api_publica_tjal/_search"
+URL_TJDFT = f"{DatajudScraper.BASE_API_URL}/api_publica_tjdft/_search"
+# Corpo real do 401 de 09/12/2026, com a chave pública que o CNJ invalidou.
+CORPO_CHAVE_INVALIDADA = load_sample_bytes("datajud", "listar_processos/chave_invalidada_401.json")
+MOTIVO_CHAVE_INVALIDADA = "API key: api key [p6Gc9YkBZuTDd2BzwPmv] has been invalidated"
 CORPO_429 = {
     "error": {
         "root_cause": [{"type": "es_rejected_execution_exception", "reason": "rejected execution"}],
@@ -62,17 +68,10 @@ def _scraper() -> DatajudScraper:
     return DatajudScraper(verbose=0, sleep_time=0.0)
 
 
-def _requisitar(**politica: Any):
-    scraper = DatajudScraper(verbose=0, politica={"busca": politica} if politica else None)
-    return functools.partial(scraper._request_with_retry, perfil="busca")  # noqa: SLF001
-
-
 def _buscar(payload: dict[str, Any] | None = None, **politica: Any) -> dict[str, Any]:
     return call_datajud_api(
-        base_url=DatajudScraper.BASE_API_URL,
+        scraper=DatajudScraper(verbose=0, api_key="dummy", politica={"busca": politica} if politica else None),
         alias="api_publica_tjac",
-        api_key="dummy",
-        requisitar=_requisitar(**politica),
         query_payload=payload if payload is not None else {"query": {"match_all": {}}, "size": 100},
     )
 
@@ -153,7 +152,7 @@ def test_fallback_de_504_tambem_repete_429():
     with pytest.warns(UserWarning, match="Refazendo com ``size=100``"):
         assert _buscar(payload) == _pagina(1)
 
-    assert [json.loads(chamada.request.body)["size"] for chamada in responses.calls] == [400, 100, 100]
+    assert [corpo_json_enviado(chamada.request)["size"] for chamada in responses.calls] == [400, 100, 100]
 
 
 @responses.activate
@@ -185,13 +184,26 @@ def test_erro_de_conexao_sobe():
         _buscar()
 
 
-@responses.activate
-@pytest.mark.usefixtures("esperas")
-def test_corpo_que_nao_e_json_sobe_como_erro_do_requests():
-    responses.add(responses.POST, URL_TJAC, body="<html>manutenção</html>", status=200)
+CORPO_HTML = "<html>manutenção</html>"
+HTML = "text/html; charset=utf-8"
 
-    with pytest.raises(requests.JSONDecodeError):
+
+@responses.activate
+def test_corpo_que_nao_e_json_sobe_com_url_status_e_inicio_do_corpo(esperas):
+    """Antes subia ``requests.JSONDecodeError``, sem URL nem corpo. A leitura não é repetida."""
+    responses.add(responses.POST, URL_TJAC, body=CORPO_HTML, status=200, content_type=HTML)
+
+    with pytest.raises(InvalidJSONResponseError) as exc_info:
         _buscar()
+
+    erro = exc_info.value
+    assert (erro.url, erro.status_code, erro.attempts) == (URL_TJAC, 200, 1)
+    assert erro.content_type is not None
+    assert erro.content_type.startswith("text/html")
+    assert erro.snippet == CORPO_HTML
+    assert isinstance(erro.__cause__, requests.JSONDecodeError)
+    assert len(responses.calls) == 1
+    assert esperas == []
 
 
 @responses.activate
@@ -201,12 +213,9 @@ def test_verbose_registra_url_e_status_sem_a_chave(caplog):
 
     with caplog.at_level(logging.DEBUG, logger="juscraper.aggregators.datajud.download"):
         call_datajud_api(
-            base_url=DatajudScraper.BASE_API_URL,
+            scraper=DatajudScraper(verbose=2, api_key="segredo"),
             alias="api_publica_tjac",
-            api_key="segredo",
-            requisitar=_requisitar(),
             query_payload={"size": 10},
-            verbose=True,
         )
 
     assert URL_TJAC in caplog.text
@@ -253,18 +262,18 @@ def test_429_esgotado_chega_ao_erro_parcial_como_causa():
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
-def test_status_nao_repetivel_chega_ao_erro_parcial_com_a_resposta():
+def test_401_sobe_como_veio_sem_coleta_parcial():
+    """O 401 propaga pela matriz de falhas: repetir a chamada não resolve sem outra chave."""
     responses.add(responses.POST, URL_TJAC, json={"error": "chave inválida"}, status=401)
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(tribunal="TJAC")
 
-    erro = exc_info.value
-    causa = erro.falhas[0][2]
-    assert isinstance(causa, requests.HTTPError)
-    assert causa.response.status_code == 401
-    assert erro.__cause__ is causa
-    assert str(erro).endswith("Causa: HTTP 401.")
+    assert exc_info.value.response.status_code == 401
+
+
+def _notas(erro: BaseException) -> str:
+    return " ".join(notas_do_erro(erro))
 
 
 @responses.activate
@@ -278,37 +287,95 @@ def test_401_interrompe_a_coleta_nos_aliases_seguintes():
     responses.add(responses.POST, url.format("tjam"), json=_pagina(1, tamanho=2, total=2))
     cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02", "03", "04")]
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(numero_processo=cnjs, tamanho_pagina=10)
 
-    erro = exc_info.value
     assert [chamada.request.url for chamada in responses.calls] == [url.format("tjac"), url.format("tjal")]
-    assert len(erro.resultado) == 2
-    assert [causa.response.status_code for *_, causa in erro.falhas] == [401]
-    assert str(erro).endswith(
+    assert exc_info.value.response.status_code == 401
+    assert (
         "HTTP 401 (chave da API recusada): alias(es) não consultado(s): 'api_publica_tjap', 'api_publica_tjam'"
-    )
+    ) in _notas(exc_info.value)
 
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
-def test_401_depois_de_outra_falha_e_a_causa_do_erro():
-    """A causa do erro é o 401 que encerrou a coleta, não a falha do alias anterior.
-
-    No último alias, nenhum fica sem consulta, e a mensagem não lista nenhum.
-    """
+def test_401_depois_de_outra_falha_leva_a_falha_anterior_numa_nota():
+    """A falha do alias anterior vai numa nota do 401; no último alias, nenhum fica sem consulta."""
     url = f"{DatajudScraper.BASE_API_URL}/api_publica_{{}}/_search"
     responses.add(responses.POST, url.format("tjac"), body=requests.ConnectionError("recusada"))
     responses.add(responses.POST, url.format("tjal"), json={"error": "chave inválida"}, status=401)
     cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02")]
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(numero_processo=cnjs, tamanho_pagina=10)
 
-    erro = exc_info.value
-    assert [type(causa) for *_, causa in erro.falhas] == [requests.ConnectionError, requests.HTTPError]
-    assert erro.__cause__ is erro.falhas[1][2]
-    assert str(erro).endswith("Causa: HTTP 401.")
+    notas = _notas(exc_info.value)
+    assert notas.startswith("Antes do 401: ")
+    assert "recusada" in notas
+    assert "não consultado" not in notas
+
+
+def _responder_chave_invalidada() -> None:
+    responses.add(responses.POST, URL_TJDFT, body=CORPO_CHAVE_INVALIDADA, status=401, content_type="application/json")
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_chave_padrao_invalidada_diz_o_que_fazer():
+    """O 401 da chave que o CNJ invalidou em 09/12/2026 dizia só ``Causa: HTTP 401.``.
+
+    A nota do erro diz que a chave foi recusada, com o motivo do CNJ, onde
+    está a chave vigente e como passá-la.
+    """
+    _responder_chave_invalidada()
+
+    with pytest.raises(requests.HTTPError) as exc_info:
+        _scraper().listar_processos(tribunal="TJDFT", paginas=1, tamanho_pagina=10)
+
+    assert exc_info.value.response.status_code == 401
+    assert _notas(exc_info.value).endswith(
+        f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA}). O CNJ troca a "
+        f"chave pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
+        "jus.scraper('datajud', api_key='<chave>')."
+    )
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
+    _responder_chave_invalidada()
+
+    with pytest.raises(requests.HTTPError) as exc_info:
+        DatajudScraper(verbose=0, sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
+
+    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in _notas(
+        exc_info.value
+    )
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_401_sem_corpo_json_explica_a_chave_sem_o_motivo():
+    responses.add(responses.POST, URL_TJDFT, body="<html>Unauthorized</html>", status=401)
+
+    with pytest.raises(requests.HTTPError) as exc_info:
+        _scraper().listar_processos(tribunal="TJDFT")
+
+    assert "A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401). O CNJ troca" in _notas(exc_info.value)
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_contar_processos_anota_o_que_fazer_com_a_chave_invalidada():
+    _responder_chave_invalidada()
+
+    with pytest.raises(requests.HTTPError) as exc_info:
+        _scraper().contar_processos(tribunal="TJDFT")
+
+    assert exc_info.value.response.status_code == 401
+    (nota,) = exc_info.value.__notes__
+    assert nota.startswith(f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})")
+    assert WIKI_DA_CHAVE in nota
 
 
 @responses.activate
@@ -336,7 +403,59 @@ def test_timeout_de_conexao_nao_leva_a_dica_de_timeout():
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
 
     assert isinstance(exc_info.value.__cause__, requests.ConnectTimeout)
-    assert str(exc_info.value).endswith("Causa: ConnectTimeout: sem rota.")
+    assert str(exc_info.value).endswith("Causa: ConnectTimeout('sem rota').")
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_corpo_que_nao_e_json_no_meio_da_paginacao_chega_ao_erro_parcial():
+    responses.add(responses.POST, URL_TJAC, json=_pagina(1), status=200)
+    responses.add(responses.POST, URL_TJAC, body=CORPO_HTML, status=200, content_type=HTML)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=10)
+
+    erro = exc_info.value
+    causa = erro.falhas[0][2]
+    assert isinstance(causa, InvalidJSONResponseError)
+    assert erro.__cause__ is causa
+    assert causa.url == URL_TJAC
+    assert "página 2" in str(erro)
+    assert "10 registro(s) recebido(s) de 15" in str(erro)
+    assert f"Início do corpo: {CORPO_HTML!r}" in str(erro)
+    assert len(erro.resultado) == 10
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_corpo_que_nao_e_json_na_primeira_pagina_sobe_com_o_contexto():
+    responses.add(responses.POST, URL_TJAC, body=CORPO_HTML, status=200, content_type=HTML)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=10)
+
+    erro = exc_info.value
+    assert isinstance(erro.__cause__, InvalidJSONResponseError)
+    assert [causa for *_, causa in erro.falhas] == [erro.__cause__]
+    assert "página 1" in str(erro)
+    assert "nenhum registro recebido" in str(erro)
+    assert URL_TJAC in str(erro)
+    assert erro.resultado.empty
+
+
+@responses.activate
+@pytest.mark.usefixtures("esperas")
+def test_contar_processos_marca_json_invalido_no_corpo_que_nao_e_json():
+    """A contagem segue para o tribunal seguinte, como com o ``requests.JSONDecodeError`` de antes."""
+    responses.add(responses.POST, URL_TJAC, body=CORPO_HTML, status=200, content_type=HTML)
+    responses.add(responses.POST, URL_TJAL, json=_pagina(1, tamanho=0), status=200)
+
+    cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02")]
+
+    df = _scraper().contar_processos(numero_processo=cnjs)
+
+    assert df["error"].tolist() == ["json_invalido", None]
+    assert df["count"].isna().tolist() == [True, False]
 
 
 @responses.activate

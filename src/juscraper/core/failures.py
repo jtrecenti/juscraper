@@ -14,30 +14,44 @@ JSON (``InvalidJSONResponseError`` e o ``requests.JSONDecodeError`` de
 ``Response.json()``) e JSON na forma errada (lista no lugar de objeto,
 contagem sem inteiro).
 ``nao_encontrado`` é o processo que a fonte declara ausente por um sinal medido
-dela; cada scraper documenta que sinal é esse.
+dela; cada scraper documenta que sinal é esse e o passa ao aviso agregado
+(``sinal_nao_encontrado`` de :func:`avisar_falhas`).
 ``bloqueio_anti_bot`` é o desafio ou bloqueio de um bot manager (Akamai,
 CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
 ``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
 ``limite_de_requisicoes`` é a recusa por excesso de requisições que não vem em
 status HTTP retentável.
+``erro_de_gravacao`` é o arquivo que chegou mas não pôde ser gravado em disco.
 """
 from __future__ import annotations
 
+import contextlib
+import enum
 import logging
-import time
-from collections.abc import Callable, Collection, Sequence
-from typing import Any, Protocol, TypeVar
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
 
 import requests
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    ColetaParcialError,
+    FalhaDeAutenticacaoError,
     InvalidJSONResponseError,
+    PaginaInesperadaError,
+    PastaRecusadaError,
     RetryExhaustedError,
+    SessaoDoPortalRecusadaError,
 )
+from juscraper.core.intervalo import IntervaloEntrePedidos
 
 COLUNA_MOTIVO_FALHA = "motivo_falha"
 """Nome da coluna de motivo de falha nos DataFrames com uma linha por item."""
@@ -47,7 +61,9 @@ MOTIVO_NAO_ENCONTRADO = "nao_encontrado"
 
 É motivo, e não resposta com motivo ``None``, porque nem todo método tem onde
 dizer "não encontrado": uma lista de documentos vazia se confundiria com
-processo sem peças. Entra no aviso agregado como os demais motivos.
+processo sem peças. Entra no aviso agregado como os demais motivos, e o
+scraper passa a :func:`avisar_falhas` a frase que diz qual sinal da fonte leu
+(``sinal_nao_encontrado``), em vez de montá-la à parte.
 """
 
 MOTIVO_SEM_ACORDAO = "sem_acordao"
@@ -61,6 +77,8 @@ MOTIVO_NAO_PDF = "nao_pdf"
 
 MOTIVO_RESPOSTA_INESPERADA = "resposta_inesperada"
 """Página HTML fora do formato conhecido, no lugar da que o fluxo espera.
+
+É o motivo de :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
 
 Também é o motivo de erro do item sem motivo próprio no vocabulário, por
 :func:`motivo_falha_ou_inesperada`, para que a linha siga no lote em vez de
@@ -94,6 +112,17 @@ Usado pelo inteiro teor do TSE, que recusa em HTTP 200 com texto. Basta
 esperar e pedir de novo só as linhas que falharam.
 """
 
+MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
+"""O arquivo foi baixado, mas gravá-lo falhou (disco cheio, pasta sem permissão).
+
+É o :class:`~juscraper.core.download.ErroDeGravacaoError` nos downloads em
+lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
+arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
+com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
+mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+download cpopg e cposg**).
+"""
+
 MOTIVOS_FALHA: tuple[str, ...] = (
     "http_<status>",
     "retry_esgotado_<status>",
@@ -108,39 +137,15 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVO_LIMITE_DE_REQUISICOES,
+    MOTIVO_ERRO_DE_GRAVACAO,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
 
-EXCECOES_DE_FALHA_POR_LINHA: tuple[type[BaseException], ...] = (
-    RetryExhaustedError,
-    InvalidJSONResponseError,
-    requests.HTTPError,
-    requests.ConnectionError,
-    requests.exceptions.ChunkedEncodingError,
-    requests.exceptions.ContentDecodingError,
-    requests.Timeout,
-    BotChallengeBlockedError,
-)
-"""Exceções que o scraper captura e converte em linha de falha.
+MOTIVOS_DEFINITIVOS: frozenset[str] = frozenset({MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, MOTIVO_ENTRADA_INVALIDA})
+"""Os motivos que repetir a consulta não muda: o item gravado com um deles não é pedido de novo na retomada.
 
-Todas têm motivo em :func:`motivo_falha`. Qualquer outra (``TooManyRedirects``,
-``InvalidURL``, erro de programação) propaga, porque não há motivo no
-vocabulário para ela. ``requests.JSONDecodeError`` tem motivo
-(``json_invalido``) e mesmo assim fica de fora, para não mudar o que os
-scrapers que usam esta tupla capturam. O 401 é ``HTTPError`` mas propaga antes
-de virar linha: ver :func:`e_token_invalido`. ``BotChallengeBlockedError``
-vira linha: ver :data:`MOTIVO_BLOQUEIO_ANTI_BOT`.
-"""
-
-FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (requests.RequestException, RetryExhaustedError)
-"""Toda falha de transporte de ``HTTPScraper._request_with_retry``, com ou sem motivo no vocabulário.
-
-Mais larga que :data:`EXCECOES_DE_FALHA_POR_LINHA` no transporte: inclui ``TooManyRedirects``,
-``InvalidURL``, ``requests.JSONDecodeError`` e os demais ``RequestException``, mas
-não ``BotChallengeBlockedError``, que não é falha de transporte. Serve a
-quem converte a falha de um item em resultado parcial mesmo quando
-:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` entra à
-parte porque não herda de ``RequestException``.
+Os demais (falha de rede, de status, bloqueio, captcha, resposta fora do
+formato) são passageiros, e a retomada pede o item outra vez.
 """
 
 STATUS_TOKEN_INVALIDO = 401
@@ -164,6 +169,169 @@ EXEMPLOS_NO_AVISO = 3
 """Quantas falhas o aviso agregado e a nota do 401 citam; as demais entram só na contagem."""
 
 
+class ErroComMotivo(Exception):
+    """Base das exceções com motivo de falha próprio, no atributo de classe ``motivo``.
+
+    :func:`motivo_falha_ou_inesperada` devolve o ``motivo`` da classe, e os
+    downloads em lote de :mod:`juscraper.core.lote` convertem toda
+    ``ErroComMotivo`` em linha de falha. Cada exceção herda esta base junto com
+    a que já tem (``OSError``, ``ValueError``, ``RuntimeError``), e
+    ``isinstance`` com a base original continua valendo.
+
+    Cada exceção levantada define o seu ``motivo``, um valor de
+    :data:`MOTIVOS_FALHA`. A base de uma família (``AcordaoIndisponivelError``,
+    ``DocumentoIndisponivelError``) deixa o ``motivo`` para cada subclasse e não
+    é levantada; se for, sai com o :data:`MOTIVO_RESPOSTA_INESPERADA` daqui, em
+    vez de derrubar o lote.
+    """
+
+    motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
+
+
+class EntradaInvalidaError(ValueError, ErroComMotivo):
+    """Base de "o valor da linha de entrada não serve para o pedido"; nada é pedido à fonte.
+
+    É ``ValueError`` porque é erro de argumento no método de um item; o lote o
+    converte em linha com :data:`MOTIVO_ENTRADA_INVALIDA`. Cada raspador
+    levanta a sua subclasse, com o nome público dele (``CodigoInvalidoError``
+    do TSE, ``EnderecoInvalidoError`` do STM, ``EntradaInvalidaError`` do
+    eSAJ); ``except`` com esta base pega todas.
+    """
+
+    motivo = MOTIVO_ENTRADA_INVALIDA
+
+
+class ErroQueEncerra(ErroComMotivo):
+    """Base da :class:`ErroComMotivo` que vale também para os itens seguintes: encerra o laço em que ocorre.
+
+    É o :data:`Destino.ENCERRA` de :func:`destino_da_falha`, com o
+    :class:`~juscraper.core.exceptions.BotChallengeBlockedError`. São o erro
+    de disco (:class:`~juscraper.core.download.ErroDeGravacaoError`) e o
+    erro da família que para as peças de um processo
+    (:class:`~juscraper.core.pecas.PecasEncerradasError`).
+    """
+
+
+class Destino(enum.Enum):
+    """O que o laço faz com a falha de um item: o eixo (a) da matriz de :func:`destino_da_falha`."""
+
+    LINHA = "linha"
+    """A falha vira a linha do item, com o motivo de :func:`motivo_falha_ou_inesperada`, e o laço segue."""
+
+    ENCERRA = "encerra"
+    """O laço para: os itens seguintes saem com o motivo da falha, sem pedido, e o parcial volta."""
+
+    PROPAGA = "propaga"
+    """A falha sobe como veio, sem virar linha nem ``ColetaParcialError``: todo item seguinte a encontraria."""
+
+
+def _propaga(exc: BaseException) -> bool:
+    """Ambiente, configuração, autenticação ou interrupção: o que todo item seguinte também encontraria."""
+    return (
+        not isinstance(exc, Exception)
+        or isinstance(exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError))
+        or e_token_invalido(exc)
+    )
+
+
+def destino_da_falha(exc: BaseException) -> Destino:
+    """O destino da falha ``exc`` de um item num laço (lote, peças, páginas): a matriz de falhas do pacote.
+
+    É a única regra que decide pelo tipo da exceção o que o laço faz com ela
+    (``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial**
+    > **Matriz de falhas**, conferida contra esta função por teste):
+
+    - propaga (:data:`Destino.PROPAGA`) o que todo item seguinte também
+      encontraria: ``ImportError`` (o extra ausente,
+      :class:`~juscraper.core.exceptions.ExtraAusenteError`, e a instalação
+      quebrada), o 401 (:func:`e_token_invalido`) e a
+      :class:`~juscraper.core.exceptions.FalhaDeAutenticacaoError`, a pasta
+      recusada (:class:`~juscraper.core.exceptions.PastaRecusadaError`), o
+      ``ColetaParcialError`` de um laço interno (o laço de cima pode juntá-lo
+      ao dele) e a ``BaseException`` que não é ``Exception``
+      (``KeyboardInterrupt``);
+    - encerra o laço (:data:`Destino.ENCERRA`) o bloqueio anti-bot
+      (:class:`~juscraper.core.exceptions.BotChallengeBlockedError`) e a
+      :class:`ErroQueEncerra` (erro de disco, peças encerradas);
+    - vira linha (:data:`Destino.LINHA`) todo o resto: falha HTTP, de rede,
+      página fora do formato, erro de parse e erro do raspador, com o motivo
+      de :func:`motivo_falha_ou_inesperada`.
+
+    No laço de páginas, sem linha, a falha que :func:`repetir_resolve` aceita
+    vira ``ColetaParcialError`` com o parcial, e a outra sobe como veio.
+    """
+    if _propaga(exc):
+        return Destino.PROPAGA
+    if isinstance(exc, (BotChallengeBlockedError, ErroQueEncerra)):
+        return Destino.ENCERRA
+    return Destino.LINHA
+
+
+def falha_propaga(exc: BaseException) -> bool:
+    """Diz se :func:`destino_da_falha` manda ``exc`` subir como veio (:data:`Destino.PROPAGA`)."""
+    return _propaga(exc)
+
+
+def falha_vira_linha(exc: BaseException) -> bool:
+    """Diz se :func:`destino_da_falha` manda ``exc`` virar linha (:data:`Destino.LINHA`): perde só o item.
+
+    É o ``except`` que guarda a falha no item e deixa subir o resto (a que
+    propaga e a que encerra o laço), como a leitura de um arquivo baixado.
+    """
+    return destino_da_falha(exc) is Destino.LINHA
+
+
+def repetir_resolve(exc: BaseException) -> bool:
+    """Diz se repetir a chamada pode dar outro resultado para a falha ``exc``: o eixo (b) da matriz de falhas.
+
+    Não resolve a falha que propaga (repetir encontra o mesmo ambiente, o
+    mesmo token e a mesma pasta), salvo a interrupção manual, nem a de
+    motivo definitivo (:data:`MOTIVOS_DEFINITIVOS`). O resto pode passar
+    numa nova chamada: falha de rede, de status, bloqueio, disco cheio,
+    resposta fora do formato.
+
+    Decide a coleta parcial e a nota de :mod:`juscraper.utils.pagination.retomada`
+    (repita a mesma chamada, com a mesma ``retomada=``) e o
+    ``ColetaParcialError`` do laço de páginas. A nova tentativa imediata
+    (a política HTTP, a do TJSP) tem regra própria, mais estreita: só
+    repete na hora o que esta função aceita.
+    """
+    if not isinstance(exc, Exception):
+        return True
+    destino = destino_da_falha(exc)
+    if destino is Destino.PROPAGA:
+        return False
+    return destino is Destino.ENCERRA or motivo_falha_ou_inesperada(exc) not in MOTIVOS_DEFINITIVOS
+
+
+MOTIVOS_QUE_ENCERRAM: frozenset[str] = frozenset({MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO})
+"""Os motivos do item que encerram o lote em :func:`consultar_em_lote`: os das falhas que valem para os itens seguintes.
+
+São os motivos das exceções de :data:`Destino.ENCERRA`, menos o das peças
+encerradas, que param só as peças do processo (:class:`~juscraper.core.pecas.PecasEncerradasError`).
+O item que chega ao lote só com o motivo, porque a falha virou linha mais
+dentro (a peça gravada num disco cheio), encerra o lote por aqui.
+"""
+
+
+def motivo_que_encerra(motivos: Iterable[str | None]) -> str | None:
+    """O primeiro de ``motivos`` em :data:`MOTIVOS_QUE_ENCERRAM`; ``None`` sem nenhum.
+
+    É o motivo do item cujas linhas trazem cada uma o seu motivo (os
+    documentos de um processo), para que o lote encerre no bloqueio de uma delas.
+    """
+    return next((motivo for motivo in motivos if motivo in MOTIVOS_QUE_ENCERRAM), None)
+
+
+def motivo_de_varios_pedidos(*motivos: str | None) -> str | None:
+    """O motivo da linha feita de vários pedidos (o texto e o binário de um documento).
+
+    É o que encerra o lote, se algum encerra, para o bloqueio no segundo pedido
+    não ficar atrás da falha do primeiro; senão, o primeiro que não é ``None``.
+    """
+    return motivo_que_encerra(motivos) or next((motivo for motivo in motivos if motivo is not None), None)
+
+
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
     # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
@@ -173,6 +341,7 @@ _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
     # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
     ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
+    ((PaginaInesperadaError,), MOTIVO_RESPOSTA_INESPERADA),
 )
 """Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
 
@@ -211,26 +380,79 @@ def motivo_falha(exc: BaseException) -> str:
 
 
 def motivo_falha_ou_inesperada(exc: BaseException) -> str:
-    """:func:`motivo_falha` da exceção, ou :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
+    """Motivo de falha da linha cujo item levantou ``exc``; :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
 
-    Só as :data:`EXCECOES_DE_FALHA_POR_LINHA` e :class:`CaptchaEsgotadoError`
-    têm motivo próprio. Serve a quem converte qualquer erro de um item em
-    linha de falha, inclusive o que não tem motivo no vocabulário.
+    É o único lugar que escolhe o motivo pela exceção, e serve a quem converte
+    qualquer erro de um item em linha de falha. Têm motivo próprio, nesta ordem:
+
+    - a :class:`ErroComMotivo`, pelo ``motivo`` da classe;
+    - :class:`CaptchaEsgotadoError`, que sai :data:`MOTIVO_CAPTCHA_ESGOTADO`;
+    - as de :func:`motivo_falha`, menos as que ele recusa (``RetryExhaustedError``
+      sem status, ``HTTPError`` sem resposta).
+
+    O motivo não decide o destino da falha: :func:`destino_da_falha` diz se ela
+    vira linha, encerra o laço ou propaga.
     """
+    if isinstance(exc, ErroComMotivo):
+        return exc.motivo
     if isinstance(exc, CaptchaEsgotadoError):
         return MOTIVO_CAPTCHA_ESGOTADO
-    if isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA):
+    with contextlib.suppress(TypeError):
         return motivo_falha(exc)
     return MOTIVO_RESPOSTA_INESPERADA
 
 
+def status_http(exc: BaseException) -> int | None:
+    """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        return exc.response.status_code
+    return None
+
+
+def e_status(exc: BaseException, *status: int) -> bool:
+    """Diz se ``exc`` é o ``HTTPError`` de um dos ``status`` (ver :func:`status_http`).
+
+    Um conjunto de status entra desempacotado, como
+    ``e_status(exc, *RETRYABLE_STATUSES)``.
+    """
+    return status_http(exc) in status
+
+
 def e_token_invalido(exc: BaseException) -> bool:
-    """Diz se ``exc`` é o ``HTTPError`` de :data:`STATUS_TOKEN_INVALIDO`."""
-    return (
-        isinstance(exc, requests.HTTPError)
-        and exc.response is not None
-        and exc.response.status_code == STATUS_TOKEN_INVALIDO
-    )
+    """Diz se ``exc`` é o ``HTTPError`` de :data:`STATUS_TOKEN_INVALIDO` de uma credencial.
+
+    O :class:`~juscraper.core.exceptions.SessaoDoPortalRecusadaError` fica de
+    fora: é o 401 de uma sessão que o próprio raspador abre (o captcha do
+    TJMG), e repetir a chamada abre outra.
+    """
+    return e_status(exc, STATUS_TOKEN_INVALIDO) and not isinstance(exc, SessaoDoPortalRecusadaError)
+
+
+def notas_do_erro(exc: BaseException) -> list[str]:
+    """As notas (``__notes__``) de ``exc``, como texto; lista vazia sem notas.
+
+    Nota que não é ``str``, que o traceback aceita, sai pelo ``str`` dela, em
+    vez de derrubar a mensagem que a cita.
+    """
+    notas = getattr(exc, "__notes__", None)
+    return [str(nota) for nota in notas] if isinstance(notas, list | tuple) else []
+
+
+def descrever_erro(exc: BaseException) -> str:
+    """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original no meio de uma frase.
+
+    ``{exc!r}`` e ``str(exc)`` não mostram as notas (``__notes__``), e elas
+    trazem o que o usuário precisa saber, como a pasta que ficou com os
+    arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
+    a exceção de uma janela, página ou busca a descreve por aqui. Sai sem o
+    ponto final da última nota, que a frase de quem chama fecha.
+    """
+    return " ".join([repr(exc), *notas_do_erro(exc)]).rstrip(".")
+
+
+def texto_do_erro(exc: BaseException) -> str:
+    """O texto de ``exc`` seguido das notas dele, para repetir outro ``ColetaParcialError`` numa mensagem nova."""
+    return " ".join([str(exc), *notas_do_erro(exc)])
 
 
 def resumir_falhas(falhas: list[str], descricao: str) -> str:
@@ -256,6 +478,8 @@ def avisar_falhas(
     metodo: str,
     descricao: str,
     consequencia: str = "As linhas correspondentes saem com o conteúdo None.",
+    *,
+    sinal_nao_encontrado: str | None = None,
 ) -> None:
     """Emite um único ``UserWarning`` ao fim de uma coleta concluída.
 
@@ -271,12 +495,20 @@ def avisar_falhas(
         descricao: Ver :func:`resumir_falhas`.
         consequencia: Frase que fecha o aviso, dizendo onde a falha aparece no
             resultado.
+        sinal_nao_encontrado: O sinal da fonte que dá :data:`MOTIVO_NAO_ENCONTRADO`,
+            sem ponto final, como ``"o portal diz nao ter o numero"``. Quando
+            alguma entrada termina nesse motivo, ``"nao_encontrado: <sinal>."``
+            entra logo depois da lista de falhas, antes de ``consequencia``. O
+            texto é do scraper, que documenta o sinal; ``None`` não acrescenta nada.
     """
     if not falhas:
         return
     bloqueio = any(MOTIVO_BLOQUEIO_ANTI_BOT in falha for falha in falhas)
+    sinal = ""
+    if sinal_nao_encontrado and any(falha.endswith(f": {MOTIVO_NAO_ENCONTRADO}") for falha in falhas):
+        sinal = f" {MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}."
     avisar(
-        f"{metodo}: {resumir_falhas(falhas, descricao)} {consequencia}",
+        f"{metodo}: {resumir_falhas(falhas, descricao)}{sinal} {consequencia}",
         BloqueioAntiBotWarning if bloqueio else UserWarning,
     )
 
@@ -305,21 +537,24 @@ def consultar_processo(
 ) -> tuple[_Bruto | None, str | None]:
     """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo em vez de exceção.
 
-    O bloqueio anti-bot sai :data:`MOTIVO_BLOQUEIO_ANTI_BOT`, que encerra o
-    lote em :func:`consultar_em_lote`; outro erro sai pelo
-    :func:`motivo_falha_ou_inesperada`. ``ImportError`` (extra ausente)
-    propaga. ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
+    A falha que :func:`destino_da_falha` manda propagar (``ImportError``, o
+    401, a interrupção) sobe; a outra sai pelo :func:`motivo_falha_ou_inesperada`,
+    e a que encerra (o bloqueio anti-bot, o erro de disco) sai com um motivo
+    de :data:`MOTIVOS_QUE_ENCERRAM`, que encerra o lote em
+    :func:`consultar_em_lote`. ``bruto`` ``None`` sem motivo é processo que a
+    fonte não devolveu.
     """
     try:
         return buscar(cnj), None
-    except BotChallengeBlockedError as exc:
-        logger.warning("%s: bloqueio anti-bot em %s; o lote para aqui: %s", tribunal, cnj, exc)
-        return None, MOTIVO_BLOQUEIO_ANTI_BOT
-    except ImportError:
-        raise
-    except Exception as exc:  # noqa: BLE001 — resiliência por item
-        logger.warning("Erro ao consultar %s: %s", cnj, exc)
-        return None, motivo_falha_ou_inesperada(exc)
+    except Exception as exc:
+        if falha_propaga(exc):
+            raise
+        motivo = motivo_falha_ou_inesperada(exc)
+        if motivo in MOTIVOS_QUE_ENCERRAM:
+            logger.warning("%s: %s em %s; o lote para aqui: %s", tribunal, motivo, cnj, exc)
+        else:
+            logger.warning("Erro ao consultar %s: %s", cnj, exc)
+        return None, motivo
 
 
 class _ComMotivo(Protocol):
@@ -331,21 +566,37 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
-def consultar_em_lote(
+def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a pasta da retomada
     cnjs: Collection[_Item],
     consultar: Callable[[_Item], _Consulta],
     falha: Callable[[str | None], _Consulta],
     *,
     sleep_time: float,
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
+    retomada: Retomada | None = None,
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None,
+    motivo_na_pasta: Callable[[_Consulta], str | None] | None = None,
 ) -> list[_Consulta]:
-    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado.
+    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
-    O bloqueio anti-bot vale para a sessão inteira: a consulta que sai com
-    :data:`MOTIVO_BLOQUEIO_ANTI_BOT` encerra o lote. ``encerrar`` acrescenta
-    outra condição. No encerramento, cada CNJ seguinte recebe
+    O bloqueio anti-bot e o erro de disco valem para os itens seguintes: a
+    consulta que sai com um motivo de :data:`MOTIVOS_QUE_ENCERRAM` encerra o
+    lote. ``encerrar`` acrescenta outra condição. No encerramento, cada CNJ seguinte recebe
     ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
-    Entre duas consultas, pausa ``sleep_time`` segundos.
+    Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
+    seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
+    processamento no meio, como a gravação na pasta, abate da espera.
+
+    Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
+    posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
+    consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
+    com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
+    consultado de novo, nem entra no retorno; o que falhou por motivo
+    passageiro é pedido outra vez, e a gravação nova vale; o motivo que
+    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem,
+    ou o de ``motivo_na_pasta``. O item que o encerramento deixou sem consulta não vai para a pasta: o
+    lote encerrado levanta ``ColetaParcialError`` com o que está nela (a
+    causa é :class:`LoteEncerradoError`), e a retomada pede os que faltam.
 
     Args:
         cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
@@ -353,21 +604,111 @@ def consultar_em_lote(
             nos downloads em lote do eSAJ.
         consultar: Consulta de um CNJ. Não levanta para falha do item, que
             vem no ``motivo`` do resultado: uma exceção, inclusive de
-            bloqueio, propaga e descarta o lote.
+            bloqueio, propaga e descarta o lote (com ``retomada``, os itens
+            gravados ficam na pasta).
         falha: Resultado de um CNJ que o encerramento deixou sem consulta.
-        sleep_time: Pausa entre consultas, em segundos.
+        sleep_time: Intervalo mínimo entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
+        retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        tabela_do_item: A tabela do item com a consulta dele, a que o parse
+            do raspador dá, ou as tabelas dele por nome, quando o método
+            público devolve várias (o motivo sai da primeira,
+            :meth:`~juscraper.utils.pagination.retomada.Retomada.gravar`);
+            obrigatória com ``retomada``.
+        motivo_na_pasta: O motivo que a pasta guarda para a consulta, quando
+            não é o ``motivo`` dela: o da peça que falhou por motivo
+            passageiro no processo baixado, que não vai para a tabela mas faz
+            a retomada pedir o item de novo
+            (:meth:`juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`). Sem ele, o
+            ``motivo`` da consulta.
+
+    Raises:
+        TypeError: ``retomada`` sem ``tabela_do_item``.
+        ColetaParcialError: Com ``retomada``, o lote encerrado com itens sem consulta.
     """
+    if retomada is not None and tabela_do_item is None:
+        raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
+    gravados = {} if retomada is None else retomada.gravadas()
+    proxima = _ProximaConsulta(consultar, falha, sleep_time, encerrar)
     consultas: list[_Consulta] = []
-    for i, cnj in enumerate(cnjs):
-        consulta = consultar(cnj)
-        consultas.append(consulta)
-        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (encerrar is not None and encerrar(consultas)):
-            consultas.extend(falha(consulta.motivo) for _ in range(len(cnjs) - i - 1))
-            break
-        if i + 1 < len(cnjs) and sleep_time:
-            time.sleep(sleep_time)
+    sem_consulta = 0
+    for posicao, cnj in enumerate(cnjs, start=1):
+        if _concluido(gravados.get(posicao)):
+            continue
+        consulta_de_verdade = proxima.encerramento is None
+        consulta = proxima(cnj, consultas)
+        sem_consulta += not consulta_de_verdade
+        # O item que o encerramento deixou sem consulta fica fora da pasta: a retomada o pede.
+        if consulta_de_verdade and retomada is not None and tabela_do_item is not None:
+            tabela = tabela_do_item(cnj, consulta)
+            motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
+            retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
+    if retomada is not None and sem_consulta and proxima.encerramento is not None:
+        retomada.levantar_parcial(LoteEncerradoError(proxima.encerramento[0], sem_consulta))
     return consultas
+
+
+class LoteEncerradoError(RuntimeError):
+    """O lote retomável parou antes do fim (bloqueio anti-bot, ``encerrar``), com itens sem consulta.
+
+    Com ``retomada``, sobe dentro do ``ColetaParcialError`` (``__cause__``):
+    os itens sem consulta não vão para a pasta, e repetir a chamada os pede.
+    """
+
+    def __init__(self, motivo: str | None, sem_consulta: int) -> None:
+        """Monta a mensagem com o motivo do encerramento e quantos itens ficaram sem consulta."""
+        causa = f"em {motivo}" if motivo else "pelo critério de encerramento"
+        super().__init__(f"o lote parou {causa}, e {sem_consulta} item(ns) ficaram sem consulta")
+        self.motivo, self.sem_consulta = motivo, sem_consulta
+
+
+def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> str | None:
+    """O motivo que a pasta guarda para o item: o primeiro da coluna de falha da tabela, se houver, ou o da consulta.
+
+    O parse pode dar ao item um motivo que a consulta não tinha (o bruto
+    recusado sai ``resposta_inesperada``), e é ele que diz se a retomada o
+    pede de novo. O parse acrescenta motivo, não apaga: a tabela sem motivo
+    fica com o da consulta, e o item volta a ser pedido. Do item com várias
+    tabelas, vale a principal, a primeira.
+    """
+    tabela = next(iter(tabelas.values())) if isinstance(tabelas, Mapping) else tabelas
+    if COLUNA_MOTIVO_FALHA not in tabela.columns:
+        return motivo
+    motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
+    return str(motivos.iloc[0]) if len(motivos) else motivo
+
+
+class _ProximaConsulta(Generic[_Item, _Consulta]):
+    """A consulta de um item no lote, com a pausa entre consultas e o encerramento do lote."""
+
+    def __init__(
+        self,
+        consultar: Callable[[_Item], _Consulta],
+        falha: Callable[[str | None], _Consulta],
+        sleep_time: float,
+        encerrar: Callable[[list[_Consulta]], bool] | None,
+    ) -> None:
+        self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
+        self.encerramento: tuple[str | None] | None = None
+        # Sem pausa (quem chama pausa por conta própria), o laço não lê o relógio.
+        self.intervalo = IntervaloEntrePedidos() if sleep_time else None
+
+    def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
+        """A consulta de ``cnj`` (ou a falha do encerramento), acrescentada a ``consultas``, as desta sessão."""
+        if self.encerramento is not None:
+            consultas.append(self.falha(self.encerramento[0]))
+            return consultas[-1]
+        with self.intervalo.pedido(self.sleep_time) if self.intervalo else contextlib.nullcontext():
+            consulta = self.consultar(cnj)
+        consultas.append(consulta)
+        if consulta.motivo in MOTIVOS_QUE_ENCERRAM or (self.encerrar is not None and self.encerrar(consultas)):
+            self.encerramento = (consulta.motivo,)
+        return consulta
+
+
+def _concluido(gravado: PaginaGravada | None) -> bool:
+    """Se o item gravado na pasta da retomada dispensa nova consulta: sem falha, ou com falha definitiva."""
+    return gravado is not None and (gravado.motivo is None or gravado.motivo in MOTIVOS_DEFINITIVOS)
 
 
 def linhas_de_processos(
@@ -381,8 +722,11 @@ def linhas_de_processos(
     """Uma linha por CNJ, com ``id_cnj`` e :data:`COLUNA_MOTIVO_FALHA`.
 
     O bruto ``None`` vira linha só com ``id_cnj`` e o motivo do download. O
-    bruto que ``parse`` recusa também, com :data:`MOTIVO_RESPOSTA_INESPERADA`
-    quando o download não trouxe motivo, e o lote segue.
+    bruto que ``parse`` recusa também, com o motivo da exceção
+    (:func:`motivo_falha_ou_inesperada`, em geral :data:`MOTIVO_RESPOSTA_INESPERADA`)
+    quando o download não trouxe motivo, e o lote segue; a falha que
+    :func:`destino_da_falha` manda propagar sobe. As colunas do
+    detalhe que faltam entram depois, por :func:`linha_com_colunas`.
     """
     rows: list[dict[str, Any]] = []
     for cnj, bruto, motivo_download in zip(cnjs, brutos, motivos, strict=True):
@@ -391,11 +735,23 @@ def linhas_de_processos(
         if bruto is not None:
             try:
                 record = parse(bruto)
-            except Exception as exc:  # noqa: BLE001 — resiliência por item
+            except Exception as exc:
+                if falha_propaga(exc):
+                    raise
                 logger.warning("Erro ao parsear detalhe de %s: %s", cnj, exc)
-                motivo = motivo or MOTIVO_RESPOSTA_INESPERADA
+                motivo = motivo or motivo_falha_ou_inesperada(exc)
         rows.append({**record, "id_cnj": cnj, COLUNA_MOTIVO_FALHA: motivo})
     return rows
+
+
+def linha_com_colunas(linha: Mapping[str, Any], colunas: Iterable[str]) -> dict[str, Any]:
+    """``linha`` com cada coluna de ``colunas`` que falta em ``None``, na ordem de ``colunas``.
+
+    A linha não lida traz só a chave do processo (e o motivo); sem o
+    preenchimento, um lote sem nenhuma linha lida sairia sem as colunas do
+    detalhe (#442). As chaves de ``linha`` fora de ``colunas`` vêm depois.
+    """
+    return {**dict.fromkeys(colunas), **linha}
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:

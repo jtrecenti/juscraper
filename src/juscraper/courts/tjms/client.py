@@ -8,3 +8,5 @@ class TJMSScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper):
 
     BASE_URL = "https://esaj.tjms.jus.br/"
     TRIBUNAL_NAME = "TJMS"
+    # O cjsg do TJMS serve 100 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
+    CJSG_RESULTADOS_POR_PAGINA = 100

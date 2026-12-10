@@ -7,19 +7,37 @@ from __future__ import annotations
 
 import html
 import logging
-import time
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
+from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+from ...core.download import gravar_arquivo
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from ...core.failures import falha_propaga, falha_vira_linha
+from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import paginas_no_intervalo
-from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_n_pags
+from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
+from .cjpg_parse import (
+    MARCA_PAGINA_NAO_BAIXADA,
+    cjpg_chaves,
+    cjpg_ler_paginas,
+    cjpg_n_itens,
+    cjpg_n_pags,
+    cjpg_n_results,
+)
+from .download import itens_da_pagina_esaj, pasta_da_chamada
+from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
+from .prazos import falha_de_transporte_passageira
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
@@ -28,10 +46,8 @@ logger = logging.getLogger("juscraper.cjpg_download")
 
 def _save_debug_html(response: requests.Response, download_path: str, error: Exception) -> Path:
     timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
-    debug_dir = Path(download_path) / "cjpg_debug"
-    debug_dir.mkdir(parents=True, exist_ok=True)
-    debug_file = debug_dir / f"cjpg_primeira_pagina_{timestamp}.html"
-    debug_file.write_text(response.text, encoding="utf-8")
+    debug_file = Path(download_path) / "cjpg_debug" / f"cjpg_primeira_pagina_{timestamp}.html"
+    gravar_arquivo(response.text.encode("utf-8"), debug_file)
     logging.getLogger("juscraper.cjpg_download").error(
         "Erro ao extrair número de páginas: %s. HTML salvo em: %s",
         str(error),
@@ -40,60 +56,127 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
     return debug_file
 
 
-def _extract_page_count(
-    response: requests.Response,
-    download_path: str,
-) -> int:
+def _extract_page_count(response: requests.Response, download_path: str, tribunal: str) -> int:
     try:
-        return cjpg_n_pags(response.content)
+        return cjpg_n_pags(response.content, tribunal=tribunal)
+    except BuscaRecusadaError:
+        raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
+        # Só a falha da página (fora do formato, parse) vira o erro com o HTML salvo; ImportError e
+        # interrupção sobem como vieram, pela matriz de falhas.
+        if not falha_vira_linha(error):
+            raise
         debug_file = _save_debug_html(response, download_path, error)
-        raise ValueError(
-            f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
-        ) from error
+        mensagem = f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
+        if isinstance(error, PaginaInesperadaError):
+            # Mantém o tipo: quem captura ``PaginaInesperadaError`` em volta do ``cjpg`` a recebe.
+            raise PaginaInesperadaError(mensagem, tribunal=error.tribunal, etapa=error.etapa) from error
+        raise ValueError(mensagem) from error
+
+
+def _sigla(u_base: str, tribunal: str | None) -> str:
+    """``tribunal`` ou, nas chamadas diretas do helper, a sigla tirada do host de ``u_base``."""
+    return tribunal or (urlparse(u_base).hostname or "").removesuffix(".jus.br").rsplit(".", 1)[-1].upper()
 
 
 def _normalize_pages(
-    paginas: list[int] | range | None, n_pags: int, u_base: str, *, tribunal: str | None = None,
+    paginas: Paginas | None, n_pags: int, u_base: str, *, tribunal: str | None = None,
 ) -> list[int]:
     """Páginas pedidas dentro de ``1..n_pags``, sem repetição; ``None`` vale todas.
 
     As de fora saem em aviso no logger de ``tribunal``; chamadas diretas do
     helper ainda podem derivar a sigla do host de ``u_base``.
     """
-    sigla = tribunal or (urlparse(u_base).hostname or "").removesuffix(".jus.br").rsplit(".", 1)[-1].upper()
-    return paginas_no_intervalo(paginas, n_pags, tribunal=sigla)
+    return paginas_no_intervalo(paginas, n_pags, tribunal=_sigla(u_base, tribunal))
+
+
+def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -> str:
+    """A página, se é de resultados com linhas e não repete outra; senão, a marca de página não baixada.
+
+    A página reprovada (inclusive a de erro ou captcha, com HTTP 200) tem o
+    destino da que falhou em todas as tentativas (:func:`_baixar_pagina`):
+    gravada com a marca e o motivo, o parse a recusa, e as demais seguem.
+    """
+    soup = BeautifulSoup(html_pagina, "html.parser")
+    if soup.find(id=MARCA_PAGINA_NAO_BAIXADA) is not None:
+        return html_pagina
+    try:
+        _raise_page_error(soup)
+        conferencia.conferir(page, cjpg_n_itens(soup), chaves=cjpg_chaves(soup))
+    except ValueError as erro:  # inclui PaginaInesperadaError
+        logger.warning("cjpg: página %s recusada: %s", page, erro)
+        return _marca_nao_baixada(f"página {page} recusada: {erro}")
+    return html_pagina
+
+
+def _marca_nao_baixada(mensagem: str) -> str:
+    return f'<p id="{MARCA_PAGINA_NAO_BAIXADA}">{html.escape(mensagem)}</p>\n'
 
 
 def _save_page(path: Path, page: int, html: str) -> None:
-    path.joinpath(f"cjpg_{page:05d}.html").write_text(html, encoding="utf-8")
+    gravar_arquivo(html.encode("utf-8"), path / f"cjpg_{page:05d}.html")
 
 
-def _baixar_pagina(session: requests.Session, url: str, page: int, sleep_time: float) -> str:
+def _baixar_pagina(
+    session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
+) -> str:
+    """:func:`_pedir_pagina`, com a falha de todas as tentativas na marca :data:`MARCA_PAGINA_NAO_BAIXADA`."""
+    try:
+        return _pedir_pagina(session, url, page, intervalo, sleep_time)
+    except PaginaNaoBaixadaError as erro:
+        falha = str(erro)
+    logger.error("cjpg: %s", falha)  # a causa já está na mensagem; sem a pilha, como antes
+    return _marca_nao_baixada(falha)
+
+
+class PaginaNaoBaixadaError(requests.RequestException):
+    """A página do cjpg que falhou em todos os pedidos (ou na falha que não passa).
+
+    O último erro fica em ``__cause__``.
+    """
+
+
+def _pedir_pagina(
+    session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
+) -> str:
     """HTML da página ``page``, com até ``_TENTATIVAS`` pedidos, como no ``cpopg``.
 
+    Cada pedido, a página e as tentativas, sai a ``sleep_time`` ou mais do fim
+    do anterior da busca (``intervalo``).
+
     Status de erro conta como falha: a página de erro do eSAJ, gravada,
-    seria lida como página sem resultados. Esgotadas as tentativas, devolve
-    uma página com a marca :data:`MARCA_PAGINA_NAO_BAIXADA` e o último erro,
-    que :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa:
-    as demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
-    parse (#460).
+    seria lida como página sem resultados. Só a falha passageira
+    (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`)
+    pede de novo; a outra (404, ``TooManyRedirects``) desiste na hora, como
+    no cpopg e no cposg. Esgotadas as tentativas, ou na falha que não passa,
+    levanta o último erro; :func:`_baixar_pagina` o troca por uma página com a
+    marca :data:`MARCA_PAGINA_NAO_BAIXADA`, que
+    :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa: as
+    demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
+    parse (#460). A falha que propaga (o 401) sobe como veio, sem nova
+    tentativa (:func:`~juscraper.core.failures.falha_propaga`).
+
+    Raises:
+        PaginaNaoBaixadaError: Com o número de tentativas e o último erro.
     """
     ultimo_erro: requests.RequestException | None = None
     for tentativa in range(_TENTATIVAS):
-        if tentativa:
-            time.sleep(sleep_time)
         try:
-            resposta = session.get(url, timeout=_TIMEOUT)
+            with intervalo.pedido(sleep_time):
+                resposta = session.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
         except requests.RequestException as erro:
+            if falha_propaga(erro):
+                raise
             ultimo_erro = erro
             logger.warning("cjpg: página %s, tentativa %s de %s: %s", page, tentativa + 1, _TENTATIVAS, erro)
+            if not falha_de_transporte_passageira(erro):
+                break
         else:
             return resposta.text
-    mensagem = f"página {page} não baixada após {_TENTATIVAS} tentativas; último erro: {ultimo_erro}"
-    logger.error("cjpg: %s", mensagem)
-    return f'<p id="{MARCA_PAGINA_NAO_BAIXADA}">{html.escape(mensagem)}</p>\n'
+    raise PaginaNaoBaixadaError(
+        f"página {page} não baixada após {tentativa + 1} tentativa(s); último erro: {ultimo_erro}"
+    ) from ultimo_erro
 
 
 def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formulário
@@ -150,23 +233,32 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     id_processo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
-    paginas: list[int] | range | None = None,
+    paginas: Paginas | None = None,
     tribunal: str | None = None,
+    retomada: Retomada | None = None,
 ) -> str:
     """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
 
     Internal helper — the public scraper entry point
     (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`) runs the
-    ``_validate_pesquisa`` hook and pydantic validation before calling this function. Direct callers
-    must validate ``pesquisa`` upstream.
+    pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
+    Direct callers must validate ``pesquisa`` upstream.
 
     ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
     de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
     :data:`IdFiltro`. Refs #232.
 
-    Cada página a partir da 2 tem até cinco pedidos. A que falha em todos
-    é gravada com o último erro, e o parse a recusa (``cjpg_parse_manager``):
-    o parse do diretório levanta ``ColetaParcialError`` com as demais.
+    Cada página a partir da 2 tem até cinco pedidos. A que falha em todos,
+    e a que chega sem ser página de resultados, sem linhas dentro do total ou
+    repetindo outra, é gravada com o motivo, e o parse a recusa
+    (``cjpg_parse_manager``): o parse do diretório levanta
+    ``ColetaParcialError`` com as demais.
+
+    Com ``retomada``, as páginas vão para a pasta dela pelo laço comum
+    (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), como a
+    tabela do ``cjpg``; a página que falha em todos os pedidos, ou chega
+    reprovada, para a coleta, com o que está na pasta
+    (``ColetaParcialError``), e a retomada a pede de novo.
 
     Raises:
         ValueError: If the page count cannot be extracted from the first-page
@@ -183,24 +275,51 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         data_inicio=data_inicio,
         data_fim=data_fim,
     )
-    n_pags = _extract_page_count(r0, download_path)
-    timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-    path = Path(download_path) / "cjpg" / timestamp
-    path.mkdir(parents=True, exist_ok=True)
+    # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
+    intervalo = IntervaloEntrePedidos()
+    intervalo.marcar_pedido()  # a página 1, que acabou de chegar
+    sigla = _sigla(u_base, tribunal)
+    n_pags = _extract_page_count(r0, download_path, sigla)
+    if retomada is not None:
+        baixar_paginas_pedidas(
+            paginas,
+            lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time),
+            Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(r0.content, tribunal=sigla)),
+            tribunal=sigla,
+            ler_parcial=cjpg_ler_paginas,
+            sleep_time=sleep_time,
+            pagina_1=r0.text,
+            itens_da_pagina=itens_da_pagina_esaj(cjpg_n_itens, cjpg_chaves),
+            itens="sentenças",
+            retomada=retomada,
+            intervalo=intervalo,
+        )
+        return str(retomada.pasta)
+    with pasta_da_chamada(download_path, "cjpg") as path:
+        if n_pags == 0:
+            _save_page(path, 1, r0.text)
+            return str(path)
 
-    if n_pags == 0:
-        _save_page(path, 1, r0.text)
+        paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
+        # Cada página gravada tem de ser de resultados, com linhas dentro do total
+        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
+
+        first_page_in_range = 1 in paginas_list
+        if first_page_in_range:
+            primeira = BeautifulSoup(r0.text, "html.parser")
+            conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
+            _save_page(path, 1, r0.text)
+
+        remaining = [p for p in paginas_list if p > 1]
+        progresso = tqdm(
+            remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
+        )
+        for page in progresso:
+            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
+            _save_page(path, page, _conferida(conferencia, page, pagina))
         return str(path)
 
-    paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=tribunal)
 
-    first_page_in_range = 1 in paginas_list
-    if first_page_in_range:
-        _save_page(path, 1, r0.text)
-
-    remaining = [p for p in paginas_list if p > 1]
-    for page in tqdm(remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)):
-        time.sleep(sleep_time)
-        u = f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="
-        _save_page(path, page, _baixar_pagina(session, u, page, sleep_time))
-    return str(path)
+def _url_da_pagina(u_base: str, page: int) -> str:
+    return f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="

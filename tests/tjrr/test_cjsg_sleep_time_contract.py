@@ -16,7 +16,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests._helpers import load_sample, relogio_do_intervalo, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax
 
 SLEEP_VALUE = 0.42
@@ -46,7 +46,7 @@ def _add_post_initial(sample_path: str):
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     """Valor passado em ``jus.scraper(..., sleep_time=X)`` aparece em ``time.sleep``."""
-    sleep_mock = mocker.patch("time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     add_get_initial()
     _add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
@@ -56,8 +56,4 @@ def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     )
 
     # Uma pausa antes de cada POST AJAX: acórdãos e monocráticas (#319).
-    assert sleep_mock.call_count == 2
-    for call in sleep_mock.call_args_list:
-        assert call.args == (SLEEP_VALUE,), (
-            f"time.sleep chamado com valor inesperado: {call.args!r}"
-        )
+    assert pausas == [SLEEP_VALUE, SLEEP_VALUE]

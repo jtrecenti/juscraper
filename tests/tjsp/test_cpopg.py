@@ -8,13 +8,19 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import juscraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
-from tests._helpers import load_sample
+from tests._helpers import com_nota, load_sample
 
 from .test_utils import create_mock_response
 
 _SAMPLES = Path(__file__).parent / 'samples' / 'cpopg'
+
+
+@pytest.fixture(scope="module")
+def cpopg_um_processo(tjsp: TJSPScraper):
+    """``cpopg`` de um processo, lido pelos testes de processo único e de estrutura."""
+    return tjsp.cpopg('1000149-71.2024.8.26.0346', method='html')
 
 
 @pytest.mark.integration
@@ -22,16 +28,13 @@ class TestCPOPGIntegration:
     """Integration tests for CPOPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cpopg_single_process(self):
+    def test_cpopg_single_process(self, cpopg_um_processo):
         """Test downloading a single process from CPOPG."""
-        # Use a known process ID from the notebook example
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
         assert 'basicos' in results
@@ -53,10 +56,9 @@ class TestCPOPGIntegration:
         assert 'basicos' in results
         assert isinstance(results['basicos'], pd.DataFrame)
 
-    def test_cpopg_result_structure(self):
+    def test_cpopg_result_structure(self, cpopg_um_processo):
         """Test that CPOPG results have expected structure."""
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
 
@@ -226,6 +228,7 @@ class TestCPOPGUnit:
             assert isinstance(result, dict)
             assert 'basicos' in result
             assert len(result['basicos']) == 2
+            assert result['basicos'].index.tolist() == [0, 1]  # numeração única entre os arquivos
 
             single_result = cpopg_parse_manager(str(file1))
             assert len(single_result['basicos']) == 1
@@ -253,12 +256,23 @@ class TestCPOPGUnit:
         assert str(tmp_path) in str(excinfo.value)
         assert 'Primeiro erro, em quebrado.html' in str(excinfo.value)
 
+    def test_cpopg_parse_manager_all_files_failing_shows_the_notes_of_the_first_error(self, tmp_path, monkeypatch):
+        """The notes of the first error go into the message, which ``{erro}`` used to hide."""
+        (tmp_path / 'quebrado.html').write_text('<html></html>', encoding='utf-8')
+
+        def falhar(_caminho):
+            raise com_nota(ValueError('marcação ilegível'), 'Os arquivos baixados ficaram em /tmp/x.')
+
+        monkeypatch.setattr('juscraper.courts.tjsp.cpopg_parse.cpopg_parse_single', falhar)
+        with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):
+            cpopg_parse_manager(str(tmp_path))
+
     def test_cpopg_parse_manager_broken_file_becomes_failure_row(self, tmp_path):
         """A broken file next to a readable one keeps a row with motivo_falha and goes into a warning."""
         pasta = tmp_path / '10093677620178260344'
         pasta.mkdir()
-        valido = pasta / 'show_standard.html'
-        valido.write_text(load_sample('tjsp', 'cpopg/show_standard.html'), encoding='utf-8')
+        valido = pasta / 'show_outros_assuntos.html'
+        valido.write_text(load_sample('tjsp', 'cpopg/show_outros_assuntos.html'), encoding='utf-8')
         quebrado = pasta / 'quebrado.html'
         quebrado.write_bytes(b'\xff\xfe\xfa invalido em utf-8')
 
@@ -272,6 +286,7 @@ class TestCPOPGUnit:
             {'file_path': str(quebrado), 'id_processo': '1009367-76.2017.8.26.0344',
              'motivo_falha': 'resposta_inesperada'},
         ]
+        assert basicos.index.tolist() == [0, 1]  # a linha de falha continua a numeração, sem índice repetido
         assert basicos.iloc[1].drop(['file_path', 'id_processo', 'motivo_falha']).isna().all()
 
     def test_cpopg_parse_empty_file(self):
@@ -304,7 +319,6 @@ class TestCPOPGUnit:
             assert list(result['peticoes_diversas'].columns) == ['file_path', 'data', 'tipo']
         finally:
             Path(temp_path).unlink()
-
 
     def test_parse_alternative_template(self):
         """Test parsing incidente template (unj-larger with CNJ, no id=numeroProcesso)."""
@@ -492,81 +506,15 @@ class TestCPOPGUnit:
         finally:
             Path(temp_path).unlink()
 
-    def test_parse_alternative_template_from_sample(self):
-        """Test parsing the alternative template sample HTML file."""
-        html = load_sample('tjsp', 'cpopg/show_alternative.html')
-
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
-            f.write(html)
-            temp_path = f.name
-
-        try:
-            result = cpopg_parse_single_html(temp_path)
-            basicos = result['basicos'].iloc[0]
-
-            assert basicos['id_processo'] == '0015615-74.2025.8.26.0577'
-            assert basicos['classe'] == 'Cumprimento de Sentença contra a Fazenda Pública'
-            assert basicos['assunto'] == 'Reajuste de Prestações'
-            assert basicos['foro'] == 'Foro de São José dos Campos'
-            assert basicos['processo_principal'] == '1010658-13.2025.8.26.0577'
-            assert basicos['area'] == 'Cível'
-            assert basicos['data_distribuicao'] == '28/02/2025 às 12:15'
-
-            # Partes and movimentacoes should also be parsed
-            assert len(result['partes']) == 1
-            assert len(result['movimentacoes']) == 1
-        finally:
-            Path(temp_path).unlink()
-
-    def test_parse_standard_template_from_sample(self):
-        """Test parsing the standard template sample HTML file with extra fields."""
-        html = load_sample('tjsp', 'cpopg/show_standard.html')
-
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
-            f.write(html)
-            temp_path = f.name
-
-        try:
-            result = cpopg_parse_single_html(temp_path)
-            basicos = result['basicos'].iloc[0]
-
-            # Standard ID-based fields
-            assert basicos['id_processo'] == '1009367-76.2017.8.26.0344'
-            assert basicos['classe'] == 'Procedimento Comum Cível'
-            assert basicos['valor_acao'] == 'R$         10.000,00'
-            assert basicos['juiz'] == 'WALMIR IDALENCIO DOS SANTOS CRUZ'
-
-            # Extra fields from maisDetalhes
-            assert basicos['controle'] == '2017/006364'
-            assert basicos['area'] == 'Cível'
-            assert basicos['outros_assuntos'] == 'ICMS/ Imposto sobre Circulação de Mercadorias'
-        finally:
-            Path(temp_path).unlink()
-
     @pytest.mark.parametrize(
-        ('sample_name', 'basic_columns', 'basic_values', 'party_values', 'movement_values'),
+        ('sample_name', 'basic_values', 'party_values', 'n_movimentacoes', 'petition'),
         [
-            (
-                'show_standard.html',
-                [
-                    'file_path',
-                    'id_processo',
-                    'classe',
-                    'assunto',
-                    'foro',
-                    'vara',
-                    'juiz',
-                    'data_distribuicao',
-                    'valor_acao',
-                    'situacao',
-                    'controle',
-                    'area',
-                    'outros_assuntos',
-                ],
+            pytest.param(
+                'show_outros_assuntos.html',
                 {
                     'id_processo': '1009367-76.2017.8.26.0344',
-                    'classe': 'Procedimento Comum Cível',
-                    'assunto': 'Responsabilidade do Fornecedor',
+                    'classe': 'Procedimento do Juizado Especial da Fazenda Pública',
+                    'assunto': 'Repetição de indébito',
                     'foro': 'Foro de Marília',
                     'vara': 'Vara da Fazenda Pública',
                     'juiz': 'WALMIR IDALENCIO DOS SANTOS CRUZ',
@@ -577,77 +525,63 @@ class TestCPOPGUnit:
                     'area': 'Cível',
                     'outros_assuntos': 'ICMS/ Imposto sobre Circulação de Mercadorias',
                 },
-                {'tipo': 'Reqte', 'nome': 'João da Silva', 'advogados': ['Pedro Souza']},
                 {
-                    'data': '01/03/2025',
-                    'movimento': 'Juntada de Petição',
-                    'observacao': '',
-                    'cd_documento': None,
-                    'documento_publico': None,
-                    'caminho_documento': None,
+                    'tipo': 'Reqte',
+                    'nome': 'Parte Ficticia 1',
+                    'advogados': ['Advogado Ficticio 1', 'Advogado Ficticio 2'],
                 },
+                35,
+                {'data': '06/07/2017', 'tipo': 'Contestação'},
+                id='principal',
             ),
-            (
-                'show_alternative.html',
-                [
-                    'file_path',
-                    'id_processo',
-                    'classe',
-                    'assunto',
-                    'foro',
-                    'vara',
-                    'juiz',
-                    'data_distribuicao',
-                    'valor_acao',
-                    'situacao',
-                    'processo_principal',
-                    'controle',
-                    'area',
-                ],
+            pytest.param(
+                'show_incidente.html',
                 {
-                    'id_processo': '0015615-74.2025.8.26.0577',
-                    'classe': 'Cumprimento de Sentença contra a Fazenda Pública',
-                    'assunto': 'Reajuste de Prestações',
-                    'foro': 'Foro de São José dos Campos',
-                    'vara': 'Anexo do Juizado Especial da Fazenda Pública',
+                    'id_processo': '0000564-95.2025.8.26.0068',
+                    'classe': 'Cumprimento de sentença',
+                    'assunto': 'Atraso de vôo',
+                    'foro': 'Foro de Barueri',
+                    'vara': '1ª Vara do Juizado Especial Cível e Criminal',
                     'juiz': None,
-                    'data_distribuicao': '28/02/2025 às 12:15',
+                    'data_distribuicao': '27/11/2024 às 18:14',
                     'valor_acao': None,
                     'situacao': 'Extinto',
-                    'processo_principal': '1010658-13.2025.8.26.0577',
-                    'controle': '2024/005678',
+                    'processo_principal': '1013762-56.2023.8.26.0068',
+                    'controle': '2023/002711',
                     'area': 'Cível',
                 },
-                {'tipo': 'Exeqte', 'nome': 'Maria Santos', 'advogados': ['Ana Oliveira']},
-                {
-                    'data': '15/03/2025',
-                    'movimento': 'Recebidos os autos',
-                    'observacao': '',
-                    'cd_documento': None,
-                    'documento_publico': None,
-                    'caminho_documento': None,
-                },
+                {'tipo': 'Exeqte', 'nome': 'Exequente Ficticio', 'advogados': ['Advogado do Exequente']},
+                0,
+                {'data': '13/02/2025', 'tipo': 'Pedido de Expedição de Mandado de Levantamento'},
+                id='incidente',
+                marks=pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning'),
             ),
         ],
     )
     def test_cpopg_parse_sample_contract(
         self,
         sample_name,
-        basic_columns,
         basic_values,
         party_values,
-        movement_values,
+        n_movimentacoes,
+        petition,
     ):
-        """Characterize field order and nested table shapes for both CPOPG templates."""
+        """Ordem dos campos e forma das tabelas no processo principal e no incidente.
+
+        ``show_outros_assuntos.html`` é o arquivo que o ``cpopg_download`` grava, com as
+        movimentações; ``show_incidente.html`` é a página crua, sem elas. Das petições
+        diversas, confere uma petição real.
+        """
         sample_path = _SAMPLES / sample_name
         result = cpopg_parse_single_html(str(sample_path))
 
         assert list(result) == ['basicos', 'partes', 'movimentacoes', 'peticoes_diversas']
-        assert list(result['basicos'].columns) == basic_columns
+        assert list(result['basicos'].columns) == ['file_path', *basic_values]
         assert result['basicos'].iloc[0].to_dict() == {'file_path': str(sample_path), **basic_values}
         assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados']
         assert result['partes'].iloc[0].to_dict() == {'file_path': str(sample_path), **party_values}
-        assert list(result['movimentacoes'].columns) == [
+        movimentacoes = result['movimentacoes']
+        assert list(movimentacoes.columns) == [
             'file_path',
             'data',
             'movimento',
@@ -656,9 +590,37 @@ class TestCPOPGUnit:
             'documento_publico',
             'caminho_documento',
         ]
-        assert result['movimentacoes'].iloc[0].to_dict() == {'file_path': str(sample_path), **movement_values}
-        assert result['peticoes_diversas'].empty
-        assert list(result['peticoes_diversas'].columns) == ['file_path', 'data', 'tipo']
+        assert len(movimentacoes) == n_movimentacoes
+        peticoes = result['peticoes_diversas']
+        assert list(peticoes.columns) == ['file_path', 'data', 'tipo']
+        assert petition in peticoes[['data', 'tipo']].to_dict('records')
+
+    def test_cpopg_parse_movimentacoes_gravadas_pelo_download(self):
+        """Movimentações que o ``cpopg_download`` junta à página: com e sem documento vinculado."""
+        sample_path = _SAMPLES / 'show_outros_assuntos.html'
+
+        movimentacoes = cpopg_parse_single_html(str(sample_path))['movimentacoes']
+
+        primeira = movimentacoes.iloc[0]
+        assert (primeira['data'], primeira['movimento'], primeira['observacao']) == (
+            '08/04/2025', 'Arquivado Definitivamente', '',
+        )
+        assert pd.isna(primeira['cd_documento'])
+        assert primeira['documento_publico'] is None
+        com_documento = movimentacoes[movimentacoes['cd_documento'].notna()]
+        assert com_documento.iloc[0].to_dict() == {
+            'file_path': str(sample_path),
+            'data': '08/04/2025',
+            'movimento': 'Trânsito em Julgado às partes',
+            'observacao': (
+                'Certifico e dou fé que a r. Sentença transitou em julgado em 17/02/2025. '
+                'Certifico ainda que, não havendo atos a cumprir, o processo foi definitivamente '
+                'baixado no sistema.'
+            ),
+            'cd_documento': '96501176',
+            'documento_publico': False,
+            'caminho_documento': None,
+        }
 
     def test_cpopg_parse_avisa_movimentacoes_nao_carregadas(self):
         """Página salva sem a lista carregada avisa em vez de parecer processo sem movimentações."""
@@ -668,6 +630,28 @@ class TestCPOPGUnit:
             result = cpopg_parse_single_html(str(sample_path))
 
         assert result['movimentacoes'].empty
+
+    @pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
+    @pytest.mark.parametrize(
+        ('sample_name', 'n_peticoes', 'primeira'),
+        [
+            ('search.html', 27, ('14/02/2024', 'Emenda à Inicial')),
+            ('show_principal.html', 4, ('17/02/2025', 'Contestação')),
+            ('show_incidente.html', 1, ('13/02/2025', 'Pedido de Expedição de Mandado de Levantamento')),
+            (
+                'show_sociedade_advogados.html',
+                5,
+                ('24/02/2021', 'Impugnação aos Embargos à Execução Fiscal (ART. 17, DA LEI 6.830/80)'),
+            ),
+        ],
+    )
+    def test_cpopg_parse_peticoes_diversas_ignora_separador_do_cabecalho(self, sample_name, n_peticoes, primeira):
+        """A linha separadora do ``<thead>`` (duas ``<td>`` vazias) não vira petição."""
+        peticoes = cpopg_parse_single_html(str(_SAMPLES / sample_name))['peticoes_diversas']
+
+        assert len(peticoes) == n_peticoes
+        assert (peticoes[['data', 'tipo']] != '').all(axis=None)
+        assert tuple(peticoes.iloc[0][['data', 'tipo']]) == primeira
 
     @pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
     def test_cpopg_parse_principal_situacao_e_advogada(self):
@@ -731,6 +715,57 @@ class TestCPOPGUnit:
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
 
+    @pytest.mark.parametrize(
+        ('rotulo', 'chave'),
+        [
+            ('Crèche Maître Flûte Naïf', 'creche_maitre_flute_naif'),
+            ('Nº de controle', 'n_de_controle'),
+            ('1ª Vara:', '1_vara'),
+        ],
+        ids=['acento_fora_do_portugues', 'ordinal_masculino_sai', 'ordinal_feminino_sai'],
+    )
+    def test_cpopg_parse_campo_dinamico_tira_qualquer_acento_e_so_o_acento(self, tmp_path, rotulo, chave):
+        """Qualquer letra acentuada vira a letra sem acento; "º" e "ª" não são acento e saem da chave."""
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos[chave] == '2017/006364'
+
+    def test_cpopg_parse_rotulo_dinamico_preenche_campo_que_o_id_nao_achou(self, tmp_path):
+        """O rótulo "Valor da ação" preenche ``valor_acao`` quando a div do valor vem sem o id ``valorAcaoProcesso``.
+
+        Os campos que o seletor por id já preencheu ficam com o valor do seletor.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('<div id="valorAcaoProcesso">') == 1
+        arquivo = tmp_path / 'processo.html'
+        arquivo.write_text(html.replace('<div id="valorAcaoProcesso">', '<div>'), encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos['valor_acao'] == 'R$         10.000,00'
+        assert basicos['data_distribuicao'] == '06/06/2017 às 09:08 - Livre'
+
+    def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path):
+        """O rótulo de um campo dinâmico vira a chave sem acento, para todas as vogais acentuadas do português.
+
+        O sample traz só "Área", "Distribuição" e "Valor da ação"; o rótulo aqui
+        troca o texto de "Controle" para exercitar as demais letras.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        rotulo = 'Remessa à Câmara Competência até Juízo Órgão Cônjuge Observações Último Freqüência'
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        chave = 'remessa_a_camara_competencia_ate_juizo_orgao_conjuge_observacoes_ultimo_frequencia'
+        assert basicos[chave] == '2017/006364'
+        assert 'controle' not in basicos.index

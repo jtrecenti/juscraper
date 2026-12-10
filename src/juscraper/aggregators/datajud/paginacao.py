@@ -6,12 +6,14 @@ de alias, página e registros recebidos; ``client.py`` preenche
 """
 import logging
 import math
+from collections.abc import Callable
 from typing import Any, NamedTuple, NoReturn, cast
 
 import pandas as pd
 
-from ...core.exceptions import ColetaParcialError
-from ...core.failures import exemplos_do_aviso
+from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
+from ...core.failures import descrever_erro, exemplos_do_aviso
+from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,17 @@ class _FimPagina(NamedTuple):
     last_page: int | None
     # Página da busca seguinte; é a mesma ``pagina`` quando ela vem em pedaços após o fallback.
     proxima_pagina: int
+    # Quanto o total cresceu desde a sessão que começou a percorrer o cursor: o que pode faltar no percorrido
+    # sem ser término prematuro. O processo novo antes do cursor conta no total e nunca é percorrido; o que sai
+    # não deixa falta (o de antes do cursor já foi contado). A troca que entra antes e sai depois do cursor, com o
+    # mesmo total, ainda passa da folga e levanta: só uma recontagem a distinguiria do corte do cursor.
+    folga: int = 0
+
+
+def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
+    """O ``sort`` do último hit, o cursor da busca seguinte; ``None`` sem hits ou sem ``sort`` em lista."""
+    ultimo = hits[-1].get("sort") if hits else None
+    return ultimo if isinstance(ultimo, list) else None
 
 
 def _next_search_after(
@@ -42,8 +55,8 @@ def _next_search_after(
             effective_size,
         )
         return None
-    search_after = hits[-1].get("sort")
-    if not isinstance(search_after, list):
+    search_after = _ultimo_sort(hits)
+    if search_after is None:
         logger.warning(
             "Sort parameters for 'search_after' not found in last hit. "
             "Cannot continue deep pagination."
@@ -115,7 +128,7 @@ def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int
         partes = (
             _mensagem_falha_parcial(alias, pagina, 0, None),
             _descrever_resposta_parcial(api_response),
-            f"Resposta inválida: {causa}",
+            f"Resposta inválida: {descrever_erro(causa)}.",
         )
         _falha_pagina(" ".join(filter(None, partes)), causa)
     logger.info("Total de processos encontrados para %s: %s (%s)", alias, value, relation)
@@ -148,6 +161,23 @@ def _hits_da_pagina(
     return hits
 
 
+def _verificar_avanco(
+    search_after: list[Any] | None,
+    hits: list[dict[str, Any]],
+    pagina: int,
+    diagnostico: Callable[[], str],
+) -> None:
+    """:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` em cada busca, inclusive nos pedaços do fallback.
+
+    O payload ordena por ``id.keyword`` crescente, daí ``crescente``. A falha
+    vira ``ColetaParcialError`` com ``diagnostico()`` no começo da mensagem.
+    """
+    try:
+        exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
+    except PaginaInesperadaError as causa:
+        _falha_pagina(f"{diagnostico()} {descrever_erro(causa)}.", causa)
+
+
 def _verificar_termino_prematuro(
     hits: list[dict[str, Any]],
     effective_size: int,
@@ -160,10 +190,12 @@ def _verificar_termino_prematuro(
     Vale com e sem ``paginas``: ``percorridos`` conta todas as páginas
     percorridas pelo cursor, inclusive as que ``paginas`` descarta, então
     uma página curta antes do total é falha mesmo quando a última página
-    pedida ainda não chegou.
+    pedida ainda não chegou. Na retomada, falta no percorrido até
+    ``contexto.folga`` sem falha (ver :class:`_FimPagina`); sem ela, a
+    retomada cujo total cresceu pararia ali em toda sessão.
     """
     total_exato = _total_exato(total_info)
-    if total_exato is None or percorridos >= total_exato:
+    if total_exato is None or percorridos >= total_exato - contexto.folga:
         return
     if not hits:
         causa = RuntimeError("Página vazia antes de alcançar o total exato da consulta.")
@@ -172,7 +204,7 @@ def _verificar_termino_prematuro(
     else:
         return
     diagnostico = _mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
-    _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {causa}", causa)
+    _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {descrever_erro(causa)}.", causa)
 
 
 def _total_exato(total_info: dict[str, Any] | None) -> int | None:
@@ -192,9 +224,9 @@ def _verificar_fim_pagina(
 ) -> None:
     """Verifica cursor pendente e término prematuro após consumir a página."""
     total_exato = _total_exato(total_info)
-    cursor_ausente = len(hits) >= effective_size and not isinstance(hits[-1].get("sort"), list)
+    cursor_ausente = len(hits) >= effective_size and _ultimo_sort(hits) is None
     pagina_pendente = contexto.last_page is None or contexto.proxima_pagina <= contexto.last_page
-    total_esgotado = total_exato is not None and percorridos >= total_exato
+    total_esgotado = total_exato is not None and percorridos >= total_exato - contexto.folga
     if cursor_ausente and pagina_pendente and not total_esgotado:
         mensagem = (
             f"DataJud: cursor search_after ausente no alias {contexto.alias!r} "

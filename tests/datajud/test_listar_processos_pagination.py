@@ -13,8 +13,10 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import load_sample
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 
 def _page(page: int, *, size: int = 10, include_sort: bool = True, total: int = 1000) -> dict[str, Any]:
@@ -49,7 +51,6 @@ def _install_pages(monkeypatch, pages: Iterable[dict[str, Any] | None]):
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-    monkeypatch.setattr(datajud_client.time, "sleep", lambda _: None)
     return calls
 
 
@@ -78,9 +79,9 @@ def test_range_com_passo_retorna_apenas_paginas_pedidas(monkeypatch):
     parsed_pages: list[int] = []
     parse_response = datajud_client.parse_datajud_api_response
 
-    def tracked_parse(response, mostrar_movs):
+    def tracked_parse(response, *, mostrar_movs):
         parsed_pages.append(response["hits"]["hits"][0]["_source"]["pagina_fisica"])
-        return parse_response(response, mostrar_movs)
+        return parse_response(response, mostrar_movs=mostrar_movs)
 
     monkeypatch.setattr(datajud_client, "parse_datajud_api_response", tracked_parse)
 
@@ -114,16 +115,17 @@ def test_paginas_invalidas_falham_antes_do_http(monkeypatch, paginas):
         )
 
 
-def test_lista_esparsa_continua_baixando_intervalo_inteiro(monkeypatch):
+def test_lista_esparsa_devolve_so_as_paginas_pedidas(monkeypatch):
+    """Como no PDPJ: o cursor percorre de 1 a 5, e só as páginas 3 e 5 voltam."""
     calls = _install_pages(monkeypatch, [_page(page) for page in range(1, 6)])
 
     df = jus.scraper("datajud", verbose=0).listar_processos(
         tribunal="TJSP",
-        paginas=[3, 5],
+        paginas=[5, 3, 5],
         tamanho_pagina=10,
     )
 
-    assert df["pagina_fisica"].tolist() == [3] * 10 + [4] * 10 + [5] * 10
+    assert df["pagina_fisica"].tolist() == [3] * 10 + [5] * 10
     assert len(calls) == 5
 
 
@@ -142,6 +144,20 @@ def test_falha_posterior_retorna_resultados_parciais(monkeypatch):
     assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
     assert len(exc_info.value.resultado) == 10
     assert len(exc_info.value.falhas) == 1
+    assert len(calls) == 2
+
+
+def test_pagina_que_repete_a_anterior_levanta_com_as_anteriores(monkeypatch):
+    """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
+    sample = json.loads(load_sample("datajud", "listar_processos/results_normal_page_01.json"))
+    processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
+    calls = _install_pages(monkeypatch, [sample, sample])
+
+    with pytest.raises(ColetaParcialError, match=r"página 2 da busca devolveu o mesmo cursor") as exc_info:
+        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
+
+    assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
+    assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
     assert len(calls) == 2
 
 

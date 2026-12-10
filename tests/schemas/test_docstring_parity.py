@@ -2,169 +2,155 @@
 
 O padrão de ``CONTRIBUTING.md > Docstrings de métodos públicos com kwargs``
 exige correspondência entre filtros documentados e campos do schema.
-``CASES`` cobre métodos principais; ``DOWNLOAD_REFERENCE_CASES`` cobre
-pares de download, que referenciam o principal via ``:meth:`` para evitar
-uma segunda lista de filtros sem validação de paridade.
+``CASES`` sai dos mapas ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro`` (um
+caso por método com ``**kwargs``), e
+``test_metodo_publico_com_kwargs_tem_paridade_registrada`` reprova o método
+público com ``**kwargs`` que ficar fora dele sem motivo em ``SEM_PARIDADE``; ``DOWNLOAD_REFERENCE_CASES``
+cobre os pares de download achados no pacote, que referenciam o principal via
+``:meth:`` para evitar uma segunda lista de filtros sem validação de paridade.
 """
 from __future__ import annotations
 
 import importlib
 import inspect
+import json
 import re
+import types
+import typing
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Any, Literal
 
+import griffe
 import pytest
+from pydantic_core import PydanticUndefined
 
-# Aliases deprecados resolvidos *antes* do pydantic. Aparecem em uma
-# secao propria da docstring (``Aliases deprecados``) mas nao sao campos
-# do schema. Mesma lista que tests/schemas/test_signature_parity.py.
-DEPRECATED_ALIASES = frozenset({
-    "query", "termo",
-    "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate",
-    "data_publicacao_de", "data_publicacao_ate",
-})
+from juscraper import _SCRAPERS
+from juscraper.utils.params import DATE_CANONICAL
+from tests._helpers import classe_da_sigla
+from tests.schemas._registro import aceita_kwargs, is_stub, modulos, parametros_explicitos, resolve, schemas_mapeados
 
 # Parametros explicitos da assinatura — citados na docstring na secao
 # ``Args:`` mas nao sao filtros via ``**kwargs``.
 EXPLICIT_PARAMS = frozenset({"pesquisa", "paginas", "diretorio"})
 
-CASES = [
-    pytest.param(
-        "juscraper.courts._esaj.base", "EsajSearchScraper", "cjsg",
-        "juscraper.courts._esaj.schemas", "InputCJSGEsajPuro",
-        id="esaj.cjsg",
-    ),
-    pytest.param(
-        "juscraper.courts.tjsp.client", "TJSPScraper", "cjsg",
-        "juscraper.courts.tjsp.schemas", "InputCJSGTJSP",
-        id="tjsp.cjsg",
-    ),
-    pytest.param(
-        "juscraper.courts._esaj.cjpg", "EsajCjpgScraper", "cjpg",
-        "juscraper.courts._esaj.schemas", "InputCJPGEsaj",
-        id="esaj.cjpg",
-    ),
-    pytest.param(
-        "juscraper.aggregators.comunica_cnj.client", "ComunicaCNJScraper", "listar_comunicacoes",
-        "juscraper.aggregators.comunica_cnj.schemas", "InputListarComunicacoesComunicaCNJ",
-        id="comunica_cnj.listar_comunicacoes",
-    ),
-    pytest.param(
-        "juscraper.aggregators.falcao.client", "FalcaoScraper", "listar_decisoes",
-        "juscraper.aggregators.falcao.schemas", "InputListarDecisoesFalcao",
-        id="falcao.listar_decisoes",
-    ),
-    pytest.param(
-        "juscraper.courts.stm.client", "STMScraper", "cjsg",
-        "juscraper.courts.stm.schemas", "InputCJSGSTM",
-        id="stm.cjsg",
-    ),
-    pytest.param(
-        "juscraper.courts.tjrj.client", "TJRJScraper", "cjsg",
-        "juscraper.courts.tjrj.schemas", "InputCJSGTJRJ",
-        id="tjrj.cjsg",
-    ),
-    pytest.param(
-        "juscraper.aggregators.datajud.client", "DatajudScraper", "listar_processos",
-        "juscraper.aggregators.datajud.schemas", "InputListarProcessosDataJud",
-        id="datajud.listar_processos",
-    ),
-    pytest.param(
-        "juscraper.courts.stf.client", "STFScraper", "listar_decisoes",
-        "juscraper.courts.stf.schemas", "InputListarDecisoesSTF",
-        id="stf.listar_decisoes",
-    ),
-    pytest.param(
-        "juscraper.courts.trf3.client", "TRF3Scraper", "cjsg",
-        "juscraper.courts.trf3.cjsg_schemas", "InputCJSGTRF3",
-        id="trf3.cjsg",
-    ),
-    pytest.param(
-        "juscraper.courts.tjdft.client", "TJDFTScraper", "cjsg",
-        "juscraper.courts.tjdft.schemas", "InputCJSGTJDFT",
-        id="tjdft.cjsg",
-    ),
-]
+
+def _casos() -> list:
+    """Um caso por método com ``**kwargs`` e schema mapeado em ``EXPECTED_*_SCHEMAS``.
+
+    O caso fica na classe que define o método: o ``cjsg`` herdado pelos cinco
+    eSAJ-puros conta uma vez, em ``EsajSearchScraper``. Método de mixin com dois
+    schemas (o ``auth_govbr`` de JusBR e PDPJ) é conferido contra os dois.
+    """
+    casos = set()
+    for par in schemas_mapeados():
+        dono = next(classe for classe in par.raspador.__mro__ if par.endpoint in vars(classe))
+        if aceita_kwargs(vars(dono)[par.endpoint]):
+            casos.add((dono.__module__, dono.__qualname__, par.endpoint, par.modulo, par.classe))
+    return [pytest.param(*caso, id=f"{caso[1]}.{caso[2]}-{caso[4]}") for caso in sorted(casos)]
+
+
+CASES = _casos()
+EM_CASES = {tuple(p.values[:3]) for p in CASES}
+_POR_CASO = pytest.mark.parametrize(
+    ("scraper_module", "scraper_class", "endpoint", "schema_module", "schema_class"),
+    CASES,
+)
 
 # Captura nomes em backticks duplos (RST inline literal). Cobre tanto
 # "* ``foo`` (tipo): ..." quanto "* ``foo`` / ``bar``".
 _NAME_RE = re.compile(r"``(\w+)``")
 _BULLET_LINE_RE = re.compile(r"^\s*\*\s+")
-# Limites da regiao "**kwargs:" — qualquer secao de top-level subsequente
-# (linha que termina em ":" sem indent, ou "Aliases deprecados ..." que
-# o Google docstring formata sem dois pontos no nome canonico).
-_SECTION_END_RE = re.compile(
-    r"^(Aliases\s+deprecados|Raises|Returns|Examples|See\s+also|Yields|Note)",
-    re.IGNORECASE,
-)
+# Tipo entre parenteses no comeco do texto, que pode ocupar mais de uma linha.
+_TYPE_RE = re.compile(r"\(([^)]*)\)")
 
 
-def _docstring_bullets(method) -> set[str]:
-    """Extract filter names from bullets in the docstring's ``**kwargs`` section.
+def _kwargs_bullets(doc: str) -> list[str]:
+    """Bullets da seção ``**kwargs:`` da docstring ``doc`` (já sem margem), com as linhas de continuação.
 
-    Restringe a varredura a regiao que comeca em ``**kwargs:`` e termina
-    na proxima secao top-level (Aliases deprecados, Raises, Returns,
-    Examples, See also). Em cada bullet, captura apenas os nomes que
-    aparecem **antes** do primeiro ``(`` (tipo pydantic) ou ``:``
-    (descricao) — assim defaults inline citados em backticks na
-    descricao (ex.: True, acordao) nao sao confundidos com nomes de
-    filtro.
+    A região começa em ``**kwargs:`` e termina na primeira linha sem recuo,
+    que é a próxima seção (``Aliases deprecados``, ``Raises``, ``Avisos``...).
     """
-    doc = inspect.getdoc(method) or ""
     in_kwargs = False
-    bullets: set[str] = set()
+    bullets: list[str] = []
+    recuo = 0
     for line in doc.splitlines():
-        stripped = line.lstrip()
+        stripped = line.strip()
         if stripped.startswith("**kwargs"):
             in_kwargs = True
             continue
-        if in_kwargs and not line.startswith(" ") and _SECTION_END_RE.match(line):
-            break
-        if not (in_kwargs and _BULLET_LINE_RE.match(line)):
+        if not in_kwargs:
             continue
-        # Capturar so o "header" do bullet — antes do tipo "(...)"
-        # ou da descricao ": ...".
-        cut = len(line)
-        for delim in ("(", ":"):
-            pos = line.find(delim)
-            if pos != -1:
-                cut = min(cut, pos)
-        bullets.update(_NAME_RE.findall(line[:cut]))
+        if stripped and not line.startswith(" "):
+            break
+        if _BULLET_LINE_RE.match(line):
+            recuo = len(line) - len(line.lstrip())
+            bullets.append(_BULLET_LINE_RE.sub("", line))
+        elif bullets and stripped and len(line) - len(line.lstrip()) > recuo:
+            bullets[-1] += "\n" + stripped
     return bullets
 
 
-def _schema_filter_fields(module_path: str, class_name: str) -> set[str]:
-    mod = importlib.import_module(module_path)
-    klass = getattr(mod, class_name)
-    return set(klass.model_fields.keys()) - EXPLICIT_PARAMS
+def docstring_bullets(doc: str) -> dict[str, str | None]:
+    """Map filter names to declared types in the ``**kwargs`` section of ``doc`` (sem margem).
+
+    Em cada bullet, captura apenas os nomes que aparecem **antes** do
+    primeiro ``(`` (tipo) ou ``:`` (descrição), para que defaults citados em
+    backticks na descrição (ex.: ``True``, ``acordao``) não sejam confundidos
+    com nomes de filtro. O tipo é o texto entre os parênteses logo após os
+    nomes, ainda que na linha de continuação (ex.: ``int | str``), ou
+    ``None`` se o bullet não declara tipo.
+    """
+    bullets: dict[str, str | None] = {}
+    for bullet in _kwargs_bullets(doc):
+        primeira, _, resto = bullet.partition("\n")
+        cut = min((pos for pos in (primeira.find("("), primeira.find(":")) if pos != -1), default=len(primeira))
+        # Os nomes ficam na primeira linha; o tipo pode abrir a continuação.
+        tipo = _TYPE_RE.match(primeira[cut:] or resto)
+        declared = " ".join(tipo.group(1).split()) if tipo else None
+        for name in _NAME_RE.findall(primeira[:cut]):
+            bullets.setdefault(name, declared)
+    return bullets
 
 
-@pytest.mark.parametrize(
-    "scraper_module,scraper_class,endpoint,schema_module,schema_class",
-    CASES,
-)
+def _args_documentados(method) -> set[str]:
+    """Nomes das entradas de ``Args:``, lidos pelo parser Google do griffe, como faz o quartodoc."""
+    doc = inspect.getdoc(method) or ""
+    secoes = griffe.Docstring(doc, parser="google").parse()
+    return {
+        entrada.name.lstrip("*")
+        for secao in secoes
+        if isinstance(secao, griffe.DocstringSectionParameters)
+        for entrada in secao.value
+    }
+
+
+@_POR_CASO
 def test_docstring_lists_schema_fields(
     scraper_module, scraper_class, endpoint, schema_module, schema_class,
 ):
+    """Cada campo do schema está documentado: em ``Args:``, se é parâmetro da assinatura, ou em ``**kwargs``."""
     mod = importlib.import_module(scraper_module)
     method = getattr(getattr(mod, scraper_class), endpoint)
 
-    fields = _schema_filter_fields(schema_module, schema_class)
-    # Um nome em ``DEPRECATED_ALIASES`` so e subtraido quando NAO e um campo
-    # real do schema do caso atual. Cobre colisoes onde o mesmo nome e
-    # alias deprecado em outros tribunais (``query`` -> ``pesquisa``) mas
-    # campo real aqui (``query`` no DataJud e o override Elasticsearch).
-    bullets = _docstring_bullets(method) - EXPLICIT_PARAMS - (DEPRECATED_ALIASES - fields)
+    explicitos = parametros_explicitos(method)
+    todos = set(resolve(schema_module, schema_class).model_fields)
+    fields = todos - EXPLICIT_PARAMS - explicitos
+    bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS
 
     schema_only = fields - bullets
     docstring_only = bullets - fields
+    sem_args = (todos & explicitos) - _args_documentados(method)
 
-    assert not schema_only and not docstring_only, (
+    assert not schema_only | docstring_only | sem_args, (
         f"{scraper_class}.{endpoint} — paridade docstring/schema falhou:\n"
         f"  campos no schema {schema_class} mas nao na docstring: "
         f"{sorted(schema_only) or '-'}\n"
         f"  bullets na docstring mas nao no schema: "
         f"{sorted(docstring_only) or '-'}\n"
+        f"  parametros da assinatura, campos do schema, sem entrada em Args: "
+        f"{sorted(sem_args) or '-'}\n"
         f"  schema = {schema_module}:{schema_class}\n"
         f"  metodo = {scraper_class}.{endpoint}\n"
         "Atualize uma das duas pontas (ver CONTRIBUTING.md > "
@@ -172,78 +158,275 @@ def test_docstring_lists_schema_fields(
     )
 
 
-# Pares cuja docstring referencia o método principal via ``:meth:``.
-# CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos
-# de download define o contrato; esses métodos ficam fora de ``CASES``.
-DOWNLOAD_REFERENCE_CASES = [
-    pytest.param(
-        "juscraper.courts._esaj.base", "EsajSearchScraper",
-        "cjsg_download", "cjsg",
-        id="esaj.cjsg_download",
+# Campos que ``apply_input_pipeline_search`` converte de ``date``/``datetime``
+# em texto antes do pydantic (``coerce_brazilian_date``): a docstring
+# acrescenta ``date`` ao tipo do schema; ``datetime`` é subclasse de ``date``.
+# O Falcão faz o mesmo em ``data_juntada_*``, e o schema do DataJud em ``data_ajuizamento_*``.
+_DATAS_NORMALIZADAS = frozenset(DATE_CANONICAL) | {
+    "data_juntada_inicio", "data_juntada_fim", "data_ajuizamento_inicio", "data_ajuizamento_fim",
+}
+
+#: Campo que aceita mais do que a anotação do schema, por um
+#: ``field_validator(mode="before")`` ou por conversão no cliente antes do
+#: pydantic: o tipo que a docstring declara, com o motivo em comentário. A
+#: chave é a classe que declara o campo ou o validador (vale para as subclasses).
+AMPLIADOS: dict[tuple[str, str], object] = {
+    # int, que o field_validator do schema converte em str.
+    ("InputCJSGTJRJ", "competencia"): Literal["1", "2", "3", 1, 2, 3] | None,
+    ("InputCJSGTJRJ", "origem"): Literal["1", "2", "3", "4", "5", 1, 2, 3, 4, 5],
+    ("_InputFiltrosDataJud", "assunto"): list[str | int] | None,
+    # str numérica, que o field_validator do schema converte em int.
+    ("_InputFiltrosDataJud", "movimentos_codigo"): list[int | str] | None,
+}
+
+
+def _tipo_de_entrada(schema, nome: str) -> object:
+    """Tipo que o filtro aceita: o de entrada do validador, se houver, ou a anotação."""
+    for classe in schema.__mro__:
+        if (classe.__name__, nome) in AMPLIADOS:
+            return AMPLIADOS[classe.__name__, nome]
+    campo = schema.model_fields[nome]
+    for metadado in campo.metadata:
+        entrada = getattr(metadado, "json_schema_input_type", PydanticUndefined)
+        if entrada is not PydanticUndefined:
+            return entrada
+    if nome in _DATAS_NORMALIZADAS:
+        return campo.annotation | date
+    return campo.annotation
+
+
+def _membros(tipo: object) -> frozenset:
+    """Forma comparável de um tipo: a ordem da união e o nome do alias não contam."""
+    origem = typing.get_origin(tipo)
+    argumentos = typing.get_args(tipo)
+    if origem is typing.Annotated:
+        return _membros(argumentos[0])
+    if origem in (typing.Union, types.UnionType):
+        return frozenset().union(*map(_membros, argumentos))
+    if origem is Literal:
+        return frozenset((type(valor), valor) for valor in argumentos)
+    if tipo is None:
+        return frozenset({type(None)})
+    if origem is not None:
+        return frozenset({(origem, tuple(map(_membros, argumentos)))})
+    return frozenset({tipo})
+
+
+def _formatar(tipo: object) -> str:
+    """Tipo como a docstring o escreve (``Literal["a", "b"] | None``), para colar da mensagem.
+
+    Percorre as mesmas formas de :func:`_membros`; tipo novo entra nas duas.
+    """
+    origem = typing.get_origin(tipo)
+    argumentos = typing.get_args(tipo)
+    if origem is typing.Annotated:
+        return _formatar(argumentos[0])
+    if origem in (typing.Union, types.UnionType):
+        nulo = type(None) in argumentos
+        partes = [_formatar(arg) for arg in argumentos if arg is not type(None)]
+        return " | ".join(partes + ["None"] * nulo)
+    if origem is Literal:
+        return "Literal[" + ", ".join(json.dumps(valor, ensure_ascii=False) for valor in argumentos) + "]"
+    if tipo is None or tipo is type(None):
+        return "None"
+    if origem is not None:
+        return f"{origem.__name__}[{', '.join(map(_formatar, argumentos))}]"
+    return getattr(tipo, "__name__", str(tipo))
+
+
+def _avaliar(declarado: str, *modulos) -> object:
+    """Avalia o tipo escrito na docstring; aceita os aliases dos módulos (ex.: ``BuscarEm``)."""
+    nomes: dict[str, object] = {"Any": Any, "Literal": Literal, "Path": Path, "date": date}
+    for modulo in modulos:
+        nomes.update(vars(modulo))
+    return eval(declarado, nomes)
+
+
+@_POR_CASO
+def test_docstring_declares_schema_types(
+    scraper_module, scraper_class, endpoint, schema_module, schema_class,
+):
+    """O tipo de cada filtro em ``**kwargs`` é o que o schema aceita.
+
+    Esses filtros não têm anotação na assinatura, e a referência publica o
+    tipo escrito na docstring. A comparação ignora a ordem da união e aceita
+    o nome de um alias (``BuscarEm``) definido no módulo do scraper ou do
+    schema no lugar do ``Literal``.
+    """
+    mod = importlib.import_module(scraper_module)
+    schema_mod = importlib.import_module(schema_module)
+    method = getattr(getattr(mod, scraper_class), endpoint)
+    klass = getattr(schema_mod, schema_class)
+
+    wrong = {}
+    for name, declared in docstring_bullets(inspect.getdoc(method) or "").items():
+        # Bullet fora do schema fica para test_docstring_lists_schema_fields.
+        if name not in klass.model_fields or name in EXPLICIT_PARAMS:
+            continue
+        expected = _tipo_de_entrada(klass, name)
+        try:
+            ok = declared is not None and _membros(_avaliar(declared, schema_mod, mod)) == _membros(expected)
+        except (SyntaxError, NameError, TypeError):
+            ok = False
+        if not ok:
+            wrong[name] = (declared, _formatar(expected))
+
+    assert not wrong, (
+        f"{scraper_class}.{endpoint} — tipo de filtro na docstring diverge do "
+        "schema:\n"
+        + "".join(
+            f"  ``{name}``: docstring ({declared}), esperado ({expected})\n"
+            for name, (declared, expected) in sorted(wrong.items())
+        )
+        + f"  schema = {schema_module}:{schema_class}\n"
+        "Campo que aceita mais que a anotação entra em AMPLIADOS, com o motivo."
+    )
+
+
+@cache
+def _metodos_publicos_do_pacote() -> tuple[tuple[str, str, type, str], ...]:
+    """``(módulo, nome da classe, classe, método)`` de cada método público do pacote.
+
+    Só o método definido na própria classe: o herdado já é coberto pela classe
+    que o define.
+    """
+    return tuple(
+        (mod.__name__, class_name, klass, name)
+        for mod in modulos()
+        for class_name, klass in vars(mod).items()
+        if inspect.isclass(klass) and klass.__module__ == mod.__name__
+        for name, attr in vars(klass).items()
+        if not name.startswith("_") and callable(attr)
+    )
+
+
+def _casos_irmaos(sufixo: str, irmao: str, condicao) -> list:
+    """``pytest.param(módulo, classe, método, irmão)`` de cada método com ``sufixo`` cujo irmão satisfaz ``condicao``.
+
+    O irmão é o nome sem ``sufixo`` mais ``irmao`` (``cjsg_download`` -> ``cjsg``;
+    ``cjsg_parse`` -> ``cjsg_download``).
+    """
+    return [
+        pytest.param(
+            modulo, class_name, name, nome_irmao, id=f"{modulo.removeprefix('juscraper.')}.{class_name}.{name}"
+        )
+        for modulo, class_name, klass, name in sorted(_metodos_publicos_do_pacote(), key=lambda m: (m[0], m[1], m[3]))
+        if name.endswith(sufixo)
+        and condicao(getattr(klass, nome_irmao := name.removesuffix(sufixo) + irmao, None))
+    ]
+
+
+# Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``, achados no pacote.
+# CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download define o contrato.
+DOWNLOAD_REFERENCE_CASES = _casos_irmaos(
+    "_download", "", lambda principal: principal is not None and aceita_kwargs(principal)
+)
+
+#: Remissão do download ao principal, numa redação só (CONTRIBUTING > Métodos de download).
+FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros de :meth:`{principal}`; veja lá a lista completa."
+
+#: Download que cita o principal só com ``:meth:``, sem a frase, com o motivo.
+_MOTIVO_PJE = (
+    "o download recusa ``download_pecas=True`` e ``diretorio`` do principal, que não tem lista de "
+    "aliases nem de filtros; a frase seria falsa, e os parâmetros ficam no Args: do próprio download"
+)
+DOWNLOAD_SEM_FRASE = {
+    ("juscraper.courts._trf.base", "TRFConsultaScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.tjpe.client", "TJPEScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cposg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.trf6.client", "TRF6Scraper", "cpopg_download"): (
+        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
     ),
-    pytest.param(
-        "juscraper.courts.tjsp.client", "TJSPScraper",
-        "cjsg_download", "cjsg",
-        id="tjsp.cjsg_download",
+    ("juscraper.courts.tjmg.client", "TJMGScraper", "cposg_download"): (
+        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
     ),
-    pytest.param(
-        "juscraper.courts._esaj.cjpg", "EsajCjpgScraper",
-        "cjpg_download", "cjpg",
-        id="esaj.cjpg_download",
-    ),
-    pytest.param(
-        "juscraper.courts.tjrj.client", "TJRJScraper",
-        "cjsg_download", "cjsg",
-        id="tjrj.cjsg_download",
-    ),
-    pytest.param(
-        "juscraper.aggregators.falcao.client", "FalcaoScraper",
-        "listar_decisoes_download", "listar_decisoes",
-        id="falcao.listar_decisoes_download",
-    ),
-    pytest.param(
-        "juscraper.courts.trf3.client", "TRF3Scraper",
-        "cjsg_download", "cjsg",
-        id="trf3.cjsg_download",
-    ),
-    pytest.param(
-        "juscraper.courts.tjmt.client", "TJMTScraper",
-        "cjsg_download", "cjsg",
-        id="tjmt.cjsg_download",
-    ),
-    pytest.param(
-        "juscraper.courts.tjpr.client", "TJPRScraper",
-        "cjsg_download", "cjsg",
-        id="tjpr.cjsg_download",
-    ),
-    pytest.param(
-        "juscraper.courts.tjrs.client", "TJRSScraper",
-        "cjsg_download", "cjsg",
-        id="tjrs.cjsg_download",
-    ),
-    pytest.param(
-        "juscraper.courts.tjdft.client", "TJDFTScraper",
-        "cjsg_download", "cjsg",
-        id="tjdft.cjsg_download",
-    ),
-]
+}
+
+
+def _texto_corrido(method) -> str:
+    """Docstring com as quebras de linha e o recuo trocados por um espaço, para achar frase embrulhada."""
+    return " ".join((inspect.getdoc(method) or "").split())
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name,download_method,toplevel_method",
+    ("module_path", "class_name", "download_method", "toplevel_method"),
     DOWNLOAD_REFERENCE_CASES,
 )
 def test_download_docstring_references_toplevel(
     module_path, class_name, download_method, toplevel_method,
 ):
-    """Exige a referência ao principal conforme o padrão do CONTRIBUTING.md."""
-    mod = importlib.import_module(module_path)
-    method = getattr(getattr(mod, class_name), download_method)
-    doc = inspect.getdoc(method) or ""
-    needle = f":meth:`{toplevel_method}`"
-    assert needle in doc, (
-        f"{class_name}.{download_method} deve referenciar {needle} "
-        f"para a lista de filtros em vez de duplicar bullets.\n"
-        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > "
-        "Métodos de download."
+    """Exige a frase de remissão ao principal; nos de ``DOWNLOAD_SEM_FRASE``, só o ``:meth:``."""
+    method = getattr(getattr(importlib.import_module(module_path), class_name), download_method)
+    sem_frase = (module_path, class_name, download_method) in DOWNLOAD_SEM_FRASE
+    esperado = f":meth:`{toplevel_method}`" if sem_frase else FRASE_DE_REMISSAO.format(principal=toplevel_method)
+    assert esperado in _texto_corrido(method), (
+        f"{class_name}.{download_method} deve remeter ao principal com\n  {esperado}\n"
+        "em vez de duplicar bullets ou usar outra redação.\n"
+        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download."
+    )
+
+
+def test_download_sem_frase_nao_tem_entrada_obsoleta():
+    pares = {tuple(caso.values[:3]) for caso in DOWNLOAD_REFERENCE_CASES}
+    assert set(DOWNLOAD_SEM_FRASE) <= pares, f"entradas que não são mais pares: {set(DOWNLOAD_SEM_FRASE) - pares}"
+
+
+@pytest.mark.parametrize(
+    ("module_path", "class_name", "parse_method", "download_method"),
+    _casos_irmaos("_parse", "_download", callable),
+)
+def test_parse_cita_o_download(module_path, class_name, parse_method, download_method):
+    """Todo ``*_parse`` diz de onde vem a entrada, com ``:meth:`` para o ``*_download`` irmão."""
+    method = getattr(getattr(importlib.import_module(module_path), class_name), parse_method)
+    assert f":meth:`{download_method}`" in _texto_corrido(method), (
+        f"{class_name}.{parse_method} deve citar :meth:`{download_method}`, que produz a entrada dele."
+    )
+
+
+#: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
+#: Só entra aqui o que não tem filtros a conferir contra um schema; método com
+#: schema entra no mapa ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro``.
+SEM_PARIDADE: dict[tuple[str, str, str], str] = {
+    ("juscraper.courts.trf1.client", "TRF1Scraper", "cpopg_parse"): (
+        "o **kwargs só recebe o alias deprecado htmls; não há filtro nem schema de entrada"
+    ),
+}
+
+
+def _metodos_com_kwargs() -> set[tuple[str, str, str]]:
+    """Métodos públicos com ``**kwargs`` da hierarquia de cada raspador registrado.
+
+    Devolve ``(módulo, classe, método)`` pela classe que define o método, como
+    ``CASES`` registra: o herdado conta uma vez, na classe base ou no mixin.
+    Os ``*_download`` ficam com :func:`test_download_docstring_references_toplevel`,
+    e os stubs, que só levantam ``NotImplementedError``, ficam de fora.
+    """
+    metodos = set()
+    for sigla in _SCRAPERS:
+        for classe in classe_da_sigla(sigla).__mro__[:-1]:
+            for nome_metodo, bruto in vars(classe).items():
+                atributo = bruto.__func__ if isinstance(bruto, (classmethod, staticmethod)) else bruto
+                if nome_metodo.startswith("_") or nome_metodo.endswith("_download") or not callable(atributo):
+                    continue
+                if aceita_kwargs(atributo) and not is_stub(atributo):
+                    metodos.add((classe.__module__, classe.__qualname__, nome_metodo))
+    return metodos
+
+
+def test_metodo_publico_com_kwargs_tem_paridade_registrada():
+    """Todo método público com ``**kwargs`` está em ``CASES`` ou em ``SEM_PARIDADE``.
+
+    Sem isso, um endpoint novo, ou um existente esquecido, fica com a lista de
+    filtros da docstring livre para divergir do schema.
+    """
+    achados = _metodos_com_kwargs()
+    faltam = achados - EM_CASES - set(SEM_PARIDADE)
+    sobram = set(SEM_PARIDADE) - achados
+    assert not faltam | sobram, (
+        "Métodos públicos com **kwargs sem paridade registrada (mapear o schema em "
+        "EXPECTED_*_SCHEMAS de tests/schemas/_registro, ou incluir em SEM_PARIDADE, com o motivo):\n"
+        + "".join(f"  {'.'.join(m)}\n" for m in sorted(faltam))
+        + ("Entradas de SEM_PARIDADE que não existem mais:\n" if sobram else "")
+        + "".join(f"  {'.'.join(m)}\n" for m in sorted(sobram))
     )

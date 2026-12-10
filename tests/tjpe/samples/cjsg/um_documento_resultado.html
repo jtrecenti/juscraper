@@ -1,0 +1,821 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd" >
+<html xmlns="http://www.w3.org/1999/xhtml">
+	
+	<head>
+		<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+		<title>Consulta Jurisprud&ecirc;ncia Web</title>
+		
+		<link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalorg/richfaces/renderkit/html/css/basic_classes.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalorg/richfaces/renderkit/html/css/extended_classes.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" media="rich-extended-skinning" rel="stylesheet" type="text/css" /><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg.ajax4jsf.javascript.PrototypeScript.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg.ajax4jsf.javascript.AjaxScript.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg/richfaces/renderkit/html/scripts/datascroller.js.xhtml" type="text/javascript"></script><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalcss/datascroller.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalcss/table.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><script type="text/javascript">window.RICH_FACES_EXTENDED_SKINNING_ON=true;</script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg/richfaces/renderkit/html/scripts/skinning.js.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finaljquery.js.xhtml" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.maskedinput-1.2.2.js" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.maskMoney.0.2.js" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.numeric.js" type="text/javascript"></script><link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/reset.css" media="screen" />	
+				
+		<link rel="stylesheet" type="text/css" href="https://www.tjpe.jus.br/tjpeestatico/css/layout.css" media="screen" />
+		<link rel="stylesheet" type="text/css" href="https://www.tjpe.jus.br/tjpeestatico/css/richfaces.css" media="screen" />		
+		<link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/acompanhamento.css" media="screen" />		
+		<script type="text/javascript" src="/consultajurisprudenciaweb/xhtml/js/mark.min.js"></script>
+		<script type="text/javascript" src="/consultajurisprudenciaweb/xhtml/js/resultado.js"></script>
+		<link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/resultados.css" />
+		
+	</head>
+	<body>
+		<div id="wrapper">
+			<div id="wrapper_background">
+				<div id="background_esquerda_continuacao">
+					<div id="background_direita_continuacao">
+						
+						<div class="clear"></div>
+						
+						<!-- CABEÇALHO -->
+	<!-- TOPO - Título do sistema -->
+	<div id="topo_esquerda">
+		<h1>Consulta Jurisprud&ecirc;ncia Web</h1>
+	</div>
+	<!-- Fim TOPO - Título do sistema -->
+
+	<!-- TOPO - Ajuda e Suporte-->
+<!-- 	<h:form>
+		<div id="topo_direita">
+			<ul> 
+				<li><h:commandLink action=""><span style="padding: 4px 0 0 0 !important; width: 55px;"><h:graphicImage value="https://www.tjpe.jus.br/tjpeestatico/images/icones/icon_exit.png" style="border:0px; width:15px; height: 15px;margin-top:-5px;background:none"/>Sair</span></h:commandLink></li>			
+			</ul>
+		</div>
+	</h:form> -->
+	<!-- Fim TOPO - Ajuda e Suporte-->
+
+	<!-- BANNER - Imagem e Procurar -->
+	<div id="banner">
+		<a href="/consultajurisprudenciaweb/">
+			<div id="link_home"></div>
+		</a>
+
+	</div>
+	<!-- Fim BANNER - Imagem e Procurar -->
+						
+						<div class="clear"></div>
+						
+<!-- 						MENU
+						<ui:include src="menu.xhtml"/>-->
+					
+						<div class="clear"></div> 
+
+						<!-- CONTEÚDO -->
+	
+	<div id="bread_crumb_wrapper">
+		<div class="box">
+<form id="trilhaForm" name="trilhaForm" method="post" action="/consultajurisprudenciaweb/xhtml/consulta/resultado.xhtml" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="trilhaForm" value="trilhaForm" />
+
+				<ul id="bread_crumb">
+					<li><label class="label-title">
+Voc&ecirc; est&aacute; em:</label></li>
+					<li>
+<script type="text/javascript" language="Javascript">function dpf(f) {var adp = f.adp;if (adp != null) {for (var i = 0;i < adp.length;i++) {f.removeChild(adp[i]);}}};function apf(f, pvp) {var adp = new Array();f.adp = adp;var i = 0;for (k in pvp) {var p = document.createElement("input");p.type = "hidden";p.name = k;p.value = pvp[k];f.appendChild(p);adp[i++] = p;}};function jsfcljs(f, pvp, t) {apf(f, pvp);var ft = f.target;if (t) {f.target = t;}f.submit();f.target = ft;dpf(f);};</script>
+<a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('trilhaForm'),{'trilhaForm:j_id15':'trilhaForm:j_id15'},'');}return false">Consulta Jurisprud&ecirc;ncia</a></li>
+					<li><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('trilhaForm'),{'trilhaForm:j_id17':'trilhaForm:j_id17'},'');}return false">Escolha do Resultado</a></li>
+					<li><label>
+Decis&otilde;es Monocr&aacute;ticas</label></li>
+				</ul><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id3" autocomplete="off" />
+</form>
+		</div>
+	</div>
+	
+	<div id="conteudo" class="grid_16">
+		<div class="box"><span id="includeContainer">  
+
+	<!-- Tela de acordao resumido -->
+
+	<!-- Tela de acordao detalhado -->
+
+	<!-- Tela de decisao monocratica resumido -->
+
+	<!-- Tela de decisao monocratica  detalhada -->
+
+	<div class="clear"></div>
+	<!-- Sinalização de Nova linha -->
+<form id="j_id244" name="j_id244" method="post" action="/consultajurisprudenciaweb/xhtml/consulta/resultado.xhtml" class="form-consulta" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="j_id244" value="j_id244" />
+
+
+		<div class="resultado-header">
+			<div class="right-resultado">
+				<table class="table-header-resultado">
+					<tr>
+						<th>
+							<label>Crit&eacute;rio de pesquisa: </label>
+						</th>
+						<td>
+							<span>invent&aacute;rio</span>
+						</td>
+					</tr>
+					<tr>
+						<th>
+							<label>Documentos encontrados: </label>
+						</th>
+						<td>
+							<span>1</span>
+						</td>
+					</tr>
+					<tr>
+						<th>
+							<label>Nesta p&aacute;gina: </label>
+						</th>
+						<td class="resultadoQuantidade">
+							<span>? - ?</span>
+						</td>
+					</tr>
+				</table>
+			</div>
+
+		</div>
+			
+		<hr style="clear:both" />
+		
+		<div class="nova-pesquisa-button"><input type="submit" name="j_id244:j_id246" value="Nova Pesquisa" class="form-button" /><input type="submit" name="j_id244:j_id247" value="Exportar para Excel" style="margin-left: 5px;" class="form-button" />
+		</div>
+		
+		<div style="clear:both"></div>
+
+		<input type="hidden" value="invent&aacute;rio" name="hiddenPesquisaLivre" id="hiddenPesquisaLivre" /><div id="j_id244:paginacao" class="paginacaoResultados paginacaoNoFloat"><div class="rich-datascr paginacao" id="j_id244:j_id250" style=" ; display: none" align="center"><script type="text/javascript">new Richfaces.Datascroller('j_id244:j_id250', function(event){if (function(event){A4J.AJAX.Submit('j_id244',event,{'oncomplete':function(request,event,data){rebind();},'similarityGroupingId':'j_id244:j_id251','parameters':{'j_id244:j_id251':'j_id244:j_id251'} } ); return true;}(event)) {A4J.AJAX.Submit('j_id244',event,{'ignoreDupResponses':true,'implicitEventsQueue':'j_id244:j_id250','oncomplete':function(request,event,data){jumpToTop();A4J.AJAX.Submit('j_id244',event,{'oncomplete':function(request,event,data){jumpToTop()},'similarityGroupingId':'j_id244:j_id252','parameters':{'j_id244:j_id252':'j_id244:j_id252'} } )},'similarityGroupingId':'j_id244:j_id250','parameters':{'j_id244:j_id250':event.memo.page} } ); return false;}});</script></div></div>
+
+		<div class="resultadosDetalhados resultadoshighlight"><table class="rich-table resultado" id="j_id244:resultadoDataTable" border="0" cellpadding="0" cellspacing="0" width="100%"><colgroup span="1"></colgroup><tbody id="j_id244:resultadoDataTable:tb"><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id244:resultadoDataTable:0:j_id263">
+
+						<table class="tableTitulo">
+
+							<tr>
+								<th style="text-align: center;"><a name="DOC1"></a> <input type="hidden" value="1" class="resultadoIndexHid" /><span class="resultadoIndex">Documento 1</span>
+								</th>
+							</tr>
+
+						</table></td></tr><tr class="rich-table-row "></tr><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id244:resultadoDataTable:0:j_id268">
+						<table class="tableBotoes" style="font-weight: bold;">
+
+							<tr>
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id244'),{'j_id244:resultadoDataTable:0:j_id270':'j_id244:resultadoDataTable:0:j_id270'},'_blank');}return false">Acompanhamento Processual</a>
+								</td>
+
+								<td><a id="j_id244:resultadoDataTable:0:inteiroTeor" name="j_id244:resultadoDataTable:0:inteiroTeor" href="/consultajurisprudenciaweb/downloadInteiroTeor?codProc=738819&amp;tipoJuris=1142&amp;orig=ELETRONICO" target="_blank">Decis&atilde;o Monocr&aacute;tica Certificada</a>
+								</td>
+
+								<td>
+									<a class="opcoes_jurisprudencia" onclick="document.getElementById('Semformatacao1').style.visibility='visible';document.getElementById('textarea1').focus();document.getElementById('textarea1').select();" href="#DOC1"> Resultado sem Formata&ccedil;&atilde;o </a>
+	   							</td>
+
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id244'),{'j_id244:resultadoDataTable:0:j_id277':'j_id244:resultadoDataTable:0:j_id277'},'_blank');}return false">Imprimir</a>
+								
+								</td>
+								<td>
+								</td>
+								<td>
+								</td>
+							</tr>
+
+						</table>
+
+						<div id="Semformatacao1" style="border: 1px solid #C4C0C9; background-color: #FFF; visibility: hidden; position: absolute; z-index: 100;width:578px;padding-right:6px" class="semhighlight">
+
+							<table cellpadding="3" border="0" align="center">
+								<tbody>
+									<tr>
+										<td>
+											<textarea name="textarea1" id="textarea1" cols="90" rows="15" style="font-family: Arial; font-size: 10pt;width:100%">
+
+
+
+
+Tribunal de Justi&ccedil;a de Pernambuco
+ Poder Judici&aacute;rio
+ Gabinete do Des. Fernando Cerqueira Norberto dos Santos
+
+
+
+
+
+
+
+  
+
+
+1&ordf; C&acirc;mara de Direito P&uacute;blico
+
+
+AGRAVO DE INSTRUMENTO N.&ordm; 0050121-13.2024.8.17.9000
+
+
+Ju&iacute;zo de Origem: 1&ordf; Vara de Sucess&otilde;es e Registros P&uacute;blicos da Capital
+
+
+Ju&iacute;za Prolatora: Dra. Maria Auri Alexandre
+
+
+AGRAVANTE: JOSE MIGUEL DE SOUZA FILHO
+
+
+Advogados: Dr. Aldenor Carvalho de Oliveira
+
+
+AGRAVADO: ESTADO DE PERNAMBUCO
+
+
+MP-PE: Dr. Alfredo Pinheiro Martins Neto
+
+
+Relator: Des. Fernando Cerqueira Norberto dos Santos
+
+
+
+
+
+
+
+
+DECIS&Atilde;O TERMINATIVA
+
+
+
+
+
+EMENTA: PROCESSUAL CIVIL E TRIBUT&Aacute;RIO. AGRAVO DE INSTRUMENTO. PROCESSO DE INVENT&Aacute;RIO. AVALIA&Ccedil;&Atilde;O JUDICIAL DO IM&Oacute;VEL. PRESUN&Ccedil;&Atilde;O DE LEGITIMIDADE DO LAUDO OFICIAL. VALOR VENAL DO IPTU. PAR&Acirc;METRO FISCAL INADEQUADO. TEMA 1.113/STJ. EFEITO CONFISCAT&Oacute;RIO N&Atilde;O CONFIGURADO. NEGADO PROVIMENTO AO AGRAVO.
+
+
+
+
+
+
+
+
+Trata-se de agravo de instrumento interposto contra decis&atilde;o proferida pelo MM. Ju&iacute;zo da 1&ordf; Vara de Sucess&otilde;es e Registros P&uacute;blicos da Capital, que rejeitou a impugna&ccedil;&atilde;o apresentada pelo agravante ao laudo de avalia&ccedil;&atilde;o judicial do im&oacute;vel constante no processo de invent&aacute;rio n.&ordm; 0088125-43.2019.8.17.2001.
+
+
+
+
+
+Em seu agravo, o recorrente sustenta, em s&iacute;ntese, que: (i) o laudo oficial superestima o valor do im&oacute;vel, desconsiderando fatores como deprecia&ccedil;&atilde;o, localiza&ccedil;&atilde;o e condi&ccedil;&otilde;es estruturais, o que resulta em uma base de c&aacute;lculo que n&atilde;o reflete a realidade de mercado; (ii) a manuten&ccedil;&atilde;o do valor atribu&iacute;do pelo laudo judicial imp&otilde;e ao esp&oacute;lio uma carga tribut&aacute;ria excessiva, caracterizando efeito confiscat&oacute;rio, vedado pelo art. 150, IV, da Constitui&ccedil;&atilde;o Federal; (iii) a avalia&ccedil;&atilde;o do im&oacute;vel deve considerar o valor venal constante no IPTU ou, subsidiariamente, o valor m&eacute;dio de mercado, fixado em R$ 186.962,47. 
+
+
+
+
+
+Pugnou, assim, pela atribui&ccedil;&atilde;o de efeito suspensivo ao agravo, para suspender a exigibilidade do ITCD at&eacute; a revis&atilde;o do valor de avalia&ccedil;&atilde;o. Ao final, requer a reforma da decis&atilde;o para que seja adotado o valor venal do IPTU (R$ 70.000,00) ou o valor m&eacute;dio de mercado (R$ 186.962,47) como base de c&aacute;lculo do imposto.
+
+
+
+
+
+O pedido de efeito suspensivo foi indeferido em decis&atilde;o interlocut&oacute;ria desta Relatoria.
+
+
+
+
+
+Contrarraz&otilde;es apresentadas pelo Estado agravado.
+
+
+
+
+
+Manifesta&ccedil;&atilde;o ministerial pela aus&ecirc;ncia de interesse no feito.
+
+
+
+
+
+&Eacute; o relat&oacute;rio. Decido.
+
+
+
+
+
+Conforme acima relatado, o agravo de instrumento ora examinado se op&otilde;e &agrave; decis&atilde;o que, nos autos do processo de invent&aacute;rio n.&ordm; 0088125-43.2019.8.17.2001, rejeitou a impugna&ccedil;&atilde;o ao laudo de avalia&ccedil;&atilde;o judicial, mantendo o valor atribu&iacute;do ao im&oacute;vel em R$ 800.000,00.
+
+
+
+
+
+Na presente hip&oacute;tese, a avalia&ccedil;&atilde;o judicial foi realizada por oficial de justi&ccedil;a regularmente designado, o qual, na qualidade de agente dotado de f&eacute; p&uacute;blica, goza de presun&ccedil;&atilde;o relativa de veracidade e legitimidade. Trata-se de um procedimento t&eacute;cnico, conduzido de maneira imparcial, conforme as diretrizes legais.
+
+
+
+
+
+Nesse sentido, o C&oacute;digo de Processo Civil, em seu art. 873, estabelece que a avalia&ccedil;&atilde;o judicial somente ser&aacute; afastada caso seja demonstrado erro grave, dolo ou fundada d&uacute;vida sobre o valor atribu&iacute;do, in verbis:
+
+
+
+
+
+Art. 873. &Eacute; admitida nova avalia&ccedil;&atilde;o quando:
+
+
+I - qualquer das partes arguir, fundamentadamente, a ocorr&ecirc;ncia de erro na avalia&ccedil;&atilde;o ou dolo do avaliador;
+
+
+II - se verificar, posteriormente &agrave; avalia&ccedil;&atilde;o, que houve majora&ccedil;&atilde;o ou diminui&ccedil;&atilde;o no valor do bem;
+
+
+III - o juiz tiver fundada d&uacute;vida sobre o valor atribu&iacute;do ao bem na primeira avalia&ccedil;&atilde;o.
+
+
+
+
+
+No caso em an&aacute;lise, o agravante n&atilde;o apresentou elementos concretos que evidenciem qualquer dessas hip&oacute;teses, n&atilde;o tendo sequer apresentado prova t&eacute;cnica assistencial, mas t&atilde;o somente alegado genericamente um suposto valor de mercado divergente, sem qualquer prova que o ampare, al&eacute;m de carn&ecirc;s de IPTU constando o valor venal do im&oacute;vel. 
+
+
+
+
+
+Ressalte-se, quanto a esse ponto, que o valor venal utilizado para fins de c&aacute;lculo do IPTU n&atilde;o se presta como par&acirc;metro para a base de c&aacute;lculo do ITCMD. Essa distin&ccedil;&atilde;o &eacute; amplamente reconhecida pela jurisprud&ecirc;ncia e pela doutrina, uma vez que os valores atribu&iacute;dos para o IPTU s&atilde;o fixados com finalidade meramente fiscal e, em regra, n&atilde;o refletem o valor de mercado do bem, conforme preceitua o art. 38 do CTN.
+
+
+
+
+
+Tal quest&atilde;o j&aacute; foi pacificada pelo Superior Tribunal de Justi&ccedil;a em sede de Recurso Especial afeto ao rito dos Recursos Repetitivos (Tema 1.113), no qual foi fixada tese no sentido de que &#8220;a base de c&aacute;lculo do ITBI &eacute; o valor do im&oacute;vel transmitido em condi&ccedil;&otilde;es normais de mercado, n&atilde;o estando vinculada &agrave; base de c&aacute;lculo do IPTU, que nem sequer pode ser utilizada como piso de tributa&ccedil;&atilde;o&#8221;. Segue a ementa do julgado paradigm&aacute;tico:
+
+
+
+
+
+TRIBUT&Aacute;RIO. RECURSO ESPECIAL REPRESENTATIVO DE CONTROV&Eacute;RSIA. IMPOSTO SOBRE TRANSMISS&Atilde;O DE BENS IM&Oacute;VEIS (ITBI). BASE DE C&Aacute;LCULO. VINCULA&Ccedil;&Atilde;O COM IMPOSTO PREDIAL E TERRITORIAL URBANO (IPTU). INEXIST&Ecirc;NCIA. VALOR VENAL DECLARADO PELO CONTRIBUINTE. PRESUN&Ccedil;&Atilde;O DE VERACIDADE. REVIS&Atilde;O PELO FISCO. INSTAURA&Ccedil;&Atilde;O DE PROCESSO ADMINISTRATIVO. POSSIBILIDADE. PR&Eacute;VIO VALOR DE REFER&Ecirc;NCIA. ADO&Ccedil;&Atilde;O. INVIABILIDADE.
+
+
+1. A jurisprud&ecirc;ncia pac&iacute;fica desta Corte Superior &eacute; no sentido de que, embora o C&oacute;digo Tribut&aacute;rio Nacional estabele&ccedil;a como base de c&aacute;lculo do Imposto Predial e Territorial Urbano (IPTU) e do Imposto sobre Transmiss&atilde;o de Bens Im&oacute;veis (ITBI) o &quot;valor venal&quot;, a apura&ccedil;&atilde;o desse elemento quantitativo faz-se de formas diversas, notadamente em raz&atilde;o da distin&ccedil;&atilde;o existente entre os fatos geradores e a modalidade de lan&ccedil;amento desses impostos.
+
+
+2. Os arts. 35 e 38 do CTN disp&otilde;em, respectivamente, que o fato gerador do ITBI &eacute; a transmiss&atilde;o da propriedade ou de direitos reais imobili&aacute;rios ou a cess&atilde;o de direitos relativos a tais transmiss&otilde;es e que a base de c&aacute;lculo do tributo &eacute; o &quot;valor venal dos bens ou direitos transmitidos&quot;, que corresponde ao valor considerado para as negocia&ccedil;&otilde;es de im&oacute;veis em condi&ccedil;&otilde;es normais de mercado.
+
+
+3. A possibilidade de dimensionar o valor dos im&oacute;veis no mercado, segundo crit&eacute;rios, por exemplo, de localiza&ccedil;&atilde;o e tamanho (metragem), n&atilde;o impede que a avalia&ccedil;&atilde;o de mercado espec&iacute;fica de cada im&oacute;vel transacionado oscile dentro do par&acirc;metro m&eacute;dio, a depender, por exemplo, da exist&ecirc;ncia de outras circunst&acirc;ncias igualmente relevantes e leg&iacute;timas para a determina&ccedil;&atilde;o do real valor da coisa, como a exist&ecirc;ncia de benfeitorias, o estado de conserva&ccedil;&atilde;o e os interesses pessoais do vendedor e do comprador no ajuste do pre&ccedil;o.
+
+
+4. O ITBI comporta apenas duas modalidades de lan&ccedil;amento origin&aacute;rio:
+
+
+por declara&ccedil;&atilde;o, se a norma local exigir pr&eacute;vio exame das informa&ccedil;&otilde;es do contribuinte pela Administra&ccedil;&atilde;o para a constitui&ccedil;&atilde;o do cr&eacute;dito tribut&aacute;rio, ou por homologa&ccedil;&atilde;o, se a legisla&ccedil;&atilde;o municipal disciplinar que caber&aacute; ao contribuinte apurar o valor do imposto e efetuar o seu pagamento antecipado sem pr&eacute;vio exame do ente tributante.
+
+
+5. Os lan&ccedil;amentos por declara&ccedil;&atilde;o ou por homologa&ccedil;&atilde;o se justificam pelas v&aacute;rias circunst&acirc;ncias que podem interferir no espec&iacute;fico valor de mercado de cada im&oacute;vel transacionado, circunst&acirc;ncias cujo conhecimento integral somente os negociantes t&ecirc;m ou deveriam ter para melhor avaliar o real valor do bem quando da realiza&ccedil;&atilde;o do neg&oacute;cio, sendo essa a principal raz&atilde;o da impossibilidade pr&aacute;tica da realiza&ccedil;&atilde;o do lan&ccedil;amento origin&aacute;rio de of&iacute;cio, ainda que autorizado pelo legislador local, pois o fisco n&atilde;o tem como possuir, previamente, o conhecimento de todas as vari&aacute;veis determinantes para a composi&ccedil;&atilde;o do valor do im&oacute;vel transmitido.
+
+
+6. Em face do princ&iacute;pio da boa-f&eacute; objetiva, o valor da transa&ccedil;&atilde;o declarado pelo contribuinte presume-se condizente com o valor m&eacute;dio de mercado do bem im&oacute;vel transacionado, presun&ccedil;&atilde;o que somente pode ser afastada pelo fisco se esse valor se mostrar, de pronto, incompat&iacute;vel com a realidade, estando, nessa hip&oacute;tese, justificada a instaura&ccedil;&atilde;o do procedimento pr&oacute;prio para o arbitramento da base de c&aacute;lculo, em que deve ser assegurado ao contribuinte o contradit&oacute;rio necess&aacute;rio para apresenta&ccedil;&atilde;o das peculiaridades que amparariam o quantum informado (art. 148 do CTN).
+
+
+7. A pr&eacute;via ado&ccedil;&atilde;o de um valor de refer&ecirc;ncia pela Administra&ccedil;&atilde;o configura indevido lan&ccedil;amento de of&iacute;cio do ITBI por mera estimativa e subverte o procedimento institu&iacute;do no art. 148 do CTN, pois representa arbitramento da base de c&aacute;lculo sem pr&eacute;vio ju&iacute;zo quanto &agrave; fidedignidade da declara&ccedil;&atilde;o do sujeito passivo.
+
+
+8. Para o fim preconizado no art. 1.039 do CPC/2015, firmam-se as seguintes teses: a) a base de c&aacute;lculo do ITBI &eacute; o valor do im&oacute;vel transmitido em condi&ccedil;&otilde;es normais de mercado, n&atilde;o estando vinculada &agrave; base de c&aacute;lculo do IPTU, que nem sequer pode ser utilizada como piso de tributa&ccedil;&atilde;o; b) o valor da transa&ccedil;&atilde;o declarado pelo contribuinte goza da presun&ccedil;&atilde;o de que &eacute; condizente com o valor de mercado, que somente pode ser afastada pelo fisco mediante a regular instaura&ccedil;&atilde;o de processo administrativo pr&oacute;prio (art. 148 do CTN);
+
+
+c) o Munic&iacute;pio n&atilde;o pode arbitrar previamente a base de c&aacute;lculo do ITBI com respaldo em valor de refer&ecirc;ncia por ele estabelecido unilateralmente.
+
+
+9. Recurso especial parcialmente provido.
+
+
+(REsp n. 1.937.821/SP, relator Ministro Gurgel de Faria, Primeira Se&ccedil;&atilde;o, julgado em 24/2/2022, DJe de 3/3/2022.)
+
+
+
+
+
+Por sua vez, a aplicabilidade do entendimento em tela &agrave; base de c&aacute;lculo do ITCMD tem sido reiteradamente afirmada pela Corte Superior de Justi&ccedil;a (AgInt no AREsp 1.176.337/SP, Rel. Ministro Gurgel de Faria, Primeira Turma, j. 9/06/2020; AgInt nos EDcl no AREsp 2.018.070/GO, Rel. Ministro Mauro Campbell Marques, Segunda Turma, j. 17.6.2022; AgInt no RMS n. 70.528/MS, Rel. Ministro Herman Benjamin, Segunda Turma, j. 29/5/2023).
+
+
+
+
+
+Ademais, o argumento de que a carga tribut&aacute;ria decorrente do valor atribu&iacute;do configuraria efeito confiscat&oacute;rio n&atilde;o se sustenta. O princ&iacute;pio da veda&ccedil;&atilde;o ao confisco, previsto no art. 150, IV, da Constitui&ccedil;&atilde;o Federal, aplica-se ao controle da tributa&ccedil;&atilde;o em geral, mas n&atilde;o autoriza a redu&ccedil;&atilde;o arbitr&aacute;ria da base de c&aacute;lculo de tributos, especialmente quando esta &eacute; fixada de acordo com crit&eacute;rios t&eacute;cnicos e legais.
+
+
+
+
+
+No caso vertente, o valor atribu&iacute;do ao im&oacute;vel pela avalia&ccedil;&atilde;o judicial est&aacute; em conson&acirc;ncia com o objetivo de refletir sua justa valora&ccedil;&atilde;o no mercado imobili&aacute;rio. A redu&ccedil;&atilde;o desproporcional da base de c&aacute;lculo, como pretende o agravante, n&atilde;o encontra amparo jur&iacute;dico e violaria a equidade tribut&aacute;ria.
+
+
+
+
+
+Posto isso, com fulcro no art. 932, V, &#8220;b&#8221;, do CPC[1], NEGO PROVIMENTO ao agravo de instrumento.
+
+
+
+
+
+Publique-se. Intime-se.
+
+
+
+
+
+Operado o tr&acirc;nsito em julgado, arquivem-se os autos.
+
+
+
+
+
+Recife, assinado e datado eletronicamente.
+
+
+
+
+
+
+
+
+Des. Fernando Cerqueira Norberto dos Santos
+
+
+Relator
+
+
+
+
+
+10 V 06
+
+ 
+
+
+
+
+[1] Art. 932. Incumbe ao relator:
+
+
+(...) IV - negar provimento a recurso que for contr&aacute;rio a:
+
+
+(...) b) ac&oacute;rd&atilde;o proferido pelo Supremo Tribunal Federal ou pelo Superior Tribunal de Justi&ccedil;a em julgamento de recursos repetitivos;
+
+
+
+(Rel. FABIO EUGENIO DANTAS DE OLIVEIRA LIMA, DJe )</textarea>
+										</td>
+									</tr>
+									<tr>
+										<td align="center"><input class="botao form-button" type="button" value="Fechar" name="fechar" onclick="document.getElementById('Semformatacao1').style.visibility='hidden';" />
+										</td>
+									</tr>
+								</tbody>
+							</table>
+
+						</div></td></tr><tr class="rich-table-row "></tr><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id244:resultadoDataTable:0:j_id289">
+						<table class="tableDocumento">
+
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Processo</label></td>
+							</tr>
+							<tr>
+								<td>0050121-13.2024.8.17.9000
+									<br />AGRAVO DE INSTRUMENTO
+								</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Classe CNJ</label></td>
+							</tr>
+							<tr>
+								<td>AGRAVO DE INSTRUMENTO</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Assunto CNJ</label></td>
+							</tr>
+							<tr>
+								<td>ITCD - Imposto de Transmiss&atilde;o Causa Mortis</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Relator(a)</label></td>
+							</tr>
+							<tr>
+								<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+							</tr>
+
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data da Publica&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>-
+								</td>
+							</tr>
+
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Decis&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>
+
+
+
+
+Tribunal de Justi&ccedil;a de Pernambuco
+ Poder Judici&aacute;rio
+ Gabinete do Des. Fernando Cerqueira Norberto dos Santos
+
+
+
+
+
+
+
+  
+
+
+1&ordf; C&acirc;mara de Direito P&uacute;blico
+
+
+AGRAVO DE INSTRUMENTO N.&ordm; 0050121-13.2024.8.17.9000
+
+
+Ju&iacute;zo de Origem: 1&ordf; Vara de Sucess&otilde;es e Registros P&uacute;blicos da Capital
+
+
+Ju&iacute;za Prolatora: Dra. Maria Auri Alexandre
+
+
+AGRAVANTE: JOSE MIGUEL DE SOUZA FILHO
+
+
+Advogados: Dr. Aldenor Carvalho de Oliveira
+
+
+AGRAVADO: ESTADO DE PERNAMBUCO
+
+
+MP-PE: Dr. Alfredo Pinheiro Martins Neto
+
+
+Relator: Des. Fernando Cerqueira Norberto dos Santos
+
+
+
+
+
+
+
+
+DECIS&Atilde;O TERMINATIVA
+
+
+
+
+
+EMENTA: PROCESSUAL CIVIL E TRIBUT&Aacute;RIO. AGRAVO DE INSTRUMENTO. PROCESSO DE INVENT&Aacute;RIO. AVALIA&Ccedil;&Atilde;O JUDICIAL DO IM&Oacute;VEL. PRESUN&Ccedil;&Atilde;O DE LEGITIMIDADE DO LAUDO OFICIAL. VALOR VENAL DO IPTU. PAR&Acirc;METRO FISCAL INADEQUADO. TEMA 1.113/STJ. EFEITO CONFISCAT&Oacute;RIO N&Atilde;O CONFIGURADO. NEGADO PROVIMENTO AO AGRAVO.
+
+
+
+
+
+
+
+
+Trata-se de agravo de instrumento interposto contra decis&atilde;o proferida pelo MM. Ju&iacute;zo da 1&ordf; Vara de Sucess&otilde;es e Registros P&uacute;blicos da Capital, que rejeitou a impugna&ccedil;&atilde;o apresentada pelo agravante ao laudo de avalia&ccedil;&atilde;o judicial do im&oacute;vel constante no processo de invent&aacute;rio n.&ordm; 0088125-43.2019.8.17.2001.
+
+
+
+
+
+Em seu agravo, o recorrente sustenta, em s&iacute;ntese, que: (i) o laudo oficial superestima o valor do im&oacute;vel, desconsiderando fatores como deprecia&ccedil;&atilde;o, localiza&ccedil;&atilde;o e condi&ccedil;&otilde;es estruturais, o que resulta em uma base de c&aacute;lculo que n&atilde;o reflete a realidade de mercado; (ii) a manuten&ccedil;&atilde;o do valor atribu&iacute;do pelo laudo judicial imp&otilde;e ao esp&oacute;lio uma carga tribut&aacute;ria excessiva, caracterizando efeito confiscat&oacute;rio, vedado pelo art. 150, IV, da Constitui&ccedil;&atilde;o Federal; (iii) a avalia&ccedil;&atilde;o do im&oacute;vel deve considerar o valor venal constante no IPTU ou, subsidiariamente, o valor m&eacute;dio de mercado, fixado em R$ 186.962,47. 
+
+
+
+
+
+Pugnou, assim, pela atribui&ccedil;&atilde;o de efeito suspensivo ao agravo, para suspender a exigibilidade do ITCD at&eacute; a revis&atilde;o do valor de avalia&ccedil;&atilde;o. Ao final, requer a reforma da decis&atilde;o para que seja adotado o valor venal do IPTU (R$ 70.000,00) ou o valor m&eacute;dio de mercado (R$ 186.962,47) como base de c&aacute;lculo do imposto.
+
+
+
+
+
+O pedido de efeito suspensivo foi indeferido em decis&atilde;o interlocut&oacute;ria desta Relatoria.
+
+
+
+
+
+Contrarraz&otilde;es apresentadas pelo Estado agravado.
+
+
+
+
+
+Manifesta&ccedil;&atilde;o ministerial pela aus&ecirc;ncia de interesse no feito.
+
+
+
+
+
+&Eacute; o relat&oacute;rio. Decido.
+
+
+
+
+
+Conforme acima relatado, o agravo de instrumento ora examinado se op&otilde;e &agrave; decis&atilde;o que, nos autos do processo de invent&aacute;rio n.&ordm; 0088125-43.2019.8.17.2001, rejeitou a impugna&ccedil;&atilde;o ao laudo de avalia&ccedil;&atilde;o judicial, mantendo o valor atribu&iacute;do ao im&oacute;vel em R$ 800.000,00.
+
+
+
+
+
+Na presente hip&oacute;tese, a avalia&ccedil;&atilde;o judicial foi realizada por oficial de justi&ccedil;a regularmente designado, o qual, na qualidade de agente dotado de f&eacute; p&uacute;blica, goza de presun&ccedil;&atilde;o relativa de veracidade e legitimidade. Trata-se de um procedimento t&eacute;cnico, conduzido de maneira imparcial, conforme as diretrizes legais.
+
+
+
+
+
+Nesse sentido, o C&oacute;digo de Processo Civil, em seu art. 873, estabelece que a avalia&ccedil;&atilde;o judicial somente ser&aacute; afastada caso seja demonstrado erro grave, dolo ou fundada d&uacute;vida sobre o valor atribu&iacute;do, in verbis:
+
+
+
+
+
+Art. 873. &Eacute; admitida nova avalia&ccedil;&atilde;o quando:
+
+
+I - qualquer das partes arguir, fundamentadamente, a ocorr&ecirc;ncia de erro na avalia&ccedil;&atilde;o ou dolo do avaliador;
+
+
+II - se verificar, posteriormente &agrave; avalia&ccedil;&atilde;o, que houve majora&ccedil;&atilde;o ou diminui&ccedil;&atilde;o no valor do bem;
+
+
+III - o juiz tiver fundada d&uacute;vida sobre o valor atribu&iacute;do ao bem na primeira avalia&ccedil;&atilde;o.
+
+
+
+
+
+No caso em an&aacute;lise, o agravante n&atilde;o apresentou elementos concretos que evidenciem qualquer dessas hip&oacute;teses, n&atilde;o tendo sequer apresentado prova t&eacute;cnica assistencial, mas t&atilde;o somente alegado genericamente um suposto valor de mercado divergente, sem qualquer prova que o ampare, al&eacute;m de carn&ecirc;s de IPTU constando o valor venal do im&oacute;vel. 
+
+
+
+
+
+Ressalte-se, quanto a esse ponto, que o valor venal utilizado para fins de c&aacute;lculo do IPTU n&atilde;o se presta como par&acirc;metro para a base de c&aacute;lculo do ITCMD. Essa distin&ccedil;&atilde;o &eacute; amplamente reconhecida pela jurisprud&ecirc;ncia e pela doutrina, uma vez que os valores atribu&iacute;dos para o IPTU s&atilde;o fixados com finalidade meramente fiscal e, em regra, n&atilde;o refletem o valor de mercado do bem, conforme preceitua o art. 38 do CTN.
+
+
+
+
+
+Tal quest&atilde;o j&aacute; foi pacificada pelo Superior Tribunal de Justi&ccedil;a em sede de Recurso Especial afeto ao rito dos Recursos Repetitivos (Tema 1.113), no qual foi fixada tese no sentido de que &#8220;a base de c&aacute;lculo do ITBI &eacute; o valor do im&oacute;vel transmitido em condi&ccedil;&otilde;es normais de mercado, n&atilde;o estando vinculada &agrave; base de c&aacute;lculo do IPTU, que nem sequer pode ser utilizada como piso de tributa&ccedil;&atilde;o&#8221;. Segue a ementa do julgado paradigm&aacute;tico:
+
+
+
+
+
+TRIBUT&Aacute;RIO. RECURSO ESPECIAL REPRESENTATIVO DE CONTROV&Eacute;RSIA. IMPOSTO SOBRE TRANSMISS&Atilde;O DE BENS IM&Oacute;VEIS (ITBI). BASE DE C&Aacute;LCULO. VINCULA&Ccedil;&Atilde;O COM IMPOSTO PREDIAL E TERRITORIAL URBANO (IPTU). INEXIST&Ecirc;NCIA. VALOR VENAL DECLARADO PELO CONTRIBUINTE. PRESUN&Ccedil;&Atilde;O DE VERACIDADE. REVIS&Atilde;O PELO FISCO. INSTAURA&Ccedil;&Atilde;O DE PROCESSO ADMINISTRATIVO. POSSIBILIDADE. PR&Eacute;VIO VALOR DE REFER&Ecirc;NCIA. ADO&Ccedil;&Atilde;O. INVIABILIDADE.
+
+
+1. A jurisprud&ecirc;ncia pac&iacute;fica desta Corte Superior &eacute; no sentido de que, embora o C&oacute;digo Tribut&aacute;rio Nacional estabele&ccedil;a como base de c&aacute;lculo do Imposto Predial e Territorial Urbano (IPTU) e do Imposto sobre Transmiss&atilde;o de Bens Im&oacute;veis (ITBI) o &quot;valor venal&quot;, a apura&ccedil;&atilde;o desse elemento quantitativo faz-se de formas diversas, notadamente em raz&atilde;o da distin&ccedil;&atilde;o existente entre os fatos geradores e a modalidade de lan&ccedil;amento desses impostos.
+
+
+2. Os arts. 35 e 38 do CTN disp&otilde;em, respectivamente, que o fato gerador do ITBI &eacute; a transmiss&atilde;o da propriedade ou de direitos reais imobili&aacute;rios ou a cess&atilde;o de direitos relativos a tais transmiss&otilde;es e que a base de c&aacute;lculo do tributo &eacute; o &quot;valor venal dos bens ou direitos transmitidos&quot;, que corresponde ao valor considerado para as negocia&ccedil;&otilde;es de im&oacute;veis em condi&ccedil;&otilde;es normais de mercado.
+
+
+3. A possibilidade de dimensionar o valor dos im&oacute;veis no mercado, segundo crit&eacute;rios, por exemplo, de localiza&ccedil;&atilde;o e tamanho (metragem), n&atilde;o impede que a avalia&ccedil;&atilde;o de mercado espec&iacute;fica de cada im&oacute;vel transacionado oscile dentro do par&acirc;metro m&eacute;dio, a depender, por exemplo, da exist&ecirc;ncia de outras circunst&acirc;ncias igualmente relevantes e leg&iacute;timas para a determina&ccedil;&atilde;o do real valor da coisa, como a exist&ecirc;ncia de benfeitorias, o estado de conserva&ccedil;&atilde;o e os interesses pessoais do vendedor e do comprador no ajuste do pre&ccedil;o.
+
+
+4. O ITBI comporta apenas duas modalidades de lan&ccedil;amento origin&aacute;rio:
+
+
+por declara&ccedil;&atilde;o, se a norma local exigir pr&eacute;vio exame das informa&ccedil;&otilde;es do contribuinte pela Administra&ccedil;&atilde;o para a constitui&ccedil;&atilde;o do cr&eacute;dito tribut&aacute;rio, ou por homologa&ccedil;&atilde;o, se a legisla&ccedil;&atilde;o municipal disciplinar que caber&aacute; ao contribuinte apurar o valor do imposto e efetuar o seu pagamento antecipado sem pr&eacute;vio exame do ente tributante.
+
+
+5. Os lan&ccedil;amentos por declara&ccedil;&atilde;o ou por homologa&ccedil;&atilde;o se justificam pelas v&aacute;rias circunst&acirc;ncias que podem interferir no espec&iacute;fico valor de mercado de cada im&oacute;vel transacionado, circunst&acirc;ncias cujo conhecimento integral somente os negociantes t&ecirc;m ou deveriam ter para melhor avaliar o real valor do bem quando da realiza&ccedil;&atilde;o do neg&oacute;cio, sendo essa a principal raz&atilde;o da impossibilidade pr&aacute;tica da realiza&ccedil;&atilde;o do lan&ccedil;amento origin&aacute;rio de of&iacute;cio, ainda que autorizado pelo legislador local, pois o fisco n&atilde;o tem como possuir, previamente, o conhecimento de todas as vari&aacute;veis determinantes para a composi&ccedil;&atilde;o do valor do im&oacute;vel transmitido.
+
+
+6. Em face do princ&iacute;pio da boa-f&eacute; objetiva, o valor da transa&ccedil;&atilde;o declarado pelo contribuinte presume-se condizente com o valor m&eacute;dio de mercado do bem im&oacute;vel transacionado, presun&ccedil;&atilde;o que somente pode ser afastada pelo fisco se esse valor se mostrar, de pronto, incompat&iacute;vel com a realidade, estando, nessa hip&oacute;tese, justificada a instaura&ccedil;&atilde;o do procedimento pr&oacute;prio para o arbitramento da base de c&aacute;lculo, em que deve ser assegurado ao contribuinte o contradit&oacute;rio necess&aacute;rio para apresenta&ccedil;&atilde;o das peculiaridades que amparariam o quantum informado (art. 148 do CTN).
+
+
+7. A pr&eacute;via ado&ccedil;&atilde;o de um valor de refer&ecirc;ncia pela Administra&ccedil;&atilde;o configura indevido lan&ccedil;amento de of&iacute;cio do ITBI por mera estimativa e subverte o procedimento institu&iacute;do no art. 148 do CTN, pois representa arbitramento da base de c&aacute;lculo sem pr&eacute;vio ju&iacute;zo quanto &agrave; fidedignidade da declara&ccedil;&atilde;o do sujeito passivo.
+
+
+8. Para o fim preconizado no art. 1.039 do CPC/2015, firmam-se as seguintes teses: a) a base de c&aacute;lculo do ITBI &eacute; o valor do im&oacute;vel transmitido em condi&ccedil;&otilde;es normais de mercado, n&atilde;o estando vinculada &agrave; base de c&aacute;lculo do IPTU, que nem sequer pode ser utilizada como piso de tributa&ccedil;&atilde;o; b) o valor da transa&ccedil;&atilde;o declarado pelo contribuinte goza da presun&ccedil;&atilde;o de que &eacute; condizente com o valor de mercado, que somente pode ser afastada pelo fisco mediante a regular instaura&ccedil;&atilde;o de processo administrativo pr&oacute;prio (art. 148 do CTN);
+
+
+c) o Munic&iacute;pio n&atilde;o pode arbitrar previamente a base de c&aacute;lculo do ITBI com respaldo em valor de refer&ecirc;ncia por ele estabelecido unilateralmente.
+
+
+9. Recurso especial parcialmente provido.
+
+
+(REsp n. 1.937.821/SP, relator Ministro Gurgel de Faria, Primeira Se&ccedil;&atilde;o, julgado em 24/2/2022, DJe de 3/3/2022.)
+
+
+
+
+
+Por sua vez, a aplicabilidade do entendimento em tela &agrave; base de c&aacute;lculo do ITCMD tem sido reiteradamente afirmada pela Corte Superior de Justi&ccedil;a (AgInt no AREsp 1.176.337/SP, Rel. Ministro Gurgel de Faria, Primeira Turma, j. 9/06/2020; AgInt nos EDcl no AREsp 2.018.070/GO, Rel. Ministro Mauro Campbell Marques, Segunda Turma, j. 17.6.2022; AgInt no RMS n. 70.528/MS, Rel. Ministro Herman Benjamin, Segunda Turma, j. 29/5/2023).
+
+
+
+
+
+Ademais, o argumento de que a carga tribut&aacute;ria decorrente do valor atribu&iacute;do configuraria efeito confiscat&oacute;rio n&atilde;o se sustenta. O princ&iacute;pio da veda&ccedil;&atilde;o ao confisco, previsto no art. 150, IV, da Constitui&ccedil;&atilde;o Federal, aplica-se ao controle da tributa&ccedil;&atilde;o em geral, mas n&atilde;o autoriza a redu&ccedil;&atilde;o arbitr&aacute;ria da base de c&aacute;lculo de tributos, especialmente quando esta &eacute; fixada de acordo com crit&eacute;rios t&eacute;cnicos e legais.
+
+
+
+
+
+No caso vertente, o valor atribu&iacute;do ao im&oacute;vel pela avalia&ccedil;&atilde;o judicial est&aacute; em conson&acirc;ncia com o objetivo de refletir sua justa valora&ccedil;&atilde;o no mercado imobili&aacute;rio. A redu&ccedil;&atilde;o desproporcional da base de c&aacute;lculo, como pretende o agravante, n&atilde;o encontra amparo jur&iacute;dico e violaria a equidade tribut&aacute;ria.
+
+
+
+
+
+Posto isso, com fulcro no art. 932, V, &#8220;b&#8221;, do CPC[1], NEGO PROVIMENTO ao agravo de instrumento.
+
+
+
+
+
+Publique-se. Intime-se.
+
+
+
+
+
+Operado o tr&acirc;nsito em julgado, arquivem-se os autos.
+
+
+
+
+
+Recife, assinado e datado eletronicamente.
+
+
+
+
+
+
+
+
+Des. Fernando Cerqueira Norberto dos Santos
+
+
+Relator
+
+
+
+
+
+10 V 06
+
+ 
+
+
+
+
+[1] Art. 932. Incumbe ao relator:
+
+
+(...) IV - negar provimento a recurso que for contr&aacute;rio a:
+
+
+(...) b) ac&oacute;rd&atilde;o proferido pelo Supremo Tribunal Federal ou pelo Superior Tribunal de Justi&ccedil;a em julgamento de recursos repetitivos;
+
+</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Meio de Tramita&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>ELETRONICO</td>
+							</tr>
+
+						</table>
+						<br /></td></tr></tbody></table>
+
+		</div><div id="j_id244:paginacaoBot" class="paginacaoResultados paginacaoNoFloat"><div class="rich-datascr paginacao" id="j_id244:j_id324" style=" ; display: none" align="center"><script type="text/javascript">new Richfaces.Datascroller('j_id244:j_id324', function(event){if (function(event){A4J.AJAX.Submit('j_id244',event,{'oncomplete':function(request,event,data){rebind();},'similarityGroupingId':'j_id244:j_id325','parameters':{'j_id244:j_id325':'j_id244:j_id325'} } ); return true;}(event)) {A4J.AJAX.Submit('j_id244',event,{'ignoreDupResponses':true,'implicitEventsQueue':'j_id244:j_id324','oncomplete':function(request,event,data){jumpToTop();A4J.AJAX.Submit('j_id244',event,{'oncomplete':function(request,event,data){jumpToTop()},'similarityGroupingId':'j_id244:j_id326','parameters':{'j_id244:j_id326':'j_id244:j_id326'} } )},'similarityGroupingId':'j_id244:j_id324','parameters':{'j_id244:j_id324':event.memo.page} } ); return false;}});</script></div></div><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id3" autocomplete="off" />
+</form></span>		
+
+			</div>
+		</div>
+
+						<div class="clear"></div>
+
+						<!-- RODAPÉ -->
+
+	<!-- RODAPE -->
+	<div id="rodape">
+		Sistemas Web | Tribunal de Justi&ccedil;a de Pernambuco | <a class="noicon" href="http://www.tjpe.jus.br">www.tjpe.jus.br</a>
+	</div>
+	<!-- Fim RODAPE -->
+
+						<div class="clear"></div>
+
+					</div><!-- FIM #background_direita_continuacao -->
+				</div><!-- FIM #background_esquerda_continuacao -->
+			</div><!-- FIM #wrapper_background -->
+		</div><!-- FIM .container_16 -->
+	</body>	
+</html>

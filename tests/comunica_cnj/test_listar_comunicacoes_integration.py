@@ -1,38 +1,67 @@
-"""Testes de integração (rede real) do ComunicaCNJ.
+"""Integração do ``listar_comunicacoes`` contra a API pública do ComunicaCNJ.
 
-Rodam só com ``pytest -m integration``, de IP residencial: a API responde
-HTTP 403 a IPs de datacenter. Medem o limite de data sozinho, que o client
-envia sem o outro (``dataDisponibilizacaoInicio`` ou
-``dataDisponibilizacaoFim``).
+As páginas 1 e 2 de um termo num dia só, com 5 itens por página, a busca
+pelo número do processo da primeira comunicação e cada limite de data
+sozinho (a API aceita um sem o outro). O dia é
+fixo e passado, para a contagem não depender da data em que o teste roda.
+Rodar com ``uv run pytest tests/comunica_cnj -m integration``.
 """
+import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
 
 pytestmark = pytest.mark.integration
 
-# O sample ``single_page.json`` é desta busca neste dia: 40 comunicações.
-_TERMO = "embargos infringentes"
-_DIA = "2024-06-03"
-_INICIO = "2026-11-01"
+DIA = "2025-03-10"
+COLUNAS = {"numero_processo", "siglaTribunal", "texto", "link", "data_disponibilizacao"}
 
 
-@pytest.fixture
-def comunica():
-    return jus.scraper("comunica_cnj", verbose=0, sleep_time=1.0)
+@pytest.fixture(scope="module")
+def scraper() -> ComunicaCNJScraper:
+    return jus.scraper("comunica_cnj")
 
 
-def test_so_o_limite_superior_e_respeitado(comunica):
-    """Se a API ignorasse o limite, a primeira página traria comunicações recentes."""
-    df = comunica.listar_comunicacoes(_TERMO, paginas=1, data_disponibilizacao_fim=_DIA)
+@pytest.fixture(scope="module")
+def tutela_no_dia(scraper: ComunicaCNJScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``"tutela"`` disponibilizadas em ``DIA``, com 5 comunicações por página."""
+    return scraper.listar_comunicacoes(
+        "tutela",
+        paginas=range(1, 3),
+        data_disponibilizacao_inicio=DIA,
+        data_disponibilizacao_fim=DIA,
+        itens_por_pagina=5,
+    )
+
+
+def test_duas_paginas_do_dia_com_as_colunas_esperadas(tutela_no_dia: pd.DataFrame):
+    assert set(tutela_no_dia.columns) >= COLUNAS
+    assert len(tutela_no_dia) == 10
+    assert tutela_no_dia["id"].is_unique
+    assert (tutela_no_dia["data_disponibilizacao"].astype(str) == DIA).all()
+
+
+def test_filtro_por_numero_do_processo(scraper: ComunicaCNJScraper, tutela_no_dia: pd.DataFrame):
+    numero = tutela_no_dia["numero_processo"].iloc[0]
+
+    df = scraper.listar_comunicacoes(numero_processo=numero, paginas=1)
 
     assert len(df) > 0
-    assert (df["data_disponibilizacao"] <= _DIA).all()
+    assert (df["numero_processo"] == numero).all()
 
 
-def test_so_o_limite_inferior_e_aceito(comunica):
-    """Só confere que a API aceita o limite: a primeira página já vem das mais recentes."""
-    df = comunica.listar_comunicacoes(_TERMO, paginas=1, data_disponibilizacao_inicio=_INICIO)
+def test_so_o_limite_superior_e_respeitado(scraper: ComunicaCNJScraper):
+    """Só ``data_disponibilizacao_fim``: se a API o ignorasse, a página 1 traria comunicações recentes."""
+    df = scraper.listar_comunicacoes("embargos infringentes", paginas=1, data_disponibilizacao_fim=DIA)
 
     assert len(df) > 0
-    assert (df["data_disponibilizacao"] >= _INICIO).all()
+    assert (df["data_disponibilizacao"].astype(str) <= DIA).all()
+
+
+def test_so_o_limite_inferior_e_aceito(scraper: ComunicaCNJScraper):
+    """Só ``data_disponibilizacao_inicio``: a API aceita sem o fim (a página 1 já vem das mais recentes)."""
+    df = scraper.listar_comunicacoes("embargos infringentes", paginas=1, data_disponibilizacao_inicio=DIA)
+
+    assert len(df) > 0
+    assert (df["data_disponibilizacao"].astype(str) >= DIA).all()

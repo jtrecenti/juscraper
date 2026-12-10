@@ -22,7 +22,6 @@ desses casos.
 """
 
 import ast
-import importlib
 import inspect
 import json
 import re
@@ -35,11 +34,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests._ast_do_pacote import arvores_do_pacote
+from tests._helpers import classes_publicadas
 from tests.test_docs_interlinks import _docstrings
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
-FONTE = RAIZ / "src" / "juscraper"
 FILTRO = DOCS / "sphinx_roles.lua"
 
 # Trecho de código Markdown: sequência de crases, conteúdo, a mesma sequência.
@@ -177,14 +177,12 @@ def _defeito(token: str, codigo: str) -> str | None:
     return None
 
 
-def _docstrings_de_atributo(caminho: Path) -> Iterator[tuple[str, str]]:
+def _docstrings_de_atributo(arvore: ast.Module) -> Iterator[tuple[str, str]]:
     """Gera ``(qualname, docstring)`` das constantes e atributos documentados.
 
     ``_docstrings`` lê só módulo, classe e função; a docstring de atributo é a
     string solta logo depois da atribuição, que o griffe também publica.
     """
-    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-
     def percorrer(corpo: list[ast.stmt], prefixo: str) -> Iterator[tuple[str, str]]:
         for i, no in enumerate(corpo):
             if isinstance(no, ast.ClassDef):
@@ -209,9 +207,9 @@ def _varrer_fonte() -> tuple[int, list[str]]:
     """Conta os papéis das docstrings do pacote e lista os que sairiam errados."""
     total = 0
     errados = []
-    for caminho in sorted(FONTE.rglob("*.py")):
-        relativo = caminho.relative_to(RAIZ).as_posix()
-        for qualname, docstring in [*_docstrings(caminho), *_docstrings_de_atributo(caminho)]:
+    for caminho, arvore in arvores_do_pacote().items():
+        relativo = f"src/juscraper/{caminho}"
+        for qualname, docstring in [*_docstrings(arvore), *_docstrings_de_atributo(arvore)]:
             for token, codigo in _pares(docstring):
                 if not _PARECE_PAPEL.search(token):
                     continue
@@ -227,21 +225,6 @@ TOTAL_PAPEIS, PAPEIS_CRUS = _varrer_fonte()
 _METH_CURTO = re.compile(r":(?:py:)?meth:`~?([^`.]+)`")
 
 
-def _classes_publicadas() -> list[tuple[type, bool]]:
-    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar, e se a página traz os membros herdados."""
-    config = yaml.safe_load((DOCS / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
-    classes = []
-    for secao in config["sections"]:
-        for alvo in secao["contents"]:
-            herdados = isinstance(alvo, dict) and bool(alvo.get("include_inherited"))
-            caminho = alvo["name"] if isinstance(alvo, dict) else alvo
-            modulo, _, nome = f"juscraper.{caminho}".rpartition(".")
-            objeto = getattr(importlib.import_module(modulo), nome)
-            if isinstance(objeto, type):
-                classes.append((objeto, herdados))
-    return classes
-
-
 def _meth_curto_sem_metodo() -> tuple[int, list[str]]:
     """Confere cada ``:meth:`` curto das docstrings que a página da classe mostra.
 
@@ -253,7 +236,7 @@ def _meth_curto_sem_metodo() -> tuple[int, list[str]]:
     """
     total = 0
     sem_metodo = []
-    for classe, herdados in _classes_publicadas():
+    for classe, herdados in classes_publicadas().items():
         nomes = dir(classe) if herdados else vars(classe)
         membros = {nome: getattr(classe, nome) for nome in nomes if not nome.startswith("_")}
         docstrings = [("", classe.__doc__)]
@@ -311,7 +294,7 @@ def test_meth_curto_cita_metodo_publico_da_propria_classe():
 def test_docstrings_de_atributo_entram_na_varredura():
     # core/failures.py documenta constantes com :data:; sem a leitura das
     # docstrings de atributo, papel errado numa delas passaria pelo gate.
-    docstrings = dict(_docstrings_de_atributo(FONTE / "core" / "failures.py"))
+    docstrings = dict(_docstrings_de_atributo(arvores_do_pacote()["core/failures.py"]))
     assert ":data:`COLUNA_MOTIVO_FALHA`" in docstrings["MOTIVOS_FALHA"]
 
 

@@ -14,11 +14,13 @@ dizer que o CNJ não existe (ver :func:`fetch_process_list`).
 
 import logging
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import requests
 
 from ...core.exceptions import InvalidJSONResponseError
+from ...core.failures import e_status
+from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 
@@ -40,17 +42,6 @@ USER_AGENT = (
 # ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes e nos
 # documentos, o 404 não está documentado como ausência e conta como falha.
 _STATUS_CNJ_INEXISTENTE = 404
-
-
-def _forma_invalida(response: requests.Response, url: str) -> InvalidJSONResponseError:
-    """Erro para um corpo JSON válido na forma que o endpoint não usa.
-
-    O perfil ``"listagem"`` exige JSON (``expect_json``), então o corpo já é
-    JSON; o erro aqui é de forma, e sai com o mesmo motivo ``json_invalido``.
-    """
-    return InvalidJSONResponseError(
-        url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200]
-    )
 
 
 def fetch_process_list(
@@ -77,16 +68,15 @@ def fetch_process_list(
     try:
         response = request_fn("GET", url, perfil="listagem")
     except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == _STATUS_CNJ_INEXISTENTE:
+        if e_status(exc, _STATUS_CNJ_INEXISTENTE):
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise
-    data = response.json()
-    content = data.get("content") if isinstance(data, dict) else None
+    data = exigir_json(response, dict, url=url)
+    content = data.get("content")
     if not isinstance(content, list) or not all(isinstance(item, dict) for item in content):
-        raise _forma_invalida(response, url)
-    # A conferência acima garante o objeto com ``content``; o mypy não estreita ``data`` por ela.
-    return cast(dict[str, Any], data)
+        raise InvalidJSONResponseError.fora_da_forma(response, url=url)
+    return data
 
 
 def fetch_process_details(
@@ -110,12 +100,12 @@ def fetch_process_details(
     url = f"{base_api_url}{numero_processo_oficial}"
     logger.debug("Buscando os detalhes do processo em %s", url)
     response = request_fn("GET", url, perfil="listagem")
-    data = response.json()
+    data = exigir_json(response, url=url)
     if isinstance(data, dict):
         return data
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
-    raise _forma_invalida(response, url)
+    raise InvalidJSONResponseError.fora_da_forma(response, url=url)
 
 
 def fetch_document_text(
@@ -123,8 +113,6 @@ def fetch_document_text(
     numero_processo: str,
     id_documento: str,
     base_api_url_docs: str,
-    *,
-    authorization: str = "",
 ) -> str:
     """Baixa o texto bruto de um documento.
 
@@ -142,13 +130,11 @@ def fetch_document_text(
         f"?numeroProcesso={numero_processo_param}&idDocumento={id_documento}"
     )
 
-    # Headers explícitos por requisição (override dos defaults da session).
-    # Antes da migração, o caller lia ``session.headers['authorization']`` aqui;
-    # agora o caller passa explicitamente em ``authorization`` para que o
-    # request_fn (``_request_with_retry``) não precise ser ``self`` consciente.
+    # O ``Authorization`` não entra aqui: quem o põe em toda requisição é o
+    # ``AuthPdpj`` em ``session.auth`` (``_pdpj_sso.renovacao``), que sobrescreve
+    # o cabeçalho e renova o token quando ele está para vencer.
     request_headers = {
         'accept': '*/*',
-        'authorization': authorization,
         'user-agent': USER_AGENT,
         'referer': 'https://portaldeservicos.pdpj.jus.br/consulta',
     }

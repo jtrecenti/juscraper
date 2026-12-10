@@ -14,13 +14,14 @@ pela mesma rota. Sondas de 16/11/2026.
 
 from __future__ import annotations
 
-import numbers
-from typing import Any, ClassVar, TypeGuard
+from typing import Any
 
 import requests
 
+from juscraper.core.celula import texto_da_celula
+from juscraper.core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_LIMITE_DE_REQUISICOES, MOTIVO_NAO_PDF
+from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
@@ -53,8 +54,8 @@ INTERVALO_INTEIRO_TEOR = 10.0
 EXCESSO_DE_REQUISICOES = "Excesso de requisições"
 
 
-class InteiroTeorIndisponivelError(_RecriaSemInit):
-    """O serviço respondeu, mas não entregou o PDF do inteiro teor; nada é gravado.
+class _ErroDaDecisao(_RecriaSemInit, ErroComMotivo):
+    """Base dos erros do pedido de inteiro teor: guarda o código e prefixa a mensagem com ele.
 
     ``motivo`` é o valor de :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`
     da linha em ``baixar_inteiros_teores``.
@@ -63,28 +64,32 @@ class InteiroTeorIndisponivelError(_RecriaSemInit):
         codigo_decisao: Código pedido.
     """
 
-    motivo: ClassVar[str] = MOTIVO_NAO_PDF
-
     def __init__(self, codigo_decisao: str, mensagem: str) -> None:
         """Guarda o código e prefixa a mensagem com ele."""
         self.codigo_decisao = codigo_decisao
         super().__init__(f"Decisão {codigo_decisao}: {mensagem}")
 
 
-class LimiteDeRequisicoesError(InteiroTeorIndisponivelError):
-    """O serviço recusou o pedido com "Excesso de requisições"; basta esperar e pedir de novo."""
+class InteiroTeorIndisponivelError(_ErroDaDecisao, RespostaSemPdfError):
+    """O serviço respondeu, mas não entregou o PDF do inteiro teor; nada é gravado (``nao_pdf``)."""
+
+
+class LimiteDeRequisicoesError(_ErroDaDecisao):
+    """O serviço recusou o pedido com "Excesso de requisições"; basta esperar e pedir de novo.
+
+    Não é resposta sem PDF (:class:`InteiroTeorIndisponivelError`): é recusa
+    passageira, com motivo próprio (``limite_de_requisicoes``).
+    """
 
     motivo = MOTIVO_LIMITE_DE_REQUISICOES
 
 
-class CodigoInvalidoError(ValueError):
+class CodigoInvalidoError(EntradaInvalidaError):
     """``codigo_decisao`` não é inteiro nem texto só de dígitos; nada é pedido.
 
     Herda de ``ValueError`` porque é erro de argumento em ``baixar_inteiro_teor``;
     ``baixar_inteiros_teores`` o converte em linha de falha.
     """
-
-    motivo: ClassVar[str] = MOTIVO_ENTRADA_INVALIDA
 
 
 def normalizar_tribunal(tribunal: object) -> str:
@@ -112,30 +117,21 @@ def inteiro_teor_url(codigo_decisao: str) -> str:
 def normalizar_codigo_decisao(codigo_decisao: object) -> str:
     """Devolve o código como texto de dígitos; recusa o resto antes de qualquer pedido.
 
-    O ``float`` inteiro (``2972172.0``) é aceito: é o que a coluna de códigos
-    vira ao voltar de CSV ou parquet com célula vazia.
+    O código é lido por :func:`~juscraper.core.celula.texto_da_celula`, como a
+    célula dos demais lotes: o ``float`` inteiro (``2972172.0``, também o do
+    numpy), que é o que a coluna de códigos vira ao voltar de CSV ou parquet
+    com célula vazia, é aceito; o ``bool``, a célula vazia e o negativo, não.
 
     Raises:
         CodigoInvalidoError: Se ``codigo_decisao`` não for inteiro nem texto só de dígitos.
     """
-    texto = None
-    if isinstance(codigo_decisao, str):
-        texto = codigo_decisao.strip()
-    elif _e_inteiro(codigo_decisao):
-        texto = str(int(codigo_decisao))
+    texto = texto_da_celula(codigo_decisao)
     # ``isascii`` barra os dígitos de outros alfabetos; o sinal de um negativo não é dígito.
     if texto and texto.isascii() and texto.isdigit():
         return texto
     raise CodigoInvalidoError(
         f"codigo_decisao deve ser um inteiro ou um texto só de dígitos, recebido {codigo_decisao!r}."
     )
-
-
-def _e_inteiro(valor: object) -> TypeGuard[numbers.Integral | float]:
-    """Inteiro (também os do numpy, de código lido de um DataFrame) ou ``float`` de valor inteiro."""
-    if isinstance(valor, bool):
-        return False
-    return isinstance(valor, numbers.Integral) or (isinstance(valor, float) and valor.is_integer())
 
 
 def extrair_pdf(corpo: bytes) -> bytes | None:
@@ -147,7 +143,7 @@ def extrair_pdf(corpo: bytes) -> bytes | None:
     limite de fechamento). Envelope sem o limite de fechamento é resposta
     cortada e não rende PDF.
     """
-    if corpo.startswith(b"%PDF"):
+    if tem_cabecalho_pdf(corpo):
         return corpo
     if not corpo.startswith(b"--"):
         return None
@@ -155,7 +151,7 @@ def extrair_pdf(corpo: bytes) -> bytes | None:
     fim_do_limite = corpo.find(b"\r\n")
     inicio = corpo.find(b"\r\n\r\n", fim_do_limite) + 4
     fim = corpo.rfind(b"\r\n" + corpo[:fim_do_limite] + b"--", inicio)
-    if fim_do_limite == -1 or inicio < 4 or fim == -1 or not corpo.startswith(b"%PDF", inicio):
+    if fim_do_limite == -1 or inicio < 4 or fim == -1 or not tem_cabecalho_pdf(corpo, inicio):
         return None
     return corpo[inicio:fim]
 

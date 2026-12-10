@@ -13,12 +13,13 @@ seção ``Warns`` e não há seção Google para aliases.
 """
 
 import ast
-import unicodedata
 
 import griffe
 import pytest
 
-from tests.test_docstring_examples import _NOS_COM_DOCSTRING, RAIZ_PACOTE, _linhas_sem_margem, _recuo
+from juscraper.utils.texto import para_ascii
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests.test_docstring_examples import _NOS_COM_DOCSTRING, _linhas_sem_margem, _recuo
 
 # Nome em português, sem acento e em minúsculas, -> cabeçalho que o griffe reconhece.
 SECOES_TRADUZIDAS = {
@@ -39,8 +40,7 @@ SECOES_TRADUZIDAS = {
 
 
 def _normalizar(nome: str) -> str:
-    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
-    return sem_acento.strip().lower()
+    return para_ascii(nome).strip().lower()
 
 
 def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
@@ -68,9 +68,8 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 
 def _violacoes_do_pacote() -> list[str]:
     violacoes = []
-    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
-        arvore = ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
-        for no in ast.walk(arvore):
+    for relativo, arvore in arvores_do_pacote().items():
+        for no in nos_da_arvore(arvore):
             if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
                 continue
             primeiro = no.body[0]
@@ -80,7 +79,7 @@ def _violacoes_do_pacote() -> list[str]:
                 and isinstance(primeiro.value.value, str)
             ):
                 continue
-            caminho = arquivo.relative_to(RAIZ_PACOTE.parents[1])
+            caminho = f"src/juscraper/{relativo}"
             for deslocamento, motivo in problemas_da_docstring(primeiro.value.value):
                 violacoes.append(f"{caminho}:{primeiro.value.lineno + deslocamento}: {motivo}")
     return violacoes

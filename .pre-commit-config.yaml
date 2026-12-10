@@ -1,4 +1,8 @@
+# Hook de ferramenta lê a régua só do pyproject.toml (o ruff, do ruff.toml que o
+# estende) e declara args, mesmo vazios, para os padrão do manifesto não valerem:
+# CONTRIBUTING.md > Gate de tipos, item 3.
 repos:
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.4.0
     hooks:
@@ -15,9 +19,10 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.15.12
     hooks:
-      - id: ruff
-        args: [--fix, --config, ruff.toml]
-        files: ^(src|tests)/.*\.py$
+      # Sem args de régua nem filtro de arquivos: o ruff acha o ruff.toml (que
+      # estende o pyproject.toml) e os arquivos como no `uv run ruff check`.
+      - id: ruff-check
+        args: [--fix]
 
   - repo: local
     hooks:
@@ -35,51 +40,68 @@ repos:
         additional_dependencies: [lizard==1.23.0, complexipy==6.0.1]
         pass_filenames: false
         files: ^src/.*\.py$
-      # Suíte offline inteira em paralelo (~30 s numa máquina de 6 núcleos). Roda
-      # em todo commit porque há testes de docs, workflows e CLAUDE.md, não só de
-      # código.
-      # Dentro do hook o git exporta GIT_DIR e GIT_INDEX_FILE; sem o unset, os
-      # testes que criam repositórios temporários (gates de lint, complexidade e
-      # CI) gravariam commits e refs no repositório de quem está commitando.
-      - id: pytest
-        name: Rodar a suíte offline (pytest em paralelo)
-        entry: bash -c 'unset $(git rev-parse --local-env-vars); exec uv run pytest -n auto'
-        language: system
-        pass_filenames: false
-        always_run: true
-
-  - repo: https://github.com/pycqa/isort
-    rev: 5.12.0
-    hooks:
-      - id: isort
-        args: ["--line-length=120", "--multi-line=3", "--trailing-comma"]
-
-  - repo: https://github.com/pycqa/pylint
-    rev: v3.0.0
-    hooks:
-      - id: pylint
-        args: ["--max-line-length=120"]
-        files: ^(src|scripts)/.*\.py$
-
-  - repo: https://github.com/pycqa/flake8
-    rev: 7.4.1
-    hooks:
-      - id: flake8
-        additional_dependencies: [flake8-docstrings==1.7.0]
-        args:
-          - '--max-line-length=120'
-          - '--extend-ignore=E203,W503,D100,D104,D107,D200,D205,D209,D400,D401,D403,E231'
-          - '--per-file-ignores=tests/*:D100,D101,D102,D103,D104,E302,E303,F401'
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.5.1
+    rev: v2.4.1
     hooks:
       - id: mypy
-        additional_dependencies: [types-requests==2.33.0.20261006, types-PyYAML==6.0.12.20260906]
-        args: [--ignore-missing-imports]
+        # Os args vazios trocam os padrão do mirrors-mypy, que trazem
+        # --ignore-missing-imports e passariam por cima do [tool.mypy].
+        args: []
+        # O hook roda num ambiente próprio: biblioteca importada que não
+        # estiver aqui vira erro de import (sem --ignore-missing-imports), e a
+        # que não tem tipos fica nos overrides do [tool.mypy] do pyproject.toml.
+        # A dependência transitiva que o código importa direto (urllib3,
+        # certifi) também entra, para a versão dela ficar fixa.
+        # Versões = uv.lock, conferidas por tests/ci_workflows/test_workflows.py;
+        # regras em CONTRIBUTING.md > Gate de tipos. O hook do pylint usa a
+        # mesma lista; por isso ela traz também as bibliotecas que têm stubs à
+        # parte (pandas, requests, tqdm), que o mypy ignora em favor dos stubs,
+        # e as dependências do próprio pylint (astroid, isort...), que o hook
+        # instalaria na versão mais nova.
+        additional_dependencies: &bibliotecas_do_projeto
+          - astroid==4.3.4
+          - isort==9.0.2
+          - dill==0.4.1
+          - mccabe==0.7.0
+          - platformdirs==4.13.0
+          - tomlkit==0.15.1
+          - requests==2.34.2
+          - types-requests==2.33.0.20261006
+          - types-PyYAML==6.0.12.20261122
+          - tqdm==4.70.1
+          - types-tqdm==4.70.0.20261122
+          - responses==0.26.3
+          - beautifulsoup4==4.15.0
+          - pydantic==2.14.1
+          - pandas==3.0.6
+          - pandas-stubs==3.0.5.260914
+          - numpy==2.4.6
+          - pytest==9.1.1
+          - pyjwt==2.15.1
+          - griffe==2.3.2
+          - packaging==26.3
+          - nbformat==5.11.1
+          - playwright==1.64.0
+          - curl_cffi==0.17.0
+          - urllib3==2.8.0
+          - certifi==2026.10.23
+          - hypothesis==6.170.26
+
+  - repo: https://github.com/pycqa/pylint
+    rev: v4.1.3
+    hooks:
+      - id: pylint
+        args: []
+        files: ^(src|scripts)/.*\.py$
+        # A inferência do pylint muda sem as bibliotecas que o projeto importa
+        # (ex.: os campos de um modelo pydantic); com a lista do mypy, o hook
+        # dá o mesmo resultado que o `uv run pylint src scripts`.
+        additional_dependencies: *bibliotecas_do_projeto
 
   - repo: https://github.com/PyCQA/bandit
     rev: 1.9.4
     hooks:
       - id: bandit
+        args: []
         files: ^src/.*\.py$

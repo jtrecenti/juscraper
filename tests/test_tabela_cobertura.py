@@ -27,7 +27,7 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
     grupos = tabela_cobertura.cobertura()
     metodos = grupos["tribunais"][sigla]
     if alteracao == "metodo_vira_stub":
-        metodos.remove("baixar_acordaos")
+        metodos.remove(next(m for m in metodos if m.startswith("baixar_acordaos")))
     else:
         metodos.append("cpopg")
     # Isola a prova dos notebooks: o bloco gerado de README/docs também mudaria.
@@ -44,7 +44,7 @@ def test_notebook_manual_detecta_linha_omitida(sigla, tmp_path, monkeypatch, cap
     original = tabela_cobertura.NOTEBOOKS_MANUAIS[sigla]
     notebook = json.loads(original.read_text(encoding="utf-8"))
     notebook["cells"][0]["source"] = [
-        linha for linha in notebook["cells"][0]["source"] if "baixar_acordao / baixar_acordaos" not in linha
+        linha for linha in notebook["cells"][0]["source"] if "baixar_acordao" not in linha
     ]
     alterado = tmp_path / f"{sigla}.ipynb"
     alterado.write_text(json.dumps(notebook), encoding="utf-8")
@@ -114,11 +114,11 @@ def test_e_stub(nome, esperado):
 def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cjsg da base eSAJ e o download de acórdão da base de movimentação; não tem consulta processual.
-    assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
-    # TRF1 recebe o cpopg da base ``_trf``.
-    assert grupos["tribunais"]["trf1"] == ["cpopg"]
+    # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
+    assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
 
 
@@ -156,7 +156,17 @@ def test_json(capsys):
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
     metodos_tse = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
-    assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": ["cjsg"]}
+    metodos_stm = [
+        "cjsg",
+        "baixar_inteiro_teor",
+        "baixar_inteiros_teores",
+        "baixar_modais",
+        "listar_processos",
+        "listar_sessoes",
+        "movimentacoes",
+        "pautas",
+    ]
+    assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": ["cpopg", "cposg", "cjsg"]} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]

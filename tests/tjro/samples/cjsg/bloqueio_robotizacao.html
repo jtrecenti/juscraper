@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>STIC - Página Bloqueada</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="PRAGMA" content="NO-CACHE">
+    <style>
+        /* Estilos base (Mobile First) */
+        body {
+            background-color: #e7e8e9;
+            font-family: Tahoma, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #content {
+            background-color: #fff;
+            border: 3px solid #aaa;
+            border-radius: 8px; /* Bordas arredondadas para um visual mais suave */
+            margin: 1em;
+            padding: 1.5em;
+            width: 90%;
+            box-sizing: border-box; /* Garante que padding e border não aumentem a largura total */
+        }
+
+        .logo {
+            width: 100%;
+            max-width: 250px; /* Evita que a logo fique gigante em telas maiores */
+            height: auto;
+            display: block; /* Facilita a centralização */
+            margin: 0 auto 1.5em auto; /* Centraliza a imagem */
+        }
+
+        h1 {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #196390;
+            text-align: center;
+        }
+
+        p {
+            line-height: 1.6; /* Melhora a legibilidade */
+            text-align: left; /* Texto alinhado à esquerda é mais fácil de ler em telas pequenas */
+        }
+
+        /* Usado para os rótulos como "Seu endereço de IP é:" */
+        b {
+            font-weight: normal;
+            color: #196390;
+        }
+
+        /* Usado para os dados como o IP e o ID */
+        strong {
+            word-wrap: break-word; /* Garante que textos longos (como URLs) quebrem a linha */
+        }
+
+        /* Media Query para telas maiores (desktops e tablets) */
+        @media (min-width: 768px) {
+            #content {
+                max-width: 700px; /* Define uma largura máxima para o container */
+                padding: 2em;
+            }
+
+            p {
+                text-align: justify; /* Volta o texto justificado em telas maiores */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="content">
+        <img class="logo" src="https://www.tjro.jus.br/templates/portal_tjro_helix_j5/images/presets/default/logo.png" alt="Logo do Tribunal de Justiça de Rondônia">
+
+        <h1>Página Bloqueada</h1>
+
+        <p style='text-align: justify;'>
+        Seu acesso a esta página foi bloqueado por suspeita de robotização.<br>
+        Por favor, abra um chamado através do e-mail <strong><b>suporte@tjro.jus.br</b></strong>, informando <b>'Acesso Bloqueado'</b> no assunto e os dados informados abaixo no corpo do e-mail.<br><br>
+        </p>
+        <p style='text-align: justify;'>
+        <br>
+        <b>Seu support ID é:</b> <strong> <11638845538757734999></strong><br><br>
+        </p>        
+    </div>
+</body>
+</html>

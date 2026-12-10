@@ -1,13 +1,17 @@
 """HTTP-level helpers for the TJRJ jurisprudence search."""
 from __future__ import annotations
 
-import math
 import re
-import time
+from functools import partial
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import paginas_no_intervalo
+from juscraper.core.parse_utils import corpo_json_objeto
+from juscraper.utils.pagination import PaginaEsperada, RespostaJson, Retomada, baixar_paginas_pedidas, exigir_pagina
+
+from .parse import cjsg_parse
+from .schemas import InputCJSGTJRJ
 
 FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
 RESULT_URL = (
@@ -28,6 +32,24 @@ _HIDDEN_RE = re.compile(
 _OPTION_RE = re.compile(r'<option[^>]*value="(?P<value>[^"]*)"', re.IGNORECASE)
 _SELECTED_OPTION_RE = re.compile(
     r'<option[^>]*selected="selected"[^>]*value="(?P<value>[^"]*)"', re.IGNORECASE
+)
+
+
+_FORMULARIO = PaginaEsperada(
+    "TJRJ",
+    "formulário de busca",
+    lambda html: "__VIEWSTATE" in extract_viewstate_fields(html),
+    "o formulário de busca (com __VIEWSTATE)",
+    "o POST da busca precisa dos campos ocultos do formulário, e sem eles o servidor responde com erro",
+)
+# Onde a página (o objeto ``d`` do JSON) traz o total de documentos, os documentos e o id de cada um.
+_RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
+_RESULTADOS = PaginaEsperada(
+    "TJRJ",
+    "cjsg",
+    _RESPOSTA.tem_lista,
+    "a página de resultados (DocumentosConsulta)",
+    "o portal respondeu sem a lista de documentos; a busca pode ter se perdido na sessão",
 )
 
 
@@ -105,22 +127,27 @@ def extract_default_year(html: str) -> str:
 
 def build_cjsg_payload(
     hidden: dict,
-    pesquisa: str,
+    inp: InputCJSGTJRJ,
     *,
     ano_inicio: str = "",
     ano_fim: str = "",
     competencia: str = "1",
-    origem: str = "1",
-    tipo_acordao: bool = True,
-    tipo_monocratica: bool = True,
-    magistrado_codigo: str | None = None,
-    orgao_codigo: str | None = None,
 ) -> dict:
     """Monta o body URL-encoded para o POST ASPX do TJRJ.
 
-    ``hidden`` carrega os quatro hidden fields devolvidos por
-    :func:`extract_viewstate_fields`. ``g-recaptcha-response`` fica vazio
-    propositalmente — o widget e decorativo, o backend nao valida o token.
+    ``g-recaptcha-response`` fica vazio propositalmente — o widget e
+    decorativo, o backend nao valida o token.
+
+    Args:
+        hidden: Os quatro hidden fields devolvidos por
+            :func:`extract_viewstate_fields`.
+        inp: Busca validada; dela saem o termo, a origem, os tipos de
+            decisao e os codigos de magistrado e orgao.
+        ano_inicio: Valor de ``cmbAnoInicio``. Fica fora de ``inp`` porque o
+            form vai primeiro com o ano padrao e so depois recebe o ano
+            conferido contra o combo da origem (ver :func:`_init_session`).
+        ano_fim: Valor de ``cmbAnoFim``, como ``ano_inicio``.
+        competencia: Valor de ``cmbCompetencia``, como ``ano_inicio``.
     """
     data = {
         "__EVENTTARGET": f"{_FIELD_PREFIX}btnPesquisar",
@@ -131,10 +158,10 @@ def build_cjsg_payload(
         "__EVENTVALIDATION": hidden.get("__EVENTVALIDATION", ""),
         _BLOCKED_WORDS_FIELD: hidden.get(_BLOCKED_WORDS_FIELD, ""),
         f"{_FIELD_PREFIX}hfCodRamos": "",
-        f"{_FIELD_PREFIX}hfCodMags": magistrado_codigo or "",
-        f"{_FIELD_PREFIX}hfCodOrgs": orgao_codigo or "",
-        f"{_FIELD_PREFIX}txtTextoPesq": pesquisa,
-        f"{_FIELD_PREFIX}cmbOrigem": origem,
+        f"{_FIELD_PREFIX}hfCodMags": inp.magistrado_codigo or "",
+        f"{_FIELD_PREFIX}hfCodOrgs": inp.orgao_codigo or "",
+        f"{_FIELD_PREFIX}txtTextoPesq": inp.pesquisa,
+        f"{_FIELD_PREFIX}cmbOrigem": inp.origem,
         f"{_FIELD_PREFIX}cmbAnoInicio": ano_inicio,
         f"{_FIELD_PREFIX}cmbAnoFim": ano_fim,
         f"{_FIELD_PREFIX}cmbCompetencia": competencia,
@@ -152,14 +179,16 @@ def build_cjsg_payload(
         f"{_FIELD_PREFIX}chkIntTeor": "on",
         "g-recaptcha-response": "",
     }
-    if tipo_acordao:
+    if inp.tipo_acordao:
         data[f"{_FIELD_PREFIX}chkAcordao"] = "on"
-    if tipo_monocratica:
+    if inp.tipo_monocratica:
         data[f"{_FIELD_PREFIX}chkDecMon"] = "on"
     return data
 
 
-def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: str, fallback: str) -> str:
+def _valor_do_form(  # noqa: PLR0913 - campo do form, valor pedido, origem e padrao, sem estrutura comum
+    html: str, campo: str, nome: str, valor: str | None, origem: str, fallback: str,
+) -> str:
     """Devolve o valor de ``campo`` para a busca, conferido contra o ``<select>`` do form.
 
     Vazio vira o padrao do navegador: a opcao marcada ou, sem ela, a primeira
@@ -178,18 +207,7 @@ def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: 
     return valor
 
 
-def _init_session(
-    request_fn: RequestFn,
-    pesquisa: str,
-    ano_inicio: str | None,
-    ano_fim: str | None,
-    competencia: str | None,
-    origem: str,
-    tipo_acordao: bool,
-    tipo_monocratica: bool,
-    magistrado_codigo: str | None,
-    orgao_codigo: str | None,
-) -> str:
+def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
     """Submete o form de busca e devolve o ``PageSeq`` que o servidor deu a ela.
 
     O servidor numera as buscas de uma mesma sessao ASP.NET (0, 1, 2...) e
@@ -202,23 +220,16 @@ def _init_session(
     vira o ano mais antigo da origem. Valor que o combo da origem nao oferece
     levanta ``ValueError``.
     """
+    origem = inp.origem
+    ano_inicio = str(inp.ano_inicio) if inp.ano_inicio is not None else None
+    ano_fim = str(inp.ano_fim) if inp.ano_fim is not None else None
     resp = request_fn("GET", FORM_URL, perfil="formulario")
-    html = resp.text
+    html = exigir_pagina(resp.text, _FORMULARIO, url=FORM_URL)
     # Anos e competencia aqui sao os padroes do form inicial e so alimentam o
     # postback de origem; os da busca saem do form da origem, mais abaixo. O
     # backend exige anos nao-vazios (refs #278).
     default_year = extract_default_year(html)
-    data = build_cjsg_payload(
-        hidden=extract_viewstate_fields(html),
-        pesquisa=pesquisa,
-        ano_inicio=default_year,
-        ano_fim=default_year,
-        origem=origem,
-        tipo_acordao=tipo_acordao,
-        tipo_monocratica=tipo_monocratica,
-        magistrado_codigo=magistrado_codigo,
-        orgao_codigo=orgao_codigo,
-    )
+    data = build_cjsg_payload(extract_viewstate_fields(html), inp, ano_inicio=default_year, ano_fim=default_year)
     if _selected_option(html, "cmbOrigem") != origem:
         # Trocar a origem no mesmo POST da busca dispara o evento de troca de
         # cmbOrigem no servidor, que recarrega os combos de ano no padrao (ano
@@ -228,7 +239,8 @@ def _init_session(
         # anos e a competencia padrao do form inicial: a ``"3"`` (Fazendaria),
         # por exemplo, so existe depois que a Turma Recursal carrega.
         postback = dict(data, __EVENTTARGET=f"{_FIELD_PREFIX}cmbOrigem")
-        html = request_fn("POST", FORM_URL, data=postback, perfil="formulario").text
+        resp = request_fn("POST", FORM_URL, data=postback, perfil="formulario")
+        html = exigir_pagina(resp.text, _FORMULARIO, url=FORM_URL)
         data.update(extract_viewstate_fields(html))
     # Cada origem tem seus combos: os Tribunais de Alcada vao de 1975 a 1998,
     # o de Alcada Criminal so tem a competencia "2" e o Conselho da
@@ -242,7 +254,7 @@ def _init_session(
     for campo, nome, valor, fallback in (
         ("cmbAnoInicio", "ano_inicio", ano_inicio, default_year),
         ("cmbAnoFim", "ano_fim", ano_fim, default_year),
-        ("cmbCompetencia", "competencia", competencia, "1"),
+        ("cmbCompetencia", "competencia", inp.competencia, "1"),
     ):
         data[_FIELD_PREFIX + campo] = _valor_do_form(html, campo, nome, valor, origem, fallback)
     resp = request_fn("POST", FORM_URL, data=data, allow_redirects=True, perfil="formulario")
@@ -255,7 +267,13 @@ def _init_session(
     return page_seq[0]
 
 
-def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict:
+def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict[str, Any]:
+    """A página ``num_pagina_0`` (0-based) da busca ``page_seq``: o objeto ``d`` do JSON.
+
+    Raises:
+        PaginaInesperadaError: A resposta não traz ``d.DocumentosConsulta``.
+            Antes, o ``d`` ausente valia ``{}``, e a página saía vazia.
+    """
     payload = {"numPagina": num_pagina_0, "pageSeq": page_seq}
     resp = request_fn(
         "POST",
@@ -268,54 +286,48 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
         perfil="cjsg",
     )
     resp.encoding = "utf-8"
-    data: dict = resp.json().get("d", {})
-    return data
+    dados = corpo_json_objeto(resp).get("d")  # ``None`` também na sessão perdida, que volta em HTML
+    return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
 
 def cjsg_download(
-    pesquisa: str,
-    paginas,
+    inp: InputCJSGTJRJ,
     *,
     request_fn: RequestFn,
-    ano_inicio: str | None,
-    ano_fim: str | None,
-    competencia: str | None,
-    origem: str,
-    tipo_acordao: bool,
-    tipo_monocratica: bool,
-    magistrado_codigo: str | None,
-    orgao_codigo: str | None,
     sleep_time: float,
+    retomada: Retomada | None = None,
 ) -> list:
     """Run a TJRJ search and return the raw JSON page payloads.
 
     Args:
+        inp: Busca validada. ``pesquisa`` vai em ``txtTextoPesq``, ``origem``
+            em ``cmbOrigem``, ``tipo_acordao``/``tipo_monocratica`` marcam
+            ``chkAcordao``/``chkDecMon``, ``magistrado_codigo`` e
+            ``orgao_codigo`` vao em ``hfCodMags``/``hfCodOrgs``.
+            ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o
+            padrao do form da origem (ver :func:`_init_session`).
+            ``paginas`` sao as paginas pedidas; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJRJScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        sleep_time: Pausa, em segundos, antes de cada pagina depois da
+            primeira.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta.
     """
-    page_seq = _init_session(
-        request_fn=request_fn,
-        pesquisa=pesquisa,
-        ano_inicio=ano_inicio,
-        ano_fim=ano_fim,
-        competencia=competencia,
-        origem=origem,
-        tipo_acordao=tipo_acordao,
-        tipo_monocratica=tipo_monocratica,
-        magistrado_codigo=magistrado_codigo,
-        orgao_codigo=orgao_codigo,
-    )
+    page_seq = _init_session(request_fn, inp)
+    # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
+    # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
     first = _fetch_page(request_fn, 0, page_seq)
-    total = int(first.get("TotalDocs") or 0)
-    n_pags = max(1, math.ceil(total / RESULTS_PER_PAGE)) if total else 1
-
-    results: list = []
-    for pagina in paginas_no_intervalo(paginas, n_pags, tribunal="TJRJ"):
-        if pagina == 1:
-            results.append(first)
-            continue
-        time.sleep(sleep_time)
-        data = _fetch_page(request_fn, pagina - 1, page_seq)
-        results.append(data)
-    return results
+    return baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
+        partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
+        tribunal="TJRJ",
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        pagina_1=first,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
+        itens="documentos",
+        retomada=retomada,
+    )

@@ -95,6 +95,43 @@ Excecoes: TJMT tambem salva `cjsg/config.json` porque o scraper consulta
 samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 (LF, campos voláteis, processos que evoluem) estão no docstring do script.
 
+## TJPE cpopg
+
+`python -m tests.fixtures.capture.tjpe_cpopg` recaptura os samples da
+consulta pública do PJe de 1º grau. Precisa do extra `waf` (`uv sync --extra
+dev --extra waf` e `uv run playwright install chromium`): quando o AWS WAF
+desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
+Às vezes o WAF não desafia nem o cliente de linha de comando e responde o
+formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
+`waf_challenge.html` já gravado e grava os demais samples. Outro status (403,
+5xx) ou uma página que não é desafio nem formulário interrompe a captura.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `cpopg/form_initial.html` | formulário da consulta, de onde saem os IDs JSF (`j_idNNN`) |
+| `cpopg/search_one_result.html` | busca pelo `FOUND_CNJ` do script, com o token `ca` do detalhe |
+| `cpopg/detail_normal.html` | detalhe do `FOUND_CNJ`: movimentações e documentos numa página só, com 2 ou mais documentos |
+| `cpopg/search_no_results.html` | busca pelo `MISSING_CNJ`, sem token `ca` |
+| `cpopg/detail_paginated.html` | detalhe do `PAGINATED_CNJ`: 16 movimentações, 15 na página 1 e o paginador do Richfaces; documentos numa página só |
+| `cpopg/movs_page_2.html` | a página 2 das movimentações do `PAGINATED_CNJ` (POST do paginador, da mesma consulta), com a linha que falta |
+| `cpopg/waf_challenge.html` | página de desafio do AWS WAF (HTTP 202), pedida com `curl/8.7.1` + `Accept: text/html` |
+| `cpopg/search_sessao_expirada.html` | a busca do `MISSING_CNJ` numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
+| `cpopg/movs_page_sessao_expirada.html` | a página 2 das movimentações pedida numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
+| `cpopg/detail_acesso_negado.html` | o detalhe com um token `ca` que não vem de nenhuma busca: "Acesso negado!", com HTTP 200 |
+| `cpopg/peca_sessao_expirada.html` | o formulário de busca, aonde a peça pedida numa sessão sem o cookie do formulário chega depois de passar pelo `login.seam` |
+| `cpopg/peca.html` | a primeira peça do `PAGINATED_CNJ` no visualizador (`documentoSemLoginHTML.seam`), com o link "Gerar PDF" (`idProcDocBin`) que o raspador confere |
+| `cpopg/peca_erro.html` | a página de erro do PJe (`error.seam`), aonde vai a peça pedida com um `ca` válido e um `idProcessoDoc` que não existe |
+
+O `jsessionid`, o nó do servidor, os tokens dos links das peças e as chaves do
+desafio mudam a cada captura; as buscas vêm idênticas. Os contratos leem esses
+valores do próprio sample, mas os IDs JSF do formulário (`j_id245`, `j_id163`)
+ficam escritos no contrato: confira-os a cada recaptura, como o campo do
+slider das movimentações de `detail_paginated.html` (`j_id147:j_id562:j_id563`).
+Se o `FOUND_CNJ` passar de uma página de movimentações ou de documentos, ou o
+`PAGINATED_CNJ` deixar de ter exatamente uma página extra de movimentações, o
+script para e pede outro CNJ; nada é gravado antes de todas as respostas
+serem conferidas.
+
 ## Agregadores
 
 ### JusBR (PDPJ-CNJ)
@@ -113,7 +150,6 @@ JUSBR_JWT=<token> JUSBR_CNJ_1=<cnj-real> JUSBR_CNJ_2=<outro-cnj-real> \
 | `JUSBR_JWT` | sim | JWT valido obtido do devtools do navegador logado em `portaldeservicos.pdpj.jus.br`. |
 | `JUSBR_CNJ_1` | sim | CNJ real (com ou sem mascara) que retorne 1+ processo. Sera substituido por `00000000000000000000` no sample. |
 | `JUSBR_CNJ_2` | sim | Segundo CNJ real para o cenario `list[str]`. Substituido por `11111111111111111111`. |
-| `JUSBR_CNJ_NO_RESULTS` | nao | Mantido por compatibilidade, mas hoje sem efeito util (ver nota abaixo). Default: `9999999-99.9999.9.99.9999`. |
 
 Saida em `tests/jusbr/samples/`:
 
@@ -122,16 +158,13 @@ Saida em `tests/jusbr/samples/`:
 | `cpopg/typical_single.json` | resposta do `GET /api/v2/processos/?numeroProcesso=...` (1 item). |
 | `cpopg/typical_single_details.json` | resposta do `GET /api/v2/processos/{numeroOficial}`. |
 | `cpopg/list_two_first*.json` + `list_two_second*.json` | par de capturas para o cenario `list[str]`. |
-| `cpopg/no_results.json` | `{"content": []}` — **escrito a mao** (ver nota). |
 | `documents/text_typical.txt` | texto de um documento (UTF-8, PII redatada e truncado). |
 | `documents/binary_typical.bin` | HTML do documento, redatado e truncado (~8 KB). |
 
-> **`no_results.json` e escrito a mao, nao capturado.** A API V2 do PDPJ
-> responde `HTTP 404` (com JSON de erro) para CNJ inexistente — nunca
-> `HTTP 200` com `content: []`. Logo o cenario "lista vazia" do contrato nao
-> e observavel no backend; o sample e a lista vazia trivial `{"content": []}`.
-> O capture aborta com 404 ao tentar o `JUSBR_CNJ_NO_RESULTS`, **depois** de ja
-> ter gravado os demais samples — esse erro final e esperado e inofensivo.
+> **Sem sample de "nenhum resultado".** A API V2 do PDPJ responde `HTTP 404`
+> (com JSON de erro) para CNJ inexistente, nunca `HTTP 200` com
+> `content: []`. Os testes cobrem esse caminho com `status=404`, sem sample.
+ado e inofensivo.
 
 **Sanitizacao agressiva pos-captura** acontece automaticamente:
 
@@ -156,8 +189,9 @@ cookies reais do Firefox); candidato a cassette VCR na Fase 4 da #113.
 `DatajudScraper.listar_processos`. O DataJud expoe o indice Elasticsearch
 da CNJ via API publica (`api-publica.datajud.cnj.jus.br`). A
 `DEFAULT_API_KEY` publicada na documentacao oficial fica embutida em
-`aggregators/datajud/client.py` e o script reusa via import — nada de
-env vars.
+`aggregators/datajud/client.py` e o script reusa via import. Quando o CNJ
+a recusa (HTTP 401), `JUSCRAPER_DATAJUD_API_KEY` passa a chave vigente,
+publicada em https://datajud-wiki.cnj.jus.br/api-publica/acesso.
 
 Diferencas vs. familia 1B:
 
@@ -174,6 +208,7 @@ Saida em `tests/datajud/samples/listar_processos/`:
 | `results_normal_page_02.json` | mesma busca + `search_after` do hit final da p1. |
 | `single_page.json` | `numero_processo=<CNJ_TJSP>` + `tamanho_pagina=1000`: 1 hit (`< tamanho_pagina` forca break). |
 | `no_results.json` | `numero_processo="00000000000000000000"` (estruturalmente valido, inexistente): `hits.hits == []`. |
+| `chave_invalidada_401.json` | corpo do HTTP 401 com a `CHAVE_INVALIDADA` (chave publica que o CNJ invalidou em dezembro de 2026). Gravado primeiro, porque nao depende de chave valida. |
 
 Saneamento pos-captura: remove `highlight` (defesa) e trunca arrays
 residuais de `movimentos`/`movimentacoes` no `_source` — capturas usam
@@ -183,5 +218,6 @@ O body Elasticsearch e construido por
 `build_listar_processos_payload` em `aggregators/datajud/download.py` —
 a mesma funcao usada pelo client em producao. O capture e os contratos
 em `tests/datajud/test_listar_processos_*_contract.py` importam dessa
-funcao, atendendo a regra 12 do CLAUDE.md (capture e producao falham
+funcao, atendendo ao item 13 ("Payload builders públicos") de
+`CONTRIBUTING.md` > **Adding a new tribunal** (capture e producao falham
 juntos quando o body real do scraper muda).

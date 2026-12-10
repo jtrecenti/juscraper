@@ -11,9 +11,57 @@ import pandas as pd
 import pytest
 
 import juscraper
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
-from juscraper.courts._esaj.cjpg_parse import cjpg_n_pags, cjpg_n_results, cjpg_parse_manager, cjpg_parse_single
-from tests._helpers import load_sample, load_sample_bytes
+from juscraper.courts._esaj.cjpg_parse import (
+    cjpg_n_itens,
+    cjpg_n_pags,
+    cjpg_n_results,
+    cjpg_parse_manager,
+    cjpg_parse_single,
+)
+from juscraper.courts.tjsp.client import TJSPScraper
+from juscraper.utils.pagination import selecao_de_paginas
+from tests._helpers import load_sample, load_sample_bytes, relogio_do_intervalo
+
+
+def _pagina(corpo: str) -> str:
+    """Envelope mínimo para os casos de borda que nenhuma página real do eSAJ traz."""
+    return f"<!DOCTYPE html><html><body>{corpo}</body></html>"
+
+
+def _linhas_de_resultado(quantidade: int) -> str:
+    linhas = "".join(f'<tr class="fundocinza1"><td>processo {n}</td></tr>' for n in range(1, quantidade + 1))
+    return f'<div id="divDadosResultado"><table>{linhas}</table></div>'
+
+
+# Layouts que a página atual do eSAJ não traz, sem o resumo "Resultados X a Y
+# de N" nem o aviso de busca vazia no ``div.aviso``: célula ``bgcolor`` sem a
+# palavra "resultado", resumo "Página N, total X", texto em que só o maior
+# número serviria, sentença que cita um marcador de busca vazia e linhas sem
+# paginação. A cascata antiga tirava deles um total; agora a contagem levanta.
+# O HTML mínimo fica aqui, e não em ``samples/``, porque não é resposta do tribunal.
+_SEM_CONTAGEM = {
+    "bgcolor_legacy": '<table><tr><td bgcolor="#EEEEEE">Mostrando 1 a 10 de 25 ocorrências</td></tr></table>',
+    "page_summary": "<table><tr><td>Página 1, total 31 registros encontrados</td></tr></table>",
+    "max_number_fallback": "<table><tr><td>Resultados exibidos: itens 1 a 10; total = 47 ocorrências</td></tr></table>",
+    "marcador_de_zero_na_sentenca": (
+        '<div id="divDadosResultado"><table><tr class="fundocinza1">'
+        "<td>Não foram encontrados bens penhoráveis.</td></tr></table></div>"
+    ),
+    "linhas_sem_paginacao": _linhas_de_resultado(3),
+    "pagina_cheia_sem_paginacao": _linhas_de_resultado(10),
+    "conteiner_vazio": '<div id="divDadosResultado"></div>',
+    "resumo_sem_numero": "<table><tr><td>Resultados temporariamente indisponíveis</td></tr></table>",
+}
+# Das páginas sem contagem, as que não são página de resultados (sem ``#divDadosResultado``).
+_FORA_DE_RESULTADOS = {nome: corpo for nome, corpo in _SEM_CONTAGEM.items() if "divDadosResultado" not in corpo}
+
+
+@pytest.fixture(scope="module")
+def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
+    return tjsp.cjpg('direito', paginas=range(1, 3))
 
 
 @pytest.mark.integration
@@ -21,14 +69,13 @@ class TestCJPGIntegration:
     """Integration tests for CJPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cjpg_basic_search(self):
+    def test_cjpg_basic_search(self, cjpg_direito):
         """Test basic CJPG search functionality."""
-        results = self.scraper.cjpg('golpe do pix', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -43,9 +90,9 @@ class TestCJPGIntegration:
 
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_pagination(self):
+    def test_cjpg_pagination(self, cjpg_direito):
         """Test CJPG pagination."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 3))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -60,9 +107,9 @@ class TestCJPGIntegration:
         )
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_result_structure(self):
+    def test_cjpg_result_structure(self, cjpg_direito):
         """Test that CJPG results have expected structure."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
 
@@ -70,32 +117,35 @@ class TestCJPGIntegration:
             # Check for expected columns
             assert len(results.columns) > 0
 
+    def test_baixar_sentenca_pelos_codigos_da_primeira_linha(self, cjpg_direito, tmp_path):
+        linha = cjpg_direito.iloc[0]
+        caminho = self.scraper.baixar_sentenca(
+            linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
+        )
+        assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+    def test_baixar_sentencas_da_primeira_linha(self, cjpg_direito, tmp_path):
+        resultado = self.scraper.baixar_sentencas(cjpg_direito.head(1), diretorio=str(tmp_path))
+        assert resultado["motivo_falha"].tolist() == [None]
+        assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
+
 
 class TestCJPGUnit:
     """Unit tests for CJPG parsing functions."""
 
-    def test_cjpg_n_pags_extraction(self):
-        """Test extracting page count from CJPG HTML (legacy format)."""
-        html = load_sample('tjsp', 'cjpg/results_legacy.html')
-        n_pags = cjpg_n_pags(html)
-        # "Mostrando 1 a 10 de 25 resultados" → 25/10 = 3 pages (ceil)
-        assert n_pags == 3
-
     def test_cjpg_n_pags_novo_formato(self):
-        """Test extracting page count from current TJSP CJPG HTML.
+        """Página real do TJSP, com "Resultados 1 a 10 de N".
 
         Regression for the bug where TJSP changed the pagination text from
         "Mostrando 1 a 10 de N resultados" to "Resultados 1 a 10 de N",
         breaking the original regex (which required "resultado" after the
         number).
         """
-        html = load_sample('tjsp', 'cjpg/results_novo_formato.html')
-        n_pags = cjpg_n_pags(html)
-        # "Resultados 1 a 10 de 39764" → ceil(39764/10) = 3977
-        assert n_pags == 3977
+        html = load_sample('tjsp', 'cjpg/results_normal_page_01.html')
+        # "Resultados 1 a 10 de 3565472" → ceil(3565472/10) = 356548
+        assert cjpg_n_pags(html) == 356548
 
     @pytest.mark.parametrize("n_results,expected_pags", [
-        (1, 1),       # 1 result -> 1 page
         (10, 1),      # exact multiple: 1 page (was incorrectly 2 in old code)
         (11, 2),      # 2 pages
         (20, 2),      # exact multiple
@@ -103,45 +153,38 @@ class TestCJPGUnit:
         (39764, 3977),  # current TJSP real value
     ])
     def test_cjpg_n_pags_ceiling(self, n_results, expected_pags):
-        """Ceiling division: results / 10 rounded up. Covers exact multiples."""
-        html = (
-            '<html><body><table><tr><td>'
-            f'Resultados 1 a 10 de {n_results}'
-            '</td></tr></table></body></html>'
-        )
-        assert cjpg_n_pags(html) == expected_pags
+        """Ceiling division: results / 10 rounded up. Página real (10 linhas) com o total trocado."""
+        html = load_sample('tjsp', 'cjpg/results_normal_page_01.html')
+        assert 'de 3565472' in html
+        assert cjpg_n_pags(html.replace('de 3565472', f'de {n_results}')) == expected_pags
+
+    def test_cjpg_n_pags_linhas_alem_da_contagem_levantam(self):
+        """A página real traz 10 linhas; contagem 1 não é a desta página."""
+        html = load_sample('tjsp', 'cjpg/results_normal_page_01.html').replace('de 3565472', 'de 1')
+        with pytest.raises(PaginaInesperadaError, match="contagem diz 1"):
+            cjpg_n_pags(html)
 
     def test_cjpg_n_pags_missing_selector(self):
-        """Test that missing pagination selector raises ValueError."""
+        """Página sem contagem levanta ``PaginaInesperadaError`` (herda de ``ValueError``)."""
         html = "<html><body><p>No pagination</p></body></html>"
-        with pytest.raises(ValueError, match="Não foi possível encontrar"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjpg_n_pags(html)
 
     def test_cjpg_parse_single(self):
         """Test parsing a single CJPG results page."""
-        html = load_sample('tjsp', 'cjpg/results_legacy.html')
+        df = cjpg_parse_single(Path(__file__).parent / "samples/cjpg/single_page.html")
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
-            f.write(html)
-            temp_path = f.name
-
-        try:
-            df = cjpg_parse_single(temp_path)
-
-            assert isinstance(df, pd.DataFrame)
-            assert len(df) == 2  # Two processes in sample
-
-            # Check first process
-            assert df.iloc[0]['id_processo'] == '1001796-12.2024.8.26.0699'
-            assert df.iloc[0]['cd_processo'] == 'JF0004W7G0000'
-            assert 'Procedimento do Juizado Especial Cível' in df.iloc[0].get('classe', '')
-            assert 'decisao' in df.columns
-        finally:
-            Path(temp_path).unlink()
+        assert len(df) == 2  # "jurimétrica" trouxe duas sentenças
+        assert df.iloc[0]['id_processo'] == '0003880-96.2022.8.26.0529'
+        assert df.iloc[0]['cd_processo'] == 'EP0005URT0000'
+        assert df.iloc[0]['classe'] == 'Cumprimento de sentença'
+        # A segunda sentença vem sem a linha "Classe:".
+        assert pd.isna(df.iloc[1]['classe'])
+        assert df['decisao'].str.startswith('SENTENÇA').all()
 
     def test_cjpg_parse_manager_directory(self):
         """Test parsing multiple CJPG files from directory."""
-        html = load_sample('tjsp', 'cjpg/results_legacy.html')
+        html = load_sample('tjsp', 'cjpg/single_page.html')
 
         with tempfile.TemporaryDirectory() as temp_dir:
             file1 = Path(temp_dir) / 'page1.html'
@@ -177,41 +220,51 @@ class TestCJPGUnit:
 class TestCJPGNResults:
     """Tests do helper :func:`cjpg_n_results` (issue #92)."""
 
-    def test_extracts_raw_count_legacy_format(self):
-        """Legacy 'Mostrando 1 a 10 de 25 resultados' -> 25."""
-        html = load_sample("tjsp", "cjpg/results_legacy.html")
-        assert cjpg_n_results(html) == 25
-
     def test_extracts_raw_count_novo_formato(self):
-        """Novo formato 'Resultados 1 a 10 de 39764' -> 39764."""
-        html = load_sample("tjsp", "cjpg/results_novo_formato.html")
-        assert cjpg_n_results(html) == 39764
+        """Página real: 'Resultados 1 a 10 de 3565472' -> 3565472."""
+        html = load_sample("tjsp", "cjpg/results_normal_page_01.html")
+        assert cjpg_n_results(html) == 3565472
 
-    @pytest.mark.parametrize(
-        ("sample", "expected"),
-        [
-            ("count_bgcolor_legacy.html", 25),
-            ("count_page_summary.html", 31),
-            ("count_max_number_fallback.html", 47),
-            ("results_normal_page_01.html", 3565472),
-        ],
-    )
-    def test_selector_and_text_cascades(self, sample, expected):
-        """Characterizes the CJPG-only selectors and shared text cascade."""
-        html = load_sample("tjsp", f"cjpg/{sample}")
-        assert cjpg_n_results(html) == expected
+    def test_single_page_conta_os_dois_resultados(self):
+        """Página real com "Resultados 1 a 2 de 2": conta 2, e não o link da página "1" (#740)."""
+        html = load_sample("tjsp", "cjpg/single_page.html")
+        assert cjpg_n_results(html) == 2
+        assert cjpg_n_pags(html) == 1
 
-    def test_counts_result_rows_when_pagination_marker_is_missing(self):
-        html = load_sample("tjsp", "cjpg/count_rows_fallback.html")
-        assert cjpg_n_results(html) == 3
+    def test_sentenca_com_marcador_de_zero_nao_zera_a_contagem(self):
+        """Sentenças que citam "não foram encontrados" não viram busca sem resultado."""
+        html = load_sample("tjsp", "cjpg/sentenca_nao_foram_encontrados.html")
+        assert cjpg_n_results(html) == 102853
 
-    def test_raises_when_full_page_has_no_pagination_marker(self):
-        html = load_sample("tjsp", "cjpg/count_truncated_full_page.html")
-        with pytest.raises(ValueError, match=r"página completa.*sem marcador"):
-            cjpg_n_results(html)
+    @pytest.mark.parametrize("corpo", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())
+    def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjpg_n_results(_pagina(corpo))
+
+    @pytest.mark.parametrize("corpo", _FORA_DE_RESULTADOS.values(), ids=_FORA_DE_RESULTADOS.keys())
+    def test_cjpg_n_itens_de_pagina_que_nao_e_de_resultados_e_none(self, corpo):
+        """Sem ``#divDadosResultado`` e sem o aviso de busca vazia, a página não conta linhas.
+
+        ``None``, e não ``0``: a conferência do download distingue a página que
+        não é de resultados (formulário, erro) da página de resultados vazia.
+        """
+        assert cjpg_n_itens(_pagina(corpo)) is None
+
+    def test_cjpg_n_itens_da_busca_vazia_e_zero(self):
+        assert cjpg_n_itens(load_sample("tjsp", "cjpg/no_results.html")) == 0
+
+    @pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
+    def test_aviso_de_busca_vazia_so_no_conteiner(self, sigla):
+        """A frase do aviso fora do ``div.aviso`` não é busca vazia (sample real de cada tribunal)."""
+        html = load_sample(sigla, "cjpg/no_results.html")
+        assert cjpg_n_results(html) == 0
+        fora = html.replace('class="aviso ', 'class="outroBloco ')
+        assert 'class="aviso' not in fora
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjpg_n_results(fora)
 
     def test_captcha_error_takes_precedence_over_zero_marker(self):
-        html = load_sample("tjsp", "cjpg/count_captcha_error.html")
+        html = _pagina('<div class="mensagemErro">Falha na verificação do captcha. Nenhum resultado encontrado.</div>')
         with pytest.raises(ValueError, match="Captcha não foi resolvido"):
             cjpg_n_results(html)
 
@@ -224,35 +277,24 @@ class TestCJPGNResults:
         html = load_sample("tjsp", "cjpg/no_results.html")
         assert zero_notice in html
         html = html.replace(zero_notice, "")
-        with pytest.raises(ValueError, match="Não foi possível encontrar o seletor"):
-            cjpg_n_results(html)
-
-    def test_empty_results_container_still_raises_missing_selector(self):
-        html = load_sample("tjsp", "cjpg/count_empty_results.html")
-        with pytest.raises(ValueError, match="Não foi possível encontrar o seletor"):
-            cjpg_n_results(html)
-
-    def test_raises_when_pagination_marker_has_no_number(self):
-        html = load_sample("tjsp", "cjpg/count_invalid_marker.html")
-        with pytest.raises(ValueError, match="Não foi possível extrair o número de resultados"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjpg_n_results(html)
 
     @pytest.mark.parametrize(
         ("counter", "expected"),
-        [(cjpg_n_results, 39764), (cjpg_n_pags, 3977)],
+        [(cjpg_n_results, 3565472), (cjpg_n_pags, 356548)],
     )
     def test_accepts_response_content_bytes(self, counter, expected):
-        html = load_sample_bytes("tjsp", "cjpg/results_novo_formato.html")
+        html = load_sample_bytes("tjsp", "cjpg/results_normal_page_01.html")
         assert counter(html) == expected
 
     def test_zero_results_returns_zero(self):
         html = load_sample("tjsp", "cjpg/no_results.html")
         assert cjpg_n_results(html) == 0
 
-    def test_n_pags_e_wrapper_que_aplica_ceil_div(self):
-        """``cjpg_n_pags`` permanece um wrapper sobre ``cjpg_n_results``."""
-        html = load_sample("tjsp", "cjpg/results_novo_formato.html")
-        assert cjpg_n_pags(html) == (39764 + 9) // 10
+    def test_n_pags_zero_sem_resultados(self):
+        """Busca sem resultados dá 0 páginas; o caso com resultados está em ``test_cjpg_n_pags_novo_formato``."""
+        assert cjpg_n_pags(load_sample("tjsp", "cjpg/no_results.html")) == 0
 
 
 class TestCJPGDownload1Based:
@@ -274,6 +316,9 @@ class TestCJPGDownload1Based:
             "juscraper.courts._esaj.cjpg_download.cjpg_n_pags",
             return_value=n_pags,
         )
+        # Páginas falsas: a conferência de cada uma é testada com samples reais no contrato.
+        mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_n_itens", return_value=10)
+        mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_chaves", return_value=[])
 
         path = cjpg_download(
             pesquisa="teste",
@@ -351,7 +396,7 @@ class TestCJPGDownload1Based:
         )
 
         assert isinstance(path, str)
-        count_pages.assert_called_once_with(r0_response.content)
+        count_pages.assert_called_once_with(r0_response.content, tribunal="TJSP")
 
     def test_zero_pages_still_saves_first_page(self, tmp_path, mocker):
         path, files, _, mock_session, _, _ = self._download_with_mocks(
@@ -366,7 +411,7 @@ class TestCJPGDownload1Based:
         assert mock_session.get.call_count == 1
 
     def test_sparse_page_list_discards_unavailable_pages(self, tmp_path, mocker):
-        sleep = mocker.patch("juscraper.courts._esaj.cjpg_download.time.sleep")
+        pausas = relogio_do_intervalo(mocker)
 
         _, files, _, mock_session, _, _ = self._download_with_mocks(
             tmp_path,
@@ -380,7 +425,7 @@ class TestCJPGDownload1Based:
         assert mock_session.get.call_args_list[1:] == [
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=3&conversationId=", timeout=_TIMEOUT)
         ]
-        sleep.assert_called_once_with(0.25)
+        assert pausas == [0.25]
 
     def test_pagina_zero_repetida_e_alem_do_total(self, tmp_path, mocker, caplog):
         """Página 0 e além do total saem num aviso no logger do tribunal; a repetida baixa uma vez."""
@@ -400,14 +445,14 @@ class TestCJPGDownload1Based:
 
     def test_aviso_sai_no_logger_do_tribunal_de_u_base(self, caplog):
         with caplog.at_level(logging.WARNING, logger="juscraper.tjms"):
-            assert _normalize_pages([1, 5], 2, "https://esaj.tjms.jus.br/") == [1]
+            assert _normalize_pages(selecao_de_paginas([1, 5]), 2, "https://esaj.tjms.jus.br/") == [1]
 
         assert [(r.name, r.getMessage()) for r in caplog.records] == [
             ("juscraper.tjms", "TJMS: página 5 fora do intervalo 1-2"),
         ]
 
     def test_range_step_preserves_page_order_and_request_urls(self, tmp_path, mocker):
-        sleep = mocker.patch("juscraper.courts._esaj.cjpg_download.time.sleep")
+        pausas = relogio_do_intervalo(mocker)
 
         _, files, _, mock_session, _, _ = self._download_with_mocks(
             tmp_path,
@@ -426,7 +471,7 @@ class TestCJPGDownload1Based:
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=3&conversationId=", timeout=_TIMEOUT),
             call("https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=5&conversationId=", timeout=_TIMEOUT),
         ]
-        assert sleep.call_args_list == [call(0.4), call(0.4)]
+        assert pausas == [0.4, 0.4]
 
     def test_count_error_saves_debug_html_and_preserves_cause(self, tmp_path, mocker, caplog):
         mock_session = MagicMock()
@@ -464,6 +509,22 @@ class TestCJPGDownload1Based:
             and str(debug_files[0]) in record.getMessage()
             for record in caplog.records
         )
+
+    def test_pagina_sem_contagem_mantem_o_tipo_do_erro(self, tmp_path):
+        """O formulário (sample real sem o aviso) no lugar da 1a página sobe como ``PaginaInesperadaError``."""
+        zero_notice = "Não foi encontrado nenhum resultado correspondente à busca realizada."
+        mock_session = MagicMock()
+        mock_session.get.return_value = self._make_mock_response(
+            load_sample("tjsp", "cjpg/no_results.html").replace(zero_notice, "")
+        )
+
+        with pytest.raises(PaginaInesperadaError, match=r"não traz a contagem.*HTML salvo em") as exc_info:
+            cjpg_download(
+                pesquisa="teste", session=mock_session, u_base="https://esaj.tjsp.jus.br/", download_path=str(tmp_path)
+            )
+
+        assert exc_info.value.tribunal == "TJSP"
+        assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
 
 
 class TestCJPGDateRangeValidation:
@@ -537,7 +598,7 @@ def test_cjpg_download_usa_diretorio_sem_alterar_download_path(tmp_path, mocker)
         return_value=str(alternativo),
     )
 
-    resultado = scraper.cjpg_download(paginas=1, diretorio=str(alternativo))
+    resultado = scraper.cjpg_download("dano", paginas=1, diretorio=alternativo)
 
     assert resultado == str(alternativo)
     assert scraper.download_path == str(tmp_path / "padrao")
@@ -553,7 +614,7 @@ def test_cjpg_download_sem_diretorio_usa_download_path(tmp_path, mocker):
         return_value=str(caminho),
     )
 
-    scraper.cjpg_download(paginas=1)
+    scraper.cjpg_download("dano", paginas=1)
 
     assert scraper.download_path == str(caminho)
     assert download.call_args.kwargs["download_path"] == str(caminho)
@@ -565,10 +626,6 @@ def test_cjpg_download_passa_a_sigla_do_tribunal_ao_download(tmp_path, mocker, t
         "juscraper.courts._esaj.cjpg.cjpg_download_mod", return_value=str(tmp_path),
     )
 
-    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download(paginas=1)
+    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download("dano", paginas=1)
 
     assert download.call_args.kwargs["tribunal"] == tribunal.upper()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

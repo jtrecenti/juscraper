@@ -17,6 +17,14 @@ def test_devolve_os_claims():
     assert validar_jwt(token) == {"sub": "tester", "exp": 9999999999}
 
 
+def test_aceita_token_com_audiencia():
+    """O token do SSO traz ``aud``; sem a chave pública, a audiência não é conferida."""
+    claims = {"sub": "tester", "aud": "portal-pdpj", "exp": 9999999999}
+    token = jwt.encode(claims, _HMAC_KEY, algorithm="HS256")
+
+    assert validar_jwt(token) == claims
+
+
 def test_token_vencido():
     token = jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256")
 

@@ -10,7 +10,8 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
-from tests._helpers import load_sample
+from juscraper.courts.tjto.schemas import InputCJPGTJTO
+from tests._helpers import corpo_enviado, load_sample
 
 CJPG_FIELDS = {
     "processo", "uuid", "classe", "tipo_julgamento", "assunto",
@@ -27,7 +28,7 @@ def _add_post(query: str, *, start: int, sample_path: str) -> None:
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(query, start=start, tip_criterio_inst="1"),
+            build_cjsg_payload(InputCJPGTJTO(pesquisa=query), start=start, instancia="1"),
             allow_blank=True,
         )],
     )
@@ -81,5 +82,5 @@ def test_cjpg_uses_instancia_1(mocker):
 
     jus.scraper("tjto").cjpg('"dano moral"', paginas=1)
 
-    body = responses.calls[0].request.body or ""
+    body = corpo_enviado(responses.calls[0].request)
     assert "tip_criterio_inst=1" in body

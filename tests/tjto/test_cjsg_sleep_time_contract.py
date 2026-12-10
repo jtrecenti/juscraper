@@ -12,7 +12,8 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
-from tests._helpers import load_sample
+from juscraper.courts.tjto.schemas import InputCJSGTJTO
+from tests._helpers import load_sample, relogio_do_intervalo
 
 SLEEP_VALUE = 0.42
 
@@ -25,7 +26,7 @@ def _add_post(query: str, *, start: int, sample_path: str, instancia: str = "2")
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(query, start=start, tip_criterio_inst=instancia),
+            build_cjsg_payload(InputCJSGTJTO(pesquisa=query), start=start, instancia=instancia),
             allow_blank=True,
         )],
     )
@@ -34,7 +35,7 @@ def _add_post(query: str, *, start: int, sample_path: str, instancia: str = "2")
 @responses.activate
 def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     """Valor passado em ``jus.scraper(..., sleep_time=X)`` aparece em ``time.sleep``."""
-    sleep_mock = mocker.patch("time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _add_post("dano moral", start=0, sample_path="cjsg/results_normal_page_01.html")
     _add_post("dano moral", start=20, sample_path="cjsg/results_normal_page_02.html")
 
@@ -42,8 +43,4 @@ def test_cjsg_respeita_sleep_time_do_construtor(mocker):
         "dano moral", paginas=range(1, 3),
     )
 
-    sleep_mock.assert_any_call(SLEEP_VALUE)
-    for call in sleep_mock.call_args_list:
-        assert call.args == (SLEEP_VALUE,), (
-            f"time.sleep chamado com valor inesperado: {call.args!r}"
-        )
+    assert pausas == [SLEEP_VALUE]

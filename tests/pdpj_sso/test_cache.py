@@ -1,10 +1,13 @@
 """Cache local da credencial e ordem de busca da credencial padrao."""
+import json
 import logging
+import re
 import sys
 
 import pytest
 
 import juscraper as jus
+from juscraper.aggregators._pdpj_sso import cache
 from juscraper.aggregators._pdpj_sso.cache import (
     caminho_cache,
     carregar_credencial_cache,
@@ -12,6 +15,7 @@ from juscraper.aggregators._pdpj_sso.cache import (
     salvar_credencial,
 )
 from juscraper.aggregators._pdpj_sso.credencial import CredencialPdpj
+from juscraper.aggregators._pdpj_sso.renovacao import AuthPdpj
 from tests.pdpj_sso._jwt import token
 
 
@@ -33,11 +37,26 @@ def test_arquivo_legivel_so_pelo_dono():
     assert caminho.parent.stat().st_mode & 0o777 == 0o700
 
 
-@pytest.mark.parametrize("conteudo", ["{nao e json", "[]", '{"refresh_token": "x"}'])
-def test_cache_corrompido_vira_none(conteudo):
+def _gravar_cache_bruto(conteudo: str) -> None:
     caminho = caminho_cache()
     caminho.parent.mkdir(parents=True)
     caminho.write_text(conteudo, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        "{nao e json",
+        "[]",
+        '{"refresh_token": "x"}',
+        # access_token que nao e texto
+        '{"access_token": ""}',
+        '{"access_token": 123}',
+        '{"access_token": null}',
+    ],
+)
+def test_cache_corrompido_vira_none(conteudo):
+    _gravar_cache_bruto(conteudo)
     assert carregar_credencial_cache() is None
 
 
@@ -88,6 +107,7 @@ def test_access_vencido_com_refresh_vigente_e_carregado():
     salvar_credencial(credencial)
     scraper = jus.scraper("jusbr")
     assert scraper.token == credencial.access_token
+    assert isinstance(scraper.session.auth, AuthPdpj)
     assert scraper.session.auth.credencial == credencial
 
 
@@ -116,3 +136,66 @@ def test_gravacao_que_falha_apaga_o_temporario_e_preserva_o_cache(mocker):
 
     assert [p.name for p in caminho_cache().parent.iterdir()] == ["pdpj_token.json"]
     assert carregar_credencial_cache() == anterior
+
+
+@pytest.mark.parametrize("xdg", [None, ""], ids=["sem-xdg", "xdg-vazio"])
+def test_caminho_sem_xdg_config_home_usa_o_config_da_casa(monkeypatch, tmp_path, xdg):
+    if xdg is None:
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    else:
+        monkeypatch.setenv("XDG_CONFIG_HOME", xdg)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert caminho_cache() == tmp_path / ".config" / "juscraper" / "pdpj_token.json"
+
+
+def test_primeira_gravacao_cria_as_pastas_que_faltam(monkeypatch, tmp_path):
+    """Sem ``~/.config`` (maquina nova), a gravacao cria a arvore inteira."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "nao" / "existe"))
+    credencial = CredencialPdpj(token())
+    assert salvar_credencial(credencial) == tmp_path / "nao" / "existe" / "juscraper" / "pdpj_token.json"
+    assert carregar_credencial_cache() == credencial
+
+
+def test_gravacao_escreve_num_temporario_oculto_na_pasta_do_cache(mocker):
+    """O temporario fica ao lado do destino, para o ``replace`` ser atomico, e nao aparece numa listagem comum."""
+    pasta = caminho_cache().parent
+    vistos: list[str] = []
+    dump_original = cache.json.dump
+
+    def dump(*args, **kwargs):
+        vistos.extend(p.name for p in pasta.iterdir())
+        dump_original(*args, **kwargs)
+
+    mocker.patch.object(cache.json, "dump", side_effect=dump)
+    salvar_credencial(CredencialPdpj(token()))
+
+    assert [re.fullmatch(r"\.pdpj_token\..*\.tmp", nome) is not None for nome in vistos] == [True]
+
+
+@pytest.mark.parametrize("refresh", ["", 5, None], ids=["vazio", "numero", "nulo"])
+def test_refresh_que_nao_e_texto_vira_none(refresh):
+    access = token()
+    _gravar_cache_bruto(json.dumps({"access_token": access, "refresh_token": refresh}))
+    assert carregar_credencial_cache() == CredencialPdpj(access, None)
+
+
+def test_token_do_ambiente_nao_le_nem_grava_o_cache_nas_renovacoes(monkeypatch):
+    """So a credencial que veio do cache renova pelo cache."""
+    monkeypatch.setenv("PDPJ_JWT", token())
+    auth = jus.scraper("pdpj").session.auth
+    assert isinstance(auth, AuthPdpj)
+    assert auth.ler_cache is None
+
+
+def test_credencial_do_cache_renova_pelo_cache():
+    salvar_credencial(CredencialPdpj(token(), token(7200)))
+    auth = jus.scraper("pdpj").session.auth
+    assert isinstance(auth, AuthPdpj)
+    assert auth.ler_cache is carregar_credencial_cache
+
+
+def test_variavel_de_ambiente_ausente_nao_gera_aviso(caplog):
+    salvar_credencial(CredencialPdpj(token()))
+    with caplog.at_level(logging.WARNING):
+        assert carregar_credencial_padrao(("PDPJ_JWT",)) is not None
+    assert caplog.text == ""

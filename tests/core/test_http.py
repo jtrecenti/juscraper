@@ -14,10 +14,21 @@ import numpy as np
 import pytest
 import requests
 import responses
+from urllib3 import HTTPConnectionPool
+from urllib3.connection import HTTPConnection
+from urllib3.exceptions import ConnectTimeoutError, MaxRetryError, NewConnectionError, ProtocolError
 
+import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.http import DEFAULT_POLICY, RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
+from juscraper.core.http import (
+    DEFAULT_POLICY,
+    RETRYABLE_STATUSES,
+    HTTPScraper,
+    RequestPolicy,
+    conexao_fechada_pelo_servidor,
+)
+from tests._helpers import queda_do_keep_alive
 
 URL = "https://example.test/api"
 
@@ -182,6 +193,23 @@ def test_request_with_retry_max_retries_param(probe, mocker):
         probe._request_with_retry("GET", URL, max_retries=2)
 
     assert exc.value.attempts == 2
+
+
+@pytest.mark.parametrize("sigla", sorted(jus._SCRAPERS))
+def test_construtor_recusa_argumento_desconhecido(sigla):
+    # Antes, o ``HTTPScraper`` guardava o nome errado em ``self.args``, sem efeito e sem aviso.
+    with pytest.raises(TypeError, match="'sleep_tim'"):
+        jus.scraper(sigla, sleep_tim=0)
+
+
+def test_recusa_lista_os_argumentos_e_aponta_politica_quando_ha_perfis():
+    with pytest.raises(TypeError, match=r"^_Probe\(\) não aceita o\(s\) argumento\(s\) 'max_retries', 'proxy'\.$"):
+        _Probe(max_retries=0, proxy="http://localhost")
+    # ``max_retries`` é campo de perfil: no raspador com perfis, a mensagem diz onde ajustá-lo.
+    with pytest.raises(TypeError, match=r"'max_retries'.*politica="):
+        jus.scraper("stf", max_retries=0)
+    with pytest.raises(TypeError, match=r"'proxy'\.$"):
+        jus.scraper("stf", proxy="http://localhost")
 
 
 def test_init_sets_user_agent_and_session():
@@ -501,7 +529,7 @@ def test_request_policy_aceita_escalares_do_numpy():
     politica = RequestPolicy(max_retries=np.int64(5), base_backoff=np.float64(2.5))
     assert (politica.max_retries, politica.base_backoff) == (5, 2.5)
     with pytest.raises(ValueError, match="max_retries deve ser"):
-        RequestPolicy(max_retries=np.True_)
+        RequestPolicy(max_retries=np.True_)  # type: ignore[arg-type]  # entrada inválida de propósito
 
 
 @pytest.mark.parametrize(
@@ -774,6 +802,145 @@ def test_corpo_comprimido_corrompido_nao_e_retentado(mocker):
     sleep_spy.assert_not_called()
 
 
+def _host_fora_do_ar() -> requests.ConnectionError:
+    """Conexão recusada como o ``requests`` a entrega: ``MaxRetryError`` com ``NewConnectionError``."""
+    erro = NewConnectionError(HTTPConnection("example.test"), "Connection refused")
+    return requests.ConnectionError(MaxRetryError(HTTPConnectionPool("example.test"), URL, erro))
+
+
+def _ok(status: int = 200) -> requests.Response:
+    resp = requests.Response()
+    resp.status_code = status
+    return resp
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (queda_do_keep_alive(), True),
+        (queda_do_keep_alive(ConnectionResetError(54, "Connection reset by peer")), True),
+        (queda_do_keep_alive(BrokenPipeError(32, "Broken pipe")), True),
+        # Host fora do ar ou recusando conexão: não é a corrida do keep-alive.
+        (_host_fora_do_ar(), False),
+        (requests.ConnectTimeout(MaxRetryError(HTTPConnectionPool("example.test"), URL, ConnectTimeoutError())), False),
+        (requests.ConnectionError("Remote end closed connection without response"), False),
+        (requests.ConnectionError(), False),
+        (requests.exceptions.ChunkedEncodingError(ProtocolError("Connection broken", ConnectionResetError())), False),
+        (requests.ReadTimeout(), False),
+    ],
+)
+def test_conexao_fechada_pelo_servidor(exc, esperado):
+    assert conexao_fechada_pelo_servidor(exc) is esperado
+
+
+def _servidor_que_fecha_a_conexao_reaproveitada() -> tuple[str, list[bytes]]:
+    """Servidor local keep-alive que fecha sem responder o 2º pedido da mesma conexão e atende o seguinte."""
+    srv = socket.create_server(("127.0.0.1", 0))
+    srv.settimeout(5)
+    resposta = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\n{}"
+    pedidos: list[bytes] = []
+
+    def atender() -> None:
+        with srv:
+            conn, _ = srv.accept()
+            with conn:
+                pedidos.append(conn.recv(65536))
+                conn.sendall(resposta)
+                pedidos.append(conn.recv(65536))  # o pedido que sai pela conexão reaproveitada fica sem resposta
+            conn, _ = srv.accept()
+            with conn:
+                pedidos.append(conn.recv(65536))
+                conn.sendall(resposta)
+
+    threading.Thread(target=atender, daemon=True).start()
+    return f"http://127.0.0.1:{srv.getsockname()[1]}/", pedidos
+
+
+def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
+    """O GET que sai pela conexão que o servidor fechou é repetido uma vez, por socket novo, sem espera.
+
+    Com socket e sessão reais: prova o formato da exceção do urllib3 que
+    :func:`conexao_fechada_pelo_servidor` reconhece, no perfil padrão, sem
+    ``retry_on_connection_error``.
+    """
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    url, pedidos = _servidor_que_fecha_a_conexao_reaproveitada()
+    probe = _Probe()
+
+    probe._request_with_retry("GET", url, timeout=5)
+    resp = probe._request_with_retry("GET", url, timeout=5)
+
+    assert resp.json() == {}
+    assert len(pedidos) == 3
+    sleep_spy.assert_not_called()
+
+
+@pytest.mark.parametrize("metodo", ["GET", "HEAD", "get"])
+def test_conexao_fechada_repetida_uma_vez_em_get_e_head(probe, mocker, metodo):
+    request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok()])
+
+    resp = probe._request_with_retry(metodo, URL)
+
+    assert resp.status_code == 200
+    assert request.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("metodo", "efeitos", "chamadas"),
+    [
+        # POST que guarda estado na sessão não é repetido às cegas (#440).
+        ("POST", [queda_do_keep_alive(), _ok()], 1),
+        ("PUT", [queda_do_keep_alive(), _ok()], 1),
+        ("DELETE", [queda_do_keep_alive(), _ok()], 1),
+        # Host fora do ar segue a política, que no padrão não retenta.
+        ("GET", [_host_fora_do_ar(), _ok()], 1),
+        # A segunda queda seguida sobe sem ``retry_on_connection_error``.
+        ("GET", [queda_do_keep_alive(), queda_do_keep_alive(), _ok()], 2),
+    ],
+    ids=["post", "put", "delete", "host-fora-do-ar", "segunda-queda"],
+)
+def test_queda_nao_repetida_sobe(probe, mocker, metodo, efeitos, chamadas):
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    request = mocker.patch.object(probe.session, "request", side_effect=efeitos)
+
+    with pytest.raises(requests.ConnectionError):
+        probe._request_with_retry(metodo, URL)
+
+    assert request.call_count == chamadas
+    sleep_spy.assert_not_called()
+
+
+def test_segunda_queda_seguida_segue_a_politica_com_retry_de_conexao(mocker):
+    """Com ``retry_on_connection_error``, a segunda queda gasta tentativa, com backoff; a seguinte repete de novo."""
+    class _P(HTTPScraper):
+        perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+            "p": RequestPolicy(max_retries=2, retry_on_connection_error=True),
+        }
+
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    probe = _P()
+    quedas = [queda_do_keep_alive() for _ in range(3)]
+    request = mocker.patch.object(probe.session, "request", side_effect=[*quedas, _ok()])
+
+    resp = probe._request_with_retry("GET", URL, perfil="p")
+
+    assert resp.status_code == 200
+    assert request.call_count == 4
+    assert [c.args[0] for c in sleep_spy.call_args_list] == [2.0]
+
+
+def test_repeticao_nao_gasta_tentativa_da_politica_de_status(probe, mocker):
+    """Com ``max_retries=2``, a queda repetida e o 503 ficam na 1ª tentativa; a 2ª ainda sai."""
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok(503), _ok()])
+
+    resp = probe._request_with_retry("GET", URL, max_retries=2)
+
+    assert resp.status_code == 200
+    assert request.call_count == 3
+    assert [c.args[0] for c in sleep_spy.call_args_list] == [2.0]
+
+
 def test_network_retry_exhausted_reraises_original(probe_perfis, mocker):
     """Esgotado, relança o próprio timeout (motivo ``timeout``), não ``RetryExhaustedError``."""
     request = mocker.patch.object(probe_perfis.session, "request", side_effect=requests.ReadTimeout())
@@ -903,3 +1070,13 @@ def test_expect_json_da_chamada_vence_o_perfil():
 
     assert resp.text == "<html></html>"
     assert DEFAULT_POLICY.expect_json is False
+
+
+@responses.activate
+def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
+    """400 é o primeiro status de erro: não volta como resposta nem é retentado."""
+    responses.add(responses.GET, URL, status=400)
+
+    with pytest.raises(requests.HTTPError):
+        probe._request_with_retry("GET", URL)
+    assert len(responses.calls) == 1

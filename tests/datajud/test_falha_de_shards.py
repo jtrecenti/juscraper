@@ -18,6 +18,8 @@ from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import load_sample
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 
 def _shards(failed: int, total: int = 5) -> dict[str, int]:
     return {"total": total, "successful": total - failed, "skipped": 0, "failed": failed}
@@ -46,7 +48,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any]]) -> list[dict[s
         return next(respostas)
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr(datajud_client.time, "sleep", lambda _: None)
     return chamadas
 
 
@@ -280,6 +281,8 @@ class TestContarProcessos:
 
         df = self._contar(monkeypatch, [self._contagem(), parcial])
 
+        assert df["tribunal"].tolist() == ["TJSP", "TJRS"]
+        assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["relation"].tolist() == ["eq", None]
         assert df["error"].tolist() == [
@@ -369,4 +372,4 @@ def test_resposta_parcial_com_total_invalido_na_pagina_1_cita_as_duas_causas(mon
     mensagem = str(exc_info.value)
     assert "timed_out" in mensagem
     assert "1 de 5 shard(s) falharam" in mensagem
-    assert "Resposta inválida: Campo 'hits.total'" in mensagem
+    assert "Resposta inválida: TypeError(\"Campo 'hits.total'" in mensagem
