@@ -393,14 +393,15 @@ def _sem_aninhadas(funcao: ast.AST) -> Iterator[ast.AST]:
             pendentes.extend(ast.iter_child_nodes(no))
 
 
-def _parametros(funcao: Funcao) -> list[str]:
+def _parametros(funcao: Funcao) -> list[ast.arg]:
     argumentos = funcao.args
-    return [arg.arg for arg in [*argumentos.posonlyargs, *argumentos.args, *argumentos.kwonlyargs]]
+    return [*argumentos.posonlyargs, *argumentos.args, *argumentos.kwonlyargs]
 
 
-def _tem_starred(argumentos: list[ast.expr]) -> bool:
-    """Algum ``*args`` entre os argumentos: depois dele, a posição não diz mais o parâmetro."""
-    return any(isinstance(argumento, ast.Starred) for argumento in argumentos)
+def _cria_excecao(valor: ast.expr | None) -> bool:
+    """``RuntimeError(...)``, ``Exception(...)``: o valor é uma exceção nova."""
+    nome = nome_chamado(valor) if valor is not None else None
+    return nome is not None and (nome.endswith("Error") or nome in {"Exception", "BaseException"})
 
 
 def _campos(classe: ast.ClassDef) -> list[str] | None:
@@ -455,13 +456,15 @@ class _FluxoDasMensagens:
 
     def __init__(self, arvores: dict[str, ast.Module]) -> None:
         self.escopo_de: dict[int, _Escopo] = {}
-        self.do_modulo: dict[tuple[str, str], list[Funcao]] = defaultdict(list)
+        self.do_modulo: dict[str, list[Funcao]] = defaultdict(list)
         self.chamadas: dict[str, list[tuple[ast.Call, _Escopo]]] = defaultdict(list)
         self.campos: dict[str, list[str]] = {}
-        self.metodos: dict[str, dict[str, list[Funcao]]] = defaultdict(lambda: defaultdict(list))
+        self.metodos: dict[tuple[str, str], list[Funcao]] = defaultdict(list)
+        self.guardados: dict[tuple[str, str], _Origens] = defaultdict(list)
         self.destinos: _Origens = []
         self._excecoes: dict[int, frozenset[str]] = {}
         self._ligacoes: dict[int, dict[str, list[ast.expr]]] = {}
+        self._retornos: dict[int, list[ast.expr]] = {}
         for modulo, arvore in arvores.items():
             self._indexar(arvore, _Escopo(modulo, (), None))
 
@@ -472,30 +475,51 @@ class _FluxoDasMensagens:
                 filho_escopo = _Escopo(escopo.modulo, (*escopo.funcoes, filho), escopo.classe)
                 self.escopo_de[id(filho)] = filho_escopo
                 if not escopo.funcoes and escopo.classe is None:
-                    self.do_modulo[(escopo.modulo, filho.name)].append(filho)
+                    self.do_modulo[filho.name].append(filho)
                 elif not escopo.funcoes and escopo.classe is not None:
-                    self.metodos[escopo.classe.name][filho.name].append(filho)
+                    self.metodos[(escopo.classe.name, filho.name)].append(filho)
             elif isinstance(filho, ast.ClassDef):
                 filho_escopo = _Escopo(escopo.modulo, escopo.funcoes, filho)
                 if (campos := _campos(filho)) is not None:
                     self.campos[filho.name] = campos
+            elif isinstance(filho, ast.Assign | ast.AnnAssign) and filho.value is not None:
+                self._guardar_em_self(filho, escopo)
             elif isinstance(filho, ast.Call):
                 self.destinos += [(destino, escopo) for destino in _destinos_da_chamada(filho)]
-                chamada = nome_de(filho.args[0]) if nome_chamado(filho) == "partial" and filho.args else None
-                self.chamadas[chamada or nome_chamado(filho) or ""].append((filho, escopo))
+                nome = nome_chamado(filho)
+                if nome == "partial" and filho.args:
+                    nome = nome_de(filho.args[0])
+                if nome is not None:
+                    self.chamadas[nome].append((filho, escopo))
             self._indexar(filho, filho_escopo)
+
+    def _guardar_em_self(self, atribuicao: ast.Assign | ast.AnnAssign, escopo: _Escopo) -> None:
+        """Guarda o valor de ``self.<atributo> = ...`` no corpo de um método, para ``origens_de_self``."""
+        if escopo.classe is None or len(escopo.funcoes) != 1 or atribuicao.value is None:
+            return
+        alvos = atribuicao.targets if isinstance(atribuicao, ast.Assign) else [atribuicao.target]
+        for alvo in alvos:
+            if isinstance(alvo, ast.Attribute) and nome_de(alvo.value) == "self":
+                self.guardados[(escopo.classe.name, alvo.attr)].append((atribuicao.value, escopo))
 
     def excecoes(self, funcao: Funcao) -> frozenset[str]:
         """Os nomes que são exceção em ``funcao``: ``except ... as``, parâmetro anotado ou desempacotado num laço.
 
-        O parâmetro de ``lambda`` com nome de exceção (``lambda exc: ...``) também conta.
+        Também contam o parâmetro de ``lambda`` com nome de exceção (``lambda
+        exc: ...``) e a variável anotada como exceção ou ligada a uma nova
+        (``causa = RuntimeError(...)``).
         """
         if id(funcao) not in self._excecoes:
-            nomes = {arg.arg for arg in [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
-                     if _anotada_como_excecao(arg.annotation)}
+            nomes = {arg.arg for arg in _parametros(funcao) if _anotada_como_excecao(arg.annotation)}
             for no in ast.walk(funcao):
                 if isinstance(no, ast.ExceptHandler) and no.name:
                     nomes.add(no.name)
+                elif isinstance(no, ast.Assign) and _cria_excecao(no.value):
+                    nomes |= {alvo.id for alvo in no.targets if isinstance(alvo, ast.Name)}
+                elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name) and (
+                    _anotada_como_excecao(no.annotation) or _cria_excecao(no.value)
+                ):
+                    nomes.add(no.target.id)
                 elif isinstance(no, ast.For | ast.AsyncFor | ast.comprehension):
                     nomes |= {alvo.id for alvo in ast.walk(no.target)
                               if isinstance(alvo, ast.Name) and _nome_de_excecao(alvo.id)}
@@ -516,9 +540,12 @@ class _FluxoDasMensagens:
             self._ligacoes[id(funcao)] = ligacoes
         return self._ligacoes[id(funcao)]
 
-    @staticmethod
-    def retornos(funcao: Funcao) -> list[ast.expr]:
-        return [no.value for no in _sem_aninhadas(funcao) if isinstance(no, ast.Return) and no.value is not None]
+    def retornos(self, funcao: Funcao) -> list[ast.expr]:
+        if id(funcao) not in self._retornos:
+            self._retornos[id(funcao)] = [
+                no.value for no in _sem_aninhadas(funcao) if isinstance(no, ast.Return) and no.value is not None
+            ]
+        return self._retornos[id(funcao)]
 
     def _do_corpo(self, funcoes: list[Funcao]) -> _Origens:
         """Os ``return`` de cada função, no escopo do corpo dela."""
@@ -535,14 +562,14 @@ class _FluxoDasMensagens:
             nomeado = argumento_nomeado(chamada, param)
             if nomeado is not None:
                 achados.append((nomeado, escopo))
-            elif 0 <= indice < len(posicionais) and not _tem_starred(posicionais[:indice]):
+            elif 0 <= indice < len(posicionais) and not any(isinstance(a, ast.Starred) for a in posicionais[:indice]):
                 achados.append((posicionais[indice], escopo))
         return achados
 
     def origens_do_nome(self, nome: str, escopo: _Escopo) -> _Origens | None:
         """De onde vem o valor de ``nome`` lido em ``escopo``; ``None`` quando não é do pacote (``len``, ``str``)."""
         for funcao in reversed(escopo.funcoes):
-            parametros = _parametros(funcao)
+            parametros = [arg.arg for arg in _parametros(funcao)]
             if nome in parametros:
                 if nome in self.excecoes(funcao):
                     return []
@@ -551,12 +578,11 @@ class _FluxoDasMensagens:
                     return self._argumentos(escopo.classe.name, parametros.index(nome) - 1, nome, metodo=False)
                 metodo = parametros[0] in {"self", "cls"}
                 return self._argumentos(funcao.name, parametros.index(nome), nome, metodo=metodo)
-            if nome in self.ligacoes(funcao):
-                return [(valor, self.escopo_de[id(funcao)]) for valor in self.ligacoes(funcao)[nome]]
-        funcoes = self.do_modulo.get((escopo.modulo, nome)) or [
-            funcao for (_, definida), lista in self.do_modulo.items() if definida == nome for funcao in lista
-        ]
-        return self._do_corpo(funcoes) if funcoes else None
+            if valores := self.ligacoes(funcao).get(nome):
+                return [(valor, self.escopo_de[id(funcao)]) for valor in valores]
+        funcoes = self.do_modulo.get(nome, [])
+        do_mesmo_modulo = [funcao for funcao in funcoes if self.escopo_de[id(funcao)].modulo == escopo.modulo]
+        return self._do_corpo(do_mesmo_modulo or funcoes) if funcoes else None
 
     def origens_de_self(self, atributo: str, escopo: _Escopo) -> _Origens | None:
         """``self.<atributo>`` num método: o ``return`` do método, o argumento do campo ou o valor guardado.
@@ -568,15 +594,9 @@ class _FluxoDasMensagens:
         classe = escopo.classe
         if classe is None:
             return None
-        if metodos := self.metodos[classe.name].get(atributo):
+        if metodos := self.metodos.get((classe.name, atributo)):
             return self._do_corpo(metodos)
-        atribuidos: _Origens = [
-            (no.value, self.escopo_de[id(metodo)])
-            for lista in self.metodos[classe.name].values() for metodo in lista
-            for no in _sem_aninhadas(metodo) if isinstance(no, ast.Assign | ast.AnnAssign) and no.value is not None
-            for alvo in (no.targets if isinstance(no, ast.Assign) else [no.target])
-            if isinstance(alvo, ast.Attribute) and alvo.attr == atributo and nome_de(alvo.value) == "self"
-        ]
+        atribuidos = self.guardados.get((classe.name, atributo), [])
         campos = self.campos.get(classe.name, [])
         if atributo not in campos:
             return atribuidos or None
@@ -598,12 +618,9 @@ class _FluxoDasMensagens:
             return [], chamada.args[:1]
         argumentos = [*chamada.args, *(kw.value for kw in chamada.keywords)]
         if isinstance(funcao, ast.Attribute) and nome_de(funcao.value) != "self":
-            # O objeto do método de ``str`` leva o texto; a constante (``" ".join``), não.
-            objeto = [] if isinstance(funcao.value, ast.Constant) else [funcao.value]
-            return [], [*objeto, *argumentos] if nome in _METODOS_DE_TEXTO else []
+            return [], [funcao.value, *argumentos] if nome in _METODOS_DE_TEXTO else []
         if isinstance(funcao, ast.Attribute):
-            da_classe = self.origens_de_self(funcao.attr, escopo) if nome_de(funcao.value) == "self" else None
-            return da_classe or [], []
+            return self.origens_de_self(funcao.attr, escopo) or [], []
         if isinstance(funcao, ast.Name):
             origens = self.origens_do_nome(funcao.id, escopo)
             if origens is not None:
@@ -662,9 +679,9 @@ def _formata_excecao(no: ast.AST, excecoes: frozenset[str]) -> bool:
 
     if isinstance(no, ast.FormattedValue):
         return e_excecao(no.value)
-    if isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id in {"str", "repr", "format"}:
-        return bool(no.args) and e_excecao(no.args[0])
-    if isinstance(no, ast.Call) and nome_chamado(no) == "format":
+    if isinstance(no, ast.Call) and (
+        nome_chamado(no) == "format" or (isinstance(no.func, ast.Name) and no.func.id in {"str", "repr"})
+    ):
         return any(e_excecao(valor) for valor in [*no.args, *(kw.value for kw in no.keywords)])
     if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Mod) and isinstance(no.left, ast.Constant):
         return any(e_excecao(valor) for valor in (no.right.elts if isinstance(no.right, ast.Tuple) else [no.right]))
@@ -756,15 +773,19 @@ def terceiro():
     except OSError as erro:
         erro.add_note(f"falhou: {erro}".rstrip("."))
         Guarda(f"guardado ({erro})").levantar()
+
+def criada_aqui():
+    causa = RuntimeError("página curta")
+    falhar(f"parou: {causa}", causa)
 '''
     achados = _FluxoDasMensagens({"m.py": ast.parse(codigo)}).excecoes_formatadas()
-    assert achados == ["m.py:3", "m.py:12", "m.py:28", "m.py:33", "m.py:36", "m.py:49", "m.py:50"]
+    assert achados == ["m.py:3", "m.py:12", "m.py:28", "m.py:33", "m.py:36", "m.py:49", "m.py:50", "m.py:54"]
 
 
 def _notas_lidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas com ``getattr(<erro>, "__notes__", ...)``, que refaz ``notas_do_erro``."""
     return sorted(
-        no.lineno for no in nos_da_arvore(arvore)
+        no.lineno for no in ast.walk(arvore)
         if isinstance(no, ast.Call) and nome_chamado(no) == "getattr" and len(no.args) >= 2
         and isinstance(no.args[1], ast.Constant) and no.args[1].value == "__notes__"
     )
@@ -777,9 +798,10 @@ def test_testes_leem_as_notas_por_notas_do_erro():
     que não é ``str``, que o traceback aceita.
     """
     raiz = Path(__file__).parent
+    textos = {arquivo: arquivo.read_text(encoding="utf-8") for arquivo in sorted(raiz.rglob("*.py"))}
     fora = [
-        f"{arquivo.relative_to(raiz)}:{linha}" for arquivo in sorted(raiz.rglob("*.py"))
-        for linha in _notas_lidas_a_mao(ast.parse(arquivo.read_text(encoding="utf-8")))
+        f"{arquivo.relative_to(raiz)}:{linha}" for arquivo, texto in textos.items() if "__notes__" in texto
+        for linha in _notas_lidas_a_mao(ast.parse(texto))
     ]
     assert fora == []
 

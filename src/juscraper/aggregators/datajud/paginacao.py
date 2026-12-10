@@ -204,7 +204,7 @@ def _verificar_termino_prematuro(
     else:
         return
     diagnostico = _mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
-    _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {causa}", causa)
+    _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {descrever_erro(causa)}.", causa)
 
 
 def _total_exato(total_info: dict[str, Any] | None) -> int | None:
