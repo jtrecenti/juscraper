@@ -7,7 +7,7 @@ name = "juscraper"
 version = "0.6.0"
 description = "Raspador de tribunais e outros sistemas relacionados ao poder judiciário."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 license = {file = "LICENSE"}
 authors = [
     {name = "Julio Trecenti", email = "jtrecenti@gmail.com"},
@@ -41,6 +41,13 @@ classifiers = [
 ]
 dependencies = [
     "beautifulsoup4>=4.13.4",
+    # Piso da soupsieve (motor do .select() do BeautifulSoup) pelos alertas
+    # GHSA-mmhr-3c5m-f64f, GHSA-6655-6qjp-jx7x e GHSA-7g44-g9rc-x53w: a 4.0
+    # corrige o tempo polinomial do combinador descendente em HTML muito
+    # aninhado, o único que alcança o juscraper, que roda seletores fixos sobre
+    # o HTML dos portais. A soupsieve 3.0+ exige Python >= 3.11.5, daí o
+    # requires-python acima.
+    "soupsieve>=4.0",
     # pandas 2 ou 3, sem marcador por versão do Python. O piso 2.0.0 deixa o pip
     # do Google Colab manter o pandas 2.2 pré-instalado, que o cudf exige (issue
     # #25): o pip só atualiza dependência que não satisfaz o requisito, e o
