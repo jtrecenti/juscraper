@@ -1,6 +1,7 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
+import errno
 import functools
 import shutil
 from collections.abc import Callable, Iterable
@@ -46,16 +47,24 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | P
 
     Mantém o caminho relativo (``cpopg/<cnj>/documentos/<cdDocumento>.pdf``),
     o mesmo de ``cpopg_download(..., diretorio=destino)``. Um documento ligado
-    a duas movimentações aparece em duas linhas e se move uma vez. Copia por
+    a duas movimentações aparece em duas linhas e se move uma vez. No mesmo
+    disco, renomeia; entre discos, copia por
     :func:`~juscraper.core.download.gravar_arquivo` e apaga a origem: o
-    ``shutil.move`` entre discos copiava direto no destino, e a interrupção
-    deixava lá o PDF cortado, que a chamada seguinte tomava por baixado.
+    ``shutil.move`` copiava direto no destino, e a interrupção deixava lá o
+    PDF cortado, que a chamada seguinte tomava por baixado.
     """
     novos: dict[str, str] = {}
     for caminho in movimentacoes["caminho_documento"].dropna().unique():
-        novo = Path(destino) / Path(caminho).relative_to(origem)
-        gravar_arquivo(Path(caminho).read_bytes(), novo)
-        Path(caminho).unlink()
+        pdf = Path(caminho)
+        novo = Path(destino) / pdf.relative_to(origem)
+        novo.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            pdf.replace(novo)
+        except OSError as exc:
+            if exc.errno != errno.EXDEV:
+                raise
+            gravar_arquivo(pdf.read_bytes(), novo)
+            pdf.unlink()
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
     # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.

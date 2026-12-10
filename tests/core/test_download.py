@@ -7,6 +7,7 @@ visualizador do eproc). As peças do TRF1 e do TRF3 entram como PDF real de
 outro gerador.
 """
 import ast
+import functools
 from pathlib import Path
 from typing import TypeGuard
 
@@ -213,11 +214,10 @@ GRAVACOES_PROPRIAS = {
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
 _LETRAS_DE_ESCRITA = frozenset("wax+")
 _FLAGS_DE_ESCRITA = frozenset({"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"})
-#: Chamadas que sempre gravam: o ``Path``, o pandas com caminho e o temporário com nome.
-_GRAVAM_SEMPRE = frozenset({
-    "write_text", "write_bytes", "to_csv", "to_parquet", "to_json", "to_excel", "to_pickle", "to_feather",
-    "NamedTemporaryFile",
-})
+#: Chamadas que sempre gravam: as do ``Path`` e o temporário com nome.
+_GRAVAM_SEMPRE = frozenset({"write_text", "write_bytes", "NamedTemporaryFile"})
+#: As do pandas, que gravam quando recebem o caminho (``to_csv()`` sem argumento devolve o texto).
+_GRAVAM_COM_CAMINHO = frozenset({"to_csv", "to_parquet", "to_json", "to_excel", "to_pickle", "to_feather"})
 #: As do ``shutil`` que copiam ou mudam arquivo; contam só como ``shutil.<nome>``, porque ``copy`` é também o do pandas.
 _COPIAS_DO_SHUTIL = frozenset({"copy", "copy2", "copyfile", "copytree", "move"})
 
@@ -231,16 +231,17 @@ def _modo_de_open(chamada: ast.Call) -> ast.expr | None:
 
 
 def _escreve_em_disco(no: ast.AST) -> TypeGuard[ast.Call]:
-    """Chamada de :data:`_GRAVAM_SEMPRE`, ou ``open``/``fdopen``/``os.open`` com modo de escrita ou que a AST não lê.
+    """Chamada que grava: de :data:`_GRAVAM_SEMPRE`, :data:`_GRAVAM_COM_CAMINHO` ou :data:`_COPIAS_DO_SHUTIL`.
 
-    O ``to_csv()`` sem caminho devolve o texto e passa; o ``os.open`` só é
-    leitura com ``O_RDONLY`` escrito e sem flag de :data:`_FLAGS_DE_ESCRITA`.
+    Ou ``open``/``fdopen``/``os.open`` com modo de escrita, ou com modo que a
+    AST não lê; o ``os.open`` só é leitura com ``O_RDONLY`` escrito e sem
+    flag de :data:`_FLAGS_DE_ESCRITA`.
     """
     if not isinstance(no, ast.Call):
         return False
     nome = nome_chamado(no)
-    if nome in _GRAVAM_SEMPRE:
-        return bool(no.args or no.keywords) or not nome.startswith("to_")
+    if nome in _GRAVAM_SEMPRE or (nome in _GRAVAM_COM_CAMINHO and (no.args or no.keywords)):
+        return True
     modulo = nome_de(no.func.value) if isinstance(no.func, ast.Attribute) else None
     if modulo == "shutil":
         return nome in _COPIAS_DO_SHUTIL
@@ -251,6 +252,17 @@ def _escreve_em_disco(no: ast.AST) -> TypeGuard[ast.Call]:
     if isinstance(modo, ast.Constant) and isinstance(modo.value, str):
         return bool(set(modo.value) & _LETRAS_DE_ESCRITA)
     return modo is not None
+
+
+@functools.cache
+def _gravacoes_do_pacote() -> dict[str, list[int]]:
+    """``{"módulo::função": linhas}`` de cada chamada de :func:`_escreve_em_disco` no pacote."""
+    gravacoes: dict[str, list[int]] = {}
+    for rel, arvore in arvores_do_pacote().items():
+        for escopo, no, _ in nos_com_escopo(arvore):
+            if _escreve_em_disco(no):
+                gravacoes.setdefault(f"{rel}::{escopo}", []).append(no.lineno)
+    return gravacoes
 
 
 def test_gravacao_em_disco_so_pelo_helper():
@@ -265,24 +277,17 @@ def test_gravacao_em_disco_so_pelo_helper():
     :data:`GRAVACOES_PROPRIAS`.
     """
     achados = [
-        f"{rel}:{no.lineno} ({escopo})"
-        for rel, arvore in arvores_do_pacote().items()
-        if rel != "core/download.py"
-        for escopo, no, _ in nos_com_escopo(arvore)
-        if _escreve_em_disco(no) and f"{rel}::{escopo}" not in GRAVACOES_PROPRIAS
+        f"{onde}:{linha}"
+        for onde, linhas in _gravacoes_do_pacote().items()
+        if not onde.startswith("core/download.py::") and onde not in GRAVACOES_PROPRIAS
+        for linha in linhas
     ]
     assert achados == [], "grave por juscraper.core.download.gravar_arquivo / gravar_textos"
 
 
 def test_gravacoes_proprias_ainda_gravam():
     """Cada exceção de :data:`GRAVACOES_PROPRIAS` ainda grava por conta própria; a que mudou sai da lista."""
-    gravam = {
-        f"{rel}::{escopo}"
-        for rel, arvore in arvores_do_pacote().items()
-        for escopo, no, _ in nos_com_escopo(arvore)
-        if _escreve_em_disco(no)
-    }
-    assert set(GRAVACOES_PROPRIAS) <= gravam
+    assert set(GRAVACOES_PROPRIAS) <= set(_gravacoes_do_pacote())
 
 
 @pytest.mark.parametrize(

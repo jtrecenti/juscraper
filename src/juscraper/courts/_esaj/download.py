@@ -237,7 +237,7 @@ def download_cjsg_pages(
 
 
 def _gravar_pagina_cjsg(pasta: Path, pag: int, html: str) -> None:
-    """Grava a página em ``cjsg_NNNNN.html`` por :func:`~juscraper.core.download.gravar_arquivo`, em latin1.
+    """Grava a página em ``cjsg_NNNNN.html`` por :func:`~juscraper.core.download.gravar_arquivo`.
 
     Em latin1, como a página chega e como o parse a lê. A queda no meio da
     gravação não deixa página cortada com o nome final.

@@ -17,6 +17,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts._esaj import cjpg_parse as esaj_cjpg_parse
 from juscraper.courts._esaj import parse as esaj_parse
@@ -227,31 +228,16 @@ def test_download_do_cjpg_que_falha_sem_pagina_gravada_apaga_a_pasta(tmp_path, m
     assert not getattr(erro, "__notes__", None)
 
 
-class _ArquivoQueCai:
-    """O arquivo aberto para escrita que grava metade do conteúdo e cai com disco cheio."""
-
-    def __init__(self, arquivo):
-        self._arquivo = arquivo
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_exc):
-        self._arquivo.close()
-
-    def write(self, conteudo):
-        self._arquivo.write(conteudo[: len(conteudo) // 2])
-        self._arquivo.flush()
-        raise OSError(errno.ENOSPC, "disco cheio")
-
-
 def _gravacao_que_cai_em(monkeypatch, prefixo: str) -> None:
-    """A escrita do arquivo cujo nome começa com ``prefixo`` cai no meio, como numa queda do processo."""
+    """A escrita do arquivo cujo nome começa com ``prefixo`` cai logo depois de aberto, com o arquivo já criado."""
     abrir = Path.open
 
     def abrir_e_cair(self, mode="r", *args, **kwargs):
         arquivo = abrir(self, mode, *args, **kwargs)
-        return _ArquivoQueCai(arquivo) if "w" in mode and self.name.startswith(prefixo) else arquivo
+        if "w" in mode and self.name.startswith(prefixo):
+            arquivo.close()
+            raise OSError(errno.ENOSPC, "disco cheio")
+        return arquivo
 
     monkeypatch.setattr(Path, "open", abrir_e_cair)
 
@@ -274,7 +260,7 @@ def test_queda_no_meio_da_gravacao_nao_deixa_pagina_cortada(busca, monkeypatch):
 def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
     """O temporário (``cjsg_00002.html.tmp``) que uma queda deixa não é lido como página."""
     (tmp_path / "cjsg_00001.html").write_text("<html></html>")
-    (tmp_path / "cjsg_00002.html.tmp").write_text("<html><body>cort")
+    temporario(tmp_path / "cjsg_00002.html").write_text("<html><body>cort")
     (tmp_path / "cjsg_00003.htm").write_text("<html></html>")
     lidos: list[str] = []
 

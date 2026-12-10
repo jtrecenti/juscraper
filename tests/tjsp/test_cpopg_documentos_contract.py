@@ -475,17 +475,21 @@ def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(t
 
 
 def test_mover_documentos_que_falha_nao_deixa_pdf_cortado_no_diretorio(tmp_path, mocker):
-    """A gravação em ``diretorio`` que cai no meio não deixa o PDF com o nome final, e o da pasta da chamada fica.
+    """Com ``diretorio`` em outro disco, a gravação que cai no meio não deixa o PDF com o nome final.
 
-    Antes, o ``shutil.move`` entre discos copiava direto no destino, e o PDF
-    cortado ficava lá, tomado por baixado na chamada seguinte.
+    O PDF da pasta da chamada fica. Antes, o ``shutil.move`` entre discos
+    copiava direto no destino, e o PDF cortado ficava lá, tomado por baixado
+    na chamada seguinte.
     """
     origem = tmp_path / "chamada"
     documento = origem / "cpopg" / "1" / "documentos" / "10.pdf"
     documento.parent.mkdir(parents=True)
     documento.write_bytes(PDF_FALSO)
     movimentacoes = pd.DataFrame({"caminho_documento": [str(documento)]})
-    mocker.patch.object(Path, "replace", side_effect=OSError(errno.ENOSPC, "disco cheio"))
+    # A primeira troca é a do PDF entre discos; a segunda, a do temporário no destino.
+    mocker.patch.object(
+        Path, "replace", side_effect=[OSError(errno.EXDEV, "outro disco"), OSError(errno.ENOSPC, "disco cheio")]
+    )
 
     with pytest.raises(OSError, match="disco cheio"):
         _mover_documentos(movimentacoes, str(origem), tmp_path / "destino")
