@@ -391,21 +391,16 @@ _TOTAL_PATTERNS = (re.compile(r"^\s*(\d[\d.]*)\s*$"),)
 # Contador do primeiro item da lista, "1/591)": fallback se o resumo mudar.
 _CONTAGEM_SELECTORS = (f"{SELETOR_DOCUMENTO} .contagem",)
 _CONTAGEM_PATTERNS = (re.compile(r"^\s*\d+\s*/\s*(\d[\d.]*)\)\s*$"),)
-_ZERO_MARKERS = ("Nenhum Resultado Encontrado",)
-# Na contagem, o aviso só vale no lugar dos links de página, onde o portal o põe.
-_AVISO_VAZIO = AvisoVazio(("section.secao-paginas",), _ZERO_MARKERS)
-
-
-def _tem_aviso_de_zero(soup: BeautifulSoup) -> bool:
-    texto = soup.get_text(" ", strip=True).lower()
-    return any(marcador.lower() in texto for marcador in _ZERO_MARKERS)
+# O aviso só vale no lugar dos links de página, onde o portal o põe, na
+# contagem e na checagem da lista.
+_AVISO_VAZIO = AvisoVazio(("section.secao-paginas",), ("Nenhum Resultado Encontrado",))
 
 
 # Conferida só na página sem documentos: com documento, a página é a lista.
 _LISTA_SEM_DOCUMENTOS = PaginaEsperada(
     "TRF3",
     "cjsg",
-    _tem_aviso_de_zero,
+    _AVISO_VAZIO.presente,
     "a lista de resultados",
     "não traz documentos nem o aviso de nenhum resultado. O portal pode estar em manutenção ou ter mudado de layout",
 )
@@ -418,9 +413,11 @@ def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
     (o formulário de busca, uma página de manutenção). Sem esta checagem essa
     resposta chegaria ao parser, que não acha documento nenhum e devolve o
     mesmo DataFrame vazio de uma busca sem resultados. A lista é reconhecida
-    por ter ao menos um documento ou o aviso de nenhum resultado. Se o aviso
-    combina com a busca (a página pedida dentro do total tem que trazer
-    documento), quem confere é a :class:`~juscraper.utils.pagination.ConferenciaDePaginas`
+    por ter ao menos um documento ou o aviso de nenhum resultado no lugar dos
+    links de página (``section.secao-paginas``); a frase em outro lugar da
+    página não conta. Se o aviso combina com a busca (a página pedida dentro
+    do total tem que trazer documento), quem confere é a
+    :class:`~juscraper.utils.pagination.ConferenciaDePaginas`
     da busca, em :func:`cjsg_download_manager`.
 
     Args:

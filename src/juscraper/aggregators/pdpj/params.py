@@ -21,6 +21,7 @@ _QUERY_PARAM_MAP: dict[str, str] = {
     "situacao_parte": "situacaoParte",
     "nome_representante": "nomeRepresentante",
     "oab_representante": "oabRepresentante",
+    "cpf_representante": "cpfRepresentante",
     "href": "href",
     "id_assunto_judicial": "idAssuntoJudicial",
     "id_classe": "idClasse",
