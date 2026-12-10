@@ -16,6 +16,9 @@ querystring no GET ao endpoint, no nome canonico esperado pela API
 """
 from __future__ import annotations
 
+import warnings
+from typing import Any
+
 import pandas as pd
 import pytest
 import responses
@@ -221,6 +224,9 @@ def test_limite_de_data_sozinho_vai_sem_o_outro(mocker, filtro, parametro):
     mocker.patch("time.sleep")
     _mock_pagina_unica({"itensPorPagina": 100, "pagina": 1, "texto": "liminar", parametro: "2024-06-03"})
 
-    jus.scraper("comunica_cnj").listar_comunicacoes("liminar", **{filtro: "03/06/2024"})
+    filtros: dict[str, Any] = {filtro: "03/06/2024"}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        jus.scraper("comunica_cnj").listar_comunicacoes("liminar", **filtros)
 
     assert len(responses.calls) == 1
