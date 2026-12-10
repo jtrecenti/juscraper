@@ -212,7 +212,7 @@ class TestReturnShape:
         assert info.value.__notes__[0] == (
             "Antes do 401, 1 contagem(ns) de tribunal falharam. Falhas: api_publica_tjsp: timeout."
         )
-        assert info.value.__notes__[1].startswith("A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401).")
+        assert len(info.value.__notes__) == 2  # a segunda, sobre a chave, em test_falhas_http.py
         assert len(pausas) == 1
 
     @responses.activate

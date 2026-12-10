@@ -89,6 +89,12 @@ def _sanitize(body: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+def _post(session: requests.Session, alias: str, payload: dict[str, Any], chave: str) -> requests.Response:
+    """A busca no ``alias`` com o cabeçalho de autenticação do DataJud."""
+    headers = {"Authorization": f"APIKey {chave}", "Content-Type": "application/json"}
+    return session.post(f"{BASE_API_URL}/{alias}/_search", json=payload, headers=headers, timeout=60)
+
+
 def _capture(
     session: requests.Session,
     alias: str,
@@ -96,12 +102,7 @@ def _capture(
     dest: Path,
     filename: str,
 ) -> dict[str, Any]:
-    url = f"{BASE_API_URL}/{alias}/_search"
-    headers = {
-        "Authorization": f"APIKey {API_KEY}",
-        "Content-Type": "application/json",
-    }
-    response = session.post(url, json=payload, headers=headers, timeout=60)
+    response = _post(session, alias, payload, API_KEY)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
     # Com a fila de busca cheia, o DataJud responde 200 com shards falhos e
@@ -120,12 +121,7 @@ def _capture(
 
 def capturar_chave_invalidada(session: requests.Session, dest: Path) -> None:
     """Grava o corpo do 401 da ``CHAVE_INVALIDADA``; outra resposta só avisa, sem barrar as demais capturas."""
-    response = session.post(
-        f"{BASE_API_URL}/api_publica_tjdft/_search",
-        json=build_payload(tribunal="TJDFT", tamanho_pagina=10),
-        headers={"Authorization": f"APIKey {CHAVE_INVALIDADA}", "Content-Type": "application/json"},
-        timeout=60,
-    )
+    response = _post(session, "api_publica_tjdft", build_payload(tribunal="TJDFT", tamanho_pagina=10), CHAVE_INVALIDADA)
     if response.status_code != 401 or "has been invalidated" not in response.text:
         logger.warning("[datajud] chave_invalidada_401.json não gravado: HTTP %s, sem a chave invalidada.",
                        response.status_code)
