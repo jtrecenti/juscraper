@@ -73,7 +73,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -456,8 +456,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#agregadores" id="toc-agregadores" class="nav-link" data-scroll-target="#agregadores">Agregadores</a></li>
   <li><a href="#evidências-e-limitações" id="toc-evidências-e-limitações" class="nav-link" data-scroll-target="#evidências-e-limitações">Evidências e limitações</a></li>
   </ul></li>
-  <li><a href="#what-sets-juscraper-apart" id="toc-what-sets-juscraper-apart" class="nav-link" data-scroll-target="#what-sets-juscraper-apart">What sets juscraper apart</a></li>
-  <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">Limitations</a></li>
   <li><a href="#documentation" id="toc-documentation" class="nav-link" data-scroll-target="#documentation">Documentation</a></li>
   <li><a href="#contributing" id="toc-contributing" class="nav-link" data-scroll-target="#contributing">Contributing</a></li>
   <li><a href="#license" id="toc-license" class="nav-link" data-scroll-target="#license">License</a></li>
@@ -492,6 +490,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Scraper for Brazilian courts and other systems of the Brazilian judiciary. It collects case law, cases and documents from superior, state and federal courts and from national aggregators, and returns the data as pandas tables.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Run juscraper from a residential connection in Brazil">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Run juscraper from a residential connection in Brazil
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Several courts block or throttle datacenter IP addresses and addresses outside Brazil: cloud servers, Google Colab, CI (such as GitHub Actions) and VPNs that exit abroad. There, the same request that works at home can fail with a block, a CAPTCHA or a timeout. More in <a href="./setup.html#where-to-run">Where to run</a>.</p>
+</div>
+</div>
 <section id="installation" class="level2">
 <h2 class="anchored" data-anchor-id="installation">Installation</h2>
 <section id="with-uv-recommended" class="level3">
@@ -727,7 +738,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>⚠️ <strong>TJSE — no scraper:</strong> the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. <code>jus.scraper("tjse")</code> raises an error with the explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>STM — IP-based blocking:</strong> the case law portal rejected every request from a datacenter IP address outside Brazil (probe on 16 November 2026), and the scraper raises <code>BotChallengeBlockedError</code> or stops the batch with the reason <code>bloqueio_anti_bot</code>; try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (<code>listar_sessoes</code> and <code>pautas</code>) are not behind that block.</p>
+<p>⚠️ <strong>STM — IP-based blocking:</strong> the case law portal rejects datacenter connections from outside Brazil (see the notice at the top). The judgment sessions and their agendas (<code>listar_sessoes</code> and <code>pautas</code>) are not behind that block.</p>
 </blockquote>
 <!-- status:inicio -->
 </section>
@@ -1591,22 +1602,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <!-- status:fim -->
 </section>
 </section>
-</section>
-<section id="what-sets-juscraper-apart" class="level2">
-<h2 class="anchored" data-anchor-id="what-sets-juscraper-apart">What sets juscraper apart</h2>
-<ul>
-<li><strong>Raw data under control:</strong> each main method splits into <code>*_download</code>, which fetches the portal’s responses, and <code>*_parse</code>, which reads them; calling the two steps keeps the original HTML or JSON (<a href="./api-conventions.html#download-and-parse-in-two-steps">Download and parse in two steps</a>).</li>
-<li><strong>Long collections resume where they stopped:</strong> each page read can be stored in a folder, and repeating the call downloads only what is missing (<a href="./api-conventions.html#resumable-collection-retomada">Resumable collection</a>).</li>
-<li><strong>Failures in sight:</strong> a case or document that fails (not found, blocked, invalid response) stays in the table with the reason, instead of vanishing from the result (<a href="./api-conventions.html#per-row-failures">Per-row failures</a>).</li>
-</ul>
-</section>
-<section id="limitations" class="level2">
-<h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
-<p>Because the package is complex and niche, its scope is restricted to keep it simple to use.</p>
-<ul>
-<li>The package does not parallelize requests; users who want parallel requests must build that themselves.</li>
-<li>The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.</li>
-</ul>
 </section>
 <section id="documentation" class="level2">
 <h2 class="anchored" data-anchor-id="documentation">Documentation</h2>

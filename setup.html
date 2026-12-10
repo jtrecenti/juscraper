@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -439,7 +439,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">Nesta página</h2>
    
   <ul>
-  <li><a href="#optional-extras" id="toc-optional-extras" class="nav-link active" data-scroll-target="#optional-extras">Optional extras</a></li>
+  <li><a href="#where-to-run" id="toc-where-to-run" class="nav-link active" data-scroll-target="#where-to-run">Where to run</a></li>
+  <li><a href="#optional-extras" id="toc-optional-extras" class="nav-link" data-scroll-target="#optional-extras">Optional extras</a></li>
   <li><a href="#jusbr-and-pdpj-authentication" id="toc-jusbr-and-pdpj-authentication" class="nav-link" data-scroll-target="#jusbr-and-pdpj-authentication">JusBR and PDPJ authentication</a></li>
   <li><a href="#blocked-portals" id="toc-blocked-portals" class="nav-link" data-scroll-target="#blocked-portals">Blocked portals</a>
   <ul class="collapse">
@@ -474,7 +475,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p><code>pip install juscraper</code> (or <code>uv add juscraper</code>) is enough for most courts. This page covers what some of them need on top of that: optional extras, the gov.br login of JusBR and PDPJ, and the portals that block automated access.</p>
+<p><code>pip install juscraper</code> (or <code>uv add juscraper</code>) is enough for most courts. This page covers where to run it, what some courts need on top of that (optional extras, the gov.br login of JusBR and PDPJ) and the portals that block automated access.</p>
+<section id="where-to-run" class="level2">
+<h2 class="anchored" data-anchor-id="where-to-run">Where to run</h2>
+<p>Run juscraper from a residential connection in Brazil. Several courts block or throttle requests from datacenter IP addresses and from addresses outside Brazil, which covers cloud servers, Google Colab, CI runners (such as GitHub Actions) and VPNs that exit abroad. The same request that works from home can, there:</p>
+<ul>
+<li>get a block page served as a success, which the scraper recognizes and turns into <code>BotChallengeBlockedError</code> (in batch methods, a row with <code>motivo_falha="bloqueio_anti_bot"</code>), as in the STM case below;</li>
+<li>get a CAPTCHA or a refusal that a residential connection does not see;</li>
+<li>hang until the request times out.</li>
+</ul>
+<p>A failure in one of those environments does not, by itself, mean that the portal changed or that juscraper broke: repeat the call from a residential connection in Brazil before reporting it.</p>
+</section>
 <section id="optional-extras" class="level2">
 <h2 class="anchored" data-anchor-id="optional-extras">Optional extras</h2>
 <p>Some portals answer only to a real browser, a browser-like TLS handshake or a solved image CAPTCHA. The packages for that are heavy, so they come as extras:</p>
