@@ -33,6 +33,7 @@ import pandas as pd
 from juscraper.core.celula import celula_vazia, texto_da_celula
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVOS_QUE_ENCERRAM,
     avisar_falhas,
     consultar_em_lote,
     motivo_do_item,
@@ -187,7 +188,9 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
         return _Download(baixar(linha), None)
     except Exception as erro:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
         motivo = motivo_do_item(erro)
-        lote.logger.info("%s: %s: %s", metodo, lote.rotulo(linha), erro)
+        # A falha que encerra o lote sai em WARNING: é ela que deixa os itens seguintes sem pedido.
+        nivel = logging.WARNING if motivo in MOTIVOS_QUE_ENCERRAM else logging.INFO
+        lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotulo(linha), erro)
     return _Download(None, motivo)
 
 

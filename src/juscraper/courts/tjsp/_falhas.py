@@ -107,26 +107,29 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     falhas: dict[str, str] = {}
     tentados: list = []
 
-    def consultar(id_cnj: object) -> _Processo:
-        motivo = _baixar_um(id_cnj, baixar, logger)
+    def anotar(processo: _Processo) -> _Processo:
+        """Registra o CNJ da vez, consultado ou pulado pelo encerramento: o laço os percorre na ordem de ``ids``."""
+        id_cnj = ids[len(tentados)]
         tentados.append(id_cnj)
-        if motivo is not None:
-            falhas[chave_do_registro(id_cnj)] = motivo
-        return _Processo(motivo)
+        if processo.motivo is not None:
+            falhas[chave_do_registro(id_cnj)] = processo.motivo
+        return processo
 
     try:
         # O laço de itens comum: depois do bloqueio ou do erro de disco, os CNJs seguintes saem sem pedido.
-        processos = consultar_em_lote(tqdm(ids, desc="Baixando processos"), consultar, _Processo, sleep_time=0)
+        consultar_em_lote(
+            tqdm(ids, desc="Baixando processos"),
+            lambda id_cnj: anotar(_Processo(_baixar_um(id_cnj, baixar, logger))),
+            lambda motivo: anotar(_Processo(motivo)),
+            sleep_time=0,
+        )
     except BaseException:
         try:
             registrar_falhas(pasta, tentados, falhas)
         except OSError as erro:
             logger.warning("Falhas do lote não gravadas em %s: %s", pasta, erro)
         raise
-    for id_cnj, processo in zip(ids, processos, strict=True):
-        if processo.motivo is not None:
-            falhas.setdefault(chave_do_registro(id_cnj), processo.motivo)
-    registrar_falhas(pasta, ids, falhas)
+    registrar_falhas(pasta, tentados, falhas)
     return falhas
 
 

@@ -226,19 +226,21 @@ class ErroQueEncerra(ErroComMotivo):
     erro da família que para as peças de um processo
     (:class:`~juscraper.core.pecas.PecasEncerradasError`).
 
-    O ``motivo`` de cada subclasse com ``encerra_o_lote`` entra em
-    :data:`MOTIVOS_QUE_ENCERRAM` na definição dela: o item que sai com ele
-    encerra o lote, também quando a falha virou linha mais dentro. A que
-    encerra só o laço de dentro (as peças de um processo) o desliga.
+    O ``motivo`` de cada subclasse com ``encerra_o_lote`` está em
+    :data:`MOTIVOS_QUE_ENCERRAM`, conferido na definição dela: o item que
+    sai com ele encerra o lote, também quando a falha virou linha mais
+    dentro. A que encerra só o laço de dentro (as peças de um processo)
+    desliga ``encerra_o_lote``.
     """
 
     encerra_o_lote: ClassVar[bool] = True
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Registra o ``motivo`` da subclasse em :data:`MOTIVOS_QUE_ENCERRAM`, se ela encerra o lote."""
+        """Reprova, na definição, a subclasse que encerra o lote com motivo fora de :data:`MOTIVOS_QUE_ENCERRAM`."""
         super().__init_subclass__(**kwargs)
-        if cls.encerra_o_lote:
-            MOTIVOS_QUE_ENCERRAM.add(cls.motivo)
+        if cls.encerra_o_lote and cls.motivo not in MOTIVOS_QUE_ENCERRAM:
+            msg = f"{cls.__name__} encerra o lote: ponha o motivo {cls.motivo!r} em MOTIVOS_QUE_ENCERRAM."
+            raise TypeError(msg)
 
 
 class Destino(enum.Enum):
@@ -336,17 +338,16 @@ def repetir_resolve(exc: BaseException) -> bool:
     return destino is Destino.ENCERRA or motivo_falha_ou_inesperada(exc) not in MOTIVOS_DEFINITIVOS
 
 
-MOTIVOS_QUE_ENCERRAM: set[str] = {MOTIVO_BLOQUEIO_ANTI_BOT}
+MOTIVOS_QUE_ENCERRAM: frozenset[str] = frozenset({MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO})
 """Os motivos do item que encerram o lote em :func:`consultar_em_lote`: os das falhas que valem para os itens seguintes.
 
 São os motivos das exceções de :data:`Destino.ENCERRA`: o do
-:class:`~juscraper.core.exceptions.BotChallengeBlockedError`, e cada
-:class:`ErroQueEncerra` põe aqui o seu ao ser definida, menos a que desliga
-``encerra_o_lote`` (as peças encerradas, que param só as peças do processo,
-:class:`~juscraper.core.pecas.PecasEncerradasError`). O motivo só existe
-depois da classe que o dá, e por isso o conjunto já o tem quando um item sai
-com ele. O item que chega ao lote só com o motivo, porque a falha virou
-linha mais dentro (a peça gravada num disco cheio), encerra o lote por aqui.
+:class:`~juscraper.core.exceptions.BotChallengeBlockedError` e o de cada
+:class:`ErroQueEncerra` com ``encerra_o_lote`` (o erro de gravação), que a
+definição da classe confere. Fica de fora a que só para as peças do processo
+(:class:`~juscraper.core.pecas.PecasEncerradasError`). O item que chega ao
+lote só com o motivo, porque a falha virou linha mais dentro (a peça gravada
+num disco cheio), encerra o lote por aqui.
 """
 
 
@@ -759,7 +760,7 @@ class _ProximaConsulta(Generic[_Item, _Consulta]):
         consultas.append(consulta)
         if consulta.motivo in MOTIVOS_QUE_ENCERRAM or (self.encerrar is not None and self.encerrar(consultas)):
             self.encerramento = (consulta.motivo,)
-            logger.warning("O lote para em %s (%s): os itens seguintes saem sem pedido.", cnj, consulta.motivo)
+            logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", consulta.motivo)
         return consulta
 
 

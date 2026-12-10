@@ -497,7 +497,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou; um aviso por
@@ -810,7 +812,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos um download falhou; um aviso por

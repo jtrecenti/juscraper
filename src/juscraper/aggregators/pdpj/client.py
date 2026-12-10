@@ -281,8 +281,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``montar`` transforma a resposta nas linhas do processo e
         ``linha_falha`` da as colunas da linha de um processo cuja requisicao
         falhou. O 401 e a falha do SSO ao renovar o token (``ErroSsoPdpj``)
-        interrompem, com as falhas anteriores numa nota do erro, também com
-        ``retomada``; o destino de cada falha sai da matriz de falhas
+        interrompem, com as falhas anteriores numa nota do erro; com
+        ``retomada`` e processo gravado, o SSO fora do ar, que repetir pode
+        resolver, sai como ``ColetaParcialError``. O destino de cada falha sai da matriz de falhas
         (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
         o aviso sai das linhas dela.
@@ -368,7 +369,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             requests.HTTPError: No 401, e com ``str`` em qualquer erro HTTP.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
-                token; na lista, com as falhas anteriores numa nota do erro.
+                token; na lista, com as falhas anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
             RetryExhaustedError: Com ``str``, quando a consulta falha.
             requests.Timeout: Com ``str``, quando a consulta falha.
             requests.ConnectionError: Com ``str``, quando a consulta falha.
@@ -424,7 +427,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 com as falhas anteriores numa nota do erro.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou.
@@ -822,7 +827,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 (``__notes__``), não no ``UserWarning``.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos um download de documento falhou.
