@@ -376,6 +376,12 @@ class _Escopo:
 
 _Origens = list[tuple[ast.expr, _Escopo]]
 
+_METODOS_DE_TEXTO = frozenset({
+    "capitalize", "format", "join", "lower", "lstrip", "removeprefix", "removesuffix", "replace", "rstrip", "strip",
+    "upper",
+})
+"""Métodos de ``str`` que levam o texto do objeto adiante (``f"... {exc}".rstrip(".")``)."""
+
 
 def _sem_aninhadas(funcao: ast.AST) -> Iterator[ast.AST]:
     """Os nós do corpo de ``funcao``, sem entrar nas funções, lambdas e classes de dentro dele."""
@@ -438,11 +444,13 @@ class _FluxoDasMensagens:
 
     A partir de cada destino, segue o nome até o valor ligado a ele, o parâmetro
     até o argumento de cada chamada da função (pelo nome dela, também por
-    ``partial``), a função chamada ou citada até o ``return`` dela e o campo de
-    ``@dataclass`` ou ``NamedTuple`` até o argumento do construtor. Da chamada
-    de fora do pacote (``" ".join(...)``, ``filter``), segue os argumentos e o
-    objeto do método. O parâmetro que é a própria exceção não é seguido: ele
-    não leva texto.
+    ``partial``; o do ``__init__``, até o argumento de ``Classe(...)``), a função
+    chamada ou citada até o ``return`` dela, o campo de ``@dataclass`` ou
+    ``NamedTuple`` até o argumento do construtor e o ``self.<atributo>`` até o
+    valor guardado nele. Da chamada de fora do pacote (``" ".join(...)``,
+    ``filter``, ``<texto>.rstrip(".")``), segue os argumentos e o objeto do
+    método. O parâmetro que é a própria exceção não é seguido: ele não leva
+    texto.
     """
 
     def __init__(self, arvores: dict[str, ast.Module]) -> None:
@@ -538,6 +546,9 @@ class _FluxoDasMensagens:
             if nome in parametros:
                 if nome in self.excecoes(funcao):
                     return []
+                if funcao.name == "__init__" and escopo.classe is not None and funcao is escopo.funcoes[0]:
+                    # ``Classe(...)`` não passa o ``self``.
+                    return self._argumentos(escopo.classe.name, parametros.index(nome) - 1, nome, metodo=False)
                 metodo = parametros[0] in {"self", "cls"}
                 return self._argumentos(funcao.name, parametros.index(nome), nome, metodo=metodo)
             if nome in self.ligacoes(funcao):
@@ -548,8 +559,10 @@ class _FluxoDasMensagens:
         return self._do_corpo(funcoes) if funcoes else None
 
     def origens_de_self(self, atributo: str, escopo: _Escopo) -> _Origens | None:
-        """``self.<atributo>`` num método: o ``return`` do método da classe ou o argumento do campo no construtor.
+        """``self.<atributo>`` num método: o ``return`` do método, o argumento do campo ou o valor guardado.
 
+        O valor guardado é o de ``self.<atributo> = ...`` num método da classe;
+        o argumento do campo, o do construtor da ``@dataclass`` ou ``NamedTuple``.
         ``None`` fora de método ou quando a classe não tem o atributo.
         """
         classe = escopo.classe
@@ -557,10 +570,17 @@ class _FluxoDasMensagens:
             return None
         if metodos := self.metodos[classe.name].get(atributo):
             return self._do_corpo(metodos)
+        atribuidos: _Origens = [
+            (no.value, self.escopo_de[id(metodo)])
+            for lista in self.metodos[classe.name].values() for metodo in lista
+            for no in _sem_aninhadas(metodo) if isinstance(no, ast.Assign | ast.AnnAssign) and no.value is not None
+            for alvo in (no.targets if isinstance(no, ast.Assign) else [no.target])
+            if isinstance(alvo, ast.Attribute) and alvo.attr == atributo and nome_de(alvo.value) == "self"
+        ]
         campos = self.campos.get(classe.name, [])
         if atributo not in campos:
-            return None
-        return self._argumentos(classe.name, campos.index(atributo), atributo, metodo=False)
+            return atribuidos or None
+        return [*atribuidos, *self._argumentos(classe.name, campos.index(atributo), atributo, metodo=False)]
 
     def _origens_da_chamada(self, chamada: ast.Call, escopo: _Escopo) -> tuple[_Origens, list[ast.expr]]:
         """As origens do valor da chamada e os nós dela a percorrer ainda.
@@ -568,7 +588,8 @@ class _FluxoDasMensagens:
         Da função do pacote (o nome ligado no escopo, a função do módulo ou
         importada, ``self.<método>``), o ``return``, e os argumentos entram pelo
         parâmetro. De ``partial``, a função. De ``"...".join``, ``"...".format``,
-        ``filter``, ``list``, ``tuple`` e ``sorted``, os argumentos. As demais
+        ``filter``, ``list``, ``tuple`` e ``sorted``, os argumentos; dos métodos de
+        ``str`` (:data:`_METODOS_DE_TEXTO`), o objeto e os argumentos. As demais
         chamadas não levam o texto adiante.
         """
         funcao = chamada.func
@@ -576,8 +597,10 @@ class _FluxoDasMensagens:
         if nome == "partial" and chamada.args:
             return [], chamada.args[:1]
         argumentos = [*chamada.args, *(kw.value for kw in chamada.keywords)]
-        if isinstance(funcao, ast.Attribute) and isinstance(funcao.value, ast.Constant):
-            return [], argumentos if nome in {"join", "format"} else []
+        if isinstance(funcao, ast.Attribute) and nome_de(funcao.value) != "self":
+            # O objeto do método de ``str`` leva o texto; a constante (``" ".join``), não.
+            objeto = [] if isinstance(funcao.value, ast.Constant) else [funcao.value]
+            return [], [*objeto, *argumentos] if nome in _METODOS_DE_TEXTO else []
         if isinstance(funcao, ast.Attribute):
             da_classe = self.origens_de_self(funcao.attr, escopo) if nome_de(funcao.value) == "self" else None
             return da_classe or [], []
@@ -679,7 +702,10 @@ def test_formato_proprio_existe(modulo, funcao):
 
 
 def test_gate_do_texto_da_coleta_ve_cada_forma():
-    """O gate segue o texto pela variável, pela função, pelo parâmetro, por ``partial`` e pelo campo da dataclass."""
+    """O gate segue o texto pela variável, pela função, pelo parâmetro, por ``partial`` e pelo campo da dataclass.
+
+    Segue também o atributo guardado no ``__init__`` e o método de ``str`` (``f"...".rstrip(".")``).
+    """
     codigo = '''
 def descrever(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
@@ -716,9 +742,23 @@ def avisar(falhas):
 
 def baixar_outro():
     baixar(1, mensagem=lambda exc: f"outro ({exc!r})")
+
+class Guarda:
+    def __init__(self, texto):
+        self.texto = texto
+
+    def levantar(self):
+        raise ColetaParcialError(self.texto, resultado=None, falhas=[])
+
+def terceiro():
+    try:
+        pedir()
+    except OSError as erro:
+        erro.add_note(f"falhou: {erro}".rstrip("."))
+        Guarda(f"guardado ({erro})").levantar()
 '''
     achados = _FluxoDasMensagens({"m.py": ast.parse(codigo)}).excecoes_formatadas()
-    assert achados == ["m.py:3", "m.py:12", "m.py:28", "m.py:33", "m.py:36"]
+    assert achados == ["m.py:3", "m.py:12", "m.py:28", "m.py:33", "m.py:36", "m.py:49", "m.py:50"]
 
 
 def _notas_lidas_a_mao(arvore: ast.Module) -> list[int]:

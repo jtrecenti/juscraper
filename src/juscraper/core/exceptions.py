@@ -484,8 +484,9 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     O ``__cause__`` é a exceção de uma entrada de ``falhas``: a da primeira
     falha (no DataJud, a do 401, que encerra a coleta). Quando o erro de uma
     etapa vira o de outra (o meio de tramitação do TJPE, o alias do DataJud,
-    a pasta do Falcão), o novo leva o texto e as notas do de dentro na
-    mensagem, as falhas dele em ``falhas`` e a causa dele em ``__cause__``.
+    a pasta do Falcão), o novo leva as falhas dele em ``falhas`` e a causa
+    dele em ``__cause__``; na mensagem, o TJPE e o DataJud repetem o texto e
+    as notas do de dentro, e o Falcão cita só a causa, com as notas dela.
     """
 
     def __init__(
