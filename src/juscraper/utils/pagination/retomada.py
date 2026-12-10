@@ -191,7 +191,6 @@ class _Pasta:
     manifesto: dict[str, Any]
     indice: Indice
     trava: TextIO | None
-    campos_de_caminho: frozenset[str] = frozenset()
     _arquivo_do_indice: TextIO | None = field(default=None, init=False)
 
     @property
@@ -239,7 +238,7 @@ class _Pasta:
 
 
 def _abrir_pasta(
-    pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str], unidade: str, caminhos: frozenset[str]
+    pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str], unidade: str, caminhos: Iterable[str]
 ) -> _Pasta:
     """Confere a pasta, trava-a e lê o manifesto e o índice, antes de qualquer requisição.
 
@@ -259,8 +258,8 @@ def _abrir_pasta(
     pasta.mkdir(parents=True, exist_ok=True)
     trava = travar_pasta(pasta)
     try:
-        estado = _Pasta(pasta, identidade, unidade, {}, Indice(pasta), trava, caminhos)
-        estado.manifesto = _manifesto_da_pasta(estado, fins_abertos)
+        estado = _Pasta(pasta, identidade, unidade, {}, Indice(pasta), trava)
+        estado.manifesto = _manifesto_da_pasta(estado, fins_abertos, caminhos)
         _conferir_arquivos(estado)
     except BaseException:
         trava.close()
@@ -360,12 +359,12 @@ def _ler_manifesto(arquivo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     return manifesto, identidade
 
 
-def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
+def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str], caminhos: Iterable[str]) -> dict[str, Any]:
     """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
     arquivo = estado.caminho / MANIFESTO
     if arquivo.exists():
         manifesto, anterior = _ler_manifesto(arquivo)
-        diferencas = diferencas_da_busca(anterior, estado.identidade, estado.campos_de_caminho)
+        diferencas = diferencas_da_busca(anterior, estado.identidade, caminhos)
         if diferencas is None:
             _conferir_mesma_busca(estado, manifesto)
             return manifesto
@@ -423,7 +422,7 @@ class Retomada:
         campos_de_caminho: Iterable[str] = (),
     ) -> None:
         """Abre a pasta, trava-a e confere o manifesto, antes de qualquer requisição."""
-        self._estado = _abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade, frozenset(campos_de_caminho))
+        self._estado = _abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade, campos_de_caminho)
         self.prefixo: tuple[str, ...] = ()
 
     @property

@@ -79,7 +79,8 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
     texto vazio fica como veio: o raspador o lê como ausente
     (``diretorio or download_path``), e ``PurePath("")`` seria ``"."``, a
     pasta atual. Vale também para a identidade lida do manifesto gravado
-    antes da normalização.
+    antes da normalização e para o valor de ``extra`` com o nome do campo (o
+    ``diretorio`` que o ``cpopg`` do TJSP já põe resolvido, e que fica assim).
     """
     busca = identidade.get("busca")
     if not isinstance(busca, dict):

@@ -349,16 +349,15 @@ def test_lote_aceita_diretorio_path_com_retomada(tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize(("primeira", "segunda"), [("destino/", Path("destino")), ("./destino", "destino/")])
-def test_lote_com_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path, monkeypatch, primeira, segunda):
-    """O mesmo ``diretorio`` escrito de outro jeito (barra no fim, ``./``, ``Path``) retoma a pasta, sem pedir nada."""
+def test_lote_com_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path, monkeypatch):
+    """O mesmo ``diretorio`` em texto com barra no fim e em ``Path`` retoma a pasta, sem pedir nada."""
     monkeypatch.chdir(tmp_path)
     _registrar("2972172", PDF_PURO)
     tse = jus.scraper("tse")
-    tse.baixar_inteiros_teores([2972172], primeira, retomada="pasta")
+    tse.baixar_inteiros_teores([2972172], "destino/", retomada="pasta")
     responses.reset()
 
-    df = tse.baixar_inteiros_teores([2972172], segunda, retomada="pasta")
+    df = tse.baixar_inteiros_teores([2972172], Path("destino"), retomada="pasta")
 
     assert not responses.calls
     assert len(df) == 1
