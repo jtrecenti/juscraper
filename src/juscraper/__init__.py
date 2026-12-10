@@ -90,6 +90,22 @@ _SCRAPERS: dict[str, str] = {
     "falcao": "juscraper.aggregators.falcao.client:FalcaoScraper",
 }
 
+_SEM_RASPADOR: dict[str, str] = {
+    "tjse": (
+        "O juscraper não tem raspador do TJSE: a busca de jurisprudência do portal "
+        "(consultarJurisprudencia.tjse) exige um token do Cloudflare Turnstile, validado no "
+        "servidor, e o desafio pede o clique de uma pessoa, também num navegador controlado por "
+        "automação; sem o token, o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md "
+        "e na issue #376."
+    ),
+}
+"""Siglas de tribunais que o juscraper não cobre por bloqueio do portal, com o motivo.
+
+``scraper()`` levanta ``ValueError`` com esse motivo, em vez da mensagem genérica de sigla
+desconhecida.
+"""
+
 
 # Uma overload por sigla de `_SCRAPERS`, para o verificador de tipos de quem usa a
 # biblioteca inferir a classe em `jus.scraper("tjrn")`. O teste
@@ -264,7 +280,9 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
             :class:`~juscraper.courts.tjsp.client.TJSPScraper` para ``"tjsp"``.
 
     Raises:
-        ValueError: Quando a sigla não corresponde a nenhum raspador.
+        ValueError: Quando a sigla não corresponde a nenhum raspador. Para
+            tribunal sem raspador por bloqueio do portal (o TJSE), a
+            mensagem diz o motivo.
         TypeError: Quando o construtor do raspador não aceita um dos
             argumentos repassados.
 
@@ -274,6 +292,8 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
         >>> jusbr = jus.scraper("jusbr")
     """
     sigla = sigla.lower()
+    if sigla in _SEM_RASPADOR:
+        raise ValueError(_SEM_RASPADOR[sigla])
     if sigla not in _SCRAPERS:
         raise ValueError(
             f"Scraper '{sigla}' not supported. Available: {', '.join(_SCRAPERS)}"

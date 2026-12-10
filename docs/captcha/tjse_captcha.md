@@ -98,4 +98,5 @@ the TJSE site.
 - **Last checked:** 2026-12-10
 - **Type:** Cloudflare Turnstile (interactive, asks a person to click)
 - **Backend validates token:** yes
-- **Decision:** not supported
+- **Decision:** not supported. `jus.scraper("tjse")` raises `ValueError`
+  with this explanation and a link to this page.
