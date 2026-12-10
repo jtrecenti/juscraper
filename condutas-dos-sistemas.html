@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.26">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Falta de padronização e condutas estranhas dos portais dos tribunais e das bases do CNJ, explicadas para quem não programa.">
+
+<title>O que os sistemas dos tribunais fazem sem avisar – juscraper</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./notebooks/tjac.html" rel="next">
+<link href="./reference/index.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="reference/_styles-quartodoc.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">juscraper</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Procurar"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Alternar de navegação" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="./index.html" aria-current="page"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./reference/index.html"> 
+<span class="menu-text">Referência da API</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/jtrecenti/juscraper"> <i class="bi bi-github" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./condutas-dos-sistemas.html">O que os sistemas fazem sem avisar</a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Referência da API</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./condutas-dos-sistemas.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">O que os sistemas fazem sem avisar</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Exemplos</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Tribunais</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjac.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJAC</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjal.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJAL</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJAM</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJAP</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjce.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJCE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjba.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJBA</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjdft.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJDFT</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjgo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJGO</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjmt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJMT</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjpa.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJPA</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjpb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJPB</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjpe.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJPE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjpi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJPI</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjpr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJPR</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjrn.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJRN</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjro.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJRO</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjrr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJRR</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjrj.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJRJ</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjrs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJRS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjsc.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJSC</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjto.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJTO</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjmg.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJMG</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJMS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tjsp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TJSP</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/trf3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TRF3</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/trf5.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TRF5</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/trf6.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TRF6</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/tse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/stm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">STM</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Agregadores</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/datajud.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Datajud</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/jusbr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Jus.br</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/pdpj.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PDPJ</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notebooks/falcao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Falcao (JT)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Nesta página</h2>
+   
+  <ul>
+  <li><a href="#antes-de-começar-dado-público-não-é-dado-aberto" id="toc-antes-de-começar-dado-público-não-é-dado-aberto" class="nav-link active" data-scroll-target="#antes-de-começar-dado-público-não-é-dado-aberto">Antes de começar: dado público não é dado aberto</a>
+  <ul class="collapse">
+  <li><a href="#três-termos-usados-no-texto" id="toc-três-termos-usados-no-texto" class="nav-link" data-scroll-target="#três-termos-usados-no-texto">Três termos usados no texto</a></li>
+  </ul></li>
+  <li><a href="#cada-sistema-fala-uma-língua" id="toc-cada-sistema-fala-uma-língua" class="nav-link" data-scroll-target="#cada-sistema-fala-uma-língua">1. Cada sistema fala uma língua</a>
+  <ul class="collapse">
+  <li><a href="#no-datajud-cada-tribunal-grava-a-data-de-um-jeito" id="toc-no-datajud-cada-tribunal-grava-a-data-de-um-jeito" class="nav-link" data-scroll-target="#no-datajud-cada-tribunal-grava-a-data-de-um-jeito">No DataJud, cada tribunal grava a data de um jeito</a></li>
+  <li><a href="#no-datajud-o-código-do-tribunal-segue-o-nome-do-estado" id="toc-no-datajud-o-código-do-tribunal-segue-o-nome-do-estado" class="nav-link" data-scroll-target="#no-datajud-o-código-do-tribunal-segue-o-nome-do-estado">No DataJud, o código do tribunal segue o nome do estado</a></li>
+  <li><a href="#datas-formato-fuso-e-dias-que-não-existem" id="toc-datas-formato-fuso-e-dias-que-não-existem" class="nav-link" data-scroll-target="#datas-formato-fuso-e-dias-que-não-existem">Datas: formato, fuso e dias que não existem</a></li>
+  <li><a href="#quantos-resultados-cabem-numa-página-e-qual-é-a-primeira" id="toc-quantos-resultados-cabem-numa-página-e-qual-é-a-primeira" class="nav-link" data-scroll-target="#quantos-resultados-cabem-numa-página-e-qual-é-a-primeira">Quantos resultados cabem numa página, e qual é a primeira</a></li>
+  <li><a href="#valores-de-filtro-com-maiúscula-acento-ou-sigla" id="toc-valores-de-filtro-com-maiúscula-acento-ou-sigla" class="nav-link" data-scroll-target="#valores-de-filtro-com-maiúscula-acento-ou-sigla">Valores de filtro com maiúscula, acento ou sigla</a></li>
+  <li><a href="#codificação-de-caracteres" id="toc-codificação-de-caracteres" class="nav-link" data-scroll-target="#codificação-de-caracteres">Codificação de caracteres</a></li>
+  </ul></li>
+  <li><a href="#números-que-não-são-o-que-parecem" id="toc-números-que-não-são-o-que-parecem" class="nav-link" data-scroll-target="#números-que-não-são-o-que-parecem">2. Números que não são o que parecem</a>
+  <ul class="collapse">
+  <li><a href="#no-datajud-quer-dizer-pelo-menos-10.000" id="toc-no-datajud-quer-dizer-pelo-menos-10.000" class="nav-link" data-scroll-target="#no-datajud-quer-dizer-pelo-menos-10.000">“10.000” no DataJud quer dizer “pelo menos 10.000”</a></li>
+  <li><a href="#sistemas-que-só-entregam-os-10.000-primeiros" id="toc-sistemas-que-só-entregam-os-10.000-primeiros" class="nav-link" data-scroll-target="#sistemas-que-só-entregam-os-10.000-primeiros">Sistemas que só entregam os 10.000 primeiros</a></li>
+  </ul></li>
+  <li><a href="#sucesso-que-esconde-uma-falha" id="toc-sucesso-que-esconde-uma-falha" class="nav-link" data-scroll-target="#sucesso-que-esconde-uma-falha">3. “Sucesso” que esconde uma falha</a>
+  <ul class="collapse">
+  <li><a href="#o-datajud-entrega-resposta-parcial-como-completa" id="toc-o-datajud-entrega-resposta-parcial-como-completa" class="nav-link" data-scroll-target="#o-datajud-entrega-resposta-parcial-como-completa">O DataJud entrega resposta parcial como completa</a></li>
+  <li><a href="#bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado" id="toc-bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado" class="nav-link" data-scroll-target="#bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado">Bloqueio, CAPTCHA e erro com cara de “nenhum resultado”</a></li>
+  </ul></li>
+  <li><a href="#filtros-ignorados" id="toc-filtros-ignorados" class="nav-link" data-scroll-target="#filtros-ignorados">4. Filtros ignorados</a>
+  <ul class="collapse">
+  <li><a href="#tjsc-uma-palavra-inventada-trazia-a-base-inteira" id="toc-tjsc-uma-palavra-inventada-trazia-a-base-inteira" class="nav-link" data-scroll-target="#tjsc-uma-palavra-inventada-trazia-a-base-inteira">TJSC: uma palavra inventada trazia a base inteira</a></li>
+  <li><a href="#outros-filtros-descartados" id="toc-outros-filtros-descartados" class="nav-link" data-scroll-target="#outros-filtros-descartados">Outros filtros descartados</a></li>
+  </ul></li>
+  <li><a href="#respostas-que-mudam" id="toc-respostas-que-mudam" class="nav-link" data-scroll-target="#respostas-que-mudam">5. Respostas que mudam</a>
+  <ul class="collapse">
+  <li><a href="#a-mesma-consulta-outra-resposta" id="toc-a-mesma-consulta-outra-resposta" class="nav-link" data-scroll-target="#a-mesma-consulta-outra-resposta">A mesma consulta, outra resposta</a></li>
+  <li><a href="#ordem-que-se-embaralha-entre-as-páginas" id="toc-ordem-que-se-embaralha-entre-as-páginas" class="nav-link" data-scroll-target="#ordem-que-se-embaralha-entre-as-páginas">Ordem que se embaralha entre as páginas</a></li>
+  <li><a href="#página-que-se-repete" id="toc-página-que-se-repete" class="nav-link" data-scroll-target="#página-que-se-repete">Página que se repete</a></li>
+  <li><a href="#o-comportamento-muda-sem-aviso" id="toc-o-comportamento-muda-sem-aviso" class="nav-link" data-scroll-target="#o-comportamento-muda-sem-aviso">O comportamento muda sem aviso</a></li>
+  </ul></li>
+  <li><a href="#conteúdo-escondido-ou-misturado" id="toc-conteúdo-escondido-ou-misturado" class="nav-link" data-scroll-target="#conteúdo-escondido-ou-misturado">6. Conteúdo escondido ou misturado</a>
+  <ul class="collapse">
+  <li><a href="#ementa-repetida-e-ementa-que-não-existe" id="toc-ementa-repetida-e-ementa-que-não-existe" class="nav-link" data-scroll-target="#ementa-repetida-e-ementa-que-não-existe">Ementa repetida, e ementa que não existe</a></li>
+  <li><a href="#movimentações-atrás-de-um-botão" id="toc-movimentações-atrás-de-um-botão" class="nav-link" data-scroll-target="#movimentações-atrás-de-um-botão">Movimentações atrás de um botão</a></li>
+  <li><a href="#registros-que-não-são-do-tribunal" id="toc-registros-que-não-são-do-tribunal" class="nav-link" data-scroll-target="#registros-que-não-são-do-tribunal">Registros que não são do tribunal</a></li>
+  <li><a href="#resposta-que-pesa-mais-que-o-conteúdo" id="toc-resposta-que-pesa-mais-que-o-conteúdo" class="nav-link" data-scroll-target="#resposta-que-pesa-mais-que-o-conteúdo">Resposta que pesa mais que o conteúdo</a></li>
+  <li><a href="#identificador-que-não-identifica" id="toc-identificador-que-não-identifica" class="nav-link" data-scroll-target="#identificador-que-não-identifica">Identificador que não identifica</a></li>
+  <li><a href="#o-que-é-público-no-processo-não-é-aleatório" id="toc-o-que-é-público-no-processo-não-é-aleatório" class="nav-link" data-scroll-target="#o-que-é-público-no-processo-não-é-aleatório">O que é público no processo não é aleatório</a></li>
+  </ul></li>
+  <li><a href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" id="toc-perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" class="nav-link" data-scroll-target="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">Perguntas para fazer a qualquer base de dados judiciais</a></li>
+  <li><a href="#como-este-documento-é-mantido" id="toc-como-este-documento-é-mantido" class="nav-link" data-scroll-target="#como-este-documento-é-mantido">Como este documento é mantido</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.com/jtrecenti/juscraper/edit/main/docs/condutas-dos-sistemas.qmd" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">O que os sistemas dos tribunais fazem sem avisar</h1>
+</div>
+
+<div>
+  <div class="description">
+    Falta de padronização e condutas estranhas dos portais dos tribunais e das bases do CNJ, explicadas para quem não programa.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Este texto é para quem usa dados do Judiciário sem programar: pesquisadores, procuradores, gestores públicos, servidores de tribunal e do CNJ. Ele reúne o que a equipe do juscraper encontrou nos sistemas dos tribunais e do CNJ ao longo da manutenção do pacote. Cada caso tem fonte pública (uma <em>issue</em> ou um <em>pull request</em> no GitHub do projeto), quase sempre com a medição feita no próprio portal.</p>
+<p>O foco está nos sistemas, e não nos erros do pacote. Em todos os casos abaixo, o sistema responde como se tudo tivesse dado certo, e os dados vêm incompletos, trocados ou fora do filtro pedido. Ninguém recebe mensagem de erro. Um raspador feito às pressas, para uma pesquisa só, segue rodando e entrega uma planilha que parece completa.</p>
+<section id="antes-de-começar-dado-público-não-é-dado-aberto" class="level2">
+<h2 class="anchored" data-anchor-id="antes-de-começar-dado-público-não-é-dado-aberto">Antes de começar: dado público não é dado aberto</h2>
+<p>Quase tudo o que está aqui é <strong>público</strong>: qualquer pessoa pode abrir o portal e ler uma decisão. Isso não quer dizer que seja <strong>aberto</strong>, no sentido de ser possível baixar, contar e comparar com segurança. Para isso, um sistema precisaria, no mínimo:</p>
+<ul>
+<li>usar o mesmo formato de data, de número de processo e de código de tribunal em todas as bases;</li>
+<li>dizer o total exato de resultados, ou avisar claramente quando o número é só um piso;</li>
+<li>responder com erro quando algo dá errado, em vez de devolver uma página vazia com aparência de “nenhum resultado”;</li>
+<li>aplicar o filtro pedido ou recusá-lo, e nunca ignorá-lo em silêncio;</li>
+<li>avisar quando o comportamento muda, com data e descrição;</li>
+<li>oferecer a base inteira para download em lote.</li>
+</ul>
+<p>Cada seção abaixo mostra o que acontece quando um desses pontos falta.</p>
+<section id="três-termos-usados-no-texto" class="level3">
+<h3 class="anchored" data-anchor-id="três-termos-usados-no-texto">Três termos usados no texto</h3>
+<ul>
+<li><strong>Portal</strong> é o site de consulta do tribunal. <strong>API</strong> é a porta de entrada que um programa usa para fazer a mesma consulta e receber a resposta em formato de dados.</li>
+<li><strong>Raspador</strong> é o programa que faz as consultas e organiza as respostas numa tabela.</li>
+<li><strong>Sinal de sucesso</strong> é o código que o sistema manda junto com cada resposta para dizer se a consulta deu certo (o código 200, no padrão da web). Um programa simples confere só esse código.</li>
+</ul>
+</section>
+</section>
+<section id="cada-sistema-fala-uma-língua" class="level2">
+<h2 class="anchored" data-anchor-id="cada-sistema-fala-uma-língua">1. Cada sistema fala uma língua</h2>
+<section id="no-datajud-cada-tribunal-grava-a-data-de-um-jeito" class="level3">
+<h3 class="anchored" data-anchor-id="no-datajud-cada-tribunal-grava-a-data-de-um-jeito">No DataJud, cada tribunal grava a data de um jeito</h3>
+<p><strong>O que o sistema faz.</strong> O DataJud é a base nacional do CNJ com os dados de todos os processos. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam <code>2020-01-21T10:33:23</code>, outros <code>20200121103323</code>. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro “ajuizados em 2020”, escrito no primeiro formato, nunca encontra uma data escrita no segundo.</p>
+<p><strong>Por que passa despercebido.</strong> A consulta responde com sucesso e devolve números plausíveis, ou zero. Não há aviso de que parte da base ficou de fora.</p>
+<p><strong>O efeito na pesquisa.</strong> Processos de BPC (assuntos 6114, 11946 e 11947) ajuizados em 2020:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tribunal</th>
+<th style="text-align: right;">Filtro escrito como “2020-01-01”</th>
+<th style="text-align: right;">Total real</th>
+<th style="text-align: right;">Ficou de fora</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TRF1</td>
+<td style="text-align: right;">1.306</td>
+<td style="text-align: right;">60.855</td>
+<td style="text-align: right;">97,9%</td>
+</tr>
+<tr class="even">
+<td>TRF2</td>
+<td style="text-align: right;">14.905</td>
+<td style="text-align: right;">15.041</td>
+<td style="text-align: right;">0,9%</td>
+</tr>
+<tr class="odd">
+<td>TRF3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">28.063</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="even">
+<td>TRF4</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">26.021</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="odd">
+<td>TRF5</td>
+<td style="text-align: right;">24.942</td>
+<td style="text-align: right;">71.116</td>
+<td style="text-align: right;">64,9%</td>
+</tr>
+<tr class="even">
+<td>TRF6</td>
+<td style="text-align: right;">10.799</td>
+<td style="text-align: right;">11.330</td>
+<td style="text-align: right;">4,7%</td>
+</tr>
+</tbody>
+</table>
+<p>O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação entre regiões concluiria que a 3ª e a 4ª Regiões não têm ações de BPC. Quem percebeu o problema foi uma pessoa que usava o pacote para baixar esses processos.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/51">issue #51</a> (fevereiro de 2026). O juscraper pergunta pelos dois formatos ao mesmo tempo.</p>
+</section>
+<section id="no-datajud-o-código-do-tribunal-segue-o-nome-do-estado" class="level3">
+<h3 class="anchored" data-anchor-id="no-datajud-o-código-do-tribunal-segue-o-nome-do-estado">No DataJud, o código do tribunal segue o nome do estado</h3>
+<p><strong>O que o sistema faz.</strong> O número único do processo traz o código do tribunal. Na Justiça Estadual, ele segue a ordem alfabética do nome do estado, e não a da sigla: 8.11 é o TJMT, 8.12 o TJMS e 8.13 o TJMG. Os processos da Justiça Militar da União (7.01 a 7.12) ficam na base do STM.</p>
+<p><strong>Por que passa despercebido.</strong> Quem monta a tabela de códigos pela sigla consulta a base do tribunal errado, e ela responde, com sucesso, que o processo não existe.</p>
+<p><strong>O efeito na pesquisa.</strong> Processos que existem são dados como inexistentes, e as bases de dois estados se misturam.</p>
+<p><em>Fonte:</em> <code>src/juscraper/aggregators/datajud/mappings.py</code>, conferido contra cada base.</p>
+</section>
+<section id="datas-formato-fuso-e-dias-que-não-existem" class="level3">
+<h3 class="anchored" data-anchor-id="datas-formato-fuso-e-dias-que-não-existem">Datas: formato, fuso e dias que não existem</h3>
+<p><strong>O que os sistemas fazem.</strong></p>
+<ul>
+<li><strong>Formato aceito no filtro.</strong> O TJRS e o TJSC só aceitam datas como <code>13/03/2025</code>. Em outro formato, a busca volta vazia. O TJRN só aceita <code>13-03-2025</code>, com hífen. Em outro formato, o filtro é descartado e a busca volta <strong>sem filtro</strong>.</li>
+<li><strong>Qual data o filtro usa.</strong> No TJPB, o filtro “data de julgamento” age sobre uma data interna de disponibilização, e vêm decisões de 2020 numa busca por 2023.</li>
+<li><strong>Fuso horário.</strong> O TJBA grava toda data às 3h da manhã no horário universal (meia-noite em Brasília). O TJDFT grava o instante exato em horário universal, e uma decisão de 13/11 à noite aparece como 14/11. O STM recorta o dia pelo horário universal.</li>
+<li><strong>Precisão.</strong> O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em “23:59:59” deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.</li>
+<li><strong>Datas impossíveis.</strong>
+<ul>
+<li>O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período.</li>
+<li>O TJPA tem decisões julgadas “no ano 8201” ou “em 2106”, que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.</li>
+<li>O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.</li>
+<li>Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).</li>
+</ul></li>
+<li><strong>Janela máxima.</strong> Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.</li>
+</ul>
+<p><strong>Por que passa despercebido.</strong> “Nenhum resultado” ou “resultados fora do período” parecem respostas legítimas. A data impossível vem num campo preenchido.</p>
+<p><strong>O efeito na pesquisa.</strong> Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/496">#496</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/issues/124">#124</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/issues/195">#195</a> (TJPB), <a href="https://github.com/jtrecenti/juscraper/pull/858">#858</a> (TJMT), <a href="https://github.com/jtrecenti/juscraper/pull/878">#878</a> (fuso), <a href="https://github.com/jtrecenti/juscraper/pull/573">#573</a> (TJSC), <a href="https://github.com/jtrecenti/juscraper/pull/459">#459</a> (eSAJ); TJPA em <code>src/juscraper/courts/tjpa/client.py</code>.</p>
+</section>
+<section id="quantos-resultados-cabem-numa-página-e-qual-é-a-primeira" class="level3">
+<h3 class="anchored" data-anchor-id="quantos-resultados-cabem-numa-página-e-qual-é-a-primeira">Quantos resultados cabem numa página, e qual é a primeira</h3>
+<p><strong>O que os sistemas fazem.</strong></p>
+<ul>
+<li><strong>Tamanho da página.</strong> No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link “última página” com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O TJSC mostra sempre 10, mesmo quando se pedem 50 ou 100 (medido em 30/11/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5.</li>
+<li><strong>Numeração.</strong> A API do TJDFT conta as páginas a partir de zero. Quem pede “a página 1” recebe os resultados 11 a 20 e nunca vê os 10 primeiros, justamente os que o próprio portal considera mais relevantes.</li>
+</ul>
+<p><strong>Por que passa despercebido.</strong> A primeira página vem certa, e o total de páginas parece plausível.</p>
+<p><strong>O efeito na pesquisa.</strong> No TJAM, quem supunha 20 por página baixava metade das páginas (140 de 280). No TJDFT, uma busca por “anticrese” trazia 10 decisões de 29.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/824">#824</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/pull/356">#356</a> (TJPR), <a href="https://github.com/jtrecenti/juscraper/pull/601">#601</a> (TJDFT); PDPJ em <code>src/juscraper/aggregators/pdpj/client.py</code>.</p>
+</section>
+<section id="valores-de-filtro-com-maiúscula-acento-ou-sigla" class="level3">
+<h3 class="anchored" data-anchor-id="valores-de-filtro-com-maiúscula-acento-ou-sigla">Valores de filtro com maiúscula, acento ou sigla</h3>
+<p><strong>O que os sistemas fazem.</strong></p>
+<ul>
+<li><strong>TJRN.</strong> O portal distingue maiúsculas e minúsculas nos filtros: “Monocraticas” dá zero, mesmo com 83.270 resultados para “dano moral” sem o filtro.</li>
+<li><strong>TJAP.</strong> O filtro de votação “Unanime”, sem acento, trazia os mesmos acórdãos de “Maioria”.</li>
+<li><strong>TRF3.</strong> “1A. SEÇÃO” dá zero, e “1A” encontra.</li>
+<li><strong>Falcão (Justiça do Trabalho).</strong> A classe escrita por extenso, em vez da sigla, dá zero.</li>
+<li><strong>TJRO.</strong> Um campo de filtro deixou de funcionar sem aviso: “alimentos” voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578.</li>
+</ul>
+<p><strong>Por que passa despercebido.</strong> Zero é uma resposta possível.</p>
+<p><strong>O efeito na pesquisa.</strong> Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO); TJAP, TRF3 e Falcão nos schemas e clientes de cada um em <code>src/juscraper/</code>.</p>
+</section>
+<section id="codificação-de-caracteres" class="level3">
+<h3 class="anchored" data-anchor-id="codificação-de-caracteres">Codificação de caracteres</h3>
+<p><strong>O que os sistemas fazem.</strong> O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e “petição” vira “petiÃ§Ã£o” da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum.</p>
+<p><strong>Por que passa despercebido.</strong> O texto vem quase todo legível.</p>
+<p><strong>O efeito na pesquisa.</strong> A busca por palavra falha: “art. 14” com espaço comum não encontra “art. 14” com o espaço especial.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/291">#291</a> (PJe), <a href="https://github.com/jtrecenti/juscraper/pull/731">#731</a>; eSAJ em <code>src/juscraper/courts/_esaj/parse.py</code>.</p>
+</section>
+</section>
+<section id="números-que-não-são-o-que-parecem" class="level2">
+<h2 class="anchored" data-anchor-id="números-que-não-são-o-que-parecem">2. Números que não são o que parecem</h2>
+<section id="no-datajud-quer-dizer-pelo-menos-10.000" class="level3">
+<h3 class="anchored" data-anchor-id="no-datajud-quer-dizer-pelo-menos-10.000">“10.000” no DataJud quer dizer “pelo menos 10.000”</h3>
+<p><strong>O que o sistema faz.</strong> Por padrão, o DataJud para de contar em 10.000 e responde <code>{"value": 10000, "relation": "gte"}</code>, que significa “pelo menos 10.000”. O total exato só vem se a consulta pedir expressamente.</p>
+<p><strong>Por que passa despercebido.</strong> 10.000 parece um número de verdade, e o “pelo menos” fica num campo técnico ao lado.</p>
+<p><strong>O efeito na pesquisa.</strong> No TRF4, a contagem de processos de BPC dizia 10.000. O total real era <strong>509.395</strong>, cinquenta vezes mais. Qualquer dimensionamento feito com esse número (força de trabalho, custo, amostra) erra na mesma proporção.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/51">issue #51</a>. O juscraper sempre pede o total exato.</p>
+</section>
+<section id="sistemas-que-só-entregam-os-10.000-primeiros" class="level3">
+<h3 class="anchored" data-anchor-id="sistemas-que-só-entregam-os-10.000-primeiros">Sistemas que só entregam os 10.000 primeiros</h3>
+<p><strong>O que os sistemas fazem.</strong> Há duas variantes:</p>
+<ul>
+<li><strong>Contagem travada.</strong> No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o “pelo menos”. Desde 05/12/2026, o Falcão só entrega a quem não faz login os 200 primeiros documentos de uma busca e recusa a página seguinte com erro.</li>
+<li><strong>Total certo, entrega parcial.</strong> No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.</li>
+</ul>
+<p>O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (<code>excedeuLimiteTecnico</code>) e na mensagem “Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros” (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.</p>
+<p><strong>Por que passa despercebido.</strong> A coleta para quando as páginas acabam, e acabar em 10.000 parece coincidência.</p>
+<p><strong>O efeito na pesquisa.</strong> No ComunicaCNJ, a busca “usucapião extraordinária” entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de “relevância”, um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/845">#845</a> (ComunicaCNJ), <a href="https://github.com/jtrecenti/juscraper/pull/694">#694</a> (TJBA e TJRO), <a href="https://github.com/jtrecenti/juscraper/pull/858">#858</a> (TJMT e TJPB), <a href="https://github.com/jtrecenti/juscraper/issues/164">#164</a> (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.</p>
+</section>
+</section>
+<section id="sucesso-que-esconde-uma-falha" class="level2">
+<h2 class="anchored" data-anchor-id="sucesso-que-esconde-uma-falha">3. “Sucesso” que esconde uma falha</h2>
+<section id="o-datajud-entrega-resposta-parcial-como-completa" class="level3">
+<h3 class="anchored" data-anchor-id="o-datajud-entrega-resposta-parcial-como-completa">O DataJud entrega resposta parcial como completa</h3>
+<p><strong>O que o sistema faz.</strong> O DataJud distribui cada base entre vários servidores. Quando alguns deles falham, por excesso de carga, a resposta vem com sinal de sucesso e só com o que os outros encontraram. O aviso fica num campo técnico (<code>_shards.failed</code>).</p>
+<p><strong>Por que passa despercebido.</strong> O sinal é de sucesso. Uma página vazia por falha parece o fim dos resultados.</p>
+<p><strong>O efeito na pesquisa.</strong> Em 15/11/2026, a base do TJRJ contou 1 processo e devolveu a página vazia, porque um dos servidores recusou a consulta. A coleta para no meio ou pula registros, e a perda cai nos momentos de maior uso do sistema.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/489">#489</a>, <a href="https://github.com/jtrecenti/juscraper/pull/566">#566</a>. O juscraper confere o campo e só aceita a coleta que chega ao total exato.</p>
+</section>
+<section id="bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado" class="level3">
+<h3 class="anchored" data-anchor-id="bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado">Bloqueio, CAPTCHA e erro com cara de “nenhum resultado”</h3>
+<p><strong>O que os sistemas fazem.</strong></p>
+<ul>
+<li><strong>TJGO.</strong> Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada.</li>
+<li><strong>TJAP.</strong> Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões.</li>
+<li><strong>TJTO.</strong> Depois de cerca de 7 buscas seguidas, o firewall responde com uma página vazia.</li>
+<li><strong>STM e TJSC.</strong> Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.</li>
+<li><strong>TJRS e TJMG.</strong> O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia “ORA-20000: Oracle Text error”, em 8 de 8 tentativas (novembro de 2026).</li>
+<li><strong>TJRO.</strong> Em 30/11/2026, o firewall respondeu já ao primeiro pedido com a página “STIC - Página Bloqueada” (“Seu acesso a esta página foi bloqueado por suspeita de robotização”), também com sinal de sucesso.</li>
+<li><strong>TJPI.</strong> A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de “nenhum resultado”.</li>
+<li><strong>TJPE.</strong> Em 15/11/2026, o portal respondia “Nenhum documento encontrado” a qualquer busca, inclusive num navegador comum.</li>
+<li><strong>eSAJ do TJSP.</strong> Consultas em sequência rápida recebem “Foram identificadas multiplas consultas simultâneas” no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.</li>
+<li><strong>PJe (TRF5, TJPE e, até novembro de 2026, TRF1).</strong> Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.</li>
+</ul>
+<p><strong>Por que passa despercebido.</strong> Para um programa simples, tudo isso é “a consulta funcionou e não havia nada”, ou “o documento é este”.</p>
+<p><strong>O efeito na pesquisa.</strong> Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/436">#436</a> e <a href="https://github.com/jtrecenti/juscraper/pull/536">#536</a> (TJGO), <a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a> (TJAP), <a href="https://github.com/jtrecenti/juscraper/issues/433">#433</a> (TJTO), <a href="https://github.com/jtrecenti/juscraper/pull/692">#692</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG), <a href="https://github.com/jtrecenti/juscraper/pull/554">#554</a> (TJPE), <a href="https://github.com/jtrecenti/juscraper/issues/472">#472</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/859">#859</a> (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado.</p>
+</section>
+</section>
+<section id="filtros-ignorados" class="level2">
+<h2 class="anchored" data-anchor-id="filtros-ignorados">4. Filtros ignorados</h2>
+<section id="tjsc-uma-palavra-inventada-trazia-a-base-inteira" class="level3">
+<h3 class="anchored" data-anchor-id="tjsc-uma-palavra-inventada-trazia-a-base-inteira">TJSC: uma palavra inventada trazia a base inteira</h3>
+<p><strong>O que o sistema faz.</strong> O portal de jurisprudência do TJSC mudou de endereço. O endereço antigo continuou funcionando, mas passou a redirecionar a consulta de um jeito que descarta o termo e os filtros.</p>
+<p><strong>Por que passa despercebido.</strong> Vêm resultados, muitos e plausíveis.</p>
+<p><strong>O efeito na pesquisa.</strong> A busca pela palavra inventada “xyzzyqwertyabc” trazia os mesmos <strong>4.145.654</strong> documentos que a busca por “direito”. Qualquer estudo temático no TJSC, feito pelo endereço antigo, estudava a base inteira sem saber.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/495">#495</a>, <a href="https://github.com/jtrecenti/juscraper/pull/573">#573</a>. O juscraper recusa o redirecionamento e avisa que o portal mudou de endereço.</p>
+</section>
+<section id="outros-filtros-descartados" class="level3">
+<h3 class="anchored" data-anchor-id="outros-filtros-descartados">Outros filtros descartados</h3>
+<ul>
+<li><strong>TJRN:</strong> a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.</li>
+<li><strong>TRF3:</strong> o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.</li>
+<li><strong>TJRJ:</strong> trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.</li>
+</ul>
+<p><em>Fontes:</em> <code>src/juscraper/courts/tjrn/schemas.py</code>, <code>src/juscraper/courts/trf3/cjsg_download.py</code>, <a href="https://github.com/jtrecenti/juscraper/pull/475">#475</a>.</p>
+</section>
+</section>
+<section id="respostas-que-mudam" class="level2">
+<h2 class="anchored" data-anchor-id="respostas-que-mudam">5. Respostas que mudam</h2>
+<section id="a-mesma-consulta-outra-resposta" class="level3">
+<h3 class="anchored" data-anchor-id="a-mesma-consulta-outra-resposta">A mesma consulta, outra resposta</h3>
+<p><strong>O que os sistemas fazem.</strong> No TJRJ e no TJRR, o portal guarda a busca na sessão do navegador. Uma segunda busca, na mesma sessão, recebe o resultado da primeira.</p>
+<p><strong>Por que passa despercebido.</strong> Os resultados são reais, só que de outra pergunta.</p>
+<p><strong>O efeito na pesquisa.</strong> No TJRJ, 20 consultas com termos, anos e origens diferentes deram todas o mesmo total, <strong>962</strong>. No TJRR, uma busca filtrada para 2024 voltou com julgados de novembro de 2026.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/475">#475</a> (TJRJ), <a href="https://github.com/jtrecenti/juscraper/pull/611">#611</a> (TJRR).</p>
+</section>
+<section id="ordem-que-se-embaralha-entre-as-páginas" class="level3">
+<h3 class="anchored" data-anchor-id="ordem-que-se-embaralha-entre-as-páginas">Ordem que se embaralha entre as páginas</h3>
+<p><strong>O que os sistemas fazem.</strong> No STF e no Falcão, a ordem por “relevância” muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de “dano moral” em três minutos.</p>
+<p><strong>Por que passa despercebido.</strong> O total bate, e toda página vem cheia.</p>
+<p><strong>O efeito na pesquisa.</strong> Decisões repetidas e decisões que faltam, com o número final “certo”. É o erro mais difícil de achar, porque fecha a conta.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/349">#349</a> (STF), <a href="https://github.com/jtrecenti/juscraper/pull/695">#695</a> (Falcão). O juscraper ordena a coleta completa por um critério estável (número do documento ou data).</p>
+</section>
+<section id="página-que-se-repete" class="level3">
+<h3 class="anchored" data-anchor-id="página-que-se-repete">Página que se repete</h3>
+<p><strong>O que os sistemas fazem.</strong> No TJPA, a página pedida além do total devolve a última página de novo. No TJRR, o portal ignorava o número da página e devolvia sempre a primeira. O DataJud e o PDPJ às vezes devolvem o mesmo marcador de “próxima página” que receberam. No TJSP, a mesma página de movimentações volta com um marcador novo a cada pedido.</p>
+<p><strong>Por que passa despercebido.</strong> Cada página é válida.</p>
+<p><strong>O efeito na pesquisa.</strong> Linhas duplicadas, ou uma coleta que nunca termina. No TJRR, uma busca com 1.241 páginas devolvia, em todas elas, os mesmos 10 processos da primeira.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/287">#287</a> (TJRR); TJPA, TJSP, DataJud e PDPJ em <code>src/juscraper/</code>. O juscraper recusa página repetida e marcador que não avança.</p>
+</section>
+<section id="o-comportamento-muda-sem-aviso" class="level3">
+<h3 class="anchored" data-anchor-id="o-comportamento-muda-sem-aviso">O comportamento muda sem aviso</h3>
+<p><strong>O que o sistema faz.</strong> Em 15/11/2026, o filtro de data de julgamento do TJPA andava um dia: buscar os julgados de 13/03 trazia os de 14/03. Em 26/11/2026, o portal deixou de deslocar o filtro. Nos dois momentos, não houve comunicado.</p>
+<p><strong>Por que passa despercebido.</strong> Numa janela larga, todas as datas devolvidas caem dentro do período pedido. Perdem-se só o primeiro dia e o último.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem corrigiu o desvio passou a errar no sentido contrário. As bordas da janela, onde costumam estar mudanças de lei e de entendimento, ficam erradas.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/604">#604</a>, <a href="https://github.com/jtrecenti/juscraper/pull/734">#734</a>.</p>
+</section>
+</section>
+<section id="conteúdo-escondido-ou-misturado" class="level2">
+<h2 class="anchored" data-anchor-id="conteúdo-escondido-ou-misturado">6. Conteúdo escondido ou misturado</h2>
+<section id="ementa-repetida-e-ementa-que-não-existe" class="level3">
+<h3 class="anchored" data-anchor-id="ementa-repetida-e-ementa-que-não-existe">Ementa repetida, e ementa que não existe</h3>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do eSAJ, cada acórdão de ementa longa traz duas versões da ementa: uma prévia cortada, visível, e a completa, escondida até o clique em “mais”. Quem lê o texto da página junta as duas. Além disso, cerca de 32% dos acórdãos do TJSP não têm ementa, e o campo traz a palavra “N/A”.</p>
+<p><strong>Por que passa despercebido.</strong> A ementa vem inteira, só que com o começo repetido.</p>
+<p><strong>O efeito na pesquisa.</strong> Numa coleta de 7.262 acórdãos criminais do TJSP, 52% vieram com o início repetido. Isso distorce a contagem de tamanho, a busca de duplicatas e a classificação automática de resultados.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/713">#713</a>.</p>
+</section>
+<section id="movimentações-atrás-de-um-botão" class="level3">
+<h3 class="anchored" data-anchor-id="movimentações-atrás-de-um-botão">Movimentações atrás de um botão</h3>
+<p><strong>O que os sistemas fazem.</strong> No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.</p>
+<p><strong>Por que passa despercebido.</strong> A página do processo vem completa, com partes, classe e assunto.</p>
+<p><strong>O efeito na pesquisa.</strong> Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/476">#476</a> (TJSP), <a href="https://github.com/jtrecenti/juscraper/pull/126">#126</a> (PJe).</p>
+</section>
+<section id="registros-que-não-são-do-tribunal" class="level3">
+<h3 class="anchored" data-anchor-id="registros-que-não-são-do-tribunal">Registros que não são do tribunal</h3>
+<p><strong>O que os sistemas fazem.</strong></p>
+<ul>
+<li><strong>TJPR.</strong> Nas primeiras páginas, a cada cinco linhas, a lista de acórdãos traz um caso da Corte Interamericana de Direitos Humanos, sem número de processo, sem relator e com data fora do filtro.</li>
+<li><strong>TJRR.</strong> A página traz duas listas, de acórdãos e de decisões monocráticas, cada uma com a sua paginação. Quem lê a paginação errada perde páginas da outra.</li>
+<li><strong>TJMG.</strong> Quando há recursos repetitivos no resultado, o portal mostra só a contagem por categoria (por exemplo, 1 repetitivo e 2.522 acórdãos), sem a lista.</li>
+</ul>
+<p><strong>O efeito na pesquisa.</strong> No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/494">#494</a> (TJPR), <a href="https://github.com/jtrecenti/juscraper/issues/319">#319</a> e <a href="https://github.com/jtrecenti/juscraper/pull/826">#826</a> (TJRR), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG).</p>
+</section>
+<section id="resposta-que-pesa-mais-que-o-conteúdo" class="level3">
+<h3 class="anchored" data-anchor-id="resposta-que-pesa-mais-que-o-conteúdo">Resposta que pesa mais que o conteúdo</h3>
+<p><strong>O que os sistemas fazem.</strong> O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 10 decisões tem cerca de 2,2 MB, e o portal ignora o pedido de páginas maiores (sondagem de 30/11/2026).</p>
+<p><strong>O efeito na pesquisa.</strong> Baixar a base inteira do TJRS, cerca de 11,6 milhões de documentos, significaria trafegar algo como 16 TB, a maior parte repetida. O custo de coletar recai sobre quem pesquisa, e também sobre o próprio tribunal, que serve esse volume.</p>
+</section>
+<section id="identificador-que-não-identifica" class="level3">
+<h3 class="anchored" data-anchor-id="identificador-que-não-identifica">Identificador que não identifica</h3>
+<p><strong>O que os sistemas fazem.</strong> No TJBA, o código de cada decisão é calculado a partir do texto, e não do documento: 444 de 11.361 decisões repetem o código de outra, e 3 vêm sem código. Na nova API do TJMT, as decisões monocráticas antigas vêm com o identificador zero: as 20 primeiras de uma busca por “dano moral”, todas iguais.</p>
+<p><strong>O efeito na pesquisa.</strong> Ao remover duplicatas pelo código, decisões diferentes são apagadas. No TJBA, 2 decisões distintas sumiram assim.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/694">#694</a> (TJBA), <a href="https://github.com/jtrecenti/juscraper/issues/490">#490</a> (TJMT).</p>
+</section>
+<section id="o-que-é-público-no-processo-não-é-aleatório" class="level3">
+<h3 class="anchored" data-anchor-id="o-que-é-público-no-processo-não-é-aleatório">O que é público no processo não é aleatório</h3>
+<p><strong>O que o sistema faz.</strong> No primeiro grau do eSAJ, parte dos documentos ligados às movimentações só abre com a senha do processo, dada às partes no cartório. O link desses documentos não leva ao arquivo, e sim a um formulário de senha.</p>
+<p><strong>Por que passa despercebido.</strong> Não há erro. A coleta de documentos só fica menor.</p>
+<p><strong>O efeito na pesquisa.</strong> A restrição segue um padrão. Sentenças, decisões e despachos vêm públicos. Certidões, intimações, cartas e decursos de prazo vêm sob senha: 19 de 58 documentos no TJSP, 29 de 33 no TJAM e 369 de 416 no TJCE, nos processos sondados. Um estudo sobre comunicação de atos e prazos fica com a base enviesada para os atos decisórios.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/481">#481</a> (aberta, novembro de 2026).</p>
+</section>
+</section>
+<section id="perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" class="level2">
+<h2 class="anchored" data-anchor-id="perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">Perguntas para fazer a qualquer base de dados judiciais</h2>
+<ol type="1">
+<li>O total que a base informa é exato, ou é um teto (10.000, 1.000)?</li>
+<li>A soma do que foi baixado bate com esse total?</li>
+<li>Em que formato a base guarda as datas, e em que fuso? O filtro de data é aplicado à data que eu quero?</li>
+<li>O que a base faz com um filtro que não entende: recusa, devolve zero ou ignora?</li>
+<li>Quando a consulta falha ou é bloqueada, a base avisa, ou devolve uma página vazia?</li>
+<li>A ordem dos resultados é estável de uma página para a outra?</li>
+<li>Os identificadores são únicos?</li>
+<li>O que fica de fora por sigilo, senha ou carregamento posterior, e isso segue algum padrão?</li>
+<li>Quando o comportamento da base mudou pela última vez, e quem avisou?</li>
+</ol>
+</section>
+<section id="como-este-documento-é-mantido" class="level2">
+<h2 class="anchored" data-anchor-id="como-este-documento-é-mantido">Como este documento é mantido</h2>
+<p>Os casos vêm de <em>issues</em> e <em>pull requests</em> do juscraper, com a data da medição. Os sistemas mudam: um comportamento descrito aqui pode ter mudado de novo. Quem encontrar um caso novo, ou notar que um caso mudou, pode abrir uma <a href="https://github.com/jtrecenti/juscraper/issues">issue</a>. A regra de atualização para quem mantém o pacote está no <code>CONTRIBUTING.md</code>, em <strong>Condutas dos sistemas</strong>.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copiada");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copiada");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    // For code content inside modals, clipBoardJS needs to be initialized with a container option
+    // TODO: Check when it could be a function (https://github.com/zenorocha/clipboard.js/issues/860)
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/jtrecenti\.github\.io\/juscraper\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      // TODO in 1.5, we should make sure this works without a callout special case
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./reference/index.html" class="pagination-link" aria-label="Referência da API">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Referência da API</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./notebooks/tjac.html" class="pagination-link" aria-label="TJAC">
+        <span class="nav-page-text">TJAC</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Copyright 2025, Julio Trecenti</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.com/jtrecenti/juscraper/edit/main/docs/condutas-dos-sistemas.qmd" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
