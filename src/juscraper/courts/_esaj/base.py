@@ -316,16 +316,17 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
 
 
 def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
-    """Lê a pasta baixada e a apaga, menos quando a leitura levanta ``Exception``.
+    """Lê a pasta baixada e a apaga, menos quando a leitura levanta.
 
-    A pasta fica para abrir ou reler a página perdida. O erro de
-    :func:`~juscraper.courts._esaj.parse.ler_diretorio` já traz o caminho
+    A pasta fica para abrir ou reler a página perdida, também na interrupção
+    manual no meio da leitura, que perderia as páginas já baixadas. O erro
+    de :func:`~juscraper.courts._esaj.parse.ler_diretorio` já traz o caminho
     absoluto dela; os demais o recebem numa nota.
     """
     manter = False
     try:
         return parse(path)
-    except Exception as erro:
+    except BaseException as erro:
         manter = True
         citar_pasta(erro, path)
         raise

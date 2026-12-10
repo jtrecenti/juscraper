@@ -15,7 +15,7 @@ import stat
 from collections.abc import Callable
 from pathlib import Path
 
-from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo
+from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo, ErroQueEncerra
 
 INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
@@ -100,7 +100,7 @@ class RespostaSemPdfError(ErroComMotivo):
     motivo = MOTIVO_NAO_PDF
 
 
-class ErroDeGravacaoError(OSError, ErroComMotivo):
+class ErroDeGravacaoError(OSError, ErroQueEncerra):
     """O ``OSError`` de :func:`gravar_arquivo`, com os mesmos ``errno``, mensagem e arquivo.
 
     Separa a falha de disco dos outros ``OSError`` de um download (as exceções

@@ -16,15 +16,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .download import arquivo_ja_baixado, gravar_arquivo
-from .exceptions import BotChallengeBlockedError, ExtraAusenteError
 from .failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ERRO_DE_GRAVACAO,
     MOTIVOS_DEFINITIVOS,
-    ErroComMotivo,
+    Destino,
+    ErroQueEncerra,
     avisar_falhas,
     avisar_falhas_de_processos,
+    destino_da_falha,
+    falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
 
@@ -34,7 +36,7 @@ if TYPE_CHECKING:
 _Bruto = TypeVar("_Bruto")
 
 
-class PecasEncerradasError(ErroComMotivo):
+class PecasEncerradasError(ErroQueEncerra):
     """Base do erro de ``Peca.pedir`` que vale também para as peças seguintes do processo.
 
     :func:`baixar_pecas` não pede as seguintes: a peça da vez e elas vão
@@ -43,10 +45,6 @@ class PecasEncerradasError(ErroComMotivo):
     peças que expira de novo
     (:class:`~juscraper.courts._trf.download.SessaoRenovadaExpiradaError`).
     """
-
-
-# Os erros de ``Peca.pedir`` que param as peças do processo (:func:`encerrar_pecas`).
-_ENCERRAM_AS_PECAS = (BotChallengeBlockedError, PecasEncerradasError)
 
 
 class Peca(NamedTuple):
@@ -119,11 +117,13 @@ def baixar_pecas(
     chamada, ou a retomada pedir de novo o processo
     (:meth:`ConsultaComPecas.motivo_na_pasta`), baixa só as peças que faltam. O erro ao pedir
     uma peça a põe em ``pecas_falhas`` com o motivo da exceção, e as
-    seguintes continuam. O bloqueio anti-bot, ao pedir, e o erro ao gravar
-    (:func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
-    processo) param as peças do processo (:func:`encerrar_pecas`), como o
-    :class:`PecasEncerradasError` que ``pedir`` levanta.
-    ``ExtraAusenteError`` (extra opcional não instalado) sobe.
+    seguintes continuam. A falha de
+    :data:`~juscraper.core.failures.Destino.ENCERRA` (o bloqueio anti-bot ao
+    pedir, o erro ao gravar de :func:`~juscraper.core.download.gravar_arquivo`,
+    que cria a pasta do processo, e o :class:`PecasEncerradasError` que
+    ``pedir`` levanta) para as peças do processo (:func:`encerrar_pecas`). A
+    de :data:`~juscraper.core.failures.Destino.PROPAGA` (``ImportError``, o
+    401) sobe.
 
     Args:
         bruto: O que o download do processo devolveu, que segue na consulta.
@@ -140,7 +140,9 @@ def baixar_pecas(
             continue
         try:
             feita = _baixar_peca(peca, rotulo, logger)
-        except (*_ENCERRAM_AS_PECAS, OSError) as exc:
+        except Exception as exc:
+            if destino_da_falha(exc) is not Destino.ENCERRA:
+                raise
             return _encerrar(bruto, paths, falhas, pecas[i:], exc, rotulo, logger)
         if isinstance(feita, str):
             paths.append(feita)
@@ -152,12 +154,11 @@ def baixar_pecas(
 
 
 def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[str, Any]:
-    """O caminho da peça, já no destino ou gravada agora, ou a falha dela; bloqueio e erro de disco sobem."""
+    """O caminho da peça, já no destino ou gravada agora, ou a falha dela; o que encerra ou propaga sobe."""
     if not arquivo_ja_baixado(peca.destino):
         resultado = _pedir_peca(peca, rotulo, logger)
         if isinstance(resultado, dict):
             return resultado
-        # ``_pedir_peca`` não deixa subir ``OSError``: o daqui é erro de disco.
         gravar_arquivo(resultado, peca.destino)
     return str(peca.destino)
 
@@ -165,13 +166,15 @@ def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[
 def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
     """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro.
 
-    O bloqueio, o :class:`PecasEncerradasError` e o extra ausente sobem.
+    Só a falha de :data:`~juscraper.core.failures.Destino.LINHA` vira a falha
+    da peça; a que encerra (bloqueio, :class:`PecasEncerradasError`) e a que
+    propaga (``ImportError``, o 401) sobem.
     """
     try:
         return peca.pedir()
-    except (*_ENCERRAM_AS_PECAS, ExtraAusenteError):
-        raise
-    except Exception as exc:  # noqa: BLE001 — resiliência por peça: a falha vai para pecas_falhas
+    except Exception as exc:
+        if not falha_vira_linha(exc):
+            raise
         logger.warning("Erro ao baixar peça %s (%s): %s", peca.id, rotulo, exc)
         return {"id": peca.id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
 
@@ -211,7 +214,10 @@ def encerrar_pecas(
     de disco (cheio, sem permissão), tende a se repetir; o
     :class:`PecasEncerradasError` é a família que diz. A peça da vez e as
     seguintes (os ids em ``restantes``), que não serão pedidas, entram em
-    ``pecas_falhas`` com o motivo, que vira também o da consulta. O motivo
+    ``pecas_falhas`` com o motivo, que vira também o da consulta: o do
+    bloqueio e o do erro de disco
+    (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`) encerram também
+    o lote, em :func:`~juscraper.core.failures.consultar_em_lote`. O motivo
     sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`:
     ``bloqueio_anti_bot``, ``erro_de_gravacao`` (o
     :class:`~juscraper.core.download.ErroDeGravacaoError` de

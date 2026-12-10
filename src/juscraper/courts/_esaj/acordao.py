@@ -52,11 +52,11 @@ from ...core.celula import celula_vazia, texto_da_celula
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
-    EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_ACORDAO,
     ErroComMotivo,
+    falha_propaga,
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
@@ -262,12 +262,6 @@ def _como_cnj(valor: object) -> str:
 
 
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
-_FALHAS_DA_CHECAGEM_DE_EMPATE: tuple[type[BaseException], ...] = (
-    AcordaoIndisponivelError,
-    *EXCECOES_DE_FALHA_POR_LINHA,
-)
-
-
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
     colunas=("processo", "data_julgamento"),
@@ -368,11 +362,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 continue
             _avisar_com_senha_antes(cnj, restritos, mov, data)
             caminho = self._gravar_pdf(cnj, mov, parametros, destino)
-            # Depois de gravar: os pedidos do aviso não podem custar o acórdão já escolhido.
-            try:
-                self._avisar_empate_entre_incidentes(cnj, mov, candidatas[posicao + 1 :])
-            except _FALHAS_DA_CHECAGEM_DE_EMPATE as erro:
-                logger.debug("%s: checagem de empate entre incidentes falhou: %s", cnj, erro)
+            self._conferir_empate_depois_de_gravar(cnj, mov, candidatas[posicao + 1 :])
             return caminho
         mensagem = (
             f"nenhum documento de acórdão acessível nas movimentações a partir de "
@@ -384,6 +374,24 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 "justiça e em peças restritas; o acórdão pode estar entre eles."
             )
         raise AcordaoNaoEncontradoError(cnj, mensagem)
+
+    def _conferir_empate_depois_de_gravar(
+        self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]
+    ) -> None:
+        """:meth:`_avisar_empate_entre_incidentes` sem custar o acórdão já gravado.
+
+        A falha dos pedidos do aviso fica no log; só a que propaga sobe. O
+        bloqueio não custa o acórdão gravado: o item seguinte o encontra.
+
+        Raises:
+            Exception: A falha que a matriz de falhas manda propagar (o 401, o ``ImportError``), como veio.
+        """
+        try:
+            self._avisar_empate_entre_incidentes(cnj, escolhido, seguintes)
+        except Exception as erro:
+            if falha_propaga(erro):
+                raise
+            logger.debug("%s: checagem de empate entre incidentes falhou: %s", cnj, erro)
 
     def baixar_acordaos_por_processo(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

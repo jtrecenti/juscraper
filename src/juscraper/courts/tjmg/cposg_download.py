@@ -29,13 +29,14 @@ from tqdm.auto import tqdm
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
-    FALHAS_DE_TRANSPORTE,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVO_NAO_ENCONTRADO,
     avisar_falhas,
     consultar_em_lote,
     e_status,
+    falha_propaga,
     motivo_falha_ou_inesperada,
+    motivo_que_encerra,
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -85,9 +86,6 @@ def _corpo_dwr_cposg(code: str, _jsessionid: str) -> str:
 
 CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG)
 """Captcha da consulta de 2a instancia (``www4``), validado por DWR 3."""
-
-FALHAS_DA_CONSULTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, CaptchaEsgotadoError)
-"""Falhas de uma pagina que viram "sem dados" para o numero, sem abortar o lote."""
 
 MAX_FALHAS_DE_CAPTCHA_SEGUIDAS = 3
 """Paginas seguidas com falha de captcha que param o lote, como o ``max_captcha_esgotado_seguidos`` do TRF6."""
@@ -152,10 +150,15 @@ class _Lote:
     def pagina(self, url: str, numero: str) -> tuple[str | None, str | None]:
         """``(html, None)`` da pagina, ou ``(None, motivo)`` quando a consulta falha ou o lote ja parou.
 
-        Falha de transporte e captcha recusado (:data:`FALHAS_DA_CONSULTA`)
-        saem com o motivo de :func:`motivo_falha_ou_inesperada`, sem abortar
-        o lote. Efeito colateral: um bloqueio de IP via 403/429 nao
-        interrompe o lote, que so avisa no fim. A falha de captcha soma na
+        A falha que vira linha na matriz de falhas
+        (:func:`~juscraper.core.failures.destino_da_falha`: transporte,
+        resposta fora do formato) e o captcha recusado saem com o motivo de
+        :func:`motivo_falha_ou_inesperada`, sem abortar o lote; o motivo do
+        bloqueio anti-bot encerra o lote em
+        :func:`~juscraper.core.failures.consultar_em_lote`. O HTTP 401, que
+        aqui e o captcha recusado depois de aceito, vira linha em vez de
+        propagar como o 401 de token. Efeito colateral: um bloqueio de IP via
+        403/429 nao interrompe o lote, que so avisa no fim. A falha de captcha soma na
         contagem; qualquer outro resultado a zera, inclusive a falha de
         transporte da imagem do captcha ou da validacao DWR, que sai como a
         falha de transporte que e (``CONTRIBUTING.md`` > **Consulta cposg do
@@ -168,9 +171,13 @@ class _Lote:
         try:
             with self.intervalo.pedido(self.sleep_time):
                 html = _get(self.request_fn, url, numero)
-        except FALHAS_DA_CONSULTA as exc:
+        except Exception as exc:
+            captcha = _falha_de_captcha(exc)
+            # O 401 do TJMG e o captcha recusado, e nao o token: vira linha, e nao propaga como o 401.
+            if not captcha and falha_propaga(exc):
+                raise
             logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
-            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(exc) else 0
+            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if captcha else 0
             return None, motivo_falha_ou_inesperada(exc)
         self.falhas_de_captcha_seguidas = 0
         return html, None
@@ -183,14 +190,24 @@ class _Consulta(NamedTuple):
 
     @property
     def motivo(self) -> str | None:
-        """O ``motivo_falha`` do item."""
+        """O ``motivo_falha`` do item; sem ele, o bloqueio numa pagina de partes, para o lote encerrar nele."""
         motivo: str | None = self.item["motivo_falha"]
-        return motivo
+        return motivo or motivo_que_encerra(self.item["motivo_falha_partes"].values())
 
 
-def _sem_encerramento(motivo: str | None) -> _Consulta:
-    """O laco de itens so encerra no bloqueio anti-bot, que o ``cposg`` nao detecta; a parada do captcha e do _Lote."""
-    raise AssertionError(f"TJMG cposg: o lote de itens nao encerra ({motivo})")
+def _sem_pedido(motivo: str | None) -> _Consulta:
+    """O numero que o encerramento do lote (bloqueio anti-bot, erro de gravacao) deixou sem pedido, com o motivo.
+
+    O laco de itens nao passa o numero: :func:`baixar_numeros` o preenche
+    pela posicao. A parada do captcha e outra, do :class:`_Lote`.
+    """
+    return _Consulta({
+        "id_cnj": None,
+        "resultado": None,
+        "partes": {},
+        "motivo_falha": motivo,
+        "motivo_falha_partes": {},
+    })
 
 
 def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
@@ -253,7 +270,7 @@ def cposg_download(
 ) -> list[dict]:
     """Baixa resultado + partes de cada numero.
 
-    A falha de uma pagina (:data:`FALHAS_DA_CONSULTA`) deixa o numero, ou o
+    A falha de uma pagina que vira linha (:meth:`_Lote.pagina`) deixa o numero, ou o
     recurso, sem dados, e o lote segue. Com o captcha falhando em
     :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas, o lote para: as
     paginas que faltam, do numero corrente e dos seguintes, saem
@@ -307,9 +324,14 @@ def baixar_numeros(
     consultas = consultar_em_lote(
         tqdm(numeros, desc="TJMG cposg"),
         lote.numero,
-        _sem_encerramento,
+        _sem_pedido,
         sleep_time=0,  # o intervalo e por pagina, no _Lote
         retomada=retomada,
         tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
     )
-    return [consulta.item for consulta in consultas], lote.sem_consulta
+    itens = [consulta.item for consulta in consultas]
+    # Sem retomada, os itens seguem a entrada; com ela, o lote encerrado levanta antes, e os sem pedido nao voltam.
+    for item, numero in zip(itens, numeros, strict=False):
+        if item["id_cnj"] is None:
+            item["id_cnj"] = numero
+    return itens, lote.sem_consulta

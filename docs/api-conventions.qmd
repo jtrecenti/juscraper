@@ -550,7 +550,7 @@ except ColetaParcialError as erro:
 
 The paginated `cjsg` and `cjsg_download` of the other courts (and TJES and TJTO `cjpg`), ComunicaCNJ `listar_comunicacoes` and PDPJ `pesquisa` raise it too when a result page fails with another page already downloaded (see **Pagination**). The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
 
-DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, a 200 body that is not JSON, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed. HTTP 401 (the CNJ refused the API key) is the exception: it stops the collection at that alias, and the message lists the aliases not queried, says the key was refused, with the CNJ's reason, and points to the CNJ wiki (<https://datajud-wiki.cnj.jus.br/api-publica/acesso>), which publishes the current public key, and to `jus.scraper("datajud", api_key=...)`. The CNJ replaces the public key from time to time. `contar_processos` raises the `requests.HTTPError` itself, with the same hint in a note. A 200 body that is not JSON (a gateway or maintenance page) arrives as `InvalidJSONResponseError`, with the URL, the status and the start of the body; it is not retried.
+DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, a 200 body that is not JSON, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed. HTTP 401 (the CNJ refused the API key) is the exception: it stops the collection at that alias and is raised as the `requests.HTTPError` itself, not as `ColetaParcialError` (the aliases already downloaded stay in the `retomada=` folder). Its notes list the failures of the earlier aliases and the aliases not queried, say the key was refused, with the CNJ's reason, and point to the CNJ wiki (<https://datajud-wiki.cnj.jus.br/api-publica/acesso>), which publishes the current public key, and to `jus.scraper("datajud", api_key=...)`. The CNJ replaces the public key from time to time. `contar_processos` raises it the same way. A 200 body that is not JSON (a gateway or maintenance page) arrives as `InvalidJSONResponseError`, with the URL, the status and the start of the body; it is not retried.
 
 Combining `auto_chunk=True` with `paginas` is rejected when
 the interval is long enough to actually trigger chunking: the multi-window
@@ -1238,8 +1238,25 @@ TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acord
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
-the warning, and `"<Class>: <message>"` for an error outside them, such as a
-partial Elasticsearch response.
+the warning, and `"RuntimeError: <message>"` for a partial Elasticsearch
+response.
+
+Every batch, page loop and resume follows the same rule for each kind of
+error, whatever the method:
+
+- A failure no other item would get past propagates as it came, with the
+  failures of the earlier items in a note: HTTP 401 (the token, the session or
+  the API key is no longer valid), a failed sign-in, any `ImportError` (a
+  missing optional extra or a broken install) and a refused `retomada=`
+  folder. It is never wrapped in `ColetaParcialError`, because repeating the
+  call would fail the same way. Ctrl-C also propagates, and a `retomada=`
+  folder keeps what was saved.
+- An anti-bot block (`bloqueio_anti_bot`) and a disk error
+  (`erro_de_gravacao`) end the batch: the item gets the reason, and the
+  following items get the same reason without a request.
+- Any other error becomes the item's row, with the reason below. An error in
+  the scraper's own code (a `KeyError` while reading a page) becomes
+  `resposta_inesperada`, and the batch goes on; the traceback is in the log.
 
 | `motivo_falha` | Meaning |
 |---|---|
@@ -1266,8 +1283,8 @@ read stay in the result. In `baixar_acordaos`, `baixar_acordaos_por_processo`,
 `baixar_sentencas` and TSE and STM
 `baixar_inteiros_teores`, an `erro_de_gravacao` ends the batch the same way,
 because a disk error tends to repeat on the next file: fix the folder and ask
-again only for the failed rows. The JusBR and PDPJ batch methods go on with the next
-item. Whenever a row has `bloqueio_anti_bot`, the warning comes as
+again only for the failed rows. The JusBR and PDPJ batch methods, and TJSP
+`cpopg` and `cposg`, end the batch on both reasons too. Whenever a row has `bloqueio_anti_bot`, the warning comes as
 `juscraper.core.exceptions.BloqueioAntiBotWarning`, a `UserWarning`
 subclass. Wait a few minutes or switch networks, and ask again
 only for the failed rows. The values live in
@@ -1297,7 +1314,10 @@ requested again on the resume, which downloads only the missing documents.
 In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `erro_de_gravacao`, and the batch goes on. In TRF5 and
+`motivo_falha` `erro_de_gravacao`, and the batch ends there, as for any disk
+error. In TRF1 and TRF3, a paginated part of a process (parties, movements,
+documents) that fails leaves that column `None` and its reason in
+`motivo_falha`, so a `retomada=` resume asks for the process again. In TRF5 and
 TJPE, when the PJe session expires in the middle of a process's documents, the
 session is renewed once per process and the remaining documents are requested
 in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that

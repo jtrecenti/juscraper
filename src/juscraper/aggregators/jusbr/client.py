@@ -16,12 +16,12 @@ from ...core.auth import validar_jwt
 from ...core.celula import texto_da_celula
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
-    e_token_invalido,
-    motivo_falha,
+    falha_propaga,
+    motivo_de_varios_pedidos,
+    motivo_falha_ou_inesperada,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -202,23 +202,63 @@ def _linha_documento(document_metadata: dict[str, Any], numero_processo: str, co
     }
 
 
-def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; numa falha do vocabulário, devolve ``(None, motivo)``.
+def _documentos_sem_pedido(
+    grupo: list[tuple[Hashable, pd.Series]], motivo: str | None, max_docs_per_process: int | None,
+) -> list[dict[str, Any]]:
+    """As linhas dos documentos do processo que o encerramento do lote deixou sem pedido, com o motivo."""
+    linhas: list[dict[str, Any]] = []
+    for _, row in grupo:
+        numero_processo = texto_da_celula(row.get('numeroProcesso'))
+        detalhes = row.get('detalhes')
+        if not numero_processo or not isinstance(detalhes, dict):
+            continue
+        documentos = list(_iter_document_metadata(detalhes, numero_processo))[:max_docs_per_process]
+        linhas += [_linha_documento(meta, numero_processo, (*_SEM_CONTEUDO[:3], motivo)) for meta in documentos]
+    return linhas
 
-    O motivo entra em ``falhas`` com ``descricao``. O 401 propaga, porque o
-    token vale para o lote inteiro (``STATUS_TOKEN_INVALIDO`` em
-    ``juscraper.core.failures``), e também propaga toda exceção fora de
-    ``EXCECOES_DE_FALHA_POR_LINHA``, que não tem motivo no vocabulário.
+
+def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
+    """Executa ``buscar``; numa falha que vira linha ou encerra o lote, devolve ``(None, motivo)``.
+
+    O motivo entra em ``falhas`` com ``descricao``. O destino da falha sai da
+    matriz de falhas (``destino_da_falha`` em ``juscraper.core.failures``): o
+    401, a falha do SSO e o ``ImportError`` propagam, porque valem para o lote
+    inteiro; o motivo do bloqueio encerra o lote (``MOTIVOS_QUE_ENCERRAM``);
+    o resto sai pelo vocabulário, ``resposta_inesperada`` fora dele.
     """
     try:
         return buscar(), None
-    except EXCECOES_DE_FALHA_POR_LINHA as exc:
-        if e_token_invalido(exc):
+    except Exception as exc:
+        if falha_propaga(exc):
             raise
-        motivo = motivo_falha(exc)
+        motivo = motivo_falha_ou_inesperada(exc)
         logger.warning("Falha em %s: %s", descricao, motivo)
         falhas.append(f"{descricao}: {motivo}")
         return None, motivo
+
+
+def _linha_do_cnj_invalido(cnj_input: str) -> dict[str, Any]:
+    """A linha do CNJ que não se limpa: ``status_consulta`` ``"CNJ Invalido"``, sem motivo (não houve pedido)."""
+    return {
+        'processo': cnj_input,
+        'processo_pesquisado': cnj_input,
+        'status_consulta': 'CNJ Invalido',
+        COLUNA_MOTIVO_FALHA: None,
+    }
+
+
+def _cnj_sem_pedido(cnj_input: str, motivo: str | None) -> list[dict[str, Any]]:
+    """A linha do CNJ que o encerramento do lote deixou sem pedido, como a de :meth:`JusbrScraper._consultar_cnj`.
+
+    O CNJ vai limpo, e o inválido sai como sairia consultado: sem pedido e sem motivo.
+    """
+    cnj_cleaned = clean_cnj(cnj_input)
+    if not cnj_cleaned:
+        return [_linha_do_cnj_invalido(cnj_input)]
+    return [{
+        'processo': cnj_cleaned, 'processo_pesquisado': cnj_cleaned,
+        'status_consulta': STATUS_CONSULTA_FALHA, COLUNA_MOTIVO_FALHA: motivo,
+    }]
 
 
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
@@ -487,10 +527,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         try:
             df = coletar_linhas_por_item(
                 id_cnj_list,
-                lambda cnj: LinhasDoItem(self._consultar_cnj(cnj, falhas), None),  # o lote segue no bloqueio
+                lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
                 _tabela_cpopg,
                 sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
-                sem_consulta=lambda _cnj, _motivo: [],
+                sem_consulta=_cnj_sem_pedido,
                 inp=inp,
                 tribunal="JusBR",
                 metodo="cpopg",
@@ -519,12 +559,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         cnj_cleaned = clean_cnj(cnj_input)
         if not cnj_cleaned:
             logger.warning("CNJ inválido fornecido e não pôde ser limpo: %s", cnj_input)
-            return [{
-                'processo': cnj_input,
-                'processo_pesquisado': cnj_input,
-                'status_consulta': 'CNJ Invalido',
-                COLUNA_MOTIVO_FALHA: None,
-            }]
+            return [_linha_do_cnj_invalido(cnj_input)]
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
         # A listagem e os detalhes de um CNJ juntos, a ``sleep_time`` ou mais dos pedidos do CNJ anterior.
@@ -586,8 +621,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Texto bruto, texto limpo, binário e motivo de falha. O motivo é o do
-                texto quando o texto falha, senão o do binário; as duas falhas
-                entram em ``falhas``, e o ``None`` de cada conteúdo diz qual faltou.
+                bloqueio anti-bot, se um dos dois o teve; senão, o do texto quando
+                o texto falha, senão o do binário. As duas falhas entram em
+                ``falhas``, e o ``None`` de cada conteúdo diz qual faltou.
         """
         numero_processo_clean = clean_cnj(numero_processo)
         descricao = f"processo {numero_processo}"
@@ -623,7 +659,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 ),
                 f"{descricao}, documento {binary_uuid}, binario", falhas,
             )
-        return raw_text, cleaned_text, raw_binary, motivo_texto or motivo_binario
+        return raw_text, cleaned_text, raw_binary, motivo_de_varios_pedidos(motivo_texto, motivo_binario)
 
     def _process_single_document(
         self,
@@ -835,7 +871,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 linhas.extend(document_rows)
                 if process_key:
                     downloaded_by_process[process_key] = already_downloaded + len(document_rows)
-            return LinhasDoItem(linhas, None)  # o motivo fica em cada linha, e o lote segue
+            return LinhasDoItem.das_linhas(linhas)
 
         try:
             df = coletar_linhas_por_item(
@@ -843,7 +879,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 _build_documents_dataframe,
                 sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda _grupo, _motivo: [],
+                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="download_documents",

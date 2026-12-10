@@ -32,6 +32,7 @@ from pydantic import ValidationError
 from responses import matchers
 
 import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.failures import EXEMPLOS_NO_AVISO
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.cposg_parse import cposg_parse, parse_partes
@@ -799,3 +800,16 @@ def test_cposg_parse_le_item_sem_motivo_pela_pagina():
 
     assert df["motivo_falha"].iloc[0] == "nao_encontrado"
     assert df["motivo_falha"].iloc[1:].isna().all()
+
+
+@responses.activate
+def test_cposg_bloqueio_na_pagina_de_partes_encerra_o_lote(scraper):
+    """O bloqueio anti-bot na página de partes encerra o lote como na de resultado: o número seguinte não é pedido."""
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    responses.add(responses.GET, PARTES_URL, body=BotChallengeBlockedError("TJMG", PARTES_URL))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert not any("50003445720258130461" in url for url in urls_enviadas())

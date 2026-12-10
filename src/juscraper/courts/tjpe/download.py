@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from juscraper.core.failures import descrever_erro, texto_do_erro
+from juscraper.core.failures import descrever_erro, falha_propaga, repetir_resolve, texto_do_erro
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
@@ -904,21 +904,24 @@ def _levantar_parcial_dos_meios(
 
     ``baixadas`` são as páginas do meio anterior. Quando ``exc`` já é um
     ``ColetaParcialError`` (falha no meio da paginação do ``meio``), o
-    ``resultado`` dele entra depois delas. Sem nada a guardar, ou quando
-    ``baixadas`` não pode ser lida, volta sem levantar, e quem chamou relança
+    ``resultado`` dele entra depois delas. Sem nada a guardar, com a falha
+    que repetir não resolve (:func:`~juscraper.core.failures.repetir_resolve`),
+    ou quando ``baixadas`` não pode ser lida, volta sem levantar, e quem chamou relança
     ``exc``, como no laço comum.
 
     Raises:
         ColetaParcialError: Com as páginas lidas dos meios já buscados.
     """
     parcial = exc if isinstance(exc, ColetaParcialError) else None
-    if not baixadas and parcial is None:
+    if (not baixadas and parcial is None) or (parcial is None and not repetir_resolve(exc)):
         return
     partes: list[pd.DataFrame] = []
     if baixadas:
         try:
             partes.append(cjsg_parse(baixadas, tipo_decisao=tipo_decisao))
-        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança exc
+        except Exception as erro_de_leitura:
+            if falha_propaga(erro_de_leitura):
+                raise
             nota = nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura, "do meio anterior")
             exc.add_note(f"Essa é a busca com meio_tramitacao={meio!r}. {nota}")
             return

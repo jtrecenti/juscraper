@@ -538,7 +538,8 @@ class TRFConsultaScraper(HTTPScraper):
                 daquele processo: a peça e as seguintes, que não são pedidas,
                 entram em ``pecas_falhas`` com ``erro_de_gravacao``, a linha
                 sai com o detalhe e esse ``motivo_falha``, que, como o bloqueio,
-                sai só no aviso dos processos, e o lote segue. A sessão do PJe
+                sai só no aviso dos processos e encerra o lote: os CNJs
+                seguintes saem com ``erro_de_gravacao``, sem pedido. A sessão do PJe
                 que expira no meio das peças é renovada uma vez por processo, e
                 as peças que faltam são pedidas na sessão nova, com o ``ca`` do
                 detalhe refeito. Se a sessão nova também voltar expirada, a peça
@@ -611,8 +612,8 @@ class TRFConsultaScraper(HTTPScraper):
         A peça que já está lá (arquivo não vazio) não é pedida de novo
         (:func:`~juscraper.core.pecas.baixar_pecas`). O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
         processo (:func:`~juscraper.core.pecas.baixar_pecas`), e a consulta
-        sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``; o lote segue no
-        erro de gravação.
+        sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``, que encerram
+        também o lote (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`).
 
         A sessão que expira no meio das peças é renovada uma vez por processo
         (:meth:`_peca`). A peça sem ``ca`` na sessão nova vai para as falhas

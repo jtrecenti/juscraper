@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
-from ...core.failures import descrever_erro
+from ...core.failures import descrever_erro, repetir_resolve
 from ._identidade import campos_de_caminho, diferencas_da_busca, identidade_da_busca
 from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
 from .chaves import chave_da_parte, chaves_canonicas
@@ -128,11 +128,6 @@ def _parquet() -> ModuleType:
         exc.add_note("retomada= grava em Parquet com o pyarrow; com o numpy 1, instale pyarrow<26.")
         raise
     return modulo
-
-
-#: As falhas que repetir a chamada não resolve: não viram coleta parcial nem ganham a nota da pasta.
-#: ``ImportError`` cobre o extra ausente (``ExtraAusenteError``) e a instalação quebrada.
-_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ImportError)
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:
@@ -797,10 +792,11 @@ class Retomada:
         arquivos é a de agora, e eles têm de continuar na pasta até o acesso;
         a falha da leitura sobe no acesso, com uma nota, e a da unidade
         continua no erro (``__cause__`` e ``falhas``). A recusa da pasta
-        (``PastaRecusadaError``) não vira coleta parcial: repetir a chamada
-        não a resolve.
+        (``PastaRecusadaError``), o ``ImportError``, o 401 e as demais falhas
+        que :func:`~juscraper.core.failures.repetir_resolve` recusa não viram
+        coleta parcial: repetir a chamada não as resolve.
         """
-        if not self._indice.n_paginas or isinstance(exc, _NAO_RESOLVE_REPETINDO):
+        if not self._indice.n_paginas or not repetir_resolve(exc):
             return None
         singular, plural, artigo = UNIDADES[self._estado.unidade]
         texto = (
@@ -834,14 +830,12 @@ class Retomada:
     ) -> None:
         """Levanta o :meth:`coleta_parcial` da falha ``exc``; volta sem levantar quando não há o que guardar.
 
-        As falhas de :data:`_NAO_RESOLVE_REPETINDO` voltam também: quem chamou
-        relança ``exc``.
+        As falhas que :func:`~juscraper.core.failures.repetir_resolve` recusa
+        voltam também: quem chamou relança ``exc``.
 
         Raises:
             ColetaParcialError: Com o que está na pasta.
         """
-        if isinstance(exc, _NAO_RESOLVE_REPETINDO):
-            return
         erro = self.coleta_parcial(exc, vazia, mensagem)
         if erro is not None:
             raise erro from exc
@@ -904,7 +898,7 @@ def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
 
 
 def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
-    if not isinstance(erro, _NAO_RESOLVE_REPETINDO):
+    if repetir_resolve(erro):
         erro.add_note(
             f"A coleta está em {retomada.pasta}: repita a mesma chamada, com a mesma retomada=, "
             "para baixar só o que falta."

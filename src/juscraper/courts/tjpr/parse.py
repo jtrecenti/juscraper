@@ -4,15 +4,13 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from juscraper.core.avisos import avisar
-from juscraper.core.failures import FALHAS_DE_TRANSPORTE
+from juscraper.core.failures import falha_vira_linha
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
 from juscraper.utils.pagination import exigir_pagina
 from juscraper.utils.texto import chave_de_comparacao
 
-from .download import _RESULTADOS, TJPREmentaIndisponivelError, get_ementa_completa
-
-_FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREmentaIndisponivelError)
+from .download import _RESULTADOS, get_ementa_completa
 
 #: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
 EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
@@ -88,8 +86,11 @@ def _extract_ementa(
 
     try:
         return get_ementa_completa(request_fn, action_type, id_registro, criterio or "")
-    except _FALHAS_DA_EMENTA as error:
-        # A falha de uma ementa completa não invalida os demais resultados da página.
+    except Exception as error:
+        # A falha de uma ementa completa não invalida os demais resultados da página; a que encerra
+        # (bloqueio) ou propaga sobe ao laço de páginas.
+        if not falha_vira_linha(error):
+            raise
         return f"{ementa}\n[Erro ao buscar ementa completa: {error}]"
 
 

@@ -361,26 +361,26 @@ def test_arquivo_salvo_ilegivel_nao_sai_erro_de_gravacao(tmp_path, contexto, moc
     sessao.get.assert_not_called()
 
 
-def test_erro_do_raspador_sobe_mesmo_quando_o_registro_de_falhas_falha(tmp_path, contexto, mocker):
-    """O disco que recusa o registro não troca o erro do raspador pelo ``OSError`` do registro."""
+def test_erro_que_propaga_sobe_mesmo_quando_o_registro_de_falhas_falha(tmp_path, contexto, mocker):
+    """O disco que recusa o registro não troca o erro que propaga (a instalação quebrada) pelo ``OSError``."""
     sessao, _, extrair, _, _ = contexto
-    extrair.side_effect = KeyError("href")
+    extrair.side_effect = ImportError("cannot import name 'x'")
     mocker.patch("juscraper.courts.tjsp._falhas.registrar_falhas", side_effect=OSError(28, "No space left on device"))
-    with pytest.raises(KeyError, match="href"):
+    with pytest.raises(ImportError, match="cannot import"):
         cpopg_download_html(["123", CNJ], sessao, BASE, str(tmp_path), 0, extrair)
 
 
-def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_do_raspador(tmp_path, mocker):
-    """A falha de documento do processo já baixado sai no aviso mesmo se o processo seguinte levanta ``TypeError``."""
+def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_que_propaga(tmp_path, mocker):
+    """A falha de documento do processo já baixado sai no aviso mesmo se o processo seguinte levanta ``ImportError``."""
     def baixar(*args, **kwargs):
         id_cnj, pecas = args[0], kwargs["pecas"]
         if id_cnj == CNJ:
             pecas.falhas[f"{CNJ_LIMPO}/123"] = "timeout"
             return ""
-        raise TypeError("erro do raspador")
+        raise ImportError("cannot import name 'x'")
 
     mocker.patch("juscraper.courts.tjsp.cpopg_download.cpopg_download_html_single", side_effect=baixar)
-    with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(TypeError):
+    with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(ImportError):
         cpopg_download_html(
             [CNJ, "2000000-00.2024.8.26.0001"], Mock(), BASE, str(tmp_path), 0, links_da_busca, download_pecas=True,
         )

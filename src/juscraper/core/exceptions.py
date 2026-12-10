@@ -16,11 +16,12 @@ from contextlib import contextmanager
 from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
+import requests
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     import pandas as pd
-    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -418,6 +419,27 @@ class WafChallengeError(BotChallengeBlockedError):
         else:
             mensagem = f"O WAF do {tribunal} desafiou em {url}, e o cookie aws-waf-token nao foi obtido: {motivo}"
         super().__init__(tribunal, url, bot_manager="AWS WAF", mensagem=mensagem)
+
+
+class FalhaDeAutenticacaoError(Exception):
+    """Base da falha de autenticação que vale para todo pedido seguinte: o token ou a sessão de login.
+
+    Propaga em todo laço, como o 401 (``juscraper.core.failures.destino_da_falha``):
+    nenhum item seguinte passaria sem novo token ou novo login. É a base do
+    erro do SSO do PJe (``ErroSsoPdpj``), na PDPJ e no JusBR.
+    """
+
+
+class SessaoDoPortalRecusadaError(requests.HTTPError):
+    """HTTP 401 de uma sessão que o próprio raspador abre e renova, e não de uma credencial de quem usa.
+
+    É o captcha do TJMG: a validação vale para a sessão, e o portal responde
+    401 quando ela expira. O raspador revalida e repete; o 401 que persiste
+    sai com esta classe, com a mesma resposta (``motivo_falha`` ``http_401``).
+    Não é o 401 de token que propaga na matriz de falhas
+    (:func:`~juscraper.core.failures.e_token_invalido`): repetir a chamada
+    abre outra sessão, e a falha vira a linha do item ou a coleta parcial.
+    """
 
 
 class PastaRecusadaError(ValueError):

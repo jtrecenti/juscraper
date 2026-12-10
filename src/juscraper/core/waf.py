@@ -24,6 +24,7 @@ from typing import Any
 import requests
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError, importando_extra
+from juscraper.core.failures import falha_propaga
 
 WAF_COOKIE = "aws-waf-token"
 USER_AGENT = (
@@ -95,6 +96,8 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
             ``juscraper[waf]``); a mensagem ja ensina a instalar.
         ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
             com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
+        Exception: A outra falha de ``renovar`` que a matriz de falhas manda
+            propagar (interrupcao, 401), como veio.
     """
 
     def gancho(resp: requests.Response) -> None:
@@ -109,10 +112,11 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         pass
     try:
         renovar()
-    except ImportError:
-        # O extra ausente e a instalacao quebrada nao sao bloqueio do portal.
-        raise
     except Exception as exc:
+        # O extra ausente e a instalacao quebrada (``ImportError``) nao sao
+        # bloqueio do portal: propagam, pela matriz de falhas.
+        if falha_propaga(exc):
+            raise
         # Navegador ausente ou cookie nao emitido valem para a sessao inteira;
         # por item, viraria "nao encontrado" e relancaria o navegador.
         raise WafChallengeError(tribunal, url, motivo=str(exc)) from exc

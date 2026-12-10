@@ -31,29 +31,19 @@ from typing import Any, NamedTuple, TypeVar
 import pandas as pd
 
 from juscraper.core.celula import celula_vazia, texto_da_celula
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_ERRO_DE_GRAVACAO,
-    ErroComMotivo,
+    MOTIVOS_QUE_ENCERRAM,
     avisar_falhas,
     consultar_em_lote,
+    falha_propaga,
     motivo_falha_ou_inesperada,
+    motivo_que_encerra,
 )
 from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.pagination import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 
 _Item = TypeVar("_Item")
-
-_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (
-    *EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError, ErroComMotivo,
-)
-"""Exceções de ``baixar`` que viram linha de falha em todo lote, sem lista por lote.
-
-O motivo de cada uma sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
-"""
 
 
 @dataclass(frozen=True)
@@ -117,15 +107,15 @@ class _Download(NamedTuple):
 
 def _pelos_motivos(
     regra: Callable[[list[str | None]], bool] | None,
-) -> Callable[[list[_Download]], bool]:
-    """O erro de gravação ou ``regra``, que lê motivos, na forma que :func:`consultar_em_lote` chama."""
+) -> Callable[[list[_Download]], bool] | None:
+    """``regra``, que lê motivos, na forma que :func:`consultar_em_lote` chama; ``None`` sem ela."""
+    if regra is None:
+        return None
     motivos: list[str | None] = []  # os de ``feitos``, um a um: refazer a lista a cada linha custaria O(N²)
 
     def encerrar(feitos: list[_Download]) -> bool:
         motivos.extend(d.motivo for d in feitos[len(motivos):])
-        if feitos[-1].motivo == MOTIVO_ERRO_DE_GRAVACAO:
-            return True
-        return regra is not None and regra(motivos)
+        return regra(motivos)
 
     return encerrar
 
@@ -141,12 +131,11 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
 ) -> pd.DataFrame:
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
-    Viram linha de falha as
-    :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`, a
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError` e a
-    :class:`~juscraper.core.failures.ErroComMotivo`; qualquer outra
-    exceção de ``baixar`` propaga e encerra o lote. A página inesperada sai
-    :data:`~juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`, e o lote segue.
+    O destino da exceção de ``baixar`` sai da matriz de falhas
+    (:func:`~juscraper.core.failures.destino_da_falha`): ``ImportError``, o
+    401 e a interrupção propagam; o bloqueio anti-bot e o erro de disco
+    viram a linha e encerram o lote; o resto vira linha com o motivo de
+    :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`, e o lote segue.
 
     Com ``inp.retomada``, cada linha vai para a pasta (unidade ``item``, na
     posição dela na tabela) com as duas colunas, e repetir a chamada com a
@@ -197,12 +186,14 @@ def _sem_pedido(motivo: str | None) -> _Download:
 
 
 def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: str, linha: object) -> _Download:
-    """O download de uma linha, com a falha de :data:`_FALHAS_DA_LINHA` no motivo."""
+    """O download de uma linha, com a falha no motivo; a que a matriz de falhas manda propagar sobe."""
     try:
         return _Download(baixar(linha), None)
-    except _FALHAS_DA_LINHA as erro:
+    except Exception as erro:
+        if falha_propaga(erro):
+            raise
         motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)
-    if motivo in (MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO):
+    if motivo in MOTIVOS_QUE_ENCERRAM:
         lote.logger.warning("%s: %s em %s; o lote para aqui: %s", metodo, motivo, lote.rotulo(linha), mensagem)
     else:
         lote.logger.info("%s: %s", lote.rotulo(linha), mensagem)
@@ -279,6 +270,15 @@ class LinhasDoItem(NamedTuple):
 
     linhas: list[dict[str, Any]] | None
     motivo: str | None
+
+    @classmethod
+    def das_linhas(cls, linhas: list[dict[str, Any]]) -> LinhasDoItem:
+        """O item com o motivo em cada linha (os documentos de um processo); o do bloqueio vai também para o item.
+
+        O item com motivo de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`
+        encerra o lote, e os seguintes saem pelo ``sem_consulta``.
+        """
+        return cls(linhas, motivo_que_encerra(linha.get(COLUNA_MOTIVO_FALHA) for linha in linhas))
 
 
 def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pasta da retomada

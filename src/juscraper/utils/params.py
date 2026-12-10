@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
-from ..core.failures import descrever_erro, resumir_falhas
+from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 from .pagination.retomada import fins_abertos_da_pasta
 
@@ -488,6 +488,55 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     return tabela.drop_duplicates(subset=[chave], keep="first").reset_index(drop=True)
 
 
+def _baixar_janelas(
+    fetch_window: Callable[[str | None, str | None], pd.DataFrame],
+    windows: list[tuple[str | None, str | None]],
+) -> tuple[list[pd.DataFrame], list[tuple[str | None, str | None, Exception]]]:
+    """As tabelas das janelas e as falhas ``(início, fim, erro)`` delas, para :func:`run_chunked_search`.
+
+    Todas as janelas rodam antes de levantar: o erro carrega o que já foi
+    baixado, e a lista de falhas diz quais janelas repetir. A falha que
+    propaga sobe; a que encerra (o bloqueio anti-bot) deixa as janelas
+    seguintes sem pedido, na lista.
+    """
+    frames: list[pd.DataFrame] = []
+    falhas: list[tuple[str | None, str | None, Exception]] = []
+    for posicao, (win_i, win_f) in enumerate(windows):
+        erro = _pedir_janela(fetch_window, win_i, win_f, frames)
+        if erro is None:
+            continue
+        falhas.append((win_i, win_f, erro))
+        # O bloqueio dentro da janela que falhou em parte (a causa) encerra as seguintes como o da janela inteira.
+        causa = erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
+        if causa is not None and destino_da_falha(causa) is Destino.ENCERRA:
+            falhas.extend((i, f, erro) for i, f in windows[posicao + 1:])
+            break
+    return frames, falhas
+
+
+def _pedir_janela(
+    fetch_window: Callable[[str | None, str | None], pd.DataFrame],
+    win_i: str | None,
+    win_f: str | None,
+    frames: list[pd.DataFrame],
+) -> Exception | None:
+    """Pede uma janela e põe em ``frames`` o que ela leu; devolve a falha dela, ``None`` sem falha.
+
+    Raises:
+        Exception: A falha que a matriz de falhas manda propagar, como veio.
+    """
+    try:
+        frames.append(fetch_window(win_i, win_f))
+    except ColetaParcialError as parcial:
+        frames.append(parcial.resultado)  # janela que já falhou em parte não perde o que leu
+        return parcial
+    except Exception as exc:
+        if falha_propaga(exc):
+            raise
+        return exc
+    return None
+
+
 def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     *,
@@ -560,19 +609,7 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
     # semantics for paginas are ambiguous (per-window? aggregated budget?).
     recusar_paginas_na_divisao(paginas, max_dias=max_dias, max_anos=max_anos)
 
-    # Todas as janelas rodam antes de levantar: o erro carrega o que já foi
-    # baixado, e a lista de falhas diz quais janelas repetir.
-    frames = []
-    falhas: list[tuple[str | None, str | None, Exception]] = []
-    for win_i, win_f in windows:
-        try:
-            frames.append(fetch_window(win_i, win_f))
-        except Exception as exc:  # noqa: BLE001 - vai para ColetaParcialError
-            falhas.append((win_i, win_f, exc))
-            # Janela que já falhou em parte não perde o que leu.
-            if isinstance(exc, ColetaParcialError):
-                frames.append(exc.resultado)
-
+    frames, falhas = _baixar_janelas(fetch_window, windows)
     df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
     if falhas:
         resumo = resumir_falhas(

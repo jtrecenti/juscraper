@@ -15,7 +15,7 @@ from typing import TypeVar
 import requests
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo
+from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo, repetir_resolve
 from .._esaj.prazos import TENTATIVAS, falha_de_transporte_passageira
 from .._esaj.processo import MarcacaoInesperadaError
 
@@ -55,7 +55,12 @@ def falha_passageira(erro: BaseException) -> bool:
     (:class:`~juscraper.courts._esaj.processo.MarcacaoInesperadaError`), o
     código impróprio para nome de arquivo e o erro de disco dariam o mesmo
     resultado a cada tentativa.
+
+    É a nova tentativa imediata, mais estreita que a da retomada: só aceita
+    o que :func:`~juscraper.core.failures.repetir_resolve` aceita.
     """
+    if not repetir_resolve(erro):
+        return False
     if isinstance(erro, ConsultaBloqueadaError):
         return True
     if isinstance(erro, requests.RequestException):

@@ -19,6 +19,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import notas_do_erro
 from tests._helpers import load_sample, urls_enviadas
 
@@ -768,3 +769,43 @@ def test_documento_sem_arquivo_ocupa_vaga_do_limite():
 
     assert out["id_documento"].tolist() == ["doc-a"]
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_download_documents_bloqueio_no_binario_vence_o_erro_do_texto_e_encerra_o_lote():
+    """O texto que falha não esconde o bloqueio no binário: a linha sai ``bloqueio_anti_bot`` e o lote para."""
+    _mock_text_error("doc-a", 404)
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario"),
+    )
+    s = _mk_scraper()
+
+    outro = "00000000000000000000"
+    docs = pd.concat([_docs_df("doc-a"), _docs_df("doc-b").assign(processo=outro, numero_processo=outro)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = s.download_documents(docs, with_binary=True)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert not any("doc-b" in url for url in urls_enviadas())
+
+
+@responses.activate
+def test_download_documents_sem_pedido_pula_documento_sem_id_como_o_download():
+    """O processo que o bloqueio deixou sem pedido não ganha linha de documento sem id, nem a vaga do limite."""
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    outro = "00000000000000000000"
+    do_outro = _docs_df(None, "doc-c", "doc-d").assign(processo=outro, numero_processo=outro)
+    docs = pd.concat([_docs_df("doc-a"), do_outro])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = _mk_scraper().download_documents(docs, max_docs_per_process=1)
+
+    assert out["id_documento"].tolist() == ["doc-a", "doc-c"]
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]

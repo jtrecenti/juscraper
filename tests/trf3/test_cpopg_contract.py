@@ -152,14 +152,17 @@ def test_cpopg_recurso_vazio_vira_lista_vazia_sem_pedir_outra_pagina() -> None:
 def test_cpopg_recurso_com_erro_http_vira_none_e_mantem_o_resto() -> None:
     """A API responde 500 ao ``poloPassivo`` de alguns mandados de segurança.
 
-    O recurso sai ``None`` (não ``[]``, que significaria "sem partes") e as
-    demais colunas do processo continuam preenchidas.
+    O recurso sai ``None`` (não ``[]``, que significaria "sem partes"), as
+    demais colunas do processo continuam preenchidas e o motivo do recurso vai
+    em ``motivo_falha``, para a retomada pedir o processo de novo.
     """
     registrar_processo(BASE_URL_1G, "cpopg", "erro_recurso")
-    df = jus.scraper("trf3", sleep_time=0).cpopg("5025507-75.2026.4.03.6100")
+    with pytest.warns(UserWarning, match="retry_esgotado_500"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg("5025507-75.2026.4.03.6100")
 
     row = df.iloc[0]
     assert row["processo"] == "5025507-75.2026.4.03.6100"
+    assert row["motivo_falha"] == "retry_esgotado_500"
     assert row["polo_passivo"] is None
     assert row["polo_ativo"][0]["tipo"] == "IMPETRANTE"
     assert row["movimentacoes"]
@@ -448,11 +451,11 @@ def test_cpopg_id_processo_invalido_vira_erro_do_processo(caplog, id_processo) -
     ids=["timeout", "conexao"],
 )
 @responses.activate
-def test_cpopg_erro_de_rede_em_recurso_derruba_o_processo(falha, motivo) -> None:
-    """Timeout ou erro de conexão que persiste num recurso paginado derruba o processo.
+def test_cpopg_erro_de_rede_em_recurso_deixa_o_recurso_none_com_o_motivo(falha, motivo) -> None:
+    """Timeout ou erro de conexão que persiste num recurso paginado é falha do recurso, como o erro HTTP.
 
-    Só erro HTTP depois das tentativas deixa o recurso ``None``; erro de rede
-    não diz nada sobre o recurso e vira linha só com ``id_cnj``.
+    O processo sai com os dados que vieram, o recurso ``None`` e o motivo em
+    ``motivo_falha``.
     """
     id_processo = id_processo_do_cenario("cpopg", "paginado")
     for _ in range(4):  # uma falha por tentativa do perfil "api"
@@ -462,7 +465,11 @@ def test_cpopg_erro_de_rede_em_recurso_derruba_o_processo(falha, motivo) -> None
     with pytest.warns(UserWarning, match=motivo):
         df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
 
-    _linha_so_com_id_cnj(df, motivo)
+    row = df.iloc[0]
+    assert row["processo"] == "5003536-21.2025.4.03.6342"
+    assert row["movimentacoes"] is None
+    assert row["polo_ativo"]
+    assert row["motivo_falha"] == motivo
     url_movs = recurso_url(BASE_URL_1G, id_processo, "movimentacoes")
     assert sum(url.startswith(url_movs) for url in urls_enviadas()) == 4
 

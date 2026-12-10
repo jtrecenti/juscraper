@@ -16,7 +16,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.utils.pagination import _parquet
 from tests._helpers import chamadas_para, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
@@ -146,15 +146,22 @@ def test_download_devolve_a_pasta_que_o_parse_le_e_o_composto_nao_pede_de_novo(t
 
 
 @responses.activate
-def test_falha_com_processo_gravado_e_coleta_parcial_com_a_tabela_da_pasta(tjsp, tmp_path):
+def test_erro_do_raspador_vira_linha_e_a_retomada_pede_o_processo_de_novo(tjsp, tmp_path):
+    """O erro do raspador vira linha ``resposta_inesperada`` (antes, ``ColetaParcialError``); a retomada o repete."""
     _registrar(CNJ_SEM_INFORMACOES)
     _registrar(CNJ, AttributeError("quebrou"))
-    with pytest.raises(ColetaParcialError, match="repita a mesma chamada") as erro:
-        tjsp.cposg(IDS, retomada=tmp_path / "retomada")
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        primeira = tjsp.cposg(IDS, retomada=pasta)
+    assert primeira["motivo_falha"].tolist() == [*MOTIVOS[:2], "resposta_inesperada"]
+    assert list(primeira.columns) == CPOSG_COLUNAS_ORDENADAS
 
-    assert isinstance(erro.value.__cause__, AttributeError)
-    assert erro.value.resultado["motivo_falha"].tolist() == MOTIVOS[:2]
-    assert list(erro.value.resultado.columns) == CPOSG_COLUNAS_ORDENADAS
+    responses.reset()
+    _registrar(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        segunda = tjsp.cposg(IDS, retomada=pasta)
+    assert _consultados() == [CNJ]
+    assert segunda["motivo_falha"].tolist() == MOTIVOS
 
 
 def test_pasta_de_outro_metodo_e_recusada_pelo_parse_sem_apagar(tjsp, tmp_path):

@@ -102,15 +102,14 @@ def test_pesquisa_outro_status_na_pagina_2_continua_levantando(status, erro):
 
 @responses.activate
 def test_pesquisa_401_na_pagina_2_propaga():
+    """O 401 sobe como veio, sem ``ColetaParcialError``: repetir a chamada não resolve sem novo token."""
     _pagina_1()
     _mock(PESQUISA, status=401)
 
-    with pytest.raises(ColetaParcialError) as parcial:
+    with pytest.raises(requests.HTTPError) as erro:
         _mk_scraper().pesquisa(tribunal="TRF1")
 
-    erro = parcial.value.__cause__
-    assert isinstance(erro, requests.HTTPError)
-    assert erro.response.status_code == 401
+    assert erro.value.response.status_code == 401
 
 
 # Os 404 dos endpoints por processo estão em test_pdpj_failure_contract.py,

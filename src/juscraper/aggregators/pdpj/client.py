@@ -21,14 +21,14 @@ from ...core.auth import validar_jwt
 from ...core.celula import celula_vazia, texto_da_celula
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
     e_status,
-    e_token_invalido,
-    motivo_falha,
+    falha_propaga,
+    motivo_de_varios_pedidos,
+    motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -280,9 +280,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``montar`` transforma a resposta nas linhas do processo e
         ``linha_falha`` da as colunas da linha de um processo cuja requisicao
         falhou. O 401 e a falha do SSO ao renovar o token (``ErroSsoPdpj``)
-        interrompem, com as falhas anteriores numa nota do erro (com
-        ``retomada``, dentro do ``ColetaParcialError``);
-        exceção fora de ``EXCECOES_DE_FALHA_POR_LINHA`` propaga como veio.
+        interrompem, com as falhas anteriores numa nota do erro, também com
+        ``retomada``; o destino de cada falha sai da matriz de falhas
+        (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
         o aviso sai das linhas dela.
         """
@@ -326,26 +326,27 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         linha_falha: Callable[[str], dict[str, Any]],
         falhas: list[str],
     ) -> LinhasDoItem:
-        """Linhas de um CNJ, ou a linha de falha com o motivo; o 401 propaga.
+        """Linhas de um CNJ, ou a linha de falha com o motivo; o destino da falha sai da matriz de falhas.
 
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
-        saem ``nao_encontrado``; as demais falhas, pelo vocabulário do core.
+        saem ``nao_encontrado``; as demais falhas, pelo vocabulário do core,
+        também o erro de parse da resposta (``resposta_inesperada``). O 401, a
+        falha do SSO e o ``ImportError`` propagam, e o bloqueio encerra o lote.
         """
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         try:
             data = buscar(request_fn, cnj, base_url=self.BASE_URL)
+            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
         except ProcessoAusenteError:
             motivo = MOTIVO_NAO_ENCONTRADO
-        except EXCECOES_DE_FALHA_POR_LINHA as exc:
-            if e_token_invalido(exc):
+        except Exception as exc:
+            if falha_propaga(exc):
                 raise
-            motivo = MOTIVO_NAO_ENCONTRADO if e_status(exc, STATUS_SEM_REGISTRO) else motivo_falha(exc)
-        else:
-            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
+            motivo = MOTIVO_NAO_ENCONTRADO if e_status(exc, STATUS_SEM_REGISTRO) else motivo_falha_ou_inesperada(exc)
         falhas.append(f"processo {cnj}: {motivo}")
-        # O motivo fica na linha, e não no item: o lote do PDPJ segue também depois de um bloqueio.
-        return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], None)
+        # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
+        return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
     def existe(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
         """Checa presenca de processo(s) no Data Lake.
@@ -859,7 +860,21 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         def baixar(grupo: tuple[object, pd.DataFrame]) -> LinhasDoItem:
             processo, documentos = grupo
             linhas = self._download_process_documents(documentos, processo, max_docs_per_process, conteudos, falhas)
-            return LinhasDoItem(linhas, None)  # o motivo fica em cada linha, e o lote segue
+            # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
+            return LinhasDoItem.das_linhas(linhas)
+
+        def sem_consulta(grupo: tuple[object, pd.DataFrame], motivo: str | None) -> list[dict[str, Any]]:
+            """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
+
+            Como em :meth:`_download_process_documents`, o documento sem id não
+            sai nem ocupa uma vaga do limite.
+            """
+            linhas = [
+                {**{str(coluna): valor for coluna, valor in linha.items()}, COLUNA_MOTIVO_FALHA: motivo}
+                for linha in grupo[1].to_dict("records")
+                if texto_da_celula(linha.get("id_documento"))
+            ]
+            return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
 
         try:
             df = coletar_linhas_por_item(
@@ -869,7 +884,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 lambda linhas: tabela(linhas, colunas),
                 sleep_time=0,  # o intervalo é por documento, em _download_document
-                sem_consulta=lambda _grupo, _motivo: [],
+                sem_consulta=sem_consulta,
                 inp=inp,
                 tribunal="PDPJ",
                 metodo="download_documents",
@@ -956,6 +971,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 )
                 if motivo_binario is not None:
                     falhas.append(f"{descricao}, binario: {motivo_binario}")
-        # Uma coluna de motivo para duas requisições: o texto tem precedência.
-        row[COLUNA_MOTIVO_FALHA] = motivo_texto if motivo_texto is not None else motivo_binario
+        # Uma coluna de motivo para duas requisições: o bloqueio, se houve; senão, o texto tem precedência.
+        row[COLUNA_MOTIVO_FALHA] = motivo_de_varios_pedidos(motivo_texto, motivo_binario)
         return row

@@ -384,20 +384,21 @@ def test_cjsg_continua_em_sessao_propria(tjpe):
 )
 @pytest.mark.usefixtures("obter")
 @responses.activate
-def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker, tmp_path, caplog, falha):
+def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falha):
     """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
 
-    O 2º CNJ sai completo. O processo do sample tem duas peças: falhar na 1ª
-    mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª continua em ``pecas``.
+    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    o 2º CNJ sai com o mesmo motivo, sem pedido. O processo do sample tem duas
+    peças: falhar na 1ª mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª
+    continua em ``pecas``.
     """
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html")
     ids = [doc_id for _, doc_id in extract_documento_urls(detalhe.decode("latin-1"))]
     assert len(ids) >= 2
     _form()
-    for _ in range(2):
-        _busca()
-        _detalhe()
-    for _ in range(falha + len(ids)):
+    _busca()
+    _detalhe()
+    for _ in range(falha):
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     # A peça vazia de uma coleta anterior conta como não baixada: é pedida, e a gravação que falha não a corta.
     anterior = tmp_path / CNJ / f"{ids[falha - 1]}.html"
@@ -430,11 +431,10 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
     ]
     assert anterior.read_bytes() == b""
     assert not list(anterior.parent.glob("*.tmp"))
-    assert segundo["motivo_falha"] is None
-    assert [Path(p).stem for p in segundo["pecas"]] == ids
-    assert segundo["pecas_falhas"] == []
-    # As peças seguintes do 1º CNJ não são pedidas.
-    assert sum(url.startswith(DOC_URL) for url in urls_enviadas()) == falha + len(ids)
+    assert segundo["motivo_falha"] == "erro_de_gravacao"
+    # As peças seguintes do 1º CNJ e o 2º CNJ não são pedidos.
+    assert sum(url.startswith(DOC_URL) for url in urls_enviadas()) == falha
+    assert sum(chamada.request.method == "POST" for chamada in responses.calls) == 1  # uma busca só
     assert "No space left on device" in caplog.text
     # Um aviso só, o dos processos: as peças que o erro encerrou não se repetem no das peças.
     (aviso,) = avisos

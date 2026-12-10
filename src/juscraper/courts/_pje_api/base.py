@@ -25,6 +25,7 @@ from ...core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    falha_vira_linha,
     linha_com_colunas,
     linhas_de_processos,
 )
@@ -35,7 +36,7 @@ from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
-from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, token_valido
+from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
 from .schemas import CnjInputPJe
 
@@ -158,9 +159,12 @@ class PJeAPIScraper(HTTPScraper):
             tribunal=self.TRIBUNAL_NAME,
             logger=self._logger,
         )
+        # O processo com recurso paginado que falhou sai com os dados e o motivo dele (baixar_processo).
+        motivo = motivo or motivo_dos_recursos(bruto)
         if bruto is None or pecas_dir is None:
             return _Consulta(bruto, motivo, [], [])
-        return self._pecas_do_processo(cnj, bruto, app, pecas_dir)
+        consulta = self._pecas_do_processo(cnj, bruto, app, pecas_dir)
+        return consulta._replace(motivo=consulta.motivo or motivo)
 
     def _linhas(
         self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str], motivos: list[str | None]
@@ -185,6 +189,8 @@ class PJeAPIScraper(HTTPScraper):
                 f"o *_download devolve, não o HTML do portal antigo (recebido: {', '.join(invalidos)}). "
                 "Baixe de novo com o *_download."
             )
+        # O motivo do recurso que falhou vem no bruto, também no fluxo em duas etapas.
+        motivos = [motivo or motivo_dos_recursos(bruto) for bruto, motivo in zip(brutos, motivos, strict=True)]
         rows = linhas_de_processos(id_cnj_list, brutos, motivos, parse=parse_processo, logger=self._logger)
         return [linha_com_colunas(row, ("id_cnj", *COLUNAS_DETALHE)) for row in rows]
 
@@ -296,8 +302,9 @@ class PJeAPIScraper(HTTPScraper):
         peças do processo (:func:`~juscraper.core.pecas.encerrar_pecas`): a da vez e as
         seguintes, que não são pedidas, entram em ``pecas_falhas`` com
         ``bloqueio_anti_bot`` ou ``erro_de_gravacao``, e a consulta sai com
-        esse motivo. O lote segue no erro de gravação, como na família
-        ``_trf``. Lista de documentos fora do formato
+        esse motivo, que encerra também o lote
+        (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`), como na
+        família ``_trf``. Lista de documentos fora do formato
         esperado vira aviso no log e o processo fica sem peças, sem derrubar o
         lote.
         """
@@ -323,7 +330,9 @@ class PJeAPIScraper(HTTPScraper):
         try:
             id_processo = bruto["busca"]["idProcesso"]
             documentos: list[object] = list(_itens(bruto.get("documentos") or []))
-        except Exception as exc:  # noqa: BLE001 (resiliência por item)
+        except Exception as exc:
+            if not falha_vira_linha(exc):
+                raise
             self._logger.warning("Peças do %s puladas: documentos fora do formato esperado: %s", cnj, exc)
             return None
         return id_processo, documentos

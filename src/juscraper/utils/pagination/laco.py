@@ -10,7 +10,7 @@ from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
-from ...core.failures import descrever_erro
+from ...core.failures import descrever_erro, falha_propaga, repetir_resolve
 from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
@@ -294,9 +294,12 @@ def levantar_coleta_parcial(
     """Levanta o ``ColetaParcialError`` da falha ``exc`` com as ``baixadas``, lidas por ``ler``, se houver alguma.
 
     A regra da coleta parcial, comum ao laço de páginas e à divisão por data:
-    sem página baixada, ou quando ``ler`` falha ao ler as baixadas, volta sem
-    levantar, e quem chamou relança ``exc`` (no segundo caso, com uma nota da
-    falha da leitura): a falha da página não fica escondida atrás da do parse.
+    sem página baixada, com a falha que repetir não resolve
+    (:func:`~juscraper.core.failures.repetir_resolve`: ``ImportError``, o 401,
+    a pasta recusada, o ``ColetaParcialError`` de dentro), ou quando ``ler``
+    falha ao ler as baixadas, volta sem levantar, e quem chamou relança
+    ``exc`` (no último caso, com uma nota da falha da leitura): a falha da
+    página não fica escondida atrás da do parse.
 
     Args:
         ler: Lê as páginas baixadas no DataFrame do ``resultado``.
@@ -307,12 +310,15 @@ def levantar_coleta_parcial(
 
     Raises:
         ColetaParcialError: Com alguma página baixada, lida por ``ler``.
+        Exception: A falha da leitura das baixadas que a matriz de falhas manda propagar, como veio.
     """
-    if not baixadas:
+    if not baixadas or not repetir_resolve(exc):
         return
     try:
         resultado = ler(baixadas)
-    except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
+    except Exception as erro_de_leitura:
+        if falha_propaga(erro_de_leitura):
+            raise
         exc.add_note(nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura))
         return
     raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
