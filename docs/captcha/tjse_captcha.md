@@ -29,8 +29,9 @@ it shows the "Confirme que é humano" checkbox and waits for a person to
 click it. The juscraper project only supports:
 
 1. Sites whose captcha is decorative (backend does not validate the
-   token). TJRJ and TJGO fell in this group (TJGO started validating its
-   Turnstile token on 2026-11-12).
+   token). TJRJ is in this group; TJGO was until it started validating
+   its Turnstile token on 2026-11-12, and its scraper was removed
+   ([`tjgo_captcha.md`](tjgo_captcha.md)).
 2. Sites with text-based image captchas that can be decoded by
    [`txtcaptcha`](https://github.com/jtrecenti/txtcaptcha).
 3. Challenges a browser solves without a person, such as the AWS WAF

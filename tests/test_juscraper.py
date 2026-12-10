@@ -51,13 +51,21 @@ def test_import_juscraper_nao_carrega_os_raspadores():
     assert saida.strip() == "[]"
 
 
-def test_tjse_sem_raspador_explica_o_bloqueio():
-    """O TJSE não tem raspador (Turnstile validado no servidor, #376); o erro diz o motivo."""
-    for sigla in ("tjse", "TJSE"):
-        with pytest.raises(ValueError, match="Cloudflare Turnstile") as erro:
-            scraper(sigla)
-        assert "tjse_captcha.md" in str(erro.value)
-        assert "Available:" not in str(erro.value)
+@pytest.mark.parametrize(
+    ("sigla", "diagnostico"),
+    [
+        ("tjse", "tjse_captcha.md"),
+        ("TJSE", "tjse_captcha.md"),
+        ("tjgo", "tjgo_captcha.md"),
+        ("TJGO", "tjgo_captcha.md"),
+    ],
+)
+def test_tribunal_sem_raspador_explica_o_bloqueio(sigla, diagnostico):
+    """TJSE (#376) e TJGO (#436) não têm raspador (Turnstile validado no servidor); o erro diz o motivo."""
+    with pytest.raises(ValueError, match="Cloudflare Turnstile") as erro:
+        scraper(sigla)
+    assert diagnostico in str(erro.value)
+    assert "Available:" not in str(erro.value)
 
 
 def test_sigla_desconhecida_lista_as_disponiveis():
