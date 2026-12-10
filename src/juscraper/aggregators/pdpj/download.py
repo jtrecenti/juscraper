@@ -35,7 +35,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RequestFn
-from ...core.parse_utils import corpo_json, exigir_json, tabela
+from ...core.parse_utils import corpo_json_objeto, exigir_json, tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 
@@ -74,8 +74,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
-    corpo = corpo_json(exc.response)
-    mensagem = corpo.get("message") if isinstance(corpo, dict) else None
+    mensagem = corpo_json_objeto(exc.response).get("message")
     return isinstance(mensagem, str) and _MENSAGEM_SEM_REGISTRO in mensagem.lower()
 
 

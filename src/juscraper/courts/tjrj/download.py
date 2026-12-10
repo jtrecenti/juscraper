@@ -7,7 +7,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import corpo_json
+from juscraper.core.parse_utils import corpo_json_objeto
 from juscraper.utils.pagination import PaginaEsperada, RespostaJson, Retomada, baixar_paginas_pedidas, exigir_pagina
 
 from .parse import cjsg_parse
@@ -286,8 +286,7 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
         perfil="cjsg",
     )
     resp.encoding = "utf-8"
-    corpo = corpo_json(resp)  # ``None`` também na sessão perdida, que volta em HTML
-    dados = corpo.get("d") if isinstance(corpo, dict) else None
+    dados = corpo_json_objeto(resp).get("d")  # ``None`` também na sessão perdida, que volta em HTML
     return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
 
