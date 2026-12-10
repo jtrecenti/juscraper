@@ -179,6 +179,12 @@ _ORIENTACAO_LOGIN = (
 )
 
 
+def _auth_firefox(scraper):
+    """Chama o ``auth_firefox`` deprecado, conferindo o aviso de migração para ``auth_govbr``."""
+    with pytest.warns(DeprecationWarning, match=r"auth_firefox\(\) está deprecado.*Use auth_govbr\(\)"):
+        return scraper.auth_firefox()
+
+
 def _resposta(status: int = 200, headers: dict | None = None, corpo=None, texto: str | None = None):
     resp = requests.Response()
     resp.status_code = status
@@ -214,8 +220,12 @@ def test_auth_firefox_troca_o_code_pelo_token_e_passa_pelo_auth(preparar_sso):
     sessao_sso.get.return_value = _resposta(302, {"Location": _LOCATION_COM_CODE})
     sessao_sso.post.return_value = _resposta(corpo={"access_token": token})
 
-    assert scraper.auth_firefox() is True
+    with pytest.warns(DeprecationWarning, match=r"juscraper\[govbr\]") as avisos:
+        assert scraper.auth_firefox() is True
 
+    # Um aviso só, atribuído a quem chamou a biblioteca.
+    assert len(avisos) == 1
+    assert avisos[0].filename == __file__
     assert scraper.token == token
     assert scraper.session.headers["authorization"] == f"Bearer {token}"
     # Os cookies do SSO lidos do Firefox vão na sessão avulsa.
@@ -255,7 +265,7 @@ def test_auth_firefox_sem_o_extra_levanta_extra_ausente_com_a_instalacao(mocker,
         "Sem o extra, passe um token já obtido em `auth(token)` ou use `auth_govbr()`."
     )
     with pytest.raises(ExtraAusenteError, match=rf"^{re.escape(mensagem)}$") as erro:
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     assert (erro.value.pacote, erro.value.extra, erro.value.tribunal) == ("browser_cookie3", "firefox", "JusBR")
     sessao.assert_not_called()
 
@@ -272,7 +282,7 @@ def test_auth_firefox_sem_perfil_orienta_login_e_preserva_token(preparar_sso):
         f"Instale e abra o Firefox para criar um perfil. {_ORIENTACAO_LOGIN}"
     )
     with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$") as erro:
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
 
     assert erro.value.__cause__ is causa
     assert scraper.token == token
@@ -285,7 +295,7 @@ def test_auth_firefox_usa_timeout_da_politica(preparar_sso):
     sessao_sso.get.return_value = _resposta(302, {"Location": _LOCATION_COM_CODE})
     sessao_sso.post.return_value = _resposta(corpo={"access_token": _token({"sub": "t"})})
 
-    scraper.auth_firefox()
+    _auth_firefox(scraper)
 
     assert sessao_sso.get.call_args.kwargs["timeout"] == 4
 
@@ -295,7 +305,7 @@ def test_auth_firefox_sem_location_levanta_runtime_error(preparar_sso):
     sessao_sso.get.return_value = _resposta(200)
     mensagem = f"JusBR: cabeçalho 'Location' ausente na resposta de auth. {_ORIENTACAO_LOGIN}"
     with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$"):
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     sessao_sso.post.assert_not_called()
 
 
@@ -304,7 +314,7 @@ def test_auth_firefox_sem_code_levanta_runtime_error(preparar_sso):
     sessao_sso.get.return_value = _resposta(302, {"Location": "https://x.test/home#error=login_required"})
     mensagem = f"JusBR: sessão do Firefox ausente ou vencida, 'code' não recebido do SSO. {_ORIENTACAO_LOGIN}"
     with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$"):
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     sessao_sso.post.assert_not_called()
 
 
@@ -324,7 +334,7 @@ def test_auth_firefox_sem_access_token_levanta_runtime_error(preparar_sso, respo
     sessao_sso.post.return_value = resposta
 
     with pytest.raises(RuntimeError, match=r"'access_token' ausente .* Tente de novo ou use `auth_govbr\(\)`\.$"):
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     assert scraper.token is None
 
 
@@ -334,5 +344,5 @@ def test_auth_firefox_token_vencido_levanta_value_error(preparar_sso):
     sessao_sso.post.return_value = _resposta(corpo={"access_token": _token({"sub": "t", "exp": 0})})
 
     with pytest.raises(ValueError, match="expirado"):
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     assert scraper.token is None

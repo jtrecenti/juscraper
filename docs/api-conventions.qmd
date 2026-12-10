@@ -233,6 +233,18 @@ Until then it still returns the same file name and emits a
 `DeprecationWarning`. If your code needs it, copy the function into your own
 project.
 
+### `JusbrScraper.auth_firefox()`: deprecated, use `auth_govbr()`
+
+`JusbrScraper.auth_firefox()` is deprecated since 0.7.0 and will be removed in
+0.8.0. Until then it still works, with the `firefox` extra, and emits a
+`DeprecationWarning`. It reads the PDPJ SSO session from the Firefox profile
+and does not keep the refresh token, so collection stops when the access token
+expires. Migrate to `auth_govbr()`, with the `govbr` extra
+(`pip install 'juscraper[govbr]'`): it logs in through gov.br in Chrome,
+Chromium or Edge, caches the token and renews it on its own (see
+[Setup and access](setup.qmd#jusbr-and-pdpj-authentication)). Where no
+windowed browser is available, pass a token you already have to `auth(token)`.
+
 ### Deprecated names and values removed in 0.7.0
 
 Release 0.7.0 removed every deprecated alias, value and positional shortcut

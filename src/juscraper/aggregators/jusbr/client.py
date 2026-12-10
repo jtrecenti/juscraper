@@ -13,6 +13,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.avisos import avisar
 from ...core.celula import texto_da_celula
 from ...core.exceptions import ExtraAusenteError, importando_extra
 from ...core.failures import (
@@ -382,10 +383,16 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     def auth_firefox(self) -> bool:
         """Obtém o token pela sessão do SSO da PDPJ aberta no Firefox.
 
+        Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0: use
+        ``auth_govbr()``, com o extra ``juscraper[govbr]``, que faz o login no
+        gov.br, guarda o token em cache e o renova sozinho. Até a remoção,
+        este método continua funcionando e emite ``DeprecationWarning``.
+
         Lê os cookies de ``sso.cloud.pje.jus.br`` do perfil do Firefox, pede um
         código de autorização ao SSO e o troca por um token, que passa por
         :meth:`auth`. As duas requisições usam o ``timeout`` do perfil
-        ``"listagem"``. Exige o extra ``juscraper[firefox]``.
+        ``"listagem"``. Exige o extra ``juscraper[firefox]``. O refresh token
+        não é aproveitado: o token obtido aqui não é renovado sozinho.
 
         Returns:
             ``True`` quando o token foi aceito.
@@ -401,11 +408,20 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             ValueError: Quando o token devolvido é inválido ou está expirado.
             requests.RequestException: Falha de rede ao falar com o SSO.
 
+        Avisos:
+            ``DeprecationWarning``: Em toda chamada, com a migração para
+            ``auth_govbr()``.
+
         Examples: Exemplo
             >>> import juscraper as jus
             >>> jusbr = jus.scraper("jusbr")
             >>> jusbr.auth_firefox()
         """
+        avisar(
+            "JusbrScraper.auth_firefox() está deprecado e vai deixar de existir. "
+            "Use auth_govbr(), com o extra juscraper[govbr]: ele faz o login no gov.br e renova o token sozinho.",
+            DeprecationWarning,
+        )
         with importando_extra(ExtraAusenteError(
             "browser_cookie3", "firefox", uso="o `auth_firefox()`", tribunal="JusBR",
             complemento="Sem o extra, passe um token já obtido em `auth(token)` ou use `auth_govbr()`.",
