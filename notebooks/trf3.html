@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -469,6 +469,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Public process consultation for the federal courts of the third region (SP and MS), through the JSON API behind the PJe public consultation apps: <a href="https://pje1g-consultapublica.trf3.jus.br/">pje1g-consultapublica.trf3.jus.br</a> (first instance, <code>cpopg</code>) and <a href="https://pje2g-consultapublica.trf3.jus.br/">pje2g-consultapublica.trf3.jus.br</a> (appeals, <code>cposg</code>). Case-law search (<code>cjsg</code>) uses the separate portal at <a href="https://web.trf3.jus.br/jurisprudencia/">web.trf3.jus.br/jurisprudencia</a>.</p>
+<p>Install the <code>tls</code> extra (<code>pip install 'juscraper[tls]'</code>), which sends the requests with Chrome’s TLS fingerprint. <code>cpopg</code> and <code>cposg</code> raise <code>ExtraAusenteError</code> without it. <code>cjsg</code> still runs without it, but on 2026-12-09 the portal’s Akamai left every plain <code>requests</code> call unanswered until the timeout, even from a residential IP.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">

@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -269,7 +269,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência no portal do TRF3 (<code>web.trf3.jus.br/jurisprudencia</code>).</p>
 <p>Cada chamada abre uma sessão própria no portal, executa a busca e lê a lista resumida, que já traz ementa e inteiro teor de cada documento. Custa três requisições fixas (abertura da aba, <code>POST</code> da busca e <code>GET</code> do redirect que traz a página 1) e uma por página adicional, com <code>sleep_time</code> entre páginas.</p>
-<p>Com o extra <code>juscraper[tls]</code> instalado, as requisições saem com o TLS do Chrome, como no <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a>. O extra é opcional aqui: sem ele, a busca usa o <code>requests</code>, que o Akamai do portal atende de IP residencial, mas deixa sem resposta até o timeout de IP de datacenter (medido em 15/11/2026).</p>
+<p>Com o extra <code>juscraper[tls]</code> instalado, as requisições saem com o TLS do Chrome, como no <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a>. Instale o extra: sem ele, a busca usa o <code>requests</code>, que o Akamai do portal deixou sem resposta até o timeout de IP de datacenter (15/11/2026) e também de IP residencial (09/12/2026). O extra não é exigido, porque de outra rede o <code>requests</code> pode passar; o timeout da abertura da busca sem ele traz uma nota com a instalação.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -335,6 +335,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>A Akamai bloqueou o IP (HTTP 403 <code>Access Denied</code>).</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>requests</code>.<code>Timeout</code></td>
+<td>O portal não respondeu depois das tentativas do perfil <code>"cjsg"</code>. Sem o extra <code>juscraper[tls]</code>, o timeout da abertura da busca traz uma nota que manda instalá-lo.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
 <td>O portal devolveu a página de sessão expirada, ou respondeu 200 com uma página que não é a lista de resultados (formulário de busca, manutenção), na primeira página ou nas seguintes; ou, da página 2 em diante, com o aviso de nenhum resultado quando a primeira página informou total maior que zero, ou com os mesmos documentos de uma página anterior (o portal ignorou o número da página). É <code>PaginaInesperadaError</code>, subclasse de <code>RuntimeError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>. Busca sem resultados não é erro: devolve DataFrame vazio.</td>
