@@ -31,8 +31,6 @@ SECOES = {
     "Instalação": "Installation",
     "Exemplo rápido": "Quick example",
     "Cobertura": "Coverage",
-    "Diferenciais": "What sets juscraper apart",
-    "Restrições": "Limitations",
     "Documentação": "Documentation",
     "Contribuição": "Contributing",
     "Licença": "License",
