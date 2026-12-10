@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -22,6 +21,7 @@ from ...core.failures import (
     avisar_falhas,
     motivo_falha_ou_inesperada,
 )
+from ...core.intervalo import IntervaloEntrePedidos
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
@@ -111,12 +111,17 @@ class _PecasPublicas:
     no lugar da pasta do HTML: a retomada baixa cada processo numa pasta
     temporária e grava os PDFs direto no destino, onde o PDF já baixado numa
     sessão anterior não é pedido de novo.
+
+    Cada pedido de documento sai a ``sleep_time`` ou mais do fim do anterior
+    (``intervalo``, o do lote em :func:`cpopg_download_html`); o primeiro de
+    um processo, do fim das movimentações.
     """
 
     sleep_time: float
     falhas: dict[str, str] = field(default_factory=dict)
     pasta: str | Path | None = None
     passageiras: dict[str, str] = field(default_factory=dict)
+    intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
 
     def baixar(
         self, html: str, sessao: requests.Session, url_base: str, pasta_processo: str | Path, id_limpo: str,
@@ -124,10 +129,11 @@ class _PecasPublicas:
         """Grava em ``pasta_processo`` (ou na de :attr:`pasta`) o PDF de cada documento público de ``html``."""
         if self.pasta is not None:
             pasta_processo = Path(self.pasta, "cpopg", id_limpo)
+        self.intervalo.marcar_pedido()  # as movimentações em ``html``, que acabaram de chegar
 
         def get(url: str) -> requests.Response:
-            time.sleep(self.sleep_time)
-            resposta = sessao.get(url, timeout=_TIMEOUT)
+            with self.intervalo.pedido(self.sleep_time):
+                resposta = sessao.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
             return resposta
 
@@ -162,6 +168,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     retomada: Retomada | None = None,
     tabela_do_processo: TabelaDoProcesso | None = None,
     pasta_pecas: str | Path | None = None,
+    intervalo: IntervaloEntrePedidos | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
@@ -170,7 +177,9 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
         session: Sessão ``requests.Session`` autenticada.
         u_base: URL base do eSAJ.
         download_path: Pasta base onde os arquivos são gravados.
-        sleep_time: Pausa, em segundos, entre tentativas.
+        sleep_time: Pausa, em segundos, entre tentativas, e intervalo mínimo
+            entre o fim de um processo e o começo do seguinte e entre os
+            pedidos de documento.
         get_links_callback: Função que extrai os links da busca já parseada.
             Default ``None``, que usa :func:`links_da_busca`.
         baixar_movimentacoes: Com ``False``, não pede as movimentações.
@@ -182,6 +191,9 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ``download_path`` (:class:`_PecasPublicas`). Com ``retomada``, a
             peça que falhou por motivo passageiro faz a pasta pedir o processo
             de novo.
+        intervalo: O intervalo que separa os processos e os documentos; o
+            raspador passa o da instância, que separa também as chamadas
+            seguidas. ``None``, um novo, e o primeiro processo não espera.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -193,13 +205,14 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ``TJSPScraper.cpopg_download``. O laço e o motivo de cada falha
             são os do cposg (:func:`~._falhas.baixar_processos`).
     """
-    pecas = _PecasPublicas(sleep_time, pasta=pasta_pecas) if download_pecas else None
+    intervalo = intervalo or IntervaloEntrePedidos()
+    pecas = _PecasPublicas(sleep_time, pasta=pasta_pecas, intervalo=intervalo) if download_pecas else None
 
     def baixar(id_cnj: str) -> bool:
         try:
             cpopg_download_html_single(
                 id_cnj, session, u_base, download_path, sleep_time, get_links_callback,
-                baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
+                baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, intervalo=intervalo,
             )
         except _ProcessoNaoEncontradoError:
             return False
@@ -232,6 +245,7 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
     *,
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
+    intervalo: IntervaloEntrePedidos | None = None,
 ) -> str:
     """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
@@ -245,11 +259,13 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         session: Sessão ``requests.Session`` autenticada.
         u_base: URL base do eSAJ.
         download_path: Pasta base onde os arquivos são gravados.
-        sleep_time: Pausa, em segundos, entre tentativas.
+        sleep_time: Pausa, em segundos, entre tentativas, e intervalo mínimo
+            do fim do processo anterior (``intervalo``) ao começo deste.
         get_links_callback: Função que extrai os links da busca já parseada.
             Default ``None``, que usa :func:`links_da_busca`.
         baixar_movimentacoes: Com ``False``, não pede as movimentações.
         pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
+        intervalo: O intervalo do lote; ``None``, um novo, e o processo não espera.
 
     Returns:
         Pasta onde os arquivos do processo foram gravados.
@@ -265,7 +281,6 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
     extrair_links = get_links_callback or links_da_busca
-    time.sleep(sleep_time)
     # Documentos completos de uma tentativa que falhou depois deles.
     concluidos: dict[str, str] = {}
 
@@ -278,7 +293,9 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
         )
 
-    _gravar_documentos(com_novas_tentativas(baixar, id_clean, sleep_time, logger), path, id_clean)
+    with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
+        documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    _gravar_documentos(documentos, path, id_clean)
     return path
 
 

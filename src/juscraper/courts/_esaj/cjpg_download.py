@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import html
 import logging
-import time
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,6 +17,7 @@ from bs4 import BeautifulSoup
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
 from .cjpg_parse import (
@@ -113,10 +113,12 @@ def _save_page(path: Path, page: int, html: str) -> None:
     path.joinpath(f"cjpg_{page:05d}.html").write_text(html, encoding="utf-8")
 
 
-def _baixar_pagina(session: requests.Session, url: str, page: int, sleep_time: float) -> str:
+def _baixar_pagina(
+    session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
+) -> str:
     """:func:`_pedir_pagina`, com a falha de todas as tentativas na marca :data:`MARCA_PAGINA_NAO_BAIXADA`."""
     try:
-        return _pedir_pagina(session, url, page, sleep_time)
+        return _pedir_pagina(session, url, page, intervalo, sleep_time)
     except PaginaNaoBaixadaError as erro:
         falha = str(erro)
     logger.error("cjpg: %s", falha)  # a causa já está na mensagem; sem a pilha, como antes
@@ -130,8 +132,13 @@ class PaginaNaoBaixadaError(requests.RequestException):
     """
 
 
-def _pedir_pagina(session: requests.Session, url: str, page: int, sleep_time: float) -> str:
+def _pedir_pagina(
+    session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
+) -> str:
     """HTML da página ``page``, com até ``_TENTATIVAS`` pedidos, como no ``cpopg``.
+
+    Cada pedido, a página e as tentativas, sai a ``sleep_time`` ou mais do fim
+    do anterior da busca (``intervalo``).
 
     Status de erro conta como falha: a página de erro do eSAJ, gravada,
     seria lida como página sem resultados. Só a falha passageira
@@ -149,10 +156,9 @@ def _pedir_pagina(session: requests.Session, url: str, page: int, sleep_time: fl
     """
     ultimo_erro: requests.RequestException | None = None
     for tentativa in range(_TENTATIVAS):
-        if tentativa:
-            time.sleep(sleep_time)
         try:
-            resposta = session.get(url, timeout=_TIMEOUT)
+            with intervalo.pedido(sleep_time):
+                resposta = session.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
         except requests.RequestException as erro:
             ultimo_erro = erro
@@ -262,12 +268,15 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         data_inicio=data_inicio,
         data_fim=data_fim,
     )
+    # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
+    intervalo = IntervaloEntrePedidos()
+    intervalo.marcar_pedido()  # a página 1, que acabou de chegar
     sigla = _sigla(u_base, tribunal)
     n_pags = _extract_page_count(r0, download_path, sigla)
     if retomada is not None:
         baixar_paginas_pedidas(
             paginas,
-            lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, sleep_time),
+            lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time),
             Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(r0.content, tribunal=sigla)),
             tribunal=sigla,
             ler_parcial=cjpg_ler_paginas,
@@ -276,6 +285,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             itens_da_pagina=itens_da_pagina_esaj(cjpg_n_itens, cjpg_chaves),
             itens="sentenças",
             retomada=retomada,
+            intervalo=intervalo,
         )
         return str(retomada.pasta)
     with pasta_da_chamada(download_path, "cjpg") as path:
@@ -299,8 +309,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
         )
         for page in progresso:
-            time.sleep(sleep_time)
-            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, sleep_time)
+            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
             _save_page(path, page, _conferida(conferencia, page, pagina))
         return str(path)
 

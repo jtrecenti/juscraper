@@ -86,6 +86,7 @@ def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str,
 
 @pytest.fixture(autouse=True)
 def pausa(mocker):
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
     return mocker.patch("time.sleep")
 
 
@@ -124,8 +125,8 @@ def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pa
 
     assert falhas == {CNJ: motivo}
     assert len(chamadas_para("search.do")) == 5
-    # Quatro esperas entre as tentativas, mais a pausa de cada grau antes ou depois do processo.
-    assert [c.args for c in pausa.call_args_list] == [(SLEEP_TIME,)] * 5
+    # Só as quatro esperas entre as tentativas: um processo só não espera antes nem depois de si.
+    assert [c.args for c in pausa.call_args_list] == [(SLEEP_TIME,)] * 4
     assert not _arquivos(grau, tmp_path)
 
 

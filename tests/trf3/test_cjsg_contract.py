@@ -312,6 +312,7 @@ def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     missing pause both fail.
     """
     sleep_mock = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
     add_search(_semestre("medicamento"), "results_normal_page_01.html")
     add_page(2, "results_normal_page_02.html")
 

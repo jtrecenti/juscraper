@@ -26,7 +26,6 @@ from __future__ import annotations
 import logging
 import shutil
 import tempfile
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -116,7 +115,8 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
     Args:
         scraper: Raspador eSAJ que provê ``session``, ``_request_with_retry``
-            (#203 retry policy), ``BASE_URL``, ``sleep_time`` (pausa entre o
+            (#203 retry policy), ``BASE_URL``, ``sleep_time`` e ``_intervalo``
+            (o intervalo mínimo entre os pedidos da instância, também entre o
             POST e o GET seguinte) e ``CJSG_CHROME_UA`` (com ``True``, o UA do
             Chrome, do TJSP; senão, o UA do juscraper).
         body: Corpo do ``POST cjsg/resultadoCompleta.do``.
@@ -135,17 +135,17 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-        "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
-    )
-
-    time.sleep(scraper.sleep_time)
-    first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-        "GET",
-        first_page_url,
-        perfil="cjsg",
-        headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
-    )
+    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+        scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
+        )
+    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+        first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "GET",
+            first_page_url,
+            perfil="cjsg",
+            headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+        )
     first_resp.encoding = "latin1"
     return first_resp.text
 
@@ -164,7 +164,7 @@ def download_cjsg_pages(
         scraper: Raspador eSAJ que provê ``session`` (com adapters já
             montados — TJCE TLS via ``_configure_session``), o método
             ``_request_with_retry`` usado nos GETs paginados (#203),
-            ``BASE_URL``, ``sleep_time`` (pausa entre pedidos) e
+            ``BASE_URL``, ``sleep_time`` (intervalo mínimo entre pedidos) e
             ``CJSG_CHROME_UA`` (ver :func:`fetch_cjsg_first_page`).
         inp: Filtros validados do cjsg. Dele saem ``tipo_decisao``, repetido
             como ``tipoDeDecisao`` na query de ``trocaDePagina.do``, e as
@@ -227,7 +227,6 @@ def download_cjsg_pages(
             paginas_list, desc=f"Baixando CJSG {scraper.tribunal_name}", total=len(validas), initial=int(1 in validas),
         )
         for pag in progresso:
-            time.sleep(scraper.sleep_time)
             resp = _pedir_pagina_cjsg(scraper, tipo_decisao, pag)
             soup = BeautifulSoup(resp.text, "html.parser")
             _raise_page_error(soup)
@@ -267,6 +266,7 @@ def baixar_cjsg_na_retomada(
         ler_parcial=cjsg_ler_paginas,
         sleep_time=scraper.sleep_time,
         pagina_1=first_html,
+        intervalo=scraper._intervalo,  # noqa: SLF001 - API interna do pacote (#201)
         itens_da_pagina=itens_da_pagina_esaj(cjsg_n_itens, cjsg_chaves),
         itens="acórdãos",
         retomada=retomada,
@@ -275,14 +275,20 @@ def baixar_cjsg_na_retomada(
 
 
 def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) -> requests.Response:
-    """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``)."""
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-        "GET",
-        f"{scraper.BASE_URL}cjsg/trocaDePagina.do",
-        params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
-        perfil="cjsg",
-        headers={"Accept": "text/html; charset=latin1;", "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"},
-    )
+    """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``).
+
+    O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper._intervalo``).
+    """
+    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "GET",
+            f"{scraper.BASE_URL}cjsg/trocaDePagina.do",
+            params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
+            perfil="cjsg",
+            headers={
+                "Accept": "text/html; charset=latin1;", "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
+            },
+        )
     resp.encoding = "latin1"
     return resp
 

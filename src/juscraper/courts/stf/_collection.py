@@ -8,11 +8,11 @@ e sai na 0.8.0 junto de :mod:`._checkpoint`.
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Callable
 
 import pandas as pd
 
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import tabela
 from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
@@ -60,7 +60,7 @@ class Collection:
             "contract": "exact-counts-disjoint-days-id-order-v2",
         }
         self.store = Checkpoint(entrada.retomada, identity=identidade)
-        self.requested = False
+        self._entre_buscas = IntervaloEntrePedidos()
 
     def payload(self, window: Window, page: int = 1, size: int = 0) -> dict:
         """Mantém os filtros de origem ao ajustar a janela e a referência temporal."""
@@ -92,10 +92,8 @@ class Collection:
 
     def request(self, payload: dict, page: int | None = None) -> dict:
         """Espaça buscas e exige contagem exata em cada resposta; ``page`` vai para o erro."""
-        if self.requested:
-            time.sleep(self.intervalo)
-        self.requested = True
-        resposta = self.buscar(payload, page)
+        with self._entre_buscas.pedido(self.intervalo):
+            resposta = self.buscar(payload, page)
         exact_total(resposta)
         return resposta
 

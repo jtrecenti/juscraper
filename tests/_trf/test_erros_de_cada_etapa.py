@@ -27,7 +27,7 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from juscraper.courts.trf5.client import TRF5Scraper
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
 from tests.trf5.test_cpopg_pecas_contract import _peca_redirecionada_ao_login
 
@@ -217,12 +217,13 @@ def test_detalhe_sem_o_painel_da_tabela_sai_como_veio() -> None:
 
 
 @responses.activate
-def test_pausa_de_sleep_time_entre_as_paginas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cada página 2..N é seguida da pausa ``sleep_time`` do raspador."""
-    pausas: list[float] = []
-    monkeypatch.setattr("juscraper.courts._trf.download.time.sleep", pausas.append)
+def test_pausa_de_sleep_time_entre_as_paginas(mocker) -> None:
+    """Cada página 2..N sai a ``sleep_time`` ou mais do pedido anterior da instância (``_intervalo``)."""
+    pausas = relogio_do_intervalo(mocker)
     responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"))
+    raspador = TRF5Scraper(sleep_time=0.25)
+    raspador._intervalo.marcar_pedido()  # noqa: SLF001 - um pedido anterior da instância, que acabou de chegar
 
-    com_paginas_extras(TRF5Scraper(sleep_time=0.25), cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
+    com_paginas_extras(raspador, cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
 
     assert pausas == [0.25]

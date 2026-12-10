@@ -1,7 +1,6 @@
 """Cliente público do JusBR para a Plataforma Digital do Poder Judiciário."""
 
 import logging
-import time
 import urllib.parse
 from collections.abc import Callable, Hashable, Iterator, Mapping
 from functools import partial
@@ -24,6 +23,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, corpo_json
 from ...utils.cnj import clean_cnj
@@ -266,7 +266,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             verbose: Nível de log.
             download_path: Diretório de download.
-            sleep_time: Pausa entre processos e entre documentos, em segundos.
+            sleep_time: Intervalo mínimo, em segundos, entre os pedidos de um
+                processo e os do seguinte, e entre os de um documento e os do
+                seguinte (o documento sem arquivo não faz pedido nem espera).
             token: JWT do SSO da PDPJ. ``None`` carrega a credencial de
                 ``PDPJ_JWT``, de ``JUSBR_JWT`` ou do cache de :meth:`auth_govbr`;
                 sem nenhuma, exige :meth:`auth` antes das consultas.
@@ -287,6 +289,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             "jusbr", verbose=verbose, download_path=download_path, sleep_time=sleep_time, politica=politica,
         )
         self.token: str | None = None
+        self._intervalo = IntervaloEntrePedidos()
         if token is not None:
             self.auth(token)
         else:
@@ -488,7 +491,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 id_cnj_list,
                 lambda cnj: LinhasDoItem(self._consultar_cnj(cnj, falhas), None),  # o lote segue no bloqueio
                 _tabela_cpopg,
-                sleep_time=0,  # a pausa é por CNJ, em _consultar_cnj
+                sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
                 sem_consulta=lambda _cnj, _motivo: [],
                 inp=inp,
                 tribunal="JusBR",
@@ -526,19 +529,23 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             }]
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
+        # A listagem e os detalhes de um CNJ juntos, a ``sleep_time`` ou mais dos pedidos do CNJ anterior.
+        with self._intervalo.pedido(self.sleep_time):
+            return self._linhas_do_cnj(cnj_cleaned, falhas)
+
+    def _linhas_do_cnj(self, cnj_cleaned: str, falhas: list[str]) -> list[dict[str, Any]]:
+        """As linhas de :meth:`_consultar_cnj` para o CNJ válido: a listagem e os detalhes de cada processo dela."""
         linha_base = {'processo': cnj_cleaned, 'processo_pesquisado': cnj_cleaned}
         raw_list_data, motivo = _tentar(
             partial(fetch_process_list, self._request_with_retry, cnj_cleaned, self.BASE_API_URL_V2),
             f"processo {cnj_cleaned}, listagem", falhas,
         )
         if motivo is not None:
-            time.sleep(self.sleep_time)
             return [{**linha_base, 'status_consulta': STATUS_CONSULTA_FALHA, COLUNA_MOTIVO_FALHA: motivo}]
 
         processos_content = parse_process_list_response(raw_list_data)
         if not processos_content:
             logger.warning("Nenhum processo encontrado para o CNJ: %s", cnj_cleaned)
-            time.sleep(self.sleep_time)
             return [{
                 **linha_base, 'status_consulta': 'Nao encontrado na lista inicial', COLUNA_MOTIVO_FALHA: None,
             }]
@@ -568,7 +575,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 continue
             parsed_details = parse_process_details_response(raw_details_data, cnj_cleaned)
             linhas.append({**parsed_details, COLUNA_MOTIVO_FALHA: None})
-        time.sleep(self.sleep_time)
         return linhas
 
     def _fetch_document_contents(
@@ -648,7 +654,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             # há o que baixar, e a requisição só produziria uma falha falsa.
             logger.debug("Documento sem arquivo no processo %s; sem download.", numero_processo)
             return _linha_documento(document_metadata, numero_processo, _SEM_CONTEUDO)
-        conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, falhas)
+        # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
+        with self._intervalo.pedido(self.sleep_time):
+            conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, falhas)
         raw_text, cleaned_text, _raw_binary, _motivo = conteudos
         if text_uuid and cleaned_text:
             logger.debug(
@@ -723,7 +731,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             if document_row is None:
                 continue
             document_rows.append(document_row)
-            time.sleep(self.sleep_time)
         return document_rows
 
     def download_documents(
@@ -837,7 +844,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 [list(grupo) for _, grupo in groupby(base_df.iterrows(), key=lambda par: _processo_da_linha(par[1]))],
                 baixar,
                 _build_documents_dataframe,
-                sleep_time=0,  # a pausa é por documento
+                sleep_time=0,  # o intervalo é por documento, em _process_single_document
                 sem_consulta=lambda _grupo, _motivo: [],
                 inp=inp,
                 tribunal="JusBR",

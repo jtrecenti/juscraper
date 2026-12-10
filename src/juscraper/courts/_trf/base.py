@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import os
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
@@ -38,6 +37,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -131,7 +131,10 @@ class TRFConsultaScraper(HTTPScraper):
         Args:
             verbose: Nível de log.
             download_path: Diretório de downloads.
-            sleep_time: Pausa entre requisições, em segundos.
+            sleep_time: Intervalo mínimo, em segundos, do fim de um pedido ao
+                começo do seguinte: entre os CNJs, entre as páginas extras de
+                uma tabela do detalhe, antes de cada peça e da renovação da
+                sessão.
             max_renovacoes_falhas_seguidas: Renovações seguidas da sessão do
                 PJe que voltam expiradas e encerram o lote: o portal está
                 recusando toda sessão nova, e os CNJs restantes saem com
@@ -158,6 +161,8 @@ class TRFConsultaScraper(HTTPScraper):
         self._field_ids: FormFieldIds | None = None
         # Renovações seguidas cuja sessão nova voltou expirada, desde a última consulta que deu certo.
         self._renovacoes_falhas = 0
+        # Separa as páginas extras do detalhe, as peças e a renovação da sessão; entre os CNJs, o do lote.
+        self._intervalo = IntervaloEntrePedidos()
 
     def _configure_session(self, session: requests.Session) -> None:
         """Send a browser-realistic header set (overrides the juscraper UA).
@@ -217,10 +222,10 @@ class TRFConsultaScraper(HTTPScraper):
             SessaoExpiradaError: A sessão nova também voltou expirada.
         """
         self._renovar_sessao()
-        if self.sleep_time:
-            time.sleep(self.sleep_time)
+        self._intervalo.marcar_pedido()  # o pedido que voltou expirado, que acabou de chegar
         try:
-            resultado = refazer()
+            with self._intervalo.pedido(self.sleep_time):
+                resultado = refazer()
         except SessaoExpiradaError:
             self._renovacoes_falhas += 1
             raise
@@ -298,6 +303,7 @@ class TRFConsultaScraper(HTTPScraper):
         detail = fetch_detail(self, self.BASE_URL, ca)
         for tabela in (MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
+        self._intervalo.marcar_pedido()  # a 1ª peça espera o intervalo desde o detalhe
         return detail
 
     def _baixar(
@@ -669,12 +675,11 @@ class TRFConsultaScraper(HTTPScraper):
                     self.TRIBUNAL_NAME, doc_id, cnj,
                 )
             return None
-        # Pausa também antes da 1ª peça e da peça refeita na sessão nova, que
-        # vêm logo depois de um detalhe.
-        if self.sleep_time:
-            time.sleep(self.sleep_time)
+        # O intervalo vale também antes da 1ª peça e da peça refeita na sessão
+        # nova, que vêm logo depois de um detalhe (:meth:`_fetch_one_na_sessao`).
         try:
-            conteudo = fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
+            with self._intervalo.pedido(self.sleep_time):
+                conteudo = fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
         except SessaoExpiradaError as exc:
             if sessao.renovada:
                 sessao.redirecionadas += 1

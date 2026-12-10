@@ -122,6 +122,7 @@ def test_cjsg_count_only_via_esaj_base(tmp_path, mocker):
     TJMS que herdam direto.
     """
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
     _add_post("dano moral")
     _add_get(1, "cjsg/results_normal_page_01.html")
     scraper = jus.scraper("tjac", download_path=str(tmp_path))

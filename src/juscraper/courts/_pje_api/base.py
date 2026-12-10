@@ -9,7 +9,6 @@ sigla e os schemas de entrada; o ``cpopg``, o ``cposg`` e os pares
 from __future__ import annotations
 
 import os
-import time
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -30,6 +29,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import clean_cnj, format_cnj
@@ -84,6 +84,7 @@ class PJeAPIScraper(HTTPScraper):
             **kwargs,
         )
         self._logger = self.APLICACAO_1G.logger
+        self._intervalo_pecas = IntervaloEntrePedidos()
 
     def _configure_session(self, session: requests.Session) -> None:
         """Cabeçalhos de uma chamada XHR do Chrome e TLS de navegador nas instalações que o exigem."""
@@ -300,6 +301,8 @@ class PJeAPIScraper(HTTPScraper):
         esperado vira aviso no log e o processo fica sem peças, sem derrubar o
         lote.
         """
+        # A 1ª peça também espera o intervalo, contado do fim dos envelopes, que acabaram de chegar.
+        self._intervalo_pecas.marcar_pedido()
         alvo = self._documentos_do_processo(cnj, bruto)
         if alvo is None:
             return _Consulta(bruto, None, [], [])
@@ -350,11 +353,9 @@ class PJeAPIScraper(HTTPScraper):
         return Peca(id_documento, path, partial(self._pedir_documento, app, id_documento, id_processo))
 
     def _pedir_documento(self, app: AplicacaoPJe, id_documento: str, id_processo: str) -> bytes:
-        """O PDF do documento, depois da pausa de ``sleep_time``."""
-        # Pausa também antes da 1ª peça, que vem logo depois dos envelopes.
-        if self.sleep_time:
-            time.sleep(self.sleep_time)
-        return baixar_documento(self._request_with_retry, app, id_documento, id_processo)
+        """O PDF do documento, a ``sleep_time`` ou mais do fim do pedido anterior (dos envelopes, na 1ª peça)."""
+        with self._intervalo_pecas.pedido(self.sleep_time):
+            return baixar_documento(self._request_with_retry, app, id_documento, id_processo)
 
     # --- API pública ----------------------------------------------------
 

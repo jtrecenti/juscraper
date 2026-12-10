@@ -534,7 +534,7 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 @responses.activate
 def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
-    mocker.patch("juscraper.courts._trf.base.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.sleep")
     _form()
     _busca("cpopg/search_sessao_expirada.html")
 

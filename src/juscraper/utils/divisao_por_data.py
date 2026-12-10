@@ -15,7 +15,6 @@ import contextlib
 import copy
 import dataclasses
 import functools
-import time
 from collections.abc import Callable, Hashable, Iterator
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
@@ -138,19 +137,26 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     # A pasta dividida segue dividida sem pedir a página 1, que só decidiria o que a pasta já decidiu.
     if retomada is not None and retomada.caminho == "divisao":
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+    # Um intervalo para todos os pedidos do laço comum: a página 1, o índice, a página 1 de cada lista e as demais.
+    intervalo = IntervaloEntrePedidos()
+    if primeira is not None:  # a de quem abriu a busca, que acabou de chegar
+        intervalo.marcar_pedido()
     if busca.listas_da_janela is None and not (paginas is None and auto_chunk):
-        return _LacoComum(busca, paginas, retomada=retomada).baixar_lista(buscar, primeira)
+        return _LacoComum(busca, paginas, intervalo, retomada=retomada).baixar_lista(buscar, primeira)
     # A página 1 decide: só a busca que passa do alcance vai à divisão; a que cabe, ao laço comum, com os mesmos
     # pedidos e a mesma pasta de retomada que sem auto_chunk.
-    primeira = buscar(1) if primeira is None else primeira
+    if primeira is None:
+        with intervalo.pedido(busca.sleep_time):
+            primeira = buscar(1)
     total = busca.contar_resultados(primeira)
     dividir = paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total)
     if dividir if retomada is None else retomada.manter_divisao(dividir=dividir):
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
     if busca.listas_da_janela is None:  # a contagem ausente levanta no laço, como sem auto_chunk
-        return _LacoComum(busca, paginas, retomada=retomada).baixar_lista(buscar, primeira)
+        return _LacoComum(busca, paginas, intervalo, retomada=retomada).baixar_lista(buscar, primeira)
     listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
-    laco = _LacoComum(busca, paginas, total_do_indice=_exigir_total(busca, total, "da busca"), retomada=retomada)
+    total_do_indice = _exigir_total(busca, total, "da busca")
+    laco = _LacoComum(busca, paginas, intervalo, total_do_indice=total_do_indice, retomada=retomada)
     return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
 
 
@@ -161,11 +167,13 @@ class _LacoComum(Generic[_Pagina]):
         self,
         busca: BuscaComTeto[_Pagina],
         paginas: Paginas | None,
+        intervalo: IntervaloEntrePedidos,
         total_do_indice: int | None = None,
         retomada: Retomada | None = None,
     ) -> None:
         self.busca = busca
         self.paginas = paginas
+        self.intervalo = intervalo  # o mesmo nas cópias de ``_na_parte``
         self.retomada = retomada
         # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
         self.teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
@@ -219,6 +227,7 @@ class _LacoComum(Generic[_Pagina]):
             itens_da_pagina=busca.itens_da_pagina,
             itens=busca.nome_dos_itens,
             retomada=retomada,
+            intervalo=self.intervalo,
         )
 
     def baixar_listas(self, listas: list[Callable[[int], _Pagina]]) -> list[_Pagina]:
@@ -287,9 +296,8 @@ class _LacoComum(Generic[_Pagina]):
 
         pagina = 1
         try:
-            if busca.sleep_time:
-                time.sleep(busca.sleep_time)
-            primeira = lista(1)
+            with self.intervalo.pedido(busca.sleep_time):
+                primeira = lista(1)
             lida = self._contagem(primeira)
             # Sem página desta lista baixada, a que falha é a primeira requisição do laço, a menor pedida.
             pagina = menor_pagina(self.paginas)

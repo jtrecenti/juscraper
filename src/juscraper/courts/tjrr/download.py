@@ -1,11 +1,14 @@
 """Downloads raw results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
 import re
-import time
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from functools import partial
 
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -459,18 +462,20 @@ def _download_page(
     form: dict,
     page: int,
     tables: list[tuple[str, int]],
-    sleep_time: float,
+    pedido: Callable[[], AbstractContextManager[object]],
 ) -> str:
     """Baixa a página ``page`` (2+) de cada tabela que a tem e junta o HTML.
 
-    A tabela cujo paginador termina antes de ``page`` fica de fora; a página
-    além do fim das duas não chega aqui, porque o laço a corta ao total.
+    Cada requisição de tabela sai dentro de ``pedido()``, o intervalo entre
+    as requisições da busca. A tabela cujo paginador termina antes de
+    ``page`` fica de fora; a página além do fim das duas não chega aqui,
+    porque o laço a corta ao total.
     """
     alvos = [dtid for dtid, n_pags in tables if page <= n_pags]
     partes = []
     for dtid in alvos:
-        time.sleep(sleep_time)
-        partes.append(_paginate(request_fn, form, page, dtid))
+        with pedido():
+            partes.append(_paginate(request_fn, form, page, dtid))
     return "".join(partes)
 
 
@@ -498,9 +503,9 @@ def cjsg_download_manager(
         request_fn: HTTP callable que faz retry + raise_for_status — em uso
             normal e ``TJRRScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
-        sleep_time: Delay (em segundos) antes de cada requisição de
-            paginação. Default 1.0; o client normalmente passa
-            ``self.sleep_time`` herdado de ``HTTPScraper``.
+        sleep_time: Intervalo mínimo (em segundos) do fim de uma requisição
+            ao começo de cada requisição de paginação. Default 1.0; o client
+            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta, também quando só a página 1 é pedida.
 
@@ -538,10 +543,13 @@ def cjsg_download_manager(
     n_pags = max([1, *(n for _, n in tables)])
     form = _pagination_form(soup) if n_pags > 1 else {}
 
-    def buscar(pagina: int) -> str:
-        return _download_page(request_fn, form, pagina, tables, sleep_time)
+    # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
+    intervalo = IntervaloEntrePedidos()
+    intervalo.marcar_pedido()
 
-    # A pausa vai antes de cada requisição de tabela, em ``_download_page``.
+    def buscar(pagina: int) -> str:
+        return _download_page(request_fn, form, pagina, tables, partial(intervalo.pedido, sleep_time))
+
     # Sem total de resultados: o paginador de cada tabela publica só o de
     # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
     # página única sem linhas não se distingue dela.

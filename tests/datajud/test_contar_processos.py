@@ -29,9 +29,10 @@ URL_API = "https://api-publica.datajud.cnj.jus.br"
 
 @pytest.fixture(autouse=True)
 def pausas(monkeypatch) -> list[float]:
-    """Registra o ``sleep_time`` entre tribunais, sem dormir."""
+    """Registra o ``sleep_time`` entre tribunais, sem dormir; o relógio do intervalo parado, a espera inteira."""
     registradas: list[float] = []
-    monkeypatch.setattr(datajud_client.time, "sleep", registradas.append)
+    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", registradas.append)
+    monkeypatch.setattr("juscraper.core.intervalo.time.monotonic", lambda: 0.0)
     return registradas
 
 
@@ -444,7 +445,7 @@ class TestMultiplosTribunais:
             return {"hits": {"total": {"value": 1, "relation": "eq"}, "hits": []}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-        monkeypatch.setattr(datajud_client.time, "sleep", lambda segundos: eventos.append(f"pausa {segundos}"))
+        monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda segundos: eventos.append(f"pausa {segundos}"))
 
         jus.scraper("datajud", sleep_time=0.7).contar_processos(
             numero_processo=["00033258820148010001", "01234567820238260001"],

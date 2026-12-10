@@ -11,7 +11,6 @@ The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 import functools
 import logging
 import re
-import time
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
@@ -24,6 +23,7 @@ from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro, texto_do_erro
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
 from juscraper.utils.divisao_por_data import baixar_com_teto
 from juscraper.utils.pagination import (
@@ -541,9 +541,11 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
     "dano moral" nos físicos dava 38 acórdãos, e pela escolha 39, os mesmos
     e mais um (01/12/2026).
     """
-    search_html, vs = step1_get_session(request_fn)
-    time.sleep(sleep_time)
-    html, vs = step2_post_search(request_fn, vs, inp.model_copy(update={"tipo_decisao": "todos"}), search_html)
+    intervalo = IntervaloEntrePedidos()
+    with intervalo.pedido(sleep_time):
+        search_html, vs = step1_get_session(request_fn)
+    with intervalo.pedido(sleep_time):
+        html, vs = step2_post_search(request_fn, vs, inp.model_copy(update={"tipo_decisao": "todos"}), search_html)
     if is_results_page(html):  # com os dois tipos, o portal responde com a escolha
         raise PaginaInesperadaError(
             "TJPE passo 2: busca: com os dois tipos marcados, o portal devolveu a lista de resultados, "
@@ -595,8 +597,8 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPEScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada requisição depois da
-            primeira; o client passa ``self.sleep_time``.
+        sleep_time: Intervalo mínimo, em segundos, do fim de uma requisição
+            ao começo da seguinte; o client passa ``self.sleep_time``.
         ao_vazio: Chamada com ``inp.pesquisa`` quando o portal responde
             "Nenhum documento encontrado" aos tipos pedidos, numa busca abaixo
             do teto, ou quando a busca dividida não traz documento; o padrão
@@ -847,8 +849,8 @@ def cjsg_download_dos_meios(
             ``inp.meio_tramitacao`` ``"FISICO"`` ou ``"ELETRONICO"`` faz uma
             busca só; ``None`` ou ``""`` faz as duas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-        sleep_time: Pausa, em segundos, antes de cada requisição depois da
-            primeira, inclusive entre as duas buscas.
+        sleep_time: Intervalo mínimo, em segundos, do fim de uma requisição
+            ao começo da seguinte, inclusive entre as duas buscas.
         retomada: A pasta da coleta retomável. Sem meio, cada um grava na
             sua parte dela (:meth:`~juscraper.utils.pagination.Retomada.parte`);
             a falha com página gravada levanta ``ColetaParcialError`` com a
@@ -870,17 +872,17 @@ def cjsg_download_dos_meios(
         return cjsg_download(inp, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada)
     baixadas: list[str] = []
     vazios: list[str | None] = []
+    intervalo = IntervaloEntrePedidos()  # a busca do segundo meio sai a sleep_time ou mais do fim da do primeiro
     for posicao, meio in enumerate(MEIOS_DE_TRAMITACAO):
-        if posicao:
-            time.sleep(sleep_time)
         try:
-            baixadas += cjsg_download(
-                inp.model_copy(update={"meio_tramitacao": meio}),
-                request_fn=request_fn,
-                sleep_time=sleep_time,
-                ao_vazio=vazios.append,
-                retomada=None if retomada is None else retomada.parte(meio),
-            )
+            with intervalo.pedido(sleep_time):
+                baixadas += cjsg_download(
+                    inp.model_copy(update={"meio_tramitacao": meio}),
+                    request_fn=request_fn,
+                    sleep_time=sleep_time,
+                    ao_vazio=vazios.append,
+                    retomada=None if retomada is None else retomada.parte(meio),
+                )
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
             if retomada is not None:

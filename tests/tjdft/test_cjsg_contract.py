@@ -266,6 +266,7 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
 def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(mocker):
     """Antes, o construtor recusava ``sleep_time`` e o ``cjsg`` não pausava entre as páginas."""
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
 

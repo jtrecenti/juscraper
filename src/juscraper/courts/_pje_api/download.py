@@ -29,7 +29,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import time
 from dataclasses import dataclass
 from typing import Any, TypeGuard
 
@@ -39,6 +38,7 @@ from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
 from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
 
@@ -218,13 +218,14 @@ def baixar_recurso_paginado(
     """
     url = recurso_url(app.api_url, id_processo, recurso)
     rota = f"/processo/{id_processo}"
-    primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0})
+    intervalo = IntervaloEntrePedidos()  # entre as páginas do recurso: a conferência de cada uma abate da espera
+    with intervalo.pedido(sleep_time):
+        primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0})
     n_pags, conferencia = _paginacao(app.tribunal, primeira, recurso, url)
     paginas = [primeira]
     for page in range(1, n_pags):
-        if sleep_time:
-            time.sleep(sleep_time)
-        envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page})
+        with intervalo.pedido(sleep_time):
+            envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page})
         _conferir(conferencia, page + 1, envelope, url)
         paginas.append(envelope)
     return paginas

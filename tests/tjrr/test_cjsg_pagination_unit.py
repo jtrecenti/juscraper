@@ -1,6 +1,7 @@
 """Testes unitarios da extracao de contagem TJRR via util compartilhado (refs #87)."""
 from __future__ import annotations
 
+import contextlib
 import re
 
 import pytest
@@ -282,13 +283,13 @@ def paginate_calls(mocker) -> list:
 
 
 def test_download_page_pages_both_tables_and_joins(paginate_calls):
-    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], 0.5)
+    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
     assert paginate_calls == [(2, "a"), (2, "a2")]
     assert out == _pagina_falsa("a", 2) + _pagina_falsa("a2", 2)
 
 
 def test_download_page_skips_table_past_its_end(paginate_calls):
-    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], 0)
+    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
     assert paginate_calls == [(4, "a")]
 
 

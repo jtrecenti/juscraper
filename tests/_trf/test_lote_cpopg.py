@@ -50,6 +50,7 @@ def test_renovacao_da_sessao_pausa_sleep_time(monkeypatch: pytest.MonkeyPatch) -
     """A renovação da sessão expirada espera ``sleep_time`` antes de abrir a sessão nova; é a única pausa do CNJ."""
     sleep = Mock()
     monkeypatch.setattr("time.sleep", sleep)
+    monkeypatch.setattr("juscraper.core.intervalo.time.monotonic", lambda: 0.0)  # a espera inteira
     _buscas("sessao_expirada", "one_result")
 
     df = jus.scraper("trf5", sleep_time=0.25).cpopg(CNJ)
