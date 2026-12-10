@@ -179,6 +179,8 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 *Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia, e o tribunal ficou sem raspador.
 
+Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada um, o erro que o pacote levanta e a data da verificação, estão na página [Blocked portals](setup.qmd#blocked-portals), em inglês.
+
 ## 4. Filtros ignorados
 
 ### TJSC: uma palavra inventada trazia a base inteira

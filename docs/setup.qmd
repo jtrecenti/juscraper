@@ -68,6 +68,8 @@ On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and re
 
 ## Blocked portals
 
+The portals below block the whole scraper or one of its methods; each entry gives the portal's answer, the exception juscraper raises and the date of the probe. Blocks served as a successful response, which look like a search with no results, are explained for readers who do not program in [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.qmd#bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado) (in Portuguese).
+
 ### TJAP
 
 Since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
