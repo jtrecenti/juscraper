@@ -135,7 +135,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O que os sistemas fazem.** Há duas variantes:
 
-- **Contagem travada.** No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o "pelo menos".
+- **Contagem travada.** No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o "pelo menos". Desde 05/12/2026, o Falcão só entrega a quem não faz login os 200 primeiros documentos de uma busca e recusa a página seguinte com erro.
 - **Total certo, entrega parcial.** No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.
 
 O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (`excedeuLimiteTecnico`) e na mensagem "Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros" (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.
@@ -144,7 +144,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
 
-*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto, e confere se a soma bate com o total.
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.
 
 ## 3. "Sucesso" que esconde uma falha
 
@@ -171,7 +171,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **TJPI.** A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de "nenhum resultado".
 - **TJPE.** Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive num navegador comum.
 - **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
-- **PJe (TRF1, TRF5, TJPE).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
+- **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
 
 **Por que passa despercebido.** Para um programa simples, tudo isso é "a consulta funcionou e não havia nada", ou "o documento é este".
 
@@ -255,7 +255,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF1, TRF3, TRF5, TJPE), a página do processo mostra só as 15 primeiras.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
@@ -267,11 +267,11 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O que os sistemas fazem.**
 
-- **TJPR.** A cada cinco linhas, a lista de acórdãos traz um caso da Corte Interamericana de Direitos Humanos, sem número de processo, sem relator e com data fora do filtro.
+- **TJPR.** Nas primeiras páginas, a cada cinco linhas, a lista de acórdãos traz um caso da Corte Interamericana de Direitos Humanos, sem número de processo, sem relator e com data fora do filtro.
 - **TJRR.** A página traz duas listas, de acórdãos e de decisões monocráticas, cada uma com a sua paginação. Quem lê a paginação errada perde páginas da outra.
 - **TJMG.** Quando há recursos repetitivos no resultado, o portal mostra só a contagem por categoria (por exemplo, 1 repetitivo e 2.522 acórdãos), sem a lista.
 
-**O efeito na pesquisa.** No TJPR, 20% das linhas não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
+**O efeito na pesquisa.** No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
 
 *Fontes:* [#494](https://github.com/jtrecenti/juscraper/issues/494) (TJPR), [#319](https://github.com/jtrecenti/juscraper/issues/319) e [#826](https://github.com/jtrecenti/juscraper/pull/826) (TJRR), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG).
 
