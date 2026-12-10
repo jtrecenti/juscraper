@@ -279,7 +279,7 @@ def levantar_coleta_parcial(
     except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
         exc.add_note(
             f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas "
-            f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
+            f"({descrever_erro(erro_de_leitura)}); essas {len(baixadas)} página(s) não entram no resultado."
         )
         return
     raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc

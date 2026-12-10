@@ -411,7 +411,7 @@ def test_timeout_de_conexao_nao_leva_a_dica_de_timeout():
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
 
     assert isinstance(exc_info.value.__cause__, requests.ConnectTimeout)
-    assert str(exc_info.value).endswith("Causa: ConnectTimeout: sem rota.")
+    assert str(exc_info.value).endswith("Causa: ConnectTimeout('sem rota').")
 
 
 @responses.activate

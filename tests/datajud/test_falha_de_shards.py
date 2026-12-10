@@ -371,4 +371,4 @@ def test_resposta_parcial_com_total_invalido_na_pagina_1_cita_as_duas_causas(mon
     mensagem = str(exc_info.value)
     assert "timed_out" in mensagem
     assert "1 de 5 shard(s) falharam" in mensagem
-    assert "Resposta inválida: Campo 'hits.total'" in mensagem
+    assert "Resposta inválida: TypeError(\"Campo 'hits.total'" in mensagem

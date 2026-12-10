@@ -24,7 +24,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
-from juscraper.core.failures import STATUS_CONSULTA_FALHA
+from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
 from tests._helpers import chamadas_para, load_sample
 
@@ -106,7 +106,7 @@ def _base_df(documentos: list[dict[str, Any]], cnj: str = CNJ_1) -> pd.DataFrame
 
 
 def _notas(erro: BaseException) -> str:
-    return " ".join(getattr(erro, "__notes__", []))
+    return " ".join(notas_do_erro(erro))
 
 
 def _sso_cai_na_chamada(scraper: JusbrScraper, chamada: int) -> None:

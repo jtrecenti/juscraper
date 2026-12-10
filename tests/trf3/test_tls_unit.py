@@ -17,6 +17,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
+from juscraper.core.failures import notas_do_erro
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
@@ -358,7 +359,7 @@ def test_cjsg_sem_o_extra_queda_de_conexao_sobe_sem_a_nota(extra_ausente, mocker
     with pytest.raises(requests.ConnectionError) as info:
         jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
 
-    assert not getattr(info.value, "__notes__", [])
+    assert not notas_do_erro(info.value)
 
 
 @pytest.mark.usefixtures("tls_real")
@@ -370,4 +371,4 @@ def test_cjsg_com_o_extra_timeout_sobe_sem_a_nota(curl_falso, mocker):
     with pytest.raises(requests.ReadTimeout) as info:
         jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
 
-    assert not getattr(info.value, "__notes__", [])
+    assert not notas_do_erro(info.value)

@@ -919,7 +919,7 @@ def _levantar_parcial_dos_meios(
             exc.add_note(
                 f"Essa é a busca com meio_tramitacao={meio!r}. As {len(baixadas)} página(s) do meio "
                 f"anterior não puderam ser lidas ({descrever_erro(erro_de_leitura)}); "
-                "o resultado parcial delas se perdeu."
+                f"essas {len(baixadas)} página(s) não entram no resultado."
             )
             return
     if parcial is not None:

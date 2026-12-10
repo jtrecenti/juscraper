@@ -20,6 +20,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.failures import notas_do_erro
 from juscraper.courts.tjsp import cpopg_download, cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
@@ -337,7 +338,7 @@ def test_erro_inesperado_do_parse_sobe_como_coleta_parcial_e_deixa_os_arquivos(t
     assert erro.value.resultado["motivo_falha"].tolist() == ["nao_encontrado"]
     [chamada] = pastas_da_chamada(tmp_path / "download", "cpopg")
     assert list((chamada / "cpopg" / clean_cnj(CNJ)).glob("*.html"))
-    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in getattr(erro.value, "__notes__", [])
+    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in notas_do_erro(erro.value)
 
 
 @responses.activate

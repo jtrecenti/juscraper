@@ -481,7 +481,11 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     leitura sobe no acesso, com uma nota; o pickle e o ``copy`` do erro leem
     a pasta antes.
 
-    O ``__cause__`` é a exceção da primeira falha.
+    O ``__cause__`` é a exceção de uma entrada de ``falhas``: a da primeira
+    falha (no DataJud, a do 401, que encerra a coleta). Quando o erro de uma
+    etapa vira o de outra (o meio de tramitação do TJPE, o alias do DataJud,
+    a pasta do Falcão), o novo leva o texto e as notas do de dentro na
+    mensagem, as falhas dele em ``falhas`` e a causa dele em ``__cause__``.
     """
 
     def __init__(

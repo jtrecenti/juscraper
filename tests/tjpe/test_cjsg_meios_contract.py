@@ -26,6 +26,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpe.download import _levantar_parcial_dos_meios
+from juscraper.utils.pagination import levantar_coleta_parcial
 from tests._helpers import com_nota, load_sample, urlencoded_body_subset_matcher
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
@@ -216,6 +217,51 @@ def test_nota_do_erro_de_leitura_do_meio_anterior_entra_na_nota_da_falha(mocker)
     _levantar_parcial_dos_meios(exc, ["<html/>"], "ELETRONICO", None, "acordaos")
 
     assert "(TypeError('item inesperado') cjsg_parse: é o item 1 da lista" in exc.__notes__[0]
+    assert exc.__notes__[0].endswith("; essas 1 página(s) não entram no resultado.")
+
+
+def test_nota_das_paginas_nao_lidas_nao_contradiz_o_resultado_dos_meios(mocker):
+    """A falha do meio cujas páginas anteriores não puderam ser lidas sobe com as do meio anterior em ``.resultado``.
+
+    A nota do laço vai para a mensagem e dizia "o resultado parcial se perdeu",
+    ao lado de um ``.resultado`` com as páginas do meio anterior (#980). Ela
+    diz agora só que aquelas páginas não entram no resultado.
+    """
+
+    def ler_quebrado(_paginas: list[str]) -> pd.DataFrame:
+        raise TypeError("item inesperado")
+
+    exc = ConnectionError("portal caiu")
+    levantar_coleta_parcial(ler_quebrado, ["<pagina eletronica/>"], exc, lambda: "não chega a ser levantada")
+    mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _levantar_parcial_dos_meios(exc, ["<pagina fisica/>"], "ELETRONICO", None, "acordaos")
+
+    assert erro.value.resultado["n"].tolist() == [1]
+    mensagem = str(erro.value)
+    assert "não puderam ser lidas (TypeError('item inesperado')); essas 1 página(s) não entram no resultado" in mensagem
+    assert "se perdeu" not in mensagem
+
+
+def test_coleta_parcial_do_meio_entrega_a_causa_e_as_falhas_dela(mocker):
+    """O ``ColetaParcialError`` do meio vira o da busca com o ``__cause__`` e as ``.falhas`` dele.
+
+    O ``__cause__`` continua a exceção da falha, como em toda coleta parcial;
+    o erro do meio entra pelo texto, na mensagem.
+    """
+    mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
+    causa = requests.HTTPError("404 na página 2")
+    parcial = ColetaParcialError(
+        "TJPE: a página 2 falhou.", resultado=pd.DataFrame({"n": [2]}), falhas=[(None, None, causa)]
+    )
+    parcial.__cause__ = causa
+
+    with pytest.raises(ColetaParcialError, match=r"^TJPE: a página 2 falhou\.") as erro:
+        _levantar_parcial_dos_meios(parcial, ["<html/>"], "ELETRONICO", None, "acordaos")
+
+    assert erro.value.__cause__ is causa
+    assert erro.value.falhas == [(None, None, causa)]
 
 
 def test_nota_da_coleta_parcial_do_meio_entra_na_mensagem(mocker):

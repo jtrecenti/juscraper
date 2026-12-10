@@ -12,7 +12,7 @@ from typing import Any, NamedTuple, NoReturn, cast
 import pandas as pd
 
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
-from ...core.failures import exemplos_do_aviso
+from ...core.failures import descrever_erro, exemplos_do_aviso
 from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import contagem_da_resposta
 
@@ -128,7 +128,7 @@ def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int
         partes = (
             _mensagem_falha_parcial(alias, pagina, 0, None),
             _descrever_resposta_parcial(api_response),
-            f"Resposta inválida: {causa}",
+            f"Resposta inválida: {descrever_erro(causa)}.",
         )
         _falha_pagina(" ".join(filter(None, partes)), causa)
     logger.info("Total de processos encontrados para %s: %s (%s)", alias, value, relation)
@@ -175,7 +175,7 @@ def _verificar_avanco(
     try:
         exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
     except PaginaInesperadaError as causa:
-        _falha_pagina(f"{diagnostico()} {causa}", causa)
+        _falha_pagina(f"{diagnostico()} {descrever_erro(causa)}.", causa)
 
 
 def _verificar_termino_prematuro(
