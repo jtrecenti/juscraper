@@ -2,7 +2,8 @@
 
 Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
 ``baixar_inteiros_teores`` do TSE e do STM. O rótulo de cada linha no log e no aviso sai de
-:func:`rotulo_da_linha`.
+:func:`rotulo_da_linha`, e a célula da tabela de entrada (vazia? que texto?) se lê
+por :func:`~juscraper.core.celula.texto_da_celula`, também nos códigos do eSAJ e do TSE.
 
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
 motivo da falha. O bloqueio anti-bot vale para a sessão inteira: a primeira
@@ -27,9 +28,9 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, NamedTuple, TypeVar
 
-import numpy as np
 import pandas as pd
 
+from juscraper.core.celula import texto_da_celula
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -90,10 +91,10 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
 
     É o :attr:`DownloadEmLote.rotulo` dos lotes, no log e no aviso agregado.
 
-    Pula a coluna ausente e a célula ``None``, ``NaN`` ou de texto em branco,
-    que ``str`` escreveria ``"None"`` ou ``"nan"``. O ``float`` inteiro (o
-    código de uma coluna lida de CSV com célula vazia) sai sem o ``.0``. Sem
-    nenhuma preenchida, sai ``"(sem <colunas>)"``.
+    Cada célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: pula a coluna ausente, a
+    célula vazia (que ``str`` escreveria ``"None"`` ou ``"nan"``) e o
+    ``bool``; o ``float`` inteiro sai sem o ``.0``. Sem nenhuma preenchida,
+    sai ``"(sem <colunas>)"``.
 
     Examples: Exemplo
         >>> from collections import namedtuple
@@ -104,14 +105,8 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
         '(sem processo nem cd_acordao)'
     """
     for coluna in colunas:
-        valor = getattr(linha, coluna, None)
-        if isinstance(valor, str):
-            if valor.strip():
-                return valor
-        elif isinstance(valor, (float, np.floating)) and float(valor).is_integer():
-            return str(int(valor))
-        elif valor is not None and not (pd.api.types.is_scalar(valor) and pd.isna(valor)):
-            return str(valor)
+        if texto := texto_da_celula(getattr(linha, coluna, None)):
+            return texto
     return f"(sem {' nem '.join(colunas)})"
 
 

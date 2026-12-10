@@ -35,7 +35,6 @@ acórdão seguinte do mesmo processo (embargos) vem depois deste.
 from __future__ import annotations
 
 import logging
-import math
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -49,6 +48,7 @@ import pandas as pd
 import requests
 from bs4 import Tag
 
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -229,28 +229,19 @@ def _resposta_inesperada(cnj: str) -> Iterator[None]:
         raise RespostaInesperadaError(cnj, str(erro)) from erro
 
 
-def _ausente(valor: object) -> bool:
-    """``None``, ``NaN``, ``NaT`` ou ``pd.NA``: a célula vazia do DataFrame do cjsg.
-
-    ``NaT`` vem antes de qualquer teste de tipo porque é instância de
-    ``datetime``.
-    """
-    return valor is None or valor is pd.NaT or valor is pd.NA or (isinstance(valor, float) and math.isnan(valor))
-
-
 def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem: str) -> str:
     """Código de uma coluna do cjsg ou do cjpg, validado contra o formato que o eSAJ usa.
 
-    Aceita o ``float`` inteiro (``3834193.0``), que a coluna numérica vira ao
-    voltar de CSV ou parquet com alguma célula vazia.
+    A célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: aceita
+    o ``float`` inteiro (``3834193.0``, também o do numpy), que a coluna
+    numérica vira ao voltar de CSV ou parquet com alguma célula vazia, e
+    recusa o ``bool``. A célula vazia é ``""``, que ``formato`` aceita ou não.
 
     Raises:
-        EntradaInvalidaError: Valor vazio ou fora de ``formato``.
+        EntradaInvalidaError: Valor vazio, ``bool`` ou fora de ``formato``.
     """
-    if isinstance(valor, float) and valor.is_integer():
-        valor = int(valor)
-    texto = "" if _ausente(valor) else str(valor).strip()
-    if not formato.fullmatch(texto):
+    texto = texto_da_celula(valor)
+    if texto is None or not formato.fullmatch(texto):
         raise EntradaInvalidaError(f"{campo} inválido: {valor!r}. Use o valor da coluna {campo} do {origem}.")
     return texto
 
@@ -265,7 +256,7 @@ def _como_data(valor: object) -> date:
 
 def _como_cnj(valor: object) -> str:
     """Número CNJ formatado; ``str`` ou ``int``, com ou sem máscara."""
-    if _ausente(valor) or len(clean_cnj(str(valor))) != 20:
+    if celula_vazia(valor) or len(clean_cnj(str(valor))) != 20:
         raise EntradaInvalidaError(f"processo inválido: {valor!r}. Use o número CNJ de 20 dígitos.")
     return format_cnj(str(valor))
 

@@ -152,6 +152,8 @@ def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():
         ({"processo": "  ", "codigo": pd.NA}, "(sem processo nem codigo)"),
         ({"processo": pd.NaT, "codigo": None}, "(sem processo nem codigo)"),
         ({"processo": 1.5, "codigo": None}, "1.5"),
+        # O ``bool`` não é rótulo: passa à coluna seguinte, como no código do eSAJ e do TSE.
+        ({"processo": True, "codigo": " 7 "}, "7"),
     ],
 )
 def test_rotulo_da_linha_pula_a_celula_vazia(valores, esperado):

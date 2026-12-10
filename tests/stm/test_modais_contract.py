@@ -360,6 +360,6 @@ def test_id_documento_invalido_vira_linha_entrada_invalida_sem_pedido(stm):
         df = stm.baixar_modais(acordaos)
 
     assert not rsps.calls
-    assert df["id_documento"].tolist() == [None, None, "", "nao-e-id"]
+    assert df["id_documento"].tolist() == [None, None, None, "nao-e-id"]
     assert df["motivo_falha"].tolist() == ["entrada_invalida"] * 4
     assert df["texto"].isna().all()
