@@ -10,7 +10,7 @@ import json
 import pickle
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pandas as pd
 import pytest
@@ -21,6 +21,7 @@ from juscraper.utils.pagination import (
     Contagem,
     PastaDeRetomada,
     Retomada,
+    _identidade,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
@@ -302,7 +303,7 @@ def test_caminho_escrito_de_outro_jeito_e_a_mesma_busca(tmp_path, primeira, segu
 
     assert portal.pedidas == []
     manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
-    assert manifesto["identidade"]["busca"]["diretorio"] == str(Path(segunda))
+    assert manifesto["identidade"]["busca"]["diretorio"] == Path(segunda).as_posix()
 
 
 def test_caminho_relativo_e_absoluto_sao_buscas_diferentes(tmp_path):
@@ -329,6 +330,28 @@ def test_manifesto_gravado_com_o_caminho_sem_normalizar_retoma(tmp_path, segunda
     _baixar(pasta, portal, paginas=[1, 2], diretorio=segunda)
 
     assert portal.pedidas == []
+
+
+def test_diretorio_vazio_nao_e_a_pasta_atual(tmp_path):
+    """``diretorio=""`` é lido como ausente (``download_path``), e ``"."`` é a pasta atual: buscas diferentes."""
+    pasta = tmp_path / "coleta"
+    _baixar(pasta, _Portal(), diretorio="")
+
+    with pytest.raises(PastaRecusadaError, match="diretorio"):
+        _baixar(pasta, _Portal(), diretorio=".")
+
+
+def test_caminho_do_windows_entra_com_barra_normal(monkeypatch):
+    """A identidade não depende do sistema: no Windows, a barra invertida entra como ``/``, a do Linux."""
+    monkeypatch.setattr(_identidade, "PurePath", PureWindowsPath)
+
+    def normalizada(busca: dict) -> dict:
+        return _identidade.normalizar_caminhos({"busca": busca}, {"diretorio"})["busca"]
+
+    assert normalizada({"diretorio": "dados\\pdfs\\", "pesquisa": "a\\b"}) == {
+        "diretorio": "dados/pdfs", "pesquisa": "a\\b",
+    }
+    assert normalizada({"diretorio": "dados/pdfs/"}) == {"diretorio": "dados/pdfs"}
 
 
 def test_identidade_normaliza_so_o_campo_de_caminho():

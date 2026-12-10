@@ -70,27 +70,33 @@ def campos_de_caminho(modelo: type[BaseModel]) -> frozenset[str]:
 
 
 def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> dict[str, Any]:
-    """``identidade`` com o texto de cada campo de caminho na forma normalizada: ``str(PurePath(valor))``.
+    """``identidade`` com o texto de cada campo de caminho na forma normalizada: ``PurePath(valor).as_posix()``.
 
     A mesma pasta escrita de outro jeito (``"pdfs/"``, ``"./pdfs"``,
-    ``Path("pdfs")``) é a mesma busca. O caminho não é resolvido contra a
-    pasta atual: ``"pdfs"`` e ``"/abs/pdfs"`` seguem buscas diferentes. Vale
-    também para a identidade lida do manifesto gravado antes da normalização.
+    ``Path("pdfs")``) é a mesma busca, com ``/`` em todo sistema (a pasta
+    começada no Windows retoma no Linux). O caminho não é resolvido contra a
+    pasta atual: ``"pdfs"`` e ``"/abs/pdfs"`` seguem buscas diferentes. O
+    texto vazio fica como veio: o raspador o lê como ausente
+    (``diretorio or download_path``), e ``PurePath("")`` seria ``"."``, a
+    pasta atual. Vale também para a identidade lida do manifesto gravado
+    antes da normalização.
     """
     busca = identidade.get("busca")
     if not isinstance(busca, dict):
         return identidade
-    normalizados = {nome: str(PurePath(busca[nome])) for nome in campos if isinstance(busca.get(nome), str)}
+    normalizados = {
+        nome: PurePath(valor).as_posix() for nome in campos if isinstance(valor := busca.get(nome), str) and valor
+    }
     return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
 
 
-def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any], campos_de_caminho: Iterable[str]) -> str | None:
+def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any], caminhos: Iterable[str]) -> str | None:
     """``None`` se a busca gravada no manifesto é a pedida agora; senão, os campos que diferem, para a mensagem.
 
     A gravada passa antes por :func:`normalizar_caminhos`: a pasta gravada
     antes da normalização, com ``"pdfs/"``, é a mesma busca de ``Path("pdfs")``.
     """
-    gravada = normalizar_caminhos(gravada, campos_de_caminho)
+    gravada = normalizar_caminhos(gravada, caminhos)
     if gravada == atual:
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
