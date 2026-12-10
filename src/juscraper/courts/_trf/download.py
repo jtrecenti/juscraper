@@ -50,6 +50,7 @@ from bs4 import BeautifulSoup
 
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
@@ -138,15 +139,18 @@ class SessaoExpiradaError(PaginaInesperadaError):
     """
 
 
-class SessaoRenovadaExpiradaError(SessaoExpiradaError, PecasEncerradasError):
+class SessaoRenovadaExpiradaError(PecasEncerradasError):
     """A sessão renovada nas peças de um processo expirou de novo: as peças restantes não são pedidas.
 
-    :meth:`~juscraper.courts._trf.base.TRFConsultaScraper._peca` a levanta
-    na 2ª peça seguida redirecionada ao login depois de uma renovação certa;
+    :meth:`~juscraper.courts._trf.base.TRFConsultaScraper._peca` a levanta,
+    a partir da :class:`SessaoExpiradaError` da peça (em ``__cause__``), na
+    2ª peça seguida redirecionada ao login depois de uma renovação certa;
     como :class:`~juscraper.core.pecas.PecasEncerradasError`, essa peça e as
     seguintes vão para ``pecas_falhas`` com ``resposta_inesperada``, sem
     pedido (:func:`~juscraper.core.pecas.encerrar_pecas`).
     """
+
+    motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
 def conferir(

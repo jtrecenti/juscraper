@@ -22,6 +22,7 @@ from .failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ERRO_DE_GRAVACAO,
     MOTIVOS_DEFINITIVOS,
+    ErroComMotivo,
     avisar_falhas,
     avisar_falhas_de_processos,
     motivo_falha_ou_inesperada,
@@ -33,14 +34,13 @@ if TYPE_CHECKING:
 _Bruto = TypeVar("_Bruto")
 
 
-class PecasEncerradasError(Exception):
+class PecasEncerradasError(ErroComMotivo):
     """Base do erro de ``Peca.pedir`` que vale também para as peças seguintes do processo.
 
     :func:`baixar_pecas` não pede as seguintes: a peça da vez e elas vão
-    para ``pecas_falhas`` por :func:`encerrar_pecas`, com o motivo da
-    exceção (:func:`~juscraper.core.failures.motivo_falha_ou_inesperada`).
-    A família herda esta base junto com o erro que já levanta, como a
-    sessão do PJe renovada nas peças que expira de novo
+    para ``pecas_falhas`` por :func:`encerrar_pecas`, com o ``motivo`` da
+    subclasse que a família levanta, como a sessão do PJe renovada nas
+    peças que expira de novo
     (:class:`~juscraper.courts._trf.download.SessaoRenovadaExpiradaError`).
     """
 
@@ -159,7 +159,10 @@ def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[
 
 
 def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
-    """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro; bloqueio, encerramento e extra ausente sobem."""
+    """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro.
+
+    O bloqueio, o :class:`PecasEncerradasError` e o extra ausente sobem.
+    """
     try:
         return peca.pedir()
     except (BotChallengeBlockedError, PecasEncerradasError, ExtraAusenteError):

@@ -10,6 +10,7 @@ import requests
 
 from juscraper.core.download import erro_de_gravacao
 from juscraper.core.exceptions import BotChallengeBlockedError, ExtraAusenteError, PaginaInesperadaError
+from juscraper.core.failures import MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.pecas import (
     ConsultaComPecas,
     Peca,
@@ -146,8 +147,10 @@ def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
     )
 
 
-class _SessaoMorta(PaginaInesperadaError, PecasEncerradasError):
-    """Como a ``SessaoRenovadaExpiradaError`` do ``_trf``: página inesperada que vale para as peças seguintes."""
+class _SessaoMorta(PecasEncerradasError):
+    """Como a ``SessaoRenovadaExpiradaError`` do ``_trf``: o motivo dela vale para as peças seguintes."""
+
+    motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
 def test_baixar_pecas_para_no_erro_que_a_familia_diz_valer_para_as_seguintes(tmp_path):
@@ -158,7 +161,7 @@ def test_baixar_pecas_para_no_erro_que_a_familia_diz_valer_para_as_seguintes(tmp
     peça.
     """
     pedidas: list[str] = []
-    morta = _SessaoMorta("expirou de novo", tribunal="TRF5", etapa="peça")
+    morta = _SessaoMorta("expirou de novo")
     sozinha = PaginaInesperadaError("outra página", tribunal="TRF5", etapa="peça")
     pecas = [
         Peca("a", tmp_path / "a.html", _pedir(erro=sozinha, pedidas=pedidas, id_peca="a")),

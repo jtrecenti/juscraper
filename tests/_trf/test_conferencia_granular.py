@@ -125,7 +125,11 @@ def test_visualizador_real_da_peca_passa_na_conferencia(tribunal: str) -> None:
 
 @pytest.mark.parametrize(
     ("tribunal", "pagina"),
-    [(tribunal, pagina) for tribunal in COM_PAGINAS_DE_ERRO for pagina in ("peca_erro.html", "peca_sessao_expirada.html")],
+    [
+        (tribunal, pagina)
+        for tribunal in COM_PAGINAS_DE_ERRO
+        for pagina in ("peca_erro.html", "peca_sessao_expirada.html")
+    ],
 )
 @responses.activate
 def test_outra_pagina_no_endereco_da_peca_nao_e_peca(tribunal: str, pagina: str) -> None:
@@ -143,7 +147,8 @@ def test_outra_pagina_no_endereco_da_peca_nao_e_peca(tribunal: str, pagina: str)
     with pytest.raises(PaginaInesperadaError, match=f"{tribunal.upper()} peça") as exc_info:
         fetch_documento(scraper, scraper.BASE_URL, "abc123", "1")
     assert not isinstance(exc_info.value, SessaoExpiradaError)
-    assert exc_info.value.url is not None and exc_info.value.url.startswith(url)
+    assert exc_info.value.url is not None
+    assert exc_info.value.url.startswith(url)
 
 
 # --- busca --------------------------------------------------------------------
