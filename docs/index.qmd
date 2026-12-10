@@ -73,7 +73,6 @@ What each method takes and returns is in [Main methods](api-conventions.qmd#main
 | TJCE  | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT | cjsg |
 | TJES  | cjsg, cjpg |
-| TJGO  | cjsg |
 | TJMG  | cposg, cjsg |
 | TJMS  | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT  | cjsg |
@@ -113,7 +112,7 @@ Some portals block automated access. The full account of each case, with the exc
 
 > ⚠️ **TJAP — `cjsg` unavailable:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that the scraper does not solve, and `cjsg` raises an error with the explanation. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — `cjsg` returns no results:** since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) and, without it, comes back empty, with no error message. `cjsg` warns on every empty search.
+> ⚠️ **TJGO — no scraper:** since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click and, without it, comes back empty, with no error message. The scraper was removed, and `jus.scraper("tjgo")` raises an error with the explanation. See [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 > ⚠️ **TSE — no case law search:** the search requires a CAPTCHA that the scraper does not solve. The scraper downloads the full text of TSE and TRE decisions by their codes, and the catalogs of the search form. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 

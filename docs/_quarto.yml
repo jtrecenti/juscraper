@@ -66,8 +66,6 @@ website:
                   text: "TJBA"
                 - href: notebooks/tjdft.ipynb
                   text: "TJDFT"
-                - href: notebooks/tjgo.ipynb
-                  text: "TJGO"
                 - href: notebooks/tjmt.ipynb
                   text: "TJMT"
                 - href: notebooks/tjpa.ipynb
@@ -200,7 +198,6 @@ quartodoc:
         - courts.tjap.client.TJAPScraper
         - courts.tjce.client.TJCEScraper
         - courts.tjba.client.TJBAScraper
-        - courts.tjgo.client.TJGOScraper
         - courts.tjsp.client.TJSPScraper
         - courts.tjdft.client.TJDFTScraper
         - courts.tjrs.client.TJRSScraper

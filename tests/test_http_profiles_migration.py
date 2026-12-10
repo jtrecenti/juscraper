@@ -21,8 +21,6 @@ from tests._helpers import load_sample_bytes
         ('courts.tjba', 'TJBAScraper', 'cjsg', 60),
         ('courts.tjdft', 'TJDFTScraper', 'cjsg', 10),
         ('courts.tjes', 'TJESScraper', 'cjsg', 30),
-        ('courts.tjgo', 'TJGOScraper', 'cjsg', 90),
-        ('courts.tjgo', 'TJGOScraper', 'formulario', 60),
         ('courts.tjmt', 'TJMTScraper', 'configuracao', 30),
         ('courts.tjmt', 'TJMTScraper', 'busca', 60),
         ('courts.tjpa', 'TJPAScraper', 'cjsg', 30),

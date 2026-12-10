@@ -49,7 +49,7 @@ entra em ``EXCECOES``. O gate de ``itens_da_pagina`` vê só a chamada pelo nome
 literal (``itens_da_pagina=lambda _: (1, ())`` passa); laço próprio usa
 ``ConferenciaDePaginas`` e fica fora. O gate de ``n_resultados`` vê só o
 ``None`` literal na chamada pelo nome ``Contagem`` (a variável que vale
-``None`` passa, como o ``total`` do TJGO na busca vazia). O gate de leitura
+``None`` passa). O gate de leitura
 JSON vê só as duas funções e o ``lambda`` escrito na chamada: o índice à mão
 (``dados["hits"]["hits"]``) numa função com nome passa.
 O que o AST não vê é coberto pelo gate de comportamento

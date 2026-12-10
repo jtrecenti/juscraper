@@ -288,15 +288,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
     ("tjes", "cjsg"): _PAGINAS,
     ("tjes", "cjpg"): _PAGINAS,
-    ("tjgo", "cjsg"): Leitura(
-        ignorar={
-            "blocked_turnstile.html": (
-                "desafio anti-bot com o mesmo HTML da busca vazia: nem o download o distingue "
-                "(avisa em toda busca vazia), e o parser o lê como busca vazia"
-            ),
-            "consulta_jurisprudencia.js": "script do formulário do portal, não chega ao parser",
-        },
-    ),
     ("tjmg", "cjsg"): Leitura(
         ignorar={
             "categorizada.html": f"busca categorizada, {PARSER_LEVANTA}",

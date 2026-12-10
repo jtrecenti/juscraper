@@ -77,7 +77,6 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 | TJCE     | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
-| TJGO     | cjsg |
 | TJMG     | cposg, cjsg |
 | TJMS     | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT     | cjsg |
@@ -117,7 +116,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJAP — `cjsg` indisponível:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que o raspador não resolve, e o `cjsg` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — `cjsg` sem resultados:** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) e, sem ele, volta vazia, sem mensagem de erro. O `cjsg` avisa a cada busca vazia.
+> ⚠️ **TJGO — sem raspador:** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 > ⚠️ **TSE — sem busca de jurisprudência:** a busca exige um CAPTCHA que o raspador não resolve. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 

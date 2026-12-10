@@ -55,7 +55,7 @@ Since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloud
 
 ### TJGO
 
-Since 12 November 2026 (Projudi 3.194.1) the TJGO jurisprudence search validates a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token server-side, which the scraper does not send. Without it the portal returns an empty search, with no error message, and `cjsg`/`cjsg_download` emit a `UserWarning` explaining the block. The portal answers a search that genuinely has no results the same way, so the warning is emitted on every empty search.
+Since 12 November 2026 (Projudi 3.194.1), the [TJGO jurisprudence search](https://projudi.tjgo.jus.br/ConsultaJurisprudencia) only returns results in a session that passed a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) challenge, validated server-side. Without it the portal answers every search with an empty page (HTTP 200), identical to a search that genuinely matches nothing. The challenge asks a person to click, and Cloudflare refuses the click in a browser driven by automation (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJGO scraper was removed: `jus.scraper("tjgo")` raises `ValueError` with this explanation. Full diagnosis in [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md); see [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 ### TSE
 
