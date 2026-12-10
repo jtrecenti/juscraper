@@ -130,6 +130,10 @@ class ComunicaCNJScraper(HTTPScraper):
                   (convertido para ISO antes do schema).
                 * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
+                  Cada limite pode ir sozinho: a API aceita
+                  ``dataDisponibilizacaoInicio`` ou ``dataDisponibilizacaoFim``
+                  sem o outro, e o client envia só o que foi informado
+                  (salvo nas janelas da divisão por data, ver ``auto_chunk``).
                 * ``itens_por_pagina`` (int): Resultados por requisição
                   (5-100, default 100). Abaixo de 5, a API serve 5 por
                   página assim mesmo, e o valor é recusado.
