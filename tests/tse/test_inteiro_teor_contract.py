@@ -346,3 +346,18 @@ def test_lote_aceita_diretorio_path_com_retomada(tmp_path):
     df = jus.scraper("tse").baixar_inteiros_teores([2972172], tmp_path / "destino", retomada=tmp_path / "pasta")
 
     assert df["caminho_inteiro_teor"].tolist() == [str(tmp_path / "destino" / "inteiro_teor" / "2972172.pdf")]
+
+
+@responses.activate
+def test_lote_com_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path, monkeypatch):
+    """O mesmo ``diretorio`` em texto com barra no fim e em ``Path`` retoma a pasta, sem pedir nada."""
+    monkeypatch.chdir(tmp_path)
+    _registrar("2972172", PDF_PURO)
+    tse = jus.scraper("tse")
+    tse.baixar_inteiros_teores([2972172], "destino/", retomada="pasta")
+    responses.reset()
+
+    df = tse.baixar_inteiros_teores([2972172], Path("destino"), retomada="pasta")
+
+    assert not responses.calls
+    assert len(df) == 1
