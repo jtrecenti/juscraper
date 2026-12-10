@@ -98,11 +98,18 @@ def test_lote_passa_o_sinal_do_nao_encontrado_ao_aviso():
         baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, "R.baixar")
 
 
-@pytest.mark.parametrize("erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x")])
-def test_erro_que_nao_e_de_gravacao_continua_propagando(erro):
+@pytest.mark.parametrize(
+    "erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x"), KeyError("x")]
+)
+def test_erro_que_nao_e_de_gravacao_vira_linha_e_o_lote_segue(erro):
+    """O ``OSError`` que não é de disco e o erro de parse viram ``resposta_inesperada``, pela matriz de falhas."""
     # O ``requests`` levanta ``OSError`` puro para o arquivo de certificados que não existe.
-    with pytest.raises(type(erro)):
-        baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({1: erro}, []), LOTE, "Raspador.baixar")
+    pedidos: list[int] = []
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({1: erro}, pedidos), LOTE, "Raspador.baixar")
+    assert df["motivo_falha"].iloc[0] == "resposta_inesperada"
+    assert pd.isna(df["motivo_falha"].iloc[1])
+    assert pedidos == [1, 2]
 
 
 def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):

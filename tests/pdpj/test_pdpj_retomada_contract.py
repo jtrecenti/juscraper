@@ -14,7 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import PastaRecusadaError
 from tests._helpers import load_sample
 
 FAKE_TOKEN = (
@@ -43,16 +43,14 @@ def _pedidos() -> list[str]:
 
 @responses.activate
 def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(pdpj, tmp_path):
-    """O 3º processo derruba o lote (exceção fora das falhas por linha); a retomada pede só ele."""
+    """O 3º processo derruba o lote (falha que propaga, a instalação quebrada); a retomada pede só ele."""
     _documentos(PROCESSOS[0])
     _documentos(PROCESSOS[1], status=404)
-    _documentos(PROCESSOS[2], body=RuntimeError("queda do raspador"))
+    _documentos(PROCESSOS[2], body=ImportError("cannot import name 'x'"))
     pasta = tmp_path / "retomada"
 
-    with pytest.raises(ColetaParcialError) as erro:
+    with pytest.raises(ImportError):
         pdpj.documentos(PROCESSOS, retomada=pasta)
-    assert isinstance(erro.value.__cause__, RuntimeError)
-    assert list(dict.fromkeys(erro.value.resultado["processo"])) == PROCESSOS[:2]
 
     responses.reset()
     _documentos(PROCESSOS[2])

@@ -22,18 +22,19 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
     EXEMPLOS_NO_AVISO,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
     STATUS_TOKEN_INVALIDO,
+    Destino,
     anotar_falhas_anteriores,
     avisar_falhas,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
     descrever_erro,
+    destino_da_falha,
     e_status,
     e_token_invalido,
     linha_com_colunas,
@@ -298,22 +299,24 @@ def test_status_http(exc, esperado):
     ],
 )
 def test_excecoes_de_falha_por_linha_tem_motivo(exc):
-    """Toda exceção capturada como linha tem motivo no vocabulário."""
-    assert isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA)
+    """Toda falha de transporte e de resposta tem motivo no vocabulário e não propaga."""
     motivo_falha(exc)
+    assert destino_da_falha(exc) is not Destino.PROPAGA
 
 
 @pytest.mark.parametrize(
-    "exc",
-    # ``requests.JSONDecodeError`` tem motivo, mas fica fora da tupla para não
-    # mudar o que JusBR, PDPJ e eSAJ capturam como linha.
+    ("exc", "motivo"),
     [
-        requests.TooManyRedirects(), requests.exceptions.InvalidURL(), ValueError(),
-        requests.JSONDecodeError("Expecting value", "", 0),
+        (requests.TooManyRedirects(), MOTIVO_RESPOSTA_INESPERADA),
+        (requests.exceptions.InvalidURL(), MOTIVO_RESPOSTA_INESPERADA),
+        (ValueError(), MOTIVO_RESPOSTA_INESPERADA),
+        (requests.JSONDecodeError("Expecting value", "", 0), "json_invalido"),
     ],
 )
-def test_excecoes_fora_do_vocabulario_nao_viram_linha(exc):
-    assert not isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA)
+def test_excecoes_fora_do_vocabulario_viram_linha(exc, motivo):
+    """A exceção sem motivo próprio vira linha ``resposta_inesperada``, pela matriz de falhas."""
+    assert destino_da_falha(exc) is Destino.LINHA
+    assert motivo_falha_ou_inesperada(exc) == motivo
 
 
 def test_status_consulta_falha():
@@ -447,12 +450,19 @@ def _buscar(erro: BaseException | None, html: str | None = None):
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
-        # Só o extra ausente propaga; outro ``ImportError`` é falha do CNJ.
-        (_buscar(ImportError("módulo interno")), (None, "resposta_inesperada")),
+        (_buscar(KeyError("resultado")), (None, "resposta_inesperada")),
     ],
 )
 def test_consultar_processo(buscar, esperado):
     assert consultar_processo(buscar, "1", tribunal="TRF6", logger=logging.getLogger("teste")) == esperado
+
+
+def test_consultar_processo_propaga_instalacao_quebrada():
+    """O ``ImportError`` que não é de extra ausente propaga também: nenhum CNJ seguinte passaria."""
+    erro = ImportError("cannot import name 'x'")
+    with pytest.raises(ImportError) as capturado:
+        consultar_processo(_buscar(erro), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+    assert capturado.value is erro
 
 
 def test_consultar_processo_propaga_extra_ausente():

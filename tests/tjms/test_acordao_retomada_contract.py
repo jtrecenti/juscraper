@@ -15,7 +15,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import PastaRecusadaError
 from tests._helpers import PDF_FALSO, load_sample_bytes
 from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _cjsg
 
@@ -47,18 +47,27 @@ def cjsg():
     return linhas.assign(cd_acordao=[f"{codigo}{n}" for n, codigo in enumerate(linhas.cd_acordao)])
 
 
+def _interromper(_request):
+    raise KeyboardInterrupt
+
+
 @responses.activate
 def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjms, cjsg, tmp_path):
+    """O Ctrl-C sobe como veio, com a pasta numa nota; a chamada repetida pede só o que falta."""
     codigos = cjsg.cd_acordao.tolist()
     _registrar(codigos[0])
     _registrar(codigos[1])
-    _registrar(codigos[2], body=RuntimeError("queda do raspador"))
+    responses.add_callback(
+        responses.GET,
+        GET_ARQUIVO,
+        callback=_interromper,
+        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
+    )
     pasta = tmp_path / "retomada"
 
-    with pytest.raises(ColetaParcialError) as erro:
+    with pytest.raises(KeyboardInterrupt) as erro:
         tjms.baixar_acordaos(cjsg, retomada=pasta)
-    assert isinstance(erro.value.__cause__, RuntimeError)
-    assert erro.value.resultado["cd_acordao"].tolist() == codigos[:2]
+    assert any(str(pasta) in nota for nota in erro.value.__notes__)
 
     responses.reset()
     for codigo in codigos[2:]:

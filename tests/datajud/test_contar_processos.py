@@ -145,7 +145,7 @@ class TestReturnShape:
             # Um 200 que não é JSON; antes saía ``"JSONDecodeError: Expecting value: ..."``.
             (InvalidJSONResponseError("https://api/_search", 200, 1, "text/html", "<html>"), "json_invalido"),
             # Fora do vocabulário de ``motivo_falha``: classe e mensagem.
-            (requests.TooManyRedirects("laço"), "TooManyRedirects: laço"),
+            (requests.TooManyRedirects("laço"), "resposta_inesperada"),
         ],
     )
     def test_coluna_error_usa_o_vocabulario_de_motivo_falha(self, monkeypatch, erro, esperado):

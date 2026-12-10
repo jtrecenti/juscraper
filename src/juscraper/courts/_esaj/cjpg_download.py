@@ -18,6 +18,7 @@ from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
@@ -61,6 +62,10 @@ def _extract_page_count(response: requests.Response, download_path: str, tribuna
     except BuscaRecusadaError:
         raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
+        # Só a falha da página (fora do formato, parse) vira o erro com o HTML salvo; ImportError e
+        # interrupção sobem como vieram, pela matriz de falhas.
+        if not falha_vira_linha(error):
+            raise
         debug_file = _save_debug_html(response, download_path, error)
         mensagem = f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
         if isinstance(error, PaginaInesperadaError):
@@ -148,7 +153,8 @@ def _pedir_pagina(
     marca :data:`MARCA_PAGINA_NAO_BAIXADA`, que
     :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa: as
     demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
-    parse (#460).
+    parse (#460). A falha que propaga (o 401) sobe como veio, sem nova
+    tentativa (:func:`~juscraper.core.failures.falha_propaga`).
 
     Raises:
         PaginaNaoBaixadaError: Com o número de tentativas e o último erro.
@@ -160,6 +166,8 @@ def _pedir_pagina(
                 resposta = session.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
         except requests.RequestException as erro:
+            if falha_propaga(erro):
+                raise
             ultimo_erro = erro
             logger.warning("cjpg: página %s, tentativa %s de %s: %s", page, tentativa + 1, _TENTATIVAS, erro)
             if not falha_de_transporte_passageira(erro):

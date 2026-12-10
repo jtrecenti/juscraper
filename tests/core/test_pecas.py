@@ -179,17 +179,14 @@ def test_baixar_pecas_para_no_erro_que_a_familia_diz_valer_para_as_seguintes(tmp
 
 
 def test_baixar_pecas_deixa_subir_o_extra_ausente(tmp_path):
-    """Só o extra ausente interrompe; outro ``ImportError`` fica na peça, como as falhas inesperadas."""
+    """O extra ausente e a instalação quebrada interrompem: nenhuma peça seguinte passaria."""
     extra = ExtraAusenteError("curl_cffi", "tls", uso="o download das peças", tribunal="TRF3")
-    with pytest.raises(ExtraAusenteError):
-        baixar_pecas(
-            None, [Peca("a", tmp_path / "a.pdf", _pedir(erro=extra))], rotulo="TRF3, processo 1", logger=LOGGER
-        )
-
-    consulta = baixar_pecas(
-        None, [Peca("a", tmp_path / "a.pdf", _pedir(erro=ImportError("x")))], rotulo="TRF3, processo 1", logger=LOGGER
-    )
-    assert consulta.pecas_falhas == [{"id": "a", "motivo_falha": "resposta_inesperada"}]
+    for erro in (extra, ImportError("x")):
+        with pytest.raises(ImportError) as capturado:
+            baixar_pecas(
+                None, [Peca("a", tmp_path / "a.pdf", _pedir(erro=erro))], rotulo="TRF3, processo 1", logger=LOGGER
+            )
+        assert capturado.value is erro
 
 
 def test_baixar_pecas_nao_pede_a_peca_que_ja_esta_no_destino(tmp_path):

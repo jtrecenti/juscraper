@@ -16,16 +16,16 @@ from bs4 import BeautifulSoup
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import (
-    EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVOS_DEFINITIVOS,
     avisar_falhas,
+    falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
-from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, pdf_pela_pasta
+from .._esaj.pasta import documentos_vinculados, pdf_pela_pasta
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import (
     MarcacaoInesperadaError,
@@ -78,14 +78,6 @@ PASTA_DOCUMENTOS = "documentos"
 def caminho_do_documento(pasta_processo: str | Path, cd_documento: str) -> Path:
     """``<pasta do processo>/documentos/<cdDocumento>.pdf``; o parser e o download usam o mesmo."""
     return Path(pasta_processo) / PASTA_DOCUMENTOS / f"{safe_path_component(cd_documento, field='cdDocumento')}.pdf"
-
-
-# Todo erro de requests, e não só os de EXCECOES_DE_FALHA_POR_LINHA: um
-# TooManyRedirects que subisse de _PecasPublicas.baixar faria o processo
-# inteiro falhar, quando o que falhou foi um documento.
-_FALHAS_DE_DOCUMENTO: tuple[type[BaseException], ...] = (
-    DocumentoIndisponivelError, requests.RequestException, *EXCECOES_DE_FALHA_POR_LINHA,
-)
 
 
 @dataclass
@@ -146,7 +138,11 @@ class _PecasPublicas:
             pedir = partial(pdf_pela_pasta, get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             try:
                 baixar_pdf(destino, pedir)
-            except _FALHAS_DE_DOCUMENTO as erro:
+            except Exception as erro:
+                # A falha do documento (de requests, de resposta, do parse) fica no documento; a
+                # que encerra (erro de disco, bloqueio) ou propaga (401, ImportError) sobe ao processo.
+                if not falha_vira_linha(erro):
+                    raise
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
                 self.falhas[chave] = motivo = motivo_falha_ou_inesperada(erro)
                 if motivo not in MOTIVOS_DEFINITIVOS:

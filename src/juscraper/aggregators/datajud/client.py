@@ -16,11 +16,13 @@ from tqdm.auto import tqdm
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, RetryExhaustedError
 from ...core.failures import (
-    FALHAS_DE_TRANSPORTE,
+    MOTIVOS_QUE_ENCERRAM,
     anotar_falhas_anteriores,
     e_token_invalido,
     exemplos_do_aviso,
-    motivo_falha,
+    falha_propaga,
+    motivo_falha_ou_inesperada,
+    repetir_resolve,
     status_http,
     texto_do_erro,
 )
@@ -39,6 +41,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .chave import explicar_chave_recusada
+from .contagem import linha_da_contagem, linha_de_falha
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -64,7 +67,7 @@ from .paginacao import (
     _verificar_pagina_vazia,
     _verificar_resposta_parcial,
 )
-from .parse import COLUNAS_BUSCA_VAZIA, contagem_da_resposta, parse_datajud_api_response
+from .parse import COLUNAS_BUSCA_VAZIA, parse_datajud_api_response
 from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 
 if TYPE_CHECKING:
@@ -155,16 +158,6 @@ def _aliases_nao_consultados(restantes: list[AliasSelection]) -> str:
     return f"HTTP 401 (chave da API recusada): alias(es) não consultado(s): {nomes}"
 
 
-def _linha_de_falha(tribunal: str, alias: str, exc: Exception) -> dict[str, Any]:
-    """Linha do tribunal cuja contagem falhou; ``error`` no vocabulário de ``motivo_falha`` ou ``"<Classe>: <msg>"``."""
-    logger.warning("DataJud: contagem do alias %s falhou: %s", alias, exc)
-    try:
-        motivo = motivo_falha(exc)
-    except TypeError:
-        motivo = f"{type(exc).__name__}: {exc}"
-    return {"tribunal": tribunal, "alias": alias, "count": None, "relation": None, "error": motivo}
-
-
 DICA_TIMEOUT = (
     " Reduza o recorte (por exemplo, com data_ajuizamento_inicio/_fim) ou aumente "
     "o timeout com politica={'busca': {'timeout': ...}}."
@@ -187,6 +180,8 @@ def _parse_pagina(
     try:
         return parse_datajud_api_response(api_response, mostrar_movs=mostrar_movs)
     except Exception as exc:
+        if not repetir_resolve(exc):
+            raise
         partes = (diagnostico, _descrever_resposta_parcial(api_response), "Erro ao parsear a resposta.")
         raise ColetaParcialError(
             " ".join(filter(None, partes)),
@@ -463,9 +458,9 @@ class DatajudScraper(HTTPScraper):
                 ``"gte"`` truncado pelo cap interno do Elasticsearch). Quando a
                 chamada falha para um tribunal, ``count`` é ``<NA>`` e a coluna
                 ``error`` traz o motivo no vocabulário de
-                ``juscraper.core.failures.motivo_falha`` (``"http_500"``,
+                ``juscraper.core.failures.motivo_falha_ou_inesperada`` (``"http_500"``,
                 ``"retry_esgotado_429"``, ``"timeout"``, ``"conexao"``,
-                ``"json_invalido"``), ou ``"<Classe>: <mensagem>"`` fora dele. A resposta
+                ``"json_invalido"``, e ``"resposta_inesperada"`` fora do vocabulário). A resposta
                 200 sem a contagem em ``hits.total`` (uma lista, por exemplo) sai
                 ``"json_invalido"``. A resposta 200 parcial do Elasticsearch
                 (``_shards.failed > 0`` ou ``timed_out: true``), cuja contagem pode
@@ -477,6 +472,8 @@ class DatajudScraper(HTTPScraper):
                 contagem; as falhas anteriores vão numa nota do erro, e outra
                 nota diz que a chave foi recusada, com o motivo do CNJ, onde
                 está a chave vigente e como passá-la em ``api_key=``.
+            Exception: A outra falha que a matriz de falhas manda propagar
+                (``ImportError``, interrupção), como veio.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.:
                 ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
@@ -524,33 +521,26 @@ class DatajudScraper(HTTPScraper):
         # Intervalo entre tribunais, também depois de um que falhou; nenhuma
         # pausa depois do último, como entre as páginas de ``listar_processos``.
         intervalo = IntervaloEntrePedidos()
-        for alias, cnjs in target_aliases:
+        for posicao, (alias, cnjs) in enumerate(target_aliases):
             payload = build_contar_processos_payload(inp, numero_processo=cnjs)
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
                 with intervalo.pedido(self.sleep_time):
                     api_response = self._buscar(alias, payload)
-            except FALHAS_DE_TRANSPORTE as exc:
+            except Exception as exc:
                 _relancar_se_token_invalido(exc, rows, chave_padrao=self._usa_chave_padrao)
-                rows.append(_linha_de_falha(tribunal_sigla, alias, exc))
+                if falha_propaga(exc):
+                    raise
+                motivo = motivo_falha_ou_inesperada(exc)
+                rows.append(linha_de_falha(tribunal_sigla, alias, motivo, exc))
+                if motivo in MOTIVOS_QUE_ENCERRAM:  # os tribunais seguintes ficam sem pedido
+                    rows += [
+                        linha_de_falha(ALIAS_TO_TRIBUNAL.get(seguinte, ""), seguinte, motivo, "sem pedido")
+                        for seguinte, _ in target_aliases[posicao + 1:]
+                    ]
+                    break
                 continue
-            # Antes do formato: resposta parcial é a causa, mesmo se ``hits.total`` vier faltando.
-            parcial = _descrever_resposta_parcial(api_response, "a contagem pode estar incompleta")
-            if parcial:  # Contagem menor que a real, como a página parcial de ``listar_processos``
-                rows.append(_linha_de_falha(tribunal_sigla, alias, RuntimeError(parcial)))
-                continue
-            try:
-                count, relation = contagem_da_resposta(api_response)
-            except TypeError as exc:  # JSON na forma errada: ``json_invalido``, como no JusBR e na PDPJ
-                rows.append(_linha_de_falha(tribunal_sigla, alias, exc) | {"error": "json_invalido"})
-                continue
-            rows.append({
-                "tribunal": tribunal_sigla,
-                "alias": alias,
-                "count": count,
-                "relation": relation,
-                "error": None,
-            })
+            rows.append(linha_da_contagem(tribunal_sigla, alias, api_response))
         colunas = ["tribunal", "alias", "count", "relation", "error"]  # Int64: com None de falha, viraria float
         return pd.DataFrame(rows, columns=colunas).astype({"count": "Int64"})
 
@@ -699,10 +689,6 @@ class DatajudScraper(HTTPScraper):
                 ``InvalidJSONResponseError`` (resposta 200 que não é JSON, com
                 URL, status e o começo do corpo em ``.url``, ``.status_code`` e
                 ``.snippet``).
-                O 401 (chave inválida) interrompe a coleta no alias em que
-                ocorre: os aliases seguintes não são consultados, e a mensagem
-                os lista e diz que a chave foi recusada, com o motivo do CNJ,
-                onde está a chave vigente e como passá-la em ``api_key=``.
                 Resposta 200 parcial do Elasticsearch (``_shards.failed > 0``
                 ou ``timed_out: true``) também levanta, com os motivos dos
                 shards na mensagem e os hits válidos da página em
@@ -713,6 +699,13 @@ class DatajudScraper(HTTPScraper):
                 ``search_after`` enviado (o cursor não avançou, e a página
                 repetiria uma anterior) levanta, com causa
                 ``PaginaInesperadaError``.
+            requests.HTTPError: No 401 (chave inválida), que interrompe a
+                coleta no alias em que ocorre e sobe como veio, também com
+                ``retomada=`` (o que foi gravado fica na pasta): os aliases
+                seguintes não são consultados, e as notas do erro trazem as
+                falhas dos aliases anteriores, os aliases não consultados, que
+                a chave foi recusada, com o motivo do CNJ, onde está a chave
+                vigente e como passá-la em ``api_key=``.
 
         Returns:
             Um DataFrame com uma linha por processo. ``extra``
@@ -777,16 +770,18 @@ class DatajudScraper(HTTPScraper):
         paginas: Paginas | None,
         retomada: Retomada | None = None,
     ) -> pd.DataFrame:
-        """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 encerra a coleta.
+        """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 interrompe a coleta.
 
         Com ``retomada``, cada alias grava na sua parte da pasta, e o
-        ``ColetaParcialError`` traz a pasta inteira em ``resultado``.
+        ``ColetaParcialError`` traz a pasta inteira em ``resultado``. O 401
+        (chave recusada) propaga como veio, pela matriz de falhas
+        (``destino_da_falha``), com notas: as falhas dos aliases anteriores,
+        os aliases não consultados e o que fazer com a chave.
         """
         frames = []
-        falhas = []
+        falhas: list[tuple[str | None, str | None, Exception]] = []
         diagnosticos = []
-        token_recusado: Exception | None = None
-        for alias, cnjs in aliases:
+        for posicao, (alias, cnjs) in enumerate(aliases):
             try:
                 frame = self._listar_processos_por_alias(
                     alias=alias,
@@ -799,19 +794,26 @@ class DatajudScraper(HTTPScraper):
                 frame = exc.resultado
                 falhas.extend(exc.falhas)
                 diagnosticos.append(texto_do_erro(exc))
-                token_recusado = next((causa for *_, causa in exc.falhas if e_token_invalido(causa)), None)
+            except requests.HTTPError as exc:
+                if e_token_invalido(exc):  # A chave inválida recusa todos os aliases.
+                    self._anotar_chave_recusada(exc, diagnosticos, aliases[posicao + 1:])
+                raise
             frames.append(frame)
-            if token_recusado is not None:  # A chave inválida recusa todos os aliases.
-                break
-        if nao_consultados := aliases[len(frames):]:
-            diagnosticos.append(_aliases_nao_consultados(nao_consultados))
-        if token_recusado is not None:
-            diagnosticos.append(explicar_chave_recusada(token_recusado, chave_padrao=self._usa_chave_padrao))
 
         resultado = juntar_tabelas(frames, _tabela_vazia())
         if falhas:
-            _levantar_coleta_parcial(diagnosticos, falhas, token_recusado or falhas[0][2], resultado, retomada)
+            _levantar_coleta_parcial(diagnosticos, falhas, falhas[0][2], resultado, retomada)
         return resultado
+
+    def _anotar_chave_recusada(
+        self, exc: requests.HTTPError, diagnosticos: list[str], restantes: list[AliasSelection],
+    ) -> None:
+        """As notas do 401 de :meth:`_listar_aliases`: as falhas anteriores, os aliases não consultados e a chave."""
+        if diagnosticos:
+            exc.add_note("Antes do 401: " + "; ".join(diagnosticos))
+        if restantes:
+            exc.add_note(_aliases_nao_consultados(restantes))
+        exc.add_note(explicar_chave_recusada(exc, chave_padrao=self._usa_chave_padrao))
 
     def _listar_processos_por_alias(
         self,
@@ -893,7 +895,9 @@ class DatajudScraper(HTTPScraper):
         """Uma busca do cursor; a falha de transporte sobe como coleta parcial, com o diagnóstico da página."""
         try:
             return self._buscar(alias, query_payload)
-        except FALHAS_DE_TRANSPORTE as exc:
+        except Exception as exc:
+            if not repetir_resolve(exc):
+                raise
             _falha_pagina(diagnostico() + _sufixo_causa(exc), exc)
 
     def _iter_process_pages(

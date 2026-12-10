@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, cast
 
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
-from ...core.failures import descrever_erro
+from ...core.failures import descrever_erro, repetir_resolve
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
 from ...utils import divisao_por_data
@@ -330,8 +330,10 @@ def coletar_na_pasta_antiga(
         except ColetaParcialError as erro:
             raise _parcial_na_pasta(erro, destino) from erro.__cause__
         except BaseException as erro:
-            # Inclui interrupção manual: a cota já foi gasta nas páginas recebidas.
-            erro.add_note(_NOTA_DA_PASTA.format(pasta=destino))
+            # Inclui interrupção manual: a cota já foi gasta nas páginas recebidas. A falha que
+            # repetir não resolve (ImportError, pasta recusada) não ganha a nota que manda repetir.
+            if repetir_resolve(erro):
+                erro.add_note(_NOTA_DA_PASTA.format(pasta=destino))
             raise
     finally:
         checkpoint.fechar()

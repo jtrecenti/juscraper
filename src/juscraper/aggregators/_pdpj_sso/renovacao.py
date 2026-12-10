@@ -6,6 +6,7 @@ from collections.abc import Callable
 import jwt
 import requests
 
+from ...core.exceptions import FalhaDeAutenticacaoError
 from ...core.failures import resumir_falhas
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
@@ -16,7 +17,7 @@ TOKEN_URL = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connec
 CLIENT_ID = "portalexterno-frontend"
 
 
-class ErroSsoPdpj(RuntimeError):
+class ErroSsoPdpj(FalhaDeAutenticacaoError, RuntimeError):
     """Falha ao renovar o token no SSO do PJe.
 
     Nao herda de ``requests.RequestException`` de proposito: os downloads dos

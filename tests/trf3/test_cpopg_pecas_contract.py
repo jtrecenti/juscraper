@@ -195,9 +195,11 @@ def test_cposg_download_pecas_usa_host_de_2o_grau(tmp_path) -> None:
     (id_documento,) = _ids_documentos("cposg", "pagina_unica")
     _registrar_pdf(BASE_URL_2G, "cposg", "pagina_unica", id_documento, body=_pdf(), content_type="application/pdf")
 
-    df = jus.scraper("trf3", sleep_time=0).cposg(
-        "50262427520264030000", download_pecas=True, diretorio=str(tmp_path)
-    )
+    # O sample tem o ``poloPassivo`` em erro: a linha sai com o motivo dele, e as peças são baixadas.
+    with pytest.warns(UserWarning, match="retry_esgotado_500"):
+        df = jus.scraper("trf3", sleep_time=0).cposg(
+            "50262427520264030000", download_pecas=True, diretorio=str(tmp_path)
+        )
 
     assert df.iloc[0]["pecas"] == [str(tmp_path / "50262427520264030000" / f"{id_documento}.pdf")]
 

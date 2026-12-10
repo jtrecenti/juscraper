@@ -9,8 +9,7 @@ from bs4.element import Comment, PageElement, Script, Stylesheet, Tag, TemplateS
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
-from .._esaj.parse import FALHAS_DE_LEITURA
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, falha_vira_linha
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
 from .cpopg_parse import _split_incident_header, arquivos_candidatos
 
@@ -102,7 +101,9 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
     for arq in arquivos:
         try:
             linhas = cposg_parse_single_html(arq)
-        except FALHAS_DE_LEITURA as e:
+        except Exception as e:
+            if not falha_vira_linha(e):
+                raise
             linhas, erro = [], str(e)
         else:
             # Todo arquivo do download é a página de um processo; a que não

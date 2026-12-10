@@ -106,11 +106,16 @@ def test_leitura_sem_nenhuma_pagina_mantem_a_pasta(busca):
     assert len(list(pasta.glob(f"{busca.nome}_*.html"))) == 2
 
 
-def test_erro_que_nao_vem_da_leitura_de_um_arquivo_leva_a_pasta_numa_nota(busca):
-    """O ``KeyError`` do parser propaga como veio (``FALHAS_DE_LEITURA``), e a pasta sai numa nota."""
-    busca.falhar(f"{busca.nome}_00002.html", erro=KeyError)
+@pytest.mark.parametrize("erro", [ImportError, KeyboardInterrupt], ids=["instalacao-quebrada", "interrupcao"])
+def test_erro_que_nao_vem_da_leitura_de_um_arquivo_leva_a_pasta_numa_nota(busca, erro):
+    """A falha que a matriz propaga sobe como veio, e a pasta fica, citada numa nota.
 
-    with pytest.raises(KeyError) as excecao:
+    A interrupção manual no meio da leitura também deixa a pasta: antes, ela
+    a apagava com as páginas já baixadas.
+    """
+    busca.falhar(f"{busca.nome}_00002.html", erro=erro)
+
+    with pytest.raises(erro) as excecao:
         busca.buscar()
 
     pasta = _pasta_unica(busca.pasta)

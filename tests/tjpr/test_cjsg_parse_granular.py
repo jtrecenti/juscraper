@@ -10,6 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
@@ -222,10 +223,30 @@ def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
     request_fn.assert_called_once()
 
 
-def test_cjsg_parse_propagates_programming_errors_from_full_ementa_fetch(mocker):
+def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
+    """Pela matriz de falhas, o erro do raspador é falha da linha: a ementa fica truncada, com o aviso."""
     request_fn = mocker.Mock(side_effect=AttributeError("contrato inválido"))
 
-    with pytest.raises(AttributeError, match="contrato inválido"):
+    result = cjsg_parse(
+        [PAGINA_COM_BORDAS],
+        criterio="dano moral",
+        request_fn=request_fn,
+    )
+
+    assert result.loc[1, "ementa"] == f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: contrato inválido]"
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [
+        pytest.param(ImportError("extra"), id="propaga"),
+        pytest.param(BotChallengeBlockedError("TJPR", "https://portal"), id="encerra"),
+    ],
+)
+def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):
+    request_fn = mocker.Mock(side_effect=erro)
+
+    with pytest.raises(type(erro)):
         cjsg_parse(
             [PAGINA_COM_BORDAS],
             criterio="dano moral",

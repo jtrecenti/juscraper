@@ -201,21 +201,23 @@ def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(gr
 
 @pytest.mark.parametrize("erro", [AttributeError("atributo"), KeyError("chave"), TypeError("tipo")])
 @responses.activate
-def test_erro_do_raspador_propaga_depois_de_registrar_as_falhas(grau, tmp_path, mocker, erro):
-    """Erro de programação encerra o lote nos dois graus, sem nova busca, e as falhas anteriores ficam no registro.
+def test_erro_do_raspador_vira_resposta_inesperada_e_o_lote_segue(grau, tmp_path, mocker, erro):
+    """Erro do raspador é falha da linha nos dois graus (matriz de falhas do ``CONTRIBUTING.md``).
 
-    Antes, o ``AttributeError`` virava ``resposta_inesperada`` e o ``KeyError``
-    e o ``TypeError`` encerravam o lote sem gravar as falhas dos CNJs já tentados.
+    Antes, o ``AttributeError``, o ``KeyError`` e o ``TypeError`` encerravam o
+    lote; agora o CNJ sai ``resposta_inesperada`` no registro, sem nova busca,
+    e o lote chega ao id seguinte.
     """
     grau.registrar()
     mocker.patch(grau.alvo_do_erro, side_effect=erro)
 
-    with pytest.raises(type(erro)):
-        _baixar(grau, tmp_path, ["123", CNJ, "456"])
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        falhas = _baixar(grau, tmp_path, ["123", CNJ, "456"])
 
     assert len(chamadas_para("search.do")) == 1
+    assert falhas == {"123": "entrada_invalida", CNJ: "resposta_inesperada", "456": "entrada_invalida"}
     registro = json.loads((tmp_path / grau.nome / ARQUIVO_FALHAS).read_text(encoding="utf-8"))
-    assert registro == {"123": "entrada_invalida"}
+    assert registro == falhas
 
 
 @responses.activate

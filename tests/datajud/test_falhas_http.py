@@ -261,18 +261,18 @@ def test_429_esgotado_chega_ao_erro_parcial_como_causa():
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
-def test_status_nao_repetivel_chega_ao_erro_parcial_com_a_resposta():
+def test_401_sobe_como_veio_sem_coleta_parcial():
+    """O 401 propaga pela matriz de falhas: repetir a chamada não resolve sem outra chave."""
     responses.add(responses.POST, URL_TJAC, json={"error": "chave inválida"}, status=401)
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(tribunal="TJAC")
 
-    erro = exc_info.value
-    causa = erro.falhas[0][2]
-    assert isinstance(causa, requests.HTTPError)
-    assert causa.response.status_code == 401
-    assert erro.__cause__ is causa
-    assert "Causa: HTTP 401." in str(erro)
+    assert exc_info.value.response.status_code == 401
+
+
+def _notas(erro: BaseException) -> str:
+    return " ".join(getattr(erro, "__notes__", []))
 
 
 @responses.activate
@@ -286,39 +286,32 @@ def test_401_interrompe_a_coleta_nos_aliases_seguintes():
     responses.add(responses.POST, url.format("tjam"), json=_pagina(1, tamanho=2, total=2))
     cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02", "03", "04")]
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(numero_processo=cnjs, tamanho_pagina=10)
 
-    erro = exc_info.value
     assert [chamada.request.url for chamada in responses.calls] == [url.format("tjac"), url.format("tjal")]
-    assert len(erro.resultado) == 2
-    ((*_, causa),) = erro.falhas
-    assert isinstance(causa, requests.HTTPError)
-    assert causa.response.status_code == 401
+    assert exc_info.value.response.status_code == 401
     assert (
         "HTTP 401 (chave da API recusada): alias(es) não consultado(s): 'api_publica_tjap', 'api_publica_tjam'"
-    ) in str(erro)
+    ) in _notas(exc_info.value)
 
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
-def test_401_depois_de_outra_falha_e_a_causa_do_erro():
-    """A causa do erro é o 401 que encerrou a coleta, não a falha do alias anterior.
-
-    No último alias, nenhum fica sem consulta, e a mensagem não lista nenhum.
-    """
+def test_401_depois_de_outra_falha_leva_a_falha_anterior_numa_nota():
+    """A falha do alias anterior vai numa nota do 401; no último alias, nenhum fica sem consulta."""
     url = f"{DatajudScraper.BASE_API_URL}/api_publica_{{}}/_search"
     responses.add(responses.POST, url.format("tjac"), body=requests.ConnectionError("recusada"))
     responses.add(responses.POST, url.format("tjal"), json={"error": "chave inválida"}, status=401)
     cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02")]
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(numero_processo=cnjs, tamanho_pagina=10)
 
-    erro = exc_info.value
-    assert [type(causa) for *_, causa in erro.falhas] == [requests.ConnectionError, requests.HTTPError]
-    assert erro.__cause__ is erro.falhas[1][2]
-    assert "Causa: HTTP 401." in str(erro)
+    notas = _notas(exc_info.value)
+    assert notas.startswith("Antes do 401: ")
+    assert "recusada" in notas
+    assert "não consultado" not in notas
 
 
 def _responder_chave_invalidada() -> None:
@@ -330,18 +323,16 @@ def _responder_chave_invalidada() -> None:
 def test_chave_padrao_invalidada_diz_o_que_fazer():
     """O 401 da chave que o CNJ invalidou em 09/12/2026 dizia só ``Causa: HTTP 401.``.
 
-    A mensagem passa a dizer que a chave foi recusada, com o motivo do CNJ, onde
+    A nota do erro diz que a chave foi recusada, com o motivo do CNJ, onde
     está a chave vigente e como passá-la.
     """
     _responder_chave_invalidada()
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(tribunal="TJDFT", paginas=1, tamanho_pagina=10)
 
-    erro = exc_info.value
-    assert isinstance(erro.__cause__, requests.HTTPError)
-    assert erro.__cause__.response.status_code == 401
-    assert str(erro).endswith(
+    assert exc_info.value.response.status_code == 401
+    assert _notas(exc_info.value).endswith(
         f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA}). O CNJ troca a "
         f"chave pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
         "jus.scraper('datajud', api_key='<chave>')."
@@ -353,10 +344,10 @@ def test_chave_padrao_invalidada_diz_o_que_fazer():
 def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
     _responder_chave_invalidada()
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         DatajudScraper(verbose=0, sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
 
-    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in str(
+    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in _notas(
         exc_info.value
     )
 
@@ -366,10 +357,10 @@ def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
 def test_401_sem_corpo_json_explica_a_chave_sem_o_motivo():
     responses.add(responses.POST, URL_TJDFT, body="<html>Unauthorized</html>", status=401)
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.raises(requests.HTTPError) as exc_info:
         _scraper().listar_processos(tribunal="TJDFT")
 
-    assert "A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401). O CNJ troca" in str(exc_info.value)
+    assert "A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401). O CNJ troca" in _notas(exc_info.value)
 
 
 @responses.activate

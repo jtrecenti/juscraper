@@ -51,12 +51,14 @@ def test_cposg_traz_recurso_de_2o_grau_com_turma() -> None:
 
 @responses.activate
 def test_cposg_pagina_unica_com_polo_passivo_em_erro() -> None:
-    """Agravo com tudo numa página; o ``poloPassivo`` que a API responde 500 sai ``None``."""
+    """Agravo com tudo numa página; o ``poloPassivo`` que a API responde 500 sai ``None``, com o motivo."""
     paginas = registrar_processo(BASE_URL_2G, "cposg", "pagina_unica")
-    df = jus.scraper("trf3", sleep_time=0).cposg(CNJ_AGRAVO)
+    with pytest.warns(UserWarning, match="retry_esgotado_500"):
+        df = jus.scraper("trf3", sleep_time=0).cposg(CNJ_AGRAVO)
 
     row = df.iloc[0]
     assert row["classe"] == "AGRAVO DE INSTRUMENTO (202)"
+    assert row["motivo_falha"] == "retry_esgotado_500"
     assert row["polo_passivo"] is None
     assert len(row["movimentacoes"]) == 10
     assert len(row["documentos"]) == 1

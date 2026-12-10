@@ -27,11 +27,12 @@ import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
-    EXCECOES_DE_FALHA_POR_LINHA,
     descrever_erro,
     e_status,
-    e_token_invalido,
-    motivo_falha,
+    falha_propaga,
+    falha_vira_linha,
+    motivo_falha_ou_inesperada,
+    repetir_resolve,
 )
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
@@ -186,14 +187,16 @@ def fetch_documento_binario(
 def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
     """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
 
-    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
+    Sem linhas, ou com a falha que repetir não resolve
+    (:func:`~juscraper.core.failures.repetir_resolve`: o 401, a falha do SSO,
+    ``ImportError``), volta sem levantar, e quem chamou relança ``exc``. O cursor não
     conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
     só de onde faltam as pedidas.
 
     Raises:
         ColetaParcialError: Com ``rows``, que vão no ``resultado``.
     """
-    if rows:
+    if rows and repetir_resolve(exc):
         raise ColetaParcialError(
             f"PDPJ: a página {pagina} da pesquisa falhou ({descrever_erro(exc)}), e a busca parou. "
             f"As {len(rows)} linha(s) lidas antes estão no atributo .resultado do erro; "
@@ -350,13 +353,14 @@ def pesquisa_sem_registro(request_fn: RequestFn, numero_processo: str, *, base_u
 
     Uma tentativa porque a pesquisa serve só de sinal: se ela falhar por outro
     motivo, o processo segue as tentativas do próprio perfil, e retentar a
-    pesquisa atrasaria esse caminho. O 401 propaga.
+    pesquisa atrasaria esse caminho. A falha que não vira linha na matriz de
+    falhas (o 401, o bloqueio, ``ImportError``) sobe, para o lote do processo.
     """
     uma_tentativa = partial(request_fn, max_retries=1)
     try:
         return fetch_pesquisa(uma_tentativa, {"numeroProcesso": numero_processo}, base_url=base_url) is None
-    except EXCECOES_DE_FALHA_POR_LINHA as exc:
-        if e_token_invalido(exc):
+    except Exception as exc:
+        if not falha_vira_linha(exc):
             raise
         return False
 
@@ -429,12 +433,14 @@ def buscar_conteudo(
 ) -> tuple[Any, str | None]:
     """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
 
-    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
-    chega como ``""`` ou ``b""`` e não é falha.
+    O destino da falha sai da matriz de falhas (``destino_da_falha``): o
+    401, a falha do SSO e o ``ImportError`` propagam; o resto vira o motivo
+    (``motivo_falha_ou_inesperada``), e o do bloqueio encerra o lote. Uma
+    resposta 200 com corpo vazio chega como ``""`` ou ``b""`` e não é falha.
     """
     try:
         return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
-    except EXCECOES_DE_FALHA_POR_LINHA as exc:
-        if e_token_invalido(exc):
+    except Exception as exc:
+        if falha_propaga(exc):
             raise
-        return None, motivo_falha(exc)
+        return None, motivo_falha_ou_inesperada(exc)

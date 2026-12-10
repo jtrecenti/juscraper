@@ -19,7 +19,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts.tjsp import cpopg_download, cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
@@ -186,9 +186,14 @@ def test_download_devolve_a_pasta_que_o_parse_le_e_o_composto_nao_pede_de_novo(t
 
 
 @responses.activate
-def test_falha_com_processo_gravado_e_coleta_parcial_com_basicos_da_pasta(tjsp, tmp_path, mocker):
-    """O erro do raspador no 3º processo sobe como ``ColetaParcialError``; ``.resultado`` é a tabela ``basicos``."""
-    _registrar(CNJ_INEXISTENTE)
+def test_erro_do_raspador_vira_linha_e_a_retomada_pede_o_processo_de_novo(tjsp, tmp_path, mocker):
+    """O erro do raspador no 3º processo vira linha ``resposta_inesperada``, e o lote segue.
+
+    Antes, ele subia como ``ColetaParcialError``. O motivo não é definitivo: a
+    chamada repetida com a mesma ``retomada=`` pede só esse processo.
+    """
+    for cnj in (CNJ_INEXISTENTE, CNJ_INCIDENTE):
+        _registrar(cnj)
     baixar = cpopg_download.cpopg_download_html_single
 
     def quebrar_no_terceiro(id_cnj, *args, **kwargs):
@@ -196,14 +201,19 @@ def test_falha_com_processo_gravado_e_coleta_parcial_com_basicos_da_pasta(tjsp, 
             raise AttributeError("quebrou")
         return baixar(id_cnj, *args, **kwargs)
 
-    mocker.patch.object(cpopg_download, "cpopg_download_html_single", quebrar_no_terceiro)
+    quebrado = mocker.patch.object(cpopg_download, "cpopg_download_html_single", quebrar_no_terceiro)
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        primeira = tjsp.cpopg(IDS, retomada=pasta)
+    assert primeira["basicos"]["motivo_falha"].tolist() == [*MOTIVOS[:2], "resposta_inesperada", None]
 
-    with pytest.raises(ColetaParcialError, match="repita a mesma chamada") as erro:
-        tjsp.cpopg(IDS, retomada=tmp_path / "retomada")
-
-    assert isinstance(erro.value.__cause__, AttributeError)
-    assert erro.value.resultado["motivo_falha"].tolist() == MOTIVOS[:2]
-    assert erro.value.resultado["id_processo"].tolist() == [CNJ_INEXISTENTE, INVALIDO]
+    mocker.stop(quebrado)
+    responses.reset()
+    _registrar(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        segunda = tjsp.cpopg(IDS, retomada=pasta)
+    assert _consultados() == [CNJ]
+    assert segunda["basicos"]["motivo_falha"].tolist() == MOTIVOS
 
 
 @pytest.mark.parametrize("estrago", ["alheio", "manifesto"])
@@ -317,27 +327,42 @@ def test_pdf_que_falhou_por_motivo_passageiro_pede_o_processo_de_novo_e_so_o_pdf
 
 
 @responses.activate
-def test_erro_inesperado_do_parse_sobe_como_coleta_parcial_e_deixa_os_arquivos(tjsp, tmp_path, mocker):
-    """O erro do parse que não é falha de leitura (aqui, ``KeyError``) sobe, e os arquivos do processo ficam."""
+def test_erro_do_parse_vira_linha_resposta_inesperada(tjsp, tmp_path, mocker):
+    """O erro do raspador no parse (aqui, ``KeyError``) é falha da linha, como no download; o lote segue."""
     _registrar(CNJ_INEXISTENTE)
     _registrar(CNJ)
+    _quebrar_o_parse_no_cnj(mocker, KeyError("quebrou"))
+
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        resultado = tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=tmp_path / "retomada")
+
+    assert resultado["basicos"]["motivo_falha"].tolist() == ["nao_encontrado", "resposta_inesperada"]
+
+
+@responses.activate
+def test_erro_do_parse_que_propaga_sobe_e_deixa_os_arquivos(tjsp, tmp_path, mocker):
+    """O erro que a matriz propaga (a instalação quebrada) sobe como veio, e os arquivos do processo ficam."""
+    _registrar(CNJ_INEXISTENTE)
+    _registrar(CNJ)
+    _quebrar_o_parse_no_cnj(mocker, ImportError("cannot import name 'x'"))
+
+    with pytest.raises(ImportError) as erro:
+        tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=tmp_path / "retomada")
+
+    [chamada] = pastas_da_chamada(tmp_path / "download", "cpopg")
+    assert list((chamada / "cpopg" / clean_cnj(CNJ)).glob("*.html"))
+    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in getattr(erro.value, "__notes__", [])
+
+
+def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:
     ler = cpopg_parse.cpopg_parse_single
 
     def quebrar_no_cnj(path: str) -> dict[str, pd.DataFrame]:
         if clean_cnj(CNJ) in path:
-            raise KeyError("quebrou")
+            raise erro
         return ler(path)
 
     mocker.patch.object(cpopg_parse, "cpopg_parse_single", quebrar_no_cnj)
-
-    with pytest.raises(ColetaParcialError, match="repita a mesma chamada") as erro:
-        tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=tmp_path / "retomada")
-
-    assert isinstance(erro.value.__cause__, KeyError)
-    assert erro.value.resultado["motivo_falha"].tolist() == ["nao_encontrado"]
-    [chamada] = pastas_da_chamada(tmp_path / "download", "cpopg")
-    assert list((chamada / "cpopg" / clean_cnj(CNJ)).glob("*.html"))
-    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in getattr(erro.value, "__notes__", [])
 
 
 @responses.activate

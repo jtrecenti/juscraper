@@ -205,11 +205,12 @@ def test_cpopg_download_pecas_grava_pdf(tmp_path) -> None:
 
 
 @responses.activate
-def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(tmp_path, mocker) -> None:
-    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo; o 2º CNJ sai completo.
+def test_cpopg_erro_ao_gravar_peca_encerra_o_lote(tmp_path, mocker) -> None:
+    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo.
 
-    A gravação que falha no meio não deixa arquivo truncado nem apaga a cópia
-    de uma coleta anterior.
+    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    o 2º CNJ sai com o mesmo motivo, sem pedido. A gravação que falha no meio
+    não deixa arquivo truncado nem apaga a cópia de uma coleta anterior.
     """
     _registrar("paginado")
     _registrar("normal")
@@ -246,14 +247,13 @@ def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(t
     assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[1:]]
     assert anterior.read_bytes() == b"coleta anterior"
     assert not list((tmp_path / CNJ_PAGINADO).glob("*.tmp"))
-    assert normal["motivo_falha"] is None
-    assert len(normal["pecas"]) == len(ids_normal)
+    _sem_pedido_pelo_erro_de_gravacao(normal)
     assert not any(i in url for i in ids[2:] for url in urls_enviadas())
 
 
 @responses.activate
-def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lote_segue(tmp_path) -> None:
-    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote segue com o DataFrame."""
+def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_o_lote(tmp_path) -> None:
+    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote para ali."""
     _registrar("paginado")
     _registrar("normal")
     pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
@@ -279,5 +279,12 @@ def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lo
     assert paginado["motivo_falha"] == "erro_de_gravacao"
     assert paginado["pecas"] == []
     assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids]
-    assert normal["motivo_falha"] is None
-    assert len(normal["pecas"]) == len(ids_normal)
+    _sem_pedido_pelo_erro_de_gravacao(normal)
+
+
+def _sem_pedido_pelo_erro_de_gravacao(linha: pd.Series) -> None:
+    """O processo depois do erro de gravação não é pedido: sai sem dados, com o motivo."""
+    assert linha["processo"] is None
+    assert linha["motivo_falha"] == "erro_de_gravacao"
+    assert linha["pecas"] == []
+    assert not any(linha["id_cnj"] in url.replace("-", "").replace(".", "") for url in urls_enviadas())

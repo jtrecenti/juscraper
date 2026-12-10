@@ -23,23 +23,11 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from ...core.failures import descrever_erro
+from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.parse_utils import juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
-
-FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
-"""Exceções da leitura de um arquivo baixado que perdem só aquele arquivo, e não encerram a leitura do diretório.
-
-A mesma em todo parse por arquivo da família eSAJ (``cjsg``, ``cjpg`` e o
-``cpopg`` e o ``cposg`` do TJSP); cada um diz o que faz com o arquivo perdido.
-``ValueError`` inclui o ``UnicodeDecodeError`` do arquivo que não é UTF-8 e a
-página de erro que o parser recusa; o ``AttributeError`` é o sinal
-usual da marcação que o parser não lê (um ``find`` que volta ``None``).
-``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos do download
-cpopg e cposg** em ``CONTRIBUTING.md``.
-"""
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -488,7 +476,8 @@ def ler_diretorio(
 
     Args:
         diretorio: Pasta percorrida de forma recursiva (``*.htm`` e ``*.html``).
-        ler_pagina: Parser de um arquivo; o erro de :data:`FALHAS_DE_LEITURA`
+        ler_pagina: Parser de um arquivo; o erro que vira linha na matriz de falhas
+            (:func:`~juscraper.core.failures.falha_vira_linha`)
             perde só aquele arquivo, e o resto propaga.
         colunas: Colunas da tabela sem linhas do endpoint.
         endpoint: Nome do método na mensagem do erro (``"cjsg"``, ``"cjpg"``).
@@ -500,6 +489,7 @@ def ler_diretorio(
     Raises:
         ColetaParcialError: Quando parte dos arquivos falha.
         ValueError: Quando todos os arquivos falham.
+        Exception: O erro de leitura que não vira linha na matriz de falhas, como veio.
     """
     # Em ordem: a listagem do sistema de arquivos não tem ordem garantida (o ext4 não ordena), e ela
     # decide a ordem das linhas. Pela extensão, e não só pelo glob: ``*.ht*`` pega também o temporário
@@ -512,7 +502,9 @@ def ler_diretorio(
     for arquivo in tqdm(arquivos, desc="Processando documentos"):
         try:
             resultados.append(ler_pagina(arquivo))
-        except FALHAS_DE_LEITURA as e:
+        except Exception as e:
+            if not falha_vira_linha(e):
+                raise
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error("Erro ao processar %s: %s", arquivo_falho, erro_falho)

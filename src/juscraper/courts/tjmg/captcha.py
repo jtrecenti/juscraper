@@ -26,7 +26,7 @@ from typing import TypeVar
 import requests
 
 from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
-from juscraper.core.exceptions import CaptchaEsgotadoError
+from juscraper.core.exceptions import CaptchaEsgotadoError, SessaoDoPortalRecusadaError
 from juscraper.core.failures import e_status
 from juscraper.core.http import RequestFn
 
@@ -130,15 +130,21 @@ def repetir_revalidando(
 ) -> T:
     """Chama ``baixar`` e, a cada HTTP 401 (sessão sem captcha validado), revalida e repete.
 
-    Outro erro HTTP, e o 401 depois de ``max_revalidacoes`` revalidações,
-    propagam como vieram; o erro de ``revalidar`` também.
+    Outro erro HTTP propaga como veio, e o erro de ``revalidar`` também. O
+    401 depois de ``max_revalidacoes`` revalidações sai
+    :class:`~juscraper.core.exceptions.SessaoDoPortalRecusadaError`, com a
+    mesma resposta: é a sessão do captcha, e não uma credencial, e a matriz
+    de falhas o trata como falha da página ou do número, e não como o 401 de
+    token, que propaga.
     """
     for tentativa in range(max_revalidacoes + 1):
         try:
             return baixar()
         except requests.HTTPError as exc:
-            if not e_status(exc, STATUS_SESSAO_EXPIRADA) or tentativa == max_revalidacoes:
+            if not e_status(exc, STATUS_SESSAO_EXPIRADA):
                 raise
+            if tentativa == max_revalidacoes:
+                raise SessaoDoPortalRecusadaError(*exc.args, request=exc.request, response=exc.response) from exc
             logger.info("TJMG: sessao do captcha expirou (HTTP 401); revalidando.")
             revalidar()
     raise AssertionError("unreachable")  # pragma: no cover

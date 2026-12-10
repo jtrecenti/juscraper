@@ -36,7 +36,8 @@ import requests
 
 from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
 from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
+from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
@@ -316,6 +317,10 @@ def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo
     return iguais[0] if iguais else None
 
 
+FALHAS_DOS_RECURSOS = "falhas_recursos"
+"""Chave do bruto de :func:`baixar_processo` com o motivo de cada recurso paginado que falhou."""
+
+
 def baixar_processo(
     request_fn: RequestFn,
     app: AplicacaoPJe,
@@ -329,19 +334,23 @@ def baixar_processo(
     ``"dados"`` (envelope de ``/dados``) e uma chave por recurso de
     :data:`RECURSOS_PAGINADOS`, com a lista de envelopes de cada página.
 
-    Um recurso paginado que a API responde com erro HTTP depois das
-    tentativas fica ``None`` e o resto do processo segue. A API do TRF3
-    responde 500 de forma reproduzível ao ``poloPassivo`` de alguns mandados
-    de segurança, e perder o processo inteiro por isso descartaria dados que
-    vieram certos. Erro de rede e erro em ``/dados`` continuam derrubando o
-    processo, como a página de recurso reprovada na conferência
-    (:class:`~juscraper.core.exceptions.PaginaInesperadaError`): a tolerância
-    vale para o 500 conhecido da API, e uma resposta fora do formato não tem
-    caso conhecido que a justifique.
+    Um recurso paginado cuja falha vira linha na matriz de falhas
+    (:func:`~juscraper.core.failures.destino_da_falha`: erro HTTP depois das
+    tentativas, rede, página fora do formato) fica ``None``, e o resto do
+    processo segue; o motivo vai para ``bruto[FALHAS_DOS_RECURSOS]``
+    (``{recurso: motivo}``), e o processo sai com os dados que vieram e esse
+    motivo em ``motivo_falha`` (:func:`motivo_dos_recursos`), o que faz a
+    ``retomada`` pedi-lo de novo. A API do TRF3 responde 500 de forma
+    reproduzível ao ``poloPassivo`` de alguns mandados de segurança, e
+    perder o processo inteiro por isso descartaria dados que vieram certos.
+    O 401 e o ``ImportError`` propagam, e o bloqueio encerra o lote. Erro em
+    ``/dados`` continua derrubando o processo.
 
     Raises:
         ValueError: ``idProcesso`` ausente ou recusado por
             :func:`token_valido`; nenhuma requisição de detalhe é feita.
+        Exception: A falha de um recurso paginado que não vira linha na
+            matriz de falhas (a que propaga, o bloqueio), como veio.
     """
     busca = buscar_processo(request_fn, app, numero_processo)
     item = _escolher_processo(app, busca, numero_processo)
@@ -357,10 +366,19 @@ def baixar_processo(
     for recurso in RECURSOS_PAGINADOS:
         try:
             bruto[recurso] = baixar_recurso_paginado(request_fn, app, id_processo, recurso, sleep_time=sleep_time)
-        except (RetryExhaustedError, requests.HTTPError) as exc:
+        except Exception as exc:
+            if not falha_vira_linha(exc):
+                raise
             app.logger.warning("%s: %s de %s falhou: %s", app.tribunal, recurso, numero_processo, exc)
             bruto[recurso] = None
+            bruto.setdefault(FALHAS_DOS_RECURSOS, {})[recurso] = motivo_falha_ou_inesperada(exc)
     return bruto
+
+
+def motivo_dos_recursos(bruto: dict[str, Any] | None) -> str | None:
+    """O motivo do primeiro recurso paginado que falhou em ``bruto`` (:func:`baixar_processo`); ``None`` sem falha."""
+    falhas = (bruto or {}).get(FALHAS_DOS_RECURSOS) or {}
+    return next(iter(falhas.values()), None)
 
 
 class PecaNaoPdfError(RespostaSemPdfError):

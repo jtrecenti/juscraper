@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, RetryExhaustedError
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils import params
 from juscraper.utils.params import (
@@ -515,6 +515,21 @@ class TestRunChunkedSearch:
         # em codigo a jusante que faca resultado["cd_acordao"].
         assert exc_info.value.resultado.empty
         assert "cd_acordao" in exc_info.value.resultado.columns
+
+    def test_bloqueio_dentro_da_coleta_parcial_da_janela_encerra_as_seguintes(self):
+        """A janela que levanta coleta parcial por bloqueio anti-bot guarda o que leu e não deixa pedir as outras."""
+        pedidas: list[tuple[str | None, str | None]] = []
+        lida = pd.DataFrame({"cd_acordao": ["a"]})
+
+        def fetch(inicio, fim):
+            pedidas.append((inicio, fim))
+            bloqueio = BotChallengeBlockedError("TJXX", "https://portal.exemplo/consulta")
+            raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[]) from bloqueio
+
+        with pytest.raises(ColetaParcialError, match="3 de 3 janela") as exc_info:
+            run_chunked_search(fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao")
+        assert len(pedidas) == 1
+        assert exc_info.value.resultado["cd_acordao"].tolist() == ["a"]
 
     def test_multi_window_with_paginas_raises(self):
         def fetch(_i, _f):

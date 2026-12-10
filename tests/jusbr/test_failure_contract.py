@@ -5,7 +5,8 @@ conteúdo ``None`` e a coluna ``motivo_falha`` preenchida, e entra num único
 ``UserWarning`` ao fim da chamada. O 401 interrompe o lote, com as falhas
 anteriores numa nota do erro. O 404 só conta como ausência na listagem, cujo
 404 a API usa para CNJ inexistente. Exceção sem motivo no vocabulário de
-``juscraper.core.failures`` propaga.
+``juscraper.core.failures`` vira linha ``resposta_inesperada`` (matriz de
+falhas do ``CONTRIBUTING.md``).
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
+from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA
 from juscraper.core.http import RETRYABLE_STATUSES
 from tests._helpers import chamadas_para, load_sample
@@ -466,21 +468,26 @@ def test_corpo_comprimido_corrompido_vira_linha_resposta_inesperada():
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_excecao_fora_do_vocabulario_propaga():
+def test_cpopg_excecao_fora_do_vocabulario_vira_resposta_inesperada():
     scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.TooManyRedirects("laço"))
 
-    with pytest.raises(requests.TooManyRedirects):
-        scraper.cpopg(CNJ_1)
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.cpopg(CNJ_1)
+
+    assert df.loc[0, "status_consulta"] == STATUS_CONSULTA_FALHA
+    assert df.loc[0, "motivo_falha"] == "resposta_inesperada"
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_download_excecao_fora_do_vocabulario_propaga():
+def test_download_excecao_fora_do_vocabulario_vira_resposta_inesperada():
     scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=requests.TooManyRedirects("laço"))
 
-    with pytest.raises(requests.TooManyRedirects):
-        scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "resposta_inesperada"
 
 
 # ---------------------------------------------------------------------------
@@ -653,3 +660,35 @@ def test_peca_com_arquivo_no_mesmo_lote_continua_baixando():
     assert len(responses.calls) == len(chamadas_para(_texto_url(UUID_TEXT_2))) == 1
     assert df["texto"].tolist() == [None, "texto da peca"]
     assert df["motivo_falha"].tolist() == [None, None]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_bloqueio_no_binario_vence_o_erro_do_texto():
+    """O texto que falha não esconde o bloqueio anti-bot do binário: a linha sai ``bloqueio_anti_bot``."""
+    scraper = _scraper()
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
+    responses.add(
+        responses.GET, _binario_url(UUID_BIN_1), body=WafChallengeError("JusBR", _binario_url(UUID_BIN_1)),
+    )
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "bloqueio_anti_bot"
+
+
+@responses.activate
+def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
+    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``CNJ Invalido`` sem motivo."""
+    scraper = _scraper()
+    _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
+    formatado = "1111111-11.1111.1.11.1111"
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.cpopg([CNJ_1, "sem número", formatado])
+
+    linhas = df.set_index("processo_pesquisado")
+    assert linhas.loc[CNJ_2, "processo"] == CNJ_2
+    assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
+    assert linhas.loc["sem número", "status_consulta"] == "CNJ Invalido"
+    assert pd.isna(linhas.loc["sem número", "motivo_falha"])

@@ -286,8 +286,8 @@ def test_corpo_comprimido_corrompido_no_meio_do_lote_vira_linha(metodo):
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate
-def test_desafio_anti_bot_no_meio_do_lote_vira_linha(metodo):
-    """Desafio na consulta 2 de 3: a linha sai ``bloqueio_anti_bot`` e as outras ficam (#471)."""
+def test_desafio_anti_bot_no_meio_do_lote_encerra_o_lote(metodo):
+    """Desafio na consulta 2 de 3: a linha sai ``bloqueio_anti_bot``, a anterior fica, e a 3ª não é pedida (#471)."""
     sufixo, sample = METODOS_DE_LISTA[metodo]
     _mock(f"/processos/{OUTRO}{sufixo}", body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{OUTRO}"))
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
@@ -296,8 +296,9 @@ def test_desafio_anti_bot_no_meio_do_lote_vira_linha(metodo):
         df = getattr(_mk_scraper(), metodo)([PROC, OUTRO, PROC])
 
     assert df.loc[df["processo"] == OUTRO, "motivo_falha"].tolist() == ["bloqueio_anti_bot"]
-    assert df[df["processo"] == PROC]["motivo_falha"].isna().all()
-    assert len(urls_enviadas()) == 3
+    assert df[df["processo"] == PROC]["motivo_falha"].tolist()[-1] == "bloqueio_anti_bot"
+    assert df[df["processo"] == PROC]["motivo_falha"].iloc[:-1].isna().all()
+    assert len(urls_enviadas()) == 2
 
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
@@ -326,11 +327,14 @@ def test_401_no_existe_lista_interrompe():
 
 
 @responses.activate
-def test_excecao_fora_do_vocabulario_propaga():
+def test_excecao_fora_do_vocabulario_vira_resposta_inesperada():
+    """Pela matriz de falhas, a exceção sem motivo no vocabulário vira linha, e o lote segue."""
     _mock(f"/processos/{PROC}", body=requests.TooManyRedirects("laço"))
 
-    with pytest.raises(requests.TooManyRedirects):
-        _mk_scraper().cpopg(PROC)
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = _mk_scraper().cpopg([PROC])
+
+    assert df["motivo_falha"].tolist() == ["resposta_inesperada"]
 
 
 # ---------------------------------------------------------------------
