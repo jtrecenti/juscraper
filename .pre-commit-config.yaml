@@ -2,6 +2,15 @@
 # estende) e declara args, mesmo vazios, para os padrão do manifesto não valerem:
 # CONTRIBUTING.md > Gate de tipos, item 3.
 repos:
+  - repo: local
+    hooks:
+      - id: status-documentacao
+        name: Verificar tabelas de status
+        entry: python scripts/gerar_status.py --check
+        language: python
+        additional_dependencies: [pydantic==2.14.1]
+        pass_filenames: false
+        files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/index\.qmd)$
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.4.0

@@ -46,12 +46,14 @@ _TITULO = re.compile(r"^#{1,6} (.+)$", re.MULTILINE)
 _AVISO = re.compile(r"^> ⚠️ \*\*(\w+) —", re.MULTILINE)
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
 _BLOCO_GERADO = re.compile(f"{re.escape(tabela_cobertura.INICIO)}.*?{re.escape(tabela_cobertura.FIM)}", re.DOTALL)
+# O bloco de status, gerado por ``scripts/gerar_status.py``, tem a guarda de ``tests/test_status_documentacao.py``.
+_BLOCO_STATUS = re.compile(r"<!-- status:inicio -->.*?<!-- status:fim -->", re.DOTALL)
 
 
 @cache
 def _texto(caminho: Path) -> str:
-    """Conteúdo do arquivo sem o bloco gerado da tabela de cobertura e sem blocos de código."""
-    texto = _BLOCO_GERADO.sub("", caminho.read_text(encoding="utf-8"))
+    """Conteúdo do arquivo sem os blocos gerados (cobertura e status) e sem blocos de código."""
+    texto = _BLOCO_STATUS.sub("", _BLOCO_GERADO.sub("", caminho.read_text(encoding="utf-8")))
     return re.sub(r"^(`{3,}).*?^\1", "", texto, flags=re.MULTILINE | re.DOTALL)
 
 
