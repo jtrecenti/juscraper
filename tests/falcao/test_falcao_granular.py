@@ -343,7 +343,7 @@ def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
 
 def test_verificar_resposta_le_o_corpo_do_400_uma_vez_so(mocker):
     """O 400 com ``userMessage`` passa pelas duas checagens (falha passageira e recusa) com uma leitura do JSON."""
-    ler = mocker.spy(falcao_download, "corpo_json")
+    ler = mocker.spy(falcao_download, "corpo_json_objeto")
     resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"x"}', **{"Content-Type": "application/json"})
     with pytest.raises(BuscaRecusadaPeloBackendError):
         verificar_resposta(resp)

@@ -7,7 +7,7 @@ import jwt
 import requests
 
 from ...core.failures import resumir_falhas
-from ...core.parse_utils import corpo_json
+from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
 # URL do endpoint de token do SSO, nao uma senha.
@@ -79,9 +79,7 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe respondeu HTTP {resposta.status_code} ao renovar o token; tente de novo."
         )
-    dados = corpo_json(resposta)
-    if not isinstance(dados, dict):
-        dados = {}
+    dados = corpo_json_objeto(resposta)
     access = dados.get("access_token")
     if not isinstance(access, str) or not access:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (resposta sem access_token)")
