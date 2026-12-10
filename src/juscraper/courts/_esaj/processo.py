@@ -35,7 +35,10 @@ from ...utils.pagination import PaginaEsperada, exigir_pagina
 if TYPE_CHECKING:
     import requests
 
-SINAL_NAO_ENCONTRADO = "a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça"
+SINAL_NAO_ENCONTRADO = (
+    "a consulta pública não mostra o número, que pode não existir, estar em segredo de justiça "
+    "ou só abrir com a senha do processo"
+)
 """Sinal do ``nao_encontrado`` no aviso agregado, para ``sinal_nao_encontrado`` de ``avisar_falhas``.
 
 O eSAJ responde igual ao número inexistente e ao processo em segredo de

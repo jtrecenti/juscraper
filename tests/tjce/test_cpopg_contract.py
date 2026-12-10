@@ -22,7 +22,10 @@ CNJ_SENHA = cnj_ficticio(1, 2025, "06", "0001")
 
 @responses.activate
 def test_processo_que_pede_senha_sai_nao_encontrado_sem_arquivo(tmp_path, mocker):
-    """Lida, a página da senha daria uma linha sem número, classe, partes nem movimentações, sem aviso."""
+    """Lida, a página da senha daria uma linha sem número, classe, partes nem movimentações, sem aviso.
+
+    O motivo fica ``nao_encontrado``, e um aviso próprio diz que o processo existe e pede a senha.
+    """
     mocker.patch("time.sleep")
     registrar_busca("tjce", CNJ_SENHA, "cpopg/search_pede_senha.html")
     responses.add(
@@ -34,9 +37,12 @@ def test_processo_que_pede_senha_sai_nao_encontrado_sem_arquivo(tmp_path, mocker
     )
     scraper = jus.scraper("tjce", download_path=str(tmp_path))
 
-    with pytest.warns(UserWarning, match=rf"TJCEScraper\.cpopg_download: .*{CNJ_SENHA}: nao_encontrado"):
+    with pytest.warns(UserWarning, match=r"^TJCEScraper\.cpopg_download: ") as avisos:
         falhas = scraper.cpopg_download(CNJ_SENHA)
 
     assert falhas == {CNJ_SENHA: "nao_encontrado"}
+    mensagens = [str(aviso.message) for aviso in avisos]
+    assert any(f"pede a senha do processo em {CNJ_SENHA}" in mensagem for mensagem in mensagens), mensagens
+    assert any(f"{CNJ_SENHA}: nao_encontrado" in mensagem for mensagem in mensagens), mensagens
     assert rotas_enviadas() == ["search.do", "show.do"]
     assert not list(tmp_path.rglob("*.html"))

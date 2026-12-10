@@ -21,6 +21,7 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
+from ...core.avisos import avisar
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import (
@@ -57,6 +58,14 @@ _ETAPA_DA_BUSCA = "cpopg search.do"
 
 class _ProcessoNaoEncontradoError(LookupError):
     """A busca respondeu "Não existem informações disponíveis" para o CNJ."""
+
+
+class _ProcessoPedeSenhaError(_ProcessoNaoEncontradoError):
+    """A busca achou o processo, mas a página dele só pede a senha (processo restrito).
+
+    Sai ``nao_encontrado``, como o número sem processo, e o aviso de
+    :func:`cpopg_download_html` diz que o motivo é a senha.
+    """
 
 
 # A página do processo traz o bloco de movimentações vazio e um botão "Exibir
@@ -239,6 +248,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     """
     intervalo = intervalo or IntervaloEntrePedidos()
     pecas = _PecasPublicas(sleep_time, intervalo, pasta=pasta_pecas) if download_pecas else None
+    pedem_senha: list[str] = []
 
     def baixar(id_cnj: str) -> bool:
         try:
@@ -246,6 +256,9 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
                 id_cnj, session, u_base, download_path, sleep_time, get_links_callback,
                 tribunal=tribunal, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, intervalo=intervalo,
             )
+        except _ProcessoPedeSenhaError:
+            pedem_senha.append(id_cnj)
+            return False
         except _ProcessoNaoEncontradoError:
             return False
         return True
@@ -257,6 +270,13 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             motivo_das_pecas=None if pecas is None else pecas.passageiras.get,
         )
     finally:
+        if pedem_senha:
+            avisar(
+                f"{tribunal}Scraper.cpopg_download: a consulta pública pede a senha do processo em "
+                f"{', '.join(pedem_senha)}. O processo existe, mas é restrito (segredo de justiça) e só abre "
+                "com a senha que o cartório dá às partes; ele sai na tabela basicos com motivo_falha "
+                "nao_encontrado, sem dados."
+            )
         # Também quando um erro do raspador encerra o lote: a falha do
         # documento não fica registrada em outro lugar.
         if pecas is not None:
@@ -439,8 +459,8 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
 
     O processo que pede a senha (:func:`_pede_senha`) fica de fora, como na
     consulta pública; sem nenhum outro, o CNJ sai ``nao_encontrado``
-    (``_ProcessoNaoEncontradoError``), o motivo que o eSAJ do TJSP dá ao
-    processo em segredo de justiça.
+    (``_ProcessoPedeSenhaError``), o motivo que o eSAJ do TJSP dá ao
+    processo em segredo de justiça, e o aviso do lote diz que foi a senha.
     """
     # Uma lista com um único processo (e o colapso "Incidentes e recursos")
     # não é a página dele: o show.do ainda precisa ser pedido.
@@ -462,7 +482,7 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
         )
     documentos = {codigo: concluidos[codigo] for codigo in codigos_processo if codigo in concluidos}
     if not documentos:
-        raise _ProcessoNaoEncontradoError(id_limpo)
+        raise _ProcessoPedeSenhaError(id_limpo)
     return documentos
 
 
