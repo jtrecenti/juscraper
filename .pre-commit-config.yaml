@@ -6,8 +6,9 @@ repos:
     hooks:
       - id: status-documentacao
         name: Verificar tabelas de status
-        entry: uv run scripts/gerar_status.py --check
-        language: system
+        entry: python scripts/gerar_status.py --check
+        language: python
+        additional_dependencies: [pydantic==2.14.1]
         pass_filenames: false
         files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/index\.qmd)$
 
