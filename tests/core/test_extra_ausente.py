@@ -16,6 +16,7 @@ import pytest
 import requests
 
 from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
+from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
@@ -28,9 +29,6 @@ ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError._
 
 #: O ``except ImportError`` que decide entre extra ausente e instalação quebrada.
 REGRA = ("core/exceptions.py", "importando_extra")
-
-#: O ``auth_firefox`` do JusBR fica fora do gate até o PR #386, que o reescreve.
-PENDENTE_DO_386 = ("aggregators/jusbr/client.py", "auth_firefox")
 
 
 def test_mensagem_com_tribunal():
@@ -101,7 +99,7 @@ def test_extra_ausente_so_por_extra_ausente_error():
         f"{modulo}:{achado}"
         for modulo, arvore in arvores_do_pacote().items()
         for _, no, funcao in nos_com_escopo(arvore)
-        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, REGRA)
+        if (modulo, getattr(funcao, "name", None)) != REGRA
         for achado in _erros_de_import_a_mao(no)
     ]
     assert achados == []
@@ -162,6 +160,11 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright",
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
+    ),
+    ("aggregators/jusbr/client.py", "auth_firefox"): (
+        "browser_cookie3",
+        "browser_cookie3",
+        lambda: JusbrScraper().auth_firefox(),
     ),
 }
 
