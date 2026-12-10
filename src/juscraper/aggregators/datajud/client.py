@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, cast
@@ -27,6 +26,7 @@ from ...core.failures import (
     texto_do_erro,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
 from ...utils.pagination import (
@@ -339,8 +339,9 @@ class DatajudScraper(HTTPScraper):
             verbose: Nível de log; acima de 1, loga cada requisição.
             download_path: Diretório temporário. Default: ``mkdtemp``, criado
                 só se ``download_path`` for lido; o DataJud não grava nele.
-            sleep_time: Pausa, em segundos, entre páginas e, em
-                :meth:`contar_processos`, entre tribunais.
+            sleep_time: Intervalo mínimo, em segundos, do fim de uma busca ao
+                começo da seguinte: entre as páginas e, em
+                :meth:`contar_processos`, entre os tribunais.
             politica: Ajuste do perfil HTTP ``"busca"``, usado por
                 :meth:`listar_processos` e :meth:`contar_processos`, como em
                 ``politica={"busca": {"timeout": 180, "max_retries": 5}}``.
@@ -521,15 +522,15 @@ class DatajudScraper(HTTPScraper):
         # — segue o mesmo padrão do ``listar_processos`` para que ``numero_processo``
         # cruzando vários tribunais funcione (cada tribunal recebe só os seus CNJs).
         rows: list[dict[str, Any]] = []
-        for indice, (alias, cnjs) in enumerate(target_aliases):
-            # Pausa entre tribunais, também depois de um que falhou; nenhuma
-            # depois do último, como entre as páginas de ``listar_processos``.
-            if indice:
-                time.sleep(self.sleep_time)
+        # Intervalo entre tribunais, também depois de um que falhou; nenhuma
+        # pausa depois do último, como entre as páginas de ``listar_processos``.
+        intervalo = IntervaloEntrePedidos()
+        for alias, cnjs in target_aliases:
             payload = build_contar_processos_payload(inp, numero_processo=cnjs)
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
-                api_response = self._buscar(alias, payload)
+                with intervalo.pedido(self.sleep_time):
+                    api_response = self._buscar(alias, payload)
             except FALHAS_DE_TRANSPORTE as exc:
                 _relancar_se_token_invalido(exc, rows, chave_padrao=self._usa_chave_padrao)
                 rows.append(_linha_de_falha(tribunal_sigla, alias, exc))
@@ -940,6 +941,7 @@ class DatajudScraper(HTTPScraper):
         current_page = percorridos // tamanho_pagina + 1
         total_info: dict[str, Any] | None = None
         folga = 0
+        intervalo = IntervaloEntrePedidos()  # entre as buscas do alias: o tempo do consumidor abate da espera
         while _pagina_por_buscar(current_page, last_page):
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
@@ -950,7 +952,8 @@ class DatajudScraper(HTTPScraper):
                 search_after=search_after,
             )
             diagnostico = functools.partial(_mensagem_falha_parcial, alias, current_page, recebidos, total_info)
-            api_response = self._buscar_pedaco(alias, query_payload, diagnostico)
+            with intervalo.pedido(self.sleep_time):
+                api_response = self._buscar_pedaco(alias, query_payload, diagnostico)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
             _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
@@ -987,5 +990,3 @@ class DatajudScraper(HTTPScraper):
                 return
             search_after = next_search_after
             current_page = proxima_pagina
-            if _pagina_por_buscar(current_page, last_page):
-                time.sleep(self.sleep_time)

@@ -33,7 +33,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
-from tests._helpers import com_nota
+from tests._helpers import com_nota, relogio_do_intervalo
 
 P = selecao_de_paginas
 
@@ -508,14 +508,27 @@ class TestBaixarPaginasPedidas:
         assert self._baixar([4, 2, 4, 9]) == ([2, 4], [4, 2])
 
     def test_espera_antes_de_cada_pedido_depois_do_primeiro(self, mocker):
-        sleep = mocker.patch("time.sleep")
+        pausas = relogio_do_intervalo(mocker)
         self._baixar([3, 1, 2], sleep_time=0.5)
-        assert sleep.call_args_list == [mocker.call(0.5), mocker.call(0.5)]
+        assert pausas == [0.5, 0.5]
+
+    def test_desconta_da_espera_o_tempo_entre_os_pedidos(self, mocker):
+        """``sleep_time`` conta do fim de um pedido ao começo do seguinte: ler a página abate da espera."""
+        # Fim da 1 em 10.0; a 3 começa em 10.2 e termina em 11.0; a 2 começa em 11.4.
+        pausas = relogio_do_intervalo(mocker, 10.0, 10.2, 11.0, 11.4, 12.0)
+        self._baixar([3, 1, 2], sleep_time=0.5)
+        assert pausas == [pytest.approx(0.3), pytest.approx(0.1)]
+
+    def test_pagina_1_ja_baixada_conta_como_o_pedido_anterior(self, mocker):
+        """A página 1 de quem abriu a busca acabou de chegar: a primeira de ``buscar`` espera o intervalo dela."""
+        pausas = relogio_do_intervalo(mocker)
+        self._baixar([1, 2], pagina_1=1, sleep_time=0.5)
+        assert pausas == [0.5]
 
     def test_sem_sleep_time_nao_espera(self, mocker):
-        sleep = mocker.patch("time.sleep")
+        pausas = relogio_do_intervalo(mocker)
         self._baixar(None)
-        sleep.assert_not_called()
+        assert pausas == []
 
     @pytest.mark.parametrize(("paginas", "pedidas", "baixadas"), [([3, 1, 2], [3, 2], [3, 1, 2]), ([2], [2], [2])])
     def test_pagina_1_ja_baixada_nao_sai_de_buscar(self, paginas, pedidas, baixadas):

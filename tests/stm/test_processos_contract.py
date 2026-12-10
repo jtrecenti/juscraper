@@ -39,6 +39,7 @@ def _add_aer(pagina: int, *, body: str | None = None) -> None:
 def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
     """O contador "1 - 200 de 214" dá duas páginas, de 200 processos, com ``start`` 0 e 200."""
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     _add_aer(1)
     _add_aer(2)
 

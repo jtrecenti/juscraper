@@ -44,7 +44,7 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any] | None]) -> None
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr(datajud_client.time, "sleep", lambda _: None)
+    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
 
 
 @responses.activate

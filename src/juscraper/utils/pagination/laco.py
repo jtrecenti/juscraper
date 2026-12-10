@@ -1,7 +1,6 @@
 """O laço de páginas comum dos raspadores, com coleta parcial e conferência."""
 from __future__ import annotations
 
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -12,6 +11,7 @@ from tqdm import tqdm
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro
+from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
@@ -91,11 +91,12 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None,
     itens: str = "resultados",
     retomada: Retomada | None = None,
+    intervalo: IntervaloEntrePedidos | None = None,
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
     A menor página pedida sai primeiro, e ``contagem`` lê nela os totais. As demais saem na ordem pedida, uma vez
-    cada, com ``sleep_time`` antes de cada requisição, e as além do total vão
+    cada, a ``sleep_time`` ou mais do fim da requisição anterior, e as além do total vão
     para o log, sem requisição (ver :func:`paginas_no_intervalo`). O retorno
     traz só as páginas pedidas, na ordem pedida. Toda resposta, inclusive a
     primeira, sai de ``buscar``: é ali que entra a conferência do tipo da
@@ -126,7 +127,9 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             :class:`~juscraper.core.exceptions.ColetaParcialError` com esse
             DataFrame: o trabalho feito não se perde. Obrigatório, para que
             nenhum portal novo fique sem a coleta parcial.
-        sleep_time: Segundos de espera antes de cada requisição depois da primeira.
+        sleep_time: O intervalo mínimo, em segundos, entre o fim de uma
+            requisição e o começo da seguinte: o tempo de ler e conferir a
+            página abate da espera (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`).
         teto: A última página que o portal entrega. A página pedida além dela
             levanta ``ValueError`` antes de qualquer requisição
             (:func:`recusar_alem_do_teto`); com ``paginas=None`` e total
@@ -161,6 +164,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             pasta. A falha com página gravada, desta sessão ou de outra,
             levanta ``ColetaParcialError`` com todas elas em ``.resultado`` e a
             mensagem da retomada, sem ``mensagem_parcial``.
+        intervalo: O intervalo de quem chama, que separa também os pedidos
+            dele (a página 1, as listas de um índice, as tentativas dentro de
+            ``buscar``). Sem ele, um novo, em que a ``pagina_1`` conta como
+            pedido que acabou de chegar.
 
     Raises:
         ColetaParcialError: Quando uma página falha depois de outra pedida já
@@ -176,15 +183,20 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         TypeError: A ``Contagem`` já lida sem ``pagina_1``.
     """
     _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
+    if intervalo is None:
+        intervalo = IntervaloEntrePedidos()
+        if pagina_1 is not None:
+            intervalo.marcar_pedido()
+    pedir = _espacado(buscar, intervalo, sleep_time)
     if retomada is not None:
         _ColetaRetomavel(
-            retomada, paginas, buscar, contagem, tribunal=tribunal, ler_parcial=ler_parcial,
-            sleep_time=sleep_time, teto=teto, itens_da_pagina=itens_da_pagina, itens=itens,
+            retomada, paginas, pedir, contagem, tribunal=tribunal, ler_parcial=ler_parcial,
+            teto=teto, itens_da_pagina=itens_da_pagina, itens=itens,
         ).baixar(pagina_1)
         return []
     if pagina_1 is None:
         inicial = menor_pagina(paginas)
-        first = buscar(inicial)
+        first = pedir(inicial)
     else:
         inicial, first = 1, pagina_1
     lida = contagem if isinstance(contagem, Contagem) else contagem(first)
@@ -202,16 +214,26 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         if pagina == inicial:
             resultados.append(first)
             continue
-        if sleep_time:
-            time.sleep(sleep_time)
         try:
-            conteudo = buscar(pagina)
+            conteudo = pedir(pagina)
             conferir(pagina, conteudo)
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             parcial.levantar(resultados, validas[posicao:], exc)
             raise
         resultados.append(conteudo)
     return resultados
+
+
+def _espacado(
+    buscar: Callable[[int], _Pagina], intervalo: IntervaloEntrePedidos, sleep_time: float
+) -> Callable[[int], _Pagina]:
+    """``buscar`` com cada requisição a ``sleep_time`` ou mais do fim da anterior, pelo ``intervalo``."""
+
+    def pedir(pagina: int) -> _Pagina:
+        with intervalo.pedido(sleep_time):
+            return buscar(pagina)
+
+    return pedir
 
 
 def _recusar_argumentos(
@@ -295,7 +317,6 @@ class _ColetaRetomavel(Generic[_Pagina]):
     contagem: Contagem | Callable[[_Pagina], Contagem]
     tribunal: str
     ler_parcial: Callable[[list[_Pagina]], pd.DataFrame]
-    sleep_time: float
     teto: int | None
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
     itens: str
@@ -319,7 +340,7 @@ class _ColetaRetomavel(Generic[_Pagina]):
             # A menor pedida traz o total de agora; a primeira que falta pouparia uma requisição, mas, com o total
             # encolhido, pode estar além do fim, e a coleta falharia em toda retomada.
             inicial = menor_pagina(self.paginas)
-            first = self._pedir(inicial, primeira=True)
+            first = self._pedir(inicial)
         lida = self.contagem if isinstance(self.contagem, Contagem) else self.contagem(first)
         if completa:  # só com a ``pagina_1``: o portal abre a busca também com a pasta completa
             self._avisar_da_completa(lida)
@@ -374,9 +395,7 @@ class _ColetaRetomavel(Generic[_Pagina]):
             self._levantar(exc)
             raise
 
-    def _pedir(self, pagina: int, *, primeira: bool = False) -> _Pagina:
-        if self.sleep_time and not primeira:
-            time.sleep(self.sleep_time)
+    def _pedir(self, pagina: int) -> _Pagina:
         try:
             return self.buscar(pagina)
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar

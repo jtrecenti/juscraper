@@ -27,7 +27,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpe.download import _levantar_parcial_dos_meios
 from juscraper.utils.pagination import levantar_coleta_parcial
-from tests._helpers import com_nota, load_sample, urlencoded_body_subset_matcher
+from tests._helpers import com_nota, load_sample, relogio_do_intervalo, urlencoded_body_subset_matcher
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
     BOTAO_MONOCRATICAS,
@@ -70,6 +70,25 @@ def test_sem_meio_busca_os_fisicos_e_depois_os_eletronicos(mocker):
     assert len(responses.calls) == 8
     assert list(df["meio_tramitacao"]) == ["FISICO"] * 10 + ["ELETRONICO"] * 10
     assert df["processo"].nunique() == 20
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_busca_dos_eletronicos_sai_a_sleep_time_do_fim_da_dos_fisicos(mocker):
+    """Oito pedidos, sete pausas: o GET que abre a busca dos eletrônicos também espera ``sleep_time``.
+
+    Cada meio faz quatro pedidos (GET, busca, escolha e página 2), com três
+    pausas entre eles. A sétima é a do intervalo entre os meios, antes do GET
+    que abre a sessão dos eletrônicos.
+    """
+    pausas = relogio_do_intervalo(mocker)
+    _add_busca("FISICO", "simples_resultado.html", "simples_pagina_02.xml")
+    _add_busca("ELETRONICO", "eletronico_resultado.html", "eletronico_pagina_02.xml")
+
+    brutos = jus.scraper("tjpe", sleep_time=0.25).cjsg_download("dano moral", paginas=range(1, 3))
+
+    assert len(brutos) == 4
+    assert len(responses.calls) == 8
+    assert pausas == [0.25] * 7
 
 
 @pytest.mark.parametrize("meio", ["", "  "])

@@ -525,7 +525,7 @@ def test_politica_chega_ao_documento(mocker):
 
 
 # ---------------------------------------------------------------------------
-# Aviso aponta para quem chamou; pausa também depois de falha
+# Aviso aponta para quem chamou; a falha também conta para a pausa
 # ---------------------------------------------------------------------------
 
 
@@ -545,11 +545,14 @@ def test_falha_da_listagem_tambem_pausa(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.25)
     scraper.auth(_jwt())
     pausa = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
+    _add_lista(CNJ_2, status=403, json={"erro": "negado"})
 
     with pytest.warns(UserWarning, match="falharam"):
-        scraper.cpopg(CNJ_1)
+        scraper.cpopg([CNJ_1, CNJ_2])
 
+    # A listagem que falhou conta como pedido: a seguinte espera sleep_time do fim dela.
     pausa.assert_called_once_with(0.25)
 
 

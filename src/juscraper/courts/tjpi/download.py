@@ -1,11 +1,11 @@
 """Downloads raw results from the TJPI jurisprudence search (HTML scraping)."""
 import re
-import time
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
 
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -167,7 +167,7 @@ def cjsg_download_manager(
             uso normal e ``TJPIScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
+        sleep_time: Intervalo mínimo (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
@@ -186,9 +186,12 @@ def cjsg_download_manager(
             a menor pedida que veio com o aviso, se a página 1 informa um
             total que a alcança). Herda de ``ValueError``.
     """
+    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a página 1 pedida só para o total
+
     def _get_page(pagina_1based: int) -> str:
         params = build_cjsg_params(inp, page=pagina_1based)
-        resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
+        with intervalo.pedido(sleep_time):
+            resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
         resp.encoding = "utf-8"
         return resp.text
 
@@ -200,7 +203,6 @@ def cjsg_download_manager(
         if primeira == 1 or lida.n_resultados:
             return lida
         # A página além do total traz o aviso de busca vazia, que conta 0; o total da busca sai da página 1.
-        time.sleep(sleep_time)
         return _contagem(_get_page(1))
 
     return baixar_paginas_pedidas(
@@ -213,4 +215,5 @@ def cjsg_download_manager(
         itens_da_pagina=_jurisprudencias,
         itens="jurisprudências",
         retomada=retomada,
+        intervalo=intervalo,
     )

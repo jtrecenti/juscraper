@@ -438,9 +438,10 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_download_documents_limite_conta_so_linhas_produzidas_e_sleep_so_apos_sucesso(mocker):
-    """Metadata inválida ou sem UUID não consome limite nem dispara pausa."""
+def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
+    """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     scraper = _authenticated_scraper(sleep_time=0.25)
     documentos = [
         "metadata-invalida",
@@ -455,9 +456,16 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_sleep_so_apos_su
         status=200,
     )
 
-    df = scraper.download_documents(_base_df(documentos), max_docs_per_process=1)
+    responses.add(
+        responses.GET,
+        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_2}/texto",
+        body=load_sample("jusbr", "documents/text_typical.txt"),
+        status=200,
+    )
 
-    assert df["idDocumento"].tolist() == ["valido-1"]
+    df = scraper.download_documents(_base_df(documentos), max_docs_per_process=2)
+
+    assert df["idDocumento"].tolist() == ["valido-1", "valido-2"]
     sleep.assert_called_once_with(0.25)
 
 

@@ -17,7 +17,6 @@ Resposta 200 cujo corpo não tem a forma esperada levanta
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
 from functools import partial
 from itertools import chain
@@ -35,6 +34,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RequestFn
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json_objeto, exigir_json, tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
@@ -312,10 +312,12 @@ def paginar_pesquisa(
         retomada, lambda linhas: tabela(linhas or [], COLUNAS_PESQUISA),
         ate=None if permitidas is None else maior_pagina(permitidas),
     )
+    intervalo = IntervaloEntrePedidos()
     while coleta.por_pedir:
         pagina = coleta.unidade
         try:
-            lida = ler_pagina(cast("list[Any] | None", coleta.cursor), pagina)
+            with intervalo.pedido(sleep_time):
+                lida = ler_pagina(cast("list[Any] | None", coleta.cursor), pagina)
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             levantar_parcial_da_pesquisa(list(chain.from_iterable(coleta.guardadas)), pagina, exc)
             raise
@@ -326,8 +328,6 @@ def paginar_pesquisa(
         coleta.guardar(page_rows if pagina_pedida(permitidas, pagina) else [], search_after or None)
         if not search_after or not page_rows or not coleta.por_pedir:
             break
-        if sleep_time:
-            time.sleep(sleep_time)
     coleta.concluir()
     return list(chain.from_iterable(coleta.guardadas))
 

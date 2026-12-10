@@ -58,6 +58,7 @@ def test_listar_processos_typical_multi_page(mocker):
     """Two POSTs: page 1 with no ``search_after``; page 2 with the sort
     cursor lifted from page 1's last hit."""
     pausa = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     sample_p1 = json.loads(
         load_sample("datajud", "listar_processos/results_normal_page_01.json")
     )

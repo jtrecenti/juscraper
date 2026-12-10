@@ -8,7 +8,7 @@ import pytest
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_das_linhas, rotulo_da_linha
 
 LOTE = DownloadEmLote(
     origem="tabela",
@@ -166,3 +166,40 @@ def test_rotulo_da_linha_sem_a_coluna():
     (linha,) = pd.DataFrame({"outra": [1]}).itertuples(index=False)
 
     assert rotulo_da_linha(linha, "processo") == "(sem processo)"
+
+
+def _impressao(processos, codigos, dtype=None):
+    return impressao_das_linhas(
+        pd.DataFrame({"processo": processos, "codigo": pd.Series(codigos, dtype=dtype), "outra": range(len(codigos))}),
+        ("processo", "codigo"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("codigos", "dtype"),
+    [
+        # O código do cjsg (texto ou int) e o da mesma tabela lida de CSV ou parquet com célula vazia (float).
+        ([3834193.0, 12.0], "float64"),
+        ([3834193, 12], "int64"),
+        ([3834193, 12], "Int64"),
+        (["3834193", " 12 "], object),
+        ([3834193.0, 12.0], "float32"),
+    ],
+)
+def test_impressao_das_linhas_le_cada_celula_como_o_codigo(codigos, dtype):
+    assert _impressao(["a", "b"], codigos, dtype) == _impressao(["a", "b"], ["3834193", "12"])
+
+
+@pytest.mark.parametrize("vazia", [None, float("nan"), pd.NA, pd.NaT, "", "  "])
+def test_impressao_das_linhas_le_toda_celula_vazia_igual(vazia):
+    assert _impressao(["a", vazia], ["1", vazia], object) == _impressao(["a", None], ["1", None], object)
+
+
+def test_impressao_das_linhas_separa_outra_tabela():
+    original = _impressao(["a", "b"], ["1", "2"])
+
+    assert _impressao(["b", "a"], ["2", "1"]) != original
+    assert _impressao(["a", "b"], ["1", "3"]) != original
+    assert _impressao(["a", "b"], [1.5, 2.0]) != original
+    # O ``bool`` não é código: não se confunde com a célula vazia.
+    assert _impressao(["a", "b"], [True, None], object) != _impressao(["a", "b"], [None, None], object)

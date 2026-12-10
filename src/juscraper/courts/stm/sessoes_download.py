@@ -10,7 +10,6 @@ pede cookie nem captcha (sondagem de 06/12/2026).
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -20,6 +19,7 @@ from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_ENTRADA_INVALIDA, avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
@@ -118,11 +118,10 @@ def baixar_pauta(request_fn: RequestFn, id_sessao: str, *, sleep_time: float = 0
     paginas: list[dict[str, Any]] = []
     vistos: list[object] = []
     total = None
+    intervalo = IntervaloEntrePedidos()  # entre os trechos de uma mesma pauta, como entre as páginas de uma busca
     while total is None or len(vistos) < total:
-        if paginas:
-            # Pausa entre os trechos de uma mesma pauta, como entre as páginas de uma busca.
-            time.sleep(sleep_time)
-        pagina = pedir_datatables(request_fn, ACAO_PAUTA, build_pauta_data(id_sessao, len(vistos)))
+        with intervalo.pedido(sleep_time):
+            pagina = pedir_datatables(request_fn, ACAO_PAUTA, build_pauta_data(id_sessao, len(vistos)))
         total, registros = registros_da_pagina(pagina, etapa="pauta")
         if not registros:
             break

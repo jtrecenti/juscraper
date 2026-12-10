@@ -39,7 +39,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpe.download import BASE_URL
 from juscraper.courts.tjpe.parse import cjsg_parse
-from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
+from tests._helpers import load_sample, relogio_do_intervalo, urlencoded_body_subset_matcher, urls_enviadas
 from tests.tjpe.test_cjsg_pagination_unit import resultado_sem_cabecalho_com_aviso_na_ementa
 
 CONSULTA_URL = f"{BASE_URL}/consulta.xhtml"
@@ -217,6 +217,28 @@ def test_cjsg_simples_typical(mocker):
     assert df["processo"].nunique() > 1, (
         "todos os processos iguais — paginacao suspeita"
     )
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_pausa_de_sleep_time_entre_cada_passo(mocker):
+    """Cada pedido depois do primeiro sai a ``sleep_time`` do anterior, inclusive a busca depois do GET da sessão.
+
+    Quatro pedidos (GET da consulta, busca, escolha dos acórdãos e AJAX da
+    página 2), três pausas: a da busca é a de ``_abrir_busca``; as da
+    escolha e da página 2, as do laço de ``baixar_com_teto``.
+    """
+    pausas = relogio_do_intervalo(mocker)
+    _add_get_consulta()
+    _add_busca("cjsg/simples_resultado.html")
+    _add_post_ajax("cjsg/simples_pagina_02.xml")
+
+    brutos = jus.scraper("tjpe", sleep_time=0.25).cjsg_download(
+        "dano moral", paginas=range(1, 3), meio_tramitacao="FISICO"
+    )
+
+    assert len(brutos) == 2
+    assert len(responses.calls) == 4
+    assert pausas == [0.25] * 3
 
 
 @responses.activate(registry=OrderedRegistry)

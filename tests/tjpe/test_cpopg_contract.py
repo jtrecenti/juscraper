@@ -534,7 +534,7 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 @responses.activate
 def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
-    mocker.patch("juscraper.courts._trf.base.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.sleep")
     _form()
     _busca("cpopg/search_sessao_expirada.html")
 
@@ -553,7 +553,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
     """
     sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
     for _ in range(2):
         _form()
         _busca()

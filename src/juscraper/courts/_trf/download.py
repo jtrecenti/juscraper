@@ -39,7 +39,6 @@ sessão e tente de novo.
 from __future__ import annotations
 
 import re
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
@@ -773,10 +772,9 @@ def com_paginas_extras(
     esperada = tabela.pagina
     extras: list[str] = []
     for pagina in range(2, paginacao.n_pags + 1):
-        html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
+        with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+            html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
         linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
         paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())
         extras.append(html)
-        if scraper.sleep_time:
-            time.sleep(scraper.sleep_time)
     return tabela.mesclar(detail_html, extras)

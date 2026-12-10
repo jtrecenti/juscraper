@@ -402,7 +402,8 @@ class EsajSearchScraper(HTTPScraper):
             sleep_time=sleep_time,
             **kwargs,
         )
-        self._intervalo_documento = IntervaloEntrePedidos()
+        # Um intervalo para todos os pedidos da instância: páginas do cjsg e documentos.
+        self._intervalo = IntervaloEntrePedidos()
 
     def _get_espacado(self, url: str, **kwargs: Any) -> requests.Response:
         """GET com retry que guarda ``sleep_time`` desde o pedido anterior.
@@ -412,7 +413,7 @@ class EsajSearchScraper(HTTPScraper):
         de :class:`~juscraper.core.intervalo.IntervaloEntrePedidos`, por instância.
         """
         headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
-        with self._intervalo_documento.pedido(self.sleep_time):
+        with self._intervalo.pedido(self.sleep_time):
             return self._request_with_retry("GET", url, headers=headers, perfil="documento", **kwargs)
 
     # --- search template ------------------------------------------------

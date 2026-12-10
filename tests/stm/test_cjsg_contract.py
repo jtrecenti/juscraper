@@ -34,6 +34,7 @@ def _add_page(pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa"
 def test_cjsg_paginas_none_baixa_todas(mocker):
     """O contador "1 - 100 de 205" dá três páginas, com ``start`` 0, 100 e 200."""
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
     _add_page('"corrupção ativa"', 3, "results_normal_page_03.html")

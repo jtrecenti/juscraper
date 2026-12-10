@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -13,6 +12,7 @@ import requests
 from bs4 import BeautifulSoup, Tag
 
 from ...core.download import gravar_textos
+from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
@@ -41,11 +41,15 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     *,
     retomada: Retomada | None = None,
     tabela_do_processo: TabelaDoProcesso | None = None,
+    intervalo: IntervaloEntrePedidos | None = None,
 ) -> dict[str, str]:
     """Downloads the HTML of one or more processes from the CPOSG.
 
     Com ``retomada``, cada processo vai para a pasta como
     ``tabela_do_processo``, obrigatória com ela (:func:`~._falhas.baixar_processos`).
+    Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
+    ``intervalo``: o raspador passa o da instância, que separa também as
+    chamadas seguidas; ``None``, um novo, e o primeiro processo não espera.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -64,12 +68,12 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     # leria o download_path inteiro, inclusive os arquivos do cpopg.
     Path(download_path, 'cposg').mkdir(parents=True, exist_ok=True)
 
+    # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
+    intervalo = intervalo or IntervaloEntrePedidos()
+
     def baixar(id_cnj: str) -> bool:
-        try:
+        with intervalo.pedido(sleep_time):
             return _cposg_download_html_single(id_cnj, session, u_base, download_path, sleep_time) is not None
-        finally:
-            # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
-            time.sleep(sleep_time)
 
     return baixar_processos(
         id_cnj_list, Path(download_path, 'cposg'), baixar, logger,

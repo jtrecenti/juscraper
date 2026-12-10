@@ -137,7 +137,7 @@ def test_instancias_diferentes_dividem_o_intervalo(mocker, tmp_path):
     # O serviço não distingue as instâncias: a segunda espera pelo pedido da primeira.
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=[100.0, 103.0, 110.0])
+    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 103.0, 110.0])
     espera = mocker.patch("juscraper.core.intervalo.time.sleep")
 
     jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
@@ -180,7 +180,7 @@ def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
 def test_lote_guarda_sleep_time_entre_os_pedidos(mocker, tmp_path):
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=[100.0, 100.5, 111.0])
+    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 100.5, 111.0])
     espera = mocker.patch("juscraper.core.intervalo.time.sleep")
 
     df = jus.scraper("tse").baixar_inteiros_teores(["2972172", "3522031"], diretorio=str(tmp_path))
