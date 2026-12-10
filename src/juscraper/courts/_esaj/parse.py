@@ -471,6 +471,10 @@ def parse_arvore(html: str) -> pd.DataFrame:
     return pd.DataFrame(linhas, columns=_ARVORE_COLUNAS)
 
 
+EXTENSOES_DE_PAGINA = frozenset({".htm", ".html"})
+"""As extensões das páginas que :func:`ler_diretorio` lê."""
+
+
 def ler_diretorio(
     diretorio: Path,
     ler_pagina: Callable[[Path], pd.DataFrame],
@@ -502,8 +506,11 @@ def ler_diretorio(
         ValueError: Quando todos os arquivos falham.
     """
     # Em ordem: a listagem do sistema de arquivos não tem ordem garantida (o ext4 não ordena), e ela
-    # decide a ordem das linhas.
-    arquivos = sorted(f for f in diretorio.rglob("*.ht*") if f.is_file())
+    # decide a ordem das linhas. Pela extensão, e não só pelo glob: ``*.ht*`` pega também o temporário
+    # (``cjsg_00001.html.tmp``) que uma queda no meio da gravação deixa.
+    arquivos = sorted(
+        f for f in diretorio.rglob("*.ht*") if f.is_file() and f.suffix.lower() in EXTENSOES_DE_PAGINA
+    )
     resultados = []
     falhas: list[tuple[Path, Exception]] = []
     for arquivo in tqdm(arquivos, desc="Processando documentos"):

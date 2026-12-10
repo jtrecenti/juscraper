@@ -8,6 +8,7 @@ outro gerador.
 """
 import ast
 from pathlib import Path
+from typing import TypeGuard
 
 import pytest
 
@@ -27,7 +28,15 @@ from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
 from juscraper.courts.tse import download as tse
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._ast_do_pacote import (
+    argumento_nomeado,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_de,
+    nomes_em,
+    nos_com_escopo,
+    nos_da_arvore,
+)
 from tests._helpers import PDF_FALSO, load_sample_bytes
 
 PDFS_REAIS = [
@@ -168,6 +177,96 @@ def test_temporario_so_pelo_helper():
     assert achados == [], "use juscraper.core.download.gravar_arquivo / gravar_textos (ou temporario)"
 
 
+#: Gravações em disco fora de ``core/download.py`` que não passam pelo helper, por ``módulo::função``, com o motivo.
+GRAVACOES_PROPRIAS = {
+    "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
+    "courts/stf/_checkpoint.py::Checkpoint._write": "pasta antiga do STF (sai na 0.8.0): nome único, com fsync",
+    "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
+    "utils/pagination/retomada.py::_Pasta.acrescentar": "o indice.jsonl só cresce, e a leitura isola a linha cortada",
+}
+
+#: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
+_LETRAS_DE_ESCRITA = frozenset("wax+")
+_FLAGS_DE_ESCRITA = frozenset({"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"})
+
+
+def _modo_de_open(chamada: ast.Call) -> ast.expr | None:
+    """O modo de ``open(arq, modo)``, ``os.fdopen(fd, modo)`` ou ``Path.open(modo)``; ``None`` sem modo (leitura)."""
+    if (modo := argumento_nomeado(chamada, "mode")) is not None:
+        return modo
+    posicao = 0 if isinstance(chamada.func, ast.Attribute) and chamada.func.attr == "open" else 1
+    return chamada.args[posicao] if len(chamada.args) > posicao else None
+
+
+def _escreve_em_disco(no: ast.AST) -> TypeGuard[ast.Call]:
+    """``write_text``, ``write_bytes`` ou ``open`` com modo de escrita (ou modo que a AST não lê)."""
+    if not isinstance(no, ast.Call):
+        return False
+    nome = nome_chamado(no)
+    if nome in {"write_text", "write_bytes"}:
+        return True
+    if isinstance(no.func, ast.Attribute) and nome_de(no.func.value) == "os" and nome == "open":
+        return bool(nomes_em(no) & _FLAGS_DE_ESCRITA)
+    modo = _modo_de_open(no) if nome in {"open", "fdopen"} else None
+    if isinstance(modo, ast.Constant) and isinstance(modo.value, str):
+        return bool(set(modo.value) & _LETRAS_DE_ESCRITA)
+    return modo is not None
+
+
+def test_gravacao_em_disco_so_pelo_helper():
+    """Todo arquivo que o pacote grava passa por ``gravar_arquivo`` ou ``gravar_textos`` (temporário renomeado).
+
+    O ``write_text`` ou o ``open(..., "w")`` direto no destino deixa, numa
+    queda no meio da escrita, o arquivo cortado com o nome final, que o
+    parse lê como completo e a retomada toma por baixado (eram as páginas do
+    ``cjsg`` e do ``cjpg`` do eSAJ). Reprova ``write_text``, ``write_bytes``
+    e ``open``/``fdopen``/``os.open`` que escrevem em qualquer função fora de
+    ``core/download.py``, salvo as de :data:`GRAVACOES_PROPRIAS`.
+    """
+    achados = [
+        f"{rel}:{no.lineno} ({escopo})"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel != "core/download.py"
+        for escopo, no, _ in nos_com_escopo(arvore)
+        if _escreve_em_disco(no) and f"{rel}::{escopo}" not in GRAVACOES_PROPRIAS
+    ]
+    assert achados == [], "grave por juscraper.core.download.gravar_arquivo / gravar_textos"
+
+
+def test_gravacoes_proprias_ainda_gravam():
+    """Cada exceção de :data:`GRAVACOES_PROPRIAS` ainda grava por conta própria; a que mudou sai da lista."""
+    gravam = {
+        f"{rel}::{escopo}"
+        for rel, arvore in arvores_do_pacote().items()
+        for escopo, no, _ in nos_com_escopo(arvore)
+        if _escreve_em_disco(no)
+    }
+    assert set(GRAVACOES_PROPRIAS) <= gravam
+
+
+@pytest.mark.parametrize(
+    ("trecho", "escreve"),
+    [
+        ('p.write_text("x")', True),
+        ('p.write_bytes(b"x")', True),
+        ('open(p, "w")', True),
+        ('open(p, mode="ab")', True),
+        ('p.open("x")', True),
+        ('p.open("r+")', True),
+        ("open(p, modo)", True),
+        ('os.fdopen(fd, "w")', True),
+        ("os.open(p, os.O_WRONLY | os.O_CREAT)", True),
+        ("open(p)", False),
+        ('open(p, "rb")', False),
+        ('p.open(encoding="utf-8")', False),
+        ("os.open(p, os.O_RDONLY)", False),
+        ("p.read_text()", False),
+    ],
+)
+def test_escreve_em_disco_le_o_modo(trecho, escreve):
+    assert _escreve_em_disco(ast.parse(trecho, mode="eval").body) is escreve
+
+
 @pytest.mark.parametrize(
     "erro",
     [
@@ -236,6 +335,8 @@ GRAVACOES_DE_ARQUIVO = {
     "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
     "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
+    "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
+    "courts/_esaj/cjpg_download.py": "as páginas do cjpg, em pasta nova a cada chamada (pasta_da_chamada)",
 }
 
 

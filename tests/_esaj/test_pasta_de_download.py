@@ -7,6 +7,7 @@ reler a página perdida. Os contratos usam as capturas reais do TJMS, que tem
 os dois endpoints, e o leitor de um arquivo falha por monkeypatch.
 """
 
+import errno
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -224,6 +225,66 @@ def test_download_do_cjpg_que_falha_sem_pagina_gravada_apaga_a_pasta(tmp_path, m
 
     assert list((tmp_path / "cjpg").iterdir()) == []
     assert not getattr(erro, "__notes__", None)
+
+
+class _ArquivoQueCai:
+    """O arquivo aberto para escrita que grava metade do conteúdo e cai com disco cheio."""
+
+    def __init__(self, arquivo):
+        self._arquivo = arquivo
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self._arquivo.close()
+
+    def write(self, conteudo):
+        self._arquivo.write(conteudo[: len(conteudo) // 2])
+        self._arquivo.flush()
+        raise OSError(errno.ENOSPC, "disco cheio")
+
+
+def _gravacao_que_cai_em(monkeypatch, prefixo: str) -> None:
+    """A escrita do arquivo cujo nome começa com ``prefixo`` cai no meio, como numa queda do processo."""
+    abrir = Path.open
+
+    def abrir_e_cair(self, mode="r", *args, **kwargs):
+        arquivo = abrir(self, mode, *args, **kwargs)
+        return _ArquivoQueCai(arquivo) if "w" in mode and self.name.startswith(prefixo) else arquivo
+
+    monkeypatch.setattr(Path, "open", abrir_e_cair)
+
+
+def test_queda_no_meio_da_gravacao_nao_deixa_pagina_cortada(busca, monkeypatch):
+    """A página 2 que cai no meio da escrita não fica na pasta com o nome final.
+
+    Antes, o ``cjsg`` gravava por ``open("w")`` e o ``cjpg`` por
+    ``write_text`` direto no destino: a página cortada ficava como
+    ``<endpoint>_00002.html``, que o parse lia como página completa.
+    """
+    _gravacao_que_cai_em(monkeypatch, f"{busca.nome}_00002")
+
+    with pytest.raises(OSError, match="disco cheio"):
+        busca.buscar()
+
+    assert [p.name for p in _pasta_unica(busca.pasta).iterdir()] == [f"{busca.nome}_00001.html"]
+
+
+def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
+    """O temporário (``cjsg_00002.html.tmp``) que uma queda deixa não é lido como página."""
+    (tmp_path / "cjsg_00001.html").write_text("<html></html>")
+    (tmp_path / "cjsg_00002.html.tmp").write_text("<html><body>cort")
+    (tmp_path / "cjsg_00003.htm").write_text("<html></html>")
+    lidos: list[str] = []
+
+    def ler(arquivo: Path) -> pd.DataFrame:
+        lidos.append(arquivo.name)
+        return pd.DataFrame()
+
+    esaj_parse.ler_diretorio(tmp_path, ler, [], endpoint="cjsg")
+
+    assert lidos == ["cjsg_00001.html", "cjsg_00003.htm"]
 
 
 def _interromper_depois_da_pagina_1(download_path: Path) -> None:
