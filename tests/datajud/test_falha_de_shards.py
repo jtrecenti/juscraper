@@ -16,7 +16,13 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import ColetaParcialError
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
+
+
+@pytest.fixture(autouse=True)
+def sem_espera(mocker):
+    """O intervalo entre as páginas com o relógio parado e sem dormir."""
+    relogio_do_intervalo(mocker)
 
 
 def _shards(failed: int, total: int = 5) -> dict[str, int]:
@@ -46,7 +52,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any]]) -> list[dict[s
         return next(respostas)
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
     return chamadas
 
 

@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts.tse.client import TSEScraper
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL, InteiroTeorIndisponivelError, LimiteDeRequisicoesError
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 
 PDF_PURO = load_sample_bytes("tse", "inteiro_teor/pdf_puro.bin")
 ENVELOPE = load_sample_bytes("tse", "inteiro_teor/envelope_multipart.bin")
@@ -137,19 +137,18 @@ def test_instancias_diferentes_dividem_o_intervalo(mocker, tmp_path):
     # O serviço não distingue as instâncias: a segunda espera pelo pedido da primeira.
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 103.0, 110.0])
-    espera = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker, 100.0, 103.0, 110.0)
 
     jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
     jus.scraper("tse", sleep_time=5).baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
 
     # Vale o ``sleep_time`` da instância que faz o pedido: faltam 2 dos 5 s.
-    espera.assert_called_once_with(2.0)
+    assert pausas == [2.0]
 
 
 @pytest.fixture
 def sem_espera(mocker):
-    return mocker.patch("juscraper.core.intervalo.time.sleep")
+    relogio_do_intervalo(mocker)
 
 
 @responses.activate
@@ -180,12 +179,11 @@ def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
 def test_lote_guarda_sleep_time_entre_os_pedidos(mocker, tmp_path):
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 100.5, 111.0])
-    espera = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker, 100.0, 100.5, 111.0)
 
     df = jus.scraper("tse").baixar_inteiros_teores(["2972172", "3522031"], diretorio=str(tmp_path))
 
-    espera.assert_called_once_with(9.5)
+    assert pausas == [9.5]
     assert df["motivo_falha"].isna().all()
 
 

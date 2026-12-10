@@ -33,6 +33,7 @@ from urllib3.exceptions import ProtocolError
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.intervalo import IntervaloEntrePedidos
 
 logger = logging.getLogger("juscraper.core.http")
 
@@ -350,6 +351,21 @@ class HTTPScraper(BaseScraper):
         self.set_verbose(verbose)
         self.set_download_path(download_path)
         self.sleep_time = sleep_time
+        self._intervalo = IntervaloEntrePedidos()
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """O intervalo que separa a ``sleep_time`` ou mais os pedidos da instância ao portal.
+
+        Um por instância, criado no construtor: a subclasse e os módulos de
+        download da família o usam em ``with ....pedido(self.sleep_time):``,
+        sem criar o seu (``CONTRIBUTING.md`` > **Pausa entre pedidos**). As
+        threads que compartilham a instância compartilham a espera e a trava
+        (TJSP ``cpopg`` e ``cposg``). O pedido que tem intervalo próprio (um
+        laço, as peças do ``_pje_api``, o inteiro teor do STM e do TSE) usa
+        outro objeto.
+        """
+        return self._intervalo
 
     @classmethod
     def _merge_politica(

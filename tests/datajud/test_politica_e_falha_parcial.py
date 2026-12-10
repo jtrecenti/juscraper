@@ -16,10 +16,16 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
 
 URL_TJSP = "https://api-publica.datajud.cnj.jus.br/api_publica_tjsp/_search"
 RESPOSTA_VAZIA = {"hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}}
+
+
+@pytest.fixture(autouse=True)
+def sem_espera(mocker):
+    """O intervalo entre as páginas com o relógio parado e sem dormir."""
+    relogio_do_intervalo(mocker)
 
 
 def _pagina(pagina: int, *, tamanho: int = 10, total: int = 25, relation: str = "eq") -> dict[str, Any]:
@@ -44,7 +50,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any] | None]) -> None
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
 
 
 @responses.activate

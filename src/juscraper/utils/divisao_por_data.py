@@ -502,7 +502,7 @@ class _Coleta(Generic[_Pagina]):
         self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         # Os dias que sozinhos passam do alcance, com a contagem de cada um, para o aviso do fim da coleta.
         self.dias_cortados: list[tuple[date, int]] = []
-        self._intervalo = IntervaloEntrePedidos()
+        self._entre_paginas = IntervaloEntrePedidos()
         self._primeira = primeira
 
     @property
@@ -530,7 +530,7 @@ class _Coleta(Generic[_Pagina]):
         levantar_coleta_parcial(busca.parse, _sem_repetidos(busca, self.janelas), exc, mensagem, falhas=falhas)
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
-        with self._intervalo.pedido(self.busca.sleep_time):
+        with self._entre_paginas.pedido(self.busca.sleep_time):
             return buscar(pagina)
 
     def _buscar_na(self, janela: IntervaloDeDatas) -> Callable[[int], _Pagina]:

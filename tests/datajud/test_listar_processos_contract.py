@@ -22,7 +22,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from tests._helpers import load_sample, url_enviada
+from tests._helpers import load_sample, relogio_do_intervalo, url_enviada
 from tests.datajud.test_parse import MOVIMENTO
 from tests.fixtures.capture.datajud import build_payload as _payload
 
@@ -57,8 +57,7 @@ def _add_page(alias: str, sample: str | dict, **payload_kwargs) -> None:
 def test_listar_processos_typical_multi_page(mocker):
     """Two POSTs: page 1 with no ``search_after``; page 2 with the sort
     cursor lifted from page 1's last hit."""
-    pausa = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     sample_p1 = json.loads(
         load_sample("datajud", "listar_processos/results_normal_page_01.json")
     )
@@ -88,7 +87,7 @@ def test_listar_processos_typical_multi_page(mocker):
     esperados = [hit["_source"]["numeroProcesso"] for hit in sample_p1["hits"]["hits"] + sample_p2["hits"]["hits"]]
     assert df["numeroProcesso"].tolist() == esperados
     # Uma pausa entre as páginas, com o ``sleep_time`` default (0,5 s); nenhuma depois da última.
-    pausa.assert_called_once_with(0.5)
+    assert pausas == [0.5]
 
 
 @responses.activate

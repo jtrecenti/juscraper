@@ -26,7 +26,7 @@ from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
-from tests._helpers import corpo_form_enviado, load_sample
+from tests._helpers import corpo_form_enviado, load_sample, relogio_do_intervalo
 
 SESSAO_GRANDE = "721758561837668016358601900343"
 OUTRA_SESSAO = "721701701302627142916357521426"
@@ -73,16 +73,15 @@ def _stm(sleep_time: float = 0):
 
 
 @pytest.fixture(autouse=True)
-def sem_espera(mocker):
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
-    return mocker.patch("time.sleep")
+def pausas(mocker):
+    return relogio_do_intervalo(mocker)  # a espera inteira
 
 
 # --- listar_sessoes ---------------------------------------------------------------------------------------
 
 
 @responses.activate
-def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(sem_espera):
+def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(pausas):
     """``recordsTotal`` 304 dá 4 páginas de 100; as pedidas saem com ``start`` 0 e 300, nesta ordem."""
     _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
     _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
@@ -93,7 +92,7 @@ def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(sem_espera):
         ("0", "100", "", ""), ("300", "100", "", ""),
     ]
     assert all(call.request.headers["X-Requested-With"] == "XMLHttpRequest" for call in responses.calls)
-    assert sem_espera.call_args_list == [((2,),)]
+    assert pausas == [2]
     assert list(df.columns) == COLUNAS_SESSOES
     assert len(df) == 104
     assert df["id_sessao"].is_unique

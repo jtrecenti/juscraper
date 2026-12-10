@@ -14,7 +14,13 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
+
+
+@pytest.fixture(autouse=True)
+def sem_espera(mocker):
+    """O intervalo entre as páginas com o relógio parado e sem dormir."""
+    relogio_do_intervalo(mocker)
 
 
 def _page(page: int, *, size: int = 10, include_sort: bool = True, total: int = 1000) -> dict[str, Any]:
@@ -49,7 +55,6 @@ def _install_pages(monkeypatch, pages: Iterable[dict[str, Any] | None]):
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
     return calls
 
 

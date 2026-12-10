@@ -5,29 +5,21 @@ import time
 import pytest
 
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from tests._helpers import relogio_do_intervalo
 
 
-@pytest.fixture
-def espera(mocker):
-    return mocker.patch("juscraper.core.intervalo.time.sleep")
-
-
-def _relogio(mocker, *instantes):
-    return mocker.patch("juscraper.core.intervalo.monotonic", side_effect=instantes)
-
-
-def test_primeiro_pedido_nao_espera(mocker, espera):
-    _relogio(mocker, 100.0)
+def test_primeiro_pedido_nao_espera(mocker):
+    pausas = relogio_do_intervalo(mocker, 100.0)
 
     with IntervaloEntrePedidos().pedido(10):
         pass
 
-    espera.assert_not_called()
+    assert pausas == []
 
 
-def test_espera_so_o_que_falta_desde_o_fim_do_pedido_anterior(mocker, espera):
+def test_espera_so_o_que_falta_desde_o_fim_do_pedido_anterior(mocker):
     # Fim do primeiro em 100; o segundo chega em 103 e termina em 110.
-    _relogio(mocker, 100.0, 103.0, 110.0)
+    pausas = relogio_do_intervalo(mocker, 100.0, 103.0, 110.0)
     intervalo = IntervaloEntrePedidos()
 
     with intervalo.pedido(10):
@@ -35,11 +27,11 @@ def test_espera_so_o_que_falta_desde_o_fim_do_pedido_anterior(mocker, espera):
     with intervalo.pedido(10):
         pass
 
-    espera.assert_called_once_with(7.0)
+    assert pausas == [7.0]
 
 
-def test_intervalo_ja_cumprido_nao_espera(mocker, espera):
-    _relogio(mocker, 100.0, 111.0, 112.0)
+def test_intervalo_ja_cumprido_nao_espera(mocker):
+    pausas = relogio_do_intervalo(mocker, 100.0, 111.0, 112.0)
     intervalo = IntervaloEntrePedidos()
 
     with intervalo.pedido(10):
@@ -47,11 +39,11 @@ def test_intervalo_ja_cumprido_nao_espera(mocker, espera):
     with intervalo.pedido(10):
         pass
 
-    espera.assert_not_called()
+    assert pausas == []
 
 
-def test_pedido_que_falha_tambem_conta(mocker, espera):
-    _relogio(mocker, 50.0, 51.0, 60.0)
+def test_pedido_que_falha_tambem_conta(mocker):
+    pausas = relogio_do_intervalo(mocker, 50.0, 51.0, 60.0)
     intervalo = IntervaloEntrePedidos()
 
     def pedido_que_falha() -> None:
@@ -63,11 +55,11 @@ def test_pedido_que_falha_tambem_conta(mocker, espera):
     with intervalo.pedido(4):
         pass
 
-    espera.assert_called_once_with(3.0)
+    assert pausas == [3.0]
 
 
-def test_intervalo_zero_nao_espera(mocker, espera):
-    _relogio(mocker, 100.0, 100.0)
+def test_intervalo_zero_nao_espera(mocker):
+    pausas = relogio_do_intervalo(mocker, 100.0, 100.0)
     intervalo = IntervaloEntrePedidos()
 
     with intervalo.pedido(0):
@@ -75,11 +67,11 @@ def test_intervalo_zero_nao_espera(mocker, espera):
     with intervalo.pedido(0):
         pass
 
-    espera.assert_not_called()
+    assert pausas == []
 
 
-def test_cada_pedido_usa_o_proprio_intervalo(mocker, espera):
-    _relogio(mocker, 100.0, 101.0, 102.0)
+def test_cada_pedido_usa_o_proprio_intervalo(mocker):
+    pausas = relogio_do_intervalo(mocker, 100.0, 101.0, 102.0)
     intervalo = IntervaloEntrePedidos()
 
     with intervalo.pedido(10):
@@ -87,31 +79,31 @@ def test_cada_pedido_usa_o_proprio_intervalo(mocker, espera):
     with intervalo.pedido(2):
         pass
 
-    espera.assert_called_once_with(1.0)
+    assert pausas == [1.0]
 
 
-def test_pedido_marcado_conta_como_o_anterior(mocker, espera):
+def test_pedido_marcado_conta_como_o_anterior(mocker):
     # A página 1, feita fora do objeto, chega em 100; a 2 começa em 101.
-    _relogio(mocker, 100.0, 101.0, 102.0)
+    pausas = relogio_do_intervalo(mocker, 100.0, 101.0, 102.0)
     intervalo = IntervaloEntrePedidos()
 
     intervalo.marcar_pedido()
     with intervalo.pedido(4):
         pass
 
-    espera.assert_called_once_with(3.0)
+    assert pausas == [3.0]
 
 
-def test_pedido_aninhado_nao_espera_de_novo(mocker, espera):
+def test_pedido_aninhado_nao_espera_de_novo(mocker):
     # O de fora espera até 104; o de dentro começa em 104 e acha o anterior em 100.
-    _relogio(mocker, 100.0, 101.0, 104.0, 105.0, 106.0)
+    pausas = relogio_do_intervalo(mocker, 100.0, 101.0, 104.0, 105.0, 106.0)
     intervalo = IntervaloEntrePedidos()
 
     intervalo.marcar_pedido()
     with intervalo.pedido(4), intervalo.pedido(4):
         pass
 
-    espera.assert_called_once_with(3.0)
+    assert pausas == [3.0]
 
 
 def test_threads_fazem_um_pedido_por_vez():

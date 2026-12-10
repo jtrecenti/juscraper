@@ -32,7 +32,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, relogio_do_intervalo
 
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
 BASE_BINARY_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos"
@@ -440,8 +440,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
     """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     scraper = _authenticated_scraper(sleep_time=0.25)
     documentos = [
         "metadata-invalida",
@@ -466,7 +465,7 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_d
     df = scraper.download_documents(_base_df(documentos), max_docs_per_process=2)
 
     assert df["idDocumento"].tolist() == ["valido-1", "valido-2"]
-    sleep.assert_called_once_with(0.25)
+    assert pausas == [0.25]
 
 
 @responses.activate(registry=OrderedRegistry)

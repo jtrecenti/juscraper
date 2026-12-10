@@ -587,13 +587,12 @@ def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_pag
 
 
 def test_intervalo_entre_todas_as_requisicoes_menos_antes_da_primeira(mocker):
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
+    pausas = relogio_do_intervalo(mocker)
     portal = _Portal(_um_por_dia(25), teto=6)
 
     _baixar(portal, sleep_time=0.5)
 
-    assert [chamada.args for chamada in sleep.call_args_list] == [(0.5,)] * (len(portal.pedidos) - 1)
+    assert pausas == [0.5] * (len(portal.pedidos) - 1)
 
 
 def test_primeira_ja_baixada_conta_como_a_requisicao_anterior(mocker):
@@ -1223,8 +1222,7 @@ def test_janela_sem_lista_a_pedir_nao_pede_nem_espera_o_intervalo(mocker):
     Antes, o índice sem lista era baixado como se fosse a própria lista, e a
     coleta parava; o TJPE fingia a lista vazia, com uma pausa a mais por janela.
     """
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
+    pausas = relogio_do_intervalo(mocker)
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6, pedidas=("a",))
 
     paginas = baixar_com_teto(portal.busca(sleep_time=0.5), None, None, None, auto_chunk=True)
@@ -1232,7 +1230,7 @@ def test_janela_sem_lista_a_pedir_nao_pede_nem_espera_o_intervalo(mocker):
     assert sorted(_ids(paginas)) == list(range(6, 12))
     assert {nome for nome, _ in portal.pedidos_de_lista} == {"a"}
     n_pedidos = len(portal.pedidos) + len(portal.pedidos_de_lista)
-    assert [chamada.args for chamada in sleep.call_args_list] == [(0.5,)] * (n_pedidos - 1)
+    assert pausas == [0.5] * (n_pedidos - 1)
 
 
 def test_aviso_final_separa_a_contagem_do_indice_da_das_listas_baixadas():

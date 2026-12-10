@@ -24,6 +24,7 @@ from tests._helpers import (
     AKAMAI_ACCESS_DENIED,
     AKAMAI_SENSOR_403,
     assert_unknown_kwarg_raises,
+    relogio_do_intervalo,
     timeout_enviado,
     urls_enviadas,
 )
@@ -123,15 +124,14 @@ def test_cpopg_sleep_time_entre_cnjs_e_entre_paginas_dos_recursos(mocker) -> Non
     Dois processos: 7 pausas nas 8 páginas de movimentações do ``normal``, 1
     entre os CNJs e 4 nas 5 do ``paginado``.
     """
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
+    pausas = relogio_do_intervalo(mocker)
     for cenario in ("normal", "paginado"):
         registrar_processo(BASE_URL_1G, "cpopg", cenario)
 
     df = jus.scraper("trf3", sleep_time=0.25).cpopg(["50211226520184036100", CNJ_PAGINADO])
 
     assert df["motivo_falha"].isna().all()
-    assert sleep.call_args_list == [mocker.call(0.25)] * (7 + 1 + 4)
+    assert pausas == [0.25] * (7 + 1 + 4)
 
 
 @responses.activate
