@@ -19,6 +19,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -31,13 +32,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.lote import (
-    LinhasDoItem,
-    celula_vazia,
-    coletar_linhas_por_item,
-    impressao_das_linhas,
-    texto_da_celula,
-)
+from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
@@ -927,7 +922,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         # A célula lida como nos demais lotes: o ``NaN`` que o pandas põe no id
         # ausente (truthy, passaria por ``not``) sai ``""``, e o id, sem espaços.
         id_documento = texto_da_celula(row.get("id_documento"))
-        numero_processo = processo if celula_vazia(row.get("numero_processo")) else row["numero_processo"]
+        numero_processo = texto_da_celula(row.get("numero_processo")) or processo
         if not id_documento:
             # A linha de falha de ``documentos`` não tem id e já foi contada no
             # aviso daquela chamada; o log fica para o documento que veio sem id.

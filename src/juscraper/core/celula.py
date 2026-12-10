@@ -1,0 +1,68 @@
+"""Leitura de uma célula da tabela de entrada (um DataFrame do usuário, que pode ter voltado de CSV ou parquet).
+
+O rótulo dos downloads em lote (:func:`~juscraper.core.lote.rotulo_da_linha`),
+os códigos do eSAJ e do TSE e os ids do STM, do PDPJ e do JusBR leem a célula
+por aqui, e a mesma célula dá o mesmo resultado em todos. O módulo não depende
+de outro do juscraper, para os schemas e os agregadores o importarem sem
+carregar o laço dos lotes.
+"""
+
+from __future__ import annotations
+
+from typing import Any, TypeGuard, cast
+
+import numpy as np
+import pandas as pd
+
+
+def celula_vazia(valor: object) -> bool:
+    """Diz se a célula está vazia: ``None``, ``NaN``, ``NaT``, ``pd.NA`` ou texto em branco.
+
+    O ``NaN`` do numpy (``np.float32``, ``np.float64``) também conta, e o
+    valor que não é escalar (uma lista), não.
+    """
+    if isinstance(valor, str):
+        return not valor.strip()
+    return bool(pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)))
+
+
+def texto_da_celula(valor: object) -> str | None:
+    """O texto da célula, como código ou rótulo; ``""`` na vazia, ``None`` no ``bool``.
+
+    A célula vazia (:func:`celula_vazia`) sai ``""``; o texto, sem os
+    espaços das pontas. O ``float`` de valor inteiro, também o do numpy (o
+    código de uma coluna lida de CSV ou parquet com célula vazia), sai sem o
+    ``.0`` enquanto o tipo guarda o inteiro exato (:func:`_inteiro_exato`).
+    O ``bool`` não é código nem rótulo e sai ``None``: quem lê o código o
+    recusa, e o rótulo passa à coluna seguinte.
+
+    Examples: Exemplo
+        >>> import numpy as np
+        >>> texto_da_celula(np.float32(3834193.0)), texto_da_celula(" 12 "), texto_da_celula(float("nan"))
+        ('3834193', '12', '')
+        >>> texto_da_celula(True) is None
+        True
+    """
+    if isinstance(valor, str):
+        return valor.strip()
+    if celula_vazia(valor):
+        return ""
+    if isinstance(valor, (bool, np.bool_)):
+        return None
+    if _inteiro_exato(valor):
+        return str(int(valor))
+    return str(valor)
+
+
+def _inteiro_exato(valor: object) -> TypeGuard[float | np.floating[Any]]:
+    """``float`` (também o do numpy) de valor inteiro abaixo de onde o tipo começa a arredondar inteiros.
+
+    A partir de ``2 ** (mantissa + 1)`` o tipo pula inteiros, e o valor lido
+    pode ser o vizinho do código gravado: no ``np.float32`` (``2 ** 24``,
+    16.777.216), o ``cdAcordao`` 20401627 do TJSP vira 20401628. Esse valor
+    fica com o texto do ``float`` (``2.0401628e+07``), que nenhum código aceita.
+    """
+    if not isinstance(valor, (float, np.floating)):
+        return False
+    numero = float(valor)
+    return numero.is_integer() and abs(numero) < 2 ** (np.finfo(type(valor)).nmant + 1)

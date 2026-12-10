@@ -13,6 +13,7 @@ no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import responses
@@ -108,13 +109,13 @@ def test_aviso_da_linha_sem_processo_cita_o_cd_acordao(tjms):
     assert "nan" not in str(avisos[0].message)
 
 
-def _cjsg_de_csv(pasta: Path, dtype: dict[str, str] | None = None) -> pd.DataFrame:
+def _cjsg_de_csv(pasta: Path) -> pd.DataFrame:
     """A tabela do cjsg gravada em CSV e lida de volta, com a segunda linha sem processo nem código."""
     arquivo = pasta / "cjsg.csv"
     pd.DataFrame(
         {"processo": ["p1", None], "cd_acordao": [CD_ACORDAO, None], "cd_foro": [CD_FORO, CD_FORO]}
     ).to_csv(arquivo, index=False)
-    return pd.read_csv(arquivo, dtype=dtype)
+    return pd.read_csv(arquivo)
 
 
 @responses.activate
@@ -133,11 +134,10 @@ def test_baixar_acordaos_le_a_tabela_de_csv_com_celula_vazia(tjms, tmp_path):
 
 @responses.activate
 def test_baixar_acordao_aceita_o_float_inteiro_do_numpy(tjms, tmp_path):
-    """A célula de uma coluna ``float32`` (lida assim, ou de parquet) é ``np.float32``, que não é ``float``."""
+    """A célula de uma coluna ``float32`` (de parquet, por exemplo) é ``np.float32``, que não é ``float``."""
     _registrar()
-    cjsg = _cjsg_de_csv(tmp_path, dtype={"cd_acordao": "float32"})
 
-    caminho = tjms.baixar_acordao(cjsg.cd_acordao[0], cjsg.cd_foro[0])
+    caminho = tjms.baixar_acordao(np.float32(CD_ACORDAO), CD_FORO)
 
     assert caminho == str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf")
 

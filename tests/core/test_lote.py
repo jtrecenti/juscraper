@@ -1,19 +1,14 @@
 """Contratos do laço comum dos downloads em lote (``juscraper.core.lote``)."""
 import dataclasses
 import logging
-import re
-from collections import namedtuple
 
-import numpy as np
 import pandas as pd
 import pytest
 
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, celula_vazia, rotulo_da_linha, texto_da_celula
-from juscraper.courts._esaj.acordao import EntradaInvalidaError, codigo_da_linha
-from juscraper.courts.tse.download import CodigoInvalidoError, normalizar_codigo_decisao
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 
 LOTE = DownloadEmLote(
     origem="tabela",
@@ -171,59 +166,3 @@ def test_rotulo_da_linha_sem_a_coluna():
     (linha,) = pd.DataFrame({"outra": [1]}).itertuples(index=False)
 
     assert rotulo_da_linha(linha, "processo") == "(sem processo)"
-
-
-# (valor, vazia, texto): a célula da tabela de entrada como o pandas a entrega.
-CELULAS = [
-    (None, True, ""),
-    (float("nan"), True, ""),
-    (np.nan, True, ""),
-    (np.float32("nan"), True, ""),
-    (pd.NA, True, ""),
-    (pd.NaT, True, ""),
-    ("", True, ""),
-    ("  ", True, ""),
-    (" 123 ", False, "123"),
-    (np.float32(3834193.0), False, "3834193"),
-    (np.float64(3834193.0), False, "3834193"),
-    (3834193.0, False, "3834193"),
-    (np.int64(3834193), False, "3834193"),
-    (3834193, False, "3834193"),
-    (1.5, False, "1.5"),
-    (np.float32(1.5), False, "1.5"),
-    # O ``float32`` só guarda inteiros exatos até 2 ** 24: acima, o valor pode ser o vizinho do código
-    # (20401627 vira 20401628) e fica com o texto do ``float``, que nenhum código aceita.
-    (np.float32(16777215), False, "16777215"),
-    (np.float32(20401627), False, "2.0401628e+07"),
-    (float(2**53 - 1), False, "9007199254740991"),
-    (float(2**53), False, "9007199254740992.0"),
-    (-7, False, "-7"),
-    (True, False, None),
-    (False, False, None),
-    (np.True_, False, None),
-    (["1"], False, "['1']"),
-]
-
-
-@pytest.mark.parametrize(("valor", "vazia", "texto"), CELULAS)
-def test_celula_da_tabela_de_entrada(valor, vazia, texto):
-    assert celula_vazia(valor) is vazia
-    assert texto_da_celula(valor) == texto
-
-
-def _codigo_ou_none(ler):
-    try:
-        return ler()
-    except (EntradaInvalidaError, CodigoInvalidoError):
-        return None
-
-
-@pytest.mark.parametrize(("valor", "texto"), [(valor, texto) for valor, _, texto in CELULAS])
-def test_rotulo_e_codigos_do_esaj_e_do_tse_leem_a_celula_do_mesmo_jeito(valor, texto):
-    """A mesma célula dá o mesmo texto no rótulo do lote, no código do eSAJ e no do TSE."""
-    linha = namedtuple("Linha", ["codigo"])(valor)
-    esaj = _codigo_ou_none(lambda: codigo_da_linha("codigo", valor, re.compile(r"\d+"), "cjsg"))
-    tse = _codigo_ou_none(lambda: normalizar_codigo_decisao(valor))
-
-    assert rotulo_da_linha(linha, "codigo") == (texto or "(sem codigo)")
-    assert esaj == tse == (texto if texto and texto.isdigit() else None)

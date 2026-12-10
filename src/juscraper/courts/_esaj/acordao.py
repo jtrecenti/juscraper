@@ -48,6 +48,7 @@ import pandas as pd
 import requests
 from bs4 import Tag
 
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -58,7 +59,7 @@ from ...core.failures import (
     ErroComMotivo,
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
-from ...core.lote import DownloadEmLote, baixar_em_lote, celula_vazia, rotulo_da_linha, texto_da_celula
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
@@ -231,7 +232,7 @@ def _resposta_inesperada(cnj: str) -> Iterator[None]:
 def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem: str) -> str:
     """Código de uma coluna do cjsg ou do cjpg, validado contra o formato que o eSAJ usa.
 
-    A célula é lida por :func:`~juscraper.core.lote.texto_da_celula`: aceita
+    A célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: aceita
     o ``float`` inteiro (``3834193.0``, também o do numpy), que a coluna
     numérica vira ao voltar de CSV ou parquet com alguma célula vazia, e
     recusa o ``bool``. A célula vazia é ``""``, que ``formato`` aceita ou não.

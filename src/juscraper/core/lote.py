@@ -3,7 +3,7 @@
 Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
 ``baixar_inteiros_teores`` do TSE e do STM. O rótulo de cada linha no log e no aviso sai de
 :func:`rotulo_da_linha`, e a célula da tabela de entrada (vazia? que texto?) se lê
-por :func:`texto_da_celula` e :func:`celula_vazia`, também nos códigos do eSAJ e do TSE.
+por :func:`~juscraper.core.celula.texto_da_celula`, também nos códigos do eSAJ e do TSE.
 
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
 motivo da falha. O bloqueio anti-bot vale para a sessão inteira: a primeira
@@ -26,11 +26,11 @@ import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, NamedTuple, TypeVar, cast
+from typing import Any, NamedTuple, TypeVar
 
-import numpy as np
 import pandas as pd
 
+from juscraper.core.celula import texto_da_celula
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -86,64 +86,12 @@ class DownloadEmLote:
     sinal_nao_encontrado: str | None = None
 
 
-def celula_vazia(valor: object) -> bool:
-    """Diz se a célula da tabela de entrada está vazia: ``None``, ``NaN``, ``NaT``, ``pd.NA`` ou texto em branco.
-
-    O ``NaN`` do numpy (``np.float32``, ``np.float64``) também conta, e o
-    valor que não é escalar (uma lista), não.
-    """
-    if isinstance(valor, str):
-        return not valor.strip()
-    return valor is None or bool(pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)))
-
-
-def texto_da_celula(valor: object) -> str | None:
-    """O texto de uma célula da tabela de entrada, como código ou rótulo; ``""`` na vazia, ``None`` no ``bool``.
-
-    É a leitura de célula dos lotes: o rótulo (:func:`rotulo_da_linha`) e os
-    códigos do eSAJ e do TSE saem daqui, e a mesma célula dá o mesmo texto
-    nos três. A célula vazia (:func:`celula_vazia`) sai ``""``. O ``float``
-    de valor inteiro, também o do numpy (o código de uma coluna lida de CSV
-    ou parquet com célula vazia), sai sem o ``.0`` (:func:`_inteiro_exato`);
-    o texto, sem os espaços das pontas. O ``bool`` não é código nem rótulo e
-    sai ``None``: quem lê o código o recusa, e o rótulo passa à coluna
-    seguinte.
-
-    Examples: Exemplo
-        >>> import numpy as np
-        >>> texto_da_celula(np.float32(3834193.0)), texto_da_celula(" 12 "), texto_da_celula(float("nan"))
-        ('3834193', '12', '')
-        >>> texto_da_celula(True) is None
-        True
-    """
-    if celula_vazia(valor):
-        return ""
-    if isinstance(valor, (bool, np.bool_)):
-        return None
-    if _inteiro_exato(valor):
-        return str(int(cast(float, valor)))
-    return str(valor).strip()
-
-
-def _inteiro_exato(valor: object) -> bool:
-    """``float`` (também o do numpy) de valor inteiro abaixo de onde o tipo começa a arredondar inteiros.
-
-    A partir de ``2 ** (mantissa + 1)`` o tipo pula inteiros, e o valor lido
-    pode ser o vizinho do código gravado: no ``np.float32`` (``2 ** 24``,
-    16.777.216), o ``cdAcordao`` 20401627 do TJSP vira 20401628. Esse valor
-    fica com o texto do ``float`` (``2.0401628e+07``), que nenhum código aceita.
-    """
-    if not isinstance(valor, (float, np.floating)) or not float(valor).is_integer():
-        return False
-    return abs(float(valor)) < 2 ** (np.finfo(type(valor)).nmant + 1)
-
-
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
     """O primeiro valor preenchido das ``colunas`` da linha (de ``itertuples``), em texto.
 
     É o :attr:`DownloadEmLote.rotulo` dos lotes, no log e no aviso agregado.
 
-    Cada célula é lida por :func:`texto_da_celula`: pula a coluna ausente, a
+    Cada célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: pula a coluna ausente, a
     célula vazia (que ``str`` escreveria ``"None"`` ou ``"nan"``) e o
     ``bool``; o ``float`` inteiro sai sem o ``.0``. Sem nenhuma preenchida,
     sai ``"(sem <colunas>)"``.
