@@ -30,6 +30,19 @@ class IntervaloEntrePedidos:
         self._ultimo: float | None = None
         self._trava = threading.RLock()
 
+    def __getstate__(self) -> dict[str, float | None]:
+        """O fim do último pedido, sem a trava, que não vai para ``pickle`` nem para ``copy.deepcopy``.
+
+        Todo raspador HTTP guarda um intervalo; com a trava no estado, nenhum
+        aceitaria ``pickle`` (um worker de ``multiprocessing``) nem ``deepcopy``.
+        """
+        return {"_ultimo": self._ultimo}
+
+    def __setstate__(self, estado: dict[str, float | None]) -> None:
+        """A cópia espera a partir do mesmo último pedido, com uma trava própria, livre."""
+        self._ultimo = estado["_ultimo"]
+        self._trava = threading.RLock()
+
     @contextmanager
     def pedido(self, intervalo: float) -> Iterator[None]:
         """Contexto de um pedido, a ``intervalo`` segundos ou mais do fim do anterior.

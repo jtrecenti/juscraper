@@ -22,7 +22,7 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlocke
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, parse_parametros_pasta
-from tests._helpers import PDF_FALSO, chamadas_para, load_sample, load_sample_bytes, url_enviada
+from tests._helpers import PDF_FALSO, chamadas_para, load_sample, load_sample_bytes, relogio_do_intervalo, url_enviada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 CD_PROCESSO, CD_FORO, CD_DOCUMENTO = "3I0006RUY0000", "126", "167379827"
@@ -125,14 +125,13 @@ def test_baixar_sentenca_usa_download_path_sem_diretorio(tmp_path, mocker):
 @responses.activate
 def test_baixar_sentenca_espaca_os_pedidos(tmp_path, mocker):
     """Os dois pedidos da sentença respeitam ``sleep_time``, como os do acórdão."""
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _registrar_sentenca()
     scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=3)
 
     scraper.baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
 
-    assert sleep.call_count == 1
-    assert 0 < sleep.call_args.args[0] <= 3
+    assert pausas == [3]
 
 
 @responses.activate

@@ -20,7 +20,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.courts._pje_api.download import baixar_documento, documento_download_url
 from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
-from tests._helpers import load_sample_bytes, urls_enviadas
+from tests._helpers import load_sample_bytes, relogio_do_intervalo, urls_enviadas
 from tests.trf3._api import (
     carregar,
     documentos_em_duas_paginas,
@@ -129,15 +129,14 @@ def test_cpopg_download_pecas_usa_download_path(tmp_path) -> None:
 @responses.activate
 def test_cpopg_download_pecas_espera_sleep_time_antes_de_cada_peca(mocker, tmp_path) -> None:
     """Com ``download_pecas``, as 3 peças somam 3 pausas às 4 das páginas de movimentações."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     ids = _registrar_pdfs_do_paginado()
 
     df = jus.scraper("trf3", sleep_time=0.25).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
     assert len(df.iloc[0]["pecas"]) == len(ids) == 3
-    assert sleep.call_args_list == [mocker.call(0.25)] * (4 + 3)
+    assert pausas == [0.25] * (4 + 3)
 
 
 @responses.activate

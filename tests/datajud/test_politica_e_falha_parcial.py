@@ -18,6 +18,8 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import load_sample
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 URL_TJSP = "https://api-publica.datajud.cnj.jus.br/api_publica_tjsp/_search"
 RESPOSTA_VAZIA = {"hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}}
 
@@ -44,7 +46,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any] | None]) -> None
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
 
 
 @responses.activate

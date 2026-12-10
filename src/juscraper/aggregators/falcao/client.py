@@ -34,7 +34,6 @@ from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json, tabela
 from ...utils.deprecacao import resolver_checkpoint_deprecado
 from ...utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
@@ -151,8 +150,6 @@ class FalcaoScraper(HTTPScraper):
         # Um sessionId por instancia, reusado em todas as paginas — espelha o
         # cookie de 30 dias do frontend oficial.
         self.session_id = gerar_session_id()
-        # Toda requisição da busca passa por ele (``_buscar_pagina``): a página lida do disco não espera.
-        self._intervalo = IntervaloEntrePedidos()
         logger.info("FalcaoScraper initialized (sessionId=%s).", self.session_id)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -878,7 +875,7 @@ class FalcaoScraper(HTTPScraper):
         intervalo, resposta = self.sleep_time, None
         for tentativa in range(1, _TENTATIVAS_NA_FALHA_PASSAGEIRA + 1):
             try:
-                with self._intervalo.pedido(intervalo):
+                with self.intervalo_entre_pedidos.pedido(intervalo):
                     return self._request_with_retry(
                         "GET", SEARCH_URL, params=params, perfil="listagem",
                         on_response=partial(verificar_resposta, pagina=pagina),

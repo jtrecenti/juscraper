@@ -33,7 +33,14 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.courts._esaj.acordao import RespostaInesperadaError
-from tests._helpers import chamadas_para, load_sample, params_enviados, registrar_rota_acordao, rotas_enviadas
+from tests._helpers import (
+    chamadas_para,
+    load_sample,
+    params_enviados,
+    registrar_rota_acordao,
+    relogio_do_intervalo,
+    rotas_enviadas,
+)
 
 BASE = "https://esaj.tjsp.jus.br/"
 CNJ = "1502870-48.2020.8.26.0161"
@@ -385,19 +392,15 @@ def test_documento_com_senha_no_mesmo_dia_em_outro_incidente_avisa(tmp_path, moc
 
 @responses.activate
 def test_sleep_time_separa_cada_pedido_da_linha(tmp_path, mocker):
-    dormir = mocker.patch("time.sleep")
     # Relógio que anda 0,1 s a cada leitura: entre o carimbo de um pedido e a
     # conferência do seguinte passam 0,1 s, e a espera só completa os 0,4 s restantes.
-    relogio = itertools.count(100.0, 0.1)
-    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: next(relogio))
+    pausas = relogio_do_intervalo(mocker, relogio=itertools.count(100.0, 0.1))
     registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5)
 
     tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
-    esperas = [c.args[0] for c in dormir.call_args_list]
-    assert len(esperas) == len(responses.calls) - 1
-    assert esperas == pytest.approx([0.4] * len(esperas))
+    assert pausas == pytest.approx([0.4] * (len(responses.calls) - 1))
 
 
 def _trocar_busca(corpo: str) -> None:

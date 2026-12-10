@@ -26,7 +26,7 @@ from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import DATA_INICIO_PISO, SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
-from tests._helpers import urls_enviadas
+from tests._helpers import relogio_do_intervalo, urls_enviadas
 from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM
 from tests.falcao.test_falcao_divisao_contract import (
@@ -399,17 +399,17 @@ def test_checkpoint_dividido_na_relevancia_avisa_da_ordem_uma_vez(falcao, tmp_pa
 def test_so_a_requisicao_espera_o_sleep_time(falcao, tmp_path, mocker):
     """A página lida do disco não espera: a retomada de um checkpoint grande não dorme à toa."""
     falcao.sleep_time = 5
-    dormir = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     checkpoint = tmp_path / "coleta"
     _registrar(_metades())
     _baixar(falcao, checkpoint)
-    assert dormir.call_count == len(responses.calls) - 1  # entre as requisições, não antes da primeira
+    assert pausas == [5] * (len(responses.calls) - 1)  # entre as requisições, não antes da primeira
 
-    dormir.reset_mock()
+    pausas.clear()
     responses.reset()  # sem backend: requisição levantaria ConnectionError
     falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
     assert not responses.calls
-    assert not dormir.called
+    assert not pausas
 
 
 @responses.activate

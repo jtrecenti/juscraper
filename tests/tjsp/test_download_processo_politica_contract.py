@@ -19,6 +19,8 @@ from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS
 from tests._helpers import chamadas_para, load_sample_bytes
 from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 ESAJ = "https://esaj.tjsp.jus.br"
 _HTML = "text/html; charset=utf-8"
 SLEEP_TIME = 0.25
@@ -84,12 +86,6 @@ def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str,
     return falhas
 
 
-@pytest.fixture(autouse=True)
-def pausa(mocker):
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
-    return mocker.patch("time.sleep")
-
-
 # (resposta da busca, motivo quando a falha persiste).
 FALHAS_PASSAGEIRAS = pytest.mark.parametrize(
     ("resposta", "motivo"),
@@ -116,7 +112,7 @@ def test_falha_passageira_refaz_a_busca(grau, tmp_path, resposta, motivo):  # no
 
 @FALHAS_PASSAGEIRAS
 @responses.activate
-def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pausa, resposta, motivo):
+def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pausas, resposta, motivo):
     """Cinco buscas, com ``sleep_time`` entre elas, e o motivo do último erro."""
     _falhar_busca(grau, 5, **resposta)
 
@@ -126,7 +122,7 @@ def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pa
     assert falhas == {CNJ: motivo}
     assert len(chamadas_para("search.do")) == 5
     # Só as quatro esperas entre as tentativas: um processo só não espera antes nem depois de si.
-    assert [c.args for c in pausa.call_args_list] == [(SLEEP_TIME,)] * 4
+    assert pausas == [SLEEP_TIME] * 4
     assert not _arquivos(grau, tmp_path)
 
 
@@ -183,7 +179,7 @@ def test_pagina_de_erro_persistente_sai_resposta_inesperada_com_a_mensagem(grau,
 
 
 @responses.activate
-def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, pausa):
+def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, pausas):
     """O aviso de consultas simultâneas recua 1, 2, 4 e 8 s nos dois graus e sai ``limite_de_requisicoes``.
 
     Antes, o cposg não reconhecia o aviso, e o cpopg o registrava como ``resposta_inesperada``.
@@ -196,7 +192,7 @@ def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(gr
 
     assert falhas == {CNJ: "limite_de_requisicoes"}
     assert len(chamadas_para("search.do")) == 5
-    assert [c.args[0] for c in pausa.call_args_list if c.args[0] != SLEEP_TIME] == [1, 2, 4, 8]
+    assert [p for p in pausas if p != SLEEP_TIME] == [1, 2, 4, 8]
 
 
 @pytest.mark.parametrize("erro", [AttributeError("atributo"), KeyError("chave"), TypeError("tipo")])

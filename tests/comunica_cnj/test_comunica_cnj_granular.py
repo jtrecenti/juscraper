@@ -26,7 +26,13 @@ from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados, timeout_enviado
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    load_sample,
+    params_enviados,
+    relogio_do_intervalo,
+    timeout_enviado,
+)
 from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_corpo
 from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_page as _add_sample
 
@@ -99,14 +105,13 @@ def test_verbose_registra_o_total_no_log(mocker, caplog):
 @responses.activate(registry=OrderedRegistry)
 def test_sleep_time_default_espera_entre_as_paginas(mocker):
     """Default 0,5 s antes de cada página depois da primeira, como diz a docstring."""
-    dormir = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_page("results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
     _add_page("results_normal_page_02.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
 
     ComunicaCNJScraper().listar_comunicacoes(pesquisa="resolucao", paginas=[1, 2], itens_por_pagina=10)
 
-    dormir.assert_called_once_with(0.5)
+    assert pausas == [0.5]
 
 
 @responses.activate

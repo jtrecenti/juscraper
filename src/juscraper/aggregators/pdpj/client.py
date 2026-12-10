@@ -31,7 +31,6 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
@@ -218,7 +217,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             politica=politica,
         )
         self.token: str | None = None
-        self._intervalo = IntervaloEntrePedidos()
         if token:
             self.auth(token)
         elif token is None:
@@ -943,7 +941,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         descricao = f"processo {numero_processo}, documento {id_documento}"
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
-        with self._intervalo.pedido(self.sleep_time):
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             if conteudos.texto:
                 raw, motivo_texto = buscar_conteudo(
                     fetch_documento_texto, self._request_with_retry, cnj_clean, id_documento, self.BASE_URL,

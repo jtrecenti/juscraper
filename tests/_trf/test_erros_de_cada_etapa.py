@@ -218,11 +218,11 @@ def test_detalhe_sem_o_painel_da_tabela_sai_como_veio() -> None:
 
 @responses.activate
 def test_pausa_de_sleep_time_entre_as_paginas(mocker) -> None:
-    """Cada página 2..N sai a ``sleep_time`` ou mais do pedido anterior da instância (``_intervalo``)."""
+    """Cada página 2..N sai a ``sleep_time`` ou mais do pedido anterior da instância (``intervalo_entre_pedidos``)."""
     pausas = relogio_do_intervalo(mocker)
     responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"))
     raspador = TRF5Scraper(sleep_time=0.25)
-    raspador._intervalo.marcar_pedido()  # noqa: SLF001 - um pedido anterior da instância, que acabou de chegar
+    raspador.intervalo_entre_pedidos.marcar_pedido()  # um pedido anterior da instância, que acabou de chegar
 
     com_paginas_extras(raspador, cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
 

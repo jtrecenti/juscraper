@@ -14,7 +14,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
 
 CJSG_MIN_COLUMNS = {
     "processo", "tipo", "classe", "assunto", "relator",
@@ -74,19 +74,18 @@ def test_cjsg_no_results(mocker):
     assert df.empty
 
 
-@pytest.mark.parametrize(("paginas", "pausas"), [(1, 0), (range(1, 3), 1), ([2, 1, 3], 2)])
+@pytest.mark.parametrize(("paginas", "n_pausas"), [(1, 0), (range(1, 3), 1), ([2, 1, 3], 2)])
 @responses.activate
-def test_cjsg_download_pausa_so_entre_requisicoes(mocker, paginas, pausas):
+def test_cjsg_download_pausa_so_entre_requisicoes(mocker, paginas, n_pausas):
     """Uma pausa de 1 s antes de cada requisição depois da primeira; nenhuma depois da última."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     # Uma página diferente para cada pedido: a conferência recusa a que repete outra.
     for pagina, sample in enumerate(("results_normal_page_01", "results_normal_page_02", "single_page"), start=1):
         _add_page("dano moral", pagina, f"cjsg/{sample}.json")
 
     jus.scraper("tjpa").cjsg_download("dano moral", paginas=paginas)
 
-    assert sleep.call_args_list == [mocker.call(1)] * pausas
+    assert pausas == [1] * n_pausas
 
 
 @pytest.mark.parametrize(("sample", "sem_ementa"), [

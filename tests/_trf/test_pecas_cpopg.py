@@ -9,7 +9,7 @@ com duas peças, servido nos endereços do TRF5 (os mocks de
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import Mock, call
+from typing import Any
 
 import pytest
 import responses
@@ -18,7 +18,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts._trf.parse import parse_detail
-from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, urls_enviadas
+from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, relogio_do_intervalo, urls_enviadas
 from tests._trf._samples import cpopg_html
 from tests.trf5.test_cpopg_contract import _registrar_ate_o_detalhe
 from tests.trf5.test_cpopg_pecas_contract import DOC_URL, DOCUMENTO, _peca
@@ -62,11 +62,9 @@ def test_pecas_sao_pedidas_com_o_ca_e_o_id_do_detalhe_e_gravadas_no_diretorio(tm
 
 
 @responses.activate
-def test_pausa_sleep_time_antes_de_cada_peca(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_pausa_sleep_time_antes_de_cada_peca(mocker: Any, tmp_path: Path) -> None:
     """Com ``sleep_time``, cada peça é pedida depois de uma pausa, inclusive a 1ª, que vem logo depois do detalhe."""
-    sleep = Mock()
-    monkeypatch.setattr("time.sleep", sleep)
-    monkeypatch.setattr("juscraper.core.intervalo.monotonic", lambda: 0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _ate_o_detalhe()
     _peca()
     _peca()
@@ -75,7 +73,7 @@ def test_pausa_sleep_time_antes_de_cada_peca(monkeypatch: pytest.MonkeyPatch, tm
 
     assert len(df.iloc[0]["pecas"]) == 2
     assert df.iloc[0]["pecas_falhas"] == []
-    assert sleep.call_args_list == [call(0.25)] * 2
+    assert pausas == [0.25] * 2
 
 
 @responses.activate

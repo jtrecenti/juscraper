@@ -21,19 +21,12 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
 CNJ_TJRJ = "0000001-02.2024.8.19.0001"
 URL_API = "https://api-publica.datajud.cnj.jus.br"
-
-
-@pytest.fixture(autouse=True)
-def pausas(monkeypatch) -> list[float]:
-    """Registra o ``sleep_time`` entre tribunais, sem dormir; o relógio do intervalo parado, a espera inteira."""
-    registradas: list[float] = []
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", registradas.append)
-    monkeypatch.setattr("juscraper.core.intervalo.monotonic", lambda: 0.0)
-    return registradas
 
 
 @pytest.fixture
@@ -436,17 +429,16 @@ class TestMultiplosTribunais:
         assert df["tribunal"].tolist() == ["TJAC", "TJSP"]
         assert df["alias"].tolist() == ["api_publica_tjac", "api_publica_tjsp"]
 
-    def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
-        eventos: list[str] = []
+    def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch, pausas):
+        eventos: list[tuple[str, list[float]]] = []  # cada tribunal, com as pausas feitas antes dele
 
         def fake_call(*, scraper, alias, query_payload):
-            eventos.append(alias)
+            eventos.append((alias, list(pausas)))
             if alias == "api_publica_tjac":
                 raise requests.ConnectionError("recusada")
             return {"hits": {"total": {"value": 1, "relation": "eq"}, "hits": []}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-        monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda segundos: eventos.append(f"pausa {segundos}"))
 
         jus.scraper("datajud", sleep_time=0.7).contar_processos(
             numero_processo=["00033258820148010001", "01234567820238260001"],
@@ -454,4 +446,5 @@ class TestMultiplosTribunais:
 
         # A pausa vem antes do tribunal seguinte, também depois do que falhou,
         # e não há pausa depois do último.
-        assert eventos == ["api_publica_tjac", "pausa 0.7", "api_publica_tjsp"]
+        assert eventos == [("api_publica_tjac", []), ("api_publica_tjsp", [0.7])]
+        assert pausas == [0.7]

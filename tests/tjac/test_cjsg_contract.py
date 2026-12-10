@@ -13,7 +13,7 @@ from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests.fixtures.capture._util import make_esaj_body
 
 BASE = "https://esaj.tjac.jus.br/cjsg"
@@ -121,8 +121,7 @@ def test_cjsg_count_only_via_esaj_base(tmp_path, mocker):
     nao depende do override TJSP — vale tambem para TJAC/TJAL/TJAM/TJCE/
     TJMS que herdam direto.
     """
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_post("dano moral")
     _add_get(1, "cjsg/results_normal_page_01.html")
     scraper = jus.scraper("tjac", download_path=str(tmp_path))
@@ -133,7 +132,7 @@ def test_cjsg_count_only_via_esaj_base(tmp_path, mocker):
     assert n == 13929  # totalResultadoAbaRetornoFiltro-A no sample
     assert len(responses.calls) == 2  # POST + 1 GET, sem pagina 2
     # Entre o POST e o GET, a pausa configurada; o UA educado, não o do Chrome (só TJSP).
-    sleep.assert_called_once_with(scraper.sleep_time)
+    assert pausas == [scraper.sleep_time]
     assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
 
 

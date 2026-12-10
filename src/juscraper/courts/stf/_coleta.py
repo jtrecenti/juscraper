@@ -170,7 +170,7 @@ class Coleta:
         self.referencia = datetime.now(UTC).isoformat(timespec="milliseconds")
         self.retomada: Retomada | None = None
         self.linhas: list[dict] = []
-        self._intervalo = IntervaloEntrePedidos()
+        self._entre_buscas = IntervaloEntrePedidos()
 
     def run(self) -> pd.DataFrame:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
@@ -251,7 +251,7 @@ class Coleta:
 
     def request(self, payload: dict, page: int | None = None) -> dict:
         """Espaça as buscas; ``page`` vai para o erro. Quem chama lê a contagem exata (:func:`exact_total`)."""
-        with self._intervalo.pedido(self.intervalo):
+        with self._entre_buscas.pedido(self.intervalo):
             return self.buscar(payload, page)
 
     def count(self, janela: Janela) -> int:

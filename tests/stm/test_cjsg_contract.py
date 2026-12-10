@@ -15,7 +15,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_documentos, total_de_documentos
 from juscraper.courts.stm.parse import COLUNAS
-from tests._helpers import load_sample, params_enviados
+from tests._helpers import load_sample, params_enviados, relogio_do_intervalo
 
 INDEX_URL = "https://jurisprudencia.stm.jus.br/index.php"
 
@@ -33,8 +33,7 @@ def _add_page(pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa"
 @responses.activate
 def test_cjsg_paginas_none_baixa_todas(mocker):
     """O contador "1 - 100 de 205" dá três páginas, com ``start`` 0, 100 e 200."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
     _add_page('"corrupção ativa"', 3, "results_normal_page_03.html")
@@ -42,7 +41,7 @@ def test_cjsg_paginas_none_baixa_todas(mocker):
     df = jus.scraper("stm", sleep_time=3).cjsg('"corrupção ativa"')
 
     assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "100", "200"]
-    assert sleep.call_args_list == [mocker.call(3), mocker.call(3)]
+    assert pausas == [3, 3]
     assert list(df.columns) == COLUNAS
     assert len(df) == 205
     assert df["id_documento"].is_unique

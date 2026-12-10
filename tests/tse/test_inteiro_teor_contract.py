@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts.tse.client import TSEScraper
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL, InteiroTeorIndisponivelError, LimiteDeRequisicoesError
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 
 PDF_PURO = load_sample_bytes("tse", "inteiro_teor/pdf_puro.bin")
 ENVELOPE = load_sample_bytes("tse", "inteiro_teor/envelope_multipart.bin")
@@ -137,23 +137,17 @@ def test_instancias_diferentes_dividem_o_intervalo(mocker, tmp_path):
     # O serviço não distingue as instâncias: a segunda espera pelo pedido da primeira.
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 103.0, 110.0])
-    espera = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker, 100.0, 103.0, 110.0)
 
     jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
     jus.scraper("tse", sleep_time=5).baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
 
     # Vale o ``sleep_time`` da instância que faz o pedido: faltam 2 dos 5 s.
-    espera.assert_called_once_with(2.0)
-
-
-@pytest.fixture
-def sem_espera(mocker):
-    return mocker.patch("juscraper.core.intervalo.time.sleep")
+    assert pausas == [2.0]
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
     _registrar("2972172", PDF_PURO)
     _registrar("1", load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt"), TEXTO)
@@ -180,12 +174,11 @@ def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
 def test_lote_guarda_sleep_time_entre_os_pedidos(mocker, tmp_path):
     _registrar("2972172", PDF_PURO)
     _registrar("3522031", ENVELOPE)
-    mocker.patch("juscraper.core.intervalo.monotonic", side_effect=[100.0, 100.5, 111.0])
-    espera = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker, 100.0, 100.5, 111.0)
 
     df = jus.scraper("tse").baixar_inteiros_teores(["2972172", "3522031"], diretorio=str(tmp_path))
 
-    espera.assert_called_once_with(9.5)
+    assert pausas == [9.5]
     assert df["motivo_falha"].isna().all()
 
 
@@ -209,7 +202,7 @@ def test_lote_vazio_devolve_as_colunas_sem_pedido():
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_poe_codigo_invalido_em_linha_sem_pedido(tmp_path):
     # A coluna de códigos com célula vazia volta do CSV como float, com NaN na vazia.
     _registrar("2972172", PDF_PURO)
@@ -226,7 +219,7 @@ def test_lote_poe_codigo_invalido_em_linha_sem_pedido(tmp_path):
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_para_em_duas_recusas_seguidas(tmp_path):
     recusa = load_sample_bytes("tse", "inteiro_teor/excesso_requisicoes.txt")
     _registrar("1", recusa, TEXTO)
@@ -245,7 +238,7 @@ def test_lote_para_em_duas_recusas_seguidas(tmp_path):
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_erro_ao_gravar_vira_linha_e_preserva_o_que_ja_baixou(tmp_path):
     for codigo in ("2972172", "3522031"):
         _registrar(codigo, PDF_PURO)
@@ -283,7 +276,7 @@ def _interromper(_request):
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path):
     """Com ``retomada``, cada código vai para a pasta; a retomada pede só o que faltou."""
     codigos: list[int | str] = [2972172, "8"]
@@ -312,7 +305,7 @@ def test_aviso_do_codigo_vazio_nao_diz_nan(tmp_path):
 
 
 @responses.activate
-@pytest.mark.usefixtures("sem_espera")
+@pytest.mark.usefixtures("pausas")
 def test_lote_le_a_coluna_de_csv_com_celula_vazia(tmp_path):
     """A coluna de códigos com célula vazia volta de CSV como ``float``: o código sai sem ``.0``; a vazia, recusada."""
     _registrar("2972172", PDF_PURO)

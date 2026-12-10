@@ -37,7 +37,6 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -161,8 +160,6 @@ class TRFConsultaScraper(HTTPScraper):
         self._field_ids: FormFieldIds | None = None
         # Renovações seguidas cuja sessão nova voltou expirada, desde a última consulta que deu certo.
         self._renovacoes_falhas = 0
-        # Separa as páginas extras do detalhe, as peças e a renovação da sessão; entre os CNJs, o do lote.
-        self._intervalo = IntervaloEntrePedidos()
 
     def _configure_session(self, session: requests.Session) -> None:
         """Send a browser-realistic header set (overrides the juscraper UA).
@@ -222,9 +219,9 @@ class TRFConsultaScraper(HTTPScraper):
             SessaoExpiradaError: A sessão nova também voltou expirada.
         """
         self._renovar_sessao()
-        self._intervalo.marcar_pedido()  # o pedido que voltou expirado, que acabou de chegar
+        self.intervalo_entre_pedidos.marcar_pedido()  # o pedido que voltou expirado, que acabou de chegar
         try:
-            with self._intervalo.pedido(self.sleep_time):
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resultado = refazer()
         except SessaoExpiradaError:
             self._renovacoes_falhas += 1
@@ -302,7 +299,7 @@ class TRFConsultaScraper(HTTPScraper):
             return None
         detail = fetch_detail(self, self.BASE_URL, ca)
         # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
-        self._intervalo.marcar_pedido()
+        self.intervalo_entre_pedidos.marcar_pedido()
         for tabela in (MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
@@ -679,7 +676,7 @@ class TRFConsultaScraper(HTTPScraper):
         # O intervalo vale também antes da 1ª peça e da peça refeita na sessão
         # nova, que vêm logo depois de um detalhe (:meth:`_fetch_one_na_sessao`).
         try:
-            with self._intervalo.pedido(self.sleep_time):
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 conteudo = fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
         except SessaoExpiradaError as exc:
             if sessao.renovada:
