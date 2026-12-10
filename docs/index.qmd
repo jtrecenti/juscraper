@@ -2,7 +2,11 @@
 title: "juscraper"
 ---
 
-Scraper for Brazilian courts and other systems of the Brazilian judiciary.
+Scraper for Brazilian courts and other systems of the Brazilian judiciary. It collects case law, cases and documents from superior, state and federal courts and from national aggregators, and returns the data as pandas tables.
+
+::: {.callout-important title="Run juscraper from a residential connection in Brazil"}
+Several courts block or throttle datacenter IP addresses and addresses outside Brazil: cloud servers, Google Colab, CI (such as GitHub Actions) and VPNs that exit abroad. There, the same request that works at home can fail with a block, a CAPTCHA or a timeout. More in [Where to run](setup.qmd#where-to-run).
+:::
 
 ## Installation
 
@@ -29,31 +33,32 @@ To install the latest version from the repository:
 pip install git+https://github.com/jtrecenti/juscraper.git
 ```
 
-## Usage
+Some courts need optional dependencies, and JusBR and PDPJ need a gov.br login. What to install in each case is in [Setup and access](setup.qmd).
+
+## Quick example
 
 ```python
 import juscraper as jus
 
-tjsp = jus.scraper('tjsp')
-dados_cjpg = tjsp.cjpg('league of legends', paginas=range(1, 4))
+tjsp = jus.scraper("tjsp")
 
-dados_cjpg.head(3)
+# Second-instance case law: first page of results
+dados = tjsp.cjsg("golpe do pix", paginas=1)
+print(f"Found {len(dados)} results")
+
+dados.head()
 ```
 
-The package covers the basic needs of querying case data in a set of courts.
+## Coverage
 
-Most courts implement some of the methods below; the tables in the Implementations section show which ones each court and aggregator has (the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
+Most courts implement some of the methods below; the tables in this section show which ones each court and aggregator has (the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
 
 - `.cpopg()`: first-instance case lookup
 - `.cposg()`: second-instance case lookup
 - `.cjsg()`: second-instance case law search
 - `.cjpg()`: first-instance decision search
 
-`.cpopg()` and `.cposg()` take a case number in the CNJ format (NNNNNNN-DD.AAAA.J.TT.OOOO), with or without separators, and return a `dict` of tables with the case elements (basic data, parties, docket entries and other court-specific tables).
-
-`.cjsg()` takes case law search parameters (which vary by court) and returns a table with the results. Many courts limit pagination on broad searches (searches that return many results). In those cases the method warns the user with the total number of results and asks for confirmation before downloading all of them.
-
-## Implementations
+What each method takes and returns is in [Main methods](api-conventions.qmd#main-methods), in the API conventions.
 
 <!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
 
@@ -105,83 +110,489 @@ Most courts implement some of the methods below; the tables in the Implementatio
 
 <!-- tabela-cobertura:fim -->
 
-> ⚠️ **TJAP — `cjsg` unavailable:** since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+The aggregators: DataJud is the CNJ public API of case metadata; ComunicaCNJ, the CNJ API of procedural communications; Falcao, the national labor case law (TST and TRTs); JusBR and PDPJ, the case lookup of the Digital Platform of the Judiciary (PDPJ), which requires a [gov.br login](setup.qmd#jusbr-and-pdpj-authentication).
 
-> ⚠️ **TJGO — no scraper:** since 12 November 2026 (Projudi 3.194.1), the [TJGO jurisprudence search](https://projudi.tjgo.jus.br/ConsultaJurisprudencia) only returns results in a session that passed a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) challenge, validated server-side. Without it the portal answers every search with an empty page (HTTP 200), identical to a search that genuinely matches nothing. The challenge asks a person to click, and Cloudflare refuses the click in a browser driven by automation (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJGO scraper was removed: `jus.scraper("tjgo")` raises `ValueError` with this explanation. Full diagnosis in [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md); see [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+Some portals block automated access. The full account of each case, with the exceptions the scraper raises, is in [Blocked portals](setup.qmd#blocked-portals).
 
-> ⚠️ **TSE — no jurisprudence search:** the search of the [TSE jurisprudence portal](https://jurisprudencia.tse.jus.br/) requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies `"Falha na verificação antirrobô."` (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, which downloads the PDF of a decision given its code, `baixar_inteiros_teores(codigos_decisao)`, which does the same for several codes, and the catalogs of the search form (`listar_classes`, `listar_relatores`, `listar_eleicoes` and `listar_normas`). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take `tribunal="tre-sp"` (or `"tres"`, the 27 together). `cjsg` raises `NotImplementedError` with this explanation. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+> ⚠️ **TJAP — `cjsg` unavailable:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that the scraper does not solve, and `cjsg` raises an error with the explanation. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJSE — no scraper:** the [TJSE jurisprudence search](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token, validated server-side. Without it the portal answers every search with `"Captcha inválido"` (HTTP 200), and there is no other public search route. The challenge asks a person to click ("Confirme que é humano") even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. `jus.scraper("tjse")` raises `ValueError` with this explanation. Full diagnosis, with a reproduction script, in [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); see [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
+> ⚠️ **TJGO — no scraper:** since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click and, without it, comes back empty, with no error message. The scraper was removed, and `jus.scraper("tjgo")` raises an error with the explanation. See [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
-> ⚠️ **STM — IP-based blocking:** the [STM jurisprudence portal](https://jurisprudencia.stm.jus.br/) sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a "Request Rejected" page served as HTTP 200 (probe on 2026-11-16). In that case `cjsg`, `listar_processos` and `baixar_inteiro_teor` raise `BotChallengeBlockedError`, and `baixar_modais`, `movimentacoes` and `baixar_inteiros_teores` stop the batch with `motivo_falha="bloqueio_anti_bot"` (with `retomada=`, it raises `ColetaParcialError`); try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes`, `pautas`) come from the second-instance eproc, which is not behind that WAF.
+> ⚠️ **TSE — no case law search:** the search requires a CAPTCHA that the scraper does not solve. The scraper downloads the full text of TSE and TRE decisions by their codes, and the catalogs of the search form. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
-Falcao covers national labor jurisprudence (TST and TRTs).
+> ⚠️ **TJSE — no scraper:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. `jus.scraper("tjse")` raises an error with the explanation. See [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
-#### JusBR and PDPJ authentication
+> ⚠️ **STM — IP-based blocking:** the case law portal rejects datacenter connections from outside Brazil (see the notice at the top). The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
 
-JusBR and PDPJ share the same JWT from the PJe SSO. With the `govbr` extra (`pip install 'juscraper[govbr]'`), `auth_govbr()` opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own. If no browser is found, pass its executable to `auth_govbr(navegador=...)`. The token is cached in `~/.config/juscraper/pdpj_token.json` (or under `$XDG_CONFIG_HOME/juscraper/`), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to `auth(token)` or set the `PDPJ_JWT` environment variable (JusBR also accepts `JUSBR_JWT`).
+<!-- status:inicio -->
+## Implementações e status
 
-On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and requires the `firefox` extra (`pip install 'juscraper[firefox]'`).
+Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-### Example notebooks
+Tabelas geradas em 2026-12-10.
 
-::: {.callout-warning}
-## Notebook runtime and Google Colab
+[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
 
+### Tribunais
+
+| Fonte | Endpoint | Estado | Verificação | Válido até |
+|---|---|---|---|---|
+| STF | `listar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| STF | `contar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| STM | `cjsg` | Não verificado | - | - |
+| STM | `listar_processos` | Não verificado | - | - |
+| STM | `movimentacoes` | Não verificado | - | - |
+| STM | `baixar_modais` | Não verificado | - | - |
+| STM | `listar_sessoes` | Não verificado | - | - |
+| STM | `pautas` | Não verificado | - | - |
+| STM | `baixar_inteiro_teor` | Não verificado | - | - |
+| STM | `baixar_inteiros_teores` | Não verificado | - | - |
+| TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
+| TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
+| TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJCE | `baixar_acordao` | Não verificado | - | - |
+| TJCE | `baixar_acordaos` | Não verificado | - | - |
+| TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJES | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJES | `cjpg` | Não verificado (último: Degradado) | 2026-10-03 | 2026-11-02 |
+| TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMS | `cjpg` | Não verificado | - | - |
+| TJMS | `baixar_acordao` | Não verificado | - | - |
+| TJMS | `baixar_acordaos` | Não verificado | - | - |
+| TJMS | `baixar_sentenca` | Não verificado | - | - |
+| TJMS | `baixar_sentencas` | Não verificado | - | - |
+| TJMT | `cjsg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPE | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPI | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJRJ | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJRN | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJRO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TJRR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJRS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
+| TJSC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJSP | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJSP | `cposg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJSP | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJSP | `cjpg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJSP | `baixar_acordao` | Não verificado | - | - |
+| TJSP | `baixar_acordaos` | Não verificado | - | - |
+| TJSP | `baixar_acordao_por_processo` | Não verificado | - | - |
+| TJSP | `baixar_acordaos_por_processo` | Não verificado | - | - |
+| TJSP | `baixar_sentenca` | Não verificado | - | - |
+| TJSP | `baixar_sentencas` | Não verificado | - | - |
+| TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TRF1 | `cposg` | Não verificado | - | - |
+| TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
+| TRF3 | `cposg` | Não verificado | - | - |
+| TRF3 | `cjsg` | Não verificado | - | - |
+| TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
+| TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TSE | `baixar_inteiro_teor` | Não verificado | - | - |
+| TSE | `baixar_inteiros_teores` | Não verificado | - | - |
+
+### Agregadores
+
+| Fonte | Endpoint | Estado | Verificação | Válido até |
+|---|---|---|---|---|
+| Comunica CNJ | `listar_comunicacoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| Datajud | `listar_processos` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| Datajud | `contar_processos` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
+| Falcão | `listar_decisoes` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
+| JusBR | `cpopg` | Não verificado | - | - |
+| JusBR | `download_documents` | Não verificado | - | - |
+| PDPJ | `existe` | Não verificado | - | - |
+| PDPJ | `cpopg` | Não verificado | - | - |
+| PDPJ | `documentos` | Não verificado | - | - |
+| PDPJ | `movimentos` | Não verificado | - | - |
+| PDPJ | `partes` | Não verificado | - | - |
+| PDPJ | `pesquisa` | Não verificado | - | - |
+| PDPJ | `contar` | Não verificado | - | - |
+| PDPJ | `download_documents` | Não verificado | - | - |
+
+### Evidências e limitações
+
+#### STF: `listar_decisoes`
+
+Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_decisoes(pesquisa='pejotização', classe='Rcl', paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L362)
+
+#### STF: `contar_decisoes`
+
+Retornou 52 linhas de total e facetas; o total foi positivo.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469)
+
+#### TJAC: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L519)
+
+#### TJAL: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586)
+
+#### TJAM: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L653)
+
+#### TJAP: `cjsg`
+
+A busca foi bloqueada pela verificação de segurança e levantou TJAPSecurityCheckError. O bloqueio documentado anteriormente continua presente no cenário testado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjap').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L720) · [Evidência 2](https://github.com/jtrecenti/juscraper/issues/279) · [Evidência 3](https://github.com/jtrecenti/juscraper/pull/282)
+
+Exceção relacionada: juscraper.courts.tjap.exceptions.TJAPSecurityCheckError.
+
+#### TJBA: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L762)
+
+#### TJCE: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L823)
+
+#### TJDFT: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjdft').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L890)
+
+#### TJES: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L962)
+
+#### TJES: `cjpg`
+
+Retornou 20 registros com processo e classe preenchidos, mas ementa e acordao estavam vazios nos 20. A coleta de metadados funcionou; o conteúdo textual não foi confirmado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1036)
+
+#### TJMG: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').cjsg(pesquisa='dano moral presumido', paginas=1, data_julgamento_inicio='2025-01-01', data_julgamento_fim='2025-03-31'). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1214)
+
+#### TJMG: `cposg`
+
+Retornou três recursos do CNJ consultado, com processo, classe, partes e advogados. Os três registros passaram pelo schema de saída após converter datas ausentes de NaT para None.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').cposg(id_cnj='5000344-57.2025.8.13.0461'). Somente esse CNJ; outros processos e recursos não foram verificados.. Versão ou commit testado: 0.4.0; código 85b2a2267bbb2322a5403904879ea8ce4d9b0813.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/7ab5eb287483c346cf264f4d60d24f71a96b2917/docs/status/2026-10-03-tjmg.json#L8)
+
+#### TJMS: `cjsg`
+
+Retornou 100 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjms').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1299)
+
+#### TJMT: `cjsg`
+
+Retornou 10 registros, com processo e ementa preenchidos; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi residencial sem VPN ativa; jus.scraper('tjmt').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.5.0; código 38bb88fcaa7f6b509b0e836cb317468ba29e7110.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/f93cc9adf23f9f1e1368b1b2dbc1a8ee20e5903c/docs/status/2026-11-14.json#L583)
+
+#### TJPA: `cjsg`
+
+Retornou 25 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpa').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1442)
+
+#### TJPB: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1513)
+
+#### TJPE: `cjsg`
+
+Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpe').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1581)
+
+#### TJPE: `cpopg`
+
+Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpe').cpopg(id_cnj='00963022520218172001'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1651)
+
+#### TJPI: `cjsg`
+
+Retornou 25 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1816)
+
+#### TJPR: `cjsg`
+
+Retornou 50 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1874)
+
+#### TJRJ: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjrj').cjsg(pesquisa='dano moral', paginas=1, ano_inicio=2024, ano_fim=2024). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2256)
+
+#### TJRN: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjrn').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2342)
+
+#### TJRO: `cjsg`
+
+As duas tentativas terminaram em JSONDecodeError. A resposta HTTP 200 inspecionada contém uma página que declara bloqueio por suspeita de robotização.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjro').cjsg(pesquisa='direito', paginas=1), executada duas vezes. Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2403)
+
+#### TJRR: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjrr').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2479)
+
+#### TJRS: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. O erro Solr que esvaziou as buscas de 03/10 não se repetiu.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjrs').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L400)
+
+#### TJSC: `cjsg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2636)
+
+#### TJSP: `cpopg`
+
+Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cpopg(id_cnj='1000149-71.2024.8.26.0346', method='html'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2704)
+
+#### TJSP: `cposg`
+
+As consultas HTML pelos dois CNJs retornaram 1 e 2 registros, com processo e classe preenchidos; as movimentações vieram pela rota Ajax carregarMovimentacoes. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi residencial sem VPN ativa; jus.scraper('tjsp').cposg(id_cnj='1000149-71.2024.8.26.0346', method='html'); depois jus.scraper('tjsp').cposg(id_cnj='00221752420038260344', method='html'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.5.0; código 38bb88fcaa7f6b509b0e836cb317468ba29e7110.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/f93cc9adf23f9f1e1368b1b2dbc1a8ee20e5903c/docs/status/2026-11-14.json#L18)
+
+#### TJSP: `cjsg`
+
+Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3008)
+
+#### TJSP: `cjpg`
+
+Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3075)
+
+#### TJTO: `cjsg`
+
+A busca foi recusada com HTTP 403 nas três tentativas internas do cliente e terminou em RetryExhaustedError. A causa do bloqueio não foi determinada.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjto').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3149)
+
+Exceção relacionada: juscraper.core.exceptions.RetryExhaustedError.
+
+#### TJTO: `cjpg`
+
+A busca foi recusada com HTTP 403 nas três tentativas internas do cliente e terminou em RetryExhaustedError. A causa do bloqueio não foi determinada.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjto').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3207)
+
+Exceção relacionada: juscraper.core.exceptions.RetryExhaustedError.
+
+#### TRF1: `cpopg`
+
+Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf1').cpopg(id_cnj='10088283520214013502'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3265)
+
+#### TRF3: `cpopg`
+
+As duas consultas, às 12:31 e 12:34 UTC, receberam HTTP 403 do bot manager Akamai e levantaram BotChallengeBlockedError antes do formulário. O mesmo IP vinha fazendo dezenas de requisições ao TRF3 desde 11:28 UTC, e às 11:30 UTC o cpopg do portal JSF trouxe um processo completo, com HTTP 200 e sem bloqueio. O 403 indica bloqueio por uso intenso do IP, não indisponibilidade do endpoint. Em 03/10 o mesmo CNJ recebeu HTTP 200 e retornou só id_cnj; esta reamostra não chegou ao formulário e não esclarece aquele resultado.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf3').cpopg(id_cnj='50059460920254036324'), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L683) · [Evidência 2](https://github.com/jtrecenti/juscraper/pull/398#issuecomment-6167865676)
+
+Exceção relacionada: juscraper.core.exceptions.BotChallengeBlockedError.
+
+#### TRF5: `cpopg`
+
+A consulta retornou somente id_cnj, sem processo, classe ou movimentações. O formulário da consulta pública passou a usar o componente classeJudicial e o bloco dataAutuacaoDecoration; o raspador procura o campo classeProcessualProcessoHidden, registra a falha como aviso e devolve a linha sem dados. A coleta falha por incompatibilidade do raspador com o formulário atual.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf5').cpopg(id_cnj='00584573120254058000'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L759)
+
+#### TRF6: `cpopg`
+
+As duas tentativas falharam ao localizar o CAPTCHA esperado. A resposta inspecionada exige JavaScript antes de exibir o conteúdo; o fluxo HTTP do cliente não chegou à consulta.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf6').cpopg(id_cnj='10052295520234063801'), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3594)
+
+Exceção relacionada: builtins.RuntimeError.
+
+#### Comunica CNJ: `listar_comunicacoes`
+
+Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A primeira tentativa terminou em timeout; a repetição da mesma consulta retornou 5 comunicações.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('comunica_cnj').listar_comunicacoes(pesquisa='resolucao', paginas=1, itens_por_pagina=5, data_disponibilizacao_inicio='2026-09-28', data_disponibilizacao_fim='2026-10-02'), executada duas vezes. Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L26)
+
+#### Datajud: `listar_processos`
+
+Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A consulta por CNJ funcionou; a tentativa anterior sem CNJ recebeu HTTP 504 e retornou vazio. O estado se limita à consulta por CNJ.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('datajud').listar_processos(tribunal='TJSP', paginas=1, tamanho_pagina=10); depois jus.scraper('datajud').listar_processos(tribunal='TJSP', paginas=1, tamanho_pagina=10, numero_processo='1000413-22.2017.8.26.0415'). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L142)
+
+#### Datajud: `contar_processos`
+
+Retornou 1 linha para o TJSP, com contagem 1 e relação exata (eq); colunas exigidas, preenchimento mínimo e total positivo conferidos no cenário informado. A resposta levou cerca de 40 segundos. O estado se limita à contagem por CNJ.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('datajud').contar_processos(tribunal='TJSP', numero_processo='1000413-22.2017.8.26.0415'). Somente a contagem pelo CNJ informado, sem validar filtros por classe, assunto, ano, data ou movimentação. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L23)
+
+#### Falcão: `listar_decisoes`
+
+Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A chamada única recebeu HTTP 200; o HTTP 429 de 03/10 não se repetiu. A ementa veio preenchida em 3 dos 5 registros.
+
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').listar_decisoes(pesquisa='dano moral', paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L77)
+
+<!-- status:fim -->
+
+## Documentation
+
+- [API reference](reference/index.qmd): each scraper, with the parameters of each method;
+- [API conventions](api-conventions.qmd): parameter names, dates, pagination, resumable collection, per-row failures and migration guide;
+- [Setup and access](setup.qmd): optional dependencies, gov.br login and blocked portals;
+- [STF collection and checkpoints](stf.qmd): full collection of the STF;
+- [O que os sistemas fazem sem avisar](condutas-dos-sistemas.qmd) (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;
+- example notebooks for each court and aggregator, in the "Exemplos" section of the sidebar.
+
+::: {.callout-warning title="Notebook runtime and Google Colab"}
 These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project's reference environment; a connection failure on Colab does not, by itself, indicate a `juscraper` regression.
 :::
 
-- [TJAC example](notebooks/tjac.ipynb)
-- [TJAL example](notebooks/tjal.ipynb)
-- [TJAM example](notebooks/tjam.ipynb)
-- [TJAP example](notebooks/tjap.ipynb)
-- [TJBA example](notebooks/tjba.ipynb)
-- [TJCE example](notebooks/tjce.ipynb)
-- [TJDFT example](notebooks/tjdft.ipynb)
-- [TJES example](notebooks/tjes.ipynb)
-- [TJMG example](notebooks/tjmg.ipynb)
-- [TJMS example](notebooks/tjms.ipynb)
-- [TJMT example](notebooks/tjmt.ipynb)
-- [TJPA example](notebooks/tjpa.ipynb)
-- [TJPB example](notebooks/tjpb.ipynb)
-- [TJPE example](notebooks/tjpe.ipynb)
-- [TJPI example](notebooks/tjpi.ipynb)
-- [TJPR example](notebooks/tjpr.ipynb)
-- [TJRJ example](notebooks/tjrj.ipynb)
-- [TJRN example](notebooks/tjrn.ipynb)
-- [TJRO example](notebooks/tjro.ipynb)
-- [TJRR example](notebooks/tjrr.ipynb)
-- [TJRS example](notebooks/tjrs.ipynb)
-- [TJSC example](notebooks/tjsc.ipynb)
-- [TJSP example](notebooks/tjsp.ipynb)
-- [TJTO example](notebooks/tjto.ipynb)
-- [TRF3 example](notebooks/trf3.ipynb)
-- [TRF5 example](notebooks/trf5.ipynb)
-- [TRF6 example](notebooks/trf6.ipynb)
-- [TSE example](notebooks/tse.ipynb)
-- [STM example](notebooks/stm.ipynb)
-- [Datajud example](notebooks/datajud.ipynb)
-- [Falcao example](notebooks/falcao.ipynb)
-- [JusBR example](notebooks/jusbr.ipynb)
-- [PDPJ example](notebooks/pdpj.ipynb)
-
-## Additional information
-
-### What sets `juscraper` apart
-
-- Control over raw files: the package provides an interface to download and store the raw files (HTML and JSON, for example) of each case. By default, raw files are discarded once the data is parsed, except for files that failed to parse.
-
-### Limitations
-
-Because the package is complex and niche, its scope is restricted to keep it simple to use.
-
-- The package does not parallelize requests; users who want parallel requests must build that themselves.
-- The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.
-
 ## Contributing
 
-Interested in contributing? See the guidelines in [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). This project is released with a Code of Conduct; by contributing, you agree to abide by its terms.
+Interested in contributing? The contributing guide, with the development setup, the tests and the rules of each area, is in [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). This project is released with a [Code of Conduct](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); by contributing, you agree to abide by its terms.
 
 ## License
 
 `juscraper` was created by Julio Trecenti. It is licensed under the terms of the MIT license.
+
+## About
+
+### Why not a `juscraper` in R?
+
+The `juscraper` package was first written in Python for the Data Science in Law classes at Insper. There was neither incentive nor time to build an R alternative.
+
+R solutions for these scrapers already exist, such as the `tjsp` and `stj` packages, but the community has converged on Python solutions, which are currently more popular.
+
+### Credits
+
+`juscraper` was created with [`cookiecutter`](https://cookiecutter.readthedocs.io/en/latest/) and the `py-pkgs-cookiecutter` [template](https://github.com/py-pkgs/py-pkgs-cookiecutter).
