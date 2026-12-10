@@ -1,0 +1,74 @@
+---
+title: "Setup and access"
+---
+
+`pip install juscraper` (or `uv add juscraper`) is enough for most courts. This
+page covers what some of them need on top of that: optional extras, the gov.br
+login of JusBR and PDPJ, and the portals that block automated access.
+
+## Optional extras
+
+Some portals answer only to a real browser, a browser-like TLS handshake or a
+solved image CAPTCHA. The packages for that are heavy, so they come as extras:
+
+```bash
+pip install 'juscraper[tls]'     # or: uv add 'juscraper[tls]'
+pip install 'juscraper[waf,captcha]'
+```
+
+| Extra | Installs | Needed by |
+|-------|----------|-----------|
+| `waf` | Playwright | STF (every method, unless the scraper gets a `waf_token`) and TJPE `cpopg` (only when the portal shows its AWS WAF challenge). Run `playwright install chromium` after installing. |
+| `tls` | curl_cffi | TRF3 `cpopg` and `cposg`, and TRF1 `cposg`. TRF3 `cjsg` uses it when installed; without it, requests may run into timeouts. |
+| `captcha` | txtcaptcha | TJMG `cjsg` and `cposg` (when the portal asks for its numeric CAPTCHA) and TRF6 `cpopg`. It does not install on Python 3.15 yet, because txtcaptcha depends on PyTorch. |
+| `govbr` | Playwright | `auth_govbr()` of JusBR and PDPJ (see below). |
+| `firefox` | browser-cookie3 | `auth_firefox()` of JusBR (see below). |
+
+`stf` is an alias of `waf`, and `tjmg` an alias of `captcha`, kept for older
+installs. When a method needs an extra that is not installed, it raises
+`ExtraAusenteError` (a subclass of `ImportError`) naming the extra to install.
+
+## JusBR and PDPJ authentication
+
+JusBR and PDPJ share the same JWT from the PJe SSO. With the `govbr` extra, `auth_govbr()` opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own:
+
+```bash
+pip install 'juscraper[govbr]'
+```
+
+```python
+import juscraper as jus
+
+jusbr = jus.scraper("jusbr")
+jusbr.auth_govbr()
+```
+
+If no browser is found, pass its executable to `auth_govbr(navegador=...)`. The token is cached in `~/.config/juscraper/pdpj_token.json` (or under `$XDG_CONFIG_HOME/juscraper/`), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to `auth(token)` or set the `PDPJ_JWT` environment variable (JusBR also accepts `JUSBR_JWT`).
+
+On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and requires the `firefox` extra (`pip install 'juscraper[firefox]'`).
+
+## Blocked portals
+
+The home page and the README list these portals in one sentence each. This
+section has the full account: what the portal does, what the scraper raises
+and what still works.
+
+### TJAP
+
+Since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+
+### TJGO
+
+Since 12 November 2026 (Projudi 3.194.1) the TJGO jurisprudence search validates a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token server-side, which the scraper does not send. Without it the portal returns an empty search, with no error message, and `cjsg`/`cjsg_download` emit a `UserWarning` explaining the block. The portal answers a search that genuinely has no results the same way, so the warning is emitted on every empty search.
+
+### TSE
+
+The search of the [TSE jurisprudence portal](https://jurisprudencia.tse.jus.br/) requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies `"Falha na verificação antirrobô."` (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, which downloads the PDF of a decision given its code, `baixar_inteiros_teores(codigos_decisao)`, which does the same for several codes, and the catalogs of the search form (`listar_classes`, `listar_relatores`, `listar_eleicoes` and `listar_normas`). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take `tribunal="tre-sp"` (or `"tres"`, the 27 together). `cjsg` raises `NotImplementedError` with this explanation. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+
+### TJSE
+
+The [TJSE jurisprudence search](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token, validated server-side. Without it the portal answers every search with `"Captcha inválido"` (HTTP 200), and there is no other public search route. The challenge asks a person to click ("Confirme que é humano") even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. `jus.scraper("tjse")` raises `ValueError` with this explanation. Full diagnosis, with a reproduction script, in [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); see [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
+
+### STM
+
+The [STM jurisprudence portal](https://jurisprudencia.stm.jus.br/) sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a "Request Rejected" page served as HTTP 200 (probe on 2026-11-16). In that case `cjsg`, `listar_processos` and `baixar_inteiro_teor` raise `BotChallengeBlockedError`, and `baixar_modais`, `movimentacoes` and `baixar_inteiros_teores` stop the batch with `motivo_falha="bloqueio_anti_bot"` (with `retomada=`, it raises `ColetaParcialError`); try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes`, `pautas`) come from the second-instance eproc, which is not behind that WAF.

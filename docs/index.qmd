@@ -2,7 +2,7 @@
 title: "juscraper"
 ---
 
-Scraper for Brazilian courts and other systems of the Brazilian judiciary.
+Scraper for Brazilian courts and other systems of the Brazilian judiciary. It collects case law, cases and documents from superior, state and federal courts and from national aggregators, and returns the data as pandas tables.
 
 ## Installation
 
@@ -29,31 +29,32 @@ To install the latest version from the repository:
 pip install git+https://github.com/jtrecenti/juscraper.git
 ```
 
-## Usage
+Some courts need optional dependencies, and JusBR and PDPJ need a gov.br login. What to install in each case is in [Setup and access](setup.qmd).
+
+## Quick example
 
 ```python
 import juscraper as jus
 
-tjsp = jus.scraper('tjsp')
-dados_cjpg = tjsp.cjpg('league of legends', paginas=range(1, 4))
+tjsp = jus.scraper("tjsp")
 
-dados_cjpg.head(3)
+# Second-instance case law: first page of results
+dados = tjsp.cjsg("golpe do pix", paginas=1)
+print(f"Found {len(dados)} results")
+
+dados.head()
 ```
 
-The package covers the basic needs of querying case data in a set of courts.
+## Coverage
 
-Most courts implement some of the methods below; the tables in the Implementations section show which ones each court and aggregator has (the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
+Most courts implement some of the methods below; the tables in this section show which ones each court and aggregator has (the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
 
 - `.cpopg()`: first-instance case lookup
 - `.cposg()`: second-instance case lookup
 - `.cjsg()`: second-instance case law search
 - `.cjpg()`: first-instance decision search
 
-`.cpopg()` and `.cposg()` take a case number in the CNJ format (NNNNNNN-DD.AAAA.J.TT.OOOO), with or without separators, and return a `dict` of tables with the case elements (basic data, parties, docket entries and other court-specific tables).
-
-`.cjsg()` takes case law search parameters (which vary by court) and returns a table with the results. Many courts limit pagination on broad searches (searches that return many results). In those cases the method warns the user with the total number of results and asks for confirmation before downloading all of them.
-
-## Implementations
+What each method takes and returns is in [Main methods](api-conventions.qmd#main-methods), in the API conventions.
 
 <!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
 
@@ -106,25 +107,41 @@ Most courts implement some of the methods below; the tables in the Implementatio
 
 <!-- tabela-cobertura:fim -->
 
-> ⚠️ **TJAP — `cjsg` unavailable:** since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+The aggregators: DataJud is the CNJ public API of case metadata; ComunicaCNJ, the CNJ API of procedural communications; Falcao, the national labor case law (TST and TRTs); JusBR and PDPJ, the case lookup of the Digital Platform of the Judiciary (PDPJ), which requires a [gov.br login](setup.qmd#jusbr-and-pdpj-authentication).
 
-> ⚠️ **TJGO — `cjsg` returns no results:** since 12 November 2026 (Projudi 3.194.1) the TJGO jurisprudence search validates a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token server-side, which the scraper does not send. Without it the portal returns an empty search, with no error message, and `cjsg`/`cjsg_download` emit a `UserWarning` explaining the block. The portal answers a search that genuinely has no results the same way, so the warning is emitted on every empty search.
+Some portals block automated access. The full account of each case, with the exceptions the scraper raises, is in [Blocked portals](setup.qmd#blocked-portals).
 
-> ⚠️ **TSE — no jurisprudence search:** the search of the [TSE jurisprudence portal](https://jurisprudencia.tse.jus.br/) requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies `"Falha na verificação antirrobô."` (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, which downloads the PDF of a decision given its code, `baixar_inteiros_teores(codigos_decisao)`, which does the same for several codes, and the catalogs of the search form (`listar_classes`, `listar_relatores`, `listar_eleicoes` and `listar_normas`). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take `tribunal="tre-sp"` (or `"tres"`, the 27 together). `cjsg` raises `NotImplementedError` with this explanation. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+> ⚠️ **TJAP — `cjsg` unavailable:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that the scraper does not solve, and `cjsg` raises an error with the explanation. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJSE — no scraper:** the [TJSE jurisprudence search](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token, validated server-side. Without it the portal answers every search with `"Captcha inválido"` (HTTP 200), and there is no other public search route. The challenge asks a person to click ("Confirme que é humano") even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. `jus.scraper("tjse")` raises `ValueError` with this explanation. Full diagnosis, with a reproduction script, in [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); see [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
+> ⚠️ **TJGO — `cjsg` returns no results:** since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) and, without it, comes back empty, with no error message. `cjsg` warns on every empty search.
 
-> ⚠️ **STM — IP-based blocking:** the [STM jurisprudence portal](https://jurisprudencia.stm.jus.br/) sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a "Request Rejected" page served as HTTP 200 (probe on 2026-11-16). In that case `cjsg`, `listar_processos` and `baixar_inteiro_teor` raise `BotChallengeBlockedError`, and `baixar_modais`, `movimentacoes` and `baixar_inteiros_teores` stop the batch with `motivo_falha="bloqueio_anti_bot"` (with `retomada=`, it raises `ColetaParcialError`); try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes`, `pautas`) come from the second-instance eproc, which is not behind that WAF.
+> ⚠️ **TSE — no case law search:** the search requires a CAPTCHA that the scraper does not solve. The scraper downloads the full text of TSE and TRE decisions by their codes, and the catalogs of the search form. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
-Falcao covers national labor jurisprudence (TST and TRTs).
+> ⚠️ **TJSE — no scraper:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. `jus.scraper("tjse")` raises an error with the explanation. See [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
-#### JusBR and PDPJ authentication
+> ⚠️ **STM — IP-based blocking:** the case law portal rejects datacenter connections from outside Brazil; use another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
 
-JusBR and PDPJ share the same JWT from the PJe SSO. With the `govbr` extra (`pip install 'juscraper[govbr]'`), `auth_govbr()` opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own. If no browser is found, pass its executable to `auth_govbr(navegador=...)`. The token is cached in `~/.config/juscraper/pdpj_token.json` (or under `$XDG_CONFIG_HOME/juscraper/`), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to `auth(token)` or set the `PDPJ_JWT` environment variable (JusBR also accepts `JUSBR_JWT`).
+## What sets juscraper apart
 
-On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and requires the `firefox` extra (`pip install 'juscraper[firefox]'`).
+- **Raw data under control:** each main method splits into `*_download`, which fetches the portal's responses, and `*_parse`, which reads them; calling the two steps keeps the original HTML or JSON ([Download and parse in two steps](api-conventions.qmd#download-and-parse-in-two-steps)).
+- **Long collections resume where they stopped:** each page read can be stored in a folder, and repeating the call downloads only what is missing ([Resumable collection](api-conventions.qmd#resumable-collection-retomada)).
+- **Failures in sight:** a case or document that fails (not found, blocked, invalid response) stays in the table with the reason, instead of vanishing from the result ([Per-row failures](api-conventions.qmd#per-row-failures)).
 
-### Example notebooks
+## Limitations
+
+Because the package is complex and niche, its scope is restricted to keep it simple to use.
+
+- The package does not parallelize requests; users who want parallel requests must build that themselves.
+- The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.
+
+## Documentation
+
+- [API reference](reference/index.qmd): each scraper, with the parameters of each method;
+- [API conventions](api-conventions.qmd): parameter names, dates, pagination, resumable collection, per-row failures and migration guide;
+- [Setup and access](setup.qmd): optional dependencies, gov.br login and blocked portals;
+- [STF collection and checkpoints](stf.qmd): full collection of the STF;
+- [O que os sistemas fazem sem avisar](condutas-dos-sistemas.qmd) (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;
+- example notebooks for each court and aggregator, in the "Exemplos" section of the sidebar.
 
 ::: {.callout-warning}
 ## Notebook runtime and Google Colab
@@ -132,58 +149,22 @@ On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and re
 These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project's reference environment; a connection failure on Colab does not, by itself, indicate a `juscraper` regression.
 :::
 
-- [TJAC example](notebooks/tjac.ipynb)
-- [TJAL example](notebooks/tjal.ipynb)
-- [TJAM example](notebooks/tjam.ipynb)
-- [TJAP example](notebooks/tjap.ipynb)
-- [TJBA example](notebooks/tjba.ipynb)
-- [TJCE example](notebooks/tjce.ipynb)
-- [TJDFT example](notebooks/tjdft.ipynb)
-- [TJES example](notebooks/tjes.ipynb)
-- [TJGO example](notebooks/tjgo.ipynb)
-- [TJMG example](notebooks/tjmg.ipynb)
-- [TJMS example](notebooks/tjms.ipynb)
-- [TJMT example](notebooks/tjmt.ipynb)
-- [TJPA example](notebooks/tjpa.ipynb)
-- [TJPB example](notebooks/tjpb.ipynb)
-- [TJPE example](notebooks/tjpe.ipynb)
-- [TJPI example](notebooks/tjpi.ipynb)
-- [TJPR example](notebooks/tjpr.ipynb)
-- [TJRJ example](notebooks/tjrj.ipynb)
-- [TJRN example](notebooks/tjrn.ipynb)
-- [TJRO example](notebooks/tjro.ipynb)
-- [TJRR example](notebooks/tjrr.ipynb)
-- [TJRS example](notebooks/tjrs.ipynb)
-- [TJSC example](notebooks/tjsc.ipynb)
-- [TJSP example](notebooks/tjsp.ipynb)
-- [TJTO example](notebooks/tjto.ipynb)
-- [TRF3 example](notebooks/trf3.ipynb)
-- [TRF5 example](notebooks/trf5.ipynb)
-- [TRF6 example](notebooks/trf6.ipynb)
-- [TSE example](notebooks/tse.ipynb)
-- [STM example](notebooks/stm.ipynb)
-- [Datajud example](notebooks/datajud.ipynb)
-- [Falcao example](notebooks/falcao.ipynb)
-- [JusBR example](notebooks/jusbr.ipynb)
-- [PDPJ example](notebooks/pdpj.ipynb)
-
-## Additional information
-
-### What sets `juscraper` apart
-
-- Control over raw files: the package provides an interface to download and store the raw files (HTML and JSON, for example) of each case. By default, raw files are discarded once the data is parsed, except for files that failed to parse.
-
-### Limitations
-
-Because the package is complex and niche, its scope is restricted to keep it simple to use.
-
-- The package does not parallelize requests; users who want parallel requests must build that themselves.
-- The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.
-
 ## Contributing
 
-Interested in contributing? See the guidelines in [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). This project is released with a Code of Conduct; by contributing, you agree to abide by its terms.
+Interested in contributing? The contributing guide, with the development setup, the tests and the rules of each area, is in [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). This project is released with a [Code of Conduct](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); by contributing, you agree to abide by its terms.
 
 ## License
 
 `juscraper` was created by Julio Trecenti. It is licensed under the terms of the MIT license.
+
+## About
+
+### Why not a `juscraper` in R?
+
+The `juscraper` package was first written in Python for the Data Science in Law classes at Insper. There was neither incentive nor time to build an R alternative.
+
+R solutions for these scrapers already exist, such as the `tjsp` and `stj` packages, but the community has converged on Python solutions, which are currently more popular.
+
+### Credits
+
+`juscraper` was created with [`cookiecutter`](https://cookiecutter.readthedocs.io/en/latest/) and the `py-pkgs-cookiecutter` [template](https://github.com/py-pkgs/py-pkgs-cookiecutter).

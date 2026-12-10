@@ -4,6 +4,50 @@ title: "API Conventions"
 
 For lifecycle stages and the warning-to-removal process, see the project's [deprecation policy](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#política-de-deprecação).
 
+## Main methods
+
+Most courts implement some of the methods below; the coverage table on the
+[home page](index.qmd#coverage) shows which ones each court and aggregator has
+(the STF, for example, has `listar_decisoes` and `contar_decisoes` instead):
+
+- `.cpopg()`: first-instance case lookup
+- `.cposg()`: second-instance case lookup
+- `.cjsg()`: second-instance case law search
+- `.cjpg()`: first-instance decision search
+
+`.cpopg()` and `.cposg()` take a case number in the CNJ format
+(NNNNNNN-DD.AAAA.J.TT.OOOO), with or without separators, and return a `dict` of
+tables with the case elements (basic data, parties, docket entries and other
+court-specific tables).
+
+`.cjsg()` and `.cjpg()` take search parameters (which vary by court; the
+common names are under **Standard Parameter Names** below) and return a table
+with the results. With the default `paginas=None` they download every page of
+the search, so a broad search can take long: check its size first with
+`count_only` where the court supports it (**Pre-scraping count**, below) or
+pass `paginas`. Portals that
+serve only the first results of a search raise `ValueError` or warn instead of
+going past that cap (see **Pagination** and **Result caps**).
+
+## Download and parse in two steps
+
+Each main method is the composition of two public steps, which can be called
+separately to keep the raw responses:
+
+- `.cpopg_download()`, `.cjsg_download()` and so on fetch the raw responses
+  (HTML or JSON) and return them, or the paths where they were saved (in
+  `download_path`, a temporary folder unless the scraper gets another one);
+- `.cpopg_parse()`, `.cjsg_parse()` and so on read what the download returned
+  (a file, or a folder with several files) and return the same tables as the
+  one-step call.
+
+In the one-step call, the eSAJ family and the TJSP case lookups remove the raw
+files once they are parsed; when the download or the parsing fails, the
+folder stays, and the error gives its path. In TJSP, a case lookup can produce several raw
+files, so each case gets a folder named after its number, with its files
+inside. To keep the parsed tables of a long collection instead, and resume it
+after an interruption, use `retomada` (**Resumable collection**, below).
+
 ## Standard Parameter Names
 
 All scrapers in juscraper follow a unified API convention for parameter names.
