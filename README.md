@@ -149,13 +149,17 @@ Tabelas geradas em 2026-12-10.
 | STM | `pautas` | Não verificado | - | - |
 | STM | `baixar_inteiro_teor` | Não verificado | - | - |
 | STM | `baixar_inteiros_teores` | Não verificado | - | - |
+| TJAC | `cpopg` | Não verificado | - | - |
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
+| TJAL | `cpopg` | Não verificado | - | - |
 | TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAM | `cpopg` | Não verificado | - | - |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJCE | `cpopg` | Não verificado | - | - |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |

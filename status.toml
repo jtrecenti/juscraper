@@ -96,7 +96,7 @@ endpoints = ["cjsg", "listar_processos", "movimentacoes", "baixar_modais", "list
 sigla = "tjac"
 nome = "TJAC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -110,7 +110,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='
 sigla = "tjal"
 nome = "TJAL"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cpopg", "cjsg"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -124,7 +124,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='
 sigla = "tjam"
 nome = "TJAM"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cpopg", "cjsg"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -167,7 +167,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='
 sigla = "tjce"
 nome = "TJCE"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
