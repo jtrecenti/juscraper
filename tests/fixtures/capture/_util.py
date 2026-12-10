@@ -666,6 +666,14 @@ def pagina_2_sem_sessao(
     )
 
 
+def _primeira_peca(detalhe: str, rotulo: str) -> tuple[str, str]:
+    """O ``(ca, idProcessoDoc)`` da primeira peça de ``detalhe``; levanta se ele não tem peça."""
+    pecas = extract_documento_urls(detalhe)
+    if not pecas:
+        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
+    return pecas[0]
+
+
 def capturar_pecas(
     scraper: TRFConsultaScraper,
     detalhe: str,
@@ -680,13 +688,10 @@ def capturar_pecas(
     que não existe: o PJe redireciona para ``error.seam``, e o arquivo guarda
     a página final, que o raspador tem de recusar mesmo servida no endereço
     da peça. O que ``descartar`` apontar (o desafio do WAF, no TJPE) e os
-    saltos dos redirecionamentos ficam de fora.
+    saltos dos redirecionamentos ficam de fora da página de erro.
     """
     rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}]"
-    pecas = extract_documento_urls(detalhe)
-    if not pecas:
-        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
-    ca, id_peca = pecas[0]
+    ca, id_peca = _primeira_peca(detalhe, rotulo)
 
     def pedir_peca_inexistente() -> None:
         try:
@@ -695,13 +700,8 @@ def capturar_pecas(
             # A página gravada seria o formulário ou o login, e não a de erro do PJe.
             raise RuntimeError(f"{rotulo} peça inexistente: a sessão expirou durante a captura") from exc
 
-    with respostas_da_sessao(scraper.session) as respostas:
-        fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
-    finais = [r for r in respostas if not r.is_redirect and not descartar(r)]
-    if [r.status_code for r in finais] != [200]:
-        raise RuntimeError(f"{rotulo} peça {id_peca}: esperava uma resposta HTTP 200, veio {finais}")
     return {
-        "peca.html": finais[0].content,
+        "peca.html": fetch_documento(scraper, scraper.BASE_URL, ca, id_peca),
         "peca_erro.html": resposta_recusada(
             scraper.session,
             f"{rotulo} peça inexistente",
@@ -729,10 +729,7 @@ def capturar_paginas_de_erro(
     rotulo = f"[{com_sessao.TRIBUNAL_NAME.lower()}]"
     # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
     sem_sessao = type(com_sessao)(sleep_time=0.5)
-    pecas = extract_documento_urls(detalhe)
-    if not pecas:
-        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
-    id_peca = pecas[0][1]
+    id_peca = _primeira_peca(detalhe, rotulo)[1]
     return {
         "search_sessao_expirada.html": resposta_recusada(
             sem_sessao.session,

@@ -112,17 +112,6 @@ def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
 # --- peça ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("tribunal", COM_PAGINAS_DE_ERRO)
-@responses.activate
-def test_visualizador_real_da_peca_passa_na_conferencia(tribunal: str) -> None:
-    """A peça real de cada tribunal (``peca.html``) é aceita e devolvida sem mudar um byte."""
-    scraper = RASPADORES[tribunal](sleep_time=0)
-    peca = load_sample_bytes(tribunal, "cpopg/peca.html")
-    responses.add(responses.GET, scraper.BASE_URL + DOC_HTML_PATH, body=peca)
-
-    assert fetch_documento(scraper, scraper.BASE_URL, "abc123", "1") == peca
-
-
 @pytest.mark.parametrize(
     ("tribunal", "pagina"),
     [

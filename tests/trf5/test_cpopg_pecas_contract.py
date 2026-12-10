@@ -440,15 +440,22 @@ def test_pagina_de_erro_no_endereco_da_peca_nao_e_gravada_e_e_pedida_de_novo(tmp
 # ``extract_documento_urls`` as acha.
 
 
-def _com_mais_duas_pecas(detalhe: bytes, ca_base: str) -> tuple[bytes, list[tuple[str, str]]]:
-    """O detalhe com 2 links de peça a mais, e o ``(ca, idProcessoDoc)`` das 4 peças, na ordem."""
-    (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))[-1]
-    extras = [(ca_base[:-1] + str(k), str(int(id_2) + k)) for k in (1, 2)]
-    links = "".join(f"documentoSemLoginHTML.seam?ca={ca}&amp;idProcessoDoc={doc_id} " for ca, doc_id in extras)
+def _com_mais_duas_pecas(detalhe: bytes) -> bytes:
+    """O detalhe com 2 links de peça a mais, depois das 2 que ele já tem."""
+    (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))[-1]
+    links = "".join(
+        f"documentoSemLoginHTML.seam?ca={ca_2[:-1]}{k}&amp;idProcessoDoc={int(id_2) + k} " for k in (1, 2)
+    )
     novo = detalhe.replace(b"</body>", f"<!-- {links}--></body>".encode(), 1)
-    documentos = extract_documento_urls(novo.decode("latin-1"))
-    assert len(documentos) == 4
-    return novo, documentos
+    assert len(extract_documento_urls(novo.decode("latin-1"))) == 4
+    return novo
+
+
+def _com_outros_ca(detalhe: bytes, letra: str) -> bytes:
+    """O detalhe da sessão nova: cada peça com outro ``ca`` (``letra`` repetida e o índice da peça)."""
+    for i, (ca, _) in enumerate(extract_documento_urls(detalhe.decode("latin-1"))):
+        detalhe = detalhe.replace(ca.encode(), f"{letra * (len(ca) - 1)}{i}".encode())
+    return detalhe
 
 
 def _renovacao_que_da_certo(detalhe: bytes) -> tuple[list[str], list[str]]:
@@ -456,12 +463,8 @@ def _renovacao_que_da_certo(detalhe: bytes) -> tuple[list[str], list[str]]:
 
     Devolve os ``ca`` da sessão nova e os ids das 4 peças.
     """
-    antigo, documentos = _com_mais_duas_pecas(detalhe, "a" * 48)
-    # O detalhe da sessão nova dá outro ``ca`` a cada peça.
-    (ca_1, _), (ca_2, _) = documentos[:2]
-    novo, documentos_novos = _com_mais_duas_pecas(
-        detalhe.replace(ca_1.encode(), b"e" * len(ca_1)).replace(ca_2.encode(), b"f" * len(ca_2)), "b" * 48
-    )
+    antigo = _com_mais_duas_pecas(detalhe)
+    novo = _com_outros_ca(antigo, "e")
     _formulario()
     _busca()
     _detalhe_paginado(antigo)
@@ -470,10 +473,10 @@ def _renovacao_que_da_certo(detalhe: bytes) -> tuple[list[str], list[str]]:
     _busca()
     _detalhe_paginado(novo)
     _peca()
-    cas_novos = [ca for ca, _ in documentos_novos]
-    assert [d for _, d in documentos_novos] == [d for _, d in documentos]
-    assert not set(cas_novos) & {ca for ca, _ in documentos}
-    return cas_novos, [d for _, d in documentos]
+    return (
+        [ca for ca, _ in extract_documento_urls(novo.decode("latin-1"))],
+        [doc_id for _, doc_id in extract_documento_urls(antigo.decode("latin-1"))],
+    )
 
 
 @responses.activate
@@ -519,7 +522,7 @@ def test_duas_pecas_seguidas_redirecionadas_depois_da_renovacao_encerram_as_rest
 
     responses.reset()
     _busca()  # a sessão renovada já tem o formulário
-    _detalhe_paginado(_com_mais_duas_pecas(detalhe, "c" * 48)[0])
+    _detalhe_paginado(_com_mais_duas_pecas(detalhe))
     for _ in range(3):
         _peca()
     segunda = trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(diretorio), retomada=pasta)

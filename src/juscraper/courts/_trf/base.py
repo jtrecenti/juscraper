@@ -679,7 +679,7 @@ class TRFConsultaScraper(HTTPScraper):
             if sessao.renovada:
                 sessao.redirecionadas += 1
                 if sessao.redirecionadas >= _REDIRECIONADAS_QUE_ENCERRAM:
-                    raise self._sessao_renovada_expirada(cnj, doc_id, sessao) from exc
+                    raise self._sessao_renovada_expirada(cnj, doc_id) from exc
                 raise
             sessao.renovada = True  # mesmo que a renovação falhe
             logger.info("%s Renovando a sessão e refazendo o detalhe de %s para as peças que faltam.", exc, cnj)
@@ -690,10 +690,10 @@ class TRFConsultaScraper(HTTPScraper):
         sessao.tokens = {d: c for c, d in extract_documento_urls(detalhe or "")}
         return self._peca(cnj, ca, doc_id, sessao)
 
-    def _sessao_renovada_expirada(self, cnj: str, doc_id: str, sessao: _SessaoDasPecas) -> SessaoRenovadaExpiradaError:
+    def _sessao_renovada_expirada(self, cnj: str, doc_id: str) -> SessaoRenovadaExpiradaError:
         """O erro que encerra as peças de ``cnj``; a mensagem é a linha do log do encerramento."""
         return SessaoRenovadaExpiradaError(
-            f"{self.TRIBUNAL_NAME} peça: a peça {doc_id} do {cnj} é a {sessao.redirecionadas}ª seguida redirecionada "
-            "ao login depois da renovação da sessão; a sessão renovada expirou de novo, e as peças restantes do "
-            "processo vão para pecas_falhas sem ser pedidas."
+            f"{self.TRIBUNAL_NAME} peça: a peça {doc_id} do {cnj} é a {_REDIRECIONADAS_QUE_ENCERRAM}ª seguida "
+            "redirecionada ao login depois da renovação da sessão; a sessão renovada expirou de novo, e as peças "
+            "restantes do processo vão para pecas_falhas sem ser pedidas."
         )

@@ -45,6 +45,10 @@ class PecasEncerradasError(ErroComMotivo):
     """
 
 
+# Os erros de ``Peca.pedir`` que param as peças do processo (:func:`encerrar_pecas`).
+_ENCERRAM_AS_PECAS = (BotChallengeBlockedError, PecasEncerradasError)
+
+
 class Peca(NamedTuple):
     """Uma peça a baixar (:func:`baixar_pecas`): o id, onde gravá-la e a função que a pede.
 
@@ -136,7 +140,7 @@ def baixar_pecas(
             continue
         try:
             feita = _baixar_peca(peca, rotulo, logger)
-        except (BotChallengeBlockedError, OSError, PecasEncerradasError) as exc:
+        except (*_ENCERRAM_AS_PECAS, OSError) as exc:
             return _encerrar(bruto, paths, falhas, pecas[i:], exc, rotulo, logger)
         if isinstance(feita, str):
             paths.append(feita)
@@ -165,7 +169,7 @@ def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict
     """
     try:
         return peca.pedir()
-    except (BotChallengeBlockedError, PecasEncerradasError, ExtraAusenteError):
+    except (*_ENCERRAM_AS_PECAS, ExtraAusenteError):
         raise
     except Exception as exc:  # noqa: BLE001 — resiliência por peça: a falha vai para pecas_falhas
         logger.warning("Erro ao baixar peça %s (%s): %s", peca.id, rotulo, exc)
@@ -211,10 +215,9 @@ def encerrar_pecas(
     sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`:
     ``bloqueio_anti_bot``, ``erro_de_gravacao`` (o
     :class:`~juscraper.core.download.ErroDeGravacaoError` de
-    :func:`~juscraper.core.download.gravar_arquivo`) e, no
-    :class:`PecasEncerradasError` do ``_trf``, ``resposta_inesperada``. Os
-    três são passageiros: com ``retomada``, o processo é pedido de novo
-    (:meth:`ConsultaComPecas.motivo_na_pasta`).
+    :func:`~juscraper.core.download.gravar_arquivo`) e o ``motivo`` da
+    subclasse de :class:`PecasEncerradasError`. O motivo passageiro faz a
+    ``retomada`` pedir o processo de novo (:meth:`ConsultaComPecas.motivo_na_pasta`).
 
     Args:
         parcial: O que já foi gravado e as falhas até aqui.
@@ -249,13 +252,12 @@ def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object
     Só as colunas ``motivo_falha`` e ``pecas_falhas`` contam. As encerradas
     são as peças do fim de ``pecas_falhas`` com o motivo do processo, quando
     ele é ``bloqueio_anti_bot`` ou ``erro_de_gravacao``: só
-    :func:`encerrar_pecas` dá esses motivos à peça. O encerramento com
-    ``resposta_inesperada`` (a sessão renovada do ``_trf`` que expira de
-    novo, :class:`PecasEncerradasError`) não é separado: o processo pode
-    sair ``resposta_inesperada`` pelo parser com peças que falharam
-    sozinhas pelo mesmo motivo (``_pje_api``), e contá-las como encerradas
-    as tiraria do aviso. Essas peças encerradas aparecem também no aviso
-    das peças, além do processo no aviso dos processos.
+    :func:`encerrar_pecas` dá esses motivos à peça. O encerramento por
+    :class:`PecasEncerradasError` não é separado: o motivo dele pode ser o
+    de peças que falharam sozinhas (o processo ``resposta_inesperada`` do
+    parser do ``_pje_api``), e contá-las como encerradas as tiraria do
+    aviso. Essas peças encerradas aparecem também no aviso das peças, além
+    do processo no aviso dos processos.
     """
     consultas: list[ConsultaComPecas[Any]] = []
     for motivo, falhas in zip(motivos, pecas_falhas, strict=True):
