@@ -582,6 +582,9 @@ def rotas(respostas: list[requests.Response]) -> list[str]:
 # vem de nenhuma busca: o detalhe do PJe responde "Acesso negado!", como com o
 # token vencido.
 CA_INEXISTENTE = "0" * 48
+# ``idProcessoDoc`` que não é de peça nenhuma: com um ``ca`` válido, o PJe
+# redireciona para ``error.seam`` (visto no TRF5 e no TJPE em 09/12/2026).
+ID_PECA_INEXISTENTE = "999999999"
 
 
 def capturar_busca_sem_resultado(
@@ -661,6 +664,43 @@ def pagina_2_sem_sessao(
         SessaoExpiradaError,
         descartar,
     )
+
+
+def capturar_pecas(
+    scraper: TRFConsultaScraper,
+    detalhe: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> dict[str, bytes]:
+    """A primeira peça de ``detalhe`` pelo visualizador e a página de erro do PJe para a peça que não existe.
+
+    ``scraper`` tem de ser o raspador que acabou de baixar ``detalhe``: o
+    token ``ca`` da peça vale só na sessão dele. ``peca.html`` sai de
+    :func:`fetch_documento`, o fluxo de produção, que confere o visualizador
+    (``PECA``). ``peca_erro.html`` é o mesmo ``ca`` com um ``idProcessoDoc``
+    que não existe: o PJe redireciona para ``error.seam``, e o arquivo guarda
+    a página final, que o raspador tem de recusar mesmo servida no endereço
+    da peça. O que ``descartar`` apontar (o desafio do WAF, no TJPE) e os
+    saltos dos redirecionamentos ficam de fora.
+    """
+    rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}]"
+    pecas = extract_documento_urls(detalhe)
+    if not pecas:
+        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
+    ca, id_peca = pecas[0]
+    with respostas_da_sessao(scraper.session) as respostas:
+        fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
+    finais = [r for r in respostas if not r.is_redirect and not descartar(r)]
+    if [r.status_code for r in finais] != [200]:
+        raise RuntimeError(f"{rotulo} peça {id_peca}: esperava uma resposta HTTP 200, veio {finais}")
+    return {
+        "peca.html": finais[0].content,
+        "peca_erro.html": resposta_recusada(
+            scraper.session,
+            f"{rotulo} peça inexistente",
+            lambda: fetch_documento(scraper, scraper.BASE_URL, ca, ID_PECA_INEXISTENTE),
+            descartar=lambda resp: resp.is_redirect or descartar(resp),
+        ),
+    }
 
 
 def capturar_paginas_de_erro(
