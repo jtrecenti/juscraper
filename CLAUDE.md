@@ -45,6 +45,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Contagem de páginas/resultados em HTML | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** |
 | Conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida) | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** |
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |
+| Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | `CONTRIBUTING.md` > **Condutas dos sistemas**: o caso entra em `docs/condutas-dos-sistemas.qmd` no mesmo PR |
 | Samples, integração, CI, rodar testes localmente | `CONTRIBUTING.md` > **Tests** (com **Rodar os testes localmente** e **Integração local**) |
 | `cjsg` do TJPE (área fechada) | `CONTRIBUTING.md` > **`cjsg` do TJPE** |
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) | `CONTRIBUTING.md` > **Peças baixadas com a consulta** > **Estado-alvo das peças do `_trf`** |
@@ -60,4 +61,4 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 
 - Trabalhar em branch de feature e worktree dedicada: reutilizar a da sessão, se houver; senão, criar a partir da branch do PR ou de `origin/main`, preservando o checkout existente. Remover só a worktree criada pela própria sessão, sem trabalho pendente e sem vínculo com a ferramenta que gerencia a sessão.
 - Nunca enviar commits para `main`: push na branch e PR. Merge autorizado: `gh pr merge <n> --merge --delete-branch`. Nota de revisão no próprio PR: `gh pr review --comment`.
-- Commits, PRs, comentários de issue, revisões e docstrings de `src/` em português; arquivos de `docs/` em inglês. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
+- Commits, PRs, comentários de issue, revisões e docstrings de `src/` em português; arquivos de `docs/` em inglês, exceto `docs/condutas-dos-sistemas.qmd`, escrito para leitor brasileiro sem formação técnica. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).

@@ -189,8 +189,9 @@ cookies reais do Firefox); candidato a cassette VCR na Fase 4 da #113.
 `DatajudScraper.listar_processos`. O DataJud expoe o indice Elasticsearch
 da CNJ via API publica (`api-publica.datajud.cnj.jus.br`). A
 `DEFAULT_API_KEY` publicada na documentacao oficial fica embutida em
-`aggregators/datajud/client.py` e o script reusa via import — nada de
-env vars.
+`aggregators/datajud/client.py` e o script reusa via import. Quando o CNJ
+a recusa (HTTP 401), `JUSCRAPER_DATAJUD_API_KEY` passa a chave vigente,
+publicada em https://datajud-wiki.cnj.jus.br/api-publica/acesso.
 
 Diferencas vs. familia 1B:
 
@@ -207,6 +208,7 @@ Saida em `tests/datajud/samples/listar_processos/`:
 | `results_normal_page_02.json` | mesma busca + `search_after` do hit final da p1. |
 | `single_page.json` | `numero_processo=<CNJ_TJSP>` + `tamanho_pagina=1000`: 1 hit (`< tamanho_pagina` forca break). |
 | `no_results.json` | `numero_processo="00000000000000000000"` (estruturalmente valido, inexistente): `hits.hits == []`. |
+| `chave_invalidada_401.json` | corpo do HTTP 401 com a `CHAVE_INVALIDADA` (chave publica que o CNJ invalidou em dezembro de 2026). Gravado primeiro, porque nao depende de chave valida. |
 
 Saneamento pos-captura: remove `highlight` (defesa) e trunca arrays
 residuais de `movimentos`/`movimentacoes` no `_source` — capturas usam

@@ -38,6 +38,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from .chave import explicar_chave_recusada
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -135,8 +136,8 @@ def _timeout_com_prazo(timeout: object) -> bool:
     return timeout_valido(timeout, aceita_none=False)
 
 
-def _relancar_se_token_invalido(exc: Exception, linhas: list[dict[str, Any]]) -> None:
-    """Relança o 401 de :meth:`DatajudScraper.contar_processos`, com as falhas de ``linhas`` numa nota.
+def _relancar_se_token_invalido(exc: Exception, linhas: list[dict[str, Any]], *, chave_padrao: bool) -> None:
+    """Relança o 401 de :meth:`DatajudScraper.contar_processos`, com as falhas de ``linhas`` e o que fazer em notas.
 
     Raises:
         requests.HTTPError: O próprio ``exc``, quando é o 401 da chave inválida.
@@ -144,6 +145,7 @@ def _relancar_se_token_invalido(exc: Exception, linhas: list[dict[str, Any]]) ->
     if e_token_invalido(exc):
         anteriores = [f"{linha['alias']}: {linha['error']}" for linha in linhas if linha["error"] is not None]
         anotar_falhas_anteriores(exc, anteriores, "contagem(ns) de tribunal")
+        exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))
         raise exc
 
 
@@ -287,7 +289,9 @@ class DatajudScraper(HTTPScraper):
     """
 
     # Chave pública oficial da API Pública do Datajud (CNJ): documentada e
-    # idêntica para todos os usuários — não é um segredo vazado.
+    # idêntica para todos os usuários — não é um segredo vazado. O CNJ a troca
+    # de tempos em tempos (``chave.WIKI_DA_CHAVE``). Em 09/12/2026 ele a invalidou
+    # (HTTP 401), e a wiki ainda publicava esta mesma chave.
     DEFAULT_API_KEY = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
     BASE_API_URL = "https://api-publica.datajud.cnj.jus.br"
 
@@ -327,7 +331,10 @@ class DatajudScraper(HTTPScraper):
         """Cria o raspador do DataJud.
 
         Args:
-            api_key: Chave da API pública. Default: a chave pública do CNJ.
+            api_key: Chave da API pública. Default: :attr:`DEFAULT_API_KEY`,
+                a chave pública do CNJ. O CNJ troca essa chave de tempos em
+                tempos e publica a vigente em :data:`~juscraper.aggregators.datajud.chave.WIKI_DA_CHAVE`; com a
+                chave padrão recusada (HTTP 401), passe a vigente aqui.
             verbose: Nível de log; acima de 1, loga cada requisição.
             download_path: Diretório temporário. Default: ``mkdtemp``, criado
                 só se ``download_path`` for lido; o DataJud não grava nele.
@@ -372,6 +379,11 @@ class DatajudScraper(HTTPScraper):
             "DatajudScraper initialized. API Key: %s.",
             "Provided" if api_key else "Default",
         )
+
+    @property
+    def _usa_chave_padrao(self) -> bool:
+        """Diz se a busca vai com :attr:`DEFAULT_API_KEY`, para a mensagem do 401."""
+        return self.api_key == self.DEFAULT_API_KEY
 
     @classmethod
     def _validar_politica(cls, politica: Mapping[str, Any] | None) -> None:
@@ -462,7 +474,9 @@ class DatajudScraper(HTTPScraper):
 
         Raises:
             requests.HTTPError: No 401 (chave inválida), que interrompe a
-                contagem; as falhas anteriores vão numa nota do erro.
+                contagem; as falhas anteriores vão numa nota do erro, e outra
+                nota diz que a chave foi recusada, com o motivo do CNJ, onde
+                está a chave vigente e como passá-la em ``api_key=``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.:
                 ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
@@ -517,7 +531,7 @@ class DatajudScraper(HTTPScraper):
                 with intervalo.pedido(self.sleep_time):
                     api_response = self._buscar(alias, payload)
             except FALHAS_DE_TRANSPORTE as exc:
-                _relancar_se_token_invalido(exc, rows)
+                _relancar_se_token_invalido(exc, rows, chave_padrao=self._usa_chave_padrao)
                 rows.append(_linha_de_falha(tribunal_sigla, alias, exc))
                 continue
             # Antes do formato: resposta parcial é a causa, mesmo se ``hits.total`` vier faltando.
@@ -687,7 +701,8 @@ class DatajudScraper(HTTPScraper):
                 ``.snippet``).
                 O 401 (chave inválida) interrompe a coleta no alias em que
                 ocorre: os aliases seguintes não são consultados, e a mensagem
-                os lista.
+                os lista e diz que a chave foi recusada, com o motivo do CNJ,
+                onde está a chave vigente e como passá-la em ``api_key=``.
                 Resposta 200 parcial do Elasticsearch (``_shards.failed > 0``
                 ou ``timed_out: true``) também levanta, com os motivos dos
                 shards na mensagem e os hits válidos da página em
@@ -790,6 +805,8 @@ class DatajudScraper(HTTPScraper):
                 break
         if nao_consultados := aliases[len(frames):]:
             diagnosticos.append(_aliases_nao_consultados(nao_consultados))
+        if token_recusado is not None:
+            diagnosticos.append(explicar_chave_recusada(token_recusado, chave_padrao=self._usa_chave_padrao))
 
         resultado = juntar_tabelas(frames, _tabela_vazia())
         if falhas:
