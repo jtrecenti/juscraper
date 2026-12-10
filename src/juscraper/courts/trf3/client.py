@@ -264,7 +264,7 @@ class TRF3Scraper(PJeAPIScraper):
         busca usa o ``requests``, que o Akamai do portal deixou sem resposta
         até o timeout de IP de datacenter (15/11/2026) e também de IP
         residencial (09/12/2026). O extra não é exigido, porque de outra rede
-        o ``requests`` pode passar; o timeout do primeiro pedido sem ele
+        o ``requests`` pode passar; o timeout da abertura da busca sem ele
         traz uma nota com a instalação.
 
         Args:
@@ -362,9 +362,9 @@ class TRF3Scraper(PJeAPIScraper):
             BotChallengeBlockedError: A Akamai bloqueou o IP (HTTP 403
                 ``Access Denied``).
             requests.Timeout: O portal não respondeu depois das tentativas
-                do perfil ``"cjsg"``. Sem o extra ``juscraper[tls]``, o erro
-                do primeiro pedido traz uma nota que manda instalá-lo. Com a
-                conexão caída, ``requests.ConnectionError``, com a mesma nota.
+                do perfil ``"cjsg"``. Sem o extra ``juscraper[tls]``, o
+                timeout da abertura da busca traz uma nota que manda
+                instalá-lo.
             RuntimeError: O portal devolveu a página de sessão expirada, ou
                 respondeu 200 com uma página que não é a lista de resultados
                 (formulário de busca, manutenção), na primeira página ou nas

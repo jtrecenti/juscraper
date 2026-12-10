@@ -21,7 +21,7 @@ from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado
-from tests.trf3._cjsg_mock import add_search, corpo_busca
+from tests.trf3._cjsg_mock import add_search, corpo_busca, sample
 
 URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4.03.6100"
 
@@ -329,6 +329,36 @@ def test_cjsg_sem_o_extra_timeout_no_primeiro_pedido_manda_instalar_o_extra(extr
     assert info.value.__notes__ == [NOTA_SEM_TLS]
     assert "pip install 'juscraper[tls]'" in NOTA_SEM_TLS
     assert len(responses.calls) == 4
+
+
+@pytest.mark.usefixtures("tls_real")
+@responses.activate
+def test_cjsg_sem_o_extra_timeout_no_post_da_busca_tambem_traz_a_nota(extra_ausente, mocker):
+    """A aba abre, e o ``POST`` da pesquisa fica sem resposta: o timeout também manda instalar o extra."""
+    mocker.patch("time.sleep")
+    extra_ausente("curl_cffi.requests")
+    responses.get(INDEX_URL.format(indice=0), body=sample("index_acordaos.html"), content_type="text/html")
+    responses.post(SEARCH_URL, body=requests.ReadTimeout("read timed out"))
+
+    with pytest.raises(requests.ReadTimeout) as info:
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+
+    assert info.value.__notes__ == [NOTA_SEM_TLS]
+    assert [chamada.request.method for chamada in responses.calls] == ["GET"] + ["POST"] * 4
+
+
+@pytest.mark.usefixtures("tls_real")
+@responses.activate
+def test_cjsg_sem_o_extra_queda_de_conexao_sobe_sem_a_nota(extra_ausente, mocker):
+    """Queda de conexão (DNS, proxy, rede fora) não é o sintoma do Akamai: o erro sobe sem a nota."""
+    mocker.patch("time.sleep")
+    extra_ausente("curl_cffi.requests")
+    responses.get(INDEX_URL.format(indice=0), body=requests.ConnectionError("Name or service not known"))
+
+    with pytest.raises(requests.ConnectionError) as info:
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+
+    assert not getattr(info.value, "__notes__", [])
 
 
 @pytest.mark.usefixtures("tls_real")

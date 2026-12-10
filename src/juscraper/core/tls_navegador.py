@@ -19,8 +19,8 @@ requisição que passa pelo adapter levanta ``ExtraAusenteError`` com a
 instrução de instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
 Akamai do portal de jurisprudência deixou sem resposta de IP de datacenter
-(15/11/2026) e também de IP residencial (09/12/2026); o erro de rede do
-primeiro pedido sem o extra leva uma nota com a instalação.
+(15/11/2026) e também de IP residencial (09/12/2026); o timeout da
+abertura da busca sem o extra leva uma nota com a instalação.
 """
 from __future__ import annotations
 

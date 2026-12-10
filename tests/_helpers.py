@@ -9,7 +9,6 @@ Examples
 >>> from tests._helpers import load_sample
 >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
-import importlib.util
 import json
 import re
 import warnings
@@ -35,12 +34,22 @@ from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
 
-#: Pula o teste de integração que precisa do TLS de navegador quando o ``curl_cffi`` falta.
-#: Sem o extra, o ``cpopg``/``cposg`` levantam ``ExtraAusenteError`` e o ``cjsg``
-#: do TRF3 esgota as tentativas em timeout (09/12/2026, de IP residencial, ~15 min por arquivo).
+
+def _curl_cffi_carrega() -> bool:
+    """Diz se ``curl_cffi.requests`` importa; instalação quebrada conta como ausente (``tls_navegador_disponivel``)."""
+    try:
+        import_module("curl_cffi.requests")
+    except ImportError:
+        return False
+    return True
+
+
+#: Pula o teste de integração que precisa do TLS de navegador quando o ``curl_cffi`` não importa.
+#: Sem o extra, o ``cpopg``/``cposg`` levantam ``ExtraAusenteError`` e o ``cjsg`` do TRF3
+#: esgota as tentativas em timeout (09/12/2026, de IP residencial, ~15 min por arquivo).
 requer_tls_navegador = pytest.mark.skipif(
-    importlib.util.find_spec("curl_cffi") is None,
-    reason="precisa do extra juscraper[tls] (curl_cffi): uv sync --extra dev --extra tls",
+    not _curl_cffi_carrega(),
+    reason="precisa do extra juscraper[tls] (curl_cffi não importa): uv sync --extra dev --extra tls",
 )
 
 
