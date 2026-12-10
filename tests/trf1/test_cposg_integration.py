@@ -14,8 +14,9 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from tests._helpers import requer_tls_navegador
 
-pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot, requer_tls_navegador]
 
 # Apelação do processo ``_NORMAL_CNJ`` do cpopg, com 34 movimentações (3 páginas de 15) em 02/12/2026.
 _APELACAO_CNJ = "10088283520214013502"

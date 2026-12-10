@@ -29,10 +29,27 @@ from responses import matchers
 from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
+from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
+
+
+def _tls_navegador_carrega() -> bool:
+    """``tls_navegador_disponivel`` sem o aviso da instalação quebrada, que na coleta viraria erro."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return tls_navegador_disponivel()
+
+
+#: Pula o teste de integração que precisa do TLS de navegador quando o ``curl_cffi`` não importa.
+#: Sem o extra, o ``cpopg``/``cposg`` levantam ``ExtraAusenteError`` e o ``cjsg`` do TRF3
+#: esgota as tentativas em timeout (09/12/2026, de IP residencial, ~15 min por arquivo).
+requer_tls_navegador = pytest.mark.skipif(
+    not _tls_navegador_carrega(),
+    reason="precisa do extra juscraper[tls] (curl_cffi não importa): uv sync --extra dev --extra tls",
+)
 
 
 def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:

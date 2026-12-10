@@ -31,7 +31,7 @@ from bs4 import BeautifulSoup, Tag
 
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.http import RequestFn
-from ...core.tls_navegador import montar_tls_navegador, tls_navegador_disponivel
+from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -94,13 +94,24 @@ CJSG_HEADERS: dict[str, str] = {
 }
 
 
+#: Nota do timeout na abertura da busca (``GET`` da aba ou ``POST``) feita sem o TLS de navegador.
+NOTA_SEM_TLS = (
+    "TRF3: o portal de jurisprudência não respondeu à abertura da busca, feita com o requests, "
+    "sem o TLS de navegador. Em 09/12/2026, de IP residencial, o Akamai do portal deixou sem "
+    "resposta até o timeout os pedidos do requests e atendeu os do curl_cffi. Instale o extra "
+    "com pip install 'juscraper[tls]'."
+)
+
+
 def build_cjsg_session() -> requests.Session:
     """Cria a sessão isolada de uma busca, com os cabeçalhos de navegador.
 
     Com o extra ``juscraper[tls]`` instalado, monta o transporte com TLS do
     Chrome (:mod:`juscraper.core.tls_navegador`). Sem ele, a sessão fica com
-    o ``requests``, que o Akamai do portal atende de IP residencial, mas deixa
-    sem resposta até o timeout de IP de datacenter (medido em 15/11/2026).
+    o ``requests``, que o Akamai do portal deixou sem resposta até o timeout
+    de IP de datacenter (15/11/2026) e também de IP residencial (09/12/2026).
+    O timeout da abertura da busca sem o extra leva :data:`NOTA_SEM_TLS`
+    (:func:`cjsg_download_manager`).
     """
     session = requests.Session()
     session.headers.update(CJSG_HEADERS)
@@ -538,6 +549,10 @@ def cjsg_download_manager(
     Raises:
         BotChallengeBlockedError: 403 do Akamai (``Access Denied`` ou sensor
             de bot); sem retry, porque o bloqueio vale para o IP inteiro.
+        requests.Timeout: O portal não respondeu depois das tentativas do
+            perfil ``cjsg``. Na abertura da busca (``GET`` da aba ou
+            ``POST``), numa sessão sem o TLS de navegador, o erro leva
+            :data:`NOTA_SEM_TLS`, que manda instalar ``juscraper[tls]``.
         PaginaInesperadaError: O portal redirecionou para a página de sessão
             expirada, ou respondeu 200 com uma página que não é a lista de
             resultados (formulário de busca, manutenção); vale para a primeira
@@ -557,20 +572,27 @@ def cjsg_download_manager(
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
 
-    aba = request_fn("GET", index_url, **comum)
-    aba.encoding = "utf-8"
-    if inp.orgao_julgador:
-        payload.update(_campos_orgao(inp.orgao_julgador, _opcoes_orgao(aba.text)))
-    caso = inp.sistema_interamericano
-    if isinstance(caso, str) and caso.strip():
-        payload["tema"] = _id_sistema_interamericano(caso, _opcoes_sistema_interamericano(aba.text))
-    resp = request_fn(
-        "POST",
-        SEARCH_URL,
-        data=payload,
-        headers={"Referer": index_url, "Origin": "https://web.trf3.jus.br"},
-        **comum,
-    )
+    try:
+        aba = request_fn("GET", index_url, **comum)
+        aba.encoding = "utf-8"
+        if inp.orgao_julgador:
+            payload.update(_campos_orgao(inp.orgao_julgador, _opcoes_orgao(aba.text)))
+        caso = inp.sistema_interamericano
+        if isinstance(caso, str) and caso.strip():
+            payload["tema"] = _id_sistema_interamericano(caso, _opcoes_sistema_interamericano(aba.text))
+        resp = request_fn(
+            "POST",
+            SEARCH_URL,
+            data=payload,
+            headers={"Referer": index_url, "Origin": "https://web.trf3.jus.br"},
+            **comum,
+        )
+    except requests.Timeout as exc:
+        # Sem o TLS de navegador, o Akamai deixa o pedido sem resposta: o erro
+        # diz como instalar o extra. Com o extra, o erro sobe como veio.
+        if not isinstance(session.get_adapter(index_url), TLSNavegadorAdapter):
+            exc.add_note(NOTA_SEM_TLS)
+        raise
     resp.encoding = "utf-8"
     _check_sessao(resp)
     primeira = resp.text
