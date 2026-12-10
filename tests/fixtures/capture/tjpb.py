@@ -14,6 +14,7 @@ import logging
 import requests
 
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 
 from ._util import dump, samples_dir_for
 
@@ -38,8 +39,9 @@ def _minify(raw: bytes) -> bytes:
 
 
 def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,
-             page: int, filename: str) -> None:
-    payload = build_cjsg_payload(pesquisa=pesquisa, page=page)
+             page: int, filename: str, *, dt_inicio: str = "", dt_fim: str = "") -> None:
+    inp = InputCJSGTJPB(pesquisa=pesquisa, data_julgamento_inicio=dt_inicio, data_julgamento_fim=dt_fim)
+    payload = build_cjsg_payload(inp, page=page)
     response = session.post(
         SEARCH_URL,
         json=payload,
@@ -62,12 +64,19 @@ def main() -> None:
         "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
     })
 
-    xsrf_token = fetch_csrf_token(session.request)
+    def request_fn(method: str, url: str, **kwargs):
+        kwargs.pop("perfil", None)
+        return session.request(method, url, timeout=60, **kwargs)
+
+    xsrf_token = fetch_csrf_token(request_fn)
 
     _capture(session, dest, xsrf_token, "dano moral", 1, "results_normal_page_01.json")
     _capture(session, dest, xsrf_token, "dano moral", 2, "results_normal_page_02.json")
     _capture(session, dest, xsrf_token, "usucapiao extraordinario imovel rural",
              1, "single_page.json")
+    # Filtro de data: a API só o aceita em DD/MM/AAAA (build_cjsg_payload converte).
+    _capture(session, dest, xsrf_token, "dano moral", 1, "filtro_data.json",
+             dt_inicio="2024-01-01", dt_fim="2024-12-31")
     _capture(session, dest, xsrf_token, "juscraper_probe_zero_hits_xyzqwe",
              1, "no_results.json")
 

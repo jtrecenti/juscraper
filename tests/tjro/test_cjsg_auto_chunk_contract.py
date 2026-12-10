@@ -8,16 +8,14 @@ ao vivo em 16/11/2026) e paginados por ``from``/``size``. Só o total e o teto
 """
 import json
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjro import download
-from tests._helpers import load_sample
+from tests._helpers import PortalComTeto, load_sample
 
 TETO = 10
 
@@ -39,16 +37,11 @@ def portal(mocker):
 
     ``portal.falhar`` recebe um predicado do payload: o pedido que o satisfaz cai sem resposta.
     """
-    mocker.patch("time.sleep")
-    mocker.patch.object(download, "MAX_RESULTS", TETO)
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(HOJE))
-    estado = SimpleNamespace(pedidos=[], falhar=None)
+    estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
         payload = json.loads(request.body)
-        if estado.falhar and estado.falhar(payload):
-            raise requests.ConnectionError("portal caiu")
-        estado.pedidos.append(payload)
+        estado.receber(payload)
         if payload["from"] + payload["size"] > TETO:
             return (500, {}, "")
         campos = payload["fields"]
@@ -109,7 +102,9 @@ def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
             "dano moral", data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/12/2026"
         )
 
-    fim_da_janela_que_falhou = date.fromisoformat(erro.value.falhas[0][1])
+    fim = erro.value.falhas[0][1]
+    assert fim is not None
+    fim_da_janela_que_falhou = date.fromisoformat(fim)
     assert 0 < len(erro.value.resultado) < 20
     assert {"processo", "data_julgamento", "ementa"} <= set(erro.value.resultado.columns)
     assert erro.value.resultado["data_julgamento"].min() > fim_da_janela_que_falhou

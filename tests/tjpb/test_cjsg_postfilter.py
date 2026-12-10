@@ -13,8 +13,9 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpb.download import SEARCH_URL
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 # Sample has 10 hits with dt_ementa spanning 2022-2025:
@@ -129,48 +130,6 @@ def test_postfilter_no_dates_is_noop(mocker):
     assert len(df) == 10  # all hits from the sample
 
 
-@responses.activate
-@pytest.mark.filterwarnings("ignore::UserWarning")
-def test_postfilter_with_generic_alias(mocker):
-    """Refs #195: alias generico ``data_inicio`` deve disparar o post-filter.
-
-    O lookup passivo em ``cjsg`` precisa olhar os aliases deprecados
-    porque o pipeline so consome esses aliases dentro de ``cjsg_download``.
-    Sem esse lookup, o post-filter rodaria com bounds abertos em ambos os
-    lados quando o usuario passa um alias.
-
-    Auto-fill (refs bug TJSP cjpg) também emite ``UserWarning`` para
-    ``data_julgamento_fim`` autopreenchido — suprimido pelo mark para
-    focar no ``DeprecationWarning`` do alias.
-    """
-    mocker.patch("time.sleep")
-    _stub_endpoints()
-
-    with pytest.warns(DeprecationWarning, match="data_inicio"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1, data_inicio="01/01/2024"
-        )
-
-    assert len(df) == 6  # 2 from 2024 + 4 from 2025
-    assert df["data_julgamento"].min() >= date(2024, 1, 1)
-
-
-@responses.activate
-@pytest.mark.filterwarnings("ignore::UserWarning")
-def test_postfilter_with_legacy_alias(mocker):
-    """Refs #195: alias antigo ``data_julgamento_de`` deve disparar o post-filter."""
-    mocker.patch("time.sleep")
-    _stub_endpoints()
-
-    with pytest.warns(DeprecationWarning, match="data_julgamento_de"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1, data_julgamento_de="01/01/2024"
-        )
-
-    assert len(df) == 6
-    assert df["data_julgamento"].min() >= date(2024, 1, 1)
-
-
 def test_unknown_kwarg_fails_before_request(mocker):
     """Kwargs desconhecidos devem virar TypeError antes de qualquer HTTP.
 
@@ -187,3 +146,22 @@ def test_unknown_kwarg_fails_before_request(mocker):
         "dano moral",
         paginas=1,
     )
+
+
+@responses.activate
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_postfilter_vale_tambem_no_resultado_da_coleta_parcial(mocker):
+    """A página 2 falha: o ``resultado`` do erro passa pelo mesmo pós-filtro do ``cjsg``."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+
+    def responder(request):
+        pagina = corpo_json_enviado(request)["page"]
+        return (500, {}, "") if pagina == 2 else (200, {}, _RESULTS_BODY)
+
+    responses.add_callback(responses.POST, SEARCH_URL, callback=responder, content_type="application/json")
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper("tjpb").cjsg("dano moral", paginas=[1, 2], data_julgamento_inicio="01/01/2024")
+
+    assert len(erro.value.resultado) == 6  # 2 de 2024 + 4 de 2025, como em test_postfilter_only_inicio

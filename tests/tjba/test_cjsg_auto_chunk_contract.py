@@ -8,16 +8,14 @@ no lugar de 10.000) são do teste. O dia 29 sozinho passa desse teto.
 """
 import json
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
-from tests._helpers import load_sample
+from tests._helpers import PortalComTeto, load_sample
 
 TETO = 15
 POR_PAGINA = 5
@@ -41,16 +39,11 @@ def portal(mocker):
 
     ``portal.falhar`` recebe um predicado do ``decisaoFilter``: o pedido que o satisfaz cai sem resposta.
     """
-    mocker.patch("time.sleep")
-    mocker.patch.object(download, "MAX_RESULTS", TETO)
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(HOJE))
-    estado = SimpleNamespace(pedidos=[], falhar=None)
+    estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
         variaveis = json.loads(request.body)["variables"]
-        if estado.falhar and estado.falhar(variaveis["decisaoFilter"]):
-            raise requests.ConnectionError("portal caiu")
-        estado.pedidos.append(variaveis)
+        estado.receber(variaveis, variaveis["decisaoFilter"])
         if (variaveis["pageNumber"] + 1) * variaveis["itemsPerPage"] > TETO:
             return (200, {}, json.dumps({"data": None, "errors": [{"message": "Internal Server Error(s)"}]}))
         filtro = variaveis["decisaoFilter"]
@@ -70,7 +63,7 @@ def portal(mocker):
 
 
 def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao(portal):
-    with pytest.warns(UserWarning, match=r"o dia 2025-12-29 tem 19 resultados.*só entrega os 15 primeiros") as avisos:
+    with pytest.warns(UserWarning, match=r"em 1 dia, .*passam dos 15 primeiros.*: 2025-12-29 \(19\)") as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
     assert len(avisos) == 2  # o da primeira divisão e o do dia acima do teto
@@ -90,8 +83,9 @@ def test_decisao_que_o_portal_repete_na_mesma_janela_fica_como_veio():
     repetidos = [d["hash"] for d in _decisoes()]
     assert len(set(repetidos)) == 19
 
-    with pytest.warns(UserWarning, match="só entrega os 15 primeiros"):
+    with pytest.warns(UserWarning, match="os 15 primeiros"):
         brutos = jus.scraper("tjba").cjsg_download("dano moral", tamanho_pagina=POR_PAGINA)
+    assert isinstance(brutos, list)  # sem retomada, as páginas
 
     baixados = [d["hash"] for pagina in brutos for d in pagina["data"]["filter"]["decisoes"]]
     assert baixados == [d["hash"] for d in _decisoes() if d["dataPublicacao"] > "2025-12-30"] + [
@@ -106,7 +100,7 @@ def test_mesmo_hash_em_datas_diferentes_sao_duas_linhas(mocker):
     republicada = {**decisoes[1], "dataPublicacao": "2025-12-30T03:00:00Z"}
     mocker.patch(f"{__name__}._decisoes", return_value=[republicada, *decisoes])
 
-    with pytest.warns(UserWarning, match="só entrega os 15 primeiros"):
+    with pytest.warns(UserWarning, match="os 15 primeiros"):
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
     assert len(df) == 17

@@ -6,6 +6,8 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
+from typing import Any, ClassVar
+
 import pandas as pd
 import pytest
 import requests
@@ -14,10 +16,25 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G, busca_url, recurso_url
+from juscraper.courts._pje_api.download import busca_url, recurso_url
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, timeout_enviado, urls_enviadas
-from tests.trf3._api import carregar, id_processo_do_cenario, itens_do_cenario, registrar_busca, registrar_processo
+from tests._helpers import (
+    AKAMAI_ACCESS_DENIED,
+    AKAMAI_SENSOR_403,
+    assert_unknown_kwarg_raises,
+    timeout_enviado,
+    urls_enviadas,
+)
+from tests.trf3._api import (
+    carregar,
+    id_processo_do_cenario,
+    itens_do_cenario,
+    paginas_do_cenario,
+    registrar_busca,
+    registrar_processo,
+)
 
 COLUNAS = {
     "id_cnj",
@@ -50,8 +67,9 @@ def _row_sem_dados(row: pd.Series) -> bool:
 
 
 def _linha_so_com_id_cnj(df: pd.DataFrame, motivo: str | None) -> None:
-    """Uma linha, sem colunas de dados, com o ``motivo_falha`` esperado."""
-    assert list(df.columns) == ["id_cnj", "motivo_falha"]
+    """Uma linha com as colunas do detalhe vazias (#442) e o ``motivo_falha`` esperado."""
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
+    assert _row_sem_dados(df.iloc[0])
     assert df.iloc[0]["motivo_falha"] == motivo
 
 
@@ -96,6 +114,24 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     OutputCpopgTRF3.model_validate(row.to_dict())
     # Cada página registrada foi pedida exatamente uma vez: busca + dados + páginas.
     assert len(responses.calls) == 2 + paginas
+
+
+@responses.activate
+def test_cpopg_sleep_time_entre_cnjs_e_entre_paginas_dos_recursos(mocker) -> None:
+    """O ``sleep_time`` do construtor espaça os CNJs do lote e as páginas do mesmo recurso.
+
+    Dois processos: 7 pausas nas 8 páginas de movimentações do ``normal``, 1
+    entre os CNJs e 4 nas 5 do ``paginado``.
+    """
+    sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
+    for cenario in ("normal", "paginado"):
+        registrar_processo(BASE_URL_1G, "cpopg", cenario)
+
+    df = jus.scraper("trf3", sleep_time=0.25).cpopg(["50211226520184036100", CNJ_PAGINADO])
+
+    assert df["motivo_falha"].isna().all()
+    assert sleep.call_args_list == [mocker.call(0.25)] * (7 + 1 + 4)
 
 
 @responses.activate
@@ -190,7 +226,7 @@ def test_cpopg_lote_segue_apos_erro_de_rede() -> None:
 @responses.activate
 def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e ``resposta_inesperada``, e o lote segue."""
-    from juscraper.courts.trf3 import client
+    from juscraper.courts._pje_api import base as client
 
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_processo(BASE_URL_1G, "cpopg", "normal")
@@ -212,16 +248,7 @@ def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     assert df.iloc[1]["processo"] == "5021122-65.2018.4.03.6100"
 
 
-_ACCESS_DENIED = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
-# 403 que a API do 1º grau devolveu em 15/11/2026 a um cliente que o sensor de
-# bot do Akamai não liberou: nginx genérico com os scripts do sensor.
-_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
-
-
-@pytest.mark.parametrize("corpo", [_ACCESS_DENIED, _SENSOR_403], ids=["access_denied", "sensor"])
+@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403], ids=["access_denied", "sensor"])
 @responses.activate
 def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
     """403 do Akamai encerra o lote sem retentar: o bloqueado e os seguintes saem ``bloqueio_anti_bot``."""
@@ -238,7 +265,7 @@ def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
 def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
     """Akamai no 2º CNJ: o 1º sai inteiro, e o 2º e o 3º saem ``bloqueio_anti_bot`` sem novos pedidos."""
     paginas = registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    responses.add(responses.GET, busca_url(BASE_URL_1G), body=_SENSOR_403, status=403, content_type="text/html")
+    responses.add(responses.GET, busca_url(BASE_URL_1G), body=AKAMAI_SENSOR_403, status=403, content_type="text/html")
     cnjs = [CNJ_PAGINADO, "50211226520184036100", CNJ_SEM_RESULTADO]
     with pytest.warns(BloqueioAntiBotWarning):
         df = jus.scraper("trf3", sleep_time=0).cpopg(cnjs)
@@ -251,15 +278,16 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
-    """403 sem as marcas do Akamai segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts.trf3.download import guarda_akamai
+    """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
+    from juscraper.courts._pje_api.download import guarda_anti_bot
 
     class FakeResp:
         status_code = 403
         url = busca_url(BASE_URL_1G)
         content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
+        headers: ClassVar[dict[str, str]] = {}
 
-    guarda_akamai(FakeResp())  # type: ignore[arg-type]
+    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
 
 
 @responses.activate
@@ -315,6 +343,7 @@ def test_composto_avisa_diretorio_sem_download_pecas(metodo: str, base_url: str,
     mensagem = rf"^TRF3Scraper\.{metodo}: diretorio=.*passe download_pecas=True\.$"
     with pytest.warns(UserWarning, match=mensagem) as avisos:
         df = getattr(scraper, metodo)(CNJ_SEM_RESULTADO, diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     assert "pecas" not in df.columns
     assert not diretorio.exists()
@@ -328,6 +357,7 @@ def test_cpopg_download_e_parse_separados() -> None:
     scraper = jus.scraper("trf3", sleep_time=0)
     brutos = scraper.cpopg_download([CNJ_PAGINADO, CNJ_SEM_RESULTADO])
 
+    assert isinstance(brutos, list)
     assert brutos[1] is None
     assert brutos[0] is not None
     assert set(brutos[0]) == {"busca", "dados", "poloAtivo", "poloPassivo", "outrosInteressados",
@@ -349,7 +379,7 @@ def test_cpopg_download_avisa_falha_e_parse_nao_afirma_motivo() -> None:
     assert brutos == [None]
 
     df = scraper.cpopg_parse(brutos, [CNJ_PAGINADO])
-    assert list(df.columns) == ["id_cnj"]
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE]
 
 
 @responses.activate
@@ -495,59 +525,103 @@ def test_cpopg_preserva_jurisdicao_endereco_segredo_e_documento_da_movimentacao(
 
 
 @responses.activate
-def test_cpopg_parse_aceita_htmls_como_alias_deprecado() -> None:
-    """``htmls=`` continua aceito com ``DeprecationWarning`` e produz o mesmo DataFrame de ``brutos=``."""
+def test_cpopg_parse_aceita_brutos_por_nome() -> None:
+    """``brutos=`` e ``id_cnj_list=`` por nome produzem o mesmo DataFrame da chamada por posição."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     scraper = jus.scraper("trf3", sleep_time=0)
     brutos = scraper.cpopg_download(CNJ_PAGINADO)
-    canonico = scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_PAGINADO])
 
-    with pytest.warns(DeprecationWarning, match="'htmls' está deprecado. Use 'brutos'") as avisos:
-        via_alias = scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_PAGINADO])
+    por_nome = scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_PAGINADO])
 
-    pd.testing.assert_frame_equal(via_alias, canonico)
-    assert avisos[0].filename == __file__
-
-
-def test_cpopg_parse_recusa_brutos_e_htmls_juntos() -> None:
-    """Canônico e alias juntos levantam ``ValueError`` sem aviso de deprecação."""
-    scraper = jus.scraper("trf3", sleep_time=0)
-    with pytest.raises(ValueError, match="ao mesmo tempo"):
-        scraper.cpopg_parse(brutos=[None], htmls=[None], id_cnj_list=[CNJ_PAGINADO])
+    pd.testing.assert_frame_equal(por_nome, scraper.cpopg_parse(brutos, [CNJ_PAGINADO]))
+    assert por_nome.iloc[0]["processo"] == "5003536-21.2025.4.03.6342"
 
 
 def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
-    """HTML passado por posição ou pelo alias levanta ``TypeError`` explicando o formato novo."""
+    """HTML passado por posição ou por nome levanta ``TypeError`` explicando o formato novo."""
     scraper = jus.scraper("trf3", sleep_time=0)
     html = "<html><body>Detalhe do processo</body></html>"
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cpopg_parse([html, None], [CNJ_PAGINADO, CNJ_SEM_RESULTADO])  # type: ignore[list-item]
-    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML do portal antigo"):
-        scraper.cpopg_parse(htmls=[html], id_cnj_list=[CNJ_PAGINADO])
+    with pytest.raises(TypeError, match="não o HTML do portal antigo"):
+        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]
 
 
-def test_cpopg_parse_argumentos_ausentes_ou_desconhecidos() -> None:
-    """Sem ``brutos``/``id_cnj_list`` ou com kwarg desconhecido, ``TypeError``."""
-    scraper = jus.scraper("trf3", sleep_time=0)
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
-        scraper.cpopg_parse(id_cnj_list=[CNJ_PAGINADO])
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
-        scraper.cpopg_parse([None])
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg_parse([None], [CNJ_PAGINADO], formato="html")
+# Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
+# resposta). As páginas são as reais do cenário ``paginado`` (5 de
+# movimentações), com a mudança de cada teste feita em memória.
 
 
-def test_cpopg_parse_kwarg_desconhecido_texto_canonico() -> None:
-    """A mensagem segue o formato canônico, com o rótulo do método e nada depois dos nomes."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("trf3", sleep_time=0).cpopg_parse,
-        ["formato", "outro"],
-        [None],
-        [CNJ_PAGINADO],
-        rotulo="TRF3Scraper.cpopg_parse",
-        exata=True,
-    )
+def _cpopg_paginado_falha(movimentacoes: list[dict]) -> str:
+    """O ``motivo_falha`` do processo paginado com as páginas de movimentações dadas."""
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"movimentacoes": movimentacoes})
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
+    motivo: str = df.iloc[0]["motivo_falha"]
+    return motivo
+
+
+@pytest.mark.parametrize("chave", ["count", "size", "last"])
+@responses.activate
+def test_cpopg_page_info_sem_a_contagem_derruba_o_processo(chave: str) -> None:
+    """``pageInfo`` sem ``count``, ``size`` ou ``last`` levanta em vez de virar página única.
+
+    Antes, ``last`` ausente dava uma página só: as movimentações saíam com as
+    15 da primeira, sem aviso. A falha é do processo, e não só do recurso,
+    como no 500 conhecido da API: não há caso conhecido de ``pageInfo`` fora
+    do formato que justifique seguir.
+    """
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
+    del paginas[0]["pageInfo"][chave]
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+    assert not any("page=1" in url for url in urls_enviadas() if "movimentacoes" in url)
+
+
+@responses.activate
+def test_cpopg_last_diferente_da_contagem_derruba_o_processo() -> None:
+    """``last`` que não bate com ``count``/``size`` levanta, em vez de baixar menos páginas."""
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
+    paginas[0]["pageInfo"]["last"] = 1
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_pagina_que_repete_a_anterior_derruba_o_processo() -> None:
+    """A API que ignora ``page`` e devolve a página anterior não duplica movimentações sem erro."""
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
+    paginas[2] = paginas[1]
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_pagina_vazia_dentro_do_total_derruba_o_processo() -> None:
+    """Página dentro do total sem itens não vira coleta menor sem erro."""
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
+    paginas[3]["result"] = []
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_busca_sem_lista_de_processos_derruba_o_processo() -> None:
+    """Envelope ``ok`` da busca sem a lista ``result`` não vira processo ausente."""
+    busca = carregar("cpopg", "paginado_busca.json")
+    del busca["result"]
+    responses.add(responses.GET, busca_url(BASE_URL_1G), json=busca)
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    _linha_so_com_id_cnj(df, "resposta_inesperada")
+
+
+def test_cpopg_parse_recusa_alias_removido_htmls() -> None:
+    """O alias ``htmls`` saiu na 0.7.0: levanta ``TypeError``, sozinho ou junto de ``brutos``."""
+    scraper: Any = jus.scraper("trf3", sleep_time=0)  # o mypy recusaria a chamada errada de propósito
+    with pytest.raises(TypeError, match="htmls"):
+        scraper.cpopg_parse(htmls=[None], id_cnj_list=[CNJ_PAGINADO])
+    with pytest.raises(TypeError, match="htmls"):
+        scraper.cpopg_parse(brutos=[None], id_cnj_list=[CNJ_PAGINADO], htmls=[None])

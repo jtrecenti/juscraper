@@ -5,14 +5,15 @@ A busca é um GET em ``consulta.php``. Os samples saem de
 ``waf_rejected.html``, que é a resposta direta do portal a um IP de datacenter.
 """
 import datetime
+import re
 
 import pytest
 import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_n_resultados
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_documentos, total_de_documentos
 from juscraper.courts.stm.parse import COLUNAS
 from tests._helpers import load_sample, params_enviados
 
@@ -75,6 +76,25 @@ def test_cjsg_primeiro_documento(mocker):
 
 
 @responses.activate
+def test_cjsg_traduz_os_controles_c1_do_windows_1252(mocker):
+    """O portal põe aspas e travessões do windows-1252 no texto como controles C1; saem “ ” –."""
+    mocker.patch("time.sleep")
+    html = load_sample("stm", "cjsg/controles_c1.html")
+    assert all(codigo in html for codigo in ("\x93", "\x94", "\x96"))
+    _add_page("7000481-16.2021.7.00.0000", 1, "controles_c1.html", buscar_em="numero")
+
+    df = jus.scraper("stm").cjsg("7000481-16.2021.7.00.0000", buscar_em="numero")
+
+    assert len(df) == 1
+    textos = [valor for valor in df.iloc[0] if isinstance(valor, str)]
+    assert not any(re.search("[\x80-\x9f]", valor) for valor in textos)
+    ementa = df.iloc[0]["ementa"]
+    assert "“" in ementa
+    assert "”" in ementa
+    assert "–" in ementa
+
+
+@responses.activate
 def test_cjsg_relator_do_acordao(mocker):
     """``relator_acordao`` só vem nos documentos em que o relator ficou vencido."""
     mocker.patch("time.sleep")
@@ -93,8 +113,12 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "no_results.html")
 
-    with pytest.raises(ValueError, match="página 2 da busca veio sem o contador"):
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as parcial:
         jus.scraper("stm").cjsg('"corrupção ativa"')
+
+    assert isinstance(parcial.value.__cause__, ValueError)
+    assert "página 2 da busca veio sem documentos" in str(parcial.value.__cause__)
+    assert len(parcial.value.resultado) == 100
 
 
 @responses.activate
@@ -148,6 +172,14 @@ def test_cjsg_bloqueio_do_waf_levanta():
     assert erro.value.reference == "14748640621862346384"
 
 
+def test_cjsg_parse_do_bloqueio_do_waf_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre a página "Request Rejected" salva levanta como o download, sem devolver busca vazia."""
+    with pytest.raises(BotChallengeBlockedError, match="Request Rejected") as erro:
+        jus.scraper("stm").cjsg_parse([load_sample("stm", "cjsg/waf_rejected.html")])
+
+    assert erro.value.reference == "14748640621862346384"
+
+
 @responses.activate
 def test_cjsg_pagina_sem_contador_levanta():
     """Página do portal sem contador nem aviso de busca vazia não vira DataFrame vazio."""
@@ -158,7 +190,7 @@ def test_cjsg_pagina_sem_contador_levanta():
         jus.scraper("stm").cjsg("deserção")
 
 
-def test_cjsg_n_resultados_ementa_com_o_aviso_sem_contador_nao_zera():
+def test_total_de_documentos_ementa_com_o_aviso_sem_contador_nao_zera():
     """Sem o contador, a ementa que cita o aviso de busca vazia fora do ``div.alert-danger`` não vira 0."""
     html = load_sample("stm", "cjsg/single_page.html")
     contador = '<div class="row message">'
@@ -167,5 +199,25 @@ def test_cjsg_n_resultados_ementa_com_o_aviso_sem_contador_nao_zera():
     assert html.count(ementa) == 1
     html = html.replace(contador, '<div class="row">')
     html = html.replace(ementa, f"{ementa}Nenhum documento encontrado nos autos. ")
-    assert cjsg_n_resultados(html) is None
-    assert cjsg_n_resultados(load_sample("stm", "cjsg/no_results.html")) == 0
+    assert total_de_documentos(html) is None
+    assert cjsg_documentos(html) is None
+    assert total_de_documentos(load_sample("stm", "cjsg/no_results.html")) == 0
+
+
+def test_cjsg_documentos_le_contagem_e_ids_da_pagina():
+    """O gancho da conferência: documentos e ids da página, ``(0, [])`` no aviso, ``None`` sem contador nem aviso."""
+    lidos = cjsg_documentos(load_sample("stm", "cjsg/results_normal_page_02.html"))
+    assert lidos is not None
+    n_itens, ids = lidos
+    assert n_itens == len(ids) == 100
+    assert len(set(ids)) == 100
+    assert cjsg_documentos(load_sample("stm", "cjsg/no_results.html")) == (0, [])
+    sem_aviso = load_sample("stm", "cjsg/no_results.html").replace("Nenhum documento encontrado", "")
+    assert cjsg_documentos(sem_aviso) is None
+
+
+def test_total_de_documentos_le_o_aviso_maiusculo_no_trecho():
+    """O aviso lido no trecho do ``div.alert-danger`` não diferencia maiúsculas, como o ``AvisoVazio``."""
+    aviso = "Nenhum documento encontrado"
+    html = load_sample("stm", "cjsg/no_results.html").replace(aviso, aviso.upper())
+    assert total_de_documentos(html) == 0

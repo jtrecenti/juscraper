@@ -5,7 +5,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -228,13 +227,3 @@ def test_hook_do_pre_commit_roda_o_gate_em_src():
     assert campos["entry"] == "python scripts/check_complexity.py"
     assert campos["files"] == r"^src/.*\.py$"
     assert campos["pass_filenames"] == "false"
-
-
-def test_versoes_das_ferramentas_iguais_no_extra_dev_e_no_pre_commit():
-    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    fixadas = dict(item.split("==") for item in projeto["optional-dependencies"]["dev"] if "==" in item)
-    pre_commit = (RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8")
-    hook = re.search(r"id: complexity\n(?:\s+.+\n)*?\s+additional_dependencies: \[(.+)\]", pre_commit)
-    assert hook, "hook complexity sem additional_dependencies"
-    no_hook = dict(item.strip().split("==") for item in hook.group(1).split(","))
-    assert no_hook == {"lizard": fixadas["lizard"], "complexipy": fixadas["complexipy"]}

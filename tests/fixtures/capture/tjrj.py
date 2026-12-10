@@ -28,6 +28,7 @@ from juscraper.courts.tjrj.download import (
     extract_default_year,
     extract_viewstate_fields,
 )
+from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 
 from ._util import dump, samples_dir_for
 
@@ -49,8 +50,8 @@ def _form_and_postback(
     get_resp.raise_for_status()
     default_year = extract_default_year(get_resp.text)
     body = build_cjsg_payload(
-        hidden=extract_viewstate_fields(get_resp.text), pesquisa=pesquisa,
-        ano_inicio=ano or default_year, ano_fim=ano or default_year, origem=origem,
+        extract_viewstate_fields(get_resp.text), InputCJSGTJRJ.model_validate({"pesquisa": pesquisa, "origem": origem}),
+        ano_inicio=ano or default_year, ano_fim=ano or default_year,
     )
     postback_resp = None
     if origem != "1":

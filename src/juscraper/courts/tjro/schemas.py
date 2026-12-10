@@ -9,11 +9,12 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
 
-class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
+class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJRO ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjro.client.TJROScraper.cjsg_download`
@@ -22,10 +23,8 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
     (``download → parse``).
 
     Endpoint Elasticsearch do JURIS (juris-back.tjro.jus.br) com paginacao
-    por offset. ``pesquisa`` aceita os aliases deprecados ``query`` /
-    ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`, que
-    roda *antes* deste modelo. Apos a normalizacao, os kwargs que sobram
-    caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
+    por offset. Os kwargs que sobram caem aqui e sao rejeitados por
+    ``extra="forbid"`` herdado de
     :class:`SearchBase`. Filtro de data de julgamento herdado de
     :class:`DataJulgamentoMixin`. Backend espera ``YYYY-MM-DD``.
     """

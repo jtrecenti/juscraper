@@ -5,11 +5,12 @@ Most tests characterize behavior kept from the original parser. The tests on
 the ``<span>`` lock fixes: they fail against the parser that predates them.
 """
 import datetime
+from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, SoupStrainer, Tag
 
-from juscraper.courts.tjsc.parse import _parse_result_item, cjsg_parse_manager
+from juscraper.courts.tjsc.parse import _parse_result_item, _resolve_field, cjsg_parse_manager
 from tests._helpers import load_sample
 
 # HTML mínimo com variantes de rótulo que as páginas reais gravadas não
@@ -61,9 +62,33 @@ ITENS_COM_VARIANTES = """\
 """
 
 
-def _sample_items() -> dict[str, object]:
+def _sample_items() -> dict[str, Tag]:
     soup = BeautifulSoup(ITENS_COM_VARIANTES, "html.parser")
-    return {item["id"]: item for item in soup.find_all("div", class_="resultadoItem")}
+    return {str(item["id"]): item for item in soup.find_all("div", class_="resultadoItem")}
+
+
+def test_rotulos_das_paginas_gravadas_resolvem_para_o_campo_certo():
+    """Cada rótulo das páginas gravadas, com e sem acento, cai no campo dele; ``REVISORA`` fica de fora."""
+    pasta = Path(__file__).parent / "samples" / "cjsg"
+    rotulos = {
+        rotulo.get_text(strip=True).upper()
+        for arquivo in pasta.glob("*.html")
+        for rotulo in BeautifulSoup(
+            arquivo.read_text(encoding="latin-1"), "html.parser", parse_only=SoupStrainer("div", class_="resLabel")
+        ).find_all("div", class_="resLabel")
+    }
+    assert {rotulo: _resolve_field(rotulo) for rotulo in rotulos} == {
+        "PROCESSO": "processo",
+        "UF": "uf",
+        "ÓRGÃO JULGADOR": "orgao_julgador",
+        "DATA DO JULGAMENTO": "data_julgamento",
+        "DATA DA PUBLICAÇÃO": "data_publicacao",
+        "RELATOR": "relator",
+        "RELATORA": "relator",
+        "REVISORA": None,
+        "EMENTACONTENT_COPY": "ementa",
+        "DECISÃO": "decisao",
+    }
 
 
 def test_parse_result_item_keeps_later_decision():
@@ -223,6 +248,7 @@ def test_parse_result_item_keeps_span_text_without_separator():
     </div>
     """
     item = BeautifulSoup(html, "html.parser").find("div", class_="resultadoItem")
+    assert item is not None
 
     assert _parse_result_item(item)["classe"] == "Apelação"
 

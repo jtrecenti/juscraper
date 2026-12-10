@@ -38,16 +38,14 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path
-from typing import ClassVar
 from urllib.parse import unquote_plus
 
 import requests
 from bs4 import BeautifulSoup, Tag
 
-from ...core.download import gravar_arquivo
+from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit
-from ...core.failures import MOTIVO_NAO_PDF, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA, ErroComMotivo
 
 ROTA_DOCUMENTO_MOVIMENTACAO = "abrirDocumentoVinculadoMovimentacao.do"
 """Fim do ``href`` do link de documento público numa movimentação do 1º grau."""
@@ -60,24 +58,20 @@ _ACESSO_NAO_VALIDADO = "Não foi possível validar o seu acesso"
 _TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
-class DocumentoIndisponivelError(_RecriaSemInit):
+class DocumentoIndisponivelError(_RecriaSemInit, ErroComMotivo):
     """A rota respondeu, mas não entregou o PDF do documento.
 
     ``motivo`` é o valor de :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`
     que o chamador grava para o documento.
     """
 
-    motivo: ClassVar[str]
-
     def __init__(self, documento: str, mensagem: str) -> None:
         self.documento = documento
         super().__init__(f"Documento {documento}: {mensagem}")
 
 
-class DocumentoNaoPdfError(DocumentoIndisponivelError):
-    """``getPDF.do`` respondeu com algo que não começa por ``%PDF``; nada é gravado."""
-
-    motivo = MOTIVO_NAO_PDF
+class DocumentoNaoPdfError(DocumentoIndisponivelError, RespostaSemPdfError):
+    """``getPDF.do`` respondeu com algo que não começa por ``%PDF-``; nada é gravado."""
 
 
 class PastaInesperadaError(DocumentoIndisponivelError):
@@ -174,7 +168,7 @@ def pdf_pela_pasta(
 
     Raises:
         PastaInesperadaError: A página não traz ``parametros``.
-        DocumentoNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF``.
+        DocumentoNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF-``.
     """
     pagina = get(url)
     parametros = parse_parametros_pasta(pagina.text)
@@ -187,7 +181,7 @@ def pdf_pela_pasta(
 
 
 def conteudo_pdf(resposta: requests.Response, rota: str, erro: Callable[[str], Exception]) -> bytes:
-    """Corpo de ``resposta`` quando ele começa por ``%PDF``.
+    """Corpo de ``resposta`` quando ele começa por ``%PDF-`` (:func:`~juscraper.core.download.tem_cabecalho_pdf`).
 
     Args:
         resposta: Resposta do pedido do PDF.
@@ -198,14 +192,9 @@ def conteudo_pdf(resposta: requests.Response, rota: str, erro: Callable[[str], E
     Raises:
         Exception: A de ``erro``, quando o corpo não é PDF; nada é gravado.
     """
-    if resposta.content.startswith(b"%PDF"):
+    if tem_cabecalho_pdf(resposta.content):
         return resposta.content
     inicio = resposta.content[:4096].decode("utf-8", "replace")
     titulo = _TITULO.search(inicio)
     descricao = titulo.group(1).strip() if titulo else inicio[:60].strip()
     raise erro(f"{rota} respondeu {resposta.headers.get('Content-Type')!r} ({descricao!r}); nada foi gravado.")
-
-
-def gravar_pdf(conteudo: bytes, destino: Path) -> Path:
-    """Grava o PDF por :func:`juscraper.core.download.gravar_arquivo`: falha no meio não deixa PDF truncado."""
-    return gravar_arquivo(conteudo, destino)

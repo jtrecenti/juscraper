@@ -4,7 +4,6 @@ O git só roda em repositórios temporários; o ``origin``, quando existe, é um
 local temporário.
 """
 
-import re
 import subprocess
 import sys
 from pathlib import Path

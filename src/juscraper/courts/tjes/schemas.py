@@ -8,15 +8,16 @@ validam kwargs via :class:`InputCJSGTJES` / :class:`InputCJPGTJES` com
 from __future__ import annotations
 
 from datetime import date
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, get_args
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
@@ -63,7 +64,7 @@ OrdenacaoCJSG = Literal[
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
 
-class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin):
+class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
     Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
@@ -90,18 +91,14 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin):
 class InputCJSGTJES(_InputFiltrosTJES):
     """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
 
-    Endpoint Elasticsearch (Solr) DSL. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Apos a normalizacao, os kwargs que
-    sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`.
+    Endpoint Elasticsearch (Solr) DSL. Kwargs desconhecidos sao rejeitados
+    por ``extra="forbid"`` herdado de :class:`SearchBase`.
 
     O parametro ``core`` e restrito aos cores de segundo grau; para primeiro
     grau (``pje1g``), use :class:`InputCJPGTJES`.
 
     ``relator`` e ``classe`` sao os nomes canonicos; ``magistrado`` e
-    ``classe_judicial`` (chaves brutas do Solr) sao aceitos com
-    ``DeprecationWarning`` e resolvidos pelo client.
+    ``classe_judicial``, as chaves brutas do Solr, levantam ``TypeError``.
 
     ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
     dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por
@@ -110,6 +107,18 @@ class InputCJSGTJES(_InputFiltrosTJES):
 
     core: CoreCJSG = "pje2g"
     ordenacao: OrdenacaoCJSG | None = None
+
+    @field_validator("core", mode="before")
+    @classmethod
+    def _core_de_segundo_grau(cls, core: object) -> object:
+        """Antes do ``Literal``, para a mensagem apontar o ``cjpg`` a quem pede ``pje1g``."""
+        cores = get_args(CoreCJSG)
+        if core not in cores:
+            raise ValueError(
+                f"cjsg nao suporta core={core!r}. Use um de: {', '.join(sorted(cores))}. "
+                "Para primeiro grau (pje1g), use cjpg()."
+            )
+        return core
 
     @model_validator(mode="after")
     def _ordenacao_do_core(self) -> InputCJSGTJES:

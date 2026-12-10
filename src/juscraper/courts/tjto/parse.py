@@ -1,19 +1,19 @@
-"""
-Parse raw HTML results from the TJTO jurisprudence search.
-"""
+"""Parse raw HTML results from the TJTO jurisprudence search."""
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
+
+from juscraper.core.parse_utils import coerce_br_date_columns
 
 
-def _extract_uuid(container) -> str:
+def _extract_uuid(container: Tag) -> str:
     """Extract the document UUID from a result container."""
     btn = container.select_one("[data-id]")
     return str(btn["data-id"]) if btn else ""
 
 
-def _extract_processo(container) -> str:
+def _extract_processo(container: Tag) -> str:
     """Extract the formatted process number."""
     btn = container.select_one(".label-processo")
     if btn:
@@ -23,13 +23,13 @@ def _extract_processo(container) -> str:
     return ""
 
 
-def _extract_processo_link(container) -> str:
+def _extract_processo_link(container: Tag) -> str:
     """Extract the link to the process page."""
     link = container.select_one('a[href*="eproc"]')
     return str(link["href"]) if link else ""
 
 
-def _extract_table_fields(container) -> dict:
+def _extract_table_fields(container: Tag) -> dict:
     """Extract key-value pairs from the result table."""
     fields: dict = {}
     table = container.select_one("table")
@@ -44,14 +44,38 @@ def _extract_table_fields(container) -> dict:
     return fields
 
 
+def _documentos(soup: BeautifulSoup) -> list | None:
+    """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
+    panel = soup.select_one(".panel-document")
+    return None if panel is None else panel.select(".container.align-self-center")
+
+
+def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
+    """O ``data-id`` de cada documento da página; ``None`` se ela não é a lista de resultados.
+
+    A lista traz o painel ``.panel-document``; sem documentos, ela vale como
+    busca vazia só com o aviso ``#message_result_empty`` ("Nenhum documento
+    encontrado"), que o portal mostra também na página além do total.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    documentos = _documentos(soup)
+    if documentos is None:
+        return None
+    if not documentos and soup.select_one("#message_result_empty") is None:
+        return None
+    return tuple(_extract_uuid(container) for container in documentos)
+
+
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
+    "relator", "data_autuacao", "data_julgamento", "processo_link",
+]
+
+
 def _parse_single_page(html: str) -> list[dict]:
     """Parse a single page of TJTO results into a list of dicts."""
-    soup = BeautifulSoup(html, "html.parser")
-    panel = soup.select_one(".panel-document")
-    if not panel:
-        return []
-
-    containers = panel.select(".container.align-self-center")
+    containers = _documentos(BeautifulSoup(html, "html.parser")) or []
     results = []
     for container in containers:
         fields = _extract_table_fields(container)
@@ -87,12 +111,5 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     for html in resultados_brutos:
         all_results.extend(_parse_single_page(html))
 
-    df = pd.DataFrame(all_results)
-    if df.empty:
-        return df
-
-    for col in ("data_julgamento", "data_autuacao"):
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
-
-    return df
+    df = pd.DataFrame(all_results, columns=_COLUNAS)
+    return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])

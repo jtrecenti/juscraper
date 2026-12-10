@@ -1,0 +1,123 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "movimento": "Expedida/certificada a intimação eletrônica",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "26/11/2026 12:38:02",
+   "idDocumento": "_5nq28ekwX5PS-1_YfiTsJWXOu5nlbF-Ju6M2qRsJzzYceBWgP3Tw-q48GvQx6janF2D"
+  },
+  {
+   "movimento": "Juntada de Certidão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "26/11/2026 12:38:02",
+   "idDocumento": "vIhDECIqvvgkR0Dd8tj0GQooZFMJsFL8feFOmvnYLaI1OCV9CHNzfzsa0k29xgd6tIJZ"
+  },
+  {
+   "movimento": "Expedição de Intimação.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "26/11/2026 12:38:02",
+   "idDocumento": "yb9290YO42Uem50HNaZvLxZ9JAMGMVM63iFZ1-AojGjCCWlfYAp7nVVYJTvHz48OoCzu"
+  },
+  {
+   "movimento": "Proferido despacho de mero expediente",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "26/11/2026 11:23:49 - Despacho (Despacho)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "26/11/2026 11:23:49",
+   "idDocumento": "k_u1vc8eRBZl1lKwPBllhSLjgnGf3_1Iy8XxVPUmTuWkzkG0KREzsItZKx-Amh_uOntw"
+  },
+  {
+   "movimento": "Redistribuído por prevenção em razão de dependência",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "23/11/2026 19:33:42",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Conclusos para decisão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "23/11/2026 19:33:41",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Remetidos os Autos (em diligência) da Distribuição ao Gab. 16 - DESEMBARGADOR FEDERAL FLAVIO JARDIM",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "23/11/2026 19:33:41",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de Certidão de Redistribuição",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "23/11/2026 19:33:35",
+   "idDocumento": "uqHp-B76CAZcBTJ8CHpmYi8I6EVovikdHHh606lLykm0nNxJnNgeA3QyI0508lIOb6qo"
+  },
+  {
+   "movimento": "Recebido pelo Distribuidor",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "20/11/2026 01:17:52",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de Certidão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "20/11/2026 01:17:51",
+   "idDocumento": "_H4JJ3gJAFcqVymlvE9Fttey1en-ADF2yj5tWw_vfUp7D7btlsskTh7tKlakeZrgMGBj"
+  },
+  {
+   "movimento": "Distribuído por sorteio",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "20/11/2026 01:17:51",
+   "idDocumento": null
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 15,
+  "count": 11
+ }
+}

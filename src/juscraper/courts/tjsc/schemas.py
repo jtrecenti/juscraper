@@ -10,11 +10,12 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
 
-class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJSC ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjsc.client.TJSCScraper.cjsg_download`
@@ -22,12 +23,8 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
     (``download → parse``).
 
-    Endpoint HTML (eproc). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Datas de julgamento e publicacao
-    aceitam os aliases ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas`. Filtros de data
-    herdados dos mixins. Backend espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
+    Endpoint HTML (eproc). Filtros de data herdados dos mixins. Backend
+    espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
     a busca volta vazia (#495).
     """
 

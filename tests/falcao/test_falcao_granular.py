@@ -5,11 +5,26 @@ from typing import cast
 import pytest
 import requests
 
+from juscraper.aggregators.falcao import download as falcao_download
 from juscraper.aggregators.falcao.client import FalcaoScraper
-from juscraper.aggregators.falcao.download import build_pesquisa_params, gerar_session_id, verificar_resposta
-from juscraper.aggregators.falcao.parse import parse_documentos, parse_total
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.aggregators.falcao.download import (
+    BuscaRecusadaPeloBackendError,
+    FalhaPassageiraDoBackendError,
+    build_pesquisa_params,
+    gerar_session_id,
+    identidade_da_busca,
+    verificar_resposta,
+)
+from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
+from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
+from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
+from juscraper.core.failures import motivo_falha
+from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
+
+
+def _params(*, session_id: str, pagina: int, **filtros) -> dict:
+    return build_pesquisa_params(InputListarDecisoesFalcao(**filtros), session_id=session_id, pagina=pagina)
 
 
 def _sample(colecao: str) -> dict:
@@ -37,18 +52,38 @@ def test_gerar_session_id_formato():
 
 
 def test_build_params_pagina_1based_para_0based():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
     )
     assert p["page"] == 0
-    p3 = build_pesquisa_params(
+    p3 = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=3
     )
     assert p3["page"] == 2
 
 
+def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
+    """Sem ``sessionId`` o backend responde 403; o ``size`` padrão é 10, o máximo sem login."""
+    p = _params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
+    assert p["sessionId"] == "_abc1234"
+    assert p["size"] == 10
+
+
+def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
+    """A mesma busca em outra sessão, em outra página ou com a lista em outra ordem tem a mesma identidade."""
+    params = _params(
+        pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=3,
+        tribunais=["TRT3", "TRT1", "TST"], relator="B,A",
+    )
+    assert identidade_da_busca(params) == {
+        "texto": "x", "colecao": "acordaos", "size": 10, "tribunais": "TRT1,TRT3,TST", "nomeRelator": "A,B",
+    }
+    # A requisição segue com a ordem pedida.
+    assert params["tribunais"] == "TRT3,TRT1,TST"
+
+
 def test_build_params_lista_vira_csv():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1,
         relator=["A", "B"], tribunais="TST",
     )
@@ -57,7 +92,7 @@ def test_build_params_lista_vira_csv():
 
 
 def test_build_params_omite_filtros_none():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
     )
     assert "nomeRelator" not in p
@@ -67,7 +102,7 @@ def test_build_params_omite_filtros_none():
 
 def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
     """``dataFim`` sem ``dataInicio`` devolve HTTP 400 no backend (visto ao vivo em 16/11/2026)."""
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_fim="2020-12-31"
     )
     assert p["dataInicio"] == "1900-01-01"
@@ -75,21 +110,22 @@ def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
 
 
 def test_build_params_data_inicio_sozinha_nao_ganha_fim():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_inicio="2024-01-31"
     )
     assert p["dataInicio"] == "2024-01-31"
     assert "dataFim" not in p
 
 
-def test_parse_total_le_quantidade():
+def test_resposta_le_quantidade_total():
     body = _sample("acordaos")
-    assert parse_total(body) == body["quantidadeTotal"]
+    assert RESPOSTA.n_resultados(body) == body["quantidadeTotal"]
 
 
-def test_parse_total_sem_chave_levanta():
-    with pytest.raises(ValueError):
-        parse_total({"documentos": []})
+@pytest.mark.parametrize("body", [{"documentos": []}, {"quantidadeTotal": "10"}, {"quantidadeTotal": True}])
+def test_resposta_sem_contagem_devolve_none(body):
+    """A contagem ausente vai como ``None`` para ``contagem_pelos_resultados`` (``RESPOSTA.contagem``), que levanta."""
+    assert RESPOSTA.n_resultados(body) is None
 
 
 def test_parse_documentos_renomeia_processo_e_datas():
@@ -231,43 +267,165 @@ def test_campos_highlight_nao_entram_na_saida(colecao):
 @pytest.mark.parametrize(
     "total,tamanho,esperado",
     [(0, 10, 1), (5, 10, 1), (10, 10, 1), (11, 10, 2), (95, 10, 10),
-     (999999, 10, 1000), (999999, 5, 2000)],
+     (200, 10, 20), (201, 10, 20), (999999, 10, 20), (999999, 5, 40)],
 )
-def test_total_paginas_respeita_teto(total, tamanho, esperado):
-    # teto do backend = 10000 resultados
+def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
+    # o backend entrega os 200 primeiros documentos ao usuário não autenticado
     assert FalcaoScraper._total_paginas(total, tamanho) == esperado
 
 
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     resp = _resposta(403, b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
                      **{"Server": "CloudFront", "Content-Type": "text/html"})
-    with pytest.raises(BotChallengeBlockedError, match="CloudFront"):
+    with pytest.raises(BotChallengeBlockedError, match=r"^Falcao bloqueou a requisição .*CloudFront") as erro:
         verificar_resposta(resp)
+    assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
 
 
-def test_verificar_resposta_403_json_vira_valueerror():
-    resp = _resposta(403, '{"userMessage":"Tentativa inválida de acesso ao sistema"}'.encode(),
-                     **{"Content-Type": "application/json"})
-    with pytest.raises(ValueError, match="Tentativa inválida de acesso"):
-        verificar_resposta(resp)
+def test_verificar_resposta_403_json_vira_busca_recusada():
+    """A recusa do backend sai com a classe comum, que é ``ValueError``, o erro que o 403 levantava antes.
+
+    O corpo real da recusa da página além do 200º documento (captura de 05/12/2026).
+    """
+    corpo = load_sample("falcao", "pesquisa/erro_403_alem_de_200_documentos.json").encode()
+    resp = _resposta(403, corpo, **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaError) as erro:
+        verificar_resposta(resp, pagina=41)
+    recusa = "Seu usuário não tem autorização para ir além da página 40! Adicione mais filtros para melhorar a busca."
+    assert erro.value.args == (f'Falcao pesquisa: o portal recusou a busca: "{recusa}"',)
+    contexto = (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.etapa, erro.value.pagina, erro.value.url)
+    assert contexto == (recusa, "Falcao", "pesquisa", 41, resp.url)
+    assert isinstance(erro.value, ValueError)
+    assert not isinstance(erro.value, requests.HTTPError)
 
 
 def test_verificar_resposta_429_longo_vira_httperror():
     resp = _resposta(429, b'{"userMessage":"Too Many Requests"}',
                      **{"Content-Type": "application/json", "x-rate-limit-retry-after-seconds": "20880"})
-    with pytest.raises(requests.HTTPError, match="5h48min"):
+    with pytest.raises(requests.HTTPError, match="5h48min") as erro:
         verificar_resposta(resp)
+    assert str(erro.value).endswith(
+        "Aguarde a liberação antes de tentar outra busca; aumentar sleep_time não remove o bloqueio ativo."
+    )
+    # O ``HTTPError`` leva a resposta, como os do ``requests``: quem trata o erro lê o status nela.
+    assert erro.value.response is resp
+
+
+def test_verificar_resposta_400_passageiro_vira_falha_passageira():
+    """O corpo real do 400 que o backend devolve ao acaso (captura de 05/12/2026)."""
+    corpo = load_sample("falcao", "pesquisa/erro_400_passageiro.json").encode()
+    resp = _resposta(400, corpo, **{"Content-Type": "application/json"})
+    with pytest.raises(FalhaPassageiraDoBackendError, match="Request execution cancelled") as erro:
+        verificar_resposta(resp)
+    assert isinstance(erro.value, requests.HTTPError)
+    assert erro.value.response is resp
+
+
+def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
+    """A recusa sai com a classe comum e continua ``requests.HTTPError``, o erro que o 400 levantava antes."""
+    resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"For input string: \\"\\""}',
+                     **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaPeloBackendError) as erro:
+        verificar_resposta(resp, pagina=2)
+    assert erro.value.args == ('Falcao pesquisa: o portal recusou a busca: "Erro"',)
+    assert (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.pagina, erro.value.url) == (
+        "Erro", "Falcao", 2, resp.url,
+    )
+    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    assert "For input string" not in str(erro.value)
+    assert erro.value.response is resp
+    assert isinstance(erro.value, BuscaRecusadaError)
+    assert isinstance(erro.value, requests.HTTPError)
+    assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    # O ``HTTPError`` vem antes da página inesperada em ``motivo_falha``: o motivo segue o do 400.
+    assert motivo_falha(erro.value) == "http_400"
+
+
+def test_verificar_resposta_le_o_corpo_do_400_uma_vez_so(mocker):
+    """O 400 com ``userMessage`` passa pelas duas checagens (falha passageira e recusa) com uma leitura do JSON."""
+    ler = mocker.spy(falcao_download, "corpo_json")
+    resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"x"}', **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaPeloBackendError):
+        verificar_resposta(resp)
+    assert ler.call_count == 1
 
 
 @pytest.mark.parametrize(
-    "status,headers",
+    "status,headers,corpo",
     [
-        (200, {}),
-        (429, {"x-rate-limit-retry-after-seconds": "30"}),
-        (429, {}),
-        (403, {"Server": "Apache", "Content-Type": "text/html"}),
-        (500, {"Server": "CloudFront"}),
+        (200, {}, b""),
+        # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
+        (400, {"Content-Type": "text/html"}, b"<html>Bad Request</html>"),
+        (400, {"Content-Type": "application/json"}, b'{"erro": 1}'),
+        (400, {"Content-Type": "application/json"}, b'{"developerMessage": "outro"}'),
+        (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
+        (429, {}, b""),
+        (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),
+        (500, {"Server": "CloudFront"}, b""),
+        # 403 sem Content-Type nem Server, e JSON que não é objeto: nada a converter.
+        (403, {}, b""),
+        (403, {"Content-Type": "application/json"}, b'["lista"]'),
     ],
 )
-def test_verificar_resposta_deixa_passar_o_resto(status, headers):
-    verificar_resposta(_resposta(status, **headers))
+def test_verificar_resposta_deixa_passar_o_resto(status, headers, corpo):
+    verificar_resposta(_resposta(status, corpo, **headers))
+
+
+# --- parse: casos que o teste de mutação mostrou sem conferência ---
+
+
+@pytest.mark.parametrize(
+    "campos,esperado",
+    [
+        # Sem tribunal, a chave usa "?".
+        ({"tipo": "SUMULA", "numero": "1", "id": 5}, "?-SUM-1"),
+        # ``id`` vazio conta como ausente: vale o ``idTema``.
+        ({"tribunal": "TRT1", "id": "", "idTema": "12"}, "TRT1-idTema12"),
+        # ``idTema`` vazio não é tema: vale tipo e número.
+        ({"tribunal": "TRT1", "id": None, "idTema": "", "tipo": "SUMULA", "numero": "3"}, "TRT1-SUM-3"),
+        # Número vazio cai para o id.
+        ({"tribunal": "TST", "tipo": "SUMULA", "numero": "", "id": 9}, "TST-id9"),
+        # Sem tipo, número nem id: não há chave.
+        ({"tribunal": "TST"}, None),
+    ],
+)
+def test_processo_de_precedente_nos_casos_de_borda(campos, esperado):
+    assert _documento("precedentes", **campos)["processo"] == esperado
+
+
+def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
+    assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
+    sem = _documento("acordaos", numeroProcesso="1")
+    assert sem["tribunal"] is None
+    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
+
+
+def test_classe_do_documento_nao_e_sobrescrita():
+    assert _documento("acordaos", classe="Própria", classeProcesso="Outra")["classe"] == "Própria"
+
+
+def test_campos_de_texto_corrido_do_sample_sao_normalizados():
+    r"""O sample de precedentes traz ``\r\n`` nos textos de admissão e mérito."""
+    brutos = _sample("precedentes")["documentos"]
+    docs = parse_documentos(_sample("precedentes"), "precedentes")
+    campos = ("textoDecisaoAdmissao", "textoEmentaAdmissao", "textoEmentaMerito")
+    pares = [
+        (bruto[campo], doc[campo])
+        for bruto, doc in zip(brutos, docs, strict=True)
+        for campo in campos
+        if isinstance(bruto.get(campo), str)
+    ]
+    assert all(lido == normalizar_texto(original) for original, lido in pares)
+    assert sum(lido != original for original, lido in pares) == 3
+
+
+def test_chave_do_documento_nao_depende_da_ordem_dos_campos():
+    doc = _sample("acordaos")["documentos"][0]
+    invertido = dict(reversed(list(doc.items())))
+    assert chave_do_documento(invertido) == chave_do_documento(doc)
+    assert chave_do_documento({**doc, "score": "outro"}) != chave_do_documento(doc)
+
+
+@pytest.mark.parametrize("doc", [None, "01/02/2024", ["01/02/2024"]])
+def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
+    assert data_juntada(doc) is None

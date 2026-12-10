@@ -9,10 +9,14 @@ brutos da colecao, exceto os ``highlight*`` (ver :data:`_PREFIXO_HIGHLIGHT`).
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
+from datetime import date
 from typing import Any
 
-from ...core.parse_utils import html_para_texto, normalizar_texto
+from ...core.parse_utils import html_para_texto, ler_data_br, normalizar_texto
+from ...utils.pagination import RespostaJson
 
 logger = logging.getLogger(__name__)
 
@@ -61,18 +65,31 @@ _ORGAOS_OJ: dict[str, str] = {
 }
 
 
-def parse_total(data: dict[str, Any]) -> int:
-    """Le ``quantidadeTotal`` do envelope JSON.
+def chave_do_documento(doc: dict[str, Any]) -> str:
+    """Um resumo (``blake2b``) do documento serializado, para conferir que a página não repete outra.
 
-    Levanta ``ValueError`` quando a chave nao existe — sinal de que a API
-    mudou de shape e o parser precisa acompanhar.
+    As coleções não têm um identificador comum (``idDocumentoAcordao``,
+    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
+    serializado, serve a todas. A página que repete outra traz os mesmos
+    documentos, campo a campo. O resumo, e não o texto, fica na conferência
+    durante a coleta inteira.
     """
-    total = data.get("quantidadeTotal")
-    if total is None:
-        raise ValueError(
-            "Resposta JSON do Falcao nao contem 'quantidadeTotal'."
-        )
-    return int(total)
+    return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+
+
+#: Onde a resposta da busca traz o total (``quantidadeTotal``), os documentos e a chave de cada um. A contagem
+#: ausente ou que não é inteiro >= 0 vale ``None``, e :func:`~juscraper.utils.pagination.contagem_pelos_resultados`
+#: levanta ``PaginaInesperadaError`` em vez de estimar o total.
+RESPOSTA = RespostaJson(("quantidadeTotal",), ("documentos",), chave_do_documento)
+
+
+def data_juntada(doc: dict[str, Any]) -> date | None:
+    """O ``dataJuntada`` (``DD/MM/AAAA``, ver :func:`~juscraper.core.parse_utils.ler_data_br`) de um documento.
+
+    ``None`` sem ele ou fora do formato estrito. Os ``precedentes`` não têm
+    data de juntada.
+    """
+    return ler_data_br(doc.get("dataJuntada")) if isinstance(doc, dict) else None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
@@ -103,14 +120,14 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
     return "-".join(partes)
 
 
-def _texto_limpo(html: Any) -> str | None:
+def _texto_limpo(html: object) -> str | None:
     """Converte a ementa HTML em texto, um parágrafo por linha; vazia vira ``None``."""
     if not isinstance(html, str):
         return None
     return html_para_texto(html) or None
 
 
-def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> Any:
+def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
     for chave in chaves:
         valor = doc.get(chave)
         if valor not in (None, ""):
@@ -165,6 +182,11 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
             doc[campo] = normalizar_texto(doc[campo])
 
     return doc
+
+
+#: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
+#: resultado. Com resultados, entram também os campos brutos de cada coleção.
+COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"]
 
 
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:

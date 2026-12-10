@@ -15,7 +15,7 @@ All scrapers in juscraper follow a unified API convention for parameter names.
 | `pesquisa` | The search query string (canonical name) |
 | `buscar_em` | Where to look for `pesquisa`, when the portal lets you choose |
 
-**Deprecated aliases:** `query`, `termo` — accepted with `DeprecationWarning`, will be removed in v1.0.
+The old aliases `query` and `termo` were removed in 0.7.0 and raise `TypeError`.
 
 `buscar_em` takes `"ementa"` (only the headnote) or `"inteiro_teor"` (the
 full text of the decision, which includes the headnote). A value only one
@@ -38,10 +38,38 @@ goes beyond the headnote (in STF, the decision text, indexing and parties;
 in TJDFT, the *espelho* of the acórdão). TJPA sends the choice to its API,
 which ignored it on 26 Nov 2026, as did the portal's own website: both
 values searched the headnote and the full text. The older names (STM and TJSC
-`campo`, TJPA `query_scope`, STF and TJDFT `inteiro_teor`) are deprecated
-aliases; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
+`campo`, TJPA `query_scope`, STF and TJDFT `inteiro_teor`) were removed in
+0.7.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
 `pesquisa` already searches the whole document and `ementa` is a separate
 text filter that combines with it.
+
+#### Searches the portal refuses
+
+Some portals refuse a search without a term or without any field filled
+in. juscraper checks those requirements before any request and raises
+`ValidationError` (a subclass of `ValueError`) naming the parameters that
+would satisfy the portal. A `pesquisa` with only spaces counts as missing.
+
+| Tribunal and method | What the portal requires |
+|---|---|
+| TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
+| TJAP `cjsg` | `pesquisa`, `numero_processo`, `numero_acordao`, `numero_ano`, `relator`, `secretaria`, `classe`, `origem` or a `votacao` other than `"0"` |
+| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
+| TJPI `cjsg` | `pesquisa` (the filters are not enough) |
+| TJRJ `cjsg` | `pesquisa` |
+| TRF3 `cjsg` | `pesquisa` or a filter |
+| ComunicaCNJ `listar_comunicacoes` | `pesquisa` or `numero_processo` |
+
+When a portal refuses a search anyway, the error carries the portal's own
+message: `juscraper.core.exceptions.BuscaRecusadaError`, a subclass of
+`PaginaInesperadaError`, with the text in `mensagem_do_portal` (eSAJ `cjpg`,
+TJMG and TJPE). Other messages the eSAJ shows in place of the results, such
+as "Tente novamente mais tarde", come in the text of the
+`PaginaInesperadaError`. A block page served with HTTP 200 raises
+`BotChallengeBlockedError` on the first response, without retrying; in
+TJRO, the message quotes the portal's page, which asks for a support ticket
+by e-mail and shows a support ID.
 
 ### Date Filters
 
@@ -52,11 +80,11 @@ text filter that combines with it.
 | `data_publicacao_inicio` | Start date for publication filtering |
 | `data_publicacao_fim` | End date for publication filtering |
 
-**Generic aliases:** `data_inicio` / `data_fim` map to `data_julgamento_inicio` / `data_julgamento_fim`.
-Cannot be used together with the specific names — raises `ValueError`.
-They do not apply to DataJud `listar_processos`, which filters by filing date: use `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
+DataJud `listar_processos` filters by filing date: use `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
 
-**Deprecated aliases:** `data_julgamento_de` / `data_julgamento_ate`, `data_publicacao_de` / `data_publicacao_ate` — accepted with `DeprecationWarning`.
+The date filters above (and the other `data_*_inicio`/`data_*_fim` date filters) are inclusive and cover whole days: `data_julgamento_fim="2024-03-15"` includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend's precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does. PDPJ's `data_atualizacao_*` and `data_primeiro_ajuizamento_*` are timestamps (`yyyy-MM-dd'T'HH:mm:ss.SSS`) sent as given, so a whole day needs the end time spelled out.
+
+The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_julgamento_ate` and `data_publicacao_de` / `data_publicacao_ate` were removed in 0.7.0 and raise `TypeError`.
 
 #### Accepted input formats
 
@@ -93,12 +121,40 @@ A page listed twice is downloaded once, in the position where it first
 appears. When the portal reports the total, pages beyond it are not requested
 and are reported in a single warning on the scraper's logger
 (`juscraper.<sigla>`, such as `juscraper.tjsp` or `juscraper.falcao`).
-Exceptions: TJAP, TJPR and TJRR still request an explicit page beyond the end
-from the portal; PDPJ and DataJud walk their
-cursor up to the largest requested page and stop silently at the end of the
-results; DataJud downloads a list as the contiguous range between its smallest
-and largest page (its cursor only moves forward); the STF raises `ValueError`
-for a repeated page.
+Exceptions: TJAP, which does not report the total, still requests an explicit
+page beyond the end from the portal; PDPJ and DataJud walk their cursor (it
+only moves forward) up to the largest requested page, return only the
+requested pages and stop silently at the end of the results.
+
+Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
+TJPA, TJPB and TJRO; 1,000 in TJPE; 200 in Falcão, to an unauthenticated user) raise `ValueError` before
+any request when a requested page is beyond that cap. With `paginas=None`, the download stops at the cap with
+a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJMT,
+TJPA, TJPB, TJPE, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
+page of a search above its cap (about 5,000): with `paginas=None` it is split
+by date as well, and with an explicit `paginas` it raises `ValueError`. TJPA, ComunicaCNJ and Falcão also stop
+their count at 10,000, so a count of 10,000 does not tell the real total. When
+the count reaches it and the search is not split, TJPA and ComunicaCNJ emit the same
+`UserWarning`, suggesting a split by date: with `paginas=None` and, in
+ComunicaCNJ, with a requested page past the last page of those 10,000 results.
+Falcão serves only 200 of them, and its `UserWarning` gives the count and the
+way to reach the rest.
+`listar_comunicacoes` downloads only the pages within them; when no requested
+page is within them, it requests page 1 just to read the count, because the API
+answers HTTP 500 to a direct jump past the cap.
+
+When a page fails (after the retries) and another requested page was already
+downloaded, the search stops and raises
+`juscraper.core.exceptions.ColetaParcialError`: `.resultado` holds the pages
+downloaded so far, already parsed, in the format of the full return (a
+DataFrame, also in `*_download`), `__cause__` is the page's exception, and the
+message lists the missing pages as a value for `paginas=` (PDPJ `pesquisa`,
+which follows a cursor and does not know the total, gives the first missing
+page). A
+failure on the first requested page is raised as is. This holds for every
+paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
+`pesquisa`; the eSAJ, Falcão (without `retomada`), STF, DataJud and TJAP keep their own loops (see
+**Per-row failures**).
 
 ### Page Size
 
@@ -107,12 +163,11 @@ for a repeated page.
 | `tamanho_pagina` | `int` | Results per page (default `10`; **TJES uses `20`** because of the Elasticsearch backend) |
 
 `tamanho_pagina` is the canonical name across all tribunals that expose
-page-size control. Each tribunal accepts exactly one deprecated alias —
-the historical name from its specific backend — emitting
-`DeprecationWarning`:
+page-size control. The historical name each tribunal accepted until 0.5.0
+was removed in 0.7.0 and raises `TypeError`:
 
-| Tribunal | Deprecated alias |
-|----------|------------------|
+| Tribunal | Removed name |
+|----------|--------------|
 | TJBA | `items_per_page` |
 | TJDFT | `quantidade_por_pagina` |
 | TJES (`cjsg` and `cjpg`) | `per_page` |
@@ -120,21 +175,35 @@ the historical name from its specific backend — emitting
 | TJMG | `linhas_por_pagina` |
 | TJMT | `quantidade_por_pagina` |
 
-Passing both the canonical name and the alias in the same call raises
-`ValueError`. Cross-tribunal aliases (e.g. passing `linhas_por_pagina`
-to the TJBA scraper) are rejected with `TypeError` via `extra="forbid"`.
 
 ## Parameter Support by Tribunal
 
 | Parameter | TJSP (cjsg/cjpg) | TJDFT | TJPR | TJRS |
 |-----------|-------------------|-------|------|------|
 | `pesquisa` | Yes | Yes | Yes | Yes |
-| `data_julgamento_inicio/fim` | Yes | Warned | Yes | Yes |
-| `data_publicacao_inicio/fim` | No | Warned | Yes | Yes |
+| `data_julgamento_inicio/fim` | Yes | Yes | Yes | Yes |
+| `data_publicacao_inicio/fim` | No | Yes | Yes | Yes |
 | `paginas` (all types) | Yes | Yes | Yes | Yes |
 | `paginas=None` (all pages) | Yes | Yes | Yes | Yes |
 
 ## Migration Guide
+
+### `juscraper.utils.sanitize_filename`: deprecated, no replacement
+
+`juscraper.utils.sanitize_filename` is deprecated since 0.7.0 and will be
+removed in 0.8.0. No part of juscraper uses it, and there is no replacement.
+Until then it still returns the same file name and emits a
+`DeprecationWarning`. If your code needs it, copy the function into your own
+project.
+
+### Deprecated names and values removed in 0.7.0
+
+Release 0.7.0 removed every deprecated alias, value and positional shortcut
+at once, including those whose announced target was 1.0. Old names raise
+`TypeError` (the message lists the unknown name), old values raise
+`ValidationError`, and a parameter that became keyword-only raises `TypeError`
+when passed by position. Nothing is silently ignored. The sections below show
+the replacement for each one; the full list is in the changelog.
 
 ### From `query` / `termo` to `pesquisa`
 
@@ -148,28 +217,23 @@ scraper.cjsg(pesquisa="direito civil")
 scraper.cjsg_download(pesquisa="direito civil")
 ```
 
-### From `_de/_ate` to `_inicio/_fim`
+### From `_de/_ate` and `data_inicio/fim` to `_inicio/_fim`
 
 ```python
 # Before
-scraper.cjsg(query="teste", data_julgamento_de="01/01/2023", data_julgamento_ate="31/12/2023")
+scraper.cjsg("teste", data_julgamento_de="01/01/2023", data_julgamento_ate="31/12/2023")
+scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
 
 # After
-scraper.cjsg(pesquisa="teste", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023")
-```
-
-### From `data_inicio/fim` to `data_julgamento_inicio/fim` (TJSP)
-
-```python
-# Before
-scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
-
-# After (canonical)
 scraper.cjsg("teste", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023")
-
-# Or (generic alias still works with DeprecationWarning)
-scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
 ```
+
+### Page size and plural filter names
+
+Use `tamanho_pagina` instead of the tribunal-specific names listed in
+**Page Size**, and the singular `classe` / `assunto` / `vara` instead of
+`classes` / `assuntos` / `varas` (eSAJ `cjpg` in TJSP and TJMS, TJBA `cjsg`,
+DataJud `listar_processos` / `contar_processos`).
 
 ### Pagination default change
 
@@ -184,12 +248,12 @@ scraper.cjsg(pesquisa="teste", paginas=1) # downloads page 1 only
 scraper.cjsg(pesquisa="teste", paginas=3) # downloads pages 1-3
 ```
 
-### TRF3 `cpopg_parse`: from `htmls` to `brutos`
+### TRF1 and TRF3 `cpopg_parse`: from `htmls` to `brutos`
 
-The TRF3 public portal stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`; `htmls=` still works with a `DeprecationWarning`, but HTML saved from the old portal raises `TypeError` and must be downloaded again.
+The TRF1 and TRF3 public portals stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`, and HTML saved from the old portal must be downloaded again. In TRF3, `htmls=` raises `TypeError`; in TRF1, where `htmls` was the parameter's name until the switch, it still works with a `DeprecationWarning` until 0.8.0.
 
 ```python
-# Before
+# Before (same for trf1)
 htmls = trf3.cpopg_download(cnjs)
 df = trf3.cpopg_parse(htmls=htmls, id_cnj_list=cnjs)
 
@@ -202,12 +266,10 @@ df = trf3.cpopg_parse(brutos, cnjs)
 
 STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick
 where to look for `pesquisa`. They now take `buscar_em`, with `"ementa"` or
-`"inteiro_teor"`. The old names still work with a `DeprecationWarning`,
-which names the new value, and will be removed in 0.7.0. Passing an old name
-together with `buscar_em` raises `ValueError`. Where the old name was an
-explicit parameter (TJSC, TJPA and TJDFT `cjsg_download`), an old value given
-to `buscar_em`, which is where the old parameter lands when passed by
-position (`tjsc.cjsg("dano moral", 1, "I")`), is converted with a warning too.
+`"inteiro_teor"`. The old names raise `TypeError`, and an old value given to
+`buscar_em` (`"I"`, `"inteiroTeor"`, `True`), which is where the old parameter
+lands when passed by position (`tjsc.cjsg("dano moral", 1, "I")`), raises
+`ValidationError`.
 
 | Tribunal | Before | After |
 |----------|--------|-------|
@@ -228,7 +290,7 @@ stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 
 ### TJAP `cjsg`: from `votacao="Unanime"` to `votacao="Unânime"`
 
-The Tucujuris portal only recognizes `"Unânime"`, with the accent. On 15 Nov 2026, `votacao="Unanime"`, the spelling the docstring suggested up to 0.5.0, returned the same decisions as `"Maioria"`. It is now sent as `"Unânime"` with a `DeprecationWarning`, and will be removed in 0.7.0.
+The Tucujuris portal only recognizes `"Unânime"`, with the accent. On 15 Nov 2026, `votacao="Unanime"`, the spelling the docstring suggested up to 0.5.0, returned the same decisions as `"Maioria"`. `"Unanime"` now raises `ValidationError` before any request.
 
 ```python
 # Before
@@ -238,9 +300,21 @@ tjap.cjsg("dano", votacao="Unanime")
 tjap.cjsg("dano", votacao="Unânime")
 ```
 
+### Boolean filters are keyword-only
+
+Boolean parameters of `cjsg`/`cjsg_download` in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position raises `TypeError`.
+
+```python
+# Before
+trf1.cpopg("0000000-00.0000.4.01.0000", True)
+
+# After
+trf1.cpopg("0000000-00.0000.4.01.0000", download_pecas=True)
+```
+
 ### TJGO `cjsg`: `id_instancia` takes the Projudi form values
 
-The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. `2` and `3` are now sent as `151` and `15` with a `DeprecationWarning`, and will be removed in 0.7.0. `1` (first degree) has no replacement, because the current form has no first-degree option: it is still sent as is, with a `DeprecationWarning`, until 0.7.0.
+The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. They now raise `ValidationError` before any request: use `151` for `2` and `15` for `3`. `1` (first degree) has no replacement, because the current form has no first-degree option.
 
 ```python
 # Before
@@ -303,6 +377,30 @@ df = df.rename(columns={
 })
 ```
 
+### TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
+
+The filter names renamed in 0.3.0 were deprecated for one release cycle and
+are gone in 0.7.0. Passing an old name raises `TypeError`, listing the name.
+The canonical name sends the same value to the portal.
+
+| Court | Old name | Canonical name |
+| --- | --- | --- |
+| TJPB, TJRN, TJRO | `nr_processo` | `numero_processo` |
+| TJAP | `numero_cnj` | `numero_processo` |
+| TJES, TJRO | `magistrado` | `relator` |
+| TJES, TJRO | `classe_judicial` | `classe` |
+| TJPE | `classe_cnj` | `classe` |
+| TJPE | `assunto_cnj` | `assunto` |
+| TJPB, TJRN | `id_classe_judicial` | `id_classe` |
+
+```python
+# Before
+tjro.cjsg("dano moral", nr_processo="0000000-00.0000.8.22.0000", magistrado="FULANO")
+
+# After
+tjro.cjsg("dano moral", numero_processo="0000000-00.0000.8.22.0000", relator="FULANO")
+```
+
 ### TJSP `cpopg`/`cposg`: `method="api"` removed
 
 The `api.tjsp.jus.br` lookup stopped returning processes (it answers `[]`
@@ -344,8 +442,8 @@ falhas = res["basicos"].query("motivo_falha.notna()")
 ```
 
 A lost `cjpg` page has no row to carry the reason, so a partial read raises
-`ColetaParcialError`, as in the eSAJ auto-chunk; the pages read are in
-`.resultado`. Each page from the second on gets up to five requests, and an
+`ColetaParcialError`, as in the eSAJ auto-chunk; the DataFrame of the pages
+read is in `.resultado`. Each page from the second on gets up to five requests, and an
 HTTP error status counts as a failure; a page that fails all of them is lost
 the same way:
 
@@ -357,6 +455,11 @@ try:
 except ColetaParcialError as erro:
     df = erro.resultado
 ```
+
+Reading a folder of saved eSAJ `cjsg` pages (`cjsg_parse`) follows the same
+rule: a file that cannot be read raises `ColetaParcialError` with the pages
+read in `.resultado`, and a folder where no file can be read raises
+`ValueError`.
 
 ### Date format flexibility
 
@@ -445,9 +548,9 @@ except ColetaParcialError as erro:
     print(erro.falhas)
 ```
 
-TJMG `cjsg` and `cjsg_download` raise it too when a result page fails with another page already downloaded. The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`.
+The paginated `cjsg` and `cjsg_download` of the other courts (and TJES and TJTO `cjpg`), ComunicaCNJ `listar_comunicacoes` and PDPJ `pesquisa` raise it too when a result page fails with another page already downloaded (see **Pagination**). The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
 
-DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed.
+DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, a 200 body that is not JSON, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed. A 200 body that is not JSON (a gateway or maintenance page) arrives as `InvalidJSONResponseError`, with the URL, the status and the start of the body; it is not retried.
 
 Combining `auto_chunk=True` with `paginas` is rejected when
 the interval is long enough to actually trigger chunking: the multi-window
@@ -455,15 +558,83 @@ semantics for `paginas` are ambiguous (each window? aggregated budget?)
 and the design prefers to fail explicitly. For short intervals where
 chunking is a no-op, `paginas` works as usual.
 
-### Result caps (TJBA, TJRO)
+### Result caps (TJBA, TJMG, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ, Falcão)
 
-The `cjsg` of TJBA and TJRO has a different limit: the portal reports the
-full total of a search but only serves its first 10,000 results. With
-`paginas=None` and `auto_chunk=True` (default), a search above that cap is
-split by date (publication date in TJBA, judgment date in TJRO) and every
-window is downloaded. The split follows the count the portal reports: a
-window above the cap is halved until each part fits, so no window size has
-to be guessed. A search that fits the cap is sent exactly as before.
+The `cjsg` of TJBA, TJMT, TJPB and TJRO has a different limit: the portal
+reports the full total of a search but only serves its first 10,000 results.
+TJPA `cjsg` and ComunicaCNJ `listar_comunicacoes` stop their
+count at 10,000, so a window whose count reaches 10,000 may hold more and is
+split as well (TJPA also flags it in the response, with `excedeuLimiteTecnico`
+and `limiteMaximo`; a different `limiteMaximo` raises `PaginaInesperadaError`).
+With `paginas=None` and `auto_chunk=True` (default), a search
+above that cap is split by date (publication date in TJBA and TJMT, judgment
+date in TJPA and TJRO, availability date in ComunicaCNJ, filing date, `data_juntada`,
+in Falcão) and every window is downloaded. In TJPB the split follows the date
+the backend filters in `data_julgamento_*`, an internal release date rather
+than the `dt_ementa` of each row, so a window can return rows whose
+`data_julgamento` falls outside it; `cjsg` still applies its local filter on
+`data_julgamento` when the caller passes dates. The split follows the count the portal reports, so no window
+size has to be guessed. When the count is the real total (TJBA, TJMG, TJMT,
+TJPB, TJRO, and Falcão below 10,000), a window above the cap is cut at once
+into `ceil(total / (0.8 × cap))` windows of the same number of days, at most
+eight, each aiming at about 80% of the cap; a part that still exceeds it is
+cut again by its own count. The limit of eight keeps a search without a start
+date, whose first window starts at the scraper's floor date, from spending
+requests on decades with no results. When the count stopped (TJPA, TJPE and ComunicaCNJ at the cap,
+Falcão at 10,000), the real total is unknown and the window is halved. The
+first page of each window counts it and, when the window fits, is also its
+first page of results, so a split window costs one request that only counts.
+A search that fits the cap is sent exactly as before. A `retomada` folder
+records the cutting rule it started with: a folder split before the
+proportional cut (December 2026) keeps halving, so it resumes with the same
+windows and does not request again what it already holds.
+
+Falcão `listar_decisoes` has two limits. Since 05/12/2026 the backend serves
+an unauthenticated user only the first 200 documents of a search and refuses
+the next page with HTTP 403 (the 21st page of 10, or the 41st of 5), while its
+count goes on up to 10,000. Below 10,000 the count is the real total, so with
+`paginas=None` and `auto_chunk=True` (default) a search above 200 documents is
+split by `data_juntada` until each window holds at most 200, cut at once in
+proportion to its count; a count of 10,000 may hold more, is halved, and the
+warnings say "at least". A requested page past the
+200th document raises `ValueError` before any request. Without a split (the
+`precedentes` collection, which has no filing date, and `auto_chunk=False`),
+`paginas=None` downloads the first 200 documents with a `UserWarning`. A
+`retomada` folder saved before this limit still resumes: in a split folder,
+a window above 200 is split again, and the pages already on disk that still
+fit are not requested again; a folder with pages of an unsplit collection
+stays unsplit, up to the first 200, and the warning tells you to use a new
+folder to collect everything.
+
+TJMG `cjsg` has a lower cap and serves nothing above it: a common search with
+more than about 5,000 results is answered with "Sua pesquisa encontrou muitos
+resultados (N) e não pode ser exibida", only the count and no list (measured
+on 30/11/2026: 4,927 results were listed, 5,023 refused; `N` is the real
+total). With `paginas=None` and `auto_chunk=True` (default), such a search is
+split by judgment date in the same way: a window above 5,000, or refused by
+the portal, is cut by its count until it is listed. A window with repetitive-appeal
+rulings comes back as the categorized search ("Resultado da busca
+(Categorizada)"), which has no cap, and each of its lists is downloaded. With
+an explicit `paginas` or `auto_chunk=False`, the refused search raises
+`ValueError`, whose message gives the total. Each TJMG request takes from a
+few seconds to over a minute, so a split of a broad term is a long
+collection.
+
+TJPE `cjsg` serves at most 1,000 documents per search, counting rulings
+(acórdãos) and single-judge decisions (monocráticas) together, and only then
+splits them by type. The count of one type alone does not show the cut: it
+can be far below 1,000, even zero (measured on 01/12/2026: the monocráticas
+on "dano moral" judged in 2025 came back as "Nenhum documento encontrado",
+while January alone had 107). The scraper therefore always searches both
+types and reads the count of each on the page where the portal lets you pick
+the type; a search whose two counts add up to 1,000 has reached the cap. With
+`paginas=None` and `auto_chunk=True` (default), it is split by judgment date
+until each window fits, and the requested type is downloaded in each window,
+which opens a new search (two extra requests). Without a start date, windows
+start on 01/01/1979 (the oldest ruling is from 22/10/1979). Without
+`meio_tramitacao`, the split applies to the physical and to the electronic
+search separately. A requested page beyond 200 (1,000 documents, 5 per page)
+raises `ValueError` before any request.
 
 ```python
 tjro = jus.scraper("tjro")
@@ -475,34 +646,319 @@ What to expect from a split search:
 - Windows come from the most recent to the oldest. The portal order
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
-  number of requests, so a long collection does not start unnoticed.
-- A search without dates is split from 01/01/1990 (TJRO) or 01/02/1980
-  (TJBA) to today. Records without
+  number of requests, so a long collection does not start unnoticed. It ends
+  with a reminder that `retomada=<folder>` lets an interrupted collection go
+  on without requesting the pages already received (see "Resumable
+  collection" below); every method that splits accepts it.
+- In TJPA, TJPE and ComunicaCNJ the real total is unknown, so the first warning
+  gives a minimum number of requests, and a broad term (one with 10,000 or
+  more results per day; 1,000 in TJPE) can take a very long collection. Pass
+  `auto_chunk=False` to keep the first 10,000 results. In Falcão the same
+  holds when the count stops at 10,000; below it the warning gives an
+  approximate number. With windows of at most 200 documents, a broad term
+  takes thousands of requests, and many days with more than 200 come back
+  truncated at 200, reported together at the end (see the single-day item
+  below). Falcão blocks the IP for hours after a burst of requests, and the
+  split warning says so: narrow the search before splitting a broad term,
+  and pass `retomada` to go on after the block.
+- Without `ordenacao`, Falcão requests `ordenacao="menos_recente"` for a
+  collection of every page, split or not (except in `precedentes`, which has
+  no filing date and keeps the relevance order), because its relevance order changes
+  between calls and the pages are requested one by one (measured on
+  29/11/2026: the same page of `menos_recente` came back identical in
+  consecutive calls, including documents filed on the same day). Page 1 of
+  the search, which shows it reaches the cap, is the first page of the split
+  and is not requested again. The split does not apply to the `precedentes`
+  collection, which has no filing date.
+- A search without dates is split from 01/01/1990 (TJMG, TJMT, TJPB and TJRO),
+  01/02/1980 (TJBA), 01/01/2000 (ComunicaCNJ), 01/01/1900 (Falcão, the same
+  start it sends when only `data_juntada_fim` is given) or 01/01/0001 (TJPA, whose
+  index has judgment dates such as 0015 and 1015) to today. Records without
   the filter date, or dated outside that range, fall in no window: when the
   windows add up to less than the total the portal first reported, a
-  `UserWarning` at the end gives both numbers.
+  `UserWarning` at the end gives both numbers. In TJPA, ComunicaCNJ and Falcão,
+  whose count stops at 10,000, the windows almost always add up to more, and
+  such records can be left out without that warning: in TJPA, 20 decisions
+  dated after today (such as the year 8201) on 01/12/2026. In TJMT, older
+  monocratic decisions come without a publication date (the API reports
+  0001-01-01) and are left out this way.
 - A single day above the cap cannot be split: its first 10,000 results are
-  returned, with a `UserWarning`.
+  returned. A single `UserWarning` at the end of the collection (also when
+  it stops with `ColetaParcialError`, before the error) lists those days with
+  the count of each (up to 10 days, then "and N more") and how many results
+  were left out ("at least" when the count stopped; in TJPA, TJPE and
+  ComunicaCNJ, whose count stops at the cap, it says the number is unknown).
+  In TJPA, more than 10,000 decisions had the judgment date 01/01/1970 on
+  01/12/2026, so a broad search split from the start reaches that day and
+  warns. In TJMG, which lists nothing above the cap, none of those days'
+  results is returned, the same warning says so, and the closing warning
+  gives the difference.
 - A row the portal returns in two different windows is kept once (by
-  document id in TJRO; by `hash`, case number, publication date and court
-  body in TJBA, where `hash` alone repeats across distinct rows). Repetitions
+  document id in TJMT, TJPA, TJPB and TJRO; by the internal ruling id
+  (`procAno` to `procSeqAcordao` in its link) in TJMG; by `hash`, case number, publication date and court
+  body in TJBA, where `hash` alone repeats across distinct rows; by the whole
+  document in Falcão). Repetitions
   inside one window are kept as the portal sends them.
 - The portal keeps indexing during a long collection, so the number of rows
   can exceed the total the first page reported.
 - It is slow and held in memory: one request per second, 10 results per page
   in TJRO (10,000 results take about 17 minutes; "dano moral", with more than
-  120,000, takes hours). In TJBA, `tamanho_pagina` reduces the number of
-  requests. Narrow the search by date when you do not need everything: a
+  120,000, takes hours). In TJBA and TJMT, `tamanho_pagina` reduces the
+  number of requests. Narrow the search by date when you do not need everything: a
   TJBA decision takes about 35 KB of memory with its full text (measured on
   1,299 decisions), so a search with a million results does not fit in RAM.
-- If a request fails after the split, the collection stops and raises
-  `ColetaParcialError`. `.resultado` holds the DataFrame of what was
-  downloaded (also in `cjsg_download`), and the message gives the interval
-  still missing, to resume with `data_*_inicio` and `data_*_fim`.
+- If a request fails after a page was downloaded, the collection stops and
+  raises `ColetaParcialError`, whether the search was split or not.
+  `.resultado` holds the DataFrame of what was downloaded (also in
+  `cjsg_download`). After a split, the message gives the interval still
+  missing, to resume with `data_*_inicio` and `data_*_fim`; without one (a
+  search under the cap, or a single day at it), it gives the missing pages,
+  to request with `paginas=`, as with explicit `paginas`. In
+  Falcão, the downloaded pages also stay on disk, as in any failed
+  collection.
+- Falcão also splits with `retomada`, in the shared folder format (see
+  "Resumable collection" below). The first session stores in the folder the
+  end of the windows (`data_juntada_fim`, or today), so a resume on another
+  day rebuilds the same windows; documents filed after that end are left
+  out. Repeating the call requests only the missing pages, without repeating
+  the split warning, which only the first session emits. `paginas` and
+  `auto_chunk` are part of the search, so a folder of a split collection
+  resumes only with `paginas=None` and `auto_chunk=True`; another value
+  raises `PastaRecusadaError`. With those defaults page 1 decides, as in the
+  other capped portals: a search that fits in 200 documents goes to the
+  folder exactly as with `auto_chunk=False`, and a resume requests page 1
+  again, even on a complete folder, to see whether the search grew past
+  200 (if it did, it starts over split, with a `UserWarning`). In a split
+  search, a complete window keeps its stored count: a resume does not warn
+  when the total changed. An interrupted window is counted again: with
+  another total, its stored pages leave the result (the files stay), it is
+  downloaded again, and a `UserWarning` says so. A folder of a search that
+  fit in 200 documents, written through the split by an earlier `main`
+  install, still resumes through the split.
+- An old Falcão folder (written by juscraper 0.6.0 or earlier, one JSON file
+  per page) is still resumed with its own rules, with a `DeprecationWarning`,
+  until 0.8.0. It stores in `manifest.json` the end of the windows, and each
+  window keeps its pages under `janelas/`, read from disk on a resume.
+  Page 1 of the search is not requested again with the fixed end, even
+  without `data_juntada_fim`, except when `data_juntada_inicio` is today
+  or later, a one-day window that is not split. When the split ends, the pages, without the repetitions across windows,
+  move to the checkpoint root. A split checkpoint resumes only with
+  `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
+  pages of an unsplit collection (`auto_chunk=False`) is not split, so those
+  pages are kept.
 
 With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers
 refer to the single search, and a page beyond the cap raises `ValueError`.
+
+## Resumable collection (`retomada`)
+
+Collecting a whole court takes hours to days (TJDFT, with about 3.5 million
+decisions, takes about 40 hours). Pass `retomada` with a folder, and each page
+is stored there as soon as it is read; calling the method again with the same
+parameters and the same folder downloads only what is missing:
+
+```python
+import juscraper as jus
+
+tjdft = jus.scraper("tjdft")
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # interrupted at page 30,000...
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
+```
+
+- Each page is stored as a Parquet table with pyarrow, a dependency of
+  juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
+- It works in every method whose pages go through the shared page loop or
+  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
+  TRF3, the `cjpg` of TJES and TJTO, STM `listar_sessoes`, ComunicaCNJ
+  `listar_comunicacoes` and Falcão `listar_decisoes` and
+  `listar_decisoes_download`.
+  It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
+  and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
+  pages go to the folder as Parquet tables instead of HTML files, and with
+  `auto_chunk` each window is stored apart: a resume skips the windows
+  already complete, the collection stops at the first window that fails
+  (without `retomada`, it moves on to the others), and decisions repeated
+  across windows are dropped from the result and from the partial result
+  (`cjsg_parse` on the folder returns every row). TJAP does not publish
+  the total: a short page already stored ends the resume without a request,
+  and there is no warning of a changed total.
+  STF `listar_decisoes` uses the same folder format, with each date window
+  of its full collection stored apart (see "STF collection and checkpoints").
+  A folder written by juscraper 0.6.0 or earlier in the old STF format
+  (`manifest.json` with `version` 1 and a checksummed JSON file per page) is
+  still read and resumed, with a `DeprecationWarning`, until 0.8.0, when that
+  support is removed; finish that collection in it, and start new ones in a
+  new folder.
+  In Falcão, the pages go to the folder as Parquet tables instead of the
+  raw JSON of each page: read the folder with `listar_decisoes_parse`. A
+  failure with a stored page raises `ColetaParcialError` (not the page's own
+  `requests.HTTPError`), and two runs on the same folder are refused. A
+  Falcão folder written by juscraper 0.6.0 or earlier, in the old format
+  (`manifest.json` with `version`, `identity` and `total`, and the JSON of
+  each page), is still read and resumed, with a `DeprecationWarning`, until
+  0.8.0, when that support is removed; finish that collection in it, and
+  start new ones in a new folder.
+  In STF and Falcão, the old `checkpoint_dir` is a deprecated alias of
+  `retomada`, and `resume` is deprecated and ignored: a folder holding the
+  same search always resumes.
+  STM `baixar_modais` stores one item per modal (a decision × modal pair, by
+  its position in the input) instead of a page: a modal already stored is not
+  requested again, unless it failed for a passing reason (network, status,
+  blocking, unexpected answer) or came back empty; `nao_encontrado` is kept.
+  In STM `baixar_modais`, `movimentacoes` and `pautas`, an empty answer (an
+  empty modal, a case with no docket entries, a session with no agenda) is
+  asked again in a second round within the same call and, if still empty, in
+  the next call with the same folder: the portal answers an empty item and a
+  passing failure alike.
+- The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
+  each search with the cursor of the next one (DataJud: each alias apart), and
+  a resume goes on from the cursor of the last stored search; an alias or a
+  search that reached the end is not requested again. They return the table
+  of the folder, not the folder. In DataJud, after the 504 fallback a page
+  comes in pieces, each stored with its cursor; the next session goes back to
+  `tamanho_pagina`, and its first piece closes the page where the last one
+  stopped.
+- An empty or missing folder starts a collection (so does one holding only
+  the lock and the temporary manifest a crashed first session leaves); a
+  folder holding the same search resumes it; a folder holding another search
+  (any other parameter, including `paginas`) raises `PastaRecusadaError`, a
+  `ValueError`, before any request, listing the parameters that differ, and
+  so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
+  collection already complete returns what is in the folder without any
+  request. A `*_parse` given the folder of another court or another method
+  (the `cposg` folder passed to `cpopg_parse`, say) raises
+  `PastaRecusadaError` instead of returning empty tables, and so does a
+  folder whose `manifest.json` cannot be read.
+- A list of ids is stored in `manifest.json` as the sha256 of the list, not
+  the list itself, which can run to tens of thousands of ids: `id_cnj` in
+  `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
+  STM `id_processo` and `id_sessao`. Another list, or the same list in
+  another order, is another search. A single id is stored as the fingerprint
+  of a one-item list. In the input schema, such a field is annotated with
+  `ImpressaoNaIdentidade` (`Annotated[list[str], ImpressaoNaIdentidade()]`,
+  from `juscraper.utils.pagination`), which `identidade_da_busca` reads; a
+  list field of a schema with `retomada` that has neither the marker nor
+  `exclude` fails `tests/schemas/test_retomada_identidade.py`, unless it is a
+  search filter with few values (`classe`, `relator`, `assunto`), listed
+  there.
+- What is stored is the table each page yields, the same rows and columns the
+  method returns, not the raw page: a page already stored is not requested
+  again, and the result of a resumed collection is the same as an
+  uninterrupted one. With `retomada`, `cjsg_download` (and `cjpg_download`)
+  returns the folder, and `cjsg_parse` reads it, so the return annotation of
+  these `*_download` methods is `list | str`.
+- The resumed session requests the first requested page again, only to read
+  the current total (one extra request per session, so a total that shrank
+  never leaves the resume asking for a page past the end). If the total
+  changed since the stored pages were read, the collection starts over: the
+  stored pages leave the result (their files stay in the folder), a
+  `UserWarning` says so, and the requested pages are downloaded again, so
+  pages from two snapshots are not mixed (an item that left the portal
+  shifts the next ones, and a new page would repeat a stored one). The same
+  rule holds for an interrupted window of the split by date and for an
+  interrupted list of an index. A complete collection does not start over:
+  where the portal opens the search on page 1 (TJGO, TJMG, TJPE, TJRJ, TJRR,
+  TRF3), the resume still reads the current total and only warns, and the
+  folder stays as the session that completed it left it. TJAP publishes no
+  total. The cursor searches (DataJud `listar_processos`, PDPJ `pesquisa`)
+  only warn and go on from the stored cursor: the cursor is a position in
+  the index order, not a page number, and starting over would download the
+  whole search again; in DataJud, a cursor that ends before the current
+  total raises only when it falls short by more than the growth of the
+  total since the session that started the cursor, since a case added
+  before the cursor counts in the total and is never reached. Use a new
+  folder for a fresh snapshot.
+- A search with only `data_*_inicio` gets `data_*_fim` = today. The folder
+  stores that end, and a resume on another day uses it instead of the new
+  today, so it repeats the same search.
+- A folder whose earlier call stopped before storing anything (a refused
+  argument, a failed first request) takes a new search.
+- When a request fails after some page is stored, `ColetaParcialError.resultado`
+  holds every table in the folder, from this session and earlier ones, and the
+  message says to repeat the same call. The tables are read on the first access
+  to `.resultado`, not when the collection stops, so the error of a folder with
+  tens of thousands of pages is raised without waiting for that read; keep the
+  folder in place until you read `.resultado`. If that read fails, the failure
+  is raised on the access, with a note. Interrupting with Ctrl-C also keeps
+  what was stored.
+- With the split by date (`auto_chunk`), the search goes to the portal as
+  asked, also without an end date, but the first session fixes in the folder
+  the end (today) that closes the windows it splits into, so a resume on
+  another day rebuilds the same windows; what the portal adds after that end
+  is left out. The count of each visited window is stored, and a resume does not
+  request it again, except for the window it stopped in, counted again (and
+  started over with another total).
+- A search that answers with an index of lists (the categorized search of
+  TJMG, one list per category; the window of TJPE, whose list of the asked
+  decision type is opened from the type choice) stores each list apart, with
+  its own count: a resume skips the lists already complete, and, in the split
+  by date, the windows whose lists are all complete, without requesting their
+  index. Without `meio_tramitacao`, each of the two TJPE searches (physical
+  and electronic) has its own part of the folder. A resume still opens the
+  search itself to read the current total: in TJMG, the captcha session and
+  page 1; in TJPE, three requests for each search.
+- A folder keeps the path its first session took, even if the total crosses
+  the cap between sessions: a split search stays split, in the same windows,
+  and a search downloaded without the split that now passes the cap (TJMG,
+  TJPE) starts over split, even when complete: its stored pages leave the
+  result (the files stay), with a `UserWarning`, so the folder does not
+  hold the search twice.
+- Two runs cannot share a folder at the same time: the second raises
+  `ValueError`.
+- Lookups by case number and document downloads take `retomada` too, one
+  item at a time instead of one page: the `cpopg` of TJSP, TJPE, TRF1, TRF3, TRF5,
+  TRF6, JusBR and PDPJ; the `cposg` of TJSP, TJMG, TRF1 and TRF3; PDPJ
+  `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
+  `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
+  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
+  `baixar_inteiros_teores`; STM `pautas`; and the `download_documents` of
+  JusBR and PDPJ. Each case number, session id or code (in `download_documents`, each case of the input
+  table) is stored as the rows the method returns for it. A resume skips the
+  items stored without a failure or with a final one (`nao_encontrado`,
+  `sem_acordao`, `entrada_invalida`) and asks again for those with a
+  transient failure. The folder holds one list: another list, or the same
+  list in another order, raises `PastaRecusadaError`. In STM `baixar_modais`,
+  `movimentacoes` and `pautas`, the folder keeps a sha256 of the ids instead
+  of the list itself.
+
+  ```python
+  trf1 = jus.scraper("trf1")
+  df = trf1.cpopg(cnjs, retomada="coletas/trf1")   # interrupted at the 2,000th case...
+  df = trf1.cpopg(cnjs, retomada="coletas/trf1")   # ...asks only for the rest
+  ```
+
+  With `retomada`, `cpopg_download` and `cposg_download` return the folder,
+  and `*_parse` reads it; a batch stopped by a block (or by the stop
+  criterion) raises `ColetaParcialError` with what is in the folder, instead
+  of returning the remaining items without a lookup; PDPJ `existe` needs a
+  list (a single number raises `TypeError`); the eSAJ downloads return the
+  table with a new index (`0..n-1`); and the failure warning is built from
+  the table read from the folder, with less detail than the lookups of the
+  session.
+
+  In TJSP `cpopg` and `cposg`, each case is downloaded to a temporary folder,
+  read and stored in the `retomada` folder as tables, not HTML files, and the
+  failure reason of each case goes to the folder index instead of
+  `falhas_download.json`. The four tables of `cpopg` (`basicos`, `partes`,
+  `movimentacoes` and `peticoes_diversas`) are stored apart for each case, and
+  `cpopg_parse` on the folder returns the four; `ColetaParcialError.resultado`
+  holds only `basicos`, because it is always a DataFrame. With
+  `download_pecas=True`, the PDFs go straight to `diretorio` (in
+  `cpopg_download`, to `diretorio` or `download_path`). The `diretorio` you
+  pass is part of the search, resolved to an absolute path: another
+  `diretorio` raises `PastaRecusadaError`, and the same one written another
+  way does not; the default `download_path` is not part of it. The rows come
+  in the order of `id_cnj`, and a repeated CNJ is fetched and read once, as
+  without `retomada`. A PDF that failed for a transient reason makes the
+  resume ask for the case again (the reason goes to the folder index, not to
+  the table, whose `motivo_falha` stays empty), and only the missing PDFs are
+  downloaded: the ones already in `diretorio` are not. If reading a case
+  fails with an unexpected error, the error goes up as `ColetaParcialError`
+  (or as itself, with nothing stored yet) and that case's files stay in the
+  call folder under `diretorio` (or `download_path`), whose path is in a
+  note of the error.
 
 ## Pre-scraping count (`count_only`)
 
@@ -558,11 +1014,38 @@ raw HTML.
 
 ## Full text of acórdãos (eSAJ)
 
-`cjsg` returns the ementa and `cd_acordao`, not the full decision. In TJAC
-and TJSP, `baixar_acordao(processo, data_julgamento)` downloads the PDF of
-the acórdão and returns its path; `baixar_acordaos(df)` does the same for
-each row of a `cjsg` DataFrame and adds `caminho_acordao` and
-`motivo_falha`:
+`cjsg` returns the ementa and `cd_acordao`, not the full decision. Two routes
+download the PDF of the acórdão and return its path:
+
+- `baixar_acordao(cd_acordao, cd_foro)`, in TJCE, TJMS and TJSP, takes the
+  codes of the `cjsg` row: one request per acórdão.
+- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC and
+  TJSP, follows the process movements. It is the only route in TJAC, where
+  the direct one asks for a reCAPTCHA, and in TJSP it serves who has the
+  process number and the judgment date but not `cd_acordao`.
+
+Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
+`baixar_acordaos_por_processo`), which adds `caminho_acordao` and
+`motivo_falha` to the rows.
+
+**PDF already in the folder.** Every PDF download (these two routes,
+`baixar_sentenca(s)`, TSE and STM `baixar_inteiro(s)_teor(es)`) checks the
+destination first: a file that starts with `%PDF-` comes back with its path
+and no request (in TSE, no 10 s wait either), so running the same call again
+downloads only what is missing. An empty file, or one that does not start with
+`%PDF-` (an HTML page), is downloaded again. In `baixar_acordao_por_processo`
+the process is still searched to find the document; only the folder and the
+PDF are skipped.
+
+TJAL and TJAM have neither route yet: `getArquivo.do` returns a reCAPTCHA
+there even with `casChecked=true`, as in TJAC.
+
+### Straight from `cd_acordao` (TJCE, TJMS and TJSP)
+
+In these courts the direct route of the `cjsg` works without login or captcha:
+`baixar_acordao(cd_acordao, cd_foro)` makes one request to
+`cjsg/getArquivo.do` and writes `<diretorio>/acordaos/<cd_acordao>.pdf`;
+`baixar_acordaos(df)` reads the `cd_acordao` and `cd_foro` columns:
 
 ```python
 import juscraper as jus
@@ -570,14 +1053,37 @@ import juscraper as jus
 tjsp = jus.scraper("tjsp")
 df = tjsp.cjsg("dano moral", paginas=1)
 df = tjsp.baixar_acordaos(df)
-df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
+df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
 ```
 
-The direct route of the `cjsg` (`cjsg/getArquivo.do`) asks for a login in
-TJSP and for a reCAPTCHA in TJAC. These methods follow the process
-movements in the second-degree consultation instead, as the R package
+In TJSP, the route without parameters answers with a page that sends the
+browser to the login of eSAJ's CAS and, when nobody is logged in, back to the
+same URL with `casChecked=true`, which serves the PDF anonymously. The method
+sends `casChecked=true` from the start.
+
+`cd_acordao` already identifies one acórdão, so there is no choice by date.
+When the court answers with an HTML page instead of the PDF ("Arquivo não
+localizado" for an unknown code, or a captcha or login page),
+`baixar_acordao` raises `DocumentoNaoPdfError`, from
+`juscraper.courts._esaj.pasta`, and writes nothing; in `baixar_acordaos` the
+row gets `nao_pdf`. A code that is empty or not only digits raises
+`EntradaInvalidaError` (`entrada_invalida`) before any request.
+
+### Through the process movements (TJAC and TJSP)
+
+`baixar_acordao_por_processo(processo, data_julgamento)` follows the process
+movements in the second-degree consultation, as the R package
 [`tjsp`](https://github.com/jjesusfilho/tjsp) by José de Jesus Filho does in
 `tjsp_baixar_acordaos_cposg`: no login and no captcha.
+`baixar_acordaos_por_processo(df)` reads the `processo` and
+`data_julgamento` columns:
+
+```python
+tjac = jus.scraper("tjac")
+df = tjac.cjsg("dano moral", paginas=1)
+df = tjac.baixar_acordaos_por_processo(df)
+df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
+```
 
 - **Which acórdão.** A process may have more than one (the appeal and its
   embargos de declaração, often with their own `cdProcesso`). The method
@@ -602,7 +1108,7 @@ movements in the second-degree consultation instead, as the R package
   the known format. `EntradaInvalidaError`, a `ValueError`, when
   `processo` does not have 20 digits or `data_julgamento` is empty (`None`,
   `NaN`, `NaT`), in an unknown format or impossible (31/02); no request is
-  made. In `baixar_acordaos` these become the `motivo_falha` values
+  made. In `baixar_acordaos_por_processo` these become the `motivo_falha` values
   `nao_encontrado`, `sem_acordao`, `nao_pdf`, `resposta_inesperada` and
   `entrada_invalida`; a PDF that could not be written to disk becomes
   `erro_de_gravacao`. All exceptions are imported from
@@ -615,39 +1121,12 @@ movements in the second-degree consultation instead, as the R package
 - **Anti-bot block.** The first row that gets `bloqueio_anti_bot` ends the
   batch, because the block holds for the whole session: the following rows
   get the same reason without a request, and the rows already downloaded
-  stay in the result. The same holds for TJCE and TJMS `baixar_acordaos` and
-  for `baixar_sentencas`. Retry only the failed rows later or from another IP.
+  stay in the result. The same holds for `baixar_acordaos` and for
+  `baixar_sentencas`. Retry only the failed rows later or from another IP.
 - **Pace.** `sleep_time` is the minimum interval between two requests to
   the court, also inside a single row: one TJSP acórdão takes the search,
   one page per incident, the movement pages and the folder of each
   candidate document.
-
-### TJCE and TJMS: straight from `cd_acordao`
-
-In TJCE and TJMS the direct route of the `cjsg` works without login or captcha, so
-the methods take the codes of the `cjsg` row instead of the process number:
-`baixar_acordao(cd_acordao, cd_foro)` makes one request to
-`cjsg/getArquivo.do` and writes `<diretorio>/acordaos/<cd_acordao>.pdf`;
-`baixar_acordaos(df)` reads the `cd_acordao` and `cd_foro` columns and adds
-`caminho_acordao` and `motivo_falha`, as above:
-
-```python
-tjce = jus.scraper("tjce")
-df = tjce.cjsg("dano moral", paginas=1)
-df = tjce.baixar_acordaos(df)
-df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
-```
-
-`cd_acordao` already identifies one acórdão, so there is no choice by date.
-When the court answers with an HTML page instead of the PDF ("Arquivo não
-localizado" for an unknown code, or a captcha or login page),
-`baixar_acordao` raises `DocumentoNaoPdfError`, from
-`juscraper.courts._esaj.pasta`, and writes nothing; in `baixar_acordaos` the
-row gets `nao_pdf`. A code that is empty or not only digits raises
-`EntradaInvalidaError` (`entrada_invalida`) before any request.
-
-TJAL and TJAM do not have these methods yet: the direct route asks for a
-reCAPTCHA there, as in TJAC.
 
 ## Case documents of the first instance (TJSP)
 
@@ -673,9 +1152,11 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   PDF path, or `None` without `download_pecas`, for password-protected
   documents and for documents whose download failed.
 - **Where files go.** `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`.
-  `cpopg` deletes its download folder at the end, so `diretorio` is
-  required with `download_pecas=True`, is only accepted with it, and cannot
-  be inside `download_path`. `cpopg_download(..., download_pecas=True)`
+  `cpopg` downloads into a new folder inside `download_path`
+  (`cpopg_composto/<timestamp>_<suffix>`) and deletes that folder at the
+  end, so `diretorio` is required with `download_pecas=True` and is only
+  accepted with it. It may be inside `download_path`: files already there
+  are neither read nor deleted. `cpopg_download(..., download_pecas=True)`
   writes the PDFs next to the process HTML.
 - **Cost.** Two requests per public document (the folder page and the
   PDF), after the movement pages of the process: eSAJ only opens a document
@@ -685,7 +1166,8 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   not a PDF, network error) does not stop the process: the HTML is saved,
   the PDF is missing, and a single `UserWarning` lists the failures at the
   end. A later `cpopg_download(..., download_pecas=True)` on the same
-  folder downloads the process again only when a public PDF is missing, and
+  folder downloads the process again only when a public PDF is missing (an
+  empty file, or one that does not start with `%PDF-`, counts as missing), and
   requests only the missing PDFs.
 - `download_pecas=True` requires `baixar_movimentacoes=True`; otherwise it
   raises `ValueError` before any request.
@@ -705,7 +1187,8 @@ df[["cd_processo", "cd_documento", "caminho_sentenca", "motivo_falha"]]
 
 The PDF goes to `<diretorio>/sentencas/<cd_processo>_<cd_documento>.pdf`.
 Each sentence takes two requests (`cjpg/obterArquivo.do`, which redirects
-to the folder, and the PDF), in any session, spaced by `sleep_time`. A code
+to the folder, and the PDF), in any session, spaced by `sleep_time`; a
+sentence whose PDF is already in the folder takes none. A code
 outside the eSAJ format raises `EntradaInvalidaError` before any request;
 in `baixar_sentencas` it becomes `motivo_falha="entrada_invalida"`. The
 other values are `nao_pdf`, `resposta_inesperada`, `erro_de_gravacao` (the
@@ -731,22 +1214,24 @@ measured. `listar_varas` and `grau="1"` in `listar_classes` and
 
 The `juscraper.utils.params` module provides normalization functions used internally by all scrapers:
 
-- `normalize_paginas(paginas)` — normalizes `int | list | range | None`
-- `normalize_pesquisa(pesquisa, **kwargs)` — handles deprecated aliases
-- `normalize_datas(**kwargs)` — handles deprecated and generic date aliases
+- `normalize_paginas(paginas)` — normalizes `int | np.integer | list | range | None`
+- `normalize_pesquisa(pesquisa)` — returns `pesquisa`, or raises `TypeError` when it is `None`
+- `normalize_datas(**kwargs)` — reads the four canonical date filters
 - `coerce_brazilian_date(value, backend_format)` — coerces any of the four supported string formats (or `date` / `datetime`) into the backend's expected format
-- `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
+- `ler_data_usuario(value)` — reads a user-supplied date (the same values `coerce_brazilian_date` accepts) as a `date`, or `None` for anything else
+- `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `warn_unsupported(param_name, tribunal)` — warns about unsupported parameters
+- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, nao_setado=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
+`pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures
 
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3; for `baixar_acordaos` and
-`baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acordaos`,
+`baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
 the warning, and `"<Class>: <message>"` for an error outside them, such as a
@@ -764,16 +1249,17 @@ partial Elasticsearch response.
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |
-| `bloqueio_anti_bot` | A bot manager (Akamai, CloudFront, AWS WAF, F5) challenged or blocked the request. |
+| `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
-| `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_sentencas` and TSE `baixar_inteiros_teores`. |
+| `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE and STM `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
-(TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos` and
-`baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
+(TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
+`baixar_acordaos_por_processo` and `baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
 following rows get the same reason without a request, and the rows already
-read stay in the result. In `baixar_acordaos`, `baixar_sentencas` and TSE
+read stay in the result. In `baixar_acordaos`, `baixar_acordaos_por_processo`,
+`baixar_sentencas` and TSE and STM
 `baixar_inteiros_teores`, an `erro_de_gravacao` ends the batch the same way,
 because a disk error tends to repeat on the next file: fix the folder and ask
 again only for the failed rows. The JusBR and PDPJ batch methods go on with the next
@@ -783,23 +1269,151 @@ subclass. Wait a few minutes or switch networks, and ask again
 only for the failed rows. The values live in
 `juscraper.core.failures.MOTIVOS_FALHA`.
 
-TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF3
-`cposg(..., download_pecas=True)`, also add
+A captcha that fails over and over also ends the batch. In TRF6 `cpopg`,
+after `max_captcha_esgotado_seguidos` CNJs in a row with `captcha_esgotado`
+(default 3); in TJMG `cposg`, after 3 pages in a row (result or parties page)
+whose captcha the portal refused, or that still answered HTTP 401 after an
+accepted captcha. The rest of the batch gets `captcha_esgotado` without a
+request, and the warning says the batch stopped. In TJMG `cposg`, one row is
+one appeal (`recurso`): a case number with no appeal gets a row with only
+`id_cnj` and `motivo_falha` (`nao_encontrado` when the portal answers
+"Nenhum processo encontrado"), and an appeal whose parties page failed keeps
+its data, with `partes=None` and the reason in `motivo_falha`.
+
+TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF1 and
+TRF3 `cposg(..., download_pecas=True)`, also add
 `pecas_falhas`, a list per process of `{"id": ..., "motivo_falha": ...}` for
 the documents that failed; a failed document does not change the process's
-`motivo_falha`. In TRF1, TRF5 and TJPE, an error writing a document to disk
+`motivo_falha`. A document already in `diretorio` is not requested again (in
+TRF1 and TRF3, a PDF that starts with `%PDF-`; in TRF5 and TJPE, a non-empty
+HTML file), so repeating the call downloads only the missing ones; in TRF1 and
+TRF3, an answer that is not a PDF goes to `pecas_falhas` with `nao_pdf`. With
+`retomada`, a case with a document that failed for a transient reason is
+requested again on the resume, which downloads only the missing documents.
+In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `resposta_inesperada`, and the batch goes on.
+`motivo_falha` `erro_de_gravacao`, and the batch goes on. In TRF5 and
+TJPE, when the PJe session expires in the middle of a process's documents, the
+session is renewed once per process and the remaining documents are requested
+in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that
+come back expired `max_renovacoes_falhas_seguidas` times in a row
+(constructor argument, default 2, `None` turns it off) end the batch: the
+following rows get `resposta_inesperada` (`None` in `cpopg_download`) without
+a request. TRF1 and TRF3 query the JSON API, which has no session to renew:
+TRF1 still accepts `max_renovacoes_falhas_seguidas`, ignored with a
+`DeprecationWarning` until 0.8.0, with no replacement.
 
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`
 instead of returning a partial result as if it were complete: the eSAJ
-auto-chunk, TJSP and TJMS `cjpg`, TJMG `cjsg`, TJPR `cjsg`, TJTO `cjsg` and
-`cjpg`, and DataJud `listar_processos`.
-`erro.resultado` has what was collected, in the same format as the full
-return, and `erro.falhas` the failed units with their exceptions (see the
+auto-chunk, TJSP and TJMS `cjpg`, the paginated `cjsg` and `cjpg` of the
+other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
+`pesquisa` and DataJud `listar_processos`.
+`erro.resultado` has what was collected, always as a DataFrame of the parsed
+pages, rows or windows (also when a `*_download` method, which returns raw
+pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
+
+## Portal behaviors that look like bugs
+
+Some results look wrong but come from the court's portal, and juscraper passes
+them on as the portal serves them. This section lists the ones met in real
+collections, so that people and the language models that use the library can
+recognize them and handle them in the analysis instead of collecting again.
+Each entry gives the measurement date; the portals change without notice.
+
+### eSAJ `cjsg` (TJSP and the other eSAJ courts)
+
+- **Requested date window versus `data_julgamento`.** The portal applies the
+  `data_julgamento_*` filter, and juscraper sends the dates as given. In the
+  TJSP, part of the acórdãos judged in 2019 and 2021 match the filter on the
+  day *after* the `data_julgamento` the portal shows. Measured on 30/11/2026
+  with one-day windows: the window `01/06/2021`–`01/06/2021` returned 8 of 41
+  acórdãos dated `31/05/2021`, and none of them came in the window
+  `31/05/2021`–`31/05/2021`. The same happened on six of the twelve first
+  days of the month tested in 2019 and 2021, and on none of the six tested in
+  2023. A window can therefore bring rows dated the day before its start and
+  miss rows dated its last day, while a collection of contiguous windows
+  still gets each acórdão once. The rows come as the portal returns them, and
+  `cjsg` emits a `UserWarning` with the number of rows whose `data_julgamento`
+  falls outside the requested interval (checked against the whole interval,
+  also when `auto_chunk` splits it). To select by the date shown, request one
+  more day at the end and filter the `data_julgamento` column locally.
+- **`pesquisa` versus `ementa`.** `pesquisa` is the portal's free search and
+  matches the term in the text of the decision, not only in the ementa. For
+  a phrase that must appear in the ementa, pass it in `ementa=` (in the TJSP,
+  `cjsg("", ementa='"apostas online"')`); the free search with common words
+  brings many unrelated decisions.
+- **HTTP 403 after a few dozen requests in a row.** It is the portal's
+  rate limit, not a juscraper error; see
+  [Rate limiting and retry behaviour](#rate-limiting-and-retry-behaviour).
+  A broad term repeated over many pages hits it first.
+
+### TJBA `cjsg`
+
+- **`ementa` holds the text the API calls ementa, which is often the whole
+  decision.** juscraper copies the API field unchanged. Measured on
+  30/11/2026 (`cjsg('"apostas online"')`, 12 acórdãos): median of about
+  8,300 characters, starting with the court header, the parties and their
+  lawyers, and half of them with the relatório. Treat the column as the
+  decision text, and look for the ementa inside it if the analysis needs
+  only that part. The date filters are on publication
+  (`data_publicacao_*`).
+
+### TJPR `cjsg`
+
+- **`ementa` is `None` in two cases.** Monocratic decisions have no ementa on
+  the portal. Decisions whose ementa the portal has not released yet show the
+  notice "Conteúdo pendente de análise e liberação para consulta pública."
+  instead of the text; this is common in recent decisions (79 of the first
+  100 rows of `cjsg('"apostas online"')` on 30/11/2026). juscraper returns
+  `None` in both cases and a `UserWarning` with the count of the second.
+- **Corte IDH precedents.** The portal mixes Inter-American Court of Human
+  Rights precedents into the table, outside the date filter. They are left
+  out by default; `incluir_corte_idh=True` keeps them, with the `fonte`
+  column.
+
+### TJGO `cjsg`
+
+- **Every search returns empty.** Since 12/11/2026 (Projudi 3.194.1) the
+  portal requires a Cloudflare Turnstile token, which juscraper does not
+  send. Without it the portal answers every search with an empty page and
+  HTTP 200; `cjsg` returns the empty DataFrame with a `UserWarning` that says
+  so. An empty result from the TJGO does not mean that nothing matches.
+
+### TJPE `cjsg`
+
+- **"Nenhum documento encontrado" for any term.** When the portal's search is
+  down, it answers every term this way, sometimes for one decision type only
+  (monocratic decisions down, acórdãos working, in November 2026). `cjsg`
+  returns the empty DataFrame with a `UserWarning`; compare with a term that
+  surely has results before taking the empty result as an answer.
+
+### TJDFT `cjsg`
+
+- **HTTP 503 for days.** The project's weekly integration tests of the TJDFT
+  failed from 28/10 to 04/11/2026 and passed again on 11/11/2026, with the
+  same endpoint. juscraper retries `503` as in
+  [Rate limiting and retry behaviour](#rate-limiting-and-retry-behaviour);
+  `politica={"cjsg": {"max_retries": 6}}` waits longer, but a persistent
+  `RetryExhaustedError(status_code=503)` means the API is down, not that the
+  search is wrong.
+
+### Falcão `listar_decisoes`
+
+- **HTTP 400 "Request execution cancelled" on any search.** The backend
+  answers some requests with HTTP 400 and `developerMessage: "Request
+  execution cancelled"` in well under a second, whatever the filters. On
+  05/12/2026 it came in 15 of 32 requests, with and without `ordenacao`, date
+  and other filters, in all five collections, and the same request repeated
+  one second later succeeded. It is not a rejection of the search: juscraper
+  repeats it up to 20 times per page, waiting 1, 2, 3, 4 and then 5 seconds
+  between requests (or `sleep_time`, if larger), and only then raises
+  `FalhaPassageiraDoBackendError` (a `requests.HTTPError`, importable from
+  `juscraper.aggregators.falcao`). Any other HTTP 400 is raised at once, with
+  the backend's `userMessage` in the message and its `developerMessage` in
+  `error.response`.
 
 ## Rate limiting and retry behaviour
 
@@ -811,7 +1425,8 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Retried statuses | `403`, `429`, `500`, `502`, `503`, `504` | constant `RETRYABLE_STATUSES` |
 | Max attempts | `3` (including the first) | `max_retries=` per call |
 | Backoff | `base_backoff ** attempt` → `2s` then `4s` (sleeps run between attempts 1→2 and 2→3; the 3rd failure raises `RetryExhaustedError` without sleeping, so the default `8s` from `2 ** 3` only kicks in with `max_retries >= 4`); each wait is capped at `max_backoff` (300 s) | `base_backoff=` per call; `max_backoff` in `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
-| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only) and TJSC (connection only) |
+| Keep-alive connection closed by the server | A `GET` or `HEAD` that fails because the server closed the reused connection as the request went out (`requests.ConnectionError` wrapping `RemoteDisconnected`, `ConnectionResetError` or `BrokenPipeError`) is repeated once, immediately, without backoff and without using an attempt; a second consecutive failure follows the row below. `POST` is never repeated | not configurable |
+| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised (apart from the single repeat in the row above) | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only) |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
 | Inter-request pause | `sleep_time=1.0` from the scraper constructor | `jus.scraper("tjsp", sleep_time=5.0)` |
@@ -820,6 +1435,19 @@ TRF6 `cpopg` does not inherit from `HTTPScraper` (its lookup is a captcha
 loop on its own session) and has no HTTP profiles: its request deadline is
 the constructor argument `timeout` (default 30 s), as in
 `jus.scraper("trf6", timeout=90)`, and `politica=` raises `TypeError`.
+
+TJSP `cpopg` and `cposg` (and their `*_download`) do not use `HTTPScraper`
+either, and both follow the same rule. Each case is tried up to five times,
+and every attempt runs the search again, because the search is what opens the
+case in the eSAJ session. A new attempt follows a status in
+`RETRYABLE_STATUSES`, a timeout, a dropped connection, the eSAJ error page
+served with HTTP 200, and the "multiplas consultas simultâneas" notice. The
+pause between attempts is `sleep_time`; after that notice it grows to 1, 2, 4
+and 8 seconds. Any other `4xx` and too many redirects fail on the first
+attempt. In `cpopg`, a document already downloaded in an attempt (its page,
+movements and, with `download_pecas=True`, its PDFs) is not requested again
+in the next one; in `cposg`, only its movements are kept. eSAJ `cjpg` (TJSP and TJMS) applies the same transport rule to
+pages 2 onward, with up to five requests per page.
 
 Every scraper rejects an unknown constructor argument with `TypeError`, so
 a mistyped name such as `sleep_tim=` fails at construction instead of being

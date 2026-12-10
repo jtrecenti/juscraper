@@ -16,10 +16,12 @@ resposta na sessão: se o TJPE deixar de aceitar o que o raspador manda, este
 script quebra antes. Quando o WAF desafia, o raspador obtém o cookie pelo
 Playwright e repete a requisição, e o arquivo guarda só a resposta repetida,
 com os bytes como vieram. O desafio em si (``waf_challenge.html``) vem de um
-cliente de linha de comando, que o WAF desafia sempre (conferido em
-26/11/2026); as chaves ``key``, ``iv`` e ``context`` mudam a cada resposta e
-não identificam ninguém. Nada é gravado antes de todas as respostas serem
-conferidas.
+cliente de linha de comando, que o WAF costuma desafiar; quando ele deixa
+passar, o script mantém o sample gravado (ver :func:`capturar_desafio`). As
+chaves ``key``, ``iv`` e ``context`` mudam a cada resposta e não identificam
+ninguém. ``detail_paginated.html`` e ``movs_page_2.html`` são
+o detalhe com o paginador das movimentações e a página 2 dele, da mesma
+consulta. Nada é gravado antes de todas as respostas serem conferidas.
 """
 from __future__ import annotations
 
@@ -28,10 +30,28 @@ import logging
 import requests
 
 from juscraper.core.waf import eh_desafio_waf
-from juscraper.courts._trf.download import DETAIL_PATH, LISTVIEW_PATH, extract_documento_urls
+from juscraper.courts._trf.download import (
+    DETAIL_PATH,
+    DOCUMENTOS,
+    FORMULARIO,
+    LISTVIEW_PATH,
+    MOVIMENTACOES,
+    MovsPagination,
+    conferir,
+    extract_documento_urls,
+)
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
-from ._util import dump, respostas_do_cpopg, rotas, samples_dir_for
+from ._util import (
+    capturar_busca_sem_resultado,
+    capturar_paginado,
+    capturar_paginas_de_erro,
+    capturar_pecas,
+    dump,
+    respostas_do_cpopg,
+    rotas,
+    samples_dir_for,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,33 +62,58 @@ logger = logging.getLogger(__name__)
 # nas partes).
 FOUND_CNJ = "00147006920218172370"
 
+# Execução fiscal do Município do Recife contra uma pessoa jurídica (sociedade
+# limitada), arquivada definitivamente: processo público, sem pessoa física
+# nas partes, com 16 movimentações (15 na página 1 e uma na página extra do
+# paginador do Richfaces) e 4 documentos numa página só; os contratos contam
+# com esses números. Achado em 29/11/2026 sondando CNJs vizinhos no PJe.
+PAGINATED_CNJ = "00450700820208172001"
+CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 16), (DOCUMENTOS, 4))
+
 # CNJ com a forma de um processo do TJPE (segmento 8, tribunal 17) e ano 2099,
 # para passar pela máscara do formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020998170001"
 
-# Cliente sem cara de navegador que pede HTML: o WAF desafia toda vez. Só estes
-# dois cabeçalhos; com os padrões do ``requests`` (``Accept-Encoding``,
-# ``Connection``) o WAF deixa passar.
+# Cliente sem cara de navegador que pede HTML: o WAF costuma desafiar, mas nem
+# sempre (HTTP 200 em 26/11 e 30/11/2026). Só estes dois cabeçalhos; com os
+# padrões do ``requests`` (``Accept-Encoding``, ``Connection``) o WAF deixa
+# passar.
 HEADERS_DESAFIO = {"User-Agent": "curl/8.7.1", "Accept": "text/html"}
 
 
-def capturar_desafio() -> bytes:
-    """A página de desafio do WAF do TJPE."""
+def capturar_desafio() -> dict[str, bytes]:
+    """``waf_challenge.html``, a página de desafio do WAF do TJPE; vazio quando o WAF deixa passar.
+
+    Se o WAF responder o formulário com HTTP 200, avisa e não devolve nada: o
+    ``waf_challenge.html`` gravado fica como está.
+
+    Raises:
+        PaginaInesperadaError: HTTP 200 com outra página que não o formulário.
+        RuntimeError: Qualquer outro status, ou HTTP 202 sem o desafio.
+    """
     url = TJPEConsultaPublicaScraper.BASE_URL + LISTVIEW_PATH
     session = requests.Session()
     session.headers.clear()
     session.headers.update(HEADERS_DESAFIO)
     resp = session.get(url, timeout=30)
-    if not eh_desafio_waf(resp) or resp.status_code != 202:
-        raise RuntimeError(
-            f"[tjpe] esperava o desafio do WAF (HTTP 202) em {url}, veio HTTP {resp.status_code}"
+    if resp.status_code == 202 and eh_desafio_waf(resp):
+        return {"waf_challenge.html": resp.content}
+    if resp.status_code == 200:
+        conferir(resp.text, FORMULARIO, TJPEConsultaPublicaScraper.TRIBUNAL_NAME, url=resp.url)
+        logger.warning(
+            "[tjpe] o WAF não desafiou o cliente de linha de comando (HTTP 200, formulário); "
+            "waf_challenge.html fica como está"
         )
-    return resp.content
+        return {}
+    raise RuntimeError(f"[tjpe] esperava o desafio do WAF (HTTP 202) em {url}, veio HTTP {resp.status_code} sem ele")
 
 
-def capturar_consulta() -> dict[str, bytes]:
-    """Formulário, buscas e detalhe, pelo ``cpopg_download`` do raspador."""
-    scraper = TJPEConsultaPublicaScraper(sleep_time=0.5)
+def capturar_consulta(scraper: TJPEConsultaPublicaScraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
+    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
+
+    Devolve também o paginador das movimentações e o formulário da busca sem
+    resultado, que as páginas de erro repetem sem consultar o portal de novo.
+    """
     listview = scraper.BASE_URL + LISTVIEW_PATH
     detalhe = scraper.BASE_URL + DETAIL_PATH
 
@@ -88,12 +133,11 @@ def capturar_consulta() -> dict[str, bytes]:
     arquivos = {nome: resp.content for nome, resp in zip(nomes, respostas, strict=True)}
 
     # Sem token ``ca``, o download para na busca: só um POST.
-    _, respostas = respostas_do_cpopg(scraper, MISSING_CNJ, descartar=eh_desafio_waf)
-    obtidas = rotas(respostas)
-    if obtidas != [f"POST {listview}"]:
-        raise RuntimeError(f"[tjpe] {MISSING_CNJ}: esperava uma busca sem resultado, veio {obtidas}")
-    arquivos["search_no_results.html"] = respostas[0].content
-    return arquivos
+    arquivos["search_no_results.html"], busca = capturar_busca_sem_resultado(scraper, MISSING_CNJ, eh_desafio_waf)
+
+    # Mais de 15 movimentações: o detalhe pede a página 2 num POST do Richfaces.
+    paginado, paginador = capturar_paginado(scraper, PAGINATED_CNJ, CONTAGENS_DO_PAGINADO, eh_desafio_waf)
+    return arquivos | paginado, paginador, busca
 
 
 def main() -> None:
@@ -101,7 +145,14 @@ def main() -> None:
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a
     # deixar o cliente de linha de comando passar (HTTP 200, 26/11/2026).
     desafio = capturar_desafio()
-    arquivos = {**capturar_consulta(), "waf_challenge.html": desafio}
+    scraper = TJPEConsultaPublicaScraper(sleep_time=0.5)
+    arquivos, paginador, busca = capturar_consulta(scraper)
+    detail_normal = arquivos["detail_normal.html"].decode("latin-1")
+    # Antes das páginas de erro, com o detalhe pedido por último (o paginado):
+    # o ``ca`` das peças vale na sessão que pediu o detalhe.
+    arquivos |= capturar_pecas(scraper, arquivos["detail_paginated.html"].decode("latin-1"), eh_desafio_waf)
+    arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
+    arquivos |= desafio
     dest = samples_dir_for("tjpe", "cpopg")
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)

@@ -208,13 +208,3 @@ def test_baixar_acordaos_erro_ao_gravar_vira_linha_e_encerra_o_lote(tjce, tmp_pa
 def test_baixar_acordaos_exige_as_colunas_dos_codigos(tjce):
     with pytest.raises(ValueError, match="cd_foro"):
         tjce.baixar_acordaos(_cjsg().drop(columns=["cd_foro"]))
-
-
-@pytest.mark.integration
-def test_baixar_acordao_ao_vivo(tmp_path):
-    tjce = jus.scraper("tjce", download_path=str(tmp_path))
-    linha = tjce.cjsg("dano moral", paginas=1).iloc[0]
-
-    caminho = tjce.baixar_acordao(linha.cd_acordao, linha.cd_foro)
-
-    assert Path(caminho).read_bytes().startswith(b"%PDF")

@@ -1,11 +1,13 @@
 """Scraper for the Tribunal de Justiça do Rio Grande do Sul (TJRS)."""
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PERFIL_CJSG, cjsg_download_manager
@@ -14,7 +16,7 @@ from .schemas import InputCJSGTJRS
 
 
 class TJRSScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justiça do Rio Grande do Sul."""
+    """Raspador do Tribunal de Justiça do Rio Grande do Sul."""
 
     BASE_URL = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
     DEFAULT_PARAMS: ClassVar[dict[str, str]] = {
@@ -48,28 +50,38 @@ class TJRSScraper(HTTPScraper):
         ),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         """Cria o raspador.
 
         Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
             politica: Ajustes por campo do perfil HTTP ``"cjsg"`` (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
-        super().__init__("TJRS", politica=politica)
+        super().__init__("TJRS", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: Primeiro grau case consultation not implemented for TJRS."""
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJRS.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJRS.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: Segundo grau case consultation not implemented for TJRS."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJRS.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJRS.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         classe: int | str | None = None,
         assunto: int | str | None = None,
         orgao_julgador: int | str | None = None,
@@ -80,15 +92,22 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
-    ) -> list:
+        **kwargs: Any,
+    ) -> list | str:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`;
-        veja lá a lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
+        lista completa.
+
+        Raises:
+            TJRSBuscaError: Erro do Solr na primeira página pedida, como em :meth:`cjsg`.
+            ColetaParcialError: Falha numa página seguinte (erro do Solr, rede
+                depois das tentativas); ``.resultado`` traz as páginas
+                anteriores, já lidas, em DataFrame.
 
         Returns:
-            Lista com o JSON cru de cada página.
+            Lista com o JSON cru de cada página; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRS,
@@ -96,7 +115,7 @@ class TJRSScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -108,33 +127,36 @@ class TJRSScraper(HTTPScraper):
             tipo_processo=tipo_processo,
             secao=secao,
         )
-        return cjsg_download_manager(
-            termo=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            orgao_julgador=inp.orgao_julgador,
-            relator=inp.relator,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            tipo_processo=inp.tipo_processo,
-            secao=inp.secao,
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRS",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> 'pd.DataFrame':
-        """
-        Extracts relevant data from the raw results returned by TJRS.
-        Returns a DataFrame with the decisions.
-        """
-        return cjsg_parse_manager(resultados_brutos)
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> 'pd.DataFrame':
+        """Lê as páginas brutas de :meth:`cjsg_download` num DataFrame, uma linha por decisão.
 
-    def cjsg(
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
+
+        Raises:
+            TJRSBuscaError: Quando uma página é o envelope de erro do Solr, e
+                não resultados; uma nota do erro diz a posição dela na lista.
+                A busca sem resultados devolve DataFrame vazio.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJRS", metodo="cjsg")
+
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         classe: int | str | None = None,
         assunto: int | str | None = None,
         orgao_julgador: int | str | None = None,
@@ -145,7 +167,7 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> 'pd.DataFrame':
         """Pesquisa jurisprudência do TJRS (download + parse).
 
@@ -176,30 +198,35 @@ class TJRSScraper(HTTPScraper):
             secao: ``"civel"``, ``"crime"`` ou ``None`` (as
                 duas), sem distinção de caixa nem de acento (``"Cível"``
                 vale). Outro valor levanta ``ValidationError``.
-            **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
-                os parâmetros explícitos, campos de :class:`InputCJSGTJRS`.
+            **kwargs: Só o filtro abaixo, campo de :class:`InputCJSGTJRS`;
+                os demais filtros são os parâmetros explícitos.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
-            ValueError: Quando uma data é inválida, o início é posterior ao
-                fim, ou um parâmetro e seu alias deprecado são passados juntos.
+            ValueError: Quando uma data é inválida ou o início é posterior ao
+                fim.
             ValidationError: Para os demais erros de validação do schema.
             TJRSBuscaError: Quando o portal responde com erro do Solr no lugar
                 dos resultados, como em ``pesquisa`` com aspas sem fechar
                 (:class:`juscraper.courts.tjrs.download.TJRSBuscaError`).
+            ColetaParcialError: Quando uma página falha depois da primeira
+                baixada (erro do Solr, rede depois das tentativas): a busca
+                para ali, ``.resultado`` traz as páginas anteriores,
+                ``.falhas`` e ``__cause__`` trazem a exceção da página, e a
+                mensagem diz as páginas que faltam
+                (:class:`juscraper.core.exceptions.ColetaParcialError`).
 
         Avisos:
             ``UserWarning``: Quando um intervalo de datas vem só com o início
                 ou só com o fim. O fim que falta vira a data atual; o início
                 que falta vira 01/01/1990.
-            ``DeprecationWarning``: Quando um alias deprecado é usado.
 
         Returns:
             Uma linha por decisão, com ``processo``, ``relator``,

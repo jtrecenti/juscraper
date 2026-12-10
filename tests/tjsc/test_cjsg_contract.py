@@ -13,6 +13,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL, build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample_bytes
 
 # Page 1 (``listar_resultados``) emits ``ORGAO JULGADOR`` per hit; the AJAX
@@ -40,7 +41,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         status=200,
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
-            build_cjsg_form_body(pesquisa, page=pagina), allow_blank=True
+            build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
         )],
     )
 
@@ -101,7 +102,7 @@ def test_cjsg_single_page(mocker):
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample contains "9 documentos encontrados", which
     the regex ``(\d+)\s*documentos?\s*encontrados?`` resolves to 1 page

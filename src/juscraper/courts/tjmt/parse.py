@@ -1,6 +1,4 @@
-"""
-Funções de análise dos resultados de pesquisa de jurisprudência do TJMT.
-"""
+"""Funções de análise dos resultados de pesquisa de jurisprudência do TJMT."""
 from datetime import date
 from typing import cast
 
@@ -34,7 +32,8 @@ CJSG_COLUMNS = (
 def _coerce_tjmt_date(value: object) -> date | None:
     """Converte um timestamp do TJMT para data sem normalizar para UTC."""
     try:
-        parsed = pd.to_datetime(value, errors="coerce")
+        # Os stubs do pandas não aceitam ``object``; em execução, o que não é data vira NaT ou TypeError.
+        parsed = pd.to_datetime(value, errors="coerce")  # type: ignore[call-overload]
     except (TypeError, ValueError):
         return None
     if pd.isna(parsed):
@@ -100,6 +99,13 @@ def cjsg_parse(resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[
                 raise TypeError("Resultado do TJMT deve ser um objeto JSON.")
             registros.append(_mapear_resultado(item))
     return registros
+
+
+def cjsg_tabela(resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+    """O DataFrame do ``cjsg``: :func:`cjsg_parse` nas colunas de ``CJSG_COLUMNS``, com as datas convertidas."""
+    return coerce_tjmt_date_columns(
+        pd.DataFrame(cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta), columns=CJSG_COLUMNS)
+    )
 
 
 def coerce_tjmt_date_columns(dataframe: pd.DataFrame) -> pd.DataFrame:

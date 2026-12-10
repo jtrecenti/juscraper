@@ -1,40 +1,27 @@
 """Integration tests for the TJBA scraper."""
+import warnings
+from typing import Any
 
 import pandas as pd
 import pytest
+import requests
 
-import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.tjba import download
+from juscraper.courts.tjba.client import TJBAScraper
+from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJBA:
+class TestCJSGTJBA(CJSGComum):
     """Tests for TJBA cjsg."""
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjba")
+    raspador = TJBAScraper
+    colunas_minimas = ("processo", "relator", "orgao_julgador", "ementa", "data_publicacao")
 
-    def test_busca_simples(self):
-        """Simple search returns results."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
-
-    def test_colunas_esperadas(self):
-        """Result contains expected minimum columns."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        colunas_minimas = {"processo", "relator", "orgao_julgador", "ementa", "data_publicacao"}
-        assert colunas_minimas.issubset(set(df.columns))
-
-    def test_paginacao(self):
-        """Pagination brings results from multiple pages."""
-        df = self.scraper.cjsg("dano moral", paginas=range(1, 3))
-        df_p1 = self.scraper.cjsg("dano moral", paginas=1)
-        assert len(df) > len(df_p1)
-
-    def test_filtro_data(self):
+    def test_filtro_data(self, scraper: TJBAScraper):
         """Date filter works."""
-        df = self.scraper.cjsg(
+        df = scraper.cjsg(
             "direito",
             data_publicacao_inicio="2024-01-01",
             data_publicacao_fim="2024-06-30",
@@ -42,32 +29,64 @@ class TestCJSGTJBA:
         )
         assert len(df) > 0
 
-    def test_download_e_parse(self):
-        """Download + parse produces same result as cjsg."""
-        brutos = self.scraper.cjsg_download("direito", paginas=1)
-        df = self.scraper.cjsg_parse(brutos)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
-
-    def test_paginas_int(self):
-        """paginas=2 is equivalent to range(1, 3)."""
-        df_int = self.scraper.cjsg("direito", paginas=2)
-        df_range = self.scraper.cjsg("direito", paginas=range(1, 3))
-        assert len(df_int) == len(df_range)
-
-    def test_numero_recurso(self):
+    def test_numero_recurso(self, scraper: TJBAScraper, pagina_1):
         """A busca por número traz só as decisões do processo pedido.
 
         O número sai de uma busca ao vivo, porque um processo fixo pode sair
         da base do TJBA.
         """
-        semente = self.scraper.cjsg("direito", paginas=1)
-        assert len(semente) > 0, "a busca que fornece o número veio vazia"
-        processo = semente["processo"].iloc[0]
+        assert len(pagina_1) > 0, "a busca que fornece o número veio vazia"
+        processo = pagina_1["processo"].iloc[0]
         assert isinstance(processo, str)
         assert processo
 
-        df = self.scraper.cjsg("", numero_recurso=processo, paginas=1)
-
+        df = scraper.cjsg("", numero_recurso=processo, paginas=1)
         assert len(df) >= 1
         assert (df["processo"] == processo).all()
+
+    def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
+        """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
+
+        O teto real (10.000) pediria mil páginas para dividir; com 60, a busca de dois dias (82 decisões em
+        09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
+        terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
+        interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
+        """
+        monkeypatch.setattr(download, "MAX_RESULTS", 60)
+        busca: dict[str, Any] = {
+            "tamanho_pagina": 10, "data_publicacao_inicio": "2025-11-03", "data_publicacao_fim": "2025-11-04",
+        }
+        with warnings.catch_warnings():  # o aviso da divisão, que tem teste próprio
+            warnings.simplefilter("ignore", UserWarning)
+            sem_retomada = scraper.cjsg("dano moral", **busca)
+        pedidos: list[tuple[str, str, int]] = []
+        cair = [True]  # a primeira página 2 (a terceira de uma janela) cai, com as duas anteriores gravadas
+        original = scraper._request_with_retry  # noqa: SLF001 - a queda simulada entra no pedido do raspador
+
+        def contar(*args, **kwargs):
+            variaveis = kwargs["json"]["variables"]
+            filtro = variaveis["decisaoFilter"]
+            pedidos.append((filtro["dataInicial"][:10], filtro.get("dataFinal", "")[:10], variaveis["pageNumber"]))
+            if cair and variaveis["pageNumber"] == 2:
+                raise requests.ConnectionError("queda simulada")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(scraper, "_request_with_retry", contar)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with pytest.raises(ColetaParcialError, match="mesma retomada="):
+                scraper.cjsg("dano moral", retomada=tmp_path, **busca)
+        gravados, interrompida = set(pedidos[:-1]), pedidos[-1]
+        assert interrompida[2] == 2
+        pedidos.clear()
+        cair.clear()
+
+        df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
+
+        pd.testing.assert_frame_equal(df, sem_retomada)
+        contagem = (*interrompida[:2], 0)
+        assert pedidos[:2] == [contagem, interrompida]
+        assert set(pedidos) & gravados == {contagem}
+        pedidos.clear()
+        assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
+        assert pedidos == []  # a coleta completa não pede nada

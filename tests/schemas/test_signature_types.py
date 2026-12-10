@@ -1,7 +1,7 @@
 """Parametro explicito do metodo publico tem a anotacao do campo do schema.
 
 Para cada par (schema ``Input*`` mapeado em
-:mod:`tests.schemas.test_schema_coverage`, metodo publico ``<endpoint>`` ou
+:mod:`tests.schemas._registro`, metodo publico ``<endpoint>`` ou
 ``<endpoint>_download``), todo campo do schema que e parametro explicito do
 metodo precisa ter na assinatura a anotacao do schema
 (``model_fields[campo].annotation``). Sem isso, o editor e o mypy do usuario
@@ -17,23 +17,17 @@ from __future__ import annotations
 
 import inspect
 import typing
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import date
 
+import numpy as np
 import pytest
 from pydantic.fields import FieldInfo
 
 from juscraper.schemas import PaginasMixin
+from juscraper.schemas.lote import IdsDoLote
 from juscraper.utils.params import DATE_CANONICAL
-from tests.schemas.test_schema_coverage import (
-    EXPECTED_AGGREGATOR_SCHEMAS,
-    EXPECTED_COURT_SCHEMAS,
-    _is_stub,
-    _iter_aggregator_scrapers,
-    _iter_court_scrapers,
-    _resolve,
-    _schemas_mapeados,
-)
+from tests.schemas._registro import is_stub, schemas_mapeados
 
 
 class Caso(typing.NamedTuple):
@@ -46,9 +40,21 @@ class Caso(typing.NamedTuple):
 
 
 #: Anotacao canonica de ``paginas`` nas assinaturas. ``normalize_paginas`` roda
-#: antes do pydantic e aceita qualquer ``list``; o pydantic coage os itens
-#: (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria ``list[np.int64]`` no mypy.
-PAGINAS_ASSINATURA = int | list | range | None
+#: antes do pydantic, aceita inteiro do numpy e qualquer ``list``; o pydantic
+#: coage os itens (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria
+#: ``list[np.int64]`` no mypy.
+PAGINAS_ASSINATURA = int | np.integer | list | range | None
+
+
+def _regra_ids_do_lote(caso: Caso) -> object:
+    """Campo com :class:`IdsDoLote` anota o id ou a coleção que aceita (:attr:`IdsDoLote.assinatura`).
+
+    O schema guarda a coleção como lista e não confere os itens: o id inválido
+    (a célula vazia) vira linha ``entrada_invalida``, sem recusar o lote.
+    """
+    marca = IdsDoLote.no_campo(caso.info)
+    return None if marca is None else marca.assinatura
+
 
 def _regra_data_canonica(caso: Caso) -> object:
     """Data canonica aceita ``date``, que o pipeline converte antes do pydantic.
@@ -69,44 +75,38 @@ def _regra_paginas(caso: Caso) -> object:
 
 def _regra_none_usa_o_padrao(caso: Caso) -> object:
     """``None`` como "usa o padrao do schema": o metodo nao repassa o ``None`` ao pydantic."""
-    info = caso.info
-    if caso.parametro.default is None and not info.is_required() and not _aceita_none(info.annotation):
-        return info.annotation | None
+    anotacao = caso.info.annotation
+    if caso.parametro.default is None and not caso.info.is_required() and not _aceita_none(anotacao):
+        assert anotacao is not None  # _aceita_none(None) é True
+        return anotacao | None
     return None
 
 
-def _regra_none_via_alias(caso: Caso) -> object:
-    """``pesquisa`` obrigatorio tem default ``None`` para o termo vir por alias deprecado.
-
-    Os aliases sao os de :data:`juscraper.utils.params.SEARCH_ALIASES`, resolvidos
-    antes do pydantic; sem termo nenhum, o pipeline levanta ``TypeError``.
-    """
-    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None:
-        return caso.info.annotation | None
+def _regra_pesquisa_none(caso: Caso) -> object:
+    """``pesquisa`` obrigatorio pode ter default ``None``: sem termo, o pipeline levanta ``TypeError``."""
+    anotacao = caso.info.annotation
+    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None and anotacao is not None:
+        return anotacao | None
     return None
 
 
 #: Diferencas legitimas entre assinatura e schema, por categoria. A primeira
 #: que se aplica ao campo da a anotacao esperada; sem nenhuma, vale a do schema.
 REGRAS: dict[str, Callable[[Caso], object]] = {
+    "ids_do_lote": _regra_ids_do_lote,
     "data_canonica": _regra_data_canonica,
     "paginas": _regra_paginas,
     "none_usa_o_padrao": _regra_none_usa_o_padrao,
-    "none_via_alias": _regra_none_via_alias,
+    "pesquisa_none": _regra_pesquisa_none,
 }
 
 #: Assinatura mais larga que um ``Literal`` do schema: aceita, alem dos valores
 #: dele, o que o pipeline converte antes do pydantic. Precisa continuar restrita
 #: a ``Literal`` (mais ``None``/``bool``), nunca ``str`` ou ``int`` livres.
 AMPLIADOS: dict[tuple[str, str], str] = {
-    ("tjap", "votacao"): '"Unanime", deprecado, vira "Unânime" antes do schema',
-    ("tjdft", "buscar_em"): "bool do alias deprecado inteiro_teor (por posicao) e None (default do schema)",
-    ("tjgo", "id_instancia"): "2 e 3, deprecados, viram 151 e 15 antes do schema",
     ("tjgo", "id_serventia_subtipo"): "int, que o BeforeValidator do schema converte em str",
-    ("tjpa", "buscar_em"): 'valores do alias deprecado query_scope ("inteiroTeor") e None (default do schema)',
     ("tjrj", "competencia"): "int, que o field_validator do schema converte em str",
     ("tjrj", "origem"): "int, que o field_validator do schema converte em str",
-    ("tjsc", "buscar_em"): 'valores do alias deprecado campo ("E"/"I", por posicao) e None (default do schema)',
 }
 
 #: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.
@@ -115,10 +115,6 @@ ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
         str | None,
         'texto livre: o schema ignora caixa, acento e espacos ("Cível" vira "civel") '
         "antes de comparar com o Literal",
-    ),
-    ("tjsp", "id_cnj"): (
-        str | Iterable[str],
-        "_lista_de_cnjs converte qualquer iteravel em list antes do schema",
     ),
 }
 
@@ -160,16 +156,19 @@ def _esperada(caso: Caso) -> tuple[str, object]:
 
 
 def _casos() -> list[Caso]:
+    """Campos do schema que sao parametro explicito do endpoint ou do ``_download``.
+
+    O endpoint e obrigatorio (``test_schema_coverage`` garante que existe e nao
+    e stub); so o ``<endpoint>_download`` pode faltar.
+    """
     casos: list[Caso] = []
-    for par in _schemas_mapeados(EXPECTED_COURT_SCHEMAS, _iter_court_scrapers) + _schemas_mapeados(
-        EXPECTED_AGGREGATOR_SCHEMAS, _iter_aggregator_scrapers
-    ):
-        schema = _resolve(par.modulo, par.classe)
-        assert schema is not None, f"{par.modulo}:{par.classe} nao encontrado"
-        for nome in (par.endpoint, f"{par.endpoint}_download"):
-            metodo = getattr(par.raspador, nome, None)
-            if metodo is None or _is_stub(metodo):
-                continue
+    for par in schemas_mapeados():
+        schema = par.schema
+        metodos = {par.endpoint: getattr(par.raspador, par.endpoint)}
+        download = getattr(par.raspador, f"{par.endpoint}_download", None)
+        if download is not None and not is_stub(download):
+            metodos[f"{par.endpoint}_download"] = download
+        for nome, metodo in metodos.items():
             parametros = inspect.signature(metodo).parameters
             casos.extend(
                 Caso(par.sigla, nome, campo, metodo, info, parametros[campo])

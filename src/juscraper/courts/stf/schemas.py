@@ -1,52 +1,62 @@
 """Pydantic schemas for STF scraper endpoints.
 
 Wired em :mod:`juscraper.courts.stf.client`: :meth:`STFScraper.listar_decisoes` e
-:meth:`STFScraper.contar_decisoes` validam kwargs com ``extra="forbid"`` herdado
-de :class:`SearchBase`.
+:meth:`STFScraper.contar_decisoes` validam kwargs com ``extra="forbid"``. So a
+listagem tem ``paginas`` (:class:`PaginasMixin`); a contagem e uma requisicao so.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import BuscarEm, DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase, SearchBase, TamanhoPagina
+from ...schemas import (
+    BuscarEm,
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    OutputCJSGBase,
+    PaginasMixin,
+    RetomadaMixin,
+    TamanhoPagina,
+)
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from .download import MAX_TAMANHO_PAGINA
 
 
-class _InputFiltrosSTF(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
-    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``.
+class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
+    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``, sem ``paginas``.
 
     Datas saem para o backend em ``ddMMyyyy``, formato dos filtros ``range`` do portal.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"
 
+    pesquisa: str
     base: Literal["decisoes", "acordaos"] = "decisoes"
     classe: str | list[str] | None = None
     buscar_em: BuscarEm = "ementa"
 
+    model_config = ConfigDict(extra="forbid")
 
-class InputListarDecisoesSTF(_InputFiltrosSTF):
+
+class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     """Accepted input for :meth:`STFScraper.listar_decisoes`.
 
-    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e o
-    checkpoint. O client passa ``pesquisa="*"`` quando o usuario nao informa
+    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e a pasta
+    de ``retomada``. Os nomes antigos ``checkpoint_dir`` e ``resume`` sao
+    resolvidos no client, antes do schema. O client passa ``pesquisa="*"`` quando o usuario nao informa
     termo, e a busca devolve tudo o que os filtros selecionam.
     """
 
     tamanho_pagina: TamanhoPagina = Field(default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA)
-    checkpoint_dir: str | Path | None = None
-    resume: bool = False
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):
     """Accepted input for :meth:`STFScraper.contar_decisoes`.
 
     Filtros de :class:`_InputFiltrosSTF`, os mesmos de
-    :class:`InputListarDecisoesSTF`, sem ``tamanho_pagina`` nem checkpoint.
+    :class:`InputListarDecisoesSTF`, sem ``paginas``, ``tamanho_pagina`` nem
+    checkpoint: a contagem e uma requisicao so.
     """
 
 

@@ -1,31 +1,39 @@
-"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS) e ``cjpg`` (TJSP/TJMS).
+"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS) e downloads em lote.
 
 O ``cjsg`` do TJSP diverge (``baixar_sg`` em vez de ``origem``, sem
 ``data_publicacao_*``) e tem schema próprio em
 ``juscraper.courts.tjsp.schemas``. Os schemas do ``cjpg`` servem a todo
 tribunal construído sobre :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`.
+Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` servem às bases de
+:mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
+e :mod:`~juscraper.courts._esaj.sentenca`.
 """
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
     CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     IdFiltro,
     IdFiltroUnico,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
+from ...utils.cnj import clean_cnj
+from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Campos do ``cjsg`` que a base eSAJ le em todo tribunal.
 
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
@@ -47,7 +55,7 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
     orgao_julgador: IdFiltro = None
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
     """Accepted input for TJAC/TJAL/TJAM/TJCE/TJMS ``cjsg``.
 
     Inherits ``extra='forbid'`` from :class:`SearchBase`, so unknown keyword
@@ -91,17 +99,18 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     classe: str | None = None
 
 
-class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar
-    so por filtros (ex.: ``classe=[417]``) sem termo textual.
+    so por filtros (ex.: ``classe=[417]``) sem termo textual. Sem termo nem
+    filtro, levanta ``ValidationError`` antes da requisicao: o eSAJ recusa a
+    busca com "Preencha ao menos um campo de pesquisa.".
 
     ``classe``/``assunto``/``vara`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
     seguem o singular do projeto; os plurais ``classes``/``assuntos``/``varas``
-    sao alias deprecados popados no client (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`)
-    com :class:`DeprecationWarning`.
+    falham por ``extra='forbid'``.
     """
 
     pesquisa: str = ""
@@ -109,6 +118,25 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
+
+    @model_validator(mode="after")
+    def _exige_campo(self) -> InputCJPGEsaj:
+        # Sondagem de 30/11 e 01/12/2026 no TJSP e no TJMS: sem campo, o
+        # formulario volta com "Preencha ao menos um campo de pesquisa." em
+        # ``#mensagemRetorno``; so com a data ou so com a classe, a busca roda.
+        exigir_algum_criterio(
+            "eSAJ cjpg",
+            'Sem campo preenchido, o portal recusa a busca com "Preencha ao menos um campo de pesquisa."',
+            pesquisa=self.pesquisa,
+            classe=self.classe,
+            assunto=self.assunto,
+            vara=self.vara,
+            # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
+            id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
+            data_julgamento_inicio=self.data_julgamento_inicio,
+            data_julgamento_fim=self.data_julgamento_fim,
+        )
+        return self
 
 
 class OutputCJPGEsaj(BaseModel):
@@ -141,3 +169,63 @@ class OutputCJPGEsaj(BaseModel):
     relator: str | None = None
 
     model_config = ConfigDict(extra="allow")
+
+
+class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
+    """Assinatura pública dos downloads de acórdão em lote, nas duas rotas.
+
+    ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
+    (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
+    ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
+    processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
+    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
+    valida a entrada por este schema antes do primeiro pedido.
+    """
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosBase(BaseModel):
+    """Colunas que os downloads de acórdão em lote acrescentam ao ``cjsg``: o caminho do PDF e o motivo da falha.
+
+    Os Output de ``baixar_acordaos`` e ``baixar_acordaos_por_processo`` herdam desta base e do Output do ``cjsg``
+    do tribunal. Descrevem o retorno quando a entrada é o DataFrame do
+    ``cjsg``; com outra tabela, as colunas dela seguem por ``extra='allow'``,
+    e as obrigatórias do ``cjsg`` podem faltar.
+    """
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None
+
+
+class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
+    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC).
+
+    As do :class:`OutputCJSGEsaj`, mais as da base.
+    """
+
+
+class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
+    """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
+
+    Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
+    método valida a entrada por este schema antes do primeiro pedido.
+    """
+
+    cjpg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
+    """Colunas de ``baixar_sentencas``: as do :class:`OutputCJPGEsaj`, mais o caminho do PDF e o motivo da falha.
+
+    Descreve o retorno quando a entrada é o DataFrame do ``cjpg``; com outra
+    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
+    ``cjpg`` podem faltar.
+    """
+
+    caminho_sentenca: str | None = None
+    motivo_falha: str | None = None

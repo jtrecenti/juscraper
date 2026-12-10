@@ -1,60 +1,71 @@
-"""
-Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT).
-"""
+"""Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
-from .parse import cjsg_parse
+from .parse import cjsg_tabela
 from .schemas import InputCJSGTJDFT
-
-#: ``buscar_em`` mais o ``bool`` de ``inteiro_teor`` (convertido, com aviso) e ``None`` (default do schema).
-BuscarEmAceito = BuscarEm | bool | None
 
 
 class TJDFTScraper(HTTPScraper):
-    """Scraper for the Court of Justice of the Federal District and Territories (TJDFT)."""
+    """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=10),
+        "cjsg": RequestPolicy(timeout=10, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJDFT", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Configura o raspador.
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página do ``cjsg``
+                depois da primeira.
+            politica: Ajustes do perfil HTTP ``cjsg``.
+        """
+        super().__init__("TJDFT", sleep_time=sleep_time, politica=politica)
+
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cposg.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
         sinonimos: bool = True,
         espelho: bool = True,
-        buscar_em: BuscarEmAceito = None,
+        buscar_em: BuscarEm | None = None,
         tamanho_pagina: int | None = None,
-        **kwargs,
-    ) -> list:
+        **kwargs: Any,
+    ) -> list | str:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
-        Aceita os mesmos filtros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo de busca livre.
@@ -63,69 +74,62 @@ class TJDFTScraper(HTTPScraper):
             sinonimos: Inclui sinônimos do termo na busca.
             espelho: Pesquisa no espelho do acórdão.
             buscar_em: ``"ementa"`` (default; ``None`` também)
-                ou ``"inteiro_teor"``; ``True``/``False``, valores do alias
-                deprecado ``inteiro_teor`` passado por posição, são
-                convertidos com aviso. Ver :meth:`cjsg`.
+                ou ``"inteiro_teor"``. Ver :meth:`cjsg`.
             tamanho_pagina: Resultados por página, de 1 a 40
                 (acima disso a API responde HTTP 400). ``None`` usa 10.
+            **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
 
         Returns:
-            Os registros do JSON da API, um por acórdão.
+            Os registros do JSON da API, um por acórdão; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
-        # Sentinela ``None``: ``tamanho_pagina=10`` com o alias tambem e conflito.
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "quantidade_por_pagina", "tamanho_pagina", tamanho_pagina
-        )
+        # ``None`` deixa valer o default do schema.
         if tamanho_pagina is not None:
             kwargs["tamanho_pagina"] = tamanho_pagina
-        resolve_buscar_em(kwargs, "inteiro_teor", buscar_em, buscar_em_de_inteiro_teor)
+        if buscar_em is not None:
+            kwargs["buscar_em"] = buscar_em
         inp = apply_input_pipeline_search(
             InputCJSGTJDFT,
             "TJDFTScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             sinonimos=sinonimos,
             espelho=espelho,
         )
-        brutos: list = cjsg_download(
-            query=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sinonimos=inp.sinonimos,
-            espelho=inp.espelho,
-            buscar_em=inp.buscar_em,
-            quantidade_por_pagina=inp.tamanho_pagina,
-            base_url=self.BASE_URL,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJDFT",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                base_url=self.BASE_URL,
+                retomada=retomada,
+            ),
         )
-        return brutos
 
-    def cjsg_parse(self, resultados_brutos: list) -> list:
-        """Converte os registros brutos da API em linhas, uma por registro.
-
-        As colunas saem como em :meth:`cjsg`, mas as datas ficam no texto ISO
-        da API: quem as converte é :meth:`cjsg`.
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
+        """Converte os registros brutos da API no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Registros devolvidos por
-                :meth:`cjsg_download`.
+                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
-            Uma linha por registro, como dicionário.
+            O mesmo DataFrame de :meth:`cjsg`, uma linha por registro, com as
+                colunas e as datas descritas lá.
         """
-        parsed: list = cjsg_parse(resultados_brutos)
-        return parsed
+        return tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJDFT", metodo="cjsg")
 
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJDFT (download + parse).
 
@@ -158,26 +162,20 @@ class TJDFTScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): Intervalo de publicação, nos mesmos
                   formatos. ``None`` não filtra. Backend: ``dataPublicacao``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
-            * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``inteiro_teor`` -> ``buscar_em``: ``inteiro_teor=True`` vira
-              ``buscar_em="inteiro_teor"`` e ``inteiro_teor=False``,
-              ``buscar_em="ementa"``. ``True``/``False`` em ``buscar_em``
-              (``inteiro_teor`` por posicao em ``cjsg_download``) tambem sao
-              convertidos, com aviso
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
-            ValueError: Quando uma data é inválida, o início é posterior ao
-                fim, ou um parâmetro e seu alias deprecado são passados
-                juntos (uma data, ``tamanho_pagina`` com
-                ``quantidade_por_pagina`` ou ``buscar_em`` com ``inteiro_teor``).
+            ValueError: Quando uma data é inválida ou o início é posterior ao
+                fim.
             ValidationError: Para os demais erros de validação do schema,
                 como ``tamanho_pagina`` acima de 40.
 
@@ -185,7 +183,6 @@ class TJDFTScraper(HTTPScraper):
             ``UserWarning``: Quando um intervalo de datas vem só com o início
                 ou só com o fim. O fim que falta vira a data atual; o início
                 que falta vira 01/01/1990.
-            ``DeprecationWarning``: Quando um alias deprecado é usado.
 
         Returns:
             Uma linha por acórdão ou decisão monocrática, com ``processo``,
@@ -212,9 +209,4 @@ class TJDFTScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJDFT`: fonte dos filtros aceitos.
         """
-        brutos = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        dados = self.cjsg_parse(brutos)
-        df = pd.DataFrame(dados)
-        # Data em UTC de proposito: e a que o filtro ``data_*`` da API usa.
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
-        return df
+        return self.cjsg_parse(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))

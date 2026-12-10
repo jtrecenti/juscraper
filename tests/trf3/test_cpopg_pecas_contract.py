@@ -17,8 +17,9 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G, baixar_documento, documento_download_url
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
+from juscraper.courts._pje_api.download import baixar_documento, documento_download_url
+from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
 from tests._helpers import load_sample_bytes, urls_enviadas
 from tests.trf3._api import (
     carregar,
@@ -63,6 +64,14 @@ def _pdf() -> bytes:
     return load_sample_bytes("trf3", "cpopg_pecas/documento.pdf")
 
 
+def _registrar_pdfs_do_paginado() -> list[str]:
+    """Registra o PDF de cada documento do ``paginado`` e devolve os ids, na ordem da API."""
+    ids = _ids_documentos("cpopg", "paginado")
+    for id_documento in ids:
+        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    return ids
+
+
 def test_cpopg_download_pecas_default_false() -> None:
     """``download_pecas=False`` e ``diretorio=None`` por default, aceitos só por nome."""
     for metodo in ("cpopg", "cposg"):
@@ -96,11 +105,9 @@ def test_cpopg_sem_download_pecas_nao_pede_documento(tmp_path) -> None:
 def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
     """Cada documento vira ``<diretorio>/<cnj>/<id>.pdf`` e a coluna ``pecas`` lista os caminhos."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    ids = _ids_documentos("cpopg", "paginado")
-    for id_documento in ids:
-        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    ids = _registrar_pdfs_do_paginado()
 
-    df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+    df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=tmp_path)
 
     salvos = df.iloc[0]["pecas"]
     assert salvos == [str(tmp_path / CNJ_PAGINADO / f"{i}.pdf") for i in ids]
@@ -112,12 +119,42 @@ def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
 def test_cpopg_download_pecas_usa_download_path(tmp_path) -> None:
     """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    for id_documento in _ids_documentos("cpopg", "paginado"):
-        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    _registrar_pdfs_do_paginado()
 
     df = jus.scraper("trf3", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJ_PAGINADO, download_pecas=True)
 
     assert all(Path(p).parent == tmp_path / CNJ_PAGINADO for p in df.iloc[0]["pecas"])
+
+
+@responses.activate
+def test_cpopg_download_pecas_espera_sleep_time_antes_de_cada_peca(mocker, tmp_path) -> None:
+    """Com ``download_pecas``, as 3 peças somam 3 pausas às 4 das páginas de movimentações."""
+    sleep = mocker.patch("time.sleep")
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado")
+    ids = _registrar_pdfs_do_paginado()
+
+    df = jus.scraper("trf3", sleep_time=0.25).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert len(df.iloc[0]["pecas"]) == len(ids) == 3
+    assert sleep.call_args_list == [mocker.call(0.25)] * (4 + 3)
+
+
+@responses.activate
+def test_cpopg_download_pecas_regrava_no_mesmo_diretorio(tmp_path) -> None:
+    """A pasta do processo já criada pela chamada anterior não derruba a seguinte, que regrava os PDFs."""
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado")
+    _registrar_pdfs_do_paginado()
+    scraper = jus.scraper("trf3", sleep_time=0)
+
+    primeira = scraper.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+    for caminho in primeira.iloc[0]["pecas"]:
+        Path(caminho).write_bytes(b"")
+    segunda = scraper.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert segunda.iloc[0]["pecas"] == primeira.iloc[0]["pecas"]
+    assert len(segunda.iloc[0]["pecas"]) == 3
+    assert segunda.iloc[0]["pecas_falhas"] == []
+    assert all(Path(caminho).read_bytes() == _pdf() for caminho in segunda.iloc[0]["pecas"])
 
 
 @responses.activate
@@ -135,7 +172,7 @@ def test_cpopg_download_pecas_pula_peca_com_erro(tmp_path) -> None:
     assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{ids[2]}.pdf")]
     assert df.iloc[0]["pecas_falhas"] == [
         {"id": ids[0], "motivo_falha": "http_404"},
-        {"id": ids[1], "motivo_falha": "resposta_inesperada"},
+        {"id": ids[1], "motivo_falha": "nao_pdf"},
     ]
     assert df.iloc[0]["motivo_falha"] is None
 
@@ -188,7 +225,7 @@ def test_download_pecas_pula_id_de_documento_fora_do_alfabeto(tmp_path, caplog, 
     id acima do teto de comprimento seria baixado para falhar na gravação.
     A peça válida do mesmo processo continua sendo baixada.
     """
-    from juscraper.courts.trf3 import client
+    from juscraper.courts._pje_api import base as client
 
     valido = _doc_real()
     registrar_processo(
@@ -231,7 +268,7 @@ def test_download_pecas_pula_documento_sem_id(tmp_path, caplog) -> None:
 @responses.activate
 def test_download_pecas_confere_que_o_arquivo_fica_no_diretorio_do_processo(tmp_path, caplog, mocker) -> None:
     """Segunda barreira: mesmo que um id escape da validação, nada é gravado fora de ``<diretorio>/<cnj>``."""
-    from juscraper.courts.trf3 import client
+    from juscraper.courts._pje_api import base as client
 
     registrar_processo(
         BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": _documentos_com({**_doc_real(), "id": "../fora"})}
@@ -251,24 +288,39 @@ def test_download_pecas_confere_que_o_arquivo_fica_no_diretorio_do_processo(tmp_
 
 
 @responses.activate
-def test_download_pecas_erro_de_gravacao_sobe(tmp_path, mocker) -> None:
-    """Erro ao gravar o PDF não é falha de uma peça: sobe, porque disco cheio ou sem permissão vale para o lote."""
+def test_download_pecas_erro_de_gravacao_encerra_as_pecas_do_processo(tmp_path, mocker) -> None:
+    """Disco cheio: as peças do processo param, a linha mantém o detalhe e sai ``erro_de_gravacao``.
+
+    Como na família ``_trf``: o erro tende a se repetir, então a peça e as
+    seguintes entram em ``pecas_falhas`` sem novo pedido, e nada fica truncado.
+    """
     valido = _doc_real()
-    registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": _documentos_com(valido)})
+    outro = {**valido, "id": valido["id"][:-1] + "Z"}
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": _documentos_com(valido, outro)})
     _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", valido["id"], body=_pdf(), content_type="application/pdf")
     mocker.patch.object(Path, "write_bytes", side_effect=OSError(errno.ENOSPC, "No space left on device"))
 
-    with pytest.raises(OSError, match="No space left on device") as exc:
-        jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+    with pytest.warns(UserWarning, match="erro_de_gravacao"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
-    assert exc.value.errno == errno.ENOSPC
+    row = df.iloc[0]
+    assert row["processo"] == "5003536-21.2025.4.03.6342"
+    assert row["motivo_falha"] == "erro_de_gravacao"
+    assert row["pecas"] == []
+    assert row["pecas_falhas"] == [
+        {"id": valido["id"], "motivo_falha": "erro_de_gravacao"},
+        {"id": outro["id"], "motivo_falha": "erro_de_gravacao"},
+    ]
+    assert _arquivos(tmp_path) == []
+    assert not any(outro["id"] in url for url in urls_enviadas())
 
 
 @responses.activate
 def test_download_pecas_documentos_fora_do_formato_nao_derruba_a_chamada(tmp_path, caplog) -> None:
     """``result`` de ``/documentos`` que não é lista deixa o processo sem peças e a chamada devolve o DataFrame.
 
-    O parser também recusa o envelope, então a linha sai ``resposta_inesperada``.
+    O download já recusa a página, que não traz a lista de itens, então a linha
+    sai ``resposta_inesperada`` sem chegar às peças.
     """
     (envelope,) = _documentos_com()
     envelope["result"] = 5
@@ -282,7 +334,7 @@ def test_download_pecas_documentos_fora_do_formato_nao_derruba_a_chamada(tmp_pat
     assert df.iloc[0]["pecas"] == []
     assert df.iloc[0]["pecas_falhas"] == []
     assert _arquivos(tmp_path) == []
-    assert "documentos fora do formato esperado" in caplog.text
+    assert "a resposta não é uma página de resultados" in caplog.text
 
 
 @responses.activate
@@ -291,6 +343,7 @@ def test_download_pecas_pula_item_que_nao_e_documento(tmp_path) -> None:
     valido = _doc_real()
     (envelope,) = _documentos_com(valido)
     envelope["result"] = ["texto", None, 3, valido]
+    envelope["pageInfo"]["count"] = 4  # a contagem acompanha os itens, senão o download recusa a página
     registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": [envelope]})
     _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", valido["id"], body=_pdf(), content_type="application/pdf")
 
@@ -314,9 +367,9 @@ def test_baixar_documento_recusa_token_invalido_sem_requisitar() -> None:
 
     valido = _doc_real()["id"]
     with pytest.raises(ValueError, match="id_documento inválido"):
-        baixar_documento(request_fn, BASE_URL_1G, "../x", valido)
+        baixar_documento(request_fn, APLICACAO_1G, "../x", valido)
     with pytest.raises(ValueError, match="id_processo inválido"):
-        baixar_documento(request_fn, BASE_URL_1G, valido, "/abs")
+        baixar_documento(request_fn, APLICACAO_1G, valido, "/abs")
     assert chamadas == []
 
 
@@ -372,11 +425,12 @@ def test_download_pecas_bloqueio_akamai_encerra_o_lote(tmp_path) -> None:
 
 @responses.activate
 def test_download_pecas_dependencia_ausente_interrompe(tmp_path, mocker) -> None:
-    """``ImportError`` no download de uma peça sobe, como no download do processo, em vez de pular cada peça."""
+    """``ExtraAusenteError`` no download de uma peça sobe, como no download do processo, em vez de pular cada peça."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    mocker.patch("juscraper.courts.trf3.client.baixar_documento", side_effect=ImportError("sem módulo"))
+    erro = ExtraAusenteError("curl_cffi", "tls", uso="a consulta processual", tribunal="TRF3")
+    mocker.patch("juscraper.courts._pje_api.base.baixar_documento", side_effect=erro)
 
-    with pytest.raises(ImportError, match="sem módulo"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[tls\]"):
         jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
 

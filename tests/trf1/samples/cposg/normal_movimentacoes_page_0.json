@@ -1,0 +1,163 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "movimento": "Remetidos os Autos (por julgamento definitivo do recurso) para Juízo de origem",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "11/06/2025 11:41:53",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de Informação",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "11/06/2025 11:41:41",
+   "idDocumento": "_c0IG4TA-0521XlX3V0BdRPjCIWxDffjMeddlG_dDCSZ2BufpdODKLS59VGFp1HFMkH5"
+  },
+  {
+   "movimento": "Transitado em Julgado em 11/06/2025",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "11/06/2025 11:41:39 - Certidão de Trânsito em Julgado (Certidão de Trânsito em Julgado)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "11/06/2025 11:41:39",
+   "idDocumento": "fxbsPk4nXgIM4S_zWqL0RofEpqa3X6ADEEIZqiMkpvBOSaa20C5WdL7t1fAV1iww-hxB"
+  },
+  {
+   "movimento": "Decorrido prazo de MUNICIPIO DE ANAPOLIS em 10/06/2025 23:59.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "11/06/2025 00:02:56",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Decorrido prazo de ESTADO DE GOIAS em 10/06/2025 23:59.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "11/06/2025 00:02:46",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Decorrido prazo de UNIÃO FEDERAL em 10/06/2025 23:59.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "11/06/2025 00:02:39",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Decorrido prazo de ALTAIR DA SILVA JUNQUEIRA em 20/05/2025 23:59.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "21/05/2025 01:04:30",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Juntada de petição intercorrente",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 11:21:11",
+   "idDocumento": "AUj6cx5F5I00bvww2Pa8hYnuX3P7RH_lya0DOJugfUwK6YTgLXdidBUQdN3YcOLuNdCp"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:52",
+   "idDocumento": "dISFzS69kXfdIJdndCvT9gUPZb8suhXqMKPuIekww9omcb-pNcK79Foz-NTxTakk_AjW"
+  },
+  {
+   "movimento": "Expedida/certificada a intimação eletrônica",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:52",
+   "idDocumento": "-yxdtEqF8Km2yT2b8XGlymKWomXE1Fd7_0wqxoG_cCGuzkbO7JoxswEeVj6hpr25IXUK"
+  },
+  {
+   "movimento": "Juntada de Certidão",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:52",
+   "idDocumento": "BE8G6iec2YvH3quyQ3ZTKzEXz9SEZcR_cc_zy2dnnGjAhm_YEwmLQ3EYe3l-TVLRcHBs"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "15/04/2025 08:03:51 - Acórdão (Acórdão)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:51",
+   "idDocumento": "-cPKUuDiU317MqLJ4bV8luqdYTH2S33d3oXHjnvNmsi3YXOP0-qSsev8FGyp9gZqeCYI"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "15/04/2025 08:03:51 - Acórdão (Acórdão)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:51",
+   "idDocumento": "0ipb7HcmX8iCykeDyWbSwTUGH8jkJyMGNFE-4wf4k5JdR_yb_RxOjVxj-XE0VZVQGP9f"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "15/04/2025 08:03:50 - Acórdão (Acórdão)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:50",
+   "idDocumento": "xHV4uiwiqBu1qGMjgE_yfOpM1Z3uW5SdSvol-thvM74g8FRZCnwUrbs6o7tHSepcin4j"
+  },
+  {
+   "movimento": "Expedição de Outros documentos.",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": "15/04/2025 08:03:50 - Acórdão (Acórdão)",
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "15/04/2025 08:03:50",
+   "idDocumento": "2q6L-BZQoHdg1QavNCBIap77IooMuX5hcwKPzWl_SaJLpjy6BMZWpaegPjEJgoig3VRo"
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 3,
+  "size": 15,
+  "count": 34
+ }
+}

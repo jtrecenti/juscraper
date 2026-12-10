@@ -5,8 +5,18 @@ Rodar da raiz do repositório::
     uv run python -m tests.fixtures.capture.trf5
 
 Grava em ``tests/trf5/samples/cpopg/`` ``form_initial.html``,
-``search_one_result.html``, ``detail_normal.html``, ``search_no_results.html``
-e ``movs_page_2.html``.
+``search_one_result.html``, ``detail_normal.html``, ``search_no_results.html``,
+``detail_paginated.html`` e ``movs_page_2.html`` (o detalhe com o paginador e
+a página 2 dele, da mesma consulta), e as páginas que o PJe devolve com HTTP
+200 no lugar da pedida: ``search_sessao_expirada.html`` e
+``movs_page_sessao_expirada.html`` (o redirecionamento Ajax para o login,
+pedidos numa sessão sem o cookie do formulário), ``peca_sessao_expirada.html``
+(o formulário de busca, aonde a peça pedida nessa sessão chega depois de
+passar pelo ``login.seam``) e ``detail_acesso_negado.html`` (o detalhe com um
+token ``ca`` que não é de nenhuma busca). Grava também ``peca.html`` (a
+primeira peça do processo paginado, pelo visualizador) e ``peca_erro.html``
+(a página de erro do PJe, aonde vai a peça com um ``idProcessoDoc`` que não
+existe).
 
 Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
 produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
@@ -18,10 +28,19 @@ from __future__ import annotations
 
 import logging
 
-from juscraper.courts._trf.download import DETAIL_PATH, LISTVIEW_PATH
+from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
 from juscraper.courts.trf5.client import TRF5Scraper
 
-from ._util import dump, respostas_do_cpopg, rotas, samples_dir_for
+from ._util import (
+    capturar_busca_sem_resultado,
+    capturar_paginado,
+    capturar_paginas_de_erro,
+    capturar_pecas,
+    dump,
+    respostas_do_cpopg,
+    rotas,
+    samples_dir_for,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,17 +52,22 @@ FOUND_CNJ = "00584573120254058000"
 # na Seção Judiciária de Pernambuco: processo público, sem pessoa física nas
 # partes, com 16 a 30 movimentações (uma página extra no paginador do
 # Richfaces, de 15 linhas) e documentos numa página só. Achado em 27/11/2026
-# sondando CNJs vizinhos no PJe.
+# sondando CNJs vizinhos no PJe. Os contratos contam com 24 movimentações e
+# 3 documentos.
 PAGINATED_CNJ = "08102157820254058300"
+CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 24), (DOCUMENTOS, 3))
 
 # CNJ com a forma de um processo do TRF5, para passar pela máscara do
 # formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020994050000"
 
 
-def capturar_consulta() -> dict[str, bytes]:
-    """Formulário, buscas, detalhe e página 2 de movimentações, pelo ``cpopg_download`` do raspador."""
-    scraper = TRF5Scraper(sleep_time=0.5)
+def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
+    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
+
+    Devolve também o paginador das movimentações e o formulário da busca sem
+    resultado, que as páginas de erro repetem sem consultar o portal de novo.
+    """
     listview = scraper.BASE_URL + LISTVIEW_PATH
     detalhe = scraper.BASE_URL + DETAIL_PATH
 
@@ -60,28 +84,23 @@ def capturar_consulta() -> dict[str, bytes]:
     arquivos = {nome: resp.content for nome, resp in zip(nomes, respostas, strict=True)}
 
     # Sem token ``ca``, o download para na busca: só um POST.
-    _, respostas = respostas_do_cpopg(scraper, MISSING_CNJ)
-    obtidas = rotas(respostas)
-    if obtidas != [f"POST {listview}"]:
-        raise RuntimeError(f"[trf5] {MISSING_CNJ}: esperava uma busca sem resultado, veio {obtidas}")
-    arquivos["search_no_results.html"] = respostas[0].content
+    arquivos["search_no_results.html"], busca = capturar_busca_sem_resultado(scraper, MISSING_CNJ)
 
     # Mais de 15 movimentações: o detalhe pede a página 2 num POST do Richfaces.
-    _, respostas = respostas_do_cpopg(scraper, PAGINATED_CNJ)
-    obtidas = rotas(respostas)
-    if obtidas != [f"POST {listview}", f"GET {detalhe}", f"POST {detalhe}"]:
-        raise RuntimeError(
-            f"[trf5] {PAGINATED_CNJ}: esperava busca, detalhe e uma página extra de movimentações, "
-            f"veio {obtidas} (o processo ganhou movimentações ou documentos?)"
-        )
-    arquivos["movs_page_2.html"] = respostas[2].content
-    return arquivos
+    paginado, paginador = capturar_paginado(scraper, PAGINATED_CNJ, CONTAGENS_DO_PAGINADO)
+    return arquivos | paginado, paginador, busca
 
 
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF5, só depois de conferir todas as respostas."""
     dest = samples_dir_for("trf5", "cpopg")
-    for nome, conteudo in capturar_consulta().items():
+    scraper = TRF5Scraper(sleep_time=0.5)
+    arquivos, paginador, busca = capturar_consulta(scraper)
+    detail_paginated = arquivos["detail_paginated.html"].decode("latin-1")
+    # Antes das páginas de erro: o ``ca`` das peças vale na sessão que pediu o detalhe.
+    arquivos |= capturar_pecas(scraper, detail_paginated)
+    arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
+    for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)
         logger.info("[trf5] cpopg/%s (%d bytes)", nome, len(conteudo))
 

@@ -1,18 +1,18 @@
-"""
-Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG).
-"""
+"""Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from bs4.element import Comment, Script, Stylesheet, Tag, TemplateString
+from bs4.element import Comment, PageElement, Script, Stylesheet, Tag, TemplateString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
+from .._esaj.parse import FALHAS_DE_LEITURA
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
-from .cpopg_parse import _split_incident_header
+from .cpopg_parse import _split_incident_header, arquivos_candidatos
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -74,13 +74,35 @@ def cposg_parse_manager(
     # <path>/cpopg/, com os mesmos nomes de arquivo. Só a pasta do cposg entra.
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
-    arquivos, sem_arquivo = arquivos_e_falhas(raiz, list(raiz.rglob('*.html')), pedidos)
+    arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
+    dados, falhas = _linhas(tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"), sem_arquivo)
+    avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
+    return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
+
+
+def tabela_vazia() -> pd.DataFrame:
+    """A tabela do ``cposg`` sem linhas, para a pasta da retomada sem processo gravado."""
+    return pd.DataFrame(columns=_OUTPUT_COLUMNS)
+
+
+def linhas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> pd.DataFrame:
+    """As linhas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
+
+    ``sem_arquivo`` é ``{CNJ: motivo}`` do processo que não foi baixado; o
+    arquivo que o parser recusa vira a linha ``resposta_inesperada``, como em
+    :func:`cposg_parse_manager`.
+    """
+    return pd.DataFrame(_linhas(arquivos, sem_arquivo)[0], columns=_OUTPUT_COLUMNS)
+
+
+def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list[dict], list[str]]:
+    """As linhas dos ``arquivos`` e das falhas de download, e uma entrada do aviso por arquivo recusado."""
     dados = []
     falhas = []
-    for arq in tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"):
+    for arq in arquivos:
         try:
             linhas = cposg_parse_single_html(arq)
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError) as e:
+        except FALHAS_DE_LEITURA as e:
             linhas, erro = [], str(e)
         else:
             # Todo arquivo do download é a página de um processo; a que não
@@ -92,8 +114,7 @@ def cposg_parse_manager(
         dados.append({'processo': cnj_da_pasta(arq), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
         falhas.append(f"{arq}: {MOTIVO_RESPOSTA_INESPERADA} ({erro})")
     dados.extend({'processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items())
-    avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
-    return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
+    return dados, falhas
 
 
 def _extract_header(soup: BeautifulSoup) -> dict:
@@ -153,7 +174,7 @@ def _extract_labeled_fields(soup: BeautifulSoup) -> dict:
     return fields
 
 
-def _extract_movement_text(desc_cell) -> str:
+def _extract_movement_text(desc_cell: Tag) -> str:
     """Extract a movement label without its italic description."""
     movimento_link = desc_cell.find('a', class_='linkMovVincProc')
     if movimento_link:
@@ -200,7 +221,7 @@ _NON_TEXT_STRINGS = (Comment, Script, Stylesheet, TemplateString)
 _NON_TEXT_TAGS = frozenset({'input', 'script', 'style'})
 
 
-def _party_child_text(child) -> str:
+def _party_child_text(child: PageElement) -> str:
     """Return the visible text of one direct child of a party cell."""
     if isinstance(child, Tag):
         return '' if child.name in _NON_TEXT_TAGS else str(child.get_text(' ', strip=True))
@@ -357,7 +378,7 @@ def _extract_first_instance(tables: list) -> list[dict]:
     return first_instance
 
 
-def cposg_parse_single_html(html_path) -> list[dict]:
+def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     """Parse a single HTML document from CPOSG."""
     with Path(html_path).open('r', encoding='utf-8') as file:
         soup = BeautifulSoup(file.read(), 'html.parser')
