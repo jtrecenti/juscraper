@@ -16,8 +16,10 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS
-from tests._helpers import chamadas_para, load_sample_bytes, relogio_do_intervalo
+from tests._helpers import chamadas_para, load_sample_bytes
 from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 ESAJ = "https://esaj.tjsp.jus.br"
 _HTML = "text/html; charset=utf-8"
@@ -82,11 +84,6 @@ def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str,
     scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=SLEEP_TIME)
     falhas: dict[str, str] = getattr(scraper, f"{grau.nome}_download")(ids)
     return falhas
-
-
-@pytest.fixture(autouse=True)
-def pausas(mocker):
-    return relogio_do_intervalo(mocker)  # a espera inteira
 
 
 # (resposta da busca, motivo quando a falha persiste).

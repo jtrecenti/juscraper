@@ -615,10 +615,18 @@ def relogio_do_intervalo(mocker: Any, *instantes: float, relogio: Iterable[float
     ``core.intervalo`` é o módulo): a lista recebe também as outras esperas,
     como o backoff de uma nova tentativa, que também fazem o relógio parado andar.
     """
+    if instantes and relogio is not None:
+        raise TypeError("relogio_do_intervalo: passe os instantes ou relogio=, não os dois")
     pausas: list[float] = []
-    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
+    dormido = [0.0]  # fora de ``pausas``: o teste que limpa a lista não faz o relógio voltar
+
+    def dormir(segundos: float) -> None:
+        pausas.append(segundos)
+        dormido[0] += segundos
+
+    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=dormir)
     if relogio is not None or instantes:
         mocker.patch("juscraper.core.intervalo.monotonic", side_effect=relogio if relogio is not None else instantes)
     else:
-        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: sum(pausas))
+        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: dormido[0])
     return pausas

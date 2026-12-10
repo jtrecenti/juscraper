@@ -1,9 +1,13 @@
 """Intervalo mínimo entre pedidos, comum ao eSAJ e ao TSE."""
+import copy
+import pickle
 import threading
 import time
 
 import pytest
 
+import juscraper as jus
+from juscraper import _SCRAPERS
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from tests._helpers import relogio_do_intervalo
 
@@ -126,3 +130,31 @@ def test_threads_fazem_um_pedido_por_vez():
         thread.join()
 
     assert maximo == 1
+
+
+def _por_pickle(objeto):
+    return pickle.loads(pickle.dumps(objeto))
+
+
+@pytest.mark.parametrize("copiar", [copy.deepcopy, _por_pickle], ids=["deepcopy", "pickle"])
+def test_copia_espera_desde_o_mesmo_pedido(mocker, copiar):
+    # O pedido do original acaba em 100; o da cópia começa em 103 e espera os 7 s que faltam.
+    pausas = relogio_do_intervalo(mocker, 100.0, 103.0, 110.0)
+    intervalo = IntervaloEntrePedidos()
+    with intervalo.pedido(10):
+        pass
+
+    copia = copiar(intervalo)
+    with copia.pedido(10):
+        pass
+
+    assert pausas == [7.0]
+
+
+@pytest.mark.parametrize("sigla", sorted(_SCRAPERS))
+def test_raspador_aceita_pickle_e_deepcopy(sigla):
+    """O intervalo de todo raspador HTTP vai sem a trava: o raspador vai a um worker de ``multiprocessing``."""
+    raspador = jus.scraper(sigla)
+
+    for copia in (_por_pickle(raspador), copy.deepcopy(raspador)):
+        assert type(copia) is type(raspador)

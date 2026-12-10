@@ -20,18 +20,13 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
-from tests._helpers import relogio_do_intervalo
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
 CNJ_TJRJ = "0000001-02.2024.8.19.0001"
 URL_API = "https://api-publica.datajud.cnj.jus.br"
-
-
-@pytest.fixture(autouse=True)
-def pausas(mocker) -> list[float]:
-    """Registra o ``sleep_time`` entre tribunais, sem dormir; o relógio do intervalo parado, a espera inteira."""
-    return relogio_do_intervalo(mocker)
 
 
 @pytest.fixture

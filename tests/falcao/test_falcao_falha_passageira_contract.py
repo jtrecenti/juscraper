@@ -22,18 +22,14 @@ import juscraper as jus
 from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError, FalhaPassageiraDoBackendError
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import ORDENACOES
-from tests._helpers import load_sample, relogio_do_intervalo, urls_enviadas
+from tests._helpers import load_sample, urls_enviadas
 from tests.falcao.test_falcao_contract import _register, _sample
 from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 _CORPO_400 = cast(dict, json.loads(load_sample("falcao", "pesquisa/erro_400_passageiro.json")))
 _MARCO = {"data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
-
-
-@pytest.fixture(autouse=True)
-def pausas(mocker):
-    """A espera entre pedidos, que a repetição faz mesmo com ``sleep_time=0``, sem dormir de verdade."""
-    return relogio_do_intervalo(mocker)
 
 
 def _com_400_antes(original: Callable) -> Callable:

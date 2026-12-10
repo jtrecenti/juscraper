@@ -359,11 +359,9 @@ class HTTPScraper(BaseScraper):
 
         Um por instância, criado no construtor: a subclasse e os módulos de
         download da família o usam em ``with ....pedido(self.sleep_time):``,
-        sem criar o seu (``CONTRIBUTING.md`` > **Pausa entre pedidos**). As
-        threads que compartilham a instância compartilham a espera e a trava
-        (TJSP ``cpopg`` e ``cposg``). O pedido que tem intervalo próprio (um
-        laço, as peças do ``_pje_api``, o inteiro teor do STM e do TSE) usa
-        outro objeto.
+        sem criar o seu. As threads que compartilham a instância compartilham
+        a espera e a trava. Quem usa outro intervalo, e por quê, está em
+        ``CONTRIBUTING.md`` > **Pausa entre pedidos**.
         """
         return self._intervalo
 

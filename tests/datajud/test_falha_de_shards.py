@@ -16,13 +16,9 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import ColetaParcialError
-from tests._helpers import load_sample, relogio_do_intervalo
+from tests._helpers import load_sample
 
-
-@pytest.fixture(autouse=True)
-def sem_espera(mocker):
-    """O intervalo entre as páginas com o relógio parado e sem dormir."""
-    relogio_do_intervalo(mocker)
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 
 def _shards(failed: int, total: int = 5) -> dict[str, int]:

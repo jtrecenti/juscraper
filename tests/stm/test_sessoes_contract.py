@@ -26,7 +26,9 @@ from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
-from tests._helpers import corpo_form_enviado, load_sample, relogio_do_intervalo
+from tests._helpers import corpo_form_enviado, load_sample
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 SESSAO_GRANDE = "721758561837668016358601900343"
 OUTRA_SESSAO = "721701701302627142916357521426"
@@ -70,11 +72,6 @@ def _forms() -> list[dict[str, str]]:
 
 def _stm(sleep_time: float = 0):
     return jus.scraper("stm", sleep_time=sleep_time)
-
-
-@pytest.fixture(autouse=True)
-def pausas(mocker):
-    return relogio_do_intervalo(mocker)  # a espera inteira
 
 
 # --- listar_sessoes ---------------------------------------------------------------------------------------
