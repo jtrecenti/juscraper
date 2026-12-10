@@ -96,6 +96,19 @@ def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
 
 
+@pytest.fixture(autouse=True)
+def _isolar_sessao_tjgo(monkeypatch, request):
+    """Isola os testes offline da sessão autorizada do TJGO que exista no ambiente de quem roda.
+
+    O ``TJGOScraper`` lê ``TJGO_JSESSIONID`` quando ``jsessionid`` não é
+    passado, e com ela muda o aviso da busca vazia e confere a sessão em cada
+    resposta. Os testes ``integration`` a mantêm: é como a integração do TJGO
+    roda ao vivo (``tests/tjgo/test_cjsg.py``).
+    """
+    if request.node.get_closest_marker("integration") is None:
+        monkeypatch.delenv("TJGO_JSESSIONID", raising=False)
+
+
 @pytest.fixture
 def pausas(mocker) -> list[float]:
     """As pausas do intervalo entre pedidos, sem dormir, com o relógio parado (``relogio_do_intervalo``).

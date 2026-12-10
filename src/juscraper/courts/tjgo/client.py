@@ -17,6 +17,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
 from .schemas import IdInstancia, IdServentiaSubtipo, InputCJSGTJGO
+from .sessao import autorizar_sessao, ler_jsessionid
 
 logger = logging.getLogger("juscraper.tjgo")
 
@@ -33,9 +34,11 @@ class TJGOScraper(HTTPScraper):
     """Raspador do Tribunal de Justiça de Goiás.
 
     A busca de jurisprudência do TJGO (Projudi) tem um widget Cloudflare
-    Turnstile. Desde 12/11/2026 (Projudi 3.194.1) o servidor valida o token, que
-    o raspador não envia: toda busca volta vazia, e ``cjsg``/``cjsg_download``
-    emitem ``UserWarning`` explicando o bloqueio.
+    Turnstile. Desde 12/11/2026 (Projudi 3.194.1) o servidor só busca numa
+    sessão que passou por ele, e o raspador não resolve o widget: a sessão
+    autorizada vem de quem usa, em ``jsessionid`` (ver :meth:`__init__`). Sem
+    ela, toda busca volta vazia, e ``cjsg``/``cjsg_download`` emitem
+    ``UserWarning`` explicando como autorizar.
     """
 
     BASE_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
@@ -49,20 +52,41 @@ class TJGOScraper(HTTPScraper):
         "formulario": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        sleep_time: float = 1.0,
+        *,
+        jsessionid: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Cria o raspador.
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
                 primeira. Default 1.
+            jsessionid: Valor inteiro do cookie ``JSESSIONID`` de
+                ``projudi.tjgo.jus.br`` numa sessão que passou pelo Cloudflare
+                Turnstile, como ``"AbC123.cp09:server-cp09-1"``. Para obtê-lo,
+                resolva a verificação na busca de jurisprudência do navegador,
+                faça uma busca que traga resultados e copie o cookie. ``None``
+                lê a variável de ambiente ``TJGO_JSESSIONID``; sem nenhuma das
+                duas, toda busca volta vazia, com ``UserWarning``.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+
+        Raises:
+            ValueError: Quando ``jsessionid`` (ou ``TJGO_JSESSIONID``) não
+                termina em ``:server-<id>``, de onde sai o cookie ``WIDPROP``
+                que leva cada pedido ao servidor da sessão.
         """
+        self._jsessionid = ler_jsessionid(jsessionid)
         super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
+        if self._jsessionid is not None:
+            autorizar_sessao(session, self._jsessionid)
 
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -107,7 +131,11 @@ class TJGOScraper(HTTPScraper):
             tribunal="TJGO",
             metodo="cjsg",
             baixar=lambda retomada: _cjsg_download(
-                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+                sessao_informada=self._jsessionid is not None,
             ),
         )
 
@@ -184,6 +212,10 @@ class TJGOScraper(HTTPScraper):
                 meio da paginação) ou repete outra. Subclasse de ``ValueError``;
                 com outra página pedida já baixada, vem dentro do
                 ``ColetaParcialError``.
+            SessaoTJGOExpiradaError: Quando a sessão de ``jsessionid`` venceu
+                e o portal abriu outra, antes da busca ou no meio da
+                paginação. Sobe como veio, sem ``ColetaParcialError``: repetir
+                a chamada não resolve sem uma sessão autorizada de novo.
 
         Returns:
             DataFrame com as decisões (coluna ``texto`` carrega
@@ -191,7 +223,7 @@ class TJGOScraper(HTTPScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjgo = jus.scraper("tjgo")
+            >>> tjgo = jus.scraper("tjgo", jsessionid="AbC123.cp09:server-cp09-1")
             >>> df = tjgo.cjsg("dano moral", paginas=1,
             ...                data_publicacao_inicio="2024-01-01")
 
