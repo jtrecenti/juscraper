@@ -20,8 +20,8 @@ from juscraper.core.exceptions import (
 )
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
-from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
+from juscraper.courts.tjrs.parse import TJRSBuscaError
 from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
@@ -77,15 +77,14 @@ def test_desafio_f5_passa_a_propria_mensagem():
         AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
         DocumentoNaoPdfError("123", "não é PDF"),
         PastaInesperadaError("123", "sem parametros"),
-        TJAPApiError("falhou", detalhe="banco fora"),
-        TJAPSecurityCheckError("A verificação de segurança falhou"),
+        TJRSBuscaError("Cannot parse", codigo=400),
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
         TxtcaptchaAusenteError("TJMG"),
         ExtraAusenteError("playwright", "govbr", uso="o login pelo gov.br", complemento="Ou passe um token."),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
-         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada",
+         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
          "busca-recusada", "txtcaptcha-ausente", "extra-ausente"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
@@ -103,8 +102,8 @@ def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
 
 @pytest.mark.parametrize(
     "erro",
-    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJAPApiError("falhou")],
-    ids=["esaj", "tjap"],
+    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJRSBuscaError("Cannot parse")],
+    ids=["esaj", "tjrs"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_preserva_causa(erro, copiar):

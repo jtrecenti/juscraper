@@ -114,8 +114,6 @@ def test_avisos_de_bloqueio_iguais_e_detalhados():
     assert readme == _AVISO.findall(_texto(INDEX)), "os avisos ⚠️ do README e de docs/index.qmd são os mesmos"
     detalhados = re.findall(r"^### (\w+)$", _secoes(SETUP)["Blocked portals"], re.MULTILINE)
     assert readme == detalhados, "cada aviso ⚠️ tem o relato completo em docs/setup.qmd > Blocked portals"
-    marcados = {sigla.upper() for sigla, _ in tabela_cobertura.MARCAS}
-    assert marcados <= set(readme), "o ⚠️ da tabela de cobertura (MARCAS) é explicado por um aviso"
 
 
 def test_extras_documentados():

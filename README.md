@@ -72,7 +72,6 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 | TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
-| TJAP     | cjsg ⚠️ |
 | TJBA     | cjsg |
 | TJCE     | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
@@ -114,7 +113,7 @@ Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o C
 
 Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em [Blocked portals](https://jtrecenti.github.io/juscraper/setup.html#blocked-portals).
 
-> ⚠️ **TJAP — `cjsg` indisponível:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que o raspador não resolve, e o `cjsg` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+> ⚠️ **TJAP — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde "A verificação de segurança falhou". O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
 > ⚠️ **TJGO — sem raspador:** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 

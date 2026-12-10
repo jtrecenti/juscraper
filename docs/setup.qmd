@@ -51,7 +51,7 @@ On JusBR, `auth_firefox()` reuses the SSO session already open in Firefox and re
 
 ### TJAP
 
-Since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+The [TJAP jurisprudence search](https://tucujuris.tjap.jus.br/pages/consultar-jurisprudencia/consultar-jurisprudencia.html) (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token, validated server-side. Without it the API answers every search with `"A verificação de segurança falhou"` (HTTP 200). The challenge asks a person to click ("Confirme que é humano"), and a browser driven by automation did not get the token either (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJAP scraper was removed: `jus.scraper("tjap")` raises `ValueError` with this explanation. Full diagnosis, with a reproduction script, in [`docs/captcha/tjap_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjap_captcha.md); see [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
 ### TJGO
 

@@ -138,8 +138,8 @@ def assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool = False) 
 # reverse. The helpers below try each set and skip the ones the schema rejects;
 # the first accepted, non-empty result wins. ``_BOTH_DATES`` comes first so an
 # eSAJ-style tribunal that ANDs both (e.g. TJAM) still matches (publicação
-# trails julgamento). Tribunals that reject *every* set — no date filter at all
-# (TJAP) or annual-only granularity (TJRJ) — re-raise the ``TypeError`` and are
+# trails julgamento). Tribunals that reject *every* set — annual-only
+# granularity (TJRJ) — re-raise the ``TypeError`` and are
 # marked xfail in the release suite.
 _BOTH_DATES = {
     "data_julgamento_inicio": DATA_ALVO_BR,

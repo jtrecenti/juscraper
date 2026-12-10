@@ -25,7 +25,6 @@ from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from juscraper.courts.stm.schemas import InputCJSGSTM
-from juscraper.courts.tjap.schemas import InputCJSGTJAP
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
@@ -73,9 +72,6 @@ _LITERAL_CASES = [
     _literal(InputCJPGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
-    _literal(InputCJSGTJAP, "orgao", ["0", "tj", "recursal"], ["1", "turma"]),
-    # "Unanime" sem acento era aceito até a 0.5.0; o portal o trata como "Maioria".
-    _literal(InputCJSGTJAP, "votacao", ["0", "Unânime", "Maioria"], ["Unanime", "unanime", "Empate"]),
     _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),

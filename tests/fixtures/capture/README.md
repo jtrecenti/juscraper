@@ -27,7 +27,6 @@ python -m tests.fixtures.capture.tjms
 python -m tests.fixtures.capture.tjdft
 python -m tests.fixtures.capture.tjba
 python -m tests.fixtures.capture.tjmt
-python -m tests.fixtures.capture.tjap
 python -m tests.fixtures.capture.tjes
 python -m tests.fixtures.capture.tjrs
 python -m tests.fixtures.capture.datajud
@@ -74,7 +73,7 @@ Ao mudar a convenção, atualizar este README e os contratos em conjunto.
 
 ## Familia 1B (APIs JSON/GraphQL)
 
-Os scripts `tjdft.py`, `tjba.py`, `tjmt.py`, `tjap.py`, `tjes.py` e `tjrs.py`
+Os scripts `tjdft.py`, `tjba.py`, `tjmt.py`, `tjes.py` e `tjrs.py`
 capturam samples JSON para os contratos da familia 1B. A mesma convencao de
 cenarios vale para os endpoints JSON:
 
