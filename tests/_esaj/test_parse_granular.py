@@ -11,7 +11,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
@@ -19,16 +19,16 @@ from juscraper.courts._esaj.parse import (
     _extract_ementa,
     _extract_labeled_value,
     _normalize_key,
-    _parse_single_page,
     _total_declarado,
     cjsg_chaves,
     cjsg_n_itens,
     cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
+    cjsg_parse_single_page,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
-from tests._helpers import load_sample
+from tests._helpers import com_nota, falhar_leitura_em, load_sample
 
 _TESTS = Path(__file__).parents[1]
 
@@ -249,7 +249,7 @@ class TestCJSGNResults:
         html = load_sample(court, relative_path)
         sample_path = _TESTS / court / "samples" / relative_path
 
-        df = _parse_single_page(str(sample_path))
+        df = cjsg_parse_single_page(str(sample_path))
 
         assert cjsg_n_results(html) == expected_count
         assert len(df) == expected_rows
@@ -355,7 +355,7 @@ class TestCJSGParseSinglePage:
         soup = BeautifulSoup(html, "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
         assert len(df) == len(linhas)
         longas = 0
@@ -395,7 +395,7 @@ class TestCJSGParseSinglePage:
         divs = soup.select('tr.ementaClass2 div[align="justify"]')
         assert any("\xa0" in div.get_text() for div in divs)
 
-        ementas = _parse_single_page(str(path))["ementa"].dropna()
+        ementas = cjsg_parse_single_page(str(path))["ementa"].dropna()
 
         assert not ementas.str.contains("\xa0").any()
         if trecho is not None:
@@ -449,7 +449,7 @@ class TestCJSGParseSinglePage:
         como_baixado.write_bytes(html.encode("latin-1"))
 
         for arquivo_html in (path, como_baixado):
-            ementas = _parse_single_page(str(arquivo_html))["ementa"]
+            ementas = cjsg_parse_single_page(str(arquivo_html))["ementa"]
             assert ementas.str.contains("–").any()
             assert not ementas.str.contains("[\x80-\x9f]").any()
 
@@ -475,7 +475,7 @@ class TestCJSGParseSinglePage:
         soup = BeautifulSoup(path.read_bytes().decode("latin-1"), "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
         assert len(df) == len(linhas)
         for ementa, linha in zip(df["ementa"], linhas, strict=True):
@@ -559,13 +559,13 @@ class TestCJSGParseSinglePage:
             Path(temp_path).unlink()
 
     def test_tjsp_reexport_preserves_internal_parser_identity(self):
-        assert _cjsg_parse_single_page is _parse_single_page
+        assert _cjsg_parse_single_page is cjsg_parse_single_page
 
     def test_dynamic_labels_malformed_rows_and_ementa_fallback(self, tmp_path):
         sample_path = tmp_path / "linhas_de_borda.html"
         sample_path.write_text(_LINHAS_DE_BORDA, encoding="utf-8")
 
-        df = _parse_single_page(str(sample_path))
+        df = cjsg_parse_single_page(str(sample_path))
 
         assert len(df) == 3
         assert tuple(df.columns) == (
@@ -606,9 +606,9 @@ class TestCJSGParseSinglePage:
         path = tmp_path / "cp1252.html"
         path.write_bytes(texto.encode("cp1252"))
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
-        pd.testing.assert_frame_equal(df, _parse_single_page(str(original)))
+        pd.testing.assert_frame_equal(df, cjsg_parse_single_page(str(original)))
         assert df["ementa"].str.contains("–").any()
         assert df.iloc[0]["orgao_julgador"] == "Núcleo 4.0-T. V (DP1)"
 
@@ -658,25 +658,80 @@ class TestCJSGParseManager:
             assert isinstance(df, pd.DataFrame)
             assert len(df) == 0
 
-    def test_parse_with_invalid_file(self):
-        """Test parsing directory with invalid file (should skip it)."""
-        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
+    @staticmethod
+    def _falhar_em(monkeypatch, *ruins):
+        """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            valid_file = Path(temp_dir) / 'valid.html'
-            invalid_file = Path(temp_dir) / 'invalid.html'
+    def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
+        """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
 
-            with valid_file.open('w', encoding='utf-8') as f:
-                f.write(html)
-            # Create an invalid file (binary data)
-            with invalid_file.open('wb') as f:
-                f.write(b'\x00\x01\x02\x03')
+        Antes, o arquivo que falhava saía só num ``logger.error``, e o DataFrame
+        das demais páginas voltava como se estivesse completo.
+        """
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
+        (tmp_path / "janela_2").mkdir()
+        (tmp_path / "janela_2" / "cjsg_00002.htm").write_text(html, encoding="utf-8")
+        (tmp_path / "janela_2" / "ruim.html").write_text(html, encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim.html")
 
-            # Should not raise exception, should skip invalid file
-            df = cjsg_parse_manager(temp_dir)
-            assert isinstance(df, pd.DataFrame)
-            # Should have parsed the valid file
-            assert len(df) >= 0
+        # O caminho relativo distingue a página perdida entre as pastas das janelas.
+        perdida = re.escape(str(Path("janela_2", "ruim.html")))
+        pasta = re.escape(str(tmp_path.resolve()))
+        esperado = rf"cjsg: 1 de 3 página\(s\) em {pasta} falharam: {perdida}\."
+        with pytest.raises(ColetaParcialError, match=esperado) as excecao:
+            cjsg_parse_manager(str(tmp_path))
+
+        uma_pagina = cjsg_parse_single_page(tmp_path / "cjsg_00001.html")
+        resultado = excecao.value.resultado
+        assert len(resultado) == 2 * len(uma_pagina)
+        assert list(resultado.index) == list(range(len(resultado)))
+        assert [(inicio, fim, type(erro)) for inicio, fim, erro in excecao.value.falhas] == [
+            (None, None, AttributeError)
+        ]
+        assert excecao.value.__cause__ is excecao.value.falhas[0][2]
+
+    def test_diretorio_em_que_todos_os_arquivos_falham_levanta_value_error(self, tmp_path, monkeypatch):
+        """Com falha total, o vazio confundiria "nada foi lido" com "a busca não trouxe resultados"."""
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "ruim_1.html").write_text(html, encoding="utf-8")
+        (tmp_path / "ruim_2.html").write_text(html, encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim_1.html", "ruim_2.html")
+
+        with pytest.raises(ValueError, match=r"Nenhum dos 2 arquivo\(s\)") as excecao:
+            cjsg_parse_manager(str(tmp_path))
+
+        assert isinstance(excecao.value.__cause__, AttributeError)
+
+    def test_nota_do_primeiro_erro_entra_na_mensagem(self, tmp_path, monkeypatch):
+        """A nota do erro da página perdida sai na mensagem, que o ``{erro}`` não mostrava."""
+
+        def erro(mensagem: str) -> AttributeError:
+            return com_nota(AttributeError(mensagem), "cjsg_parse: é o item 3.")
+
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
+        (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", "ruim.html", erro=erro)
+
+        esperado = r"ruim\.html: AttributeError\(.+\) cjsg_parse: é o item 3\. As 1 "
+        with pytest.raises(ColetaParcialError, match=esperado):
+            cjsg_parse_manager(str(tmp_path))
+
+    def test_arquivo_unico_com_erro_propaga_o_erro_do_parser(self, tmp_path, monkeypatch):
+        """Sem diretório não há o que descartar: o erro original sobe sem embrulho."""
+        arquivo = tmp_path / "ruim.html"
+        arquivo.write_text("<html></html>", encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim.html")
+
+        with pytest.raises(AttributeError):
+            cjsg_parse_manager(str(arquivo))
+
+    def test_caminho_inexistente_levanta_file_not_found(self, tmp_path):
+        """Pasta que não existe não é busca vazia, como no cjpg."""
+        with pytest.raises(FileNotFoundError):
+            cjsg_parse_manager(str(tmp_path / "nao_existe"))
 
     def test_parse_directory_reads_nested_folders(self, tmp_path):
         """O auto-chunk grava uma pasta por janela; o parse desce nelas."""
@@ -685,7 +740,7 @@ class TestCJSGParseManager:
         (tmp_path / "janela_1" / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
 
-        uma_pagina = len(_parse_single_page(str(tmp_path / "cjsg_00001.html")))
+        uma_pagina = len(cjsg_parse_single_page(str(tmp_path / "cjsg_00001.html")))
         assert uma_pagina > 0
         assert len(cjsg_parse_manager(str(tmp_path))) == 2 * uma_pagina
 

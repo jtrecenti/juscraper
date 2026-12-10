@@ -1,11 +1,13 @@
 """Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
+from __future__ import annotations
+
 import logging
 import re
 import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import requests
 from bs4 import BeautifulSoup, Tag
@@ -14,8 +16,11 @@ from ...core.download import gravar_textos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from ._falhas import baixar_processos
+from ._falhas import TabelaDoProcesso, baixar_processos
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -27,14 +32,20 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(
+def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam a sessão (Mock), sem raspador
     id_cnj_list: str | list,
     session: requests.Session,
     u_base: str,
     download_path: str,
     sleep_time: float = 0.5,
+    *,
+    retomada: Retomada | None = None,
+    tabela_do_processo: TabelaDoProcesso | None = None,
 ) -> dict[str, str]:
     """Downloads the HTML of one or more processes from the CPOSG.
+
+    Com ``retomada``, cada processo vai para a pasta como
+    ``tabela_do_processo``, obrigatória com ela (:func:`~._falhas.baixar_processos`).
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -60,7 +71,10 @@ def cposg_download_html(
             # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
             time.sleep(sleep_time)
 
-    return baixar_processos(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
+    return baixar_processos(
+        id_cnj_list, Path(download_path, 'cposg'), baixar, logger,
+        retomada=retomada, tabela_do_processo=tabela_do_processo,
+    )
 
 
 def _cposg_download_html_single(

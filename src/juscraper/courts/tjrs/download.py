@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 from .schemas import InputCJSGTJRS
@@ -93,6 +93,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Downloads raw files from the TJRS jurisprudence search (multiple pages).
 
@@ -108,6 +109,8 @@ def cjsg_download_manager(
             para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
@@ -144,4 +147,5 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="ementas",
+        retomada=retomada,
     )

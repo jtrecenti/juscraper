@@ -11,19 +11,30 @@ from typing import Literal
 
 from pydantic import field_validator, model_validator
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...schemas import (
+    AutoChunkMixin,
+    DataJulgamentoMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 from ...utils.params import exigir_algum_criterio, informado
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
 
 
-class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPE ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/RichFaces com ViewState. Os kwargs que sobram caem aqui e
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
+    a busca que chega ao teto de 1000 documentos, somados acórdãos e
+    monocráticas.
 
     Sem ``pesquisa`` nem filtro, levanta ``ValidationError`` antes da
     requisição: o portal responde "Nenhum documento encontrado" à busca sem

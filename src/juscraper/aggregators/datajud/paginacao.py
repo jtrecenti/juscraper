@@ -28,6 +28,11 @@ class _FimPagina(NamedTuple):
     last_page: int | None
     # Página da busca seguinte; é a mesma ``pagina`` quando ela vem em pedaços após o fallback.
     proxima_pagina: int
+    # Quanto o total cresceu desde a sessão que começou a percorrer o cursor: o que pode faltar no percorrido
+    # sem ser término prematuro. O processo novo antes do cursor conta no total e nunca é percorrido; o que sai
+    # não deixa falta (o de antes do cursor já foi contado). A troca que entra antes e sai depois do cursor, com o
+    # mesmo total, ainda passa da folga e levanta: só uma recontagem a distinguiria do corte do cursor.
+    folga: int = 0
 
 
 def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
@@ -185,10 +190,12 @@ def _verificar_termino_prematuro(
     Vale com e sem ``paginas``: ``percorridos`` conta todas as páginas
     percorridas pelo cursor, inclusive as que ``paginas`` descarta, então
     uma página curta antes do total é falha mesmo quando a última página
-    pedida ainda não chegou.
+    pedida ainda não chegou. Na retomada, falta no percorrido até
+    ``contexto.folga`` sem falha (ver :class:`_FimPagina`); sem ela, a
+    retomada cujo total cresceu pararia ali em toda sessão.
     """
     total_exato = _total_exato(total_info)
-    if total_exato is None or percorridos >= total_exato:
+    if total_exato is None or percorridos >= total_exato - contexto.folga:
         return
     if not hits:
         causa = RuntimeError("Página vazia antes de alcançar o total exato da consulta.")
@@ -219,7 +226,7 @@ def _verificar_fim_pagina(
     total_exato = _total_exato(total_info)
     cursor_ausente = len(hits) >= effective_size and _ultimo_sort(hits) is None
     pagina_pendente = contexto.last_page is None or contexto.proxima_pagina <= contexto.last_page
-    total_esgotado = total_exato is not None and percorridos >= total_exato
+    total_esgotado = total_exato is not None and percorridos >= total_exato - contexto.folga
     if cursor_ausente and pagina_pendente and not total_esgotado:
         mensagem = (
             f"DataJud: cursor search_after ausente no alias {contexto.alias!r} "

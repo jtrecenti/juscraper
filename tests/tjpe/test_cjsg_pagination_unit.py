@@ -6,7 +6,7 @@ import re
 import pytest
 
 from juscraper.courts.tjpe.download import (
-    _INDICE_DO_DOCUMENTO,
+    extract_submit_id,
     extract_total_docs,
     is_escolha_page,
     is_results_page,
@@ -47,6 +47,12 @@ def test_extract_total_docs_simples_resultado():
 
 def test_extract_total_docs_escolha_page_fallback():
     assert extract_total_docs(_sample("step_02_escolha.html")) == 953
+
+
+def test_extract_total_docs_um_documento():
+    """Com 1 documento, a célula da escolha fica no singular, e o cabeçalho dos resultados, no plural."""
+    assert extract_total_docs(_sample("um_documento_escolha.html")) == 1
+    assert extract_total_docs(_sample("um_documento_resultado.html")) == 1
 
 
 def test_extract_total_docs_ementa_com_o_marcador_de_zero_nao_zera():
@@ -121,6 +127,7 @@ def test_is_results_page_exige_a_tabela_e_nao_o_texto():
     ("sample", "esperado"),
     [
         ("step_02_escolha.html", True),
+        ("um_documento_escolha.html", True),
         ("no_results_todos.html", False),
         ("step_03_resultado.html", False),
         ("step_01_consulta.html", False),
@@ -135,21 +142,13 @@ def test_is_escolha_page_exige_a_tabela_e_nao_o_texto():
     assert is_escolha_page("<html><body>5 DOCUMENTOS ENCONTRADOS</body></html>") is False
 
 
-def test_indice_do_documento_independe_da_ordem_dos_atributos():
-    """O índice de cada documento vale com os atributos do ``input`` em qualquer ordem."""
-    original = '<input type="hidden" value="1" class="resultadoIndexHid" />'
-    html = _sample("simples_resultado.html")
-    assert original in html
-    html = html.replace(original, '<input class="resultadoIndexHid" type="hidden" value="1" />')
-    assert _INDICE_DO_DOCUMENTO.findall(html) == ["1", "2", "3", "4", "5"]
-
-
 @pytest.mark.parametrize(
     ("sample", "esperado"),
     [
         ("no_results.html", True),
         ("no_results_todos.html", True),
         ("step_02_escolha.html", False),
+        ("um_documento_escolha.html", False),
         ("step_03_resultado.html", False),
     ],
 )
@@ -160,3 +159,12 @@ def test_is_sem_resultados_page(sample, esperado):
 def test_is_sem_resultados_page_ignora_o_aviso_fora_da_tabela_de_escolha():
     """A frase numa ementa, fora de ``div.escolha-resultado-table``, não é busca vazia."""
     assert is_sem_resultados_page(resultado_sem_cabecalho_com_aviso_na_ementa()) is False
+
+
+def test_extract_submit_id_le_o_botao_pesquisar_da_pagina():
+    # O regex antigo parava no ")" de getElementById e nunca casava: o id vinha
+    # sempre do fallback. Com outro id no botão, o id lido tem de ser o da página.
+    html = _sample("step_01_consulta.html")
+    assert extract_submit_id(html) == "formPesquisaJurisprudencia:j_id101"
+    trocado = html.replace("formPesquisaJurisprudencia:j_id101", "formPesquisaJurisprudencia:j_id999")
+    assert extract_submit_id(trocado) == "formPesquisaJurisprudencia:j_id999"

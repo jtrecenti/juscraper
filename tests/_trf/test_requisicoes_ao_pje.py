@@ -128,7 +128,9 @@ def test_consulta_envia_formulario_busca_e_detalhe_com_os_ids_do_formulario_real
     responses.add(responses.POST, list_url, body=load_sample(busca.sigla, "cpopg/search_one_result.html"))
     responses.add(responses.GET, detail_url, body=load_sample_bytes(busca.sigla, "cpopg/detail_normal.html"))
 
-    (html,) = scraper.cpopg_download(busca.cnj.replace("-", "").replace(".", ""))
+    brutos = scraper.cpopg_download(busca.cnj.replace("-", "").replace(".", ""))
+    assert isinstance(brutos, list)
+    (html,) = brutos
 
     formulario, pesquisa, detalhe = (chamada.request for chamada in responses.calls)
     assert (formulario.method, url_enviada(formulario)) == ("GET", list_url)
@@ -215,14 +217,15 @@ def test_peca_e_pedida_com_o_ca_e_o_id_do_link_do_detalhe(raspador: type[TRFCons
     scraper = raspador(sleep_time=0)
     doc_url = scraper.BASE_URL + DOC_HTML_PATH
     ca, id_peca = extract_documento_urls(cpopg_html(sigla, "detail_normal.html"))[0]
-    responses.add(responses.GET, doc_url, body=b"<html><body>Despacho</body></html>")
+    visualizador = load_sample_bytes(sigla, "cpopg/peca.html")
+    responses.add(responses.GET, doc_url, body=visualizador)
 
     conteudo = fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
 
     (peca,) = (chamada.request for chamada in responses.calls)
     assert (peca.method, url_enviada(peca).split("?")[0]) == ("GET", doc_url)
     assert params_enviados(peca) == {"ca": ca, "idProcessoDoc": id_peca, "codigo": ""}
-    assert conteudo == b"<html><body>Despacho</body></html>"
+    assert conteudo == visualizador
 
 
 # --- bloqueio do Akamai -------------------------------------------------------

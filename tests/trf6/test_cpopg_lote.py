@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import warnings
+from typing import Any
 
 import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core import failures
 from juscraper.courts.trf6 import client
 from tests.trf6._mock import CNJS, busca, form, sem_faixa_dupla
 
@@ -36,9 +36,10 @@ def test_padrao_tres_captchas_por_cnj_e_tres_cnjs_seguidos() -> None:
 
 @responses.activate
 @pytest.mark.parametrize(("kwargs", "pausa"), [({}, 1.0), ({"sleep_time": 0.25}, 0.25)])
-def test_pausa_sleep_time_entre_cnjs(monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, float], pausa: float) -> None:
+def test_pausa_sleep_time_entre_cnjs(mocker: Any, kwargs: dict[str, float], pausa: float) -> None:
     pausas: list[float] = []
-    monkeypatch.setattr(failures.time, "sleep", pausas.append)
+    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira
     for _ in range(3):
         _consulta("detail_normal.html")
 

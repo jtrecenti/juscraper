@@ -46,6 +46,7 @@ from ._util import (
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
+    capturar_pecas,
     dump,
     respostas_do_cpopg,
     rotas,
@@ -147,6 +148,9 @@ def main() -> None:
     scraper = TJPEConsultaPublicaScraper(sleep_time=0.5)
     arquivos, paginador, busca = capturar_consulta(scraper)
     detail_normal = arquivos["detail_normal.html"].decode("latin-1")
+    # Antes das páginas de erro, com o detalhe pedido por último (o paginado):
+    # o ``ca`` das peças vale na sessão que pediu o detalhe.
+    arquivos |= capturar_pecas(scraper, arquivos["detail_paginated.html"].decode("latin-1"), eh_desafio_waf)
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
     arquivos |= desafio
     dest = samples_dir_for("tjpe", "cpopg")

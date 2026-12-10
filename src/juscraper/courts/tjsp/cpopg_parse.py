@@ -1,6 +1,6 @@
 """Parses downloaded files from the first-degree procedural query."""
 import re
-import unicodedata
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -10,8 +10,10 @@ from bs4.element import PreformattedString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
+from ...core.download import pdf_ja_baixado
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro
 from ...utils.cnj import CNJ_FORMATADO_RE
+from ...utils.texto import sem_acento
 from .._esaj.parse import FALHAS_DE_LEITURA
 from .._esaj.pasta import documento_vinculado
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
@@ -53,9 +55,9 @@ _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
 def _normalize_field_name(label: str) -> str:
     """Convert a Portuguese label like 'Processo principal' to 'processo_principal'."""
     text = label.strip().rstrip(":").lower()
-    # Tira só os acentos (NFD separa a letra da marca); "º" e "ª" não são
-    # acento e saem com o resto dos símbolos, sem virar "o" e "a".
-    text = ''.join(char for char in unicodedata.normalize('NFD', text) if not unicodedata.combining(char))
+    # Tira só os acentos; "º" e "ª" não são acento e saem com o resto dos
+    # símbolos, sem virar "o" e "a" (o que ``para_ascii`` faria).
+    text = sem_acento(text)
     text = re.sub(r'[^a-z0-9\s]', '', text)
     return re.sub(r'\s+', '_', text.strip())
 
@@ -93,29 +95,18 @@ def cpopg_parse_manager(
     """
     root = Path(path)
     if root.is_file():
-        return cpopg_parse_single(str(root))
+        unico = cpopg_parse_single(str(root))
+        return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
 
     # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
     # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
     if (root / 'cpopg').is_dir():
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
-    parsed, falhas = _ler_arquivos(files)
-    if parsed:
-        result = {
-            key: pd.concat([result[key] for result in parsed], ignore_index=True)
-            for key in parsed[0]
-        }
-    elif sem_arquivo:
-        # Lote em que nenhum processo foi baixado ou lido: as linhas de falha vão em tabelas vazias.
-        result = tabelas_vazias()
-    else:
+    parsed, falhas = _ler_arquivos(tqdm(files, desc="Processando documentos"))
+    if not parsed and not sem_arquivo:
         raise _nothing_parsed_error(root, len(files), falhas)
-    result['basicos'] = com_linhas_de_falha(result['basicos'], [
-        *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
-          for file, _ in falhas),
-        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
-    ])
+    result = _com_falhas(parsed, falhas, sem_arquivo)
     avisar_falhas_de_processo(
         sem_arquivo,
         [f"{file}: {MOTIVO_RESPOSTA_INESPERADA} ({error})" for file, error in falhas],
@@ -125,11 +116,42 @@ def cpopg_parse_manager(
     return result
 
 
-def _ler_arquivos(files: list[Path]) -> tuple[list[dict], list[tuple[Path, Exception]]]:
+def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+    """As quatro tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
+
+    ``sem_arquivo`` é ``{CNJ: motivo}`` do processo que não foi baixado; o
+    arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
+    ``basicos``, como em :func:`cpopg_parse_manager`.
+    """
+    return _com_falhas(*_ler_arquivos(arquivos), sem_arquivo)
+
+
+def _com_falhas(
+    parsed: list[dict], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
+) -> dict[str, pd.DataFrame]:
+    """As tabelas dos arquivos lidos, com a linha de cada falha (de leitura e de download) em ``basicos``."""
+    if parsed:
+        result = {
+            key: pd.concat([result[key] for result in parsed], ignore_index=True)
+            for key in parsed[0]
+        }
+    else:
+        # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
+        result = tabelas_vazias()
+    result['basicos'] = com_linhas_de_falha(result['basicos'], [
+        *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+          for file, _ in falhas),
+        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+    ])
+    result['basicos'] = ordenar_basicos(result['basicos'])
+    return result
+
+
+def _ler_arquivos(files: Iterable[Path]) -> tuple[list[dict], list[tuple[Path, Exception]]]:
     """As tabelas de cada arquivo lido e o erro de cada arquivo que o parser recusou."""
     parsed = []
     falhas: list[tuple[Path, Exception]] = []
-    for file in tqdm(files, desc="Processando documentos"):
+    for file in files:
         try:
             single_result = cpopg_parse_single(str(file))
         except FALHAS_DE_LEITURA as error:
@@ -141,8 +163,28 @@ def _ler_arquivos(files: list[Path]) -> tuple[list[dict], list[tuple[Path, Excep
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
-    """Os ``.html`` de processo sob ``root``, que :func:`cpopg_parse_manager` lê."""
-    return [file for file in root.rglob("*.html") if file.is_file()]
+    """Os ``.html`` de processo sob ``root``, que o parse do ``cpopg`` e o do ``cposg`` leem, em ordem.
+
+    A listagem do sistema de arquivos não tem ordem garantida (o ext4 não
+    ordena), e ela decide a ordem das linhas.
+    """
+    return sorted(file for file in root.rglob("*.html") if file.is_file())
+
+
+def ordenar_basicos(basicos: pd.DataFrame) -> pd.DataFrame:
+    """``basicos`` com as colunas numa ordem que não depende da ordem dos processos lidos.
+
+    Primeiro as fixas (:data:`_BASIC_COLUMNS`), depois os campos de rótulo da
+    página (``_fill_extra_fields``), que variam entre processos, em ordem
+    alfabética, e ``motivo_falha`` por último. Sem isso, a junção das tabelas
+    dos processos poria as colunas na ordem em que aparecem, que muda com a
+    ordem dos arquivos (sem ``retomada``) ou com a de ``id_cnj`` (com ela).
+    """
+    colunas = set(basicos.columns)
+    fixas = [coluna for coluna in _BASIC_COLUMNS if coluna in colunas]
+    finais = [COLUNA_MOTIVO_FALHA] if COLUNA_MOTIVO_FALHA in colunas else []
+    extras = sorted(colunas.difference(fixas, finais))
+    return basicos[[*fixas, *extras, *finais]]
 
 
 def tabelas_vazias() -> dict[str, pd.DataFrame]:
@@ -165,7 +207,7 @@ def _nothing_parsed_error(root: Path, candidatos: int, falhas: list[tuple[Path, 
     arquivo, erro = falhas[0]
     return ValueError(
         f"Nenhum arquivo do CPOPG lido em {root}: {candidatos} arquivo(s) candidato(s), "
-        f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {erro}"
+        f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {descrever_erro(erro)}"
     )
 
 
@@ -354,7 +396,8 @@ def _movement_document(row: Tag, path: str) -> dict:
     """Document linked to the movement: code, whether it opens without password, and the PDF if downloaded.
 
     Rows without a document get ``None`` in the three columns. The PDF is the
-    one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML.
+    one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML; an
+    empty file, or one that does not start with ``%PDF-``, counts as missing.
     """
     link = row.find('a', class_='linkMovVincProc')
     documento = documento_vinculado(link) if isinstance(link, Tag) else None
@@ -364,7 +407,7 @@ def _movement_document(row: Tag, path: str) -> dict:
     return {
         'cd_documento': documento.cd_documento,
         'documento_publico': documento.publico,
-        'caminho_documento': str(pdf) if pdf.is_file() else None,
+        'caminho_documento': str(pdf) if pdf_ja_baixado(pdf) else None,
     }
 
 

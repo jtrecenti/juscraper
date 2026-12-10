@@ -9,6 +9,8 @@ Also covers the pre-request guard that raises ``QueryTooLongError`` when
 interaction.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 import responses
@@ -87,6 +89,23 @@ def test_cjsg_pagina_repetida_baixa_uma_vez_e_alem_do_total_avisa(tmp_path, mock
     assert [(r.name, r.getMessage()) for r in caplog.records if r.name == "juscraper.tjsp"] == [
         ("juscraper.tjsp", "TJSP: página 999999 fora do intervalo 1-128554"),
     ]
+
+
+@responses.activate
+def test_cjsg_download_aceita_path_em_diretorio_so_nesta_chamada(tmp_path, mocker):
+    """``diretorio`` como ``Path`` vale só na chamada, e o caminho devolvido continua texto."""
+    mocker.patch("time.sleep")
+    _add_post("dano moral")
+    _add_get(1, "cjsg/results_normal_page_01.html")
+    alternativo = tmp_path / "alternativo"
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path / "padrao"))
+
+    pasta = scraper.cjsg_download("dano moral", paginas=1, diretorio=alternativo)
+
+    assert isinstance(pasta, str)
+    assert Path(pasta).is_relative_to(alternativo)
+    assert list(Path(pasta).rglob("*.htm*"))
+    assert not (tmp_path / "padrao").exists()
 
 
 @responses.activate
@@ -261,14 +280,12 @@ def test_cjsg_count_only_ignora_paginas_com_warning(tmp_path, mocker):
 
 
 def test_cjsg_count_only_query_too_long_raises(tmp_path):
-    """TJSP cjsg + count_only=True mantem o guard de 120 chars (issue #92).
+    """TJSP cjsg + count_only=True mantem o limite de 120 chars (issue #92).
 
-    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes
-    de chegar a :meth:`cjsg_download` (onde o caminho normal corre
-    :func:`validate_pesquisa_length`). O override TJSP de
-    ``_cjsg_count_only`` precisa preservar o check para que
-    ``QueryTooLongError`` continue propagando limpo em vez de virar
-    backend-reject opaco.
+    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes de
+    chegar a :meth:`cjsg_download`; o probe de contagem monta o mesmo
+    :class:`InputCJSGTJSP`, e ``QueryTooLongError`` sai dele em vez de virar
+    recusa opaca do backend.
     """
     pesquisa = "a" * 121
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))

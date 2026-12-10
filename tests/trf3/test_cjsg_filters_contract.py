@@ -23,7 +23,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3, validar_combinacoes
+from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
@@ -130,6 +130,7 @@ def test_cjsg_filtros_so_de_acordaos_recusados_nas_outras_bases(filtro, valor, b
         ("CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL", "3"),
         ("Xucuru", "6"),
         ("favela nova brasilia", "4"),
+        ("  FAVELA   Nova Brasília ", "4"),
         # The misspelled option 10 reads "LA CATUNTA", so "Cantuta" is unique.
         ("Cantuta", "12"),
         # Typographic quotes and dashes of the labels match the typed ones.
@@ -185,8 +186,6 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
     [
         ("Peru", "ambíguo", ["10:", "12:", "13:"]),
         ("caso que não existe", "não aparece em nenhuma", ["1:", "2:", "13:"]),
-        # Sem letra nem número: o trecho vazio estaria em toda opção.
-        ("☃", "não tem letra nem número", []),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
@@ -201,6 +200,16 @@ def test_cjsg_sistema_interamericano_nome_sem_opcao_unica_levanta_sem_buscar(moc
     for candidata in candidatas:
         assert candidata in str(exc_info.value)
     assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_sistema_interamericano_sem_letra_nem_numero_levanta_sem_rede(metodo):
+    """O trecho vazio em ASCII estaria em toda opção: o schema o recusa antes de qualquer requisição."""
+    with pytest.raises(ValidationError, match="não tem letra nem número"):
+        getattr(jus.scraper("trf3"), metodo)(paginas=1, sistema_interamericano="☃")
+
+    assert len(responses.calls) == 0
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -299,14 +308,14 @@ def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
 @pytest.mark.parametrize("base", ["monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_monocraticas_nao_recusam_filtro_so_com_espacos(filtro, base):
     """A whitespace-only filter counts as absent, so the monocráticas do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
 
 
 @pytest.mark.parametrize("filtro", ["numero_classe", "legislacao"])
 @pytest.mark.parametrize("base", BASES_SEM_ACORDAOS)
 def test_cjsg_outras_bases_nao_recusam_filtro_de_acordaos_so_com_espacos(filtro, base):
     """A whitespace-only acórdãos filter counts as absent, so the other bases do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
 
 
 @pytest.mark.parametrize("valor", [0, -3, True])
@@ -375,6 +384,7 @@ def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
         ("acordaos", "QUINTA TURMA", "5ª Turma", "QUINTA TURMA"),
         ("acordaos", "QUINTA TURMA - 1A. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1a.  seção", "5ª Turma", "QUINTA TURMA - 1A"),
+        ("acordaos", "QUINTA TURMA - 1ª. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1A", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO",
          "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO"),
@@ -382,13 +392,18 @@ def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
          "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
         ("turmas_recursais", "11ª turma recursal de são paulo",
          "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
+        # Accents, "ª" typed as "a", double spaces and mixed case reach the same key.
+        ("acordaos", "  turma suplementar da primeira  SECAO ", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO",
+         "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO"),
+        ("turmas_recursais", "11a  Turma Recursal de SAO PAULO",
+         "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_orgao_manda_o_par_da_opcao_do_dropdown(mocker, base, orgao, rotulo, nome_indexado):
     """Label or indexed name selects one dropdown option; both fields come from it.
 
-    Matching ignores case and spacing and applies the form's ``1a. seção`` ->
+    Matching ignores accents, case and spacing and applies the form's ``1a. seção`` ->
     ``1A`` rewrite on both sides, so the column value of old acórdãos
     (``QUINTA TURMA - 1A. SEÇÃO``) and the indexed form (``QUINTA TURMA - 1A``)
     select the option whose ``data-val-jef`` is ``QUINTA TURMA - 1a. SEÇÃO``.

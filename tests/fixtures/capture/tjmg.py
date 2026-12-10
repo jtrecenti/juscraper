@@ -2,7 +2,7 @@
 
 Run from repo root::
 
-    pip install txtcaptcha    # required for live captcha decoding
+    uv pip install -e ".[captcha]"    # txtcaptcha, required for live captcha decoding
     python -m tests.fixtures.capture.tjmg
     python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
     python -m tests.fixtures.capture.tjmg sem_palavras   # only the form's refusal
@@ -41,11 +41,9 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
-is mocked out — the pytest contract patches ``txtcaptcha`` into
-``sys.modules`` with a stub. Capture, however, runs against the real
-backend and needs the real ``txtcaptcha`` installed locally; it is **not**
-listed in ``pyproject.toml`` because runtime users of the library don't
-need it unless they use TJMG.
+is mocked out — the pytest contracts use the ``txtcaptcha_falso`` fixture.
+Capture, however, runs against the real backend and needs the real
+``txtcaptcha`` installed locally (the optional ``[captcha]`` extra, also installed by its ``[tjmg]`` alias).
 """
 from __future__ import annotations
 

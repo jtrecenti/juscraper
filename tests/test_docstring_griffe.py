@@ -25,7 +25,7 @@ from pathlib import Path
 import griffe
 import pytest
 
-from tests.test_docstring_examples import RAIZ_PACOTE
+from tests._ast_do_pacote import RAIZ_PACOTE
 
 _FALHA_DE_PAR = "Failed to get '"
 # Um tipo (``pd.DataFrame``, ``dict[str, Any]``, ``str | None``) seguido de dois-pontos.

@@ -38,7 +38,6 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("tjsp", "cpopg"): _DETALHE,
     ("tjsp", "cposg"): _DETALHE,
     ("tjmg", "cposg"): _DETALHE,
-    ("trf1", "cpopg"): _DETALHE,
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,
@@ -47,6 +46,14 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("pdpj", "documentos"): _PDPJ_DETALHE,
     ("pdpj", "movimentos"): _PDPJ_DETALHE,
     ("pdpj", "partes"): _PDPJ_DETALHE,
+    ("stm", "baixar_modais"): (
+        "um modal por sample, pedido pelo id do acórdão, não busca; a entrada sem acórdão está em "
+        "tests/stm/test_modais_contract.py"
+    ),
+    ("stm", "movimentacoes"): (
+        "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
+        "colunas (samples/movimentacoes/vazio.html)"
+    ),
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

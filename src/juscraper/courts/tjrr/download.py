@@ -1,7 +1,6 @@
 """Downloads raw results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
 import re
 import time
-import unicodedata
 
 from bs4 import BeautifulSoup, Tag
 
@@ -10,11 +9,13 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
 )
+from juscraper.utils.texto import chave_de_comparacao
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -164,43 +165,39 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
     }
 
 
-def _norm_relator_key(s: str) -> str:
-    """Normaliza nome regimental para lookup: tira diacriticos e baixa caixa.
-
-    NFD separa cada caractere acentuado em base + combining mark
-    (``"Á"`` -> ``"A" + U+0301``); o filtro descarta os marks. Depois
-    ``casefold()`` baixa a caixa de forma agressiva (mais correta que
-    ``lower()`` em casos como ``"ß"``). Continua sendo igualdade exata —
-    nao habilita substring ou fuzzy.
-    """
-    nfd = unicodedata.normalize("NFD", s)
-    no_diacritics = "".join(c for c in nfd if not unicodedata.combining(c))
-    return no_diacritics.casefold()
-
-
 def _resolve_relator_values(
     relator: list[str], relator_map: dict[str, str]
 ) -> list[str]:
     """Resolve regimental names to the opaque bean values expected by the form.
 
-    Match e exato apos normalizacao ``_norm_relator_key`` — o usuario pode
-    digitar ``"cristovao suter"``, ``"Cristóvão Suter"`` ou
+    Match e exato entre as chaves de
+    :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
+    digitar ``"cristovao suter"``, ``"Cristóvão  Suter "`` ou
     ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
     igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
     nomes pelo primeiro componente. ``ValueError`` lista os nomes
     **canonicos** (UPPERCASE com acento) para o usuario corrigir.
+
+    Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
+    como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
+    vez de escolher um em silencio.
     """
-    normalized_lookup = {
-        _norm_relator_key(name): value for name, value in relator_map.items()
-    }
+    por_chave: dict[str, list[str]] = {}
+    for nome in relator_map:
+        por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
     resolved: list[str] = []
     unknown: list[str] = []
     for name in relator:
-        opaque = normalized_lookup.get(_norm_relator_key(name))
-        if opaque is None:
-            unknown.append(name)
+        candidatos = [name] if name in relator_map else por_chave.get(chave_de_comparacao(name), [])
+        if len(candidatos) > 1:
+            raise ValueError(
+                f"Relator {name!r} ambiguo no TJRR: corresponde a {candidatos}. "
+                "Passe o nome exatamente como no form."
+            )
+        if candidatos:
+            resolved.append(relator_map[candidatos[0]])
         else:
-            resolved.append(opaque)
+            unknown.append(name)
     if unknown:
         available = ", ".join(sorted(relator_map)) or "(nenhum encontrado no form)"
         raise ValueError(
@@ -482,6 +479,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 
@@ -503,6 +501,8 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) antes de cada requisição de
             paginação. Default 1.0; o client normalmente passa
             ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta, também quando só a página 1 é pedida.
 
     Raises:
         PaginaInesperadaError: A resposta da busca não é a página de
@@ -517,8 +517,9 @@ def cjsg_download_manager(
     first_html = _search(request_fn, form_fields, inp)
     paginas = inp.paginas_normalizadas
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
-    if paginas is not None and maior_pagina(paginas) == 1:
-        # Só a página 1: nada a contar nem a paginar.
+    if paginas is not None and maior_pagina(paginas) == 1 and retomada is None:
+        # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue
+        # para o laço comum, que a grava na pasta.
         return [first_html]
 
     # A busca abre na página 1, e dela saem o total e o form das demais: um
@@ -553,4 +554,5 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
         itens_da_pagina=_resultados,
+        retomada=retomada,
     )

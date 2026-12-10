@@ -21,6 +21,12 @@ regra:
   positiva vira busca vazia. O mypy já exige ``n_resultados`` na
   :class:`~juscraper.utils.pagination.Contagem`; o gate pega o ``None``
   escrito, que só vale para o portal que não publica o total.
+* **Índice de listas fora do ponto de entrada comum.** O portal cuja busca
+  responde com um índice de listas (``listas_da_janela`` na ``BuscaComTeto``)
+  chama ``baixar_com_teto``, que escolhe entre a divisão por data e o laço
+  comum com as mesmas conferências. ``baixar_dividindo_por_data`` ou
+  ``baixar_paginas_pedidas`` chamados no mesmo módulo são a decisão à mão
+  entre os dois caminhos, cada um com a sua conferência.
 * **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
   lê contagem, itens e chaves só por ela (CONTRIBUTING > Seleção de páginas >
   **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json`` chamados no
@@ -54,11 +60,12 @@ from __future__ import annotations
 
 import ast
 import re
-from pathlib import Path
+from collections.abc import Iterable
 
 import pytest
 
-RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado, nos_da_arvore
+
 PASTAS = ("courts", "aggregators")
 
 _CHAVES_DE_CONTAGEM = re.compile(
@@ -96,12 +103,17 @@ EXCECOES_LEITURA_JSON = {
         "a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
         "_total; itens e chave saem da RespostaJson",
     ),
-    "courts/trf3/download.py": (
+    "courts/_pje_api/download.py": (
         2,
         "size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
         "contagem nem a lista de itens; essas saem da RespostaJson",
     ),
 }
+
+EXCECOES_INDICE_FORA_DO_COMUM: dict[str, tuple[int, str]] = {}
+
+#: Os laços que contornam ``baixar_com_teto`` no módulo que declara um índice de listas.
+_LACOS_FORA_DO_COMUM = ("baixar_dividindo_por_data", "baixar_paginas_pedidas")
 
 #: Os leitores que, passados como ``lambda``, são a resposta lida à mão.
 _LEITORES = {"BuscaComTeto": ("itens", "contar_resultados", "chave"), "baixar_paginas_pedidas": ("itens_da_pagina",)}
@@ -147,71 +159,71 @@ def _default_de_contagem(no: ast.expr | ast.stmt) -> str | None:
     return None
 
 
-def defaults_de_contagem(codigo: str) -> list[tuple[int, str]]:
+def _nos(codigo: str | ast.AST) -> Iterable[ast.AST]:
+    """Os nós do código: o metateste passa o texto; a varredura do pacote, a árvore de :func:`arvores_do_pacote`."""
+    return ast.walk(ast.parse(codigo)) if isinstance(codigo, str) else nos_da_arvore(codigo)
+
+
+def defaults_de_contagem(codigo: str | ast.AST) -> list[tuple[int, str]]:
     """Lista ``(linha, forma)`` de cada default de contagem no código."""
-    nos = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.expr | ast.stmt))
+    nos = (no for no in _nos(codigo) if isinstance(no, ast.expr | ast.stmt))
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
-def _chamadas(codigo: str, nome: str) -> list[ast.Call]:
+def _chamadas(codigo: str | ast.AST, nome: str) -> list[ast.Call]:
     """As chamadas a ``nome`` (``nome(...)`` ou ``modulo.nome(...)``) no código."""
-    return [
-        no
-        for no in ast.walk(ast.parse(codigo))
-        if isinstance(no, ast.Call) and (getattr(no.func, "id", None) or getattr(no.func, "attr", None)) == nome
-    ]
+    return [no for no in _nos(codigo) if isinstance(no, ast.Call) and nome_chamado(no) == nome]
 
 
-def _argumentos(chamada: ast.Call, argumento: str) -> list[ast.expr]:
-    """Os valores passados em ``argumento=`` na chamada."""
-    return [k.value for k in chamada.keywords if k.arg == argumento]
-
-
-def _none(valor: ast.expr) -> bool:
+def _none(valor: ast.expr | None) -> bool:
     return isinstance(valor, ast.Constant) and valor.value is None
 
 
-def baixar_sem_itens_da_pagina(codigo: str) -> list[int]:
+def baixar_sem_itens_da_pagina(codigo: str | ast.AST) -> list[int]:
     """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``itens_da_pagina=`` (ou com o ``None`` literal)."""
     return sorted(
         chamada.lineno
         for chamada in _chamadas(codigo, "baixar_paginas_pedidas")
-        if all(_none(valor) for valor in _argumentos(chamada, "itens_da_pagina"))  # ausente também
+        if (valor := argumento_nomeado(chamada, "itens_da_pagina")) is None or _none(valor)
     )
 
 
-def contagem_sem_resultados(codigo: str) -> list[int]:
+def contagem_sem_resultados(codigo: str | ast.AST) -> list[int]:
     """Linhas das chamadas a ``Contagem`` com ``n_resultados=None`` literal."""
     return sorted(
         chamada.lineno
         for chamada in _chamadas(codigo, "Contagem")
-        if any(_none(valor) for valor in _argumentos(chamada, "n_resultados"))
+        if _none(argumento_nomeado(chamada, "n_resultados"))
     )
+
+
+def indice_fora_do_comum(codigo: str | ast.AST) -> list[int]:
+    """Linhas dos laços de :data:`_LACOS_FORA_DO_COMUM` no código que passa ``listas_da_janela=`` à ``BuscaComTeto``."""
+    if not any(argumento_nomeado(chamada, "listas_da_janela") for chamada in _chamadas(codigo, "BuscaComTeto")):
+        return []
+    return sorted(chamada.lineno for nome in _LACOS_FORA_DO_COMUM for chamada in _chamadas(codigo, nome))
 
 
 def _leitura_a_mao(chamada: ast.Call) -> int:
     """Quantas leituras à mão a chamada faz: 1 para ``contagem_json``/``itens_json``; os leitores em ``lambda``."""
-    nome = getattr(chamada.func, "id", None) or getattr(chamada.func, "attr", None) or ""
+    nome = nome_chamado(chamada) or ""
     if nome in ("contagem_json", "itens_json"):
         return 1
-    return sum(
-        isinstance(valor, ast.Lambda) for leitor in _LEITORES.get(nome, ()) for valor in _argumentos(chamada, leitor)
-    )
+    return sum(isinstance(argumento_nomeado(chamada, leitor), ast.Lambda) for leitor in _LEITORES.get(nome, ()))
 
 
-def leitura_json_a_mao(codigo: str) -> list[int]:
+def leitura_json_a_mao(codigo: str | ast.AST) -> list[int]:
     """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`, uma por leitura."""
-    chamadas = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.Call))
+    chamadas = (no for no in _nos(codigo) if isinstance(no, ast.Call))
     return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
 
 
 def _achados(regra) -> dict[str, list]:
-    achados = {}
-    for pasta in PASTAS:
-        for arquivo in sorted((RAIZ_PACOTE / pasta).rglob("*.py")):
-            if encontrados := regra(arquivo.read_text(encoding="utf-8")):
-                achados[arquivo.relative_to(RAIZ_PACOTE).as_posix()] = encontrados
-    return achados
+    return {
+        caminho: encontrados
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho.split("/", 1)[0] in PASTAS and (encontrados := regra(arvore))
+    }
 
 
 def _divergencias(achados: dict[str, list], excecoes: dict[str, tuple[int, str]]) -> dict[str, str]:
@@ -251,6 +263,29 @@ def test_contagem_com_n_resultados():
         "o portal que não publica o total, em EXCECOES_N_RESULTADOS com o motivo. "
         f"Divergências: {divergencias}"
     )
+
+
+def test_indice_de_listas_pelo_ponto_de_entrada_comum():
+    divergencias = _divergencias(_achados(indice_fora_do_comum), EXCECOES_INDICE_FORA_DO_COMUM)
+    assert not divergencias, (
+        "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
+        "chame baixar_com_teto(busca, paginas, inicio, fim, auto_chunk=, primeira=), que decide entre a divisão "
+        "e o laço comum e segue o índice nos dois (CONTRIBUTING > Seleção de páginas). Arquivo corrigido sai de "
+        f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("codigo", "esperado"),
+    [
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_dividindo_por_data(b, i, f)\n", [2]),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_paginas_pedidas(p, b, c)\n", [2]),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, auto_chunk=a)\n", []),
+        ("b = BuscaComTeto(itens=f)\nbaixar_dividindo_por_data(b, i, f)\n", []),
+    ],
+)
+def test_indice_fora_do_comum(codigo, esperado):
+    assert indice_fora_do_comum(codigo) == esperado
 
 
 def test_portal_json_le_pela_resposta():

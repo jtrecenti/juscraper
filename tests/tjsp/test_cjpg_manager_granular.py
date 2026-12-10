@@ -5,6 +5,7 @@ faz com o resultado ou o erro de cada arquivo, e não a extração dos campos,
 coberta em ``test_cjpg_single_granular.py``.
 """
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -57,10 +58,13 @@ def test_diretorio_com_arquivo_com_erro_levanta_coleta_parcial(tmp_path, caplog)
     _gravar(tmp_path / "pagina_1.html", _COM_RESULTADO.format(classe="A"))
     _gravar(tmp_path / "lote" / "pagina_2.htm", _COM_RESULTADO.format(classe="B"))
     _gravar(tmp_path / "lote" / "ruim.html", _COM_ERRO)
+    # Caminho relativo à pasta lida, para distinguir arquivos de mesmo nome em subpastas.
+    perdida = re.escape(str(Path("lote", "ruim.html")))
+    esperado = rf"cjpg: 1 de 3 página\(s\) em {re.escape(str(tmp_path.resolve()))} falharam: {perdida}\."
 
     with (
-        caplog.at_level(logging.ERROR, logger="juscraper.cjpg_parse"),
-        pytest.raises(ColetaParcialError, match=r"cjpg: 1 de 3 página\(s\) falharam: ruim\.html\.") as excecao,
+        caplog.at_level(logging.ERROR, logger="juscraper._esaj.parse"),
+        pytest.raises(ColetaParcialError, match=esperado) as excecao,
     ):
         cjpg_parse_manager(tmp_path)
 
@@ -144,7 +148,7 @@ def test_diretorio_em_que_todos_os_arquivos_falham_levanta_erro(tmp_path):
     with pytest.raises(
         ValueError,
         match=r"Nenhum dos 2 arquivo\(s\) em .+ pôde ser processado\. "
-        r"Primeiro erro, em ruim_[12]\.html: not enough values to unpack",
+        r"Primeiro erro, em ruim_[12]\.html: ValueError\('not enough values to unpack",
     ) as excecao:
         cjpg_parse_manager(tmp_path)
 

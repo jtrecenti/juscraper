@@ -17,8 +17,6 @@ from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
-    ContagemComTeto,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
@@ -35,6 +33,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
+from tests._helpers import com_nota
 
 P = selecao_de_paginas
 
@@ -475,14 +474,14 @@ def test_paginas_unicas_devolve_range_sem_percorrer():
     assert paginas_unicas(P(paginas)) is paginas
 
 
-def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
-    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam."""
+def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None, **kwargs):
+    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam, com ``nota``."""
     pedidas: list[int] = []
 
     def buscar(pagina: int) -> int:
         pedidas.append(pagina)
         if pagina in falhas:
-            raise ConnectionError(f"página {pagina}")
+            raise com_nota(ConnectionError(f"página {pagina}"), nota)
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
@@ -567,38 +566,6 @@ class TestTeto:
         recusar_alem_do_teto(None, 3, tribunal="TJXX")
 
 
-class TestContagemNoTeto:
-    """``avisar_contagem_no_teto``: a contagem que para no teto (ComunicaCNJ, Falcão) não diz o total real."""
-
-    TETO = ContagemComTeto("TJXX", 30, "data_julgamento")
-
-    @pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
-    def test_ultima_pagina_dentro_do_teto(self, por_pagina, ultima):
-        assert self.TETO.ultima_pagina(por_pagina) == ultima
-
-    @pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
-    def test_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(self, paginas):
-        mensagem = (
-            r"TJXX: a contagem parou no teto de 30 resultados.*para na página 3.*"
-            r"data_julgamento_inicio/data_julgamento_fim"
-        )
-        with pytest.warns(UserWarning, match=mensagem):
-            avisar_contagem_no_teto(self.TETO, P(paginas), 30, 3)
-
-    @pytest.mark.parametrize(
-        ("paginas", "n_resultados"),
-        [
-            ([1, 3], 30),  # no teto, mas a seleção cabe nele
-            (range(1, 4), 30),
-            (None, 29),  # abaixo do teto, a contagem é o total real
-            ([5], 29),
-        ],
-    )
-    def test_sem_aviso(self, paginas, n_resultados, recwarn):
-        avisar_contagem_no_teto(self.TETO, P(paginas), n_resultados, 3)
-        assert len(recwarn) == 0
-
-
 class TestColetaParcial:
     """``ler_parcial``: a falha com página pedida já baixada vira ``ColetaParcialError``."""
 
@@ -631,6 +598,22 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert "não puderam ser lidas (TypeError('item inesperado'))" in erro.value.__notes__[0]
+
+    def test_nota_do_erro_da_pagina_entra_na_mensagem(self):
+        """A nota (como a da pasta que ficou) sai na mensagem, que o ``{exc!r}`` não mostrava."""
+        with pytest.raises(ColetaParcialError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, nota="Os arquivos baixados ficaram em /tmp/x.")
+        assert "falhou (ConnectionError('página 3') Os arquivos baixados ficaram em /tmp/x), e a busca" in str(
+            erro.value
+        )
+
+    def test_nota_do_erro_de_leitura_entra_na_nota_da_falha(self):
+        def ler_quebrado(_brutos):
+            raise com_nota(TypeError("item inesperado"), "cjsg_parse: é o item 1 da lista de páginas brutas.")
+
+        with pytest.raises(ConnectionError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
+        assert "(TypeError('item inesperado') cjsg_parse: é o item 1 da lista" in erro.value.__notes__[0]
 
     def test_falha_na_primeira_requisicao_sobe_como_veio(self):
         with pytest.raises(ConnectionError):

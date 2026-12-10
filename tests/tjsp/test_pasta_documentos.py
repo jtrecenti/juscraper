@@ -11,7 +11,6 @@ from juscraper.courts._esaj.pasta import (
     PastaInesperadaError,
     documento_vinculado,
     documentos_vinculados,
-    gravar_pdf,
     pdf_pela_pasta,
 )
 from juscraper.courts.tjsp.cpopg_download import caminho_do_documento
@@ -130,22 +129,3 @@ def test_pdf_pela_pasta_recusa_corpo_sem_pdf():
 
     assert erro.value.motivo == "nao_pdf"
     assert erro.value.documento == "175634201"
-
-
-def test_gravar_pdf_nao_deixa_temporario_quando_a_troca_falha(tmp_path, mocker):
-    destino = tmp_path / "documentos" / "1.pdf"
-    mocker.patch.object(Path, "replace", side_effect=OSError("disco cheio"))
-
-    with pytest.raises(OSError, match="disco cheio"):
-        gravar_pdf(PDF_FALSO, destino)
-
-    assert list(destino.parent.iterdir()) == []
-
-
-def test_gravar_pdf_substitui_o_destino(tmp_path):
-    destino = tmp_path / "1.pdf"
-    destino.write_bytes(b"velho")
-
-    assert gravar_pdf(PDF_FALSO, destino) == destino
-    assert destino.read_bytes() == PDF_FALSO
-    assert list(tmp_path.iterdir()) == [destino]

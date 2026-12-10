@@ -1,60 +1,27 @@
-"""Coleta integral STF em janelas disjuntas, sem pressupor snapshot do índice."""
+"""Coleta STF na pasta antiga (``version`` 1), retomada até a 0.8.0.
+
+Legado: a coleta nova é a de :mod:`._coleta`, gravada pelo motor comum da
+retomada. Esta só continua a pasta gravada antes dele (:func:`._checkpoint.pasta_legada`)
+e sai na 0.8.0 junto de :mod:`._checkpoint`.
+"""
 
 from __future__ import annotations
 
 import math
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
 
 import pandas as pd
 
 from ...core.parse_utils import tabela
-from ...utils.divisao_por_data import partir_ao_meio
+from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
-from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
+from ._checkpoint import Attempt, Checkpoint, Window, utc_now
+from ._coleta import _bound, bounds_payload, document_ids, exact_total
 from ._input import LimitesDatas
 from .download import MAX_REGISTROS, build_payload
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 from .schemas import InputListarDecisoesSTF
-
-
-def exact_total(response: dict) -> int:
-    """Recusa totais aproximados ou que não representem contagens inteiras."""
-    try:
-        result = response["result"]
-        total = result["hits"]["total"]
-        valor = total["value"]
-        relacao = total["relation"]
-    except (KeyError, TypeError) as exc:
-        raise ValueError("Resposta STF sem contagem exata válida.") from exc
-    if relacao != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-        raise ValueError("A coleta STF exige total exato, com relation='eq'.")
-    return valor
-
-
-def bounds_payload(payload: dict, field: str) -> dict:
-    """Preserva base e classe, pois agregações ignoram post_filter."""
-    payload["aggs"] = {
-        "collection_bounds": {
-            "filter": payload["post_filter"],
-            "aggs": {
-                "lower": {"min": {"field": field, "format": "yyyy-MM-dd"}},
-                "upper": {"max": {"field": field, "format": "yyyy-MM-dd"}},
-                "missing": {"missing": {"field": field}},
-            },
-        },
-    }
-    return payload
-
-
-def _bound(value: dict) -> date:
-    try:
-        if "value_as_string" in value:
-            return date.fromisoformat(value["value_as_string"])
-        return datetime.fromtimestamp(value["value"] / 1000, tz=UTC).date()
-    except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
-        raise ValueError("Limite de data inválido na agregação STF.") from exc
 
 
 class Collection:
@@ -62,7 +29,7 @@ class Collection:
 
     def __init__(
         self,
-        buscar: Callable[[dict], dict],
+        buscar: Callable[[dict, int | None], dict],
         intervalo: float,
         entrada: InputListarDecisoesSTF,
         limites: LimitesDatas,
@@ -92,7 +59,7 @@ class Collection:
             "payload": build_payload(entrada, tamanho_pagina=0),
             "contract": "exact-counts-disjoint-days-id-order-v2",
         }
-        self.store = Checkpoint(entrada.checkpoint_dir, resume=entrada.resume, identity=identidade)
+        self.store = Checkpoint(entrada.retomada, identity=identidade)
         self.requested = False
 
     def payload(self, window: Window, page: int = 1, size: int = 0) -> dict:
@@ -123,12 +90,12 @@ class Collection:
             ]
         return payload
 
-    def request(self, payload: dict) -> dict:
-        """Espaça buscas e exige contagem exata em cada resposta."""
+    def request(self, payload: dict, page: int | None = None) -> dict:
+        """Espaça buscas e exige contagem exata em cada resposta; ``page`` vai para o erro."""
         if self.requested:
             time.sleep(self.intervalo)
         self.requested = True
-        resposta = self.buscar(payload)
+        resposta = self.buscar(payload, page)
         exact_total(resposta)
         return resposta
 
@@ -224,7 +191,8 @@ class Collection:
         seen: set[tuple[str, str]] = set()
         for page in pages:
             payload = self.payload(window, page, self.inp.tamanho_pagina)
-            response = self.request(payload)
+            # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
+            response = self.request(payload, page if self.pages is not None else None)
             if exact_total(response) != total:
                 raise ValueError("Contagem STF mudou durante a janela.")
             rows = parse_decisoes([response])

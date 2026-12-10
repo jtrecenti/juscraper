@@ -2,18 +2,24 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, cast
+from functools import partial
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns, corpo_json
-from juscraper.core.waf import eh_desafio_waf
+from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
+from juscraper.core.waf import requisitar_com_renovacao
+from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
+from ._checkpoint import AVISO_PASTA_LEGADA, pasta_legada
+from ._coleta import COLUNAS_DE_DATA, Coleta
 from ._collection import Collection
 from ._input import search_input
 from ._tls import _STFTLSAdapter
@@ -22,12 +28,10 @@ from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
-# O perfil ``cjsg`` não exige JSON (``expect_json``): o desafio do WAF chega
-# como HTTP 202 com HTML e é reconhecido depois da resposta, em ``_buscar``.
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
     "o objeto JSON da busca",
-    "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
+    "o portal respondeu um corpo de erro; tente de novo mais tarde",
 )
 
 
@@ -36,8 +40,8 @@ def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
     return "*" if pesquisa is None else pesquisa
 
 
-def _levantar_limite_da_api(resp: requests.Response) -> None:
-    """Converte o 403 de limite da API em ``ValueError``, sem retry.
+def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
+    """Converte o 403 de limite da API em ``BuscaRecusadaError`` (subclasse de ``ValueError``), sem retry.
 
     ``HTTPScraper`` repete todo 403 porque, em outros tribunais, ele e bloqueio
     transitorio de WAF. Aqui o 403 com ``detail`` e regra fixa da API (250 por
@@ -48,7 +52,7 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     corpo = corpo_json(resp)
     detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
-        raise ValueError(f"A API do STF recusou a busca: {detalhe}")
+        raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
 
 
 class STFScraper(HTTPScraper):
@@ -57,7 +61,7 @@ class STFScraper(HTTPScraper):
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
     def __init__(
@@ -97,24 +101,22 @@ class STFScraper(HTTPScraper):
     def _renovar_token(self) -> None:
         self.session.cookies.set(WAF_COOKIE, obter_waf_token())
 
-    def _post(self, payload: dict) -> requests.Response:
-        return self._request_with_retry(
-            "POST", BASE_URL, json=payload, perfil="cjsg", on_response=_levantar_limite_da_api
-        )
-
-    def _buscar(self, payload: dict) -> dict:
+    def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
-        resp = self._post(payload)
-        if eh_desafio_waf(resp):
-            self._renovar_token()
-            resp = self._post(payload)
-            if eh_desafio_waf(resp):
-                raise RuntimeError(
-                    "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
-                    "Aguarde alguns minutos antes de tentar outra vez."
-                )
-        dados = cast(dict, exigir_pagina(corpo_json(resp), _RESPOSTA_DA_BUSCA, url=BASE_URL))
+        resp = requisitar_com_renovacao(
+            self._request_with_retry,
+            "POST",
+            BASE_URL,
+            renovar=self._renovar_token,
+            tribunal="STF",
+            on_response=partial(_levantar_limite_da_api, pagina=pagina),
+            json=payload,
+            perfil="cjsg",
+        )
+        dados = exigir_pagina(
+            exigir_json(resp, dict, url=BASE_URL), _RESPOSTA_DA_BUSCA, pagina=pagina, url=BASE_URL
+        )
         validate_search_response(dados)
         return dados
 
@@ -129,8 +131,10 @@ class STFScraper(HTTPScraper):
         Com ``paginas=None``, divide buscas acima do teto em janelas de datas
         disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
         IDs, sem garantir snapshot: alterações que conservam o total podem passar.
-        Checkpoints retomam janelas completas como observações datadas; uma janela
-        incompleta reinicia na página 1, sem unir tentativas.
+        A ``retomada`` não pede de novo a janela concluída, que fica como
+        observação datada; a incompleta é contada de novo e continua de onde
+        parou, ou, se a contagem dela mudou desde a sessão anterior, recomeça na
+        página 1 com ``UserWarning``, sem unir tentativas.
 
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
@@ -161,21 +165,47 @@ class STFScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos.
                 * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
-                * ``checkpoint_dir`` (str | Path | None): Diretório opcional de páginas
-                  e manifesto. Sem ele, não grava arquivos. Diretório ocupado
-                  exige retomada compatível, nunca é sobrescrito por coleta nova.
-                * ``resume`` (bool): Retoma o checkpoint compatível. Default ``False``.
+                * ``retomada`` (str | Path | None): Pasta da coleta retomável,
+                  no formato comum (cada página em Parquet, cada janela de
+                  datas à parte). Sem ela, não grava arquivos. A pasta com a
+                  coleta da mesma busca é retomada; a vazia ou ausente começa
+                  uma coleta nova; a de outra busca, com o manifesto corrompido ou
+                  com outros arquivos levanta ``PastaRecusadaError`` antes de requisitar e
+                  nunca é sobrescrita. A pasta no formato antigo do STF
+                  (gravada até a 0.6.0) continua sendo lida e retomada, com
+                  ``DeprecationWarning``, até a 0.8.0. ``checkpoint_dir`` é o
+                  nome antigo, deprecado, e ``resume`` é deprecado e ignorado
+                  (os dois com ``DeprecationWarning``).
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
-                alterada, IDs inválidos ou checkpoint incompatível/corrompido.
-            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                com ``result`` (página de manutenção ou do proxy, corpo de erro).
-                Subclasse de ``ValueError``.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright não está instalado.
+                alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
+                quando a pasta de ``retomada`` é de outra busca, tem o
+                manifesto corrompido, tem outros arquivos ou guarda IDs duplicados entre
+                janelas concluídas.
+            ColetaParcialError: Com ``retomada``, quando a coleta para (por
+                qualquer dos erros daqui) com alguma página gravada: o
+                ``.resultado`` traz o que está na pasta, e o erro original fica
+                em ``__cause__``. Repetir a mesma chamada baixa só o que falta.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
+            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
+                ``result`` (corpo de erro), com a página pedida. Subclasse de
+                ``ValueError``. A subclasse ``BuscaRecusadaError`` sai quando a
+                API recusa a busca (403 com ``detail``, como o limite de
+                documentos por consulta), com a mensagem dela.
+            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
+                falhos.
+            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
+                ausente, cookie não emitido no prazo). Subclasse de
+                ``BotChallengeBlockedError``, não de ``RuntimeError``.
+            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Uma linha por documento, com ``processo``, ``classe``,
@@ -193,20 +223,25 @@ class STFScraper(HTTPScraper):
             :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
+        resolver_checkpoint_deprecado(kwargs)
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             _pesquisa_ou_tudo(pesquisa), kwargs,
         )
-        df = Collection(self._buscar, self.sleep_time, inp, limites).run()
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+        if pasta_legada(inp.retomada):  # o formato antigo do STF, até a 0.8.0
+            avisar(AVISO_PASTA_LEGADA.format(pasta=inp.retomada), DeprecationWarning)
+            df = Collection(self._buscar, self.sleep_time, inp, limites).run()
+        else:
+            df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
+        coerce_date_columns(df, COLUNAS_DE_DATA)
         return df
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
         """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
 
         Uma requisição com ``size=0``. Aceita os mesmos filtros de
-        :meth:`listar_decisoes`, exceto ``tamanho_pagina``, ``checkpoint_dir`` e ``resume``.
+        :meth:`listar_decisoes`, exceto ``tamanho_pagina`` e ``retomada``.
 
         Args:
             pesquisa: Termos na sintaxe do portal. ``None`` conta tudo o
@@ -228,11 +263,22 @@ class STFScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                com ``result`` (página de manutenção ou do proxy, corpo de erro).
-                Subclasse de ``ValueError``.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright não está instalado.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
+            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
+                ``result`` (corpo de erro). Subclasse de ``ValueError``. A
+                subclasse ``BuscaRecusadaError`` sai quando a API recusa a
+                busca (403 com ``detail``), com a mensagem dela.
+            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
+                falhos.
+            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
+                ausente, cookie não emitido no prazo). Subclasse de
+                ``BotChallengeBlockedError``, não de ``RuntimeError``.
+            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e

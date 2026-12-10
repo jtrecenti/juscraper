@@ -12,12 +12,13 @@ from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
-from .cposg_download import PERFIL_CPOSG
+from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
-from .cposg_parse import extract_partes_ids
 from .download import PERFIL_CJSG
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
@@ -31,7 +32,9 @@ class TJMGScraper(HTTPScraper):
     que o raspador resolve com o
     `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_. O portal marca o
     captcha como validado uma vez por sessão, então a paginação reaproveita a
-    mesma sessão HTTP depois da primeira resolução.
+    mesma sessão HTTP depois da primeira resolução. A consulta de 2a instância
+    (``cposg``) pede o mesmo captcha em parte do dia. Quando a validação expira
+    (HTTP 401), o raspador resolve o captcha de novo e repete o pedido.
 
     Os dois portais derrubam conexões e travam respostas de forma
     intermitente (#440). Os perfis HTTP ``"cjsg"`` e ``"cposg"`` repetem a
@@ -97,7 +100,7 @@ class TJMGScraper(HTTPScraper):
         *,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -105,7 +108,8 @@ class TJMGScraper(HTTPScraper):
         DataFrame).
 
         Returns:
-            HTML bruto de cada página baixada.
+            HTML bruto de cada página baixada; com ``retomada``, a pasta, que
+                :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJMG,
@@ -124,14 +128,20 @@ class TJMGScraper(HTTPScraper):
             auto_chunk=auto_chunk,
         )
 
-        return _cjsg_download(
+        return baixar_com_retomada(
             inp,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
+            tribunal="TJMG",
+            metodo="cjsg",
+            baixar=lambda retomada: _cjsg_download(
+                inp,
+                sleep_time=self.sleep_time,
+                request_fn=self._request_with_retry,
+                session=self.session,
+                retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         A página "muitos resultados" levanta ``ValueError``, como no
@@ -139,12 +149,13 @@ class TJMGScraper(HTTPScraper):
         levanta :class:`~juscraper.courts.tjmg.parse.TJMGBuscaSemListaError`.
 
         Args:
-            raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
+            raw_pages: Páginas devolvidas por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return _cjsg_parse(raw_pages)
+        return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJMG", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -201,6 +212,14 @@ class TJMGScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos. Backend:
                   ``dataPublicacaoInicial`` /
                   ``dataPublicacaoFinal``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam: na busca categorizada, a lista completa
+                  não é pedida de novo, e na dividida por data, nem a janela
+                  completa. Cada retomada abre a sessão do captcha e pede a
+                  página 1 da busca. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -226,6 +245,8 @@ class TJMGScraper(HTTPScraper):
                 data e em faixas longas.
             CaptchaEsgotadoError: O portal recusou o captcha em todas as
                 tentativas.
+            TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está
+                instalado.
             PaginaInesperadaError: O formulário que abre a sessão do captcha
                 não veio; a página 1 não é a lista de acórdãos nem o aviso de
                 nenhum resultado, ou traz acórdãos sem o total; ou uma página
@@ -264,8 +285,14 @@ class TJMGScraper(HTTPScraper):
         """
         raise NotImplementedError("TJMG does not implement cpopg.")
 
-    def _coerce_id_cnj(self, id_cnj: str | list[str], **kwargs: Any) -> list[str]:
-        """Valida via pydantic e devolve a lista de numeros so com digitos."""
+    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
+        """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.
+
+        O aviso de falhas abre com ``TJMGScraper.<metodo>`` e sai por
+        :func:`juscraper.core.avisos.avisar`, que o atribui ao codigo de quem
+        chamou o metodo publico, qualquer que seja o caminho ate ele. Com
+        ``retomada``, sai das linhas da pasta, depois que ela fecha.
+        """
         try:
             inp = InputCPOSGTJMG(id_cnj=id_cnj, **kwargs)
         except ValidationError as exc:
@@ -273,65 +300,81 @@ class TJMGScraper(HTTPScraper):
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         numeros = [clean_cnj(c) for c in raw]
-        invalid = [n for n in numeros if len(n) not in (17, 20)]
-        if invalid:
-            raise ValueError(
-                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
-                f"recebido: {invalid}"
+        if inp.retomada is None:
+            return _cposg_download(
+                numeros,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                metodo=f"TJMGScraper.{metodo}",
             )
-        return numeros
+        sem_consulta = 0
 
-    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any]) -> list[dict]:
-        """Corpo comum de :meth:`cposg_download` e :meth:`cposg`.
+        def baixar(retomada: Retomada | None) -> None:
+            nonlocal sem_consulta
+            _itens, sem_consulta = baixar_numeros(
+                numeros,
+                self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+                tabela_do_item=lambda item: _cposg_parse([item]),
+            )
 
-        O aviso de falhas sai por :func:`juscraper.core.avisos.avisar`, que o
-        atribui ao codigo de quem chamou o metodo publico, qualquer que seja
-        o caminho ate ele.
-        """
-        numeros = self._coerce_id_cnj(id_cnj, **kwargs)
-        return _cposg_download(
-            numeros,
-            request_fn=self._request_with_retry,
-            extract_partes_ids=extract_partes_ids,
-            sleep_time=self.sleep_time,
-        )
+        pasta = str(baixar_com_retomada(inp, tribunal="TJMG", metodo="cposg", unidade="item", baixar=baixar))
+        avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
+        return pasta
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
+    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict] | str:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
         Veja :meth:`cposg` para os formatos de número aceitos e o
         ``UserWarning`` emitido quando alguma consulta falha; aqui a falha
-        aparece como ``None`` no HTML correspondente.
+        aparece como ``None`` no HTML correspondente, com o motivo ao lado
+        (``motivo_falha`` e ``motivo_falha_partes`` de cada item).
 
         Args:
             id_cnj: CNJ ou número TJMG, ou lista deles, como em :meth:`cposg`.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cposg`; nome
+                desconhecido levanta ``TypeError``.
 
         Returns:
             Lista alinhada com ``id_cnj``, com um dicionário por processo,
-                que :meth:`cposg_parse` lê.
+                que :meth:`cposg_parse` lê: ``id_cnj``; ``resultado``, o HTML
+                da página de resultado ou ``None``; ``partes``, ``{número
+                TJMG: HTML ou None}`` de cada recurso com link de partes;
+                ``motivo_falha``, o motivo da página de resultado, também
+                ``nao_encontrado`` e ``resposta_inesperada`` com HTML
+                (``None`` quando ela traz recursos); e
+                ``motivo_falha_partes``, ``{número TJMG: motivo ou None}``,
+                com as chaves de ``partes``. Com ``retomada``, a pasta, com as
+                linhas de :meth:`cposg` de cada número, que :meth:`cposg_parse` lê.
         """
-        return self._download_cposg(id_cnj, kwargs)
+        return self._download_cposg(id_cnj, kwargs, "cposg_download")
 
-    def cposg_parse(self, raw: list[dict]) -> pd.DataFrame:
+    def cposg_parse(self, raw: list[dict] | PastaDeRetomada) -> pd.DataFrame:
         """Converte a saída de :meth:`cposg_download` em DataFrame.
 
         Args:
-            raw: Lista devolvida por :meth:`cposg_download`.
+            raw: Lista devolvida por :meth:`cposg_download`, ou a pasta de
+                ``retomada``.
 
         Returns:
             Uma linha por recurso, com as colunas descritas em :meth:`cposg`.
+                O parse não avisa: o aviso das falhas sai no download. Com a
+                página de resultado, o motivo sai dela; sem a página, do
+                ``motivo_falha`` do item (``None`` no item gravado antes dessa
+                chave existir).
         """
-        return _cposg_parse(raw)
+        return tabela_da_retomada(raw, _cposg_parse, tribunal="TJMG", metodo="cposg")
 
     def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
 
         Usa a consulta processual pública de 2a instância
-        (``www4.tjmg.jus.br/juridico/sf``), que não tem captcha. Um CNJ pode
-        ter vários recursos (apelação, embargos, agravo...); cada recurso vira
-        uma linha.
+        (``www4.tjmg.jus.br/juridico/sf``). Em parte do dia, o portal pede o
+        captcha numérico do TJMG e responde HTTP 401 até a sessão validá-lo; o
+        raspador o resolve com o ``txtcaptcha`` (extra ``[captcha]``), como no
+        :meth:`cjsg`, e repete a página. Um CNJ pode ter vários recursos
+        (apelação, embargos, agravo...); cada recurso vira uma linha.
 
         Args:
             id_cnj: CNJ (20 dígitos) ou número TJMG
@@ -339,35 +382,64 @@ class TJMGScraper(HTTPScraper):
                 ``processo_interno`` do :meth:`cjsg`). Máscara opcional.
                 Com CNJ, vem todos os recursos vinculados; com número TJMG,
                 só aquele recurso.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada número vai para ela assim que consultado,
+                  e repetir a chamada com os mesmos números e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro (``nao_encontrado`` fica); a tabela devolvida é
+                  a da pasta. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um número não tem 17 nem 20 dígitos.
+            ValidationError: Quando um número não tem 17 nem 20 dígitos.
+            TxtcaptchaAusenteError: Quando o portal pede o captcha e o pacote
+                opcional ``txtcaptcha`` não está instalado.
 
         Returns:
             Uma linha por recurso, com ``id_cnj``, ``processo``,
                 ``processo_interno``, ``segredo_justica``, ``situacao``,
                 ``secretaria``, ``classe``, ``assunto``, ``orgao_julgador``,
-                ``data_cadastramento``, ``data_distribuicao`` e ``partes``.
-                ``partes`` é uma lista de dicts ``{"tipo", "nome", "baixa",
-                "advogados"}``, com ``advogados`` = lista de ``{"oab", "nome"}``
-                (``oab`` como publicada, ou ``None`` quando ausente).
-                Números não encontrados geram uma linha só com ``id_cnj``.
-                ``partes`` fica ``None`` em dois casos, separados pela coluna
-                ``segredo_justica``: recurso em segredo de justiça
-                (``segredo_justica=True``) ou falha ao baixar a página de partes
-                (``segredo_justica=False``).
+                ``data_cadastramento``, ``data_distribuicao``, ``partes`` e
+                ``motivo_falha``. ``partes`` é uma lista de dicts ``{"tipo",
+                "nome", "baixa", "advogados"}``, com ``advogados`` = lista de
+                ``{"oab", "nome"}`` (``oab`` como publicada, ou ``None``
+                quando ausente). O número sem recurso gera uma linha só com
+                ``id_cnj`` e ``motivo_falha``, no vocabulário de
+                :data:`juscraper.core.failures.MOTIVOS_FALHA`:
+                ``nao_encontrado`` quando o portal responde "Nenhum processo
+                encontrado"; ``resposta_inesperada`` para uma página de
+                resultado fora do formato conhecido; ``http_<status>``,
+                ``retry_esgotado_<status>``, ``timeout`` ou ``conexao`` quando
+                a requisição falha; ``captcha_esgotado`` quando o portal recusa
+                o captcha em todas as tentativas ou quando o lote parou pelo
+                captcha. No recurso, ``motivo_falha`` é ``None``, salvo quando
+                a página de partes falhou: então ``partes`` fica ``None`` e
+                ``motivo_falha`` traz o motivo dela. ``partes=None`` com
+                ``motivo_falha=None`` é recurso em segredo de justiça
+                (``segredo_justica=True``).
 
         Avisos:
             ``UserWarning``: Quando alguma consulta falha: timeout, erro de
             conexão ou status retryable (403, 429, 5xx) que persistem
-            após as retentativas, ou outro erro HTTP, que não é repetido.
-            A mensagem lista os números afetados. Falha na
-            página de resultado gera a linha só com ``id_cnj``, igual a
-            um número não encontrado; falha na de partes deixa
-            ``partes=None``.
+            após as retentativas, captcha recusado em todas as tentativas,
+            ou outro erro HTTP, que não é repetido.
+            Também quando o portal diz não ter o número
+            (``nao_encontrado``) ou responde uma página de resultado fora do
+            formato conhecido. A mensagem dá a contagem e os três primeiros
+            números, com o motivo; a lista completa está em
+            ``motivo_falha``. Falha na página de resultado gera a linha só
+            com ``id_cnj`` e o motivo; falha na de partes deixa
+            ``partes=None`` no recurso, com o motivo. Com o captcha falhando
+            em 3 páginas seguidas (recusado em todas as tentativas, ou HTTP
+            401 mesmo depois de aceito), o lote para: as páginas seguintes
+            saem ``captcha_esgotado``, sem requisição, e o aviso diz que o
+            lote parou e quantas páginas ficaram sem consulta. A falha de
+            transporte da imagem do captcha ou da validação conta como
+            falha de transporte, e não para o lote.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -378,4 +450,4 @@ class TJMGScraper(HTTPScraper):
         See Also:
             :class:`InputCPOSGTJMG` / :class:`OutputCPOSGTJMG`.
         """
-        return self.cposg_parse(self._download_cposg(id_cnj, kwargs))
+        return self.cposg_parse(self._download_cposg(id_cnj, kwargs, "cposg"))

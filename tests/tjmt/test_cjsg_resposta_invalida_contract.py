@@ -22,16 +22,18 @@ ENVELOPE_DE_ERRO = '{"success": false, "errorMessage": "Falha interna na consult
 
 
 @pytest.mark.parametrize(
-    ("corpo", "content_type", "tentativas"),
+    ("corpo", "content_type", "tentativas", "forma_errada"),
     [
         # O perfil ``busca`` exige JSON: o HTML é retentado antes de levantar.
-        (HTML, "text/html", 3),
-        ("[]", "application/json", 1),
+        (HTML, "text/html", 3, False),
+        ("[]", "application/json", 1, True),
     ],
     ids=["html-200", "lista-no-topo"],
 )
 @responses.activate
-def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(mocker, corpo, content_type, tentativas):
+def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(
+    mocker, corpo, content_type, tentativas, forma_errada
+):
     mocker.patch("time.sleep")
     _add_config()
     responses.add(responses.GET, API_URL, body=corpo, status=200, content_type=content_type)
@@ -45,6 +47,12 @@ def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(mocker, c
     assert API_URL in str(erro)
     assert corpo in str(erro)
     assert erro.attempts == tentativas
+    # ``TJMTJSONInvalidoError`` é refeito do erro original e guarda todos os atributos dele.
+    original = erro.__cause__
+    assert isinstance(original, InvalidJSONResponseError)
+    assert erro.forma_errada is forma_errada
+    assert vars(erro) == vars(original)
+    assert erro.args == original.args
     assert len(chamadas_para(API_URL)) == tentativas
     assert motivo_falha(erro) == "json_invalido"
     # A cópia do erro levantado, com a causa encadeada; copy e deepcopy da

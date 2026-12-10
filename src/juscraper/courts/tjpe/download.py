@@ -12,25 +12,42 @@ import functools
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
+from dataclasses import dataclass, field
+from datetime import date
+from typing import TYPE_CHECKING
 
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
+from juscraper.core.failures import descrever_erro, texto_do_erro
 from juscraper.core.http import RequestFn
+from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
+from juscraper.utils.divisao_por_data import baixar_com_teto
 from juscraper.utils.pagination import (
     AvisoVazio,
     PaginaEsperada,
-    baixar_paginas_pedidas,
-    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
+    recusar_alem_do_teto,
 )
+from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
 
-from .parse import cjsg_parse, is_results_page, recusa_da_busca
+from .parse import (
+    CELULA_DO_DOCUMENTO,
+    arvore_da_pagina,
+    cjsg_parse,
+    documentos_da_pagina,
+    is_results_page,
+    recusa_da_busca,
+    tabela_dos_documentos,
+)
 from .schemas import InputCJSGTJPE, TipoDecisao
+
+if TYPE_CHECKING:
+    from juscraper.utils.pagination import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +58,20 @@ ESCOLHA_URL = f"{BASE_URL}/escolhaResultado.xhtml"
 RESULTADO_URL = f"{BASE_URL}/resultado.xhtml"
 
 RESULTS_PER_PAGE = 5
+
+# Teto de documentos por busca. O portal entrega os 1000 primeiros de
+# acórdãos e monocráticas somados, e só depois separa os tipos: na escolha
+# com os dois tipos marcados, a busca cortada soma exatamente 1000 (953 + 47
+# em "dano moral", 847 + 153 nesse termo em 2011), e a contagem de um tipo
+# só fica abaixo disso, até em zero (as monocráticas de "dano moral" em 2025,
+# com 107 só em janeiro). A página pedida além da última repete a última.
+# Sondagem de 01/12/2026: os anos de "dano moral" somam 16.691 acórdãos,
+# contra 988 na busca sem data.
+MAX_RESULTS = 1000
+# Início das janelas da divisão quando a busca não tem data inicial: o
+# acórdão mais antigo do acervo é de 22/10/1979 (busca só por data, nos
+# físicos; nenhum eletrônico antes de 2008), em 01/12/2026.
+PISO_DATA_JULGAMENTO = date(1979, 1, 1)
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
@@ -55,6 +86,8 @@ DEFAULT_SUBMIT_ID = "formPesquisaJurisprudencia:j_id101"
 
 # Cascata da contagem: o cabeçalho "Documentos encontrados: N" da página de
 # resultados e as células "N documentos encontrados" da página de escolha.
+# O cabeçalho fica no plural mesmo com 1 documento; a célula da escolha, não:
+# "1 documento encontrado" (01/12/2026, sample ``um_documento_escolha.html``).
 _CLASSE_DA_ESCOLHA = "escolha-resultado-table"
 _TABELA_DA_ESCOLHA = f"div.{_CLASSE_DA_ESCOLHA}"
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
@@ -62,19 +95,15 @@ _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
     f"{_TABELA_DA_ESCOLHA} td.text-right",
 )
 _ROTULO_RE = re.compile(r"Documentos\s+encontrados:\s*(\d+)", re.IGNORECASE)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    _ROTULO_RE,
-    re.compile(r"(\d+)\s+documentos\s+encontrados", re.IGNORECASE),
-)
+# O texto do link de cada tipo na escolha. Sem o número, casaria com o aviso
+# "Nenhum documento encontrado".
+# Com 1000 documentos, o número vem com o ponto de milhar: "1.000 documentos encontrados".
+_LINK_DE_DOCUMENTOS_RE = re.compile(r"(\d[\d.]*)\s+documentos?\s+encontrados?", re.IGNORECASE)
+_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (_ROTULO_RE, _LINK_DE_DOCUMENTOS_RE)
 # O portal põe o aviso numa célula da tabela de escolha do tipo, no lugar do
-# link "N documentos encontrados" (samples ``no_results*.html``). A outra
+# link do tipo (samples ``no_results*.html``). A outra
 # célula da linha só traz o rótulo do tipo.
 _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento encontrado",))
-
-# Cada documento da lista (:func:`~.parse.is_results_page`) traz o seu índice
-# na busca inteira num ``input.resultadoIndexHid`` (1 a 5 na página 1, 6 a 10
-# na página 2).
-_INDICE_DO_DOCUMENTO = re.compile(r'<input(?=[^>]*\bclass="resultadoIndexHid")[^>]*\bvalue="(\d+)"')
 
 
 def extract_viewstate(html: str) -> str:
@@ -87,7 +116,7 @@ def extract_viewstate(html: str) -> str:
     return match.group(1)
 
 
-def extract_total_docs(html: str) -> int | None:
+def extract_total_docs(html: str | Tag) -> int | None:
     """Lê o total de documentos do cabeçalho ou da página de escolha (refs #87).
 
     Sem os seletores, o HTML da página (``fallback_html``) só é lido com o
@@ -95,12 +124,15 @@ def extract_total_docs(html: str) -> int | None:
     encontrados" numa ementa não vira total. O aviso de busca vazia só vale
     quando nenhuma contagem aparece, e só nas células da tabela de escolha.
 
+    Args:
+        html: A página, ou a página já lida, para não lê-la de novo.
+
     Returns:
         O total; ``None`` quando a página não traz a contagem nem o aviso de
             busca vazia (markup novo, resposta parcial). O download levanta
             nesse caso, por :func:`contagem_pelos_resultados`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     n = extract_count_with_cascade(soup, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
     if n is None:
         n = extract_count_with_cascade(
@@ -110,16 +142,17 @@ def extract_total_docs(html: str) -> int | None:
 
 
 def _tem_link_de_documentos(soup: Tag) -> bool:
-    """Diz se a tabela da escolha traz algum link ``N documentos encontrados``."""
+    """Diz se a tabela da escolha traz algum link do tipo (:data:`_LINK_DE_DOCUMENTOS_RE`)."""
     links = soup.select(f"{_TABELA_DA_ESCOLHA} a")
-    return any("documentos encontrados" in link.get_text().lower() for link in links)
+    return any(_LINK_DE_DOCUMENTOS_RE.search(link.get_text()) for link in links)
 
 
 def is_escolha_page(html: str) -> bool:
     """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
     É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
-    documentos encontrados``. A página sem a classe da tabela não é parseada.
+    documentos encontrados`` ou ``1 documento encontrado``. A página sem a
+    classe da tabela não é parseada.
     """
     return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(BeautifulSoup(html, "html.parser"))
 
@@ -128,7 +161,7 @@ def is_sem_resultados_page(html: str) -> bool:
     """Diz se o portal respondeu que nenhum tipo de decisão tem documento.
 
     É a página de escolha em que algum tipo pedido traz ``Nenhum documento
-    encontrado`` e nenhum traz o link ``N documentos encontrados``. O aviso
+    encontrado`` e nenhum traz o link com o número de documentos. O aviso
     só conta na tabela de escolha: na página de resultados, uma ementa pode
     citar a frase. A página sem a classe da tabela não é parseada.
     """
@@ -136,6 +169,19 @@ def is_sem_resultados_page(html: str) -> bool:
         return False
     soup = BeautifulSoup(html, "html.parser")
     return _AVISO_VAZIO.presente(soup) and not _tem_link_de_documentos(soup)
+
+
+def _e_resposta_da_busca(html: str) -> bool:
+    """A lista, a escolha do tipo (:func:`is_escolha_page`) ou o aviso de busca vazia (:func:`is_sem_resultados_page`).
+
+    O HTML fora da lista é lido uma vez só, e só com a classe da tabela de escolha.
+    """
+    if is_results_page(html):
+        return True
+    if _CLASSE_DA_ESCOLHA not in html:
+        return False
+    soup = BeautifulSoup(html, "html.parser")
+    return _tem_link_de_documentos(soup) or _AVISO_VAZIO.presente(soup)
 
 
 # Cada etapa do fluxo JSF confere a resposta antes de ler o ViewState ou a
@@ -152,7 +198,7 @@ _FORMULARIO = PaginaEsperada(
 _BUSCA = PaginaEsperada(
     "TJPE",
     "passo 2: busca",
-    lambda html: is_results_page(html) or is_escolha_page(html) or is_sem_resultados_page(html),
+    _e_resposta_da_busca,
     "a lista de resultados, a escolha do tipo ou o aviso de busca vazia",
     _SESSAO_EXPIRADA,
 )
@@ -162,20 +208,9 @@ _ESCOLHA = PaginaEsperada(
 _PAGINA = _ESCOLHA._replace(etapa="paginação")
 
 
-def _documentos(html: str) -> tuple[int, list[str]]:
-    """Documentos da lista e o índice de cada um na busca, a chave contra a página repetida.
-
-    Um ``input.resultadoIndexHid`` por documento.
-    Toda página que chega ao laço já passou por :func:`exigir_pagina` (a 1 no
-    passo 2 ou 3, as demais em :func:`step4_paginate`): é sempre a lista.
-    """
-    indices = _INDICE_DO_DOCUMENTO.findall(html)
-    return len(indices), indices
-
-
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
     """Diz se o link é o de resultados e se a primeira célula da sua linha rotula o tipo pedido."""
-    if "documentos encontrados" not in link.get_text():
+    if not _LINK_DE_DOCUMENTOS_RE.search(link.get_text()):
         return False
     celula = link.find_parent("td")
     if not celula:
@@ -209,19 +244,6 @@ def extract_escolha_button_id(html: str, tipo: str = "Acórdãos") -> str:
     )
 
 
-def tipo_zerado_na_escolha(html: str, tipo: str) -> bool:
-    """Diz se a linha do ``tipo`` na escolha traz ``Nenhum documento encontrado`` no lugar do link.
-
-    A linha fora do formato conhecido não conta como zerada.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    # Com a linha, o seletor do aviso casa as células dela (o ``div`` é ancestral).
-    return any(
-        _rotulo_da_linha(linha) == tipo and _AVISO_VAZIO.presente(linha)
-        for linha in soup.select(f"{_TABELA_DA_ESCOLHA} tr")
-    )
-
-
 def extract_pagination_ids(html: str) -> tuple[str, str]:
     """Extract the form ID and datascroller ID for AJAX pagination."""
     # The datascroller ID reveals the form ID (e.g. "j_id81:j_id87")
@@ -243,15 +265,15 @@ def extract_pagination_ids(html: str) -> tuple[str, str]:
 
 
 def extract_submit_id(search_html: str) -> str:
-    """Extract the form submit button ID from the consulta.xhtml HTML.
+    """O id do botão "Pesquisar" na página de consulta (``consulta.xhtml``).
 
-    The ID comes from a ``jsfcljs(..., {'<form>:<id>':'...'}...)>Pesquisar``
-    JavaScript call. Falls back to :data:`DEFAULT_SUBMIT_ID` quando o regex
-    nao casa (defensivo — historicamente estavel).
+    O id vem do ``onclick`` do link ``<a>Pesquisar</a>``:
+    ``jsfcljs(document.getElementById('<form>'),{'<form>:<id>':'...'},'')``.
+    Sem ele, vale :data:`DEFAULT_SUBMIT_ID`.
     """
     match = re.search(
-        r"jsfcljs\([^)]+\{'(formPesquisaJurisprudencia:[^']+)'"
-        r"[^)]*\)[^>]*>Pesquisar",
+        r"jsfcljs\(document\.getElementById\('formPesquisaJurisprudencia'\),"
+        r"\{'(formPesquisaJurisprudencia:[^']+)'[^>]*>Pesquisar<",
         search_html,
     )
     return match.group(1) if match else DEFAULT_SUBMIT_ID
@@ -343,7 +365,15 @@ def step3_choose_tipo(
     escolha_html: str,
     tipo: str = "Acórdãos",
 ) -> tuple[str, str]:
-    """POST to choose Acordaos or Decisoes Monocraticas; return (results HTML, ViewState)."""
+    """POST to choose Acordaos or Decisoes Monocraticas; return (results HTML, ViewState).
+
+    A lista devolvida é conferida pelo tipo (:func:`_exigir_tipo`): em
+    ``"todos"``, o segundo tipo é escolhido na mesma sessão, e a resposta que
+    repetisse a lista do primeiro passaria pela conferência da página.
+
+    Raises:
+        PaginaInesperadaError: A resposta não é a lista, ou traz blocos do outro tipo.
+    """
     button_id = extract_escolha_button_id(escolha_html, tipo)
 
     data = {
@@ -353,8 +383,30 @@ def step3_choose_tipo(
     }
     resp = request_fn("POST", ESCOLHA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    html = exigir_pagina(resp.text, _ESCOLHA, pagina=1, url=ESCOLHA_URL)
+    html = _exigir_tipo(exigir_pagina(resp.text, _ESCOLHA, pagina=1, url=ESCOLHA_URL), tipo, _ESCOLHA, 1, ESCOLHA_URL)
     return html, extract_viewstate(html)
+
+
+def _exigir_tipo(html: str, tipo: str, etapa: PaginaEsperada, pagina: int, url: str) -> str:
+    """Devolve a página da lista de ``tipo``; levanta se ela traz blocos do outro tipo (:data:`_BLOCO_DO_TIPO`).
+
+    Confere a ausência do rótulo do outro tipo, e não a presença do rótulo
+    do ``tipo``: o bloco sem o texto da decisão não reprova a página.
+
+    Raises:
+        PaginaInesperadaError: A página traz o rótulo do texto do outro tipo.
+    """
+    outro = _MONOCRATICAS if tipo == _ACORDAOS else _ACORDAOS
+    if _BLOCO_DO_TIPO[outro].search(html):
+        raise PaginaInesperadaError(
+            f"{etapa.tribunal} {etapa.etapa}: a lista de {tipo!r} veio com blocos de {outro!r}, como a lista do "
+            "outro tipo.",
+            tribunal=etapa.tribunal,
+            etapa=etapa.etapa,
+            pagina=pagina,
+            url=url,
+        )
+    return html
 
 
 def step4_paginate(
@@ -386,6 +438,19 @@ def step4_paginate(
     return exigir_pagina(resp.text, _PAGINA, pagina=page_number, url=RESULTADO_URL)
 
 
+def _paginar_lista(
+    request_fn: RequestFn, viewstate: str, pagina_1: str, pesquisa: str | None, tipo: str
+) -> Callable[[int], str]:
+    """A página (1-based) da lista de ``tipo`` aberta em ``pagina_1``, conferida pelo tipo (:func:`_exigir_tipo`)."""
+    ids = extract_pagination_ids(pagina_1)
+
+    def paginar(pagina: int) -> str:
+        html = step4_paginate(request_fn, viewstate, ids, pesquisa or "", pagina)
+        return _exigir_tipo(html, tipo, _PAGINA, pagina, RESULTADO_URL)
+
+    return paginar
+
+
 #: Os meios de tramitação que a busca sem ``meio_tramitacao`` pede, nesta ordem.
 MEIOS_DE_TRAMITACAO: tuple[str, ...] = ("FISICO", "ELETRONICO")
 
@@ -400,17 +465,125 @@ def _avisar_busca_vazia(pesquisa: str | None, onde: str = "") -> None:
     )
 
 
+def contagens_da_escolha(html: str) -> dict[str, int]:
+    """Documentos de cada tipo na página de escolha, pelo rótulo da linha (``"Acórdãos"``).
+
+    Lê o link ``N documentos encontrados`` (com o ponto de milhar de
+    ``1.000`` e o singular ``1 documento encontrado``) ou o aviso ``Nenhum
+    documento encontrado``, que conta zero.
+
+    Raises:
+        PaginaInesperadaError: Uma linha da tabela traz o rótulo do tipo sem a
+            contagem nem o aviso, ou a tabela não traz linha de tipo.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    contagens: dict[str, int] = {}
+    for linha in soup.select(f"{_TABELA_DA_ESCOLHA} tr"):
+        if not (rotulo := _rotulo_da_linha(linha)):
+            continue
+        if achado := _LINK_DE_DOCUMENTOS_RE.search(linha.get_text(" ", strip=True)):
+            contagens[rotulo] = int(achado.group(1).replace(".", ""))
+        elif _AVISO_VAZIO.presente(linha):
+            contagens[rotulo] = 0
+        else:
+            contagens = {}
+            break
+    if not contagens:
+        raise PaginaInesperadaError(
+            "TJPE passo 2: busca: a escolha do tipo não traz a contagem de documentos de cada tipo.",
+            tribunal="TJPE",
+            etapa="passo 2: busca",
+            url=CONSULTA_URL,
+        )
+    return contagens
+
+
+_ACORDAOS = "Acórdãos"
+_MONOCRATICAS = "Decisões Monocráticas"
+_ROTULO_DO_TIPO: dict[str, str] = {"acordaos": _ACORDAOS, "monocraticas": _MONOCRATICAS}
+# O rótulo do texto da decisão em cada bloco da lista: "Acórdão" nos acórdãos,
+# "Decisão" nas monocráticas (com entidades HTML na página 1, sem elas no XML
+# da paginação).
+_BLOCO_DO_TIPO = {
+    _ACORDAOS: re.compile(r"Ac(?:&oacute;|ó)rd(?:&atilde;|ã)o\s*</label>"),
+    _MONOCRATICAS: re.compile(r"Decis(?:&atilde;|ã)o\s*</label>"),
+}
+
+
+@dataclass(frozen=True)
+class _Escolha:
+    """A busca aberta numa sessão JSF, com os dois tipos marcados: a página de escolha e o ViewState dela.
+
+    ``contagens`` é a contagem de cada tipo (:func:`contagens_da_escolha`);
+    zero em cada um quando o portal respondeu "Nenhum documento encontrado".
+    """
+
+    html: str
+    viewstate: str
+    contagens: dict[str, int]
+
+    @property
+    def soma(self) -> int:
+        """Acórdãos e monocráticas somados, o número que o teto corta."""
+        return sum(self.contagens.values())
+
+    def com_documentos(self, rotulos: tuple[str, ...]) -> list[str]:
+        """Os tipos de ``rotulos`` com documento nesta escolha, na ordem pedida: os que viram lista."""
+        return [rotulo for rotulo in rotulos if self.contagens.get(rotulo)]
+
+
+def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -> _Escolha:
+    """Faz os passos 1 e 2 com os dois tipos marcados e lê a escolha.
+
+    Sempre os dois tipos, qualquer que seja ``inp.tipo_decisao``: só a soma
+    deles na escolha diz se a busca chegou ao teto (:data:`MAX_RESULTS`).
+    A busca de um tipo só também perde documentos dele: em janeiro de 2010,
+    "dano moral" nos físicos dava 38 acórdãos, e pela escolha 39, os mesmos
+    e mais um (01/12/2026).
+    """
+    search_html, vs = step1_get_session(request_fn)
+    time.sleep(sleep_time)
+    html, vs = step2_post_search(request_fn, vs, inp.model_copy(update={"tipo_decisao": "todos"}), search_html)
+    if is_results_page(html):  # com os dois tipos, o portal responde com a escolha
+        raise PaginaInesperadaError(
+            "TJPE passo 2: busca: com os dois tipos marcados, o portal devolveu a lista de resultados, "
+            "e não a escolha do tipo, que traz a contagem de cada um.",
+            tribunal="TJPE",
+            etapa="passo 2: busca",
+            url=CONSULTA_URL,
+        )
+    return _Escolha(html, vs, contagens_da_escolha(html))
+
+
+def _rotulos_pedidos(tipo_decisao: TipoDecisao) -> tuple[str, ...]:
+    """Os tipos a baixar, na ordem em que saem: em ``"todos"``, os acórdãos e depois as monocráticas."""
+    return (_ACORDAOS, _MONOCRATICAS) if tipo_decisao == "todos" else (_ROTULO_DO_TIPO[tipo_decisao],)
+
+
 def cjsg_download(
     inp: InputCJSGTJPE,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     ao_vazio: Callable[[str | None], None] = _avisar_busca_vazia,
+    retomada: "Retomada | None" = None,
 ) -> list[str]:
     """Download raw HTML pages from the TJPE jurisprudence search.
 
     Faz uma busca só, com ``inp.meio_tramitacao`` como veio; a busca sem
-    meio, que pede os dois, é :func:`cjsg_download_dos_meios`.
+    meio, que pede os dois, é :func:`cjsg_download_dos_meios`. A busca vai
+    sempre com os dois tipos de decisão marcados, e a página de escolha, que
+    traz a contagem dos dois (:func:`_abrir_busca`), é o índice de listas de
+    :func:`~juscraper.utils.divisao_por_data.baixar_com_teto`: cada tipo
+    pedido com documentos é uma lista, baixada na mesma sessão. Em
+    ``"todos"``, os acórdãos e depois as monocráticas, e ``paginas`` vale
+    para cada um.
+
+    O portal entrega no máximo :data:`MAX_RESULTS` documentos por busca,
+    somados os dois tipos. Com ``paginas=None`` e ``inp.auto_chunk``, a busca
+    que chega ao teto é dividida por data de julgamento e baixada inteira; a
+    que não chega vai ao laço de páginas comum. A escolha entre os dois fica
+    em ``baixar_com_teto``.
 
     Args:
         inp: Filtros validados da busca (datas já no formato do formulário;
@@ -425,78 +598,239 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira; o client passa ``self.sleep_time``.
         ao_vazio: Chamada com ``inp.pesquisa`` quando o portal responde
-            "Nenhum documento encontrado"; o padrão avisa.
-            :func:`cjsg_download_dos_meios` anota o meio vazio e avisa só
-            quando os dois voltam assim.
+            "Nenhum documento encontrado" aos tipos pedidos, numa busca abaixo
+            do teto, ou quando a busca dividida não traz documento; o padrão
+            avisa. :func:`cjsg_download_dos_meios` anota o meio vazio e avisa
+            só quando os dois voltam assim.
+        retomada: A pasta da coleta retomável (ou a parte dela do meio),
+            repassada a ``baixar_com_teto``: a lista de cada tipo grava na sua
+            parte da pasta. Com ela, o retorno é vazio.
 
     Returns a list of HTML strings, one per page.
 
     Raises:
+        ValueError: Uma página pedida passa de 200, a última do teto, antes
+            de qualquer requisição.
         BuscaRecusadaError: A busca devolve o formulário com a mensagem de
             validação do portal (:func:`~.parse.mensagens_de_validacao`).
         PaginaInesperadaError: Uma etapa do fluxo devolve outra página (o
             formulário, a resposta da busca, a escolha do tipo ou uma página
-            da paginação); a página de resultados vem sem a contagem
-            "Documentos encontrados: N" ou com mais documentos que ela; a
-            página 1 de uma busca de várias não traz ``RESULTS_PER_PAGE``
-            documentos; ou uma página dentro do total vem sem documentos ou
-            repete outra. Herda de ``ValueError``, o erro levantado antes dela.
-        ColetaParcialError: Uma página falha depois de outra pedida já baixada.
+            da paginação); a escolha vem sem a contagem de um tipo; a página
+            de resultados vem sem a contagem "Documentos encontrados: N" ou
+            com mais documentos que ela; a página 1 de uma busca de várias
+            não traz ``RESULTS_PER_PAGE`` documentos; uma página dentro do
+            total vem sem documentos ou repete outra; ou a escolha de um tipo
+            devolve a lista do outro. Herda de ``ValueError``, o erro
+            levantado antes dela.
+        ColetaParcialError: Uma página falha depois de outra pedida já
+            baixada, com a busca dividida por data ou não, também quando a
+            lista das monocráticas falha depois da dos acórdãos em ``"todos"``.
+        Exception: A falha da primeira lista, sem página a guardar, sobe
+            como veio (``requests.HTTPError``, ``PaginaInesperadaError`` etc.).
     """
-    tipo_label = {
-        "acordaos": "Acórdãos",
-        "monocraticas": "Decisões Monocráticas",
-    }.get(inp.tipo_decisao, "Acórdãos")
-
-    # Step 1 - GET search page
-    search_html, vs = step1_get_session(request_fn)
-    time.sleep(sleep_time)
-
-    # Step 2 - POST search form
-    response_html, vs = step2_post_search(request_fn, vs, inp, search_html)
-    time.sleep(sleep_time)
-
-    if is_sem_resultados_page(response_html):
+    paginas = inp.paginas_normalizadas
+    rotulos = _rotulos_pedidos(inp.tipo_decisao)
+    # Montar a busca não faz requisição: a página além do teto levanta antes da primeira.
+    busca = _busca_com_teto(inp, rotulos, request_fn=request_fn, sleep_time=sleep_time)
+    recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal="TJPE")
+    escolha = _abrir_busca(request_fn, inp, sleep_time)
+    no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
+    com_documentos = escolha.com_documentos(rotulos)
+    # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto, pela mesma regra; com retomada,
+    # o caminho é o da sessão que começou a pasta, o mesmo que baixar_com_teto lê de novo.
+    dividida = busca.passa_do_alcance(escolha.soma) and paginas is None and inp.auto_chunk
+    if retomada is not None:
+        dividida = retomada.manter_divisao(dividir=dividida)
+    if no_teto and not dividida:
+        _avisar_tipo_zerado_no_teto(rotulos, com_documentos)
+    baixadas = [
+        pagina.texto()
+        for pagina in baixar_com_teto(
+            busca,
+            paginas,
+            *_intervalo(inp),
+            auto_chunk=inp.auto_chunk,
+            primeira=_Pagina.da_escolha(escolha),
+            retomada=retomada,
+        )
+    ]
+    if not _achou(baixadas, retomada) and (dividida or (not com_documentos and not no_teto)):
         ao_vazio(inp.pesquisa)
-        return []
+    return baixadas
 
-    # Step 2 may return results directly (single type) or escolha page (multiple types)
-    if is_results_page(response_html):
-        results_html = response_html
-    else:
-        # Step 3 - choose result type. Em "todos", vale a monocrática quando
-        # a escolha dá os acórdãos como zerados.
-        if inp.tipo_decisao == "todos" and tipo_zerado_na_escolha(response_html, tipo_label):
-            tipo_label = "Decisões Monocráticas"
-        results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
 
-    contagem = contagem_pelos_resultados(
-        extract_total_docs(results_html),
-        resultados_por_pagina=RESULTS_PER_PAGE,
-        tribunal="TJPE cjsg",
-        n_linhas=_documentos(results_html)[0],
-    )
-    if contagem.n_resultados == 0:
-        logger.info("TJPE: no documents found for '%s'", inp.pesquisa)
-        return []
-    logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
+def _avisar_tipo_zerado_no_teto(rotulos: tuple[str, ...], com_documentos: list[str]) -> None:
+    """Avisa do tipo pedido zerado na escolha da busca no teto e não dividida, quando outro tipo tem lista.
 
-    # A busca abre na página 1, que traz o total; ela vai ao laço comum em
-    # ``pagina_1``, e as demais saem de ``buscar``.
-    return baixar_paginas_pedidas(
-        inp.paginas_normalizadas,
-        functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(results_html), inp.pesquisa),
-        contagem,
+    Zerado no teto não diz que a busca não tem documento do tipo: o teto
+    pode ter sido preenchido pelo outro. Sem lista nenhuma, o aviso é o do
+    laço comum de ``baixar_com_teto``.
+    """
+    zerados = [rotulo for rotulo in rotulos if rotulo not in com_documentos]
+    if com_documentos and zerados:
+        avisar(
+            f"TJPE: a busca chegou ao teto de {MAX_RESULTS} documentos, somados acórdãos e monocráticas, e "
+            f"nenhum dos que o portal entrega é de {' nem de '.join(zerados)}, que fica fora do resultado. Com "
+            "paginas=None e auto_chunk=True, a busca é dividida por data_julgamento e baixada inteira."
+        )
+
+
+def _achou(baixadas: list[str], retomada: "Retomada | None") -> bool:
+    """Se a coleta trouxe documento: nas páginas devolvidas ou, com ``retomada``, nas gravadas na pasta."""
+    return bool(baixadas) or (retomada is not None and retomada.tem_itens())
+
+
+@dataclass(eq=False)
+class _Pagina:
+    """Uma página da busca: a escolha (da busca ou de uma janela da divisão) ou uma página da lista de um tipo.
+
+    Na escolha, ``contagem`` é a soma dos dois tipos, que decide a divisão,
+    ``documentos`` é ``None`` e ``escolha`` é a sessão aberta, de que saem as
+    listas dos tipos pedidos (``listas_da_janela``). Na lista, ``documentos``
+    são as decisões lidas (:func:`~.parse.documentos_da_pagina`), de que a
+    divisão retira, no lugar, a que já veio numa janela anterior;
+    :meth:`texto` remonta o HTML sem ela.
+    """
+
+    html: str
+    contagem: int | None
+    documentos: list[dict] | None = None
+    escolha: _Escolha | None = None
+    # O índice de cada decisão lida na tabela da lista, pela identidade do dicionário.
+    _indices: dict[int, str] = field(default_factory=dict)
+
+    @classmethod
+    def da_escolha(cls, escolha: _Escolha) -> "_Pagina":
+        """A página de escolha da sessão, com a soma dos dois tipos."""
+        return cls(escolha.html, escolha.soma, escolha=escolha)
+
+    @classmethod
+    def da_lista(cls, html: str, *, primeira: bool = False) -> "_Pagina":
+        """Página da lista, lida uma vez: as decisões e, na ``primeira``, o total do tipo pedido.
+
+        A página já passou por :func:`exigir_pagina` (no passo 3 ou em :func:`step4_paginate`): é a lista.
+        """
+        soup = arvore_da_pagina(html)
+        pares = documentos_da_pagina(html, soup)
+        documentos = [documento for _, documento in pares]
+        indices = {id(documento): indice for indice, documento in pares}
+        return cls(html, extract_total_docs(soup) if primeira else None, documentos, _indices=indices)
+
+    def texto(self) -> str:
+        """O HTML da página sem as decisões que a divisão retirou, que :func:`cjsg_parse` lê."""
+        if self.documentos is None or len(self.documentos) == len(self._indices):
+            return self.html
+        ficaram = {self._indices[id(documento)] for documento in self.documentos}
+        retiradas = set(self._indices.values()) - ficaram
+        soup = arvore_da_pagina(self.html)
+        for celula in soup.find_all("td", id=CELULA_DO_DOCUMENTO):
+            achado = CELULA_DO_DOCUMENTO.search(str(celula["id"]))
+            if achado and achado.group(1) in retiradas and celula.parent is not None:
+                celula.parent.decompose()
+        return str(soup)
+
+
+def _contagem_da_pagina(pagina: _Pagina) -> int | None:
+    """Na escolha, a soma dos dois tipos, que decide a divisão; na lista, o total do tipo pedido."""
+    return pagina.contagem
+
+
+def _documentos_da_pagina(pagina: _Pagina) -> list[dict] | None:
+    """Os documentos da página da lista, conferidos e (na divisão) sem os repetidos; ``None`` na escolha."""
+    return pagina.documentos
+
+
+def _chave_do_documento(documento: dict) -> Hashable:
+    """O documento inteiro: o mesmo documento que reaparece noutra janela vem igual.
+
+    O link do inteiro teor (``codProc``) não basta: não se conferiu que ele é
+    único por decisão, e não pelo processo. A chave tem o texto da decisão,
+    mas a pasta da retomada e a memória da coleta guardam só o resumo dela
+    (:func:`~juscraper.utils.pagination.chaves.chave_canonica`).
+    """
+    return tuple(sorted(documento.items()))
+
+
+def _data_do_documento(documento: dict) -> date | None:
+    """A data de julgamento; ``None`` nas monocráticas, que o portal publica sem ela."""
+    return ler_data_usuario(documento.get("data_julgamento"))
+
+
+def _intervalo(inp: InputCJSGTJPE) -> tuple[str | None, str | None]:
+    """O intervalo de julgamento pedido, em ISO; ``None`` no limite aberto."""
+    return data_usuario_iso(inp.data_julgamento_inicio), data_usuario_iso(inp.data_julgamento_fim)
+
+
+def _busca_com_teto(
+    inp: InputCJSGTJPE, rotulos: tuple[str, ...], *, request_fn: RequestFn, sleep_time: float
+) -> BuscaComTeto[_Pagina]:
+    """A busca de ``inp`` para ``baixar_com_teto``: a escolha é o índice, e cada tipo de ``rotulos``, uma lista.
+
+    Cada janela da divisão abre a sua sessão (:func:`_abrir_busca`); a busca
+    original chega aberta, em ``primeira``. A escolha dá a soma dos dois
+    tipos, que decide a divisão, e ``listas_da_janela`` devolve, na mesma
+    sessão, a lista de cada tipo pedido que tem documento nela: o tipo zerado
+    não vira lista, nem pedido, nem pausa.
+    """
+
+    def lista(sessao: _Escolha, rotulo: str) -> ListaDoIndice[_Pagina]:
+        paginar: Callable[[int], str] | None = None
+
+        def pedir(pagina: int) -> _Pagina:
+            nonlocal paginar
+            try:
+                if paginar is not None:  # a página 1 já veio e abriu a paginação
+                    return _Pagina.da_lista(paginar(pagina))
+                html, vs = step3_choose_tipo(request_fn, sessao.viewstate, sessao.html, rotulo)
+            except Exception as exc:
+                exc.add_note(f"TJPE: falhou a página {pagina} da lista de {rotulo}.")
+                raise
+            paginar = _paginar_lista(request_fn, vs, html, inp.pesquisa, rotulo)
+            return _Pagina.da_lista(html, primeira=True)
+
+        return ListaDoIndice(rotulo, pedir)
+
+    def listas_da_janela(pagina: _Pagina) -> list[Callable[[int], _Pagina]]:
+        if pagina.escolha is None:
+            raise PaginaInesperadaError(
+                "TJPE: o índice de listas veio de uma página da lista, e não da escolha.",
+                tribunal="TJPE",
+                etapa="divisão",
+            )
+        return [lista(pagina.escolha, rotulo) for rotulo in pagina.escolha.com_documentos(rotulos)]
+
+    def buscar(janela_inicio: str | None, janela_fim: str | None, pagina: int) -> _Pagina:
+        if pagina > 1:  # a janela é a escolha, e as páginas saem das listas (``listas_da_janela``)
+            raise PaginaInesperadaError(
+                "TJPE: a divisão pediu a página de uma escolha, e não da lista.", tribunal="TJPE", etapa="divisão"
+            )
+        datas = {"data_julgamento_inicio": to_br_date(janela_inicio), "data_julgamento_fim": to_br_date(janela_fim)}
+        return _Pagina.da_escolha(_abrir_busca(request_fn, inp.model_copy(update=datas), sleep_time))
+
+    return BuscaComTeto(
         tribunal="TJPE",
-        ler_parcial=cjsg_parse,
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=RESULTS_PER_PAGE,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=buscar,
+        contar_resultados=_contagem_da_pagina,
+        itens=_documentos_da_pagina,
+        chave=_chave_do_documento,
+        parse=lambda paginas: tabela_dos_documentos(
+            [documento for p in paginas for documento in p.documentos or []], tipo_decisao=inp.tipo_decisao
+        ),
         sleep_time=sleep_time,
-        pagina_1=results_html,
-        itens_da_pagina=_documentos,
-        itens="documentos",
+        teto_da_contagem=MAX_RESULTS,
+        data_do_item=_data_do_documento,
+        nome_dos_itens="documentos",
+        listas_da_janela=listas_da_janela,
     )
 
 
-def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list[str]:
+def cjsg_download_dos_meios(
+    inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: "Retomada | None" = None
+) -> list[str]:
     """Baixa a busca do meio de tramitação pedido ou, sem ele, a dos dois meios, uma depois da outra.
 
     Sem ``meio_tramitacao``, a opção "Ambos" do formulário nem sempre junta
@@ -515,6 +849,10 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira, inclusive entre as duas buscas.
+        retomada: A pasta da coleta retomável. Sem meio, cada um grava na
+            sua parte dela (:meth:`~juscraper.utils.pagination.Retomada.parte`);
+            a falha com página gravada levanta ``ColetaParcialError`` com a
+            pasta inteira. Com ela, o retorno é vazio.
 
     Returns:
         As páginas HTML do primeiro meio e depois as do segundo.
@@ -529,7 +867,7 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
             ``ValueError`` etc.), como em :func:`cjsg_download`.
     """
     if inp.meio_tramitacao:  # "" seria a opção "Ambos", a que perde processos
-        return cjsg_download(inp, request_fn=request_fn, sleep_time=sleep_time)
+        return cjsg_download(inp, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada)
     baixadas: list[str] = []
     vazios: list[str | None] = []
     for posicao, meio in enumerate(MEIOS_DE_TRAMITACAO):
@@ -541,10 +879,15 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
                 request_fn=request_fn,
                 sleep_time=sleep_time,
                 ao_vazio=vazios.append,
+                retomada=None if retomada is None else retomada.parte(meio),
             )
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
-            _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, inp.tipo_decisao)
+            if retomada is not None:
+                vazia = functools.partial(cjsg_parse, [], tipo_decisao=inp.tipo_decisao)
+                retomada.levantar_parcial(exc, vazia, f"Parou na busca com meio_tramitacao={meio!r}.")
+            else:
+                _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, inp.tipo_decisao)
             raise
     if len(vazios) == len(MEIOS_DE_TRAMITACAO):
         _avisar_busca_vazia(inp.pesquisa, " nos dois meios de tramitação")
@@ -575,16 +918,19 @@ def _levantar_parcial_dos_meios(
         except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança exc
             exc.add_note(
                 f"Essa é a busca com meio_tramitacao={meio!r}. As {len(baixadas)} página(s) do meio "
-                f"anterior não puderam ser lidas ({erro_de_leitura!r}); o resultado parcial delas se perdeu."
+                f"anterior não puderam ser lidas ({descrever_erro(erro_de_leitura)}); "
+                "o resultado parcial delas se perdeu."
             )
             return
     if parcial is not None:
         partes.append(parcial.resultado)
-        mensagem = f"{parcial} Essa é a busca com meio_tramitacao={meio!r}, que vale nas páginas a pedir de novo."
+        mensagem = (
+            f"{texto_do_erro(parcial)} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
+        )
         falhas, causa = parcial.falhas, parcial.__cause__
     else:
         mensagem = (
-            f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({exc!r}), e a coleta parou; "
+            f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({descrever_erro(exc)}), e a coleta parou; "
             f"pode ser refeita com meio_tramitacao={meio!r}."
         )
         falhas, causa = [(None, None, exc)], exc

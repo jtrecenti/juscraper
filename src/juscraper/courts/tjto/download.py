@@ -12,6 +12,7 @@ from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -130,12 +131,17 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
 
 
 def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
-    """Fetch ementa JSON for a given document UUID."""
+    """Fetch ementa JSON for a given document UUID.
+
+    O Solr devolve ``response.docs`` também quando não acha o documento
+    (lista vazia); o objeto sem eles, como o envelope de erro do Solr, é forma
+    errada, e não ementa vazia.
+    """
     resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, perfil="ementa")
-    resposta = exigir_json(resp, dict).get("response", {})
-    docs = resposta.get("docs", []) if isinstance(resposta, dict) else None
+    resposta = exigir_json(resp, dict).get("response")
+    docs = resposta.get("docs") if isinstance(resposta, dict) else None
     if not isinstance(docs, list) or not all(isinstance(doc, dict) for doc in docs):
-        raise InvalidJSONResponseError.da_resposta(resp)
+        raise InvalidJSONResponseError.fora_da_forma(resp)
     doc: dict[Any, Any] = docs[0] if docs else {}
     return doc
 
@@ -146,6 +152,7 @@ def cjsg_download_manager(
     instancia: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML pages from TJTO jurisprudence search.
 
@@ -163,6 +170,8 @@ def cjsg_download_manager(
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta.
 
     Returns:
         List of raw HTML strings, one per page.
@@ -199,6 +208,7 @@ def cjsg_download_manager(
         mensagem_parcial=_mensagem_parcial,
         itens_da_pagina=_documentos,
         itens="documentos",
+        retomada=retomada,
     )
 
 

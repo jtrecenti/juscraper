@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import base64
-import sys
-import types
-from pathlib import Path
 from urllib.parse import parse_qsl
 
 import pytest
@@ -14,6 +11,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.trf6.download import DesafioF5Error, fetch_form, solve_captcha
+from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.trf6._mock import GET_URL, busca, form
 
 URL_DO_FORMULARIO = f"{GET_URL}?acao=processo_consulta_publica"
@@ -57,21 +55,17 @@ def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("TRF6", URL_DO_FORMULARIO, "F5")
 
 
-def test_solve_captcha_entrega_o_png_ao_txtcaptcha_e_apaga_o_arquivo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O ``txtcaptcha`` recebe o caminho de um PNG com os bytes da imagem; a resposta é a 1ª leitura."""
-    vistos: list[tuple[str, bytes]] = []
+def test_solve_captcha_decodifica_o_base64_e_le_com_o_prefixo_do_trf6(txtcaptcha_falso: TxtcaptchaFalso) -> None:
+    """O PNG sai do base64 para o ``txtcaptcha``, sem máscara nem tamanho.
 
-    def decrypt(caminhos: list[str]) -> list[str]:
-        (caminho,) = caminhos
-        vistos.append((caminho, Path(caminho).read_bytes()))
-        return ["ab12", "outra"]
-
-    monkeypatch.setitem(sys.modules, "txtcaptcha", types.SimpleNamespace(decrypt=decrypt))
+    O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``.
+    """
+    txtcaptcha_falso.resposta = ["ab12"]
     png = b"\x89PNG\r\n\x1a\nimagem do captcha"
 
     assert solve_captcha(base64.b64encode(png).decode()) == "ab12"
 
-    ((caminho, conteudo),) = vistos
-    assert conteudo == png
-    assert caminho.lower().endswith(".png")
-    assert not Path(caminho).exists()
+    (leitura,) = txtcaptcha_falso.chamadas
+    assert leitura.conteudo == png
+    assert leitura.opcoes == {}
+    assert leitura.caminho.name.startswith("trf6_captcha_")

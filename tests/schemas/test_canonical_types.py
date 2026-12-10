@@ -15,7 +15,9 @@ Dois enforcamentos em schemas concretos Input/Output (mapeados em
 :data:`TYPE_GRACE_PERIOD` documenta as excecoes de tipo conhecidas,
 cada uma com o motivo: TJPI/TJGO nao convertem ``data_publicacao`` para
 ``date`` (pendente de limpeza no parser) e as linhas da Corte IDH no TJPR
-saem sem ``processo`` (permanente, imposta pela fonte).
+saem sem ``processo`` (permanente, imposta pela fonte). O campo de Input com
+:class:`~juscraper.schemas.lote.IdsDoLote` (a coleção de ids de um lote,
+guardada sem conferir os itens) fica fora do tipo canonico, sem excecao.
 """
 from __future__ import annotations
 
@@ -32,6 +34,7 @@ from juscraper.schemas import (
     OutputRelatoriaMixin,
     SearchBase,
 )
+from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
 
 # Fonte da verdade Input: bases/mixins que concretos de Input podem
@@ -109,6 +112,9 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
         "OutputCJSGTJPR",
         "processo",
     ): "TJPR: linhas da Corte IDH (incluir_corte_idh=True) nao tem processo",
+    # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
+    # a falha vem antes de saber os processos. Excecao permanente.
+    ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
 }
 
 
@@ -143,6 +149,8 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
         if name not in palette:
             continue
         if (class_name, name) in TYPE_GRACE_PERIOD:
+            continue
+        if IdsDoLote.no_campo(info) is not None:
             continue
         canonical = palette[name]
         if info.annotation != canonical:

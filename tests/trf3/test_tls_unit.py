@@ -2,7 +2,7 @@
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
 injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/trf3/conftest.py`` desliga o adapter no raspador; os testes que o
+``tests/conftest.py`` desliga o adapter no raspador; os testes que o
 querem montado pedem ``tls_real``.
 """
 from __future__ import annotations
@@ -16,9 +16,11 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.trf3._tls import TLSNavegadorAdapter
+from juscraper.core.exceptions import ExtraAusenteError
+from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado
 from tests.trf3._cjsg_mock import add_search, corpo_busca
 
 URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4.03.6100"
@@ -256,11 +258,10 @@ def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):
 
 
 @pytest.mark.usefixtures("tls_real")
-def test_sem_o_extra_cposg_levanta_import_error_com_a_instalacao(monkeypatch):
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_sem_o_extra_cposg_levanta_extra_ausente_com_a_instalacao(extra_ausente):
+    extra_ausente("curl_cffi.requests")
 
-    with pytest.raises(ImportError, match=r"juscraper\[tls\]"):
+    with pytest.raises(ExtraAusenteError, match=r"^TRF3: .*`curl_cffi`.*juscraper\[tls\]"):
         jus.scraper("trf3").cposg("5021122-65.2018.4.03.6100")
 
 
@@ -285,13 +286,26 @@ def test_cjsg_usa_o_tls_do_chrome_com_o_extra_e_fecha_a_sessao(curl_falso):
 
 @pytest.mark.usefixtures("tls_real")
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_sem_o_extra_segue_com_requests(monkeypatch):
-    """Sem o extra, o ``cjsg`` não levanta ``ImportError``: a busca sai pelo ``requests``."""
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_cjsg_sem_o_extra_segue_com_requests(extra_ausente):
+    """Sem o extra, o ``cjsg`` não levanta ``ExtraAusenteError``: a busca sai pelo ``requests``."""
+    extra_ausente("curl_cffi.requests")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
     df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+
+    assert df.empty
+    assert len(responses.calls) == 3
+
+
+@pytest.mark.usefixtures("tls_real")
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_com_o_extra_quebrado_avisa_e_segue_com_requests(monkeypatch):
+    """O ``curl_cffi`` instalado que não carrega não derruba o ``cjsg``: aviso do erro, e a busca via ``requests``."""
+    simular_extra_quebrado(monkeypatch, "curl_cffi")
+    add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
+
+    with pytest.warns(UserWarning, match=rf"curl_cffi está instalado, mas não carrega .*{DEPENDENCIA_QUEBRADA}"):
+        df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
 
     assert df.empty
     assert len(responses.calls) == 3

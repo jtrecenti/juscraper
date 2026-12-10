@@ -9,6 +9,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
@@ -152,7 +153,9 @@ def _contagem(html: str) -> Contagem:
     )
 
 
-def cjsg_download_manager(inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list:
+def cjsg_download_manager(
+    inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+) -> list:
     """Download raw HTML pages from the TJPI jurisprudence search.
 
     Returns a list of raw HTML strings (one per page).
@@ -166,6 +169,8 @@ def cjsg_download_manager(inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_ti
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
@@ -207,4 +212,5 @@ def cjsg_download_manager(inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_ti
         sleep_time=sleep_time,
         itens_da_pagina=_jurisprudencias,
         itens="jurisprudências",
+        retomada=retomada,
     )

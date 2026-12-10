@@ -6,7 +6,7 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import pandas as pd
 import pytest
@@ -16,12 +16,14 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G, busca_url, recurso_url
+from juscraper.courts._pje_api.download import busca_url, recurso_url
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
 from tests._helpers import (
     AKAMAI_ACCESS_DENIED,
+    AKAMAI_SENSOR_403,
     assert_unknown_kwarg_raises,
-    load_sample_bytes,
     timeout_enviado,
     urls_enviadas,
 )
@@ -65,8 +67,9 @@ def _row_sem_dados(row: pd.Series) -> bool:
 
 
 def _linha_so_com_id_cnj(df: pd.DataFrame, motivo: str | None) -> None:
-    """Uma linha, sem colunas de dados, com o ``motivo_falha`` esperado."""
-    assert list(df.columns) == ["id_cnj", "motivo_falha"]
+    """Uma linha com as colunas do detalhe vazias (#442) e o ``motivo_falha`` esperado."""
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
+    assert _row_sem_dados(df.iloc[0])
     assert df.iloc[0]["motivo_falha"] == motivo
 
 
@@ -121,6 +124,7 @@ def test_cpopg_sleep_time_entre_cnjs_e_entre_paginas_dos_recursos(mocker) -> Non
     entre os CNJs e 4 nas 5 do ``paginado``.
     """
     sleep = mocker.patch("time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
     for cenario in ("normal", "paginado"):
         registrar_processo(BASE_URL_1G, "cpopg", cenario)
 
@@ -222,7 +226,7 @@ def test_cpopg_lote_segue_apos_erro_de_rede() -> None:
 @responses.activate
 def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e ``resposta_inesperada``, e o lote segue."""
-    from juscraper.courts.trf3 import client
+    from juscraper.courts._pje_api import base as client
 
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_processo(BASE_URL_1G, "cpopg", "normal")
@@ -244,12 +248,7 @@ def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     assert df.iloc[1]["processo"] == "5021122-65.2018.4.03.6100"
 
 
-# 403 que a API do 1º grau devolveu em 15/11/2026 a um cliente que o sensor de
-# bot do Akamai não liberou: nginx genérico com os scripts do sensor.
-_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
-
-
-@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, _SENSOR_403], ids=["access_denied", "sensor"])
+@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403], ids=["access_denied", "sensor"])
 @responses.activate
 def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
     """403 do Akamai encerra o lote sem retentar: o bloqueado e os seguintes saem ``bloqueio_anti_bot``."""
@@ -266,7 +265,7 @@ def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
 def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
     """Akamai no 2º CNJ: o 1º sai inteiro, e o 2º e o 3º saem ``bloqueio_anti_bot`` sem novos pedidos."""
     paginas = registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    responses.add(responses.GET, busca_url(BASE_URL_1G), body=_SENSOR_403, status=403, content_type="text/html")
+    responses.add(responses.GET, busca_url(BASE_URL_1G), body=AKAMAI_SENSOR_403, status=403, content_type="text/html")
     cnjs = [CNJ_PAGINADO, "50211226520184036100", CNJ_SEM_RESULTADO]
     with pytest.warns(BloqueioAntiBotWarning):
         df = jus.scraper("trf3", sleep_time=0).cpopg(cnjs)
@@ -279,15 +278,16 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
-    """403 sem as marcas do Akamai segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts.trf3.download import guarda_akamai
+    """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
+    from juscraper.courts._pje_api.download import guarda_anti_bot
 
     class FakeResp:
         status_code = 403
         url = busca_url(BASE_URL_1G)
         content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
+        headers: ClassVar[dict[str, str]] = {}
 
-    guarda_akamai(FakeResp())  # type: ignore[arg-type]
+    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
 
 
 @responses.activate
@@ -343,6 +343,7 @@ def test_composto_avisa_diretorio_sem_download_pecas(metodo: str, base_url: str,
     mensagem = rf"^TRF3Scraper\.{metodo}: diretorio=.*passe download_pecas=True\.$"
     with pytest.warns(UserWarning, match=mensagem) as avisos:
         df = getattr(scraper, metodo)(CNJ_SEM_RESULTADO, diretorio=str(diretorio))
+    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
     assert "pecas" not in df.columns
     assert not diretorio.exists()
@@ -356,6 +357,7 @@ def test_cpopg_download_e_parse_separados() -> None:
     scraper = jus.scraper("trf3", sleep_time=0)
     brutos = scraper.cpopg_download([CNJ_PAGINADO, CNJ_SEM_RESULTADO])
 
+    assert isinstance(brutos, list)
     assert brutos[1] is None
     assert brutos[0] is not None
     assert set(brutos[0]) == {"busca", "dados", "poloAtivo", "poloPassivo", "outrosInteressados",
@@ -377,7 +379,7 @@ def test_cpopg_download_avisa_falha_e_parse_nao_afirma_motivo() -> None:
     assert brutos == [None]
 
     df = scraper.cpopg_parse(brutos, [CNJ_PAGINADO])
-    assert list(df.columns) == ["id_cnj"]
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE]
 
 
 @responses.activate

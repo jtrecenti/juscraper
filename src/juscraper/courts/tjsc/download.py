@@ -4,6 +4,7 @@ import re
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
@@ -94,6 +95,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML results from the TJSC jurisprudence search.
 
@@ -107,6 +109,8 @@ def cjsg_download_manager(
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a página lida não traz "N documentos
@@ -143,4 +147,5 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         itens_da_pagina=_documentos,
         itens="documentos",
+        retomada=retomada,
     )

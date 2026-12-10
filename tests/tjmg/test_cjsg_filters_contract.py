@@ -27,7 +27,7 @@ pytestmark = pytest.mark.skipif(
     not (_SAMPLES_DIR / "form_acordao.html").exists(),
     reason=(
         "TJMG samples ainda não capturados — rode "
-        "`uv pip install -e \".[tjmg]\" && python -m tests.fixtures.capture.tjmg` "
+        "`uv pip install -e \".[captcha]\" && python -m tests.fixtures.capture.tjmg` "
         "para popular tests/tjmg/samples/cjsg/."
     ),
 )
@@ -45,7 +45,7 @@ def _add_search(expected_query_subset: dict[str, str]):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_all_filters_land_in_request(mock_txtcaptcha, mocker):
+def test_cjsg_all_filters_land_in_request(txtcaptcha_falso, mocker):
     """All public filters propagate to the query string of the search GET."""
     mocker.patch("time.sleep")
     add_form()

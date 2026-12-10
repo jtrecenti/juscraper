@@ -18,6 +18,7 @@ from juscraper.courts._trf.download import (
     BUSCA,
     DETAIL_PATH,
     DETALHE,
+    DOC_HTML_PATH,
     DOCUMENTOS,
     FORMULARIO,
     MOVIMENTACOES,
@@ -25,21 +26,16 @@ from juscraper.courts._trf.download import (
     ca_da_busca,
     com_paginas_extras,
     conferir,
+    fetch_documento,
     fetch_movs_page,
     paginacao_da_tabela,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import load_sample_bytes
 from tests._trf._samples import cpopg_html
+from tests._trf.trf1_jsf import TRF1JSFScraper
 
 FAMILIA = ("trf1", "trf5", "tjpe")
-
-
-class _TRF1JSF(TRFConsultaScraper):
-    """O portal JSF do TRF1, de onde vêm os samples ``tests/trf1/samples/cpopg``."""
-
-    BASE_URL = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
-    TRIBUNAL_NAME = "TRF1"
 
 
 class _TRF5(TRFConsultaScraper):
@@ -49,7 +45,7 @@ class _TRF5(TRFConsultaScraper):
 
 # O raspador de cada tribunal da família, com o host dos samples.
 RASPADORES: dict[str, type[TRFConsultaScraper]] = {
-    "trf1": _TRF1JSF,
+    "trf1": TRF1JSFScraper,
     "trf5": _TRF5,
     "tjpe": TJPEConsultaPublicaScraper,
 }
@@ -111,6 +107,37 @@ def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
     with pytest.raises(PaginaInesperadaError, match=f"{sigla} detalhe") as exc_info:
         conferir(cpopg_html(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
     assert not isinstance(exc_info.value, SessaoExpiradaError)
+
+
+# --- peça ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "pagina"),
+    [
+        (tribunal, pagina)
+        for tribunal in COM_PAGINAS_DE_ERRO
+        for pagina in ("peca_erro.html", "peca_sessao_expirada.html")
+    ],
+)
+@responses.activate
+def test_outra_pagina_no_endereco_da_peca_nao_e_peca(tribunal: str, pagina: str) -> None:
+    """A página de erro do PJe ou o formulário servidos no próprio endereço da peça levantam, sem renovar a sessão.
+
+    Guarda contra a volta da conferência só pelo endereço final: antes, a
+    resposta que não passava por redirecionamento era aceita como peça,
+    gravada e, por não estar vazia, nunca pedida de novo
+    (``arquivo_ja_baixado``).
+    """
+    scraper = RASPADORES[tribunal](sleep_time=0)
+    url = scraper.BASE_URL + DOC_HTML_PATH
+    responses.add(responses.GET, url, body=load_sample_bytes(tribunal, f"cpopg/{pagina}"))
+
+    with pytest.raises(PaginaInesperadaError, match=f"{tribunal.upper()} peça") as exc_info:
+        fetch_documento(scraper, scraper.BASE_URL, "abc123", "1")
+    assert not isinstance(exc_info.value, SessaoExpiradaError)
+    assert exc_info.value.url is not None
+    assert exc_info.value.url.startswith(url)
 
 
 # --- busca --------------------------------------------------------------------
@@ -228,7 +255,7 @@ def test_paginador_sem_as_coordenadas_do_post_levanta() -> None:
 @responses.activate
 def test_pagina_que_repete_a_anterior_levanta() -> None:
     """O paginador que devolve a página 2 também como página 3 não duplica linhas sem erro."""
-    scraper = _TRF1JSF(sleep_time=0)
+    scraper = TRF1JSFScraper(sleep_time=0)
     pagina_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html")
     for _ in range(2):
         responses.add(responses.POST, scraper.BASE_URL + DETAIL_PATH, body=pagina_2, content_type="text/xml")

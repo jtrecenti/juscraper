@@ -246,25 +246,29 @@ def test_download_documents_with_binary_baixa_bytes():
     assert out.iloc[0]["binario"].startswith(b"\x89PNG")
 
 
-def test_download_documents_exige_pelo_menos_um_modo():
+def test_download_documents_exige_pelo_menos_um_modo(mocker):
     s = _mk_scraper()
     df = pd.DataFrame([{
         "processo": PROC,
         "id_documento": "abc",
         "numero_processo": PROC,
     }])
-    with pytest.raises(ValueError, match=r"with_text.*with_binary"):
+    pedido = mocker.patch.object(s, "_request_with_retry")
+    with pytest.raises(ValidationError, match=r"with_text.*with_binary"):
         s.download_documents(df, with_text=False, with_binary=False)
+    pedido.assert_not_called()
 
 
-def test_download_documents_rejeita_df_sem_id_documento_ou_detalhes():
+def test_download_documents_rejeita_df_sem_id_documento_ou_detalhes(mocker):
     s = _mk_scraper()
     df = pd.DataFrame([{"processo": PROC, "outra_coluna": 1}])
+    pedido = mocker.patch.object(s, "_request_with_retry")
     with pytest.raises(
-        ValueError,
+        ValidationError,
         match=r"base_df precisa ter coluna 'id_documento'.*ou 'detalhes'",
     ):
         s.download_documents(df)
+    pedido.assert_not_called()
 
 
 def test_download_documents_kwarg_desconhecido_raises_typeerror():

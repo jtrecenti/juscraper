@@ -33,8 +33,9 @@ from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
-from juscraper.courts.tjsp.schemas import InputCJSGTJSP
+from juscraper.courts.tjsp.schemas import InputCJPGTJSP, InputCJSGTJSP
 from juscraper.schemas.mixins import AutoChunkMixin
 from tests.schemas._registro import payload_minimo, schemas_mapeados
 
@@ -202,18 +203,20 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcão) e o TJMG, que recusa a busca acima de 5.000
-    #: ("muitos resultados"), onde ``auto_chunk`` divide a busca por data.
+    #: (TJBA, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcão), o TJPE, que corta em 1000 documentos, e o TJMG,
+    #: que recusa a busca acima de 5.000 ("muitos resultados"), onde ``auto_chunk`` divide a busca por data.
     ESPERADOS = frozenset(
         {
             InputCJSGEsajPuro,
             InputCJSGTJSP,
             InputCJPGEsaj,
+            InputCJPGTJSP,
             InputCJSGTJBA,
             InputCJSGTJMG,
             InputCJSGTJMT,
             InputCJSGTJPA,
             InputCJSGTJPB,
+            InputCJSGTJPE,
             InputCJSGTJRO,
             InputListarComunicacoesComunicaCNJ,
             InputListarDecisoesFalcao,

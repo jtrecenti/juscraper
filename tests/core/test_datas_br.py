@@ -10,16 +10,17 @@ quanto o parser mais frouxo, então a leitura passa por um helper só.
 from __future__ import annotations
 
 import ast
-from datetime import date
+from datetime import date, datetime
 from typing import TypeGuard
 
 import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_iso
+from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_hora_br, ler_data_iso
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
+    argumento_nomeado,
     arvores_do_pacote,
     e_formato_br,
     nome_chamado,
@@ -109,6 +110,24 @@ def test_data_juntada_do_falcao_usa_a_regra_estrita(doc, esperado):
     assert data_juntada(doc) == esperado
 
 
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # STM: autuação e movimentações.
+        ("24/09/2025 15:10:17", datetime.fromisoformat("2025-09-24T15:10:17")),
+        (" 24/09/2025 15:10\n", datetime.fromisoformat("2025-09-24T15:10")),
+        ("24/09/2025", None),
+        ("31/02/2024 10:00:00", None),
+        ("01/02/2024 25:00:00", None),
+        ("1/2/2024 10:00:00", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_ler_data_hora_br_guarda_a_hora_com_a_regra_estrita(texto, esperado):
+    assert ler_data_hora_br(texto) == esperado
+
+
 # (arquivo, escopo) que podem ler ``DD/MM/AAAA`` sem ``ler_data_br``.
 PERMITIDOS = {
     # Entrada do usuário, tolerante de propósito (aceita "1/2/2024"); sai no formato do backend.
@@ -127,7 +146,7 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
         return any(e_formato_br(elt) for elt in no.elts)
     if not isinstance(no, ast.Call):
         return False
-    if any(kw.arg == "dayfirst" and getattr(kw.value, "value", None) is True for kw in no.keywords):
+    if getattr(argumento_nomeado(no, "dayfirst"), "value", None) is True:
         return True
     if nome_chamado(no) == "strptime" and len(no.args) >= 2 and e_formato_br(no.args[1]):
         return True

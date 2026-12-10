@@ -1,24 +1,19 @@
 """Testes granulares para ``juscraper.courts.tjmg.download``.
 
 Cobrem os helpers privados do modulo (``_build_params``,
-``_extract_total``, ``_fetch_page``, ``_solve_captcha``) isoladamente.
+``_extract_total``, ``_fetch_page``, ``resolver_captcha``, ``_jsessionid``) isoladamente.
 A intencao e detectar drift de assinatura/comportamento mesmo sem
 promove-los a publicos: testes podem importar privados com ``_`` e o
 projeto ja segue esse padrao (ver ``tests/jusbr/test_download_granular.py``
 e ``tests/trf1/test_cpopg_contract.py``).
 
-O caminho feliz de ``_solve_captcha`` (PNG -> decrypt -> DWR) ja e
-exercido em ``test_cjsg_contract.py``; aqui cobrimos so o caso de borda
-do lazy import (``txtcaptcha`` ausente -> ``RuntimeError`` descritivo),
-conforme pedido explicito da issue #159.
+O caminho feliz de ``resolver_captcha`` (PNG -> decrypt -> DWR) ja e
+exercido em ``test_cjsg_contract.py``; aqui cobrimos os casos de borda:
+``txtcaptcha`` ausente (``TxtcaptchaAusenteError``, issue #159) e leitura
+vazia.
 """
 from __future__ import annotations
 
-import os
-import re
-import sys
-import tempfile
-from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -26,15 +21,17 @@ import pytest
 import requests
 import responses
 
-from juscraper.core.exceptions import CaptchaEsgotadoError
+from juscraper.core.exceptions import CaptchaEsgotadoError, TxtcaptchaAusenteError
 from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, motivo_falha_ou_inesperada
+from juscraper.courts.tjmg.captcha import exigir_captcha, resolver_captcha
 from juscraper.courts.tjmg.download import (
+    CAPTCHA_CJSG,
     SEARCH_URL,
     _build_params,
     _extract_total,
     _fetch_page,
     _fetch_page_revalidating,
-    _solve_captcha,
+    _jsessionid,
 )
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
@@ -245,7 +242,7 @@ class TestFetchPage:
 
 
 # ---------------------------------------------------------------------------
-# _solve_captcha
+# resolver_captcha e _jsessionid
 # ---------------------------------------------------------------------------
 
 
@@ -253,76 +250,61 @@ class TestSolveCaptcha:
     """Caso de borda do lazy import: ``txtcaptcha`` ausente.
 
     O caminho feliz ja e coberto pelos contratos de ``cjsg`` em
-    ``test_cjsg_contract.py``, que mockam ``sys.modules["txtcaptcha"]``
-    via fixture ``mock_txtcaptcha``. Duplicar aqui exigiria reconstruir
-    ``OrderedRegistry`` com os 3 GETs de PNG + 1 POST DWR; e redundante.
+    ``test_cjsg_contract.py``, que usam a fixture ``txtcaptcha_falso``.
+    Duplicar aqui exigiria reconstruir ``OrderedRegistry`` com os 3 GETs de
+    PNG + 1 POST DWR; e redundante.
     """
 
-    def test_raises_runtime_error_quando_txtcaptcha_ausente(self, mocker):
-        # ``sys.modules["txtcaptcha"] = None`` faz ``import txtcaptcha``
-        # levantar ``ImportError`` em Python 3 (sentinela documentada).
-        mocker.patch.dict(sys.modules, {"txtcaptcha": None})
+    def test_txtcaptcha_ausente_levanta_o_erro_comum_antes_da_rede(self, txtcaptcha_falso):
+        txtcaptcha_falso.ausente()
         request_fn = MagicMock()
-        session = MagicMock(spec=requests.Session)
-        with pytest.raises(RuntimeError, match="TJMG requires txtcaptcha"):
-            _solve_captcha(request_fn, session)
+        # Também é ``RuntimeError``, o erro que o TJMG levantava antes.
+        with pytest.raises(RuntimeError, match=r"TJMG: .*pip install 'juscraper\[captcha\]'") as erro:
+            resolver_captcha(request_fn, CAPTCHA_CJSG)
+        assert isinstance(erro.value, TxtcaptchaAusenteError)
         # O import e a primeira coisa: nenhum request foi disparado.
         request_fn.assert_not_called()
 
 
-class TestSolveCaptchaTempFile:
-    """Regressao da issue #271 (CWE-377): a imagem do captcha nao pode ir
-    para um caminho previsivel em ``/tmp``.
+def test_leitura_vazia_do_captcha_vai_ao_dwr_e_esgota_as_tentativas(txtcaptcha_falso):
+    """Sem leitura, o código vazio vai ao DWR, que o recusa, até ``CaptchaEsgotadoError``.
 
-    A gravacao usa ``tempfile.NamedTemporaryFile`` (criacao atomica, nome
-    imprevisivel, sem seguir symlink pre-criado). Aqui capturamos o caminho
-    repassado ao ``decrypt`` e afirmamos que (1) vive sob o tempdir do
-    sistema com o prefixo esperado, (2) o basename **nao** casa o padrao
-    previsivel antigo ``tjmg_captcha_<digits>.png``, e (3) o arquivo e
-    removido apos a decodificacao.
+    O DWR recusou o código vazio como um errado ao vivo, em 02/12/2026.
     """
+    txtcaptcha_falso.resposta = []
+    img_resp = MagicMock(content=b"\x89PNG\r\n\x1a\n fake png bytes")
+    recusa = MagicMock(text="dwr.engine._remoteHandleCallback('0','0',false);")
+    request_fn = MagicMock(side_effect=[img_resp, recusa] * 3)
 
-    def test_usa_tempfile_atomico_e_limpa(self, mocker):
-        seen: dict[str, Any] = {}
+    with pytest.raises(CaptchaEsgotadoError):
+        exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123")
 
-        def fake_decrypt(paths, **kwargs):
-            path = paths[0]
-            seen["path"] = path
-            seen["kwargs"] = kwargs
-            # Durante o decrypt o arquivo ainda existe (cleanup so no finally).
-            seen["exists_during"] = Path(path).exists()
-            return ["12345"]
+    corpos = [c.kwargs["data"] for c in request_fn.call_args_list if c.args[0] == "POST"]
+    assert corpos == [CAPTCHA_CJSG.corpo_dwr("", "JSID123")] * 3
 
-        fake = MagicMock()
-        fake.decrypt = fake_decrypt
-        mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
 
-        img_resp = MagicMock()
-        img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
-        dwr_resp = MagicMock()
-        dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
-        request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
-        session = MagicMock()
-        session.cookies.get.return_value = "JSID123"
+def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
+    """Depois de um ``cposg``, a sessao guarda dois ``JSESSIONID``; o da jurisprudencia e o do ``www5``."""
+    session = requests.Session()
+    session.cookies.set("JSESSIONID", "WWW4", domain="www4.tjmg.jus.br", path="/juridico/sf")
+    session.cookies.set("JSESSIONID", "WWW5", domain="www5.tjmg.jus.br", path="/jurisprudencia")
 
-        assert _solve_captcha(request_fn, session) is True
+    assert _jsessionid(session) == "WWW5"
 
-        # O codigo de producao passa o mask/length esperados ao decrypt.
-        assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
 
-        path = seen["path"]
-        basename = Path(path).name
-        # (1) sob o tempdir do sistema, com o prefixo esperado.
-        assert os.path.realpath(Path(path).parent) == os.path.realpath(
-            tempfile.gettempdir()
-        )
-        assert basename.startswith("tjmg_captcha_")
-        assert basename.endswith(".png")
-        # (2) nome imprevisivel: nao e mais ``tjmg_captcha_<digits>.png``.
-        assert not re.fullmatch(r"tjmg_captcha_\d+\.png", basename)
-        # (3) existia durante o decrypt, removido depois (cleanup no finally).
-        assert seen["exists_during"] is True
-        assert not Path(path).exists()
+def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
+    """O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``; aqui, o que o TJMG passa."""
+    img_resp = MagicMock()
+    img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
+    dwr_resp = MagicMock()
+    dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
+    request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
+    assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
+
+    (leitura,) = txtcaptcha_falso.chamadas
+    assert leitura.conteudo == img_resp.content
+    assert leitura.opcoes == {"mask": "[0-9]", "length": 5}
+    assert leitura.caminho.name.startswith("tjmg_captcha_")
 
 
 # ---------------------------------------------------------------------------
@@ -332,7 +314,7 @@ class TestSolveCaptchaTempFile:
 
 def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
     """Captcha que falha na revalidacao apos HTTP 401 levanta CaptchaEsgotadoError e preserva o 401."""
-    mocker.patch("juscraper.courts.tjmg.download._solve_captcha", return_value=False)
+    mocker.patch("juscraper.courts.tjmg.captcha.resolver_captcha", return_value=False)
     resposta_401 = requests.Response()
     resposta_401.status_code = 401
 
@@ -342,7 +324,7 @@ def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
         return MagicMock(text=load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1"))
 
     with pytest.raises(CaptchaEsgotadoError, match="after 3 attempts") as erro:
-        _fetch_page_revalidating(request_fn, MagicMock(spec=requests.Session), {"numeroRegistro": "11"})
+        _fetch_page_revalidating(request_fn, requests.Session(), {"numeroRegistro": "11"})
 
     assert isinstance(erro.value.__context__, requests.HTTPError)
     assert motivo_falha_ou_inesperada(erro.value) == MOTIVO_CAPTCHA_ESGOTADO

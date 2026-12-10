@@ -6,12 +6,19 @@ listagem tem ``paginas`` (:class:`PaginasMixin`); a contagem e uma requisicao so
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import BuscarEm, DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase, PaginasMixin, TamanhoPagina
+from ...schemas import (
+    BuscarEm,
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    OutputCJSGBase,
+    PaginasMixin,
+    RetomadaMixin,
+    TamanhoPagina,
+)
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from .download import MAX_TAMANHO_PAGINA
 
@@ -32,17 +39,16 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
     model_config = ConfigDict(extra="forbid")
 
 
-class InputListarDecisoesSTF(PaginasMixin, _InputFiltrosSTF):
+class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     """Accepted input for :meth:`STFScraper.listar_decisoes`.
 
-    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e o
-    checkpoint. O client passa ``pesquisa="*"`` quando o usuario nao informa
+    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e a pasta
+    de ``retomada``. Os nomes antigos ``checkpoint_dir`` e ``resume`` sao
+    resolvidos no client, antes do schema. O client passa ``pesquisa="*"`` quando o usuario nao informa
     termo, e a busca devolve tudo o que os filtros selecionam.
     """
 
     tamanho_pagina: TamanhoPagina = Field(default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA)
-    checkpoint_dir: str | Path | None = None
-    resume: bool = False
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):

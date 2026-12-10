@@ -9,10 +9,17 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...schemas import (
+    DataJulgamentoMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 
 
-class InputCJSGTJRR(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Accepted input for TJRR ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/PrimeFaces com ViewState (jurisprudencia.tjrr.jus.br).

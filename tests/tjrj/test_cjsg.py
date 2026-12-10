@@ -22,7 +22,9 @@ def pagina_1(tjrj: TJRJScraper) -> pd.DataFrame:
 
 @pytest.fixture(scope="module")
 def brutos_1_e_2(tjrj: TJRJScraper) -> list:
-    return tjrj.cjsg_download(pesquisa="dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+    brutos = tjrj.cjsg_download(pesquisa="dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+    assert isinstance(brutos, list)
+    return brutos
 
 
 @pytest.mark.integration

@@ -8,7 +8,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -27,9 +29,10 @@ DOC_URL = (
     "https://pje1g.trf5.jus.br/pjeconsulta/"
     "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
 )
-# Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
-# qualquer HTML serve.
-DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+# Corpo da peça: o visualizador real (``peca.html``, gravado por
+# ``tests/fixtures/capture/trf5.py``), que o download confere pelo link
+# "Gerar PDF" e grava sem mudar um byte.
+DOCUMENTO = load_sample_bytes("trf5", "cpopg/peca.html")
 
 
 def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
@@ -85,7 +88,7 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
 
     scraper = jus.scraper("trf5", sleep_time=0)
     df = scraper.cpopg(
-        "08000350720234058000", download_pecas=True, diretorio=str(tmp_path)
+        "08000350720234058000", download_pecas=True, diretorio=tmp_path
     )
     assert "pecas" in df.columns
     saved = df.iloc[0]["pecas"]
@@ -331,3 +334,225 @@ def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog)
     sem_ca = [r.getMessage() for r in caplog.records if "sem ca da peça" in r.getMessage()]
     assert len(sem_ca) == 1
     assert sem_ca[0].startswith(f"TRF5: sem ca da peça {id_1} do {CNJ_PAGINADO} ")
+
+
+@responses.activate
+def test_retomada_pede_de_novo_o_processo_com_peca_que_falhou_e_so_a_peca_que_falta(tmp_path) -> None:
+    """A peça de falha passageira deixa o processo para a retomada, que baixa só ela; a já gravada não é pedida.
+
+    Antes, o processo ficava na pasta como pronto, e a peça nunca era pedida
+    de novo. Na terceira chamada, com tudo gravado, nada é pedido.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    pasta, diretorio = tmp_path / "retomada", tmp_path / "pecas"
+    trf5 = jus.scraper("trf5", sleep_time=0)
+
+    def consultar():
+        return trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(diretorio), retomada=pasta)
+
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca()
+    responses.add(responses.GET, DOC_URL, body=requests.ConnectionError("caiu"))
+    with pytest.warns(UserWarning, match=rf"peça {id_2}: conexao"):
+        primeira = consultar()
+    assert primeira.iloc[0]["pecas_falhas"] == [{"id": id_2, "motivo_falha": "conexao"}]
+    assert primeira.iloc[0]["motivo_falha"] is None
+
+    responses.reset()
+    _busca()  # a sessão já tem o formulário
+    _detalhe_paginado(detalhe)
+    _peca(body=DOCUMENTO + b"<!-- segunda -->")
+    segunda = consultar()
+
+    assert _pedidos() == ["busca", "detalhe", "pagina", "peca"]
+    assert params_enviados(chamadas_para(DOC_URL)[0])["idProcessoDoc"] == id_2
+    assert segunda.iloc[0]["pecas"] == [str(diretorio / CNJ_PAGINADO / f"{i}.html") for i in (id_1, id_2)]
+    assert segunda.iloc[0]["pecas_falhas"] == []
+    assert (diretorio / CNJ_PAGINADO / f"{id_1}.html").read_bytes() == DOCUMENTO
+
+    responses.reset()
+    pd.testing.assert_frame_equal(consultar(), segunda)
+    assert not responses.calls
+
+
+@responses.activate
+def test_peca_ja_baixada_nao_e_pedida_de_novo_sem_retomada(tmp_path) -> None:
+    """Repetir a chamada no mesmo ``diretorio`` pede o processo, mas não a peça já gravada (arquivo não vazio)."""
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    (tmp_path / CNJ_PAGINADO).mkdir()
+    (tmp_path / CNJ_PAGINADO / f"{id_1}.html").write_bytes(b"<html>anterior</html>")
+    (tmp_path / CNJ_PAGINADO / f"{id_2}.html").write_bytes(b"")
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca()
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert [params_enviados(r)["idProcessoDoc"] for r in chamadas_para(DOC_URL)] == [id_2]
+    assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{i}.html") for i in (id_1, id_2)]
+    assert (tmp_path / CNJ_PAGINADO / f"{id_1}.html").read_bytes() == b"<html>anterior</html>"
+    assert (tmp_path / CNJ_PAGINADO / f"{id_2}.html").read_bytes() == DOCUMENTO
+
+
+@responses.activate
+def test_pagina_de_erro_no_endereco_da_peca_nao_e_gravada_e_e_pedida_de_novo(tmp_path) -> None:
+    """A página de erro do PJe servida no endereço da peça vai para ``pecas_falhas``, sem arquivo.
+
+    Antes, a peça era conferida só pelo endereço final: a página de erro
+    (``peca_erro.html``) virava o arquivo da peça e, por não estar vazia,
+    nunca mais era pedida (``arquivo_ja_baixado``). Agora a chamada seguinte
+    pede a peça de novo e grava o visualizador.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    trf5 = jus.scraper("trf5", sleep_time=0)
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca()
+    _peca(body=load_sample_bytes("trf5", "cpopg/peca_erro.html"))
+
+    with pytest.warns(UserWarning, match=f"peça {id_2}: resposta_inesperada"):
+        primeira = trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert primeira.iloc[0]["pecas_falhas"] == [{"id": id_2, "motivo_falha": "resposta_inesperada"}]
+    assert not (tmp_path / CNJ_PAGINADO / f"{id_2}.html").exists()
+
+    responses.reset()
+    _busca()  # a sessão já tem o formulário
+    _detalhe_paginado(detalhe)
+    _peca()
+    segunda = trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert [params_enviados(r)["idProcessoDoc"] for r in chamadas_para(DOC_URL)] == [id_2]
+    assert segunda.iloc[0]["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{i}.html") for i in (id_1, id_2)]
+    assert (tmp_path / CNJ_PAGINADO / f"{id_2}.html").read_bytes() == DOCUMENTO
+
+
+# Sessão renovada que expira de novo (#859). O ``detail_paginated.html`` do
+# TRF5 tem 2 peças; os contratos abaixo precisam de 4, e as 2 a mais entram
+# como links do visualizador num comentário antes do ``</body>``, que é onde
+# ``extract_documento_urls`` as acha.
+
+
+def _com_mais_duas_pecas(detalhe: bytes) -> bytes:
+    """O detalhe com 2 links de peça a mais, depois das 2 que ele já tem."""
+    (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))[-1]
+    links = "".join(
+        f"documentoSemLoginHTML.seam?ca={ca_2[:-1]}{k}&amp;idProcessoDoc={int(id_2) + k} " for k in (1, 2)
+    )
+    novo = detalhe.replace(b"</body>", f"<!-- {links}--></body>".encode(), 1)
+    assert len(extract_documento_urls(novo.decode("latin-1"))) == 4
+    return novo
+
+
+def _com_outros_ca(detalhe: bytes, letra: str) -> bytes:
+    """O detalhe da sessão nova: cada peça com outro ``ca`` (``letra`` repetida e o índice da peça)."""
+    for i, (ca, _) in enumerate(extract_documento_urls(detalhe.decode("latin-1"))):
+        detalhe = detalhe.replace(ca.encode(), f"{letra * (len(ca) - 1)}{i}".encode())
+    return detalhe
+
+
+def _renovacao_que_da_certo(detalhe: bytes) -> tuple[list[str], list[str]]:
+    """A 1ª peça redirecionada ao login, a sessão renovada e a 1ª peça baixada com o ``ca`` novo.
+
+    Devolve os ``ca`` da sessão nova e os ids das 4 peças.
+    """
+    antigo = _com_mais_duas_pecas(detalhe)
+    novo = _com_outros_ca(antigo, "e")
+    _formulario()
+    _busca()
+    _detalhe_paginado(antigo)
+    _peca_redirecionada_ao_login()
+    _formulario()
+    _busca()
+    _detalhe_paginado(novo)
+    _peca()
+    return (
+        [ca for ca, _ in extract_documento_urls(novo.decode("latin-1"))],
+        [doc_id for _, doc_id in extract_documento_urls(antigo.decode("latin-1"))],
+    )
+
+
+@responses.activate
+def test_duas_pecas_seguidas_redirecionadas_depois_da_renovacao_encerram_as_restantes(tmp_path, caplog) -> None:
+    """Depois de uma renovação certa, a 2ª peça seguida redirecionada ao login encerra as peças do processo.
+
+    Ela e as restantes vão para ``pecas_falhas`` com ``resposta_inesperada``,
+    sem pedido, com uma linha de log, e o processo sai
+    ``resposta_inesperada``, motivo passageiro: a ``retomada`` pede o
+    processo de novo, só com as peças que faltam. Antes, cada peça restante
+    era pedida e custava 3 pedidos certos de falhar (peça, ``login.seam`` e
+    formulário).
+    """
+    pasta, diretorio = tmp_path / "retomada", tmp_path / "pecas"
+    trf5 = jus.scraper("trf5", sleep_time=0)
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    cas_novos, (id_1, id_2, id_3, id_4) = _renovacao_que_da_certo(detalhe)
+    _peca_redirecionada_ao_login()
+    _peca_redirecionada_ao_login()
+
+    with (
+        caplog.at_level(logging.WARNING, logger="juscraper"),
+        pytest.warns(UserWarning, match="resposta_inesperada"),
+    ):
+        df = trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(diretorio), retomada=pasta)
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] == "resposta_inesperada"
+    assert row["processo"] == "0810215-78.2025.4.05.8300"
+    assert row["pecas"] == [str(diretorio / CNJ_PAGINADO / f"{id_1}.html")]
+    assert row["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in (id_2, id_3, id_4)]
+    assert _pedidos() == [
+        "formulario", "busca", "detalhe", "pagina",
+        "peca", "login", "formulario",
+        "formulario", "busca", "detalhe", "pagina", "peca",
+        "peca", "login", "formulario",
+        "peca", "login", "formulario",
+    ]
+    assert [params_enviados(r)["ca"] for r in chamadas_para(DOC_URL)][1:] == cas_novos[:3]
+    encerramento = [r.getMessage() for r in caplog.records if "as peças do processo param aqui" in r.getMessage()]
+    assert len(encerramento) == 1
+    assert f"peça {id_3} do {CNJ_PAGINADO} é a 2ª seguida redirecionada ao login" in encerramento[0]
+
+    responses.reset()
+    _busca()  # a sessão renovada já tem o formulário
+    _detalhe_paginado(_com_mais_duas_pecas(detalhe))
+    for _ in range(3):
+        _peca()
+    segunda = trf5.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(diretorio), retomada=pasta)
+
+    assert [params_enviados(r)["idProcessoDoc"] for r in chamadas_para(DOC_URL)] == [id_2, id_3, id_4]
+    assert segunda.iloc[0]["motivo_falha"] is None
+    assert segunda.iloc[0]["pecas_falhas"] == []
+    assert len(segunda.iloc[0]["pecas"]) == 4
+
+
+@responses.activate
+def test_peca_redirecionada_isolada_depois_da_renovacao_nao_encerra_as_boas(tmp_path) -> None:
+    """Uma peça redirecionada ao login entre peças boas, depois da renovação, falha sozinha.
+
+    A conta das seguidas zera a cada peça baixada: a 2ª e a 4ª peça,
+    redirecionadas com a 3ª baixada entre elas, vão para ``pecas_falhas``, e
+    a 3ª é baixada. A peça redirecionada pode ser a própria peça (sob
+    sigilo, por exemplo), e não a sessão.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    _, (id_1, id_2, id_3, id_4) = _renovacao_que_da_certo(detalhe)
+    _peca_redirecionada_ao_login()
+    _peca()
+    _peca_redirecionada_ao_login()
+
+    with pytest.warns(UserWarning, match=f"peça {id_4}: resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert [Path(p).name for p in row["pecas"]] == [f"{id_1}.html", f"{id_3}.html"]
+    assert row["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in (id_2, id_4)]
+    assert [params_enviados(r)["idProcessoDoc"] for r in chamadas_para(DOC_URL)] == [id_1, id_1, id_2, id_3, id_4]

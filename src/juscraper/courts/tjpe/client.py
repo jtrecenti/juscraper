@@ -1,14 +1,17 @@
 """Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
+import functools
 from collections.abc import Mapping
 from datetime import date
+from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
 import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -102,7 +105,7 @@ class TJPEScraper(HTTPScraper):
         """
         self._consulta_publica.set_download_path(path)
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
+    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
@@ -113,8 +116,9 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Nenhum outro parâmetro é aceito: ``download_pecas=True``,
-                ``diretorio`` ou nome desconhecido levantam ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cpopg`:
+                ``download_pecas=True``, ``diretorio`` ou nome desconhecido
+                levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
@@ -124,11 +128,13 @@ class TJPEScraper(HTTPScraper):
                 encerra o lote, e o CNJ bloqueado e os seguintes saem ``None``.
                 As falhas entram num único ``UserWarning`` ao fim;
                 :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``.
+                Com ``retomada``, a pasta, com a linha de :meth:`cpopg` de
+                cada CNJ, que :meth:`cpopg_parse` lê.
 
         Raises:
             TypeError: Kwarg desconhecido, ``download_pecas=True`` ou ``diretorio``.
             ValidationError: CNJ em formato inválido.
-            ImportError: O WAF desafiou e o Playwright não está instalado.
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -143,7 +149,9 @@ class TJPEScraper(HTTPScraper):
         """
         return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
-    def cpopg_parse(self, htmls: list[str | None], id_cnj_list: list[str]) -> pd.DataFrame:
+    def cpopg_parse(
+        self, htmls: list[str | None] | PastaDeRetomada, id_cnj_list: list[str] | None = None
+    ) -> pd.DataFrame:
         """Parseia os HTMLs de :meth:`cpopg_download` em DataFrame, uma linha por processo.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_parse`,
@@ -151,8 +159,9 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             htmls: HTMLs do detalhe, como
-                :meth:`cpopg_download` devolve.
-            id_cnj_list: CNJs na mesma ordem de ``htmls``.
+                :meth:`cpopg_download` devolve, ou a pasta de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``; obrigatório com a
+                lista, dispensado com a pasta.
 
         Returns:
             Uma linha por CNJ, com as colunas do detalhe de :meth:`cpopg`,
@@ -160,9 +169,11 @@ class TJPEScraper(HTTPScraper):
                 pode ser processo ausente ou requisição que falhou, e só
                 :meth:`cpopg` sabe qual. A linha de um ``None`` traz só
                 ``id_cnj``; um HTML que o parser recusa também, com
-                ``UserWarning``, e o lote continua.
+                ``UserWarning``, e o lote continua. A pasta de ``retomada``
+                sai como em :meth:`cpopg`, com ``motivo_falha``.
 
         Raises:
+            TypeError: Lista sem ``id_cnj_list``.
             ValueError: ``htmls`` e ``id_cnj_list`` com tamanhos diferentes.
         """
         return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
@@ -172,7 +183,7 @@ class TJPEScraper(HTTPScraper):
         id_cnj: str | list[str],
         *,
         download_pecas: bool = False,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe do TJPE.
@@ -195,8 +206,15 @@ class TJPEScraper(HTTPScraper):
                 ``<diretorio>/<cnj>/<id>.html``. Default ``None``: usa o
                 ``download_path`` do construtor ou, sem ele, um diretório
                 temporário. Só tem efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             Uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,
@@ -219,7 +237,7 @@ class TJPEScraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O WAF desafiou e o Playwright não está instalado,
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado,
                 inclusive durante o download das peças.
 
         Avisos:
@@ -258,8 +276,10 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas brutas do cjsg do TJPE.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -271,7 +291,7 @@ class TJPEScraper(HTTPScraper):
         Returns:
             Lista de strings HTML brutas, uma por página: sem
                 ``meio_tramitacao``, as páginas dos físicos e depois as dos
-                eletrônicos.
+                eletrônicos. Com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
@@ -287,14 +307,23 @@ class TJPEScraper(HTTPScraper):
             assunto=assunto,
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
+            auto_chunk=auto_chunk,
         )
-        return cjsg_download_dos_meios(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPE",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_dos_meios(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
-    def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
-            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            raw_pages: Lista devolvida por :meth:`cjsg_download`, ou a pasta
+                de ``retomada``, cujas tabelas são juntadas.
             tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
                 resultado não diz o tipo, e a busca vazia traz as colunas da
                 busca com resultados desse tipo (em ``"todos"``, as dos dois).
@@ -306,7 +335,9 @@ class TJPEScraper(HTTPScraper):
             BuscaRecusadaError: Quando uma página é o formulário com a
                 mensagem de validação do portal, como em :meth:`cjsg`.
         """
-        return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
+        return tabela_da_retomada(
+            raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao), tribunal="TJPE", metodo="cjsg",
+        )
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -319,6 +350,8 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPE.
@@ -332,7 +365,12 @@ class TJPEScraper(HTTPScraper):
         Args:
             pesquisa: Termo de busca livre (ementa).
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``.
+                todas. Default ``None``. O portal entrega no máximo 1000
+                documentos por busca (200 páginas de 5), somados acórdãos e
+                monocráticas: a página além da 200 levanta ``ValueError``
+                antes de qualquer requisição, e ``None`` numa busca que chega
+                a esse teto divide a busca por data de julgamento (ver
+                ``auto_chunk``).
             data_julgamento_inicio: Data inicial de julgamento
                 (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
                 :class:`datetime.date` ou :class:`datetime.datetime`).
@@ -357,19 +395,56 @@ class TJPEScraper(HTTPScraper):
                 "dano moral" vieram só nos físicos; os acórdãos de "dano"
                 julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
-                ``"todos"``. Quando ``"todos"``, o backend marca os dois
-                checkboxes e o fluxo passa pela página de escolha
-                (``escolhaResultado.xhtml``), que traz os acórdãos; se a
-                busca não tiver acórdão, traz as decisões monocráticas. Sem
-                ``meio_tramitacao``, essa escolha vale para cada meio: os
-                físicos podem vir como monocráticas e os eletrônicos como
-                acórdãos.
-            **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
-                :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
-                outro nome levanta ``TypeError``.
+                ``"todos"``. A busca marca sempre os dois tipos e passa pela
+                página de escolha (``escolhaResultado.xhtml``), que traz a
+                contagem de cada um, e o tipo pedido é escolhido nela. A busca
+                de um tipo só perdia documentos: em janeiro de 2010, "dano
+                moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
+                mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
+                acórdãos e depois as monocráticas de cada busca (de cada meio
+                e de cada janela da divisão por data), baixados na mesma
+                sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
+                até 5 acórdãos e 5 monocráticas por meio). As linhas de
+                acórdão têm ``acordao``, e as de monocrática, ``decisao``.
+            auto_chunk: Default ``True``. O portal entrega no máximo 1000
+                documentos por busca, somados acórdãos e monocráticas, e só
+                depois separa os tipos: a contagem de um tipo só pode ficar
+                bem abaixo de 1000, até em zero, numa busca cortada (em
+                01/12/2026, as monocráticas de "dano moral" em 2025 davam
+                "Nenhum documento encontrado", com 107 só em janeiro). Com
+                ``paginas=None``, a busca cuja escolha soma 1000 é dividida
+                em janelas de data de julgamento que caibam no teto, da mais
+                recente para a mais antiga, e baixada inteira; a primeira
+                divisão emite ``UserWarning``. Sem data inicial, as janelas
+                começam em 01/01/1979 (o acórdão mais antigo do acervo é de
+                22/10/1979). Cada janela abre uma busca nova, com duas
+                requisições a mais que a paginação. O dia que sozinho chega
+                ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
+                requisição falha depois de outra página baixada, também no
+                dia único, levanta ``ColetaParcialError``: ``.resultado`` traz
+                o que foi baixado, e a mensagem, o intervalo ou as páginas. Com
+                ``False``, ``None`` baixa a lista como o portal a entrega e
+                emite ``UserWarning`` quando a busca chega ao teto. Sem
+                efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
+                vale para cada meio.
+            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; na busca dividida por data, a janela
+                  completa não é aberta de novo. Sem ``meio_tramitacao``, cada
+                  meio grava na sua parte da pasta. Cada retomada abre de novo
+                  a busca de cada meio (três requisições), para ler o total
+                  de agora. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando uma página pedida passa da 200, a última do
+                teto de 1000 documentos do portal, antes de qualquer
+                requisição.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
                 fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
                 sem ``pesquisa`` nem filtro, busca que o portal responde com
@@ -385,17 +460,26 @@ class TJPEScraper(HTTPScraper):
                 da paginação sem a lista de resultados (sessão JSF expirada);
                 quando a página de resultados vem sem o cabeçalho "Documentos
                 encontrados: N" ou com mais documentos que ele; quando a
-                primeira página de uma busca de várias não vem cheia; ou
-                quando uma página dentro do total vem sem documentos ou
-                repete outra. Subclasse de ``ValueError``; com outra página
+                primeira página de uma busca de várias não vem cheia; quando
+                uma página dentro do total vem sem documentos ou repete
+                outra; ou quando a lista de um tipo de decisão vem com
+                blocos do outro tipo. Subclasse de ``ValueError``; com outra página
                 pedida já baixada, vem dentro do ``ColetaParcialError``.
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada, inclusive quando a busca dos eletrônicos falha depois
-                da dos físicos. ``resultado`` traz as linhas já lidas dos dois
-                meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
-                pedir de novo.
+                da dos físicos, ou quando uma requisição falha depois da
+                divisão por data de ``auto_chunk``, ou quando, com ``"todos"``,
+                a lista das monocráticas falha depois da dos acórdãos.
+                ``resultado`` traz as linhas já lidas, e a mensagem diz o
+                ``meio_tramitacao`` ou a lista do tipo que falhou e as páginas
+                a pedir de novo.
 
         Avisos:
+            ``UserWarning``: Quando a busca chega ao teto de 1000
+                documentos: na primeira divisão por data, ou, com
+                ``auto_chunk=False``, porque a coleta para no teto; e, sem
+                divisão, quando o tipo pedido vem zerado na escolha no teto
+                e fica fora do resultado.
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado" (sem ``meio_tramitacao``, nos dois meios); o
                 resultado sai vazio. Com a pesquisa fora do ar,
@@ -414,7 +498,12 @@ class TJPEScraper(HTTPScraper):
                 delas sai em ``decisao``, coluna que só existe quando a
                 busca traz monocráticas (nos acórdãos, o texto sai em
                 ``acordao``). O portal não publica ``orgao_julgador`` nem
-                ``data_julgamento`` das monocráticas.
+                ``data_julgamento`` das monocráticas, nem a
+                ``data_publicacao`` dos processos eletrônicos, que sai
+                ``NaT``: as monocráticas eletrônicas ficam sem data. O
+                campo que o portal mostra como "-" sai ``None``.
+                ``processo`` vem como o portal o mostra, com a classe junto
+                do número.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -436,6 +525,7 @@ class TJPEScraper(HTTPScraper):
             assunto=assunto,
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
+            auto_chunk=auto_chunk,
             **kwargs,
         )
         return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)

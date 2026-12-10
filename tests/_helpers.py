@@ -11,11 +11,13 @@ Examples
 """
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+import warnings
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
+from http.client import RemoteDisconnected
 from importlib import import_module
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
@@ -24,9 +26,11 @@ import responses
 import yaml
 from requests import PreparedRequest
 from responses import matchers
+from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
 from juscraper.courts._esaj.processo import parse_cursor
+from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -73,9 +77,19 @@ def classes_publicadas() -> dict[type, bool]:
     return classes
 
 
-def subclasses(classe: type[object]) -> list[type]:
+_T = TypeVar("_T")
+_Erro = TypeVar("_Erro", bound=BaseException)
+
+
+def subclasses(classe: type[_T]) -> list[type[_T]]:
     """``classe`` e todas as subclasses dela, em qualquer nível."""
     return [classe, *(sub for direta in classe.__subclasses__() for sub in subclasses(direta))]
+
+
+def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
+    """``base`` e as subclasses dela definidas em ``juscraper``, com o pacote inteiro importado."""
+    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
+    return [classe for classe in subclasses(base) if classe.__module__.startswith("juscraper.")]
 
 
 def classe_da_sigla(sigla: str) -> type:
@@ -427,6 +441,10 @@ AKAMAI_ACCESS_DENIED = (
 """403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
 
 
+AKAMAI_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
+"""403 do sensor de bot do Akamai à API do TRF3 (15/11/2026): nginx com os scripts do sensor, sem ``Access Denied``."""
+
+
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
@@ -502,3 +520,60 @@ class PortalComTeto:
         if self.falhar and self.falhar(pedido if filtro is None else filtro):
             raise requests.ConnectionError("portal caiu")
         self.pedidos.append(pedido)
+
+
+def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
+    """Os arquivos de página da pasta de ``retomada``, o fim da divisão e os caminhos gravados no manifesto.
+
+    A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
+    laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
+    """
+    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
+    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+    return arquivos, manifesto["divisao"], manifesto["caminhos"]
+
+
+def com_nota(erro: _Erro, nota: str | None) -> _Erro:
+    """O próprio ``erro``, com ``nota`` (``add_note``) quando há nota; para os testes das notas nas mensagens."""
+    if nota:
+        erro.add_note(nota)
+    return erro
+
+
+def falhar_leitura_em(
+    monkeypatch: pytest.MonkeyPatch,
+    modulo: object,
+    nome: str,
+    *ruins: str,
+    erro: Callable[[str], Exception] = AttributeError,
+) -> None:
+    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro(mensagem)`` nos arquivos ``ruins``.
+
+    O default é o ``AttributeError`` da marcação ilegível, que perde só o
+    arquivo; ``erro`` pode ser outra classe ou uma fábrica. Cada item de ``ruins`` é o fim do caminho, como
+    ``cjsg_00002.html`` ou ``janela_2/cjsg_00002.html``.
+    """
+    ler = getattr(modulo, nome)
+
+    def ler_ou_falhar(caminho: str | Path) -> Any:
+        if any(Path(caminho).as_posix().endswith(f"/{ruim}") for ruim in ruins):
+            raise erro("'NoneType' object has no attribute 'find'")
+        return ler(caminho)
+
+    monkeypatch.setattr(modulo, nome, ler_ou_falhar)
+
+
+def avisos_de_falha(avisos: Iterable[warnings.WarningMessage]) -> list[str]:
+    """Os avisos agregados de falha de um lote: ``core.failures.avisar_falhas`` lista cada uma depois de "Falhas:"."""
+    return [str(a.message) for a in avisos if "Falhas:" in str(a.message)]
+
+
+def queda_do_keep_alive(causa: OSError | None = None) -> requests.ConnectionError:
+    """A conexão keep-alive fechada pelo servidor, no formato em que o ``requests`` a entrega.
+
+    É o formato que ``juscraper.core.http.conexao_fechada_pelo_servidor``
+    reconhece (provado com socket real em ``tests/core/test_http.py``);
+    ``requests.ConnectionError("...")`` só com texto não ganha a repetição.
+    """
+    causa = causa or RemoteDisconnected("Remote end closed connection without response")
+    return requests.ConnectionError(ProtocolError("Connection aborted.", causa))

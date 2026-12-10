@@ -4,10 +4,10 @@ from datetime import date
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.tjmt.download import _to_tjmt_date
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjmt.test_cjsg_contract import _add_config, _add_page
 
@@ -148,10 +148,10 @@ def test_cjsg_classe_com_virgula_no_nome_chega_inteira_dentro_de_lista(mocker):
 )
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_filtros_de_nome_ambiguos_levantam_valueerror_sem_rede(metodo, filtro, valor, mensagem):
+def test_cjsg_filtros_de_nome_ambiguos_levantam_validationerror_sem_rede(metodo, filtro, valor, mensagem):
     """A API soma os nomes separados por vírgula: texto com vírgula filtraria
-    por outros nomes ou devolveria busca vazia."""
-    with pytest.raises(ValueError, match=mensagem):
+    por outros nomes ou devolveria busca vazia. O schema recusa."""
+    with pytest.raises(ValidationError, match=mensagem):
         getattr(jus.scraper("tjmt"), metodo)("dano moral", paginas=1, **{filtro: valor})
 
     assert len(responses.calls) == 0
@@ -191,27 +191,30 @@ def test_cjsg_data_publicacao_eh_suportada(mocker):
     assert isinstance(dataframe, pd.DataFrame)
 
 
-@pytest.mark.parametrize(
-    ("valor", "esperado"),
-    [
-        (None, None),
-        ("", ""),
-        ("01/03/2024", "2024-03-01"),
-        (" 2024-03-01 ", "2024-03-01"),
-        (date(2024, 3, 1), "2024-03-01"),
-    ],
-)
-def test_data_do_usuario_vai_em_iso(valor, esperado):
-    assert _to_tjmt_date(valor) == esperado
+@pytest.mark.parametrize("valor", ["01/03/2024", " 2024-03-01 ", date(2024, 3, 1)])
+@responses.activate(registry=OrderedRegistry)
+def test_data_do_usuario_vai_em_iso(valor, mocker):
+    """O schema coage a data do usuário para ISO, que o download envia como está."""
+    mocker.patch("time.sleep")
+    _add_config()
+    _add_page(
+        "dano moral",
+        1,
+        "cjsg/no_results.json",
+        data_publicacao_inicio="2024-03-01",
+        data_publicacao_fim="2024-03-01T23:59:59.9999999",
+    )
+
+    jus.scraper("tjmt").cjsg("dano moral", paginas=1, data_publicacao_inicio=valor, data_publicacao_fim=valor)
 
 
-@pytest.mark.parametrize(
-    ("valor", "erro"),
-    [("abc", ValueError), ("31/02/2024", ValueError), ("  ", ValueError), (20240301, TypeError), (pd.NaT, TypeError)],
-)
-def test_data_do_usuario_ilegivel_mantem_o_erro(valor, erro):
-    with pytest.raises(erro, match="TJMT" if erro is ValueError else "texto ou data"):
-        _to_tjmt_date(valor)
+@pytest.mark.parametrize("valor", ["abc", "31/02/2024", "  ", 20240301, pd.NaT])
+@responses.activate(registry=OrderedRegistry)
+def test_data_do_usuario_ilegivel_levanta_sem_rede(valor):
+    with pytest.raises((TypeError, ValueError), match="data_publicacao_inicio"):
+        jus.scraper("tjmt").cjsg("dano moral", paginas=1, data_publicacao_inicio=valor)
+
+    assert len(responses.calls) == 0
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

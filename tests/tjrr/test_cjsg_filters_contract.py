@@ -17,6 +17,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.courts.tjrr.download import _resolve_relator_values
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
@@ -108,14 +109,15 @@ def test_cjsg_relator_lands_in_body(mocker):
         "Cristóvão Suter",      # caixa mista + com acento
         "CRISTÓVÃO SUTER",      # forma canonica
         "CRISTOVAO SUTER",      # UPPERCASE sem acento
+        "  Cristóvão   SUTER ",  # espaço duplo e nas pontas + acento + caixa mista
     ],
 )
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_relator_lookup_is_case_and_accent_insensitive(mocker, user_input):
-    """Variantes de caixa/acento resolvem para o mesmo bean (refs #158 follow-up).
+def test_cjsg_relator_lookup_ignora_caixa_acento_e_espacos(mocker, user_input):
+    """Variantes de caixa, acento e espaços resolvem para o mesmo bean (refs #158 follow-up).
 
-    O backend so reconhece o bean opaco serializado; a normalizacao
-    ``_norm_relator_key`` (NFD + remove combining + casefold) traduz
+    O backend so reconhece o bean opaco serializado; a
+    :func:`~juscraper.utils.texto.chave_de_comparacao` dos dois lados traduz
     o input do usuario para o canonical e injeta sempre o mesmo value.
     """
     mocker.patch("time.sleep")
@@ -209,3 +211,16 @@ def test_aliases_removidos_levantam_typeerror(metodo):
         paginas=1,
         rotulo=f"TJRRScraper.{metodo}()",
     )
+
+
+def test_relator_com_chave_repetida_no_form_levanta_ou_casa_o_nome_exato():
+    """Dois nomes do form com a mesma chave não resolvem em silêncio para o último.
+
+    O nome digitado exatamente como no form escolhe o seu; as outras grafias
+    levantam ``ValueError`` com os dois candidatos.
+    """
+    relator_map = {"JOSÉ SILVA": "bean-1", "JOSE  SILVA": "bean-2"}
+
+    assert _resolve_relator_values(["JOSE  SILVA"], relator_map) == ["bean-2"]
+    with pytest.raises(ValueError, match="ambiguo"):
+        _resolve_relator_values(["jose silva"], relator_map)

@@ -24,5 +24,6 @@ def test_parse_antigo_reexporta_os_mesmos_objetos():
 
 
 def test_schemas_antigos_sao_os_do_esaj():
-    assert schemas_tjsp.InputCJPGTJSP is schemas_esaj.InputCJPGEsaj
+    # O de entrada acrescenta o limite de 120 caracteres de ``pesquisa`` ao do eSAJ.
+    assert issubclass(schemas_tjsp.InputCJPGTJSP, schemas_esaj.InputCJPGEsaj)
     assert schemas_tjsp.OutputCJPGTJSP is schemas_esaj.OutputCJPGEsaj

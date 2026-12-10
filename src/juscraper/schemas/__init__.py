@@ -6,9 +6,12 @@ from .mixins import (
     CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
+    DownloadPecasMixin,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     PaginasMixin,
+    RetomadaMixin,
 )
 from .types import BuscarEm, IdFiltro, IdFiltroUnico, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
 
@@ -19,6 +22,8 @@ __all__ = [
     "CountOnlyMixin",
     "DataJulgamentoMixin",
     "DataPublicacaoMixin",
+    "DiretorioMixin",
+    "DownloadPecasMixin",
     "IdFiltro",
     "IdFiltroUnico",
     "InteiroSemBool",
@@ -28,6 +33,7 @@ __all__ = [
     "OutputRelatoriaMixin",
     "PaginasMixin",
     "PaginasNormalizadas",
+    "RetomadaMixin",
     "SearchBase",
     "TamanhoPagina",
 ]

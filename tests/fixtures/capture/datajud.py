@@ -62,7 +62,13 @@ MOVS_NO_SAMPLE = 3
 
 
 def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
-    """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``."""
+    """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``.
+
+    Sem ``tribunal`` nem ``numero_processo``, entra ``tribunal="TJSP"``: o schema exige um dos dois,
+    e a sigla escolhe só o alias da URL, sem entrar no body.
+    """
+    if not filtros.get("tribunal") and not filtros.get("numero_processo"):
+        filtros = {**filtros, "tribunal": "TJSP"}
     inp = InputListarProcessosDataJud(**filtros)
     return build_listar_processos_payload(
         inp, numero_processo=inp.numero_processo, tamanho_pagina=tamanho_pagina, search_after=search_after

@@ -15,9 +15,8 @@ from juscraper.courts.tjmt.download import (
     _filtros_da_api,
     _get_api_config,
     _to_end_of_day,
-    _to_tjmt_date,
 )
-from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 from ._util import dump, samples_dir_for
 
@@ -56,18 +55,19 @@ def _capture(
     pagina: int,
     filename: str,
     *,
-    tipo_consulta: str = "Acordao",
+    tipo_consulta: TipoConsulta = "Acordao",
     quantidade: int = 10,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
     relator: str | None = None,
     orgao_julgador: str | None = None,
-    tipo_processo: str | None = None,
+    tipo_processo: TipoProcesso | None = None,
     classe: str | list[str] | None = None,
     thesaurus: bool = False,
     truncar: bool = False,
 ) -> None:
-    inp = InputCJSGTJMT.model_construct(
+    # As datas já em ISO, como ``apply_input_pipeline_search`` as entrega ao download.
+    inp = InputCJSGTJMT(
         pesquisa=pesquisa,
         tipo_consulta=tipo_consulta,
         tamanho_pagina=quantidade,
@@ -83,7 +83,7 @@ def _capture(
         inp,
         _filtros_da_api(inp),
         pagina=pagina - 1,
-        inicio=_to_tjmt_date(data_publicacao_inicio),
+        inicio=data_publicacao_inicio,
         fim=_to_end_of_day(data_publicacao_fim),
     )
     response = session.get(f"{api_url}/consulta", params=params, timeout=60)

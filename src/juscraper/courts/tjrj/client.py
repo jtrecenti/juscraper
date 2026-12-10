@@ -10,6 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
@@ -70,14 +71,15 @@ class TJRJScraper(HTTPScraper):
         magistrado_codigo: str | None = None,
         orgao_codigo: str | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            A lista bruta de payloads JSON, uma por página, sem parser.
+            A lista bruta de payloads JSON, uma por página, sem parser; com
+                ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
 
         See Also:
             :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
@@ -101,20 +103,26 @@ class TJRJScraper(HTTPScraper):
             orgao_codigo=orgao_codigo,
         )
 
-        return _cjsg_download(
-            inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRJ",
+            metodo="cjsg",
+            baixar=lambda retomada: _cjsg_download(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê os payloads JSON baixados por :meth:`cjsg_download`.
 
         Args:
-            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            raw_pages: Lista devolvida por :meth:`cjsg_download`, ou a pasta
+                de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return _cjsg_parse(raw_pages)
+        return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg")
 
     def cjsg(
         self,
@@ -166,6 +174,11 @@ class TJRJScraper(HTTPScraper):
                 * ``orgao_codigo`` (str | None): IDs internos do órgão
                   julgador, separados por vírgula. Backend:
                   ``hfCodOrgs``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, **incluindo**

@@ -10,12 +10,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from typing import ClassVar, TypeVar
+from typing import TypeVar
 
 import requests
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES
+from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo
 from .._esaj.prazos import TENTATIVAS, falha_de_transporte_passageira
 from .._esaj.processo import MarcacaoInesperadaError
 
@@ -26,10 +26,10 @@ _Resultado = TypeVar("_Resultado")
 _AVISO_CONSULTAS_SIMULTANEAS = "multiplas consultas simult"
 
 
-class ConsultaBloqueadaError(RuntimeError):
+class ConsultaBloqueadaError(RuntimeError, ErroComMotivo):
     """A busca voltou com o aviso de consultas simultâneas do e-SAJ; esgotadas as tentativas, vira ``motivo``."""
 
-    motivo: ClassVar[str] = MOTIVO_LIMITE_DE_REQUISICOES
+    motivo = MOTIVO_LIMITE_DE_REQUISICOES
 
 
 class TentativasEsgotadasError(RuntimeError):

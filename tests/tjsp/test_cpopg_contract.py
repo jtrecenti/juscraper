@@ -16,10 +16,12 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados
+from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -89,7 +91,7 @@ def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(caminho))
 
-    scraper.cpopg_download(CNJ, method="html", diretorio=str(alternativo))
+    scraper.cpopg_download(CNJ, method="html", diretorio=alternativo)
 
     assert (alternativo / "cpopg").is_dir()
     assert not (caminho / "cpopg").exists()
@@ -187,9 +189,9 @@ def test_cpopg_html_busca_com_status_de_erro_sai_com_o_status(tmp_path, mocker):
     assert len(responses.calls) == 5
 
 
-def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta(tmp_path):
-    """Sem nenhuma requisição, ``cpopg`` devolve as linhas sem erro e não deixa a pasta de download."""
-    pasta = tmp_path / "nao_criada"
+def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path):
+    """Sem nenhuma requisição, ``cpopg`` devolve as linhas sem erro e apaga a pasta da chamada."""
+    pasta = tmp_path / "download"
 
     with pytest.warns(UserWarning, match="123: entrada_invalida"):
         # Entrada inválida de propósito.
@@ -197,7 +199,7 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta(tmp_path):
 
     assert result["basicos"]["motivo_falha"].tolist() == ["entrada_invalida", "entrada_invalida"]
     assert result["basicos"]["id_processo"].iloc[0] == "123"
-    assert not pasta.exists()
+    assert pastas_da_chamada(pasta, "cpopg") == []
 
 
 # ---------- method='html': movimentações sob demanda ---------------------
@@ -499,11 +501,23 @@ def test_cpopg_download_pula_o_processo_ja_salvo(tmp_path, mocker, primeiro, seg
 @pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
 @responses.activate
 def test_method_api_removido_levanta_erro_sem_rede(tmp_path, metodo):
-    """``method='api'`` levanta ``ValueError`` explicando a remoção, antes de qualquer requisição."""
+    """``method='api'`` levanta ``ValidationError`` explicando a remoção, antes de qualquer requisição."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValueError, match="method='api' foi removido"):
+    with pytest.raises(ValidationError, match="method='api' foi removido"):
         getattr(scraper, metodo)(CNJ, method="api")
+
+    assert not responses.calls
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
+@responses.activate
+def test_id_cnj_que_nao_e_colecao_levanta_type_error_sem_rede(tmp_path, metodo):
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(TypeError, match="id_cnj deve ser um número CNJ ou uma coleção"):
+        getattr(scraper, metodo)(123)
 
     assert not responses.calls
 
@@ -516,13 +530,13 @@ def test_cpopg_falhas_de_download_e_de_leitura_saem_num_unico_aviso(tmp_path, mo
     """
     mocker.patch("time.sleep")
     _registrar_busca_por_cnj(CNJ_SEM_CONEXAO, body=requests.ConnectionError("recusada"))
-    # Processos já na pasta de download: um legível e um que o parse recusa.
-    legivel = tmp_path / "cpopg" / "10093677620178260344"
+    # Processos já na pasta da chamada: um legível e um que o parse recusa.
+    legivel = pasta_da_chamada_fixa(tmp_path, mocker, "cpopg") / "cpopg" / "10093677620178260344"
     legivel.mkdir(parents=True)
     (legivel / "show_outros_assuntos.html").write_text(
         load_sample("tjsp", "cpopg/show_outros_assuntos.html"), encoding="utf-8",
     )
-    ilegivel = tmp_path / "cpopg" / "10001497120248260346"
+    ilegivel = legivel.parent / "10001497120248260346"
     ilegivel.mkdir()
     (ilegivel / "quebrado.html").write_bytes(b"\xff\xfe\xfa invalido em utf-8")
 
@@ -586,7 +600,7 @@ def test_cpopg_arquivos_ilegiveis_com_falha_de_download_devolvem_as_linhas(tmp_p
     """Antes, o lote em que todo arquivo é ilegível levantava ``ValueError`` mesmo com falha de download."""
     mocker.patch("time.sleep")
     _registrar_busca_por_cnj(CNJ_SEM_CONEXAO, body=requests.ConnectionError("recusada"))
-    ilegivel = tmp_path / "cpopg" / "10001497120248260346"
+    ilegivel = pasta_da_chamada_fixa(tmp_path, mocker, "cpopg") / "cpopg" / "10001497120248260346"
     ilegivel.mkdir(parents=True)
     (ilegivel / "quebrado.html").write_bytes(b"\xff\xfe\xfa invalido em utf-8")
 
@@ -695,3 +709,26 @@ def test_cpopg_show_do_com_pagina_de_erro_nao_vira_processo(tmp_path, mocker):
 
     assert falhas == {CNJ: "resposta_inesperada"}
     assert not list(tmp_path.rglob("*.html"))
+
+
+@pytest.mark.parametrize("falha", [False, True], ids=["sucesso", "falha"])
+@responses.activate
+def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocker, falha):
+    """``cpopg`` baixa numa pasta própria e apaga só ela; antes, apagava ``download_path`` inteiro."""
+    mocker.patch("time.sleep")
+    if falha:
+        _registrar_busca_por_cnj(CNJ, status=503, body="<html>Serviço indisponível</html>")
+    else:
+        _registrar_busca_por_cnj(
+            CNJ, body=load_sample_bytes("tjsp", "cpopg/search.html"), content_type="text/html; charset=utf-8",
+        )
+    alheios = arquivos_alheios(tmp_path, "cpopg")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
+
+    esperado: list[str | None] = ["http_503"] if falha else [None]
+    assert result["basicos"]["motivo_falha"].tolist() == esperado
+    assert intactos(alheios)
+    assert pastas_da_chamada(tmp_path, "cpopg") == []

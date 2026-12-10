@@ -7,6 +7,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -68,14 +69,15 @@ class TJPAScraper(HTTPScraper):
         *,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Respostas JSON cruas (uma por página).
+            Respostas JSON cruas (uma por página); com ``retomada``, a pasta,
+                que :meth:`cjsg_parse` lê.
 
         See Also:
             :class:`InputCJSGTJPA` — fonte da verdade dos filtros aceitos.
@@ -101,19 +103,26 @@ class TJPAScraper(HTTPScraper):
             query_type=query_type,
             auto_chunk=auto_chunk,
         )
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPA",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
-
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as respostas brutas baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPA", metodo="cjsg")
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -184,10 +193,11 @@ class TJPAScraper(HTTPScraper):
                 datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
                 aviso, porque a contagem no teto não permite conferir a soma
                 das janelas. A decisão que reaparece em outra janela sai uma
-                vez só. Se uma requisição falha depois da divisão, levanta
-                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do que
-                foi baixado (também em ``cjsg_download``), e a mensagem diz o
-                intervalo que falta. Com ``False``, ``None`` baixa as 400
+                vez só. Se uma requisição falha depois de outra página
+                baixada, levanta ``ColetaParcialError``, com a busca dividida
+                ou não: ``.resultado`` traz o DataFrame do que foi baixado
+                (também em ``cjsg_download``), e a mensagem diz o intervalo de
+                datas ou as páginas que faltam. Com ``False``, ``None`` baixa as 400
                 primeiras páginas e emite ``UserWarning`` quando a contagem
                 chega ao teto. Sem efeito com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
@@ -198,6 +208,11 @@ class TJPAScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
@@ -211,8 +226,8 @@ class TJPAScraper(HTTPScraper):
                 lista de decisões, ou quando o portal sinaliza um teto
                 diferente de 10.000 resultados. Subclasse de ``ValueError``.
             ColetaParcialError: Quando uma requisição falha depois de outra
-                página baixada, ou depois da divisão por data de
-                ``auto_chunk``; ``.resultado`` traz o que foi baixado.
+                página baixada, com a busca dividida por data ou não;
+                ``.resultado`` traz o que foi baixado.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão

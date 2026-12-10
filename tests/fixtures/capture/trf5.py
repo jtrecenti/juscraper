@@ -13,7 +13,10 @@ a página 2 dele, da mesma consulta), e as páginas que o PJe devolve com HTTP
 pedidos numa sessão sem o cookie do formulário), ``peca_sessao_expirada.html``
 (o formulário de busca, aonde a peça pedida nessa sessão chega depois de
 passar pelo ``login.seam``) e ``detail_acesso_negado.html`` (o detalhe com um
-token ``ca`` que não é de nenhuma busca).
+token ``ca`` que não é de nenhuma busca). Grava também ``peca.html`` (a
+primeira peça do processo paginado, pelo visualizador) e ``peca_erro.html``
+(a página de erro do PJe, aonde vai a peça com um ``idProcessoDoc`` que não
+existe).
 
 Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
 produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
@@ -32,6 +35,7 @@ from ._util import (
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
+    capturar_pecas,
     dump,
     respostas_do_cpopg,
     rotas,
@@ -93,6 +97,8 @@ def main() -> None:
     scraper = TRF5Scraper(sleep_time=0.5)
     arquivos, paginador, busca = capturar_consulta(scraper)
     detail_paginated = arquivos["detail_paginated.html"].decode("latin-1")
+    # Antes das páginas de erro: o ``ca`` das peças vale na sessão que pediu o detalhe.
+    arquivos |= capturar_pecas(scraper, detail_paginated)
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)

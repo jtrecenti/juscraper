@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
@@ -393,10 +394,12 @@ class TestExtraKwargs:
             with pytest.raises(TypeError, match="contar_processos"):
                 scraper.contar_processos(tribunal="TJSP", **{kwarg: 1})
 
-    def test_sem_tribunal_nem_numero_processo_levanta_valueerror(self):
+    def test_sem_tribunal_nem_numero_processo_levanta_validationerror(self, mocker):
         scraper = jus.scraper("datajud")
-        with pytest.raises(ValueError, match=r"tribunal.*numero_processo"):
+        pedido = mocker.patch.object(scraper, "_request_with_retry")
+        with pytest.raises(ValidationError, match=r"tribunal.*numero_processo"):
             scraper.contar_processos(ano_ajuizamento=2023)
+        pedido.assert_not_called()
 
 
 class TestMultiplosTribunais:

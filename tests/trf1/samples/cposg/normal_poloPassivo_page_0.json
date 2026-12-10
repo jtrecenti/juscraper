@@ -1,0 +1,63 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "participante": "ESTADO DE GOIAS - CNPJ: 01.409.580/0001-38 (APELADO)",
+   "nome": "ESTADO DE GOIAS",
+   "tipo": "APELADO",
+   "procuradoria": "Procuradoria Geral do Estado de Goiás",
+   "procuradoriaDomicilio": true,
+   "situacao": "Ativo",
+   "principal": true,
+   "segredoJustica": false
+  },
+  {
+   "participante": "MUNICIPIO DE ANAPOLIS - CNPJ: 01.067.479/0004-99 (APELADO)",
+   "nome": "MUNICIPIO DE ANAPOLIS",
+   "tipo": "APELADO",
+   "procuradoria": "Procuradoria Geral do Município de Anápolis-GO",
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": true,
+   "segredoJustica": false
+  },
+  {
+   "participante": "LUCIANA MUNIZ - OAB GO14715-A - CPF: ***.203.251-** (ADVOGADO)",
+   "nome": "LUCIANA MUNIZ",
+   "tipo": "ADVOGADO",
+   "procuradoria": null,
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": false,
+   "segredoJustica": false
+  },
+  {
+   "participante": "LUCIANA MUNIZ - OAB GO14715-A - CPF: ***.203.251-** (ADVOGADO)",
+   "nome": "LUCIANA MUNIZ",
+   "tipo": "ADVOGADO",
+   "procuradoria": null,
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": false,
+   "segredoJustica": false
+  },
+  {
+   "participante": "UNIÃO FEDERAL - CNPJ: 26.994.558/0001-23 (APELADO)",
+   "nome": "UNIÃO FEDERAL",
+   "tipo": "APELADO",
+   "procuradoria": "Procuradoria-Regional da União da 1ª Região",
+   "procuradoriaDomicilio": true,
+   "situacao": "Ativo",
+   "principal": true,
+   "segredoJustica": false
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 10,
+  "count": 5
+ }
+}

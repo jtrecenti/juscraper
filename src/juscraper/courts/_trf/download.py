@@ -1,4 +1,4 @@
-"""Shared HTTP layer for the TRF PJe public-process consultation (TRF1/TRF5, TJPE).
+"""Shared HTTP layer for the TRF PJe public-process consultation (TRF5, TJPE).
 
 A single ``cpopg`` lookup is three requests:
 
@@ -48,59 +48,16 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...core.anti_bot import check_bot_challenge
+from ...core.exceptions import PaginaInesperadaError
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
+from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
 if TYPE_CHECKING:
     from .base import TRFConsultaScraper
 
 _R = TypeVar("_R", str, requests.Response)
-
-_AKAMAI_REF_RE = re.compile(
-    rb"Reference(?:&#32;|\s)(?:&#35;|#)([0-9a-f]+(?:(?:&#46;|\.)[0-9a-f]+)*)"
-)
-
-
-def _check_bot_challenge(resp: requests.Response, tribunal: str = "TRF") -> None:
-    """Raise :class:`BotChallengeBlockedError` when Akamai blocks the request.
-
-    The Akamai bot manager returns HTTP 403 with a short ``Access Denied`` body
-    and a ``Reference #...`` identifier; no challenge cookie is emitted. Detect
-    that specific shape (not every 403) so legitimate authorization failures
-    keep propagating as ``HTTPError`` via ``raise_for_status``.
-    """
-    if resp.status_code != 403:
-        return
-    head = resp.content[:600]
-    if b"Access Denied" not in head:
-        return
-    m = _AKAMAI_REF_RE.search(head)
-    ref = m.group(1).decode("ascii").replace("&#46;", ".") if m else None
-    raise BotChallengeBlockedError(tribunal, resp.url, reference=ref)
-
-
-# Browser-realistic header set. TRF3's former JSF portal sat behind an Akamai
-# bot manager (``ak_bmsc`` cookie) that closed the connection on stripped
-# requests; the Sec-Fetch-* headers and Accept-Encoding: br are what tripped
-# the challenge into returning the page instead of stalling. TRF1/TRF5 are more
-# lenient but sending the same headers keeps the session-priming predictable.
-# The TRF3 JSON API client derives its XHR headers from this set.
-BROWSER_HEADERS: dict[str, str] = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/147.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
-    "Connection": "keep-alive",
-    "Upgrade-Insecure-Requests": "1",
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none",
-    "Sec-Fetch-User": "?1",
-}
 
 LISTVIEW_PATH = "ConsultaPublica/listView.seam"
 DETAIL_PATH = "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
@@ -142,14 +99,23 @@ BUSCA = PaginaEsperada(
 DETALHE = PaginaEsperada(
     "", "detalhe", lambda html: _MOVS_PANEL_MARKER in html, "o detalhe do processo", _MOTIVO_PAGINA_DE_ERRO
 )
+# O link "Gerar PDF" do visualizador da peça, que leva o id do binário do
+# documento (``idProcDocBin``): só vem com a peça carregada. Visto nas 33
+# peças de 7 processos do TRF5 e do TJPE em 09/12/2026 (samples
+# ``peca.html``), todas documentos do editor do PJe, e ausente na página de
+# erro do PJe (``peca_erro.html``), no formulário de busca e no login do SSO.
+_MARCADOR_DA_PECA = b"idProcDocBin"
 PECA = PaginaEsperada(
     "",
     "peça",
-    # Com a sessão expirada ou o token ``ca`` de outra sessão, o PJe redireciona
-    # a peça para o formulário de busca, passando pelo ``login.seam``.
-    lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH),
+    # O endereço final separa o redirecionamento (sessão expirada, token ``ca``
+    # de outra sessão, peça inexistente, que vai para ``error.seam``); o
+    # marcador, a página de erro servida no próprio endereço da peça, que,
+    # gravada, não seria pedida de novo (``arquivo_ja_baixado``).
+    lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH) and _MARCADOR_DA_PECA in resp.content,
     "o visualizador da peça",
-    "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão)",
+    "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão) ou serviu outra página "
+    "no endereço dela",
 )
 """As páginas de cada etapa, com ``tribunal`` vazio, como as de :attr:`TabelaPaginada.pagina`.
 
@@ -169,8 +135,24 @@ class SessaoExpiradaError(PaginaInesperadaError):
     (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
     vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
     vai para ``pecas_falhas``, como toda
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`. Nas peças, a
+    2ª redirecionada desde a última baixada, depois da renovação, vira
+    :class:`SessaoRenovadaExpiradaError`, que encerra as restantes.
     """
+
+
+class SessaoRenovadaExpiradaError(PecasEncerradasError):
+    """A sessão renovada nas peças de um processo expirou de novo: as peças restantes não são pedidas.
+
+    :meth:`~juscraper.courts._trf.base.TRFConsultaScraper._peca` a levanta,
+    a partir da :class:`SessaoExpiradaError` da peça (em ``__cause__``), na
+    2ª peça seguida redirecionada ao login depois de uma renovação certa;
+    como :class:`~juscraper.core.pecas.PecasEncerradasError`, essa peça e as
+    seguintes vão para ``pecas_falhas`` com ``resposta_inesperada``, sem
+    pedido (:func:`~juscraper.core.pecas.encerrar_pecas`).
+    """
+
+    motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
 def conferir(
@@ -215,7 +197,7 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
     """Build the ``on_response`` callback that raises on the tribunal's Akamai 403."""
-    return lambda resp: _check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
+    return lambda resp: check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
 
 
 @dataclass(frozen=True)
@@ -612,8 +594,9 @@ def fetch_documento(
     inline via the PJe ProseMirror viewer — images are inline as ``data:`` URLs,
     so the returned payload is self-contained and can be persisted as a single
     ``.html`` file. Conferida como :data:`PECA`: a resposta redirecionada para
-    outra página levanta :class:`PaginaInesperadaError`, e
-    :class:`SessaoExpiradaError` quando o redirecionamento passou pelo login.
+    outra página, ou sem o link "Gerar PDF" do visualizador, levanta
+    :class:`PaginaInesperadaError`, e :class:`SessaoExpiradaError` quando o
+    redirecionamento passou pelo login.
     """
     url = base_url + DOC_HTML_PATH
     resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)

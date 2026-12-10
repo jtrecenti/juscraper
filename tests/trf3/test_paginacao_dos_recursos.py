@@ -1,6 +1,6 @@
 """Conferência das páginas dos recursos, da busca e do PDF na camada HTTP do TRF3.
 
-Os testes chamam as funções de :mod:`juscraper.courts.trf3.download` com um
+Os testes chamam as funções de :mod:`juscraper.courts._pje_api.download` com a aplicação do TRF3 com um
 ``request_fn`` que faz o ``GET`` pelo ``requests`` (interceptado pelo
 ``responses``), sem o retry do raspador. O ``cpopg`` transforma toda exceção do
 processo em ``motivo_falha``; aqui o que se confere é a exceção que a camada
@@ -18,9 +18,9 @@ import requests
 import responses
 from responses import matchers
 
+from juscraper.core.download import RespostaSemPdfError
 from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError
-from juscraper.courts.trf3.download import (
-    BASE_URL_1G,
+from juscraper.courts._pje_api.download import (
     baixar_documento,
     baixar_processo,
     baixar_recurso_paginado,
@@ -28,6 +28,8 @@ from juscraper.courts.trf3.download import (
     documento_download_url,
     recurso_url,
 )
+from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G
+from tests._helpers import load_sample_bytes
 from tests.trf3._api import carregar, id_processo_do_cenario, numero_do_cenario, paginas_do_cenario
 
 # O cenário ``paginado`` tem 5 páginas reais de movimentações (70 itens, 15 por página).
@@ -60,7 +62,7 @@ def _servir(paginas: list[dict[str, Any]]) -> None:
 def _erro_das_movimentacoes(paginas: list[dict[str, Any]]) -> PaginaInesperadaError:
     _servir(paginas)
     with pytest.raises(PaginaInesperadaError) as exc_info:
-        baixar_recurso_paginado(_request_fn, BASE_URL_1G, ID_PROCESSO, "movimentacoes")
+        baixar_recurso_paginado(_request_fn, APLICACAO_1G, ID_PROCESSO, "movimentacoes")
     return exc_info.value
 
 
@@ -125,7 +127,7 @@ def test_primeira_pagina_vazia_com_contagem_positiva_levanta() -> None:
     responses.add(responses.GET, url, json=envelope, match=[matchers.query_param_matcher({"page": "0"})])
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
-        baixar_recurso_paginado(_request_fn, BASE_URL_1G, ID_PROCESSO, "poloAtivo")
+        baixar_recurso_paginado(_request_fn, APLICACAO_1G, ID_PROCESSO, "poloAtivo")
 
     assert (exc_info.value.pagina, exc_info.value.url) == (1, url)
 
@@ -160,7 +162,7 @@ def test_busca_sem_lista_de_processos_levanta_na_etapa_da_busca() -> None:
     responses.add(responses.GET, busca_url(BASE_URL_1G), json=busca)
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
-        baixar_processo(_request_fn, BASE_URL_1G, numero_do_cenario("cpopg", "paginado"))
+        baixar_processo(_request_fn, APLICACAO_1G, numero_do_cenario("cpopg", "paginado"))
 
     assert (exc_info.value.tribunal, exc_info.value.etapa) == ("TRF3", "busca")
     assert len(responses.calls) == 1
@@ -172,19 +174,19 @@ def test_resposta_json_que_nao_e_objeto_levanta_json_invalido() -> None:
     responses.add(responses.GET, busca_url(BASE_URL_1G), json=[])
 
     with pytest.raises(InvalidJSONResponseError):
-        baixar_processo(_request_fn, BASE_URL_1G, numero_do_cenario("cpopg", "paginado"))
+        baixar_processo(_request_fn, APLICACAO_1G, numero_do_cenario("cpopg", "paginado"))
 
 
 @responses.activate
-def test_documento_sem_content_type_levanta_value_error() -> None:
-    """Resposta do download de peça sem ``Content-Type`` não é tomada por PDF: levanta ``ValueError``."""
+def test_documento_conferido_pelo_corpo_e_nao_pelo_content_type() -> None:
+    """O PDF sem ``Content-Type`` passa; o HTML com ``Content-Type`` de PDF levanta a base comum, ``nao_pdf``."""
     id_documento = carregar("cpopg", "paginado_documentos_page_0.json")["result"][0]["id"]
-    responses.add(
-        responses.GET,
-        documento_download_url(BASE_URL_1G, id_documento),
-        body=b"%PDF-1.4",
-        content_type=None,
-    )
+    url = documento_download_url(BASE_URL_1G, id_documento)
+    pdf = load_sample_bytes("trf3", "cpopg_pecas/documento.pdf")
+    responses.add(responses.GET, url, body=pdf, content_type=None)
+    responses.add(responses.GET, url, body=b"<html>erro</html>", content_type="application/pdf")
 
-    with pytest.raises(ValueError, match="não PDF"):
-        baixar_documento(_request_fn, BASE_URL_1G, id_documento, ID_PROCESSO)
+    assert baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO) == pdf
+    with pytest.raises(RespostaSemPdfError, match="não veio em PDF") as erro:
+        baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO)
+    assert erro.value.motivo == "nao_pdf"

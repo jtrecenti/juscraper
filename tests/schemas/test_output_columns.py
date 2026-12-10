@@ -75,6 +75,9 @@ from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
+from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
+from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -121,6 +124,22 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _movimentacoes_stm(arquivo: Path) -> tuple:
+    """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
+    return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
+
+
+def _pagina_json(arquivo: Path) -> tuple:
+    """A página JSON como a única do download; o XML de erro do eproc chega como texto."""
+    return ([_json(arquivo) if arquivo.suffix == ".json" else _texto(arquivo)],)
+
+
+def _pauta_stm(arquivo: Path) -> tuple:
+    """A pauta de uma sessão, como o ``pautas_download`` a entrega ao parse."""
+    pagina = _json(arquivo)
+    return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -171,6 +190,17 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
     return tabela(parse_decisoes([resposta]), COLUNAS_STF)
+
+
+def _modal_stm(arquivo: Path) -> tuple:
+    """O tipo do modal do STM sai do começo do nome do sample (``notas_vazio.html``); o corpo é o fragmento."""
+    tipo = next(t for t in TIPOS_MODAL if arquivo.stem.startswith(t))
+    return (PedidoDeModal("id_do_sample", tipo), _texto(arquivo))
+
+
+def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
+    """A linha que ``baixar_modais`` monta para o modal baixado."""
+    return tabela_de_modais([pedido], [ConsultaDeModal(html, None)])
 
 
 @dataclass(frozen=True)
@@ -281,7 +311,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjmg", "cposg"): Leitura(
         _resultado_tjmg,
-        ignorar={"partes_*.html": "página de partes, lida junto com o resultado (coluna partes)"},
+        ignorar={
+            "partes_*.html": "página de partes, lida junto com o resultado (coluna partes)",
+            "captcha.png": "imagem do captcha, resolvida no download",
+            "dwr_validate.txt": "resposta DWR 3 da validação do captcha, lida no download",
+        },
     ),
     ("tjmt", "cjsg"): Leitura(parser=tabela_tjmt),
     ("tjpa", "cjsg"): _PAGINAS,
@@ -300,6 +334,22 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "README.md": "descrição dos samples",
         },
     ),
+    ("stm", "baixar_modais"): Leitura(
+        _modal_stm,
+        _tabela_modal_stm,
+        pasta="modais",
+        ignorar={"README.md": "descrição dos samples"},
+    ),
+    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "movimentacoes"): Leitura(
+        _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
+    ),
+    ("stm", "listar_sessoes"): Leitura(
+        _pagina_json,
+        pasta="sessoes",
+        ignorar={"README.md": "descrição dos samples", "erro_data.xml": f"XML de erro do eproc, {PARSER_LEVANTA}"},
+    ),
+    ("stm", "pautas"): Leitura(_pauta_stm, pasta="pautas", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",
@@ -334,7 +384,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjsc", "cjsg"): _PAGINAS,
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),
     ("tjto", "cjpg"): _PAGINAS,
-    ("trf1", "cpopg"): _PJE_CPOPG,
     ("trf5", "cpopg"): Leitura(_detalhe_com_cnj, ignorar={**_PJE_CPOPG.ignorar, **_PJE_ACESSO_NEGADO}),
     ("tjpe", "cpopg"): Leitura(
         _detalhe_com_cnj,
@@ -356,7 +405,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
-    ("stf", "listar_decisoes"): Leitura(_json_solto, _decisoes_stf),
+    ("stf", "listar_decisoes"): Leitura(
+        _json_solto, _decisoes_stf,
+        ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser"},
+    ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
     ("datajud", "listar_processos"): Leitura(_json_solto, parse_datajud_api_response),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
@@ -370,6 +423,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("falcao", "listar_decisoes"): Leitura(
         _colecao_falcao, _documentos_falcao, pasta="pesquisa",
+        ignorar={
+            "erro_400_passageiro.json": "corpo do HTTP 400 passageiro do backend, que levanta (ou é repetido) "
+                                        "no download e não chega ao parser",
+            "erro_403_alem_de_200_documentos.json": "corpo do HTTP 403 com que o backend recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser",
+        },
     ),
     ("pdpj", "cpopg"): Leitura(
         _detalhes_jusbr,
@@ -387,6 +446,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
+#: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
+_SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
+
+
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
@@ -402,7 +465,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
         verbo, plural, *resto = metodo.split("_")
-        singular = "_".join([verbo, plural.removesuffix("s"), *resto])
+        singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
         setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -420,13 +483,10 @@ LEITURAS |= {
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
-    ("trf3", "cpopg"): (
+    **dict.fromkeys(
+        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
         "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
-        "movimentações, documentos); colunas fixas em trf3/parse.py, conferidas por test_output_parity"
-    ),
-    ("trf3", "cposg"): (
-        "o bruto do parser junta várias respostas JSON por processo; colunas fixas em "
-        "trf3/parse.py, conferidas por test_output_parity"
+        "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
     ),
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
@@ -451,7 +511,6 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     ("tjsp", "cpopg"): "devolve 4 DataFrames; o Output cobre só o pivot (id_cnj)",
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot",
-    ("trf1", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no docstring",
