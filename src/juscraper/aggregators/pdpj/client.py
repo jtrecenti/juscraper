@@ -31,7 +31,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
+from ...core.lote import LinhasDoItem, celula_vazia, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
@@ -920,9 +920,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         row = cast(dict[str, Any], doc_row.to_dict())
         id_documento = row.get("id_documento")
         numero_processo = row.get("numero_processo") or processo
-        # ``pd.isna`` cobre o ``NaN`` que o pandas põe no id ausente; ``NaN`` é
-        # truthy e passaria por ``not id_documento`` como id válido.
-        if pd.isna(id_documento) or id_documento == "":
+        # ``celula_vazia`` cobre o ``NaN`` que o pandas põe no id ausente; ``NaN``
+        # é truthy e passaria por ``not id_documento`` como id válido.
+        if celula_vazia(id_documento):
             # A linha de falha de ``documentos`` não tem id e já foi contada no
             # aviso daquela chamada; o log fica para o documento que veio sem id.
             if pd.isna(row.get(COLUNA_MOTIVO_FALHA)):

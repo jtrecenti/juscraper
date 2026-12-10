@@ -154,6 +154,8 @@ def test_baixar_sentenca_recusa_corpo_sem_pdf(tmp_path, mocker):
         ("cd_documento", (CD_PROCESSO, CD_FORO, "", None)),
         ("cd_documento", (CD_PROCESSO, CD_FORO, float("nan"), None)),
         ("nm_alias", (CD_PROCESSO, CD_FORO, CD_DOCUMENTO, "PG5&x=1")),
+        # O ``bool`` não é código, ainda que ``"True"`` caiba no formato do alias.
+        ("nm_alias", (CD_PROCESSO, CD_FORO, CD_DOCUMENTO, True)),
     ],
 )
 @responses.activate

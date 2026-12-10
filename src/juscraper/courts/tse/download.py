@@ -14,14 +14,14 @@ pela mesma rota. Sondas de 16/11/2026.
 
 from __future__ import annotations
 
-import numbers
-from typing import Any, TypeGuard
+from typing import Any
 
 import requests
 
 from juscraper.core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError
+from juscraper.core.lote import texto_da_celula
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
@@ -109,30 +109,21 @@ def inteiro_teor_url(codigo_decisao: str) -> str:
 def normalizar_codigo_decisao(codigo_decisao: object) -> str:
     """Devolve o código como texto de dígitos; recusa o resto antes de qualquer pedido.
 
-    O ``float`` inteiro (``2972172.0``) é aceito: é o que a coluna de códigos
-    vira ao voltar de CSV ou parquet com célula vazia.
+    O código é lido por :func:`~juscraper.core.lote.texto_da_celula`, como a
+    célula dos demais lotes: o ``float`` inteiro (``2972172.0``, também o do
+    numpy), que é o que a coluna de códigos vira ao voltar de CSV ou parquet
+    com célula vazia, é aceito; o ``bool``, a célula vazia e o negativo, não.
 
     Raises:
         CodigoInvalidoError: Se ``codigo_decisao`` não for inteiro nem texto só de dígitos.
     """
-    texto = None
-    if isinstance(codigo_decisao, str):
-        texto = codigo_decisao.strip()
-    elif _e_inteiro(codigo_decisao):
-        texto = str(int(codigo_decisao))
+    texto = texto_da_celula(codigo_decisao)
     # ``isascii`` barra os dígitos de outros alfabetos; o sinal de um negativo não é dígito.
     if texto and texto.isascii() and texto.isdigit():
         return texto
     raise CodigoInvalidoError(
         f"codigo_decisao deve ser um inteiro ou um texto só de dígitos, recebido {codigo_decisao!r}."
     )
-
-
-def _e_inteiro(valor: object) -> TypeGuard[numbers.Integral | float]:
-    """Inteiro (também os do numpy, de código lido de um DataFrame) ou ``float`` de valor inteiro."""
-    if isinstance(valor, bool):
-        return False
-    return isinstance(valor, numbers.Integral) or (isinstance(valor, float) and valor.is_integer())
 
 
 def extrair_pdf(corpo: bytes) -> bytes | None:
