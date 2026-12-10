@@ -38,12 +38,21 @@ class TJBAScraper(HTTPScraper):
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJBA.
+        """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.
+
+        A consulta pública do PJe de 1º grau (pje1g-consulta.tjba.jus.br) exige um
+        Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa
+        (revalidado em 10/12/2026, issue #370).
 
         Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+            NotImplementedError: Sempre; a mensagem explica o captcha.
         """
-        raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJBA.")
+        raise NotImplementedError(
+            "Consulta de processos de 1º grau não implementada para o TJBA: a consulta pública do PJe "
+            "(pje1g-consulta.tjba.jus.br) exige um Tencent Captcha de arrastar, validado no servidor, que "
+            "pede uma pessoa, também num navegador controlado por automação; sem ele, a API responde "
+            "'A verificação de segurança (captcha) não foi validada' (revalidado em 10/12/2026, issue #370)."
+        )
 
     def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJBA.

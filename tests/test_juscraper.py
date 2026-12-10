@@ -58,11 +58,17 @@ def test_import_juscraper_nao_carrega_os_raspadores():
         ("TJSE", "tjse_captcha.md"),
         ("tjgo", "tjgo_captcha.md"),
         ("TJGO", "tjgo_captcha.md"),
+        ("tjma", "tjma_captcha.md"),
+        ("trf2", "trf2_captcha.md"),
+        ("trf4", "trf4_captcha.md"),
     ],
 )
 def test_tribunal_sem_raspador_explica_o_bloqueio(sigla, diagnostico):
-    """TJSE (#376) e TJGO (#436) não têm raspador (Turnstile validado no servidor); o erro diz o motivo."""
-    with pytest.raises(ValueError, match="Cloudflare Turnstile") as erro:
+    """Tribunais sem raspador por captcha interativo validado no servidor; o erro diz o motivo.
+
+    TJSE (#376), TJGO (#436), TRF2 (#373) e TRF4 (#374): Cloudflare Turnstile; TJMA (#375): reCAPTCHA v2.
+    """
+    with pytest.raises(ValueError, match=r"Turnstile|reCAPTCHA") as erro:
         scraper(sigla)
     assert diagnostico in str(erro.value)
     assert "Available:" not in str(erro.value)
