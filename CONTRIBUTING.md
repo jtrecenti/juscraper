@@ -62,6 +62,7 @@ Before you submit a pull request, check that it meets these guidelines:
 1. The pull request should include additional tests if appropriate.
 2. If the pull request adds functionality, the docs should be updated.
 3. The pull request should work for all currently supported operating systems and versions of Python.
+4. Se o pull request descobre, mede ou contorna um comportamento de portal ou API que entrega dado incompleto sem erro, ele atualiza `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
 
 Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
 
@@ -1050,6 +1051,16 @@ Regra: **toda resposta é conferida como a página esperada antes de se ler algo
 `tests/test_conferencia_de_paginas_gates.py` reprova, em `courts/` e `aggregators/`, a contagem com default 0 ou 1, o `baixar_paginas_pedidas` sem `itens_da_pagina=`, a `Contagem` com `n_resultados=None` e a resposta JSON lida à mão, fora da `RespostaJson` (**Seleção de páginas** > **Definição de pronto da paginação**). Os achados anteriores à regra ficam nas listas `EXCECOES_*` do teste, com quantos são e a sessão de adoção que os retira; a fragilidade de cada gate está na docstring.
 
 O gate de comportamento (`tests/test_conferencia_de_paginas_comportamento.py`) pega o que o AST não vê (`max(n, 1)`, `try/except` que devolve 1, `getattr(r, "total", 0)`, `or default`). Cada raspador de `courts/` e `aggregators/` declara em `tests/<sigla>/_conferencia.py` a tupla `CASOS` de `CasoDeConferencia` (`tests/_conferencia.py`): um sample real, uma mutação em memória que tira a contagem ou troca a lista de itens por página de erro, e a função de contagem ou o download (com `responder(*respostas)` no lugar do `request_fn`). O sample como veio passa; a mutação levanta `PaginaInesperadaError` (no `ColetaParcialError`, como causa). Raspador novo, ou que passa a paginar, entra com ao menos o caso da contagem e o da página seguinte sem a lista; raspador sem casos reprova, salvo em `EXCECOES` do teste, com o motivo.
+
+## Condutas dos sistemas
+
+`docs/condutas-dos-sistemas.qmd` reúne, para quem usa dados do Judiciário sem programar, os comportamentos dos portais e das APIs que entregam dado incompleto, trocado ou fora do filtro sem dar erro: falta de padronização (formato e fuso de data, tamanho e numeração de página, códigos de tribunal, valores de filtro, codificação), contagem que é teto, falha com sinal de sucesso, filtro ignorado, resposta que muda entre chamadas e conteúdo escondido ou misturado.
+
+- O PR que descobre, mede ou contorna uma conduta assim acrescenta o caso ao documento, ou atualiza o caso existente, no mesmo PR. Cada caso diz o que o sistema faz, por que passa despercebido e o efeito na pesquisa, com os números e a data da medição e o link para a issue ou o PR. O que o juscraper faz cabe numa frase no fim, junto da fonte.
+- Quando a conduta muda ou some (o portal corrige, muda de endereço, passa a recusar), o caso ganha a data da mudança. A versão anterior fica quando ilustra mudança sem aviso, como o filtro de data do TJPA.
+- Fica de fora o defeito que é só do juscraper (parser, heurística, regressão). O documento descreve o sistema, e não o histórico do pacote.
+- O leitor não programa: termo técnico só com explicação, e código só em nome de campo ou valor que o leitor precise reconhecer.
+- O documento é em português, exceção à regra de `docs/` em inglês, porque o público é o leitor brasileiro sem formação técnica.
 
 ## Schemas pydantic
 
