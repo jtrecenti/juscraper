@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -194,7 +194,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="why-juscraper-cannot-automate-this-site">Why juscraper cannot automate this site</h2>
 <p>Cloudflare Turnstile is an interactive captcha — it relies on browser fingerprinting, JavaScript execution, and Cloudflare challenge flows to issue tokens. On this portal it does not issue the token silently, even to a real browser driven by automation (see “Revalidation” below): it shows the “Confirme que é humano” checkbox and waits for a person to click it. The juscraper project only supports:</p>
 <ol type="1">
-<li>Sites whose captcha is decorative (backend does not validate the token). TJRJ and TJGO fell in this group (TJGO started validating its Turnstile token on 2026-11-12).</li>
+<li>Sites whose captcha is decorative (backend does not validate the token). TJRJ is in this group; TJGO was until it started validating its Turnstile token on 2026-11-12, and its scraper was removed (<a href="../captcha/tjgo_captcha.html"><code>tjgo_captcha.md</code></a>).</li>
 <li>Sites with text-based image captchas that can be decoded by <a href="https://github.com/jtrecenti/txtcaptcha"><code>txtcaptcha</code></a>.</li>
 <li>Challenges a browser solves without a person, such as the AWS WAF challenge of STF and TJPE (<code>waf</code> extra).</li>
 </ol>

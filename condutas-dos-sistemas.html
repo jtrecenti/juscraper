@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -205,12 +205,6 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="./notebooks/tjdft.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TJDFT</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./notebooks/tjgo.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJGO</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -653,7 +647,7 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado">Bloqueio, CAPTCHA e erro com cara de “nenhum resultado”</h3>
 <p><strong>O que os sistemas fazem.</strong></p>
 <ul>
-<li><strong>TJGO.</strong> Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada.</li>
+<li><strong>TJGO.</strong> Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJGO em dezembro de 2026.</li>
 <li><strong>TJAP.</strong> Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões.</li>
 <li><strong>TJTO.</strong> Depois de cerca de 7 buscas seguidas, o firewall responde com uma página vazia.</li>
 <li><strong>STM e TJSC.</strong> Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.</li>
@@ -666,7 +660,7 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p><strong>Por que passa despercebido.</strong> Para um programa simples, tudo isso é “a consulta funcionou e não havia nada”, ou “o documento é este”.</p>
 <p><strong>O efeito na pesquisa.</strong> Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/436">#436</a> e <a href="https://github.com/jtrecenti/juscraper/pull/536">#536</a> (TJGO), <a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a> (TJAP), <a href="https://github.com/jtrecenti/juscraper/issues/433">#433</a> (TJTO), <a href="https://github.com/jtrecenti/juscraper/pull/692">#692</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG), <a href="https://github.com/jtrecenti/juscraper/pull/554">#554</a> (TJPE), <a href="https://github.com/jtrecenti/juscraper/issues/472">#472</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/859">#859</a> (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/436">#436</a> e <a href="https://github.com/jtrecenti/juscraper/pull/536">#536</a> (TJGO), <a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a> (TJAP), <a href="https://github.com/jtrecenti/juscraper/issues/433">#433</a> (TJTO), <a href="https://github.com/jtrecenti/juscraper/pull/692">#692</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG), <a href="https://github.com/jtrecenti/juscraper/pull/554">#554</a> (TJPE), <a href="https://github.com/jtrecenti/juscraper/issues/472">#472</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/859">#859</a> (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia, e o tribunal ficou sem raspador.</p>
 </section>
 </section>
 <section id="filtros-ignorados" class="level2">

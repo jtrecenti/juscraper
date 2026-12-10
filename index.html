@@ -73,7 +73,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -237,12 +237,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="./notebooks/tjdft.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TJDFT</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./notebooks/tjgo.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJGO</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -571,86 +565,82 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>cjsg, cjpg</td>
 </tr>
 <tr class="even">
-<td>TJGO</td>
-<td>cjsg</td>
-</tr>
-<tr class="odd">
 <td>TJMG</td>
 <td>cposg, cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJMS</td>
 <td>cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJMT</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJPA</td>
 <td>cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJPB</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJPE</td>
 <td>cpopg, cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJPI</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJPR</td>
 <td>cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJRJ</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJRN</td>
 <td>cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJRO</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJRR</td>
 <td>cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJRS</td>
 <td>cjsg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJSC</td>
 <td>cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJSP</td>
 <td>cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJTO</td>
 <td>cjsg, cjpg, cjsg_ementa</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TRF1</td>
 <td>cpopg, cposg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TRF3</td>
 <td>cpopg, cposg, cjsg</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TRF5</td>
 <td>cpopg</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TRF6</td>
 <td>cpopg</td>
 </tr>
@@ -698,7 +688,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>⚠️ <strong>TJAP — <code>cjsg</code> unavailable:</strong> since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies <code>"A verificação de segurança falhou"</code>. In that case <code>cjsg</code> raises <code>TJAPSecurityCheckError</code> with an explanation instead of silently returning empty. There is no workaround through the public API. See <a href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>TJGO — <code>cjsg</code> returns no results:</strong> since 12 November 2026 (Projudi 3.194.1) the TJGO jurisprudence search validates a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token server-side, which the scraper does not send. Without it the portal returns an empty search, with no error message, and <code>cjsg</code>/<code>cjsg_download</code> emit a <code>UserWarning</code> explaining the block. The portal answers a search that genuinely has no results the same way, so the warning is emitted on every empty search.</p>
+<p>⚠️ <strong>TJGO — no scraper:</strong> since 12 November 2026 (Projudi 3.194.1), the <a href="https://projudi.tjgo.jus.br/ConsultaJurisprudencia">TJGO jurisprudence search</a> only returns results in a session that passed a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> challenge, validated server-side. Without it the portal answers every search with an empty page (HTTP 200), identical to a search that genuinely matches nothing. The challenge asks a person to click, and Cloudflare refuses the click in a browser driven by automation (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJGO scraper was removed: <code>jus.scraper("tjgo")</code> raises <code>ValueError</code> with this explanation. Full diagnosis in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md"><code>docs/captcha/tjgo_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
 <p>⚠️ <strong>TSE — no jurisprudence search:</strong> the search of the <a href="https://jurisprudencia.tse.jus.br/">TSE jurisprudence portal</a> requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies <code>"Falha na verificação antirrobô."</code> (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: <code>baixar_inteiro_teor(codigo_decisao)</code>, which downloads the PDF of a decision given its code, <code>baixar_inteiros_teores(codigos_decisao)</code>, which does the same for several codes, and the catalogs of the search form (<code>listar_classes</code>, <code>listar_relatores</code>, <code>listar_eleicoes</code> and <code>listar_normas</code>). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take <code>tribunal="tre-sp"</code> (or <code>"tres"</code>, the 27 together). <code>cjsg</code> raises <code>NotImplementedError</code> with this explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
@@ -740,7 +730,6 @@ Notebook runtime and Google Colab
 <li><a href="./notebooks/tjce.html">TJCE example</a></li>
 <li><a href="./notebooks/tjdft.html">TJDFT example</a></li>
 <li><a href="./notebooks/tjes.html">TJES example</a></li>
-<li><a href="./notebooks/tjgo.html">TJGO example</a></li>
 <li><a href="./notebooks/tjmg.html">TJMG example</a></li>
 <li><a href="./notebooks/tjms.html">TJMS example</a></li>
 <li><a href="./notebooks/tjmt.html">TJMT example</a></li>
