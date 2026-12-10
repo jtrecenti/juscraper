@@ -57,7 +57,7 @@ def test_envelope_multipart_e_desembrulhado(tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize("codigo", [np.int64(2972172), 2972172.0, np.float64(2972172)])
+@pytest.mark.parametrize("codigo", [np.int64(2972172), 2972172.0, np.float64(2972172), np.float32(2972172)])
 def test_codigo_inteiro_do_numpy_e_float_inteiro_sao_aceitos(codigo, tmp_path):
     _registrar("2972172", PDF_PURO)
 
@@ -312,6 +312,22 @@ def test_aviso_do_codigo_vazio_nao_diz_nan(tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("sem_espera")
+def test_lote_le_a_coluna_de_csv_com_celula_vazia(tmp_path):
+    """A coluna de códigos com célula vazia volta de CSV como ``float``: o código sai sem ``.0``; a vazia, recusada."""
+    _registrar("2972172", PDF_PURO)
+    arquivo = tmp_path / "codigos.csv"
+    pd.DataFrame({"codigo_decisao": [2972172, None]}).to_csv(arquivo, index=False)
+    codigos = pd.read_csv(arquivo)["codigo_decisao"]
+
+    with pytest.warns(UserWarning, match=r"Falhas: \(sem codigo_decisao\): entrada_invalida"):
+        df = jus.scraper("tse").baixar_inteiros_teores(codigos, diretorio=str(tmp_path))
+
+    assert df["motivo_falha"].tolist() == [None, "entrada_invalida"]
+    assert df.loc[0, "caminho_inteiro_teor"] == str(tmp_path / "inteiro_teor" / "2972172.pdf")
+
+
+@responses.activate
 def test_pdf_ja_baixado_volta_sem_pedido_nem_espera(tmp_path, mocker):
     espera = mocker.patch("time.sleep")
     destino = tmp_path / "inteiro_teor" / "2972172.pdf"
@@ -346,3 +362,18 @@ def test_lote_aceita_diretorio_path_com_retomada(tmp_path):
     df = jus.scraper("tse").baixar_inteiros_teores([2972172], tmp_path / "destino", retomada=tmp_path / "pasta")
 
     assert df["caminho_inteiro_teor"].tolist() == [str(tmp_path / "destino" / "inteiro_teor" / "2972172.pdf")]
+
+
+@responses.activate
+def test_lote_com_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path, monkeypatch):
+    """O mesmo ``diretorio`` em texto com barra no fim e em ``Path`` retoma a pasta, sem pedir nada."""
+    monkeypatch.chdir(tmp_path)
+    _registrar("2972172", PDF_PURO)
+    tse = jus.scraper("tse")
+    tse.baixar_inteiros_teores([2972172], "destino/", retomada="pasta")
+    responses.reset()
+
+    df = tse.baixar_inteiros_teores([2972172], Path("destino"), retomada="pasta")
+
+    assert not responses.calls
+    assert len(df) == 1

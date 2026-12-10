@@ -549,12 +549,13 @@ def test_download_documents_sem_auth_levanta_runtime_error():
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_download_documents_linha_sem_numero_processo_e_pulada(mocker):
-    """Linha sem ``numeroProcesso`` (``None`` do ``cpopg`` que falhou) não derruba o lote."""
+@pytest.mark.parametrize("vazio", [None, float("nan"), "  "])
+def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
+    """Linha sem ``numeroProcesso`` (``None`` do ``cpopg`` que falhou, ``NaN`` de CSV) não derruba o lote."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
     sem_numero = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_2), href_binario=None)])
-    sem_numero["numeroProcesso"] = None
+    sem_numero["numeroProcesso"] = vazio
     base_df = pd.concat(
         [sem_numero, _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=None)])],
         ignore_index=True,

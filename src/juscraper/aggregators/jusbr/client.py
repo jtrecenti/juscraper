@@ -14,6 +14,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.celula import texto_da_celula
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -135,8 +136,8 @@ def _extract_document_uuid(href: object) -> str | None:
 
 def _processo_da_linha(row: pd.Series) -> str | None:
     """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, a chave do limite por processo."""
-    numero_processo = row.get('numeroProcesso')
-    return clean_cnj(numero_processo) if isinstance(numero_processo, str) else None
+    numero_processo = texto_da_celula(row.get('numeroProcesso'))
+    return clean_cnj(numero_processo) if numero_processo else None
 
 
 def _tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -683,7 +684,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         falhas: list[str],
     ) -> list[dict[str, Any]]:
         """Baixa as linhas válidas de um único processo do DataFrame de entrada."""
-        numero_processo = row.get('numeroProcesso')
+        numero_processo = texto_da_celula(row.get('numeroProcesso'))
         processo_pesquisado = row.get('processo')
         if not numero_processo:
             logger.warning(

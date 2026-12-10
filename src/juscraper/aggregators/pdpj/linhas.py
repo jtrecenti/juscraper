@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from ...core.parse_utils import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
@@ -35,7 +36,7 @@ def sem_arquivo(row: dict[str, Any]) -> bool:
     :meth:`PdpjScraper.documentos` ou de ``detalhes`` do :meth:`PdpjScraper.cpopg`)
     diz isso; uma base montada sem a coluna não informa, e o download segue.
     """
-    return "arquivo_id" in row and bool(pd.isna(row["arquivo_id"]))
+    return "arquivo_id" in row and celula_vazia(row["arquivo_id"])
 
 
 @dataclass(frozen=True)
@@ -102,9 +103,9 @@ def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
     """
     if df.empty:
         return []
-    processos = df["numero_processo"].where(df["numero_processo"].notna(), df["processo"]) if (
-        "numero_processo" in df.columns
-    ) else df["processo"]
+    # O processo lido como em ``_download_document``, para o aviso da pasta ser o da chamada sem ela.
+    numeros = df["numero_processo"] if "numero_processo" in df.columns else [None] * len(df)
+    processos = [texto_da_celula(numero) or processo for numero, processo in zip(numeros, df["processo"], strict=True)]
     return [
         f"processo {processo}, documento {documento}: {motivo}"
         for processo, documento, motivo in zip(

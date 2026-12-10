@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from typing import Annotated, Any, ClassVar, Literal, cast
+from typing import Annotated, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from ...core.celula import celula_vazia
 from ...core.parse_utils import FORMATO_DATA_BR
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.lote import IdsDoLote, Recusa
@@ -117,14 +118,15 @@ def _modais_da_celula(valor: object) -> list[str] | None:
 def _celula(valor: object) -> object:
     """O id da entrada como valor do Python: o texto sem os espaços das pontas, a célula vazia como ``None``.
 
-    A célula vazia é ``None``, ``NaN`` ou ``pd.NA``; o escalar do numpy (a
-    célula de uma coluna de números) vira o do Python.
+    A célula vazia é a de :func:`~juscraper.core.celula.celula_vazia`, também
+    o texto em branco; o escalar do numpy (a célula de uma coluna de números)
+    vira o do Python.
     """
     if isinstance(valor, str):
-        return valor.strip()
+        return valor.strip() or None
     if isinstance(valor, np.generic):
         valor = valor.item()
-    return None if pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)) else valor
+    return None if celula_vazia(valor) else valor
 
 
 def _ids_do_portal(campo: str, origem: str) -> IdsDoLote:

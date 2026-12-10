@@ -230,6 +230,23 @@ def test_aviso_da_linha_sem_processo_cita_o_endereco(tmp_path):
 
 
 @responses.activate
+def test_lote_le_a_tabela_de_csv_com_celulas_vazias(tmp_path):
+    """As células vazias voltam de CSV como ``NaN``: a linha é citada pela coluna preenchida, sem "nan"."""
+    responses.add(responses.GET, URL_WWW2, status=404)
+    arquivo = tmp_path / "cjsg.csv"
+    pd.DataFrame({"processo": [None, None], "url_inteiro_teor": [URL_WWW2, None]}).to_csv(arquivo, index=False)
+
+    with pytest.warns(UserWarning, match=r"2 download") as avisos:
+        df = _stm().baixar_inteiros_teores(pd.read_csv(arquivo), diretorio=str(tmp_path))
+
+    mensagem = str(avisos[0].message)
+    assert f"{URL_WWW2}: http_404" in mensagem
+    assert f"(sem processo nem url_inteiro_teor): {MOTIVO_ENTRADA_INVALIDA}" in mensagem
+    assert "nan" not in mensagem
+    assert list(df["motivo_falha"]) == ["http_404", MOTIVO_ENTRADA_INVALIDA]
+
+
+@responses.activate
 def test_lote_espera_sleep_time_entre_os_pedidos(mocker, tmp_path):
     sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
     _pdf(URL_EPROC)
