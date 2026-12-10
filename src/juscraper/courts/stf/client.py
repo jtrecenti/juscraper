@@ -12,7 +12,7 @@ import requests
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
+from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
 from juscraper.core.waf import requisitar_com_renovacao
 from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
@@ -49,8 +49,7 @@ def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) 
     """
     if resp.status_code != 403:
         return
-    corpo = corpo_json(resp)
-    detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
+    detalhe = corpo_json_objeto(resp).get("detail")
     if detalhe:
         raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
 

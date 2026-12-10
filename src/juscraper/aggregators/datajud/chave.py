@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import requests
 
-from ...core.parse_utils import corpo_json
+from ...core.parse_utils import corpo_json_objeto
 
 #: Página do CNJ que publica a chave pública vigente da API do DataJud.
 WIKI_DA_CHAVE = "https://datajud-wiki.cnj.jus.br/api-publica/acesso"
@@ -17,8 +17,7 @@ def _motivo_do_cnj(exc: Exception) -> str | None:
     que a autenticação falhou.
     """
     resposta = exc.response if isinstance(exc, requests.HTTPError) else None
-    corpo = None if resposta is None else corpo_json(resposta)
-    erro = corpo.get("error") if isinstance(corpo, dict) else None
+    erro = None if resposta is None else corpo_json_objeto(resposta).get("error")
     if not isinstance(erro, dict):
         return None
     motivo = erro.get("additional_unsuccessful_credentials") or erro.get("reason")

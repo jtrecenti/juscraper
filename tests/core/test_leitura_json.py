@@ -19,7 +19,7 @@ import responses
 
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.parse_utils import corpo_json, exigir_json
+from juscraper.core.parse_utils import corpo_json, corpo_json_objeto, exigir_json
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo, nos_da_arvore
 
 URL = "https://portal.test/api/busca"
@@ -151,6 +151,20 @@ def test_exigir_json_aceita_a_url_montada_pelo_chamador():
 
 def test_corpo_json_devolve_none_no_que_nao_e_json():
     assert corpo_json(_resposta(HTML)) is None
+
+
+def test_corpo_json_objeto_devolve_o_objeto():
+    assert corpo_json_objeto(_resposta('{"detail": "limite de 250 por pagina"}')) == {
+        "detail": "limite de 250 por pagina"
+    }
+
+
+@pytest.mark.parametrize(
+    "corpo", [HTML, "", "[1, 2]", '"texto"', "null"], ids=["html", "vazio", "lista", "texto", "null"]
+)
+def test_corpo_json_objeto_devolve_vazio_no_que_nao_e_objeto(corpo):
+    """O campo opcional do envelope sai ``None`` com ``.get``, sem ``isinstance`` em quem chama."""
+    assert corpo_json_objeto(_resposta(corpo)) == {}
 
 
 def test_da_resposta_corta_o_corpo_em_200_caracteres():

@@ -26,7 +26,7 @@ from ...core.failures import (
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
-from ...core.parse_utils import clean_document_text, corpo_json
+from ...core.parse_utils import clean_document_text, corpo_json_objeto
 from ...utils.cnj import clean_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
@@ -409,8 +409,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
         }
         resp = session.post(token_url, data=data, timeout=timeout)
-        payload = corpo_json(resp)
-        token = payload.get("access_token") if isinstance(payload, dict) else None
+        token = corpo_json_objeto(resp).get("access_token")
         if not isinstance(token, str) or not token:
             raise RuntimeError(
                 f"JusBR: 'access_token' ausente na resposta do SSO (HTTP {resp.status_code})."
