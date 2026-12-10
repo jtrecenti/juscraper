@@ -295,8 +295,7 @@ def levantar_coleta_parcial(
 
     A regra da coleta parcial, comum ao laço de páginas e à divisão por data:
     sem página baixada, com a falha que repetir não resolve
-    (:func:`~juscraper.core.failures.repetir_resolve`: ``ImportError``, o 401,
-    a pasta recusada, o ``ColetaParcialError`` de dentro), ou quando ``ler``
+    (:func:`~juscraper.core.failures.repetir_resolve`), ou quando ``ler``
     falha ao ler as baixadas, volta sem levantar, e quem chamou relança
     ``exc`` (no último caso, com uma nota da falha da leitura): a falha da
     página não fica escondida atrás da do parse.
@@ -314,14 +313,36 @@ def levantar_coleta_parcial(
     """
     if not baixadas or not repetir_resolve(exc):
         return
+    resultado = ler_as_baixadas(ler, baixadas, exc)
+    if resultado is None:
+        return
+    raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
+
+
+def ler_as_baixadas(
+    ler: Callable[[list[_Pagina]], pd.DataFrame],
+    baixadas: list[_Pagina],
+    exc: Exception,
+    quais: str = "baixadas antes",
+    contexto: str = "",
+) -> pd.DataFrame | None:
+    """O que ``ler`` lê das ``baixadas`` para o parcial da falha ``exc``; ``None`` quando a leitura falha.
+
+    A falha da leitura que a matriz de falhas manda propagar sobe; a outra
+    vira em ``exc`` a nota de :func:`nota_das_paginas_nao_lidas` (com
+    ``quais``), depois de ``contexto``, e quem chamou relança ``exc``: a falha
+    da página não fica escondida atrás da do parse.
+
+    Raises:
+        Exception: A falha da leitura que a matriz de falhas manda propagar, como veio.
+    """
     try:
-        resultado = ler(baixadas)
+        return ler(baixadas)
     except Exception as erro_de_leitura:
         if falha_propaga(erro_de_leitura):
             raise
-        exc.add_note(nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura))
-        return
-    raise ColetaParcialError(mensagem(), resultado=resultado, falhas=list(falhas) or [(None, None, exc)]) from exc
+        exc.add_note(f"{contexto}{nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura, quais)}")
+        return None
 
 
 @dataclass

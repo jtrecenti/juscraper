@@ -16,13 +16,11 @@ from tqdm.auto import tqdm
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, RetryExhaustedError
 from ...core.failures import (
-    MOTIVOS_QUE_ENCERRAM,
-    anotar_falhas_anteriores,
+    consultar_em_lote,
     descrever_erro,
     e_token_invalido,
     exemplos_do_aviso,
-    falha_propaga,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
     repetir_resolve,
     status_http,
     texto_do_erro,
@@ -42,7 +40,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .chave import explicar_chave_recusada
-from .contagem import linha_da_contagem, linha_de_falha
+from .contagem import Contagem, linha_da_contagem, linha_de_falha, relancar_se_token_invalido
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -138,19 +136,6 @@ def _descrever_causa(exc: Exception) -> str:
 def _timeout_com_prazo(timeout: object) -> bool:
     """:func:`timeout_valido` sem ``None``, que desligaria o prazo de uma consulta pesada."""
     return timeout_valido(timeout, aceita_none=False)
-
-
-def _relancar_se_token_invalido(exc: Exception, linhas: list[dict[str, Any]], *, chave_padrao: bool) -> None:
-    """Relança o 401 de :meth:`DatajudScraper.contar_processos`, com as falhas de ``linhas`` e o que fazer em notas.
-
-    Raises:
-        requests.HTTPError: O próprio ``exc``, quando é o 401 da chave inválida.
-    """
-    if e_token_invalido(exc):
-        anteriores = [f"{linha['alias']}: {linha['error']}" for linha in linhas if linha["error"] is not None]
-        anotar_falhas_anteriores(exc, anteriores, "contagem(ns) de tribunal")
-        exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))
-        raise exc
 
 
 def _aliases_nao_consultados(restantes: list[AliasSelection]) -> str:
@@ -302,6 +287,8 @@ class DatajudScraper(HTTPScraper):
     # timeout o adiaria. ``__init__`` recusa ajuste deles em vez de ignorá-lo e
     # valida os campos aceitos, cada um com a regra e a dica de
     # ``VALIDADORES_POLITICA``.
+    # O 401 é o da credencial de quem usa: sai CredencialRecusadaError, que propaga em todo laço.
+    credencial_de_quem_usa: ClassVar[bool] = True
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "busca": RequestPolicy(timeout=60, retryable_statuses=STATUS_REPETIVEIS),
     }
@@ -465,8 +452,9 @@ class DatajudScraper(HTTPScraper):
                 200 sem a contagem em ``hits.total`` (uma lista, por exemplo) sai
                 ``"json_invalido"``. A resposta 200 parcial do Elasticsearch
                 (``_shards.failed > 0`` ou ``timed_out: true``), cuja contagem pode
-                sair menor, sai ``"RuntimeError: Resposta parcial do
-                Elasticsearch: ..."``, com os motivos dos shards.
+                sair menor, sai ``"resposta_parcial"``; os motivos dos shards ficam
+                no log. O motivo que encerra (o bloqueio) deixa os tribunais
+                seguintes sem pedido, com o mesmo motivo.
 
         Raises:
             requests.HTTPError: No 401 (chave inválida), que interrompe a
@@ -518,32 +506,41 @@ class DatajudScraper(HTTPScraper):
         # ``_resolve_aliases`` devolve uma list[(alias, cnjs_pra_esse_alias)]
         # — segue o mesmo padrão do ``listar_processos`` para que ``numero_processo``
         # cruzando vários tribunais funcione (cada tribunal recebe só os seus CNJs).
-        rows: list[dict[str, Any]] = []
-        # Intervalo entre tribunais, também depois de um que falhou; nenhuma
-        # pausa depois do último, como entre as páginas de ``listar_processos``.
-        intervalo = IntervaloEntrePedidos()
-        for posicao, (alias, cnjs) in enumerate(target_aliases):
-            payload = build_contar_processos_payload(inp, numero_processo=cnjs)
-            tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
-            try:
-                with intervalo.pedido(self.sleep_time):
-                    api_response = self._buscar(alias, payload)
-            except Exception as exc:
-                _relancar_se_token_invalido(exc, rows, chave_padrao=self._usa_chave_padrao)
-                if falha_propaga(exc):
-                    raise
-                motivo = motivo_falha_ou_inesperada(exc)
-                rows.append(linha_de_falha(tribunal_sigla, alias, motivo, exc))
-                if motivo in MOTIVOS_QUE_ENCERRAM:  # os tribunais seguintes ficam sem pedido
-                    rows += [
-                        linha_de_falha(ALIAS_TO_TRIBUNAL.get(seguinte, ""), seguinte, motivo, "sem pedido")
-                        for seguinte, _ in target_aliases[posicao + 1:]
-                    ]
-                    break
-                continue
-            rows.append(linha_da_contagem(tribunal_sigla, alias, api_response))
+        falhas: list[tuple[str, BaseException]] = []
+        # O laço de itens comum: intervalo entre tribunais, também depois de um
+        # que falhou, e o motivo que encerra deixa os seguintes sem pedido.
+        contagens = consultar_em_lote(
+            target_aliases,
+            lambda selecao: self._contar_alias(inp, selecao, falhas),
+            lambda motivo: Contagem({}, motivo),
+            sleep_time=self.sleep_time,
+        )
+        rows = [
+            contagem.linha or linha_de_falha(ALIAS_TO_TRIBUNAL.get(alias, ""), alias, contagem.motivo, "sem pedido")
+            for (alias, _), contagem in zip(target_aliases, contagens, strict=True)
+        ]
         colunas = ["tribunal", "alias", "count", "relation", "error"]  # Int64: com None de falha, viraria float
         return pd.DataFrame(rows, columns=colunas).astype({"count": "Int64"})
+
+    def _contar_alias(
+        self, inp: InputContarProcessosDataJud, selecao: AliasSelection, falhas: list[tuple[str, BaseException]]
+    ) -> Contagem:
+        """A contagem de um alias; a falha vira a linha dele, com o motivo, e entra em ``falhas``.
+
+        O 401 sobe com as falhas anteriores e o que fazer em notas
+        (:func:`relancar_se_token_invalido`); o destino das demais é o de
+        :func:`~juscraper.core.failures.destino_da_falha`.
+        """
+        alias, cnjs = selecao
+        tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
+        try:
+            api_response = self._buscar(alias, build_contar_processos_payload(inp, numero_processo=cnjs))
+            return Contagem(linha_da_contagem(tribunal_sigla, alias, api_response), None)
+        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+            relancar_se_token_invalido(exc, falhas, chave_padrao=self._usa_chave_padrao)
+            motivo = motivo_do_item(exc)
+            falhas.append((alias, exc))
+            return Contagem(linha_de_falha(tribunal_sigla, alias, motivo, exc), motivo)
 
     def _buscar(self, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
         """Busca no alias pelo perfil ``"busca"``; falhas sobem como em :func:`call_datajud_api`."""

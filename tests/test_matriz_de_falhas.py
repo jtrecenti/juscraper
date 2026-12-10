@@ -31,6 +31,7 @@ import pytest
 import requests
 
 from juscraper.core import failures
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import (
     MOTIVOS_QUE_ENCERRAM,
     Destino,
@@ -54,8 +55,15 @@ PONTOS: dict[str, Ponto] = {
 }
 """Cada ``except`` que classifica (``"<módulo>:<função qualificada>"``) e o harness dele."""
 
-CLASSIFICADORES = frozenset({"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve"})
-"""As funções de ``core/failures.py`` que decidem pelo tipo; as que as chamam com um parâmetro contam também."""
+CLASSIFICADORES = frozenset(
+    {"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve", "motivo_do_item"}
+)
+"""As funções de ``core/failures.py`` que decidem pelo tipo; as que as chamam com um parâmetro contam também.
+
+``motivo_do_item`` entraria pelo ponto fixo de :func:`classificadores` (chama
+``falha_propaga`` com o parâmetro); fica aqui por ser o ``except`` de item
+que a regra recomenda.
+"""
 
 LARGOS: tuple[type[BaseException], ...] = (BaseException, Exception, ImportError, requests.RequestException)
 """As bases que, capturadas, pegam uma falha que propaga ou encerra (o 401, o ``ImportError``, o bloqueio).
@@ -159,22 +167,22 @@ def test_tentativa_imediata_e_subconjunto_de_repetir_resolve(regra):
 
 @pytest.mark.parametrize("nome", list(AMOSTRAS))
 @pytest.mark.parametrize("ponto", sorted(PONTOS))
-def test_cada_ponto_segue_a_matriz(ponto, nome, tmp_path, monkeypatch):
+def test_cada_ponto_segue_a_matriz(ponto, nome, request, monkeypatch):
     """O ponto ``ponto`` com a amostra ``nome`` faz o que o destino e o "repetir resolve" dela mandam."""
     esperado = PONTOS[ponto].esperado(amostra(nome))
-    observado = PONTOS[ponto].rodar(amostra(nome), tmp_path, monkeypatch)
+    observado = PONTOS[ponto].rodar(amostra(nome), request, monkeypatch)
     if isinstance(esperado, str):
         assert observado == esperado
     else:
         assert observado in esperado
 
 
-def test_destino_trocado_num_ponto_reprova_a_matriz(tmp_path, monkeypatch):
+def test_destino_trocado_num_ponto_reprova_a_matriz(request, monkeypatch):
     """Prova de mutação: o ``consultar_processo`` que deixa de propagar o ``ImportError`` reprova o contrato."""
     ponto = PONTOS["core/failures.py:consultar_processo"]
     monkeypatch.setattr(failures, "falha_propaga", lambda _exc: False)
     exc = amostra("ImportError")
-    assert ponto.rodar(exc, tmp_path, monkeypatch) != ponto.esperado(amostra("ImportError"))
+    assert ponto.rodar(exc, request, monkeypatch) != ponto.esperado(amostra("ImportError"))
 
 
 # ---------------------------------------------------------------------------
@@ -371,3 +379,121 @@ def estreito():
     reprovados = {"x.py:tupla_local", "x.py:vira_linha", "x.py:traduz"}
     assert largos_sem_classificacao(arvores, {"x.py": namespace}) == reprovados
     assert pontos_que_classificam(arvores) == {"x.py:filtra"}
+
+
+# ---------------------------------------------------------------------------
+# O except estreito que engole a coleta parcial ou a página inesperada
+# ---------------------------------------------------------------------------
+
+ENGOLIDOS: tuple[type[BaseException], ...] = (ColetaParcialError, PaginaInesperadaError)
+"""As falhas que herdam de uma base estreita: ``RuntimeError`` (as duas) e ``ValueError`` (a página)."""
+
+ENGOLE_JUSTIFICADO: dict[str, str] = {
+    "aggregators/_pdpj_sso/cache.py:carregar_credencial_cache": (
+        "lê o JSON do cache de credencial; o código chamado só monta o caminho"
+    ),
+    "courts/_esaj/cjpg_download.py:_conferida": (
+        "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
+    ),
+    "courts/stf/_checkpoint.py:Checkpoint._open": "lê o manifesto da pasta; não pede página",
+    "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
+}
+"""``except`` estreitos que capturam uma base de :data:`ENGOLIDOS` em volta de código do pacote, com o motivo."""
+
+
+def _nome_do_pacote(chamada: ast.Call) -> str | None:
+    """O nome da função chamada pelo nome ou por ``self``/``cls``; ``None`` para método de outro objeto."""
+    funcao = chamada.func
+    if isinstance(funcao, ast.Name):
+        return funcao.id
+    if isinstance(funcao, ast.Attribute) and isinstance(funcao.value, ast.Name) and funcao.value.id in {"self", "cls"}:
+        return funcao.attr
+    return None
+
+
+def _base_estreita_de_engolido(tipos: tuple[type[BaseException], ...]) -> bool:
+    """Se algum tipo capturado é base de :data:`ENGOLIDOS` sem ser uma delas nem base larga (``Exception``)."""
+    return any(
+        issubclass(engolido, tipo) and not issubclass(tipo, engolido) and tipo not in LARGOS
+        for tipo in tipos for engolido in ENGOLIDOS
+    )
+
+
+def estreitos_que_engolem(
+    arvores: Mapping[str, ast.Module], namespaces: Mapping[str, Mapping[str, Any]], nomes: frozenset[str]
+) -> set[str]:
+    """``"<módulo>:<função>"`` do ``except`` estreito que pode engolir :data:`ENGOLIDOS` vindo do pacote.
+
+    É o ``except RuntimeError`` ou ``except ValueError`` que não repassa
+    sempre nem classifica, em volta de um ``try`` que chama uma função do
+    pacote pelo nome (ou ``self``/``cls``): só o código do pacote levanta as
+    duas. Conversões da biblioteca padrão (``int``, ``json.loads``) ficam fora.
+    """
+    funcoes = {
+        no.name for arvore in arvores.values() for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef)
+    }
+    achados = set()
+    for modulo, arvore in arvores.items():
+        for escopo, no, _funcao in nos_com_escopo(arvore):
+            if not isinstance(no, ast.Try):
+                continue
+            chama = any(
+                isinstance(filho, ast.Call) and _nome_do_pacote(filho) in funcoes
+                for filho in ast.walk(ast.Module(body=no.body, type_ignores=[]))
+            )
+            for handler in no.handlers:
+                engole = _base_estreita_de_engolido(_capturados(handler, namespaces[modulo]))
+                if chama and engole and not _repassa_sempre(handler) and not _classifica(handler, nomes):
+                    achados.add(f"{modulo}:{escopo}")
+    return achados
+
+
+def test_except_estreito_nao_engole_coleta_parcial_nem_pagina_inesperada():
+    """O ``except RuntimeError``/``ValueError`` em volta de código do pacote classifica, repassa ou é justificado.
+
+    ``ColetaParcialError`` herda de ``RuntimeError``, e ``PaginaInesperadaError``
+    de ``ValueError`` e ``RuntimeError``: o ``except`` estreito que trata outra
+    falha (a tabela ausente do TJRR) as engoliria em silêncio.
+    """
+    arvores = arvores_do_pacote()
+    namespaces = {modulo: _namespace(modulo) for modulo in arvores}
+    achados = estreitos_que_engolem(arvores, namespaces, _classificadores_do_pacote())
+    assert sorted(achados - set(ENGOLE_JUSTIFICADO)) == []
+    assert sorted(set(ENGOLE_JUSTIFICADO) - achados) == [], "justificativa de except que não existe mais"
+
+
+def test_gate_do_except_estreito_ve_cada_forma():
+    """Prova de mutação: o ``except RuntimeError`` em volta do pacote reprova; a conversão e o filtro passam."""
+    codigo = '''
+def ler_tabela():
+    pass
+
+def engole():
+    try:
+        ler_tabela()
+    except RuntimeError:
+        return None
+
+def converte():
+    try:
+        int("x")
+    except ValueError:
+        return None
+
+def so_a_pagina():
+    try:
+        ler_tabela()
+    except PaginaInesperadaError:
+        return None
+
+def repassa():
+    try:
+        ler_tabela()
+    except ValueError as exc:
+        exc.add_note("nota")
+        raise
+'''
+    arvores = {"x.py": ast.parse(codigo)}
+    namespace = {"PaginaInesperadaError": PaginaInesperadaError, "__builtins__": __builtins__}
+    assert estreitos_que_engolem(arvores, {"x.py": namespace}, CLASSIFICADORES) == {"x.py:engole"}

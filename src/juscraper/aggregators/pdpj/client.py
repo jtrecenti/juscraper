@@ -26,9 +26,8 @@ from ...core.failures import (
     anotar_falhas_anteriores,
     avisar_falhas,
     e_status,
-    falha_propaga,
     motivo_de_varios_pedidos,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -162,6 +161,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     ``politica=``.
     """
 
+    # O 401 é o da credencial de quem usa: sai CredencialRecusadaError, que propaga em todo laço.
+    credencial_de_quem_usa: ClassVar[bool] = True
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
 
     BASE_URL = BASE_URL
@@ -329,9 +330,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Linhas de um CNJ, ou a linha de falha com o motivo; o destino da falha sai da matriz de falhas.
 
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
-        saem ``nao_encontrado``; as demais falhas, pelo vocabulário do core,
-        também o erro de parse da resposta (``resposta_inesperada``). O 401, a
-        falha do SSO e o ``ImportError`` propagam, e o bloqueio encerra o lote.
+        saem ``nao_encontrado``; as demais falhas, pelo motivo de
+        :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
+        :func:`~juscraper.core.failures.destino_da_falha`.
         """
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
@@ -340,10 +341,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
         except ProcessoAusenteError:
             motivo = MOTIVO_NAO_ENCONTRADO
-        except Exception as exc:
-            if falha_propaga(exc):
-                raise
-            motivo = MOTIVO_NAO_ENCONTRADO if e_status(exc, STATUS_SEM_REGISTRO) else motivo_falha_ou_inesperada(exc)
+        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+            motivo = motivo_do_item(exc)
+            if e_status(exc, STATUS_SEM_REGISTRO):
+                motivo = MOTIVO_NAO_ENCONTRADO
         falhas.append(f"processo {cnj}: {motivo}")
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
         return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
@@ -634,7 +635,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ValidationError: Quando ``paginas`` (página < 1, vazia, ``range`` descendente) ou um filtro é inválido.
             ColetaParcialError: Quando uma página falha depois de linhas lidas: ``resultado`` traz
                 essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
-                página (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as páginas.
+                página (inclusive o SSO fora do ar, ``SsoPdpjIndisponivelError``, que repetir pode
+                resolver; o 401 e a renovação recusada sobem como vieram) e a mensagem diz de onde
+                faltam as páginas.
                 Antes de alguma linha lida, as falhas abaixo sobem como vieram; com ``retomada`` e
                 uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro,
                 com ``resultado`` lido da pasta.

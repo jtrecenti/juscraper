@@ -306,14 +306,22 @@ def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
     surfaced does not silently fall back to a stale hardcoded value. ``nome``
     escolhe a tabela; o id de cada uma é procurado por conta própria.
     """
+    dtid = _achar_datatable_id(html, nome)
+    if dtid is None:
+        raise RuntimeError(
+            "Could not find the results datatable id "
+            f"(formPesquisa:j_idtNNN:{nome}) on the TJRR results page."
+        )
+    return dtid
+
+
+def _achar_datatable_id(html: str, nome: str) -> str | None:
+    """O id da tabela ``nome`` pela cascata de :func:`_extract_datatable_id`; ``None`` quando a página não a tem."""
     for pattern in _DATATABLE_ID_SELECTORS:
         match = re.search(pattern.replace("{nome}", nome), html)
         if match:
             return match.group(1)
-    raise RuntimeError(
-        "Could not find the results datatable id "
-        f"(formPesquisa:j_idtNNN:{nome}) on the TJRR results page."
-    )
+    return None
 
 
 def _pagination_form(soup: BeautifulSoup) -> dict:
@@ -435,9 +443,10 @@ def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, in
     """
     tables = []
     for nome in (_ACORDAOS, _MONOCRATICAS):
-        try:
-            dtid = _extract_datatable_id(html, nome)
-        except RuntimeError:
+        # Sem a tabela, a página não tem esse tipo de decisão. Um ``except RuntimeError`` aqui
+        # engoliria também o ``PaginaInesperadaError`` (subclasse de ``RuntimeError``) do mesmo laço.
+        dtid = _achar_datatable_id(html, nome)
+        if dtid is None:
             continue
         div = _div_da_tabela(soup, dtid, nome)
         tables.append((str(div["id"]), _get_total_pages(div)))

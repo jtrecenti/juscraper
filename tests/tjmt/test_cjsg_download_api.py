@@ -7,7 +7,7 @@ import pytest
 import requests
 from pydantic import ValidationError
 
-from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.courts.tjmt.client import TJMTScraper
 from juscraper.courts.tjmt.download import (
     MAX_RESULTS,
@@ -453,6 +453,44 @@ def test_repeated_unauthorized_response_propagates_without_refresh_loop(api_stat
 
     assert request.discovery_count == 2
     assert request.api_tokens == ["stale-token"] + ["renewed-token"] * (len(api_statuses) - 1)
+
+
+class _PaginasComStatus(_ConfigRefreshRecorder):
+    """O :class:`_ConfigRefreshRecorder` com o corpo de cada página da API, além do status."""
+
+    def __init__(self, session, tokens, api_statuses, paginas):
+        super().__init__(session, tokens, api_statuses)
+        self.paginas = iter(paginas)
+
+    def __call__(self, _method, url, **kwargs):
+        response = super().__call__(_method, url, **kwargs)
+        if url not in (PORTAL_URL, MAIN_URL, CHUNK_URL):
+            response._body = json.dumps(next(self.paginas))  # noqa: SLF001 - a resposta montada no teste
+        return response
+
+
+def test_401_que_persiste_depois_da_pagina_1_vira_coleta_parcial(mocker):
+    """O 401 que persiste depois de renovar a configuração é da sessão do portal, e não credencial de quem usa.
+
+    Com a página 1 baixada, vira ``ColetaParcialError`` com ela, como as
+    demais falhas da página que repetir a chamada pode resolver (a chamada
+    repetida renova a configuração de novo). Antes, subia como o 401 de token.
+    """
+    mocker.patch("time.sleep")
+    scraper = TJMTScraper()
+    pagina_1, pagina_2, _ = _paginas(3, acordaos=30)
+    request = _PaginasComStatus(
+        scraper.session, ["token-1", "token-2"], [200, 401, 401], [pagina_1, pagina_2, pagina_2]
+    )
+    mocker.patch.object(scraper.session, "request", side_effect=request)
+
+    with pytest.raises(ColetaParcialError) as erro:
+        scraper.cjsg("dano moral", paginas=range(1, 3))
+
+    assert isinstance(erro.value.__cause__, requests.HTTPError)
+    assert erro.value.__cause__.response.status_code == 401
+    assert len(erro.value.resultado) == 10
+    assert request.discovery_count == 2
 
 
 def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):

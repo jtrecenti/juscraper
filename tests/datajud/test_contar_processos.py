@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -189,7 +189,9 @@ class TestReturnShape:
         """
         resposta_401 = requests.Response()
         resposta_401.status_code = 401
-        erros = iter([requests.ReadTimeout("lento"), requests.HTTPError("401", response=resposta_401)])
+        lento = requests.ReadTimeout("lento")
+        lento.add_note("Nota do timeout.")
+        erros = iter([lento, CredencialRecusadaError("401", response=resposta_401)])
         consultados: list[str] = []
 
         def fake_call(*, scraper, alias, query_payload):
@@ -203,8 +205,10 @@ class TestReturnShape:
 
         assert info.value.response.status_code == 401
         assert consultados == ["api_publica_tjsp", "api_publica_tjrs"]
+        # A falha anterior entra pela exceção (descrever_erro, com as notas), e não pelo motivo da coluna error.
         assert info.value.__notes__[0] == (
-            "Antes do 401, 1 contagem(ns) de tribunal falharam. Falhas: api_publica_tjsp: timeout."
+            "Antes do 401, 1 contagem(ns) de tribunal falharam. "
+            "Falhas: api_publica_tjsp: ReadTimeout('lento') Nota do timeout."
         )
         assert len(info.value.__notes__) == 2  # a segunda, sobre a chave, em test_falhas_http.py
         assert len(pausas) == 1

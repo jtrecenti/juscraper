@@ -19,9 +19,8 @@ from ...core.failures import (
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
-    falha_propaga,
     motivo_de_varios_pedidos,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -218,20 +217,15 @@ def _documentos_sem_pedido(
 
 
 def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; numa falha que vira linha ou encerra o lote, devolve ``(None, motivo)``.
+    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_do_item``.
 
-    O motivo entra em ``falhas`` com ``descricao``. O destino da falha sai da
-    matriz de falhas (``destino_da_falha`` em ``juscraper.core.failures``): o
-    401, a falha do SSO e o ``ImportError`` propagam, porque valem para o lote
-    inteiro; o motivo do bloqueio encerra o lote (``MOTIVOS_QUE_ENCERRAM``);
-    o resto sai pelo vocabulário, ``resposta_inesperada`` fora dele.
+    O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
+    ``destino_da_falha`` (``juscraper.core.failures``).
     """
     try:
         return buscar(), None
-    except Exception as exc:
-        if falha_propaga(exc):
-            raise
-        motivo = motivo_falha_ou_inesperada(exc)
+    except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+        motivo = motivo_do_item(exc)
         logger.warning("Falha em %s: %s", descricao, motivo)
         falhas.append(f"{descricao}: {motivo}")
         return None, motivo
@@ -286,6 +280,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     # "listagem" serve à lista de processos e aos detalhes, que são JSON;
     # "documento", ao texto e ao binário, que são maiores e mais lentos. O
     # usuário ajusta qualquer campo com ``politica=`` no construtor.
+    # O 401 é o da credencial de quem usa: sai CredencialRecusadaError, que propaga em todo laço.
+    credencial_de_quem_usa: ClassVar[bool] = True
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "listagem": RequestPolicy(
             timeout=15, retryable_statuses=_STATUS_RETENTAVEIS, retry_on_timeout=True, expect_json=True,

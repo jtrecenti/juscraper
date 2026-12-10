@@ -384,7 +384,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         bloqueio não custa o acórdão gravado: o item seguinte o encontra.
 
         Raises:
-            Exception: A falha que a matriz de falhas manda propagar (o 401, o ``ImportError``), como veio.
+            Exception: A falha que a matriz de falhas manda propagar (``falha_propaga``), como veio.
         """
         try:
             self._avisar_empate_entre_incidentes(cnj, escolhido, seguintes)

@@ -343,7 +343,7 @@ def baixar_processo(
     ``retomada`` pedi-lo de novo. A API do TRF3 responde 500 de forma
     reproduzível ao ``poloPassivo`` de alguns mandados de segurança, e
     perder o processo inteiro por isso descartaria dados que vieram certos.
-    O 401 e o ``ImportError`` propagam, e o bloqueio encerra o lote. Erro em
+    A falha que não vira linha (``destino_da_falha``) sobe ao lote. Erro em
     ``/dados`` continua derrubando o processo.
 
     Raises:
