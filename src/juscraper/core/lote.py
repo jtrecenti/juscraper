@@ -30,7 +30,7 @@ from typing import Any, NamedTuple, TypeVar
 
 import pandas as pd
 
-from juscraper.core.celula import texto_da_celula
+from juscraper.core.celula import celula_vazia, texto_da_celula
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -212,10 +212,15 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     """O sha256 das ``colunas`` de cada linha de ``tabela``, em texto: a lista de itens na busca da pasta.
 
     Outra tabela (outra linha, outra ordem, outro código) é outra busca, e a
-    pasta a recusa; as demais colunas da tabela não entram.
+    pasta a recusa; as demais colunas da tabela não entram. Cada célula entra
+    por :func:`~juscraper.core.celula.texto_da_celula`: a mesma tabela lida de
+    CSV ou parquet (o código ``3834193`` como ``3834193.0``, o ``None`` como
+    ``NaN``) é a mesma busca.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
-    return impressao_dos_itens(tabela[presentes].astype(str).to_numpy().tolist())
+    return impressao_dos_itens(
+        [texto_da_celula(celula) for celula in linha] for linha in tabela[presentes].itertuples(index=False, name=None)
+    )
 
 
 def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema e a sigla da pasta
@@ -251,7 +256,7 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
     falhas = [
         f"{lote.rotulo(linha)}: {motivo}"
         for linha, motivo in zip(resultado.itertuples(index=False), motivos, strict=True)
-        if pd.notna(motivo)
+        if not celula_vazia(motivo)
     ]
     avisar_falhas(falhas, metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     return resultado

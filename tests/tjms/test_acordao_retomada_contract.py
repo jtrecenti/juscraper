@@ -110,6 +110,33 @@ def test_outra_tabela_e_recusada_antes_de_pedir(tjms, cjsg, tmp_path):
 
 
 @responses.activate
+def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_path):
+    """A tabela do cjsg gravada em CSV e lida de volta é a mesma busca, e a retomada não pede nada.
+
+    A célula vazia faz a coluna de códigos voltar como ``float`` (``3834193.0``),
+    e o ``None`` como ``NaN``: cada célula entra na impressão das linhas por
+    ``texto_da_celula``.
+    """
+    cjsg = cjsg.assign(cd_acordao=[*cjsg.cd_acordao[:3], None])
+    for codigo in cjsg.cd_acordao[:3]:
+        _registrar(codigo)
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        primeira = tjms.baixar_acordaos(cjsg, retomada=pasta)
+    arquivo = tmp_path / "cjsg.csv"
+    cjsg.to_csv(arquivo, index=False)
+    de_csv = pd.read_csv(arquivo)
+    assert de_csv["cd_acordao"].dtype == "float64"
+    responses.reset()
+
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        segunda = tjms.baixar_acordaos(de_csv, retomada=pasta)
+
+    assert not responses.calls
+    pd.testing.assert_frame_equal(segunda, primeira)
+
+
+@responses.activate
 def test_completa_nao_pede_nada(tjms, cjsg, tmp_path):
     for codigo in cjsg.cd_acordao:
         _registrar(codigo)
