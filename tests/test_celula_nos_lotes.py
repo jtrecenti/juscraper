@@ -33,12 +33,7 @@ def test_rotulo_e_codigos_do_esaj_e_do_tse_leem_a_celula_do_mesmo_jeito(valor, _
 
 
 LEITURA_DE_ESCALAR = frozenset({"isna", "notna", "isnull", "notnull", "isnan"})
-"""Funções que leem uma célula solta (``pd.isna(valor)``, ``math.isnan(valor)``), com argumento.
-
-O método da coluna (``serie.isna()``, sem argumento) não é leitura de célula
-e não entra; ``float.is_integer()`` entra pela chamada sem argumento
-(``pa.types.is_integer(tipo)``, com argumento, é outra coisa).
-"""
+"""Funções que leem uma célula solta quando chamadas com argumento (``pd.isna(valor)``), e não ``serie.isna()``."""
 
 LEITURAS_DE_CELULA_LIBERADAS = {
     "core/celula.py": "o próprio helper: celula_vazia e _inteiro_exato",
@@ -53,7 +48,7 @@ def _le_celula_a_mao(no: ast.AST) -> TypeGuard[ast.Call]:
     nome = nome_de(no.func)
     if nome == "is_integer":
         return not no.args and isinstance(no.func, ast.Attribute)
-    return nome in LEITURA_DE_ESCALAR and bool(no.args)
+    return nome in LEITURA_DE_ESCALAR and bool(no.args or no.keywords)
 
 
 def test_celula_se_le_so_por_core_celula():
@@ -65,7 +60,7 @@ def test_celula_se_le_so_por_core_celula():
     rótulo e ``3834193.0`` no código. A AST não sabe de onde vem o valor: o
     módulo com leitura de valor solto que não é célula do usuário (parser do
     portal, tabela de saída) entra em :data:`LEITURAS_DE_CELULA_LIBERADAS`
-    com o motivo. Ver ``CONTRIBUTING.md`` > **Download de PDF** > **Rótulo da linha**.
+    com o motivo. Ver ``CONTRIBUTING.md`` > **Célula da tabela de entrada**.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -90,6 +85,7 @@ def test_liberadas_ainda_leem_valor_solto():
     ("trecho", "pega"),
     [
         ("pd.isna(valor)", True),
+        ("pd.isna(obj=valor)", True),
         ("pd.notna(valor)", True),
         ("isna(valor)", True),
         ("math.isnan(valor)", True),

@@ -176,18 +176,18 @@ def _impressao(processos, codigos, dtype=None):
 
 
 @pytest.mark.parametrize(
-    ("processos", "codigos", "dtype"),
+    ("codigos", "dtype"),
     [
         # O código do cjsg (texto ou int) e o da mesma tabela lida de CSV ou parquet com célula vazia (float).
-        (["a", "b"], [3834193.0, 12.0], "float64"),
-        (["a", "b"], [3834193, 12], "int64"),
-        (["a", "b"], [3834193, 12], "Int64"),
-        (["a", "b"], ["3834193", " 12 "], object),
-        (["a", "b"], [3834193.0, 12.0], "float32"),
+        ([3834193.0, 12.0], "float64"),
+        ([3834193, 12], "int64"),
+        ([3834193, 12], "Int64"),
+        (["3834193", " 12 "], object),
+        ([3834193.0, 12.0], "float32"),
     ],
 )
-def test_impressao_das_linhas_le_cada_celula_como_o_codigo(processos, codigos, dtype):
-    assert _impressao(processos, codigos, dtype) == _impressao(["a", "b"], ["3834193", "12"])
+def test_impressao_das_linhas_le_cada_celula_como_o_codigo(codigos, dtype):
+    assert _impressao(["a", "b"], codigos, dtype) == _impressao(["a", "b"], ["3834193", "12"])
 
 
 @pytest.mark.parametrize("vazia", [None, float("nan"), pd.NA, pd.NaT, "", "  "])

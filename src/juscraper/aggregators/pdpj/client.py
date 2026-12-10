@@ -863,7 +863,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         try:
             df = coletar_linhas_por_item(
-                list(docs_df.groupby("processo", sort=False)),
+                # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
+                # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
+                list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
                 baixar,
                 lambda linhas: tabela(linhas, colunas),
                 sleep_time=0,  # a pausa é por documento

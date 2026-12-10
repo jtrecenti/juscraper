@@ -153,7 +153,8 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
     mesma tabela e a mesma pasta baixa só as linhas que faltam ou que
     falharam por motivo passageiro. A busca da pasta é ``inp`` sem a tabela,
     mais as ``lote.colunas`` de cada linha (:func:`impressao_das_linhas`); a
-    tabela devolvida é a da pasta, com um índice novo.
+    tabela devolvida é a ``tabela`` desta chamada, com um índice novo e as
+    duas colunas lidas da pasta.
 
     Args:
         tabela: Linhas de entrada.
@@ -231,7 +232,10 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
     inp: RetomadaMixin,
     tribunal: str,
 ) -> pd.DataFrame:
-    """:func:`baixar_em_lote` com a pasta de ``inp.retomada``: as linhas vão para a pasta, e a tabela sai dela."""
+    """:func:`baixar_em_lote` com a pasta de ``inp.retomada``: as linhas vão para a pasta.
+
+    A saída é ``tabela``, com índice novo, e o caminho e o motivo lidos da pasta.
+    """
     linhas = list(tabela.itertuples(index=False))
 
     def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
@@ -250,12 +254,15 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
             encerrar=_pelos_motivos(lote.encerrar), retomada=retomada, tabela_do_item=linha_da_tabela,
         ),
     )
-    vazia = tabela.iloc[0:0].assign(**{lote.coluna_caminho: [], COLUNA_MOTIVO_FALHA: []})
-    resultado = tabela_da_retomada(str(pasta), lambda _: vazia, tribunal=tribunal, metodo=endpoint)
-    motivos = resultado[COLUNA_MOTIVO_FALHA]
+    colunas = [lote.coluna_caminho, COLUNA_MOTIVO_FALHA]
+    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(columns=colunas), tribunal=tribunal, metodo=endpoint)
+    # Não as linhas gravadas: a tabela de CSV de outra sessão é a mesma busca, com outros tipos.
+    resultado = tabela.reset_index(drop=True)
+    for coluna in colunas:
+        resultado[coluna] = lida[coluna].to_numpy()
     falhas = [
         f"{lote.rotulo(linha)}: {motivo}"
-        for linha, motivo in zip(resultado.itertuples(index=False), motivos, strict=True)
+        for linha, motivo in zip(resultado.itertuples(index=False), resultado[COLUNA_MOTIVO_FALHA], strict=True)
         if not celula_vazia(motivo)
     ]
     avisar_falhas(falhas, metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
