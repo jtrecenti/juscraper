@@ -1,11 +1,10 @@
 """Shared POST-then-paginated-GET download flow for eSAJ cjsg.
 
-Absorbs the near-identical ``cjsg_download.py`` modules from the five eSAJ
-puros (TJAC/TJAL/TJAM/TJCE/TJMS) plus TJSP's ``cjsg_download.py``. TJSP
-sends a slightly different form body (handled via ``body_builder``), a
-Chrome-flavoured User-Agent (``chrome_ua``), and extracts a
-``conversationId`` from the first page that is propagated to subsequent
-pages.
+Junta os ``cjsg_download.py`` quase iguais dos cinco eSAJ-puros
+(TJAC/TJAL/TJAM/TJCE/TJMS) e o do TJSP. O TJSP manda um corpo um pouco
+diferente (montado pelo seu ``_build_cjsg_body``) e o User-Agent do Chrome
+(``CJSG_CHROME_UA``). A URL base, a pausa e o User-Agent saem do raspador; o
+tipo de decisão e as páginas, do ``inp``.
 
 Todas as chamadas HTTP — POST inicial (``resultadoCompleta.do``), GET da
 primeira página (``trocaDePagina.do?pagina=1``, usado também para
@@ -25,17 +24,27 @@ abaixo no nível de módulo.
 from __future__ import annotations
 
 import logging
-import time
-from collections.abc import Callable
+import shutil
+import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
+from ...core.download import gravar_arquivo
+from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
+from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
+
 if TYPE_CHECKING:
-    from ...core.http import HTTPScraper
+    import requests
+
+    from ...utils.pagination.retomada import Retomada
+    from .base import EsajSearchScraper
+    from .schemas import InputCJSGEsajBase
 
 logger = logging.getLogger("juscraper._esaj.download")
 
@@ -61,27 +70,40 @@ _CHROME_HEADERS = {
 }
 
 
-def _extract_conversation_id(html: str) -> str:
-    """Extract ``<input name="conversationId" value="...">`` if present."""
+def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
+    """Põe no ``erro`` uma nota com o caminho absoluto de ``pasta``, se a mensagem ainda não o traz."""
+    caminho = str(Path(pasta).resolve())
+    if caminho not in str(erro):
+        erro.add_note(f"Os arquivos baixados ficaram em {caminho}.")
+
+
+@contextmanager
+def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
+    """Pasta nova ``<download_path>/<endpoint>/<AAAAMMDDhhmmss>_<sufixo>`` para um download.
+
+    Própria de cada chamada: a do mesmo segundo leria as páginas desta, e o
+    ``cjsg``/``cjpg`` que mantém a pasta da leitura que falhou a apagaria com
+    a outra. Se o download para depois de gravar alguma página, inclusive
+    por ``KeyboardInterrupt``, a pasta fica, e o erro leva o caminho dela
+    numa nota: as páginas custaram pedidos ao portal. Sem arquivo (vazia, ou
+    só com a pasta de um processo cujo download não chegou a gravar), ela sai.
+    """
+    raiz = Path(download_path) / endpoint
+    raiz.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+    pasta = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
     try:
-        soup = BeautifulSoup(html, "html.parser")
-        elem = soup.find("input", {"name": "conversationId"})
-        if elem is not None:
-            return str(elem.get("value", "") or "")
-    except (ValueError, AttributeError):
-        pass
-    return ""
+        yield pasta
+    except BaseException as erro:
+        # ``is_dir``: se a pasta sumiu no meio, o erro do download segue sendo o levantado.
+        if pasta.is_dir() and any(item.is_file() for item in pasta.rglob("*")):
+            citar_pasta(erro, pasta)
+        else:
+            shutil.rmtree(pasta, ignore_errors=True)
+        raise
 
 
-def fetch_cjsg_first_page(
-    *,
-    scraper: "HTTPScraper",
-    base_url: str,
-    body: dict,
-    tipo_decisao: str,
-    sleep_time: float = 1.0,
-    chrome_ua: bool = False,
-) -> str:
+def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
     """Run ``POST resultadoCompleta + GET pagina=1`` and return the HTML.
 
     Shared by :func:`download_cjsg_pages` (continues into paginated download)
@@ -93,20 +115,20 @@ def fetch_cjsg_first_page(
     UA, mirroring :func:`download_cjsg_pages`.
 
     Args:
-        scraper: :class:`HTTPScraper` providing ``session`` and
-            ``_request_with_retry`` (#203 retry policy).
-        base_url: ``https://esaj.<tribunal>.jus.br/`` (trailing slash).
-        body: Form body for ``POST cjsg/resultadoCompleta.do``.
-        tipo_decisao: ``"acordao"`` or ``"monocratica"``.
-        sleep_time: Seconds between the POST and the subsequent GET.
-        chrome_ua: When ``True`` sends the Chrome UA (TJSP); otherwise the
-            polite juscraper UA.
+        scraper: Raspador eSAJ que provê ``session``, ``_request_with_retry``
+            (#203 retry policy), ``BASE_URL``, ``sleep_time`` e ``intervalo_entre_pedidos``
+            (o intervalo mínimo entre os pedidos da instância, também entre o
+            POST e o GET seguinte) e ``CJSG_CHROME_UA`` (com ``True``, o UA do
+            Chrome, do TJSP; senão, o UA do juscraper).
+        body: Corpo do ``POST cjsg/resultadoCompleta.do``.
+        tipo_decisao: ``"acordao"`` ou ``"monocratica"``.
 
     Returns:
         First-page HTML as a ``str`` (latin1-decoded).
     """
+    base_url = scraper.BASE_URL
     session = scraper.session
-    session.headers.update(_CHROME_HEADERS if chrome_ua else _ESAJ_HEADERS)
+    session.headers.update(_CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS)
 
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
     link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
@@ -114,141 +136,187 @@ def fetch_cjsg_first_page(
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    scraper._request_with_retry(
-        "POST", link_cjsg, data=body, timeout=30, allow_redirects=True,
-    )
-
-    time.sleep(sleep_time)
-    first_resp = scraper._request_with_retry(
-        "GET",
-        first_page_url,
-        timeout=30,
-        headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
-    )
+    intervalo = scraper.intervalo_entre_pedidos
+    with intervalo.pedido(scraper.sleep_time):
+        scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
+        )
+    with intervalo.pedido(scraper.sleep_time):
+        first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "GET",
+            first_page_url,
+            perfil="cjsg",
+            headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+        )
     first_resp.encoding = "latin1"
     return first_resp.text
 
 
-def _pages_to_fetch(
-    paginas: "list | range | None" | None,
-    n_pags: int,
-) -> list[int]:
-    """Return the list of pages >1 that should still be fetched after page 1."""
-    if paginas is None:
-        return list(range(2, n_pags + 1))
-    if isinstance(paginas, range):
-        pag_max = min(paginas.stop, n_pags + 1) if paginas.stop is not None else n_pags + 1
-        start = paginas.start if paginas.start is not None else 1
-        return [p for p in range(start, pag_max) if p > 1]
-    # list
-    return [p for p in paginas if 1 < p <= n_pags]
-
-
-def _page1_in_range(paginas: "list | range | None" | None) -> bool:
-    if paginas is None:
-        return True
-    if isinstance(paginas, range):
-        start = paginas.start if paginas.start is not None else 1
-        return start <= 1
-    return 1 in paginas
-
-
 def download_cjsg_pages(
     *,
-    scraper: "HTTPScraper",
-    base_url: str,
-    download_path: str,
+    scraper: EsajSearchScraper,
+    inp: InputCJSGEsajBase,
     body: dict,
-    tipo_decisao: str,
-    paginas: "list | range | None" | None,
+    download_path: str,
     get_n_pags_callback: Callable[[str], int],
-    sleep_time: float = 1.0,
-    chrome_ua: bool = False,
-    extract_conversation_id: bool = False,
-    progress_desc: str = "Baixando documentos",
 ) -> str:
-    """Execute the eSAJ cjsg two-step flow and save raw HTML files.
+    """Faz o fluxo de dois passos do cjsg do eSAJ e grava os HTMLs brutos.
 
     Args:
-        scraper: :class:`HTTPScraper` que provê ``session`` (com adapters já
-            montados — TJCE TLS via ``_configure_session``) e o método
-            ``_request_with_retry`` usado nos GETs paginados (#203).
-        base_url: ``https://esaj.<tribunal>.jus.br/`` (trailing slash).
-        download_path: Base directory; actual files land under
-            ``<download_path>/cjsg/<YYYYMMDDHHMMSS>/cjsg_NNNNN.html``.
-        body: Form body for ``POST cjsg/resultadoCompleta.do``. Must include
-            ``tipoDecisaoSelecionados`` (``A`` or ``D``).
-        tipo_decisao: ``"acordao"`` or ``"monocratica"``. Echoed in the
-            ``trocaDePagina.do`` query string as ``tipoDeDecisao``.
-        paginas: 1-based page selector. ``None`` means all available pages.
-        get_n_pags_callback: Callable that receives the first-page HTML and
-            returns the total page count.
-        sleep_time: Seconds between requests.
-        chrome_ua: When ``True`` sends the Chrome UA (TJSP). Otherwise sends
-            the polite juscraper UA (other 5 eSAJ puros).
-        extract_conversation_id: When ``True`` parses ``conversationId`` from
-            page 1 and appends it to subsequent GETs (TJSP).
-        progress_desc: Label passed to tqdm.
+        scraper: Raspador eSAJ que provê ``session`` (com adapters já
+            montados — TJCE TLS via ``_configure_session``), o método
+            ``_request_with_retry`` usado nos GETs paginados (#203),
+            ``BASE_URL``, ``sleep_time`` (intervalo mínimo entre pedidos) e
+            ``CJSG_CHROME_UA`` (ver :func:`fetch_cjsg_first_page`).
+        inp: Filtros validados do cjsg. Dele saem ``tipo_decisao``, repetido
+            como ``tipoDeDecisao`` na query de ``trocaDePagina.do``, e as
+            páginas pedidas (``paginas_normalizadas``; ``None`` baixa todas).
+        body: Corpo do ``POST cjsg/resultadoCompleta.do``, montado de ``inp``
+            pelo ``_build_cjsg_body`` do raspador, com
+            ``tipoDecisaoSelecionados`` (``A`` ou ``D``).
+        download_path: Pasta base; os arquivos vão para
+            ``<download_path>/cjsg/<AAAAMMDDhhmmss>_<sufixo>/cjsg_NNNNN.html``.
+        get_n_pags_callback: Função que recebe o HTML da primeira página e
+            devolve o total de páginas.
 
     Returns:
         Path to the directory containing the downloaded files.
-    """
-    tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    path = Path(download_path) / "cjsg" / timestamp
-    path.mkdir(parents=True, exist_ok=True)
 
-    link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
+    Raises:
+        PaginaInesperadaError: Quando uma página a gravar não é página de
+            resultados (formulário, sessão expirada), vem sem linhas dentro
+            do total ou repete os acórdãos de outra. Como a falha HTTP de uma
+            página, interrompe o download.
+        ValueError: Página seguinte com marcador de erro ou captcha.
+    """
+    tipo_decisao = inp.tipo_decisao
 
     logger.info("Submetendo formulário de busca...")
-    first_html = fetch_cjsg_first_page(
-        scraper=scraper,
-        base_url=base_url,
-        body=body,
-        tipo_decisao=tipo_decisao,
-        sleep_time=sleep_time,
-        chrome_ua=chrome_ua,
-    )
+    first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=tipo_decisao)
 
     n_pags = get_n_pags_callback(first_html)
 
-    with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-        fp.write(first_html)
+    with pasta_da_chamada(download_path, "cjsg") as path:
+        if n_pags == 0:
+            _gravar_pagina_cjsg(path, 1, first_html)
+            logger.info("Nenhum resultado encontrado para a busca.")
+            return str(path)
 
-    if n_pags == 0:
-        logger.info("Nenhum resultado encontrado para a busca.")
-        return str(path)
+        # A página 1 vem sempre no primeiro GET, porque dela sai o total, mas só
+        # é gravada se foi pedida: o parse lê todos os arquivos do diretório, e
+        # ``paginas=[2]`` traria as linhas dela junto. As pedidas além do total
+        # vão para o log.
+        validas = paginas_no_intervalo(inp.paginas_normalizadas, n_pags, tribunal=scraper.tribunal_name)
+        paginas_list = [p for p in validas if p != 1]
+        logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(validas))
 
-    conversation_id = _extract_conversation_id(first_html) if extract_conversation_id else ""
+        # Cada página gravada tem de ser de resultados, com linhas dentro do total
+        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        # Conferida antes de gravada: a pasta do download que falha fica, e o
+        # parse dela não pode ler a página recusada.
+        conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
+        if 1 in validas:
+            if paginas_list:  # Sozinha, a página 1 não tem com quem ser comparada.
+                primeira = BeautifulSoup(first_html, "html.parser")
+                conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
+            _gravar_pagina_cjsg(path, 1, first_html)
+        if not paginas_list:
+            return str(path)
 
-    paginas_list = _pages_to_fetch(paginas, n_pags)
-    if not paginas_list:
-        logger.info("Total de páginas: %s. Baixando apenas a primeira.", n_pags)
-        return str(path)
-
-    logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(paginas_list) + 1)
-
-    total_pages = len(paginas_list) + (1 if _page1_in_range(paginas) else 0)
-    initial = 1 if _page1_in_range(paginas) else 0
-
-    for pag in tqdm(paginas_list, desc=progress_desc, total=total_pages, initial=initial):
-        time.sleep(sleep_time)
-        query: dict[str, object] = {"tipoDeDecisao": tipo_param, "pagina": pag}
-        if conversation_id:
-            query["conversationId"] = conversation_id
-
-        resp = scraper._request_with_retry(
-            "GET",
-            f"{base_url}cjsg/trocaDePagina.do",
-            params=query,
-            timeout=30,
-            headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+        progresso = tqdm(
+            paginas_list, desc=f"Baixando CJSG {scraper.tribunal_name}", total=len(validas), initial=int(1 in validas),
         )
-        resp.encoding = "latin1"
-        with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
-            fp.write(resp.text)
+        for pag in progresso:
+            resp = _pedir_pagina_cjsg(scraper, tipo_decisao, pag)
+            soup = BeautifulSoup(resp.text, "html.parser")
+            _raise_page_error(soup)
+            conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
+            _gravar_pagina_cjsg(path, pag, resp.text)
 
-    return str(path)
+        return str(path)
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]
+def _gravar_pagina_cjsg(pasta: Path, pag: int, html: str) -> None:
+    """Grava a página em ``cjsg_NNNNN.html`` por :func:`~juscraper.core.download.gravar_arquivo`.
+
+    Em latin1, como a página chega e como o parse a lê. A queda no meio da
+    gravação não deixa página cortada com o nome final.
+    """
+    gravar_arquivo(html.encode("latin1"), pasta / f"cjsg_{pag:05d}.html")
+
+
+def baixar_cjsg_na_retomada(
+    *, scraper: EsajSearchScraper, inp: InputCJSGEsajBase, body: dict, retomada: Retomada
+) -> str:
+    """O cjsg com ``retomada``: as páginas pedidas vão pelo laço comum para a pasta, como a tabela do ``cjsg``.
+
+    Abre a busca como :func:`download_cjsg_pages` e passa a página 1 ao laço
+    (``pagina_1``), que não a pede de novo; o laço grava cada página em
+    Parquet (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), e
+    não em HTML.
+
+    Returns:
+        A pasta da ``retomada``.
+    """
+    first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
+    n_pags = cjsg_n_pags(
+        first_html, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
+    )
+    baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        lambda pag: _pedir_pagina_cjsg(scraper, inp.tipo_decisao, pag).text,
+        Contagem(
+            n_pags=n_pags,
+            n_resultados=cjsg_n_results(first_html, tribunal=scraper.tribunal_name),
+            resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA,
+        ),
+        tribunal=scraper.tribunal_name,
+        ler_parcial=cjsg_ler_paginas,
+        sleep_time=scraper.sleep_time,
+        pagina_1=first_html,
+        intervalo=scraper.intervalo_entre_pedidos,
+        itens_da_pagina=itens_da_pagina_esaj(cjsg_n_itens, cjsg_chaves),
+        itens="acórdãos",
+        retomada=retomada,
+    )
+    return str(retomada.pasta)
+
+
+def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) -> requests.Response:
+    """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``).
+
+    O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper.intervalo_entre_pedidos``).
+    """
+    with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "GET",
+            f"{scraper.BASE_URL}cjsg/trocaDePagina.do",
+            params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
+            perfil="cjsg",
+            headers={
+                "Accept": "text/html; charset=latin1;", "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
+            },
+        )
+    resp.encoding = "latin1"
+    return resp
+
+
+def itens_da_pagina_esaj(
+    n_itens: Callable[[Tag], int | None], chaves: Callable[[Tag], list[str]]
+) -> Callable[[str], tuple[int, list[str]] | None]:
+    """O gancho ``itens_da_pagina`` do laço comum para o cjsg e o cjpg do eSAJ, com uma leitura só da página.
+
+    A página de erro ou de captcha levanta (``_raise_page_error``); a que não é
+    de resultados dá ``None``, que a conferência do laço recusa.
+    """
+
+    def itens(pagina: str) -> tuple[int, list[str]] | None:
+        soup = BeautifulSoup(pagina, "html.parser")
+        _raise_page_error(soup)
+        n = n_itens(soup)
+        return None if n is None else (n, chaves(soup))
+
+    return itens
+
+
+__all__ = ["baixar_cjsg_na_retomada", "download_cjsg_pages", "fetch_cjsg_first_page"]

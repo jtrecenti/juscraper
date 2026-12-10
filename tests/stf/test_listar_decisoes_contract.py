@@ -1,4 +1,5 @@
 """Offline contract tests for STF listar_decisoes."""
+import json
 from datetime import date
 
 import pandas as pd
@@ -6,7 +7,9 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError, WafChallengeError
 from juscraper.courts.stf.download import BASE_URL
+from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
 
 MIN_COLUMNS = {
@@ -89,34 +92,82 @@ def test_pagina_alem_do_teto_falha_sem_requisicao(stf):
 
 
 @responses.activate
-def test_limite_da_api_vira_value_error_sem_retry(stf, mocker):
-    """O 403 com ``detail`` e regra da API: sobe ``ValueError`` na primeira resposta."""
+def test_limite_da_api_vira_busca_recusada_sem_retry(stf, mocker):
+    """O 403 com ``detail`` e regra da API: sobe ``BuscaRecusadaError`` (``ValueError``) na primeira resposta.
+
+    O corpo é o real (``recusa_limite_por_consulta.json``, 251 por página, captura de 05/12/2026).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
         BASE_URL,
-        json={"detail": "Excedido o limite de 250 documentos por consulta."},
+        body=load_sample("stf", "listar_decisoes/recusa_limite_por_consulta.json"),
         status=403,
+        content_type="application/json",
     )
 
-    with pytest.raises(ValueError, match="limite de 250"):
+    with pytest.raises(BuscaRecusadaError) as erro:
         stf.listar_decisoes("pejotização", paginas=1)
+    assert erro.value.args == (
+        'STF busca: o portal recusou a busca: "Excedido o limite de 250 documentos por consulta."',
+    )
+    assert (erro.value.tribunal, erro.value.etapa) == ("STF", "busca")
+    assert isinstance(erro.value, ValueError)
     assert len(responses.calls) == 1
 
 
+@pytest.mark.parametrize(
+    "desafio",
+    [
+        {"body": "", "headers": {"x-amzn-waf-action": "challenge"}},
+        {"body": "<html><script>window.gokuProps = {}</script></html>", "content_type": "text/html"},
+    ],
+    ids=["cabecalho", "corpo"],
+)
 @responses.activate
-def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker):
-    """HTTP 202 com challenge renova o cookie uma vez e repete a mesma busca."""
+def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
+    """HTTP 202 com challenge renova o cookie uma vez e repete a mesma busca, sem entrar no ``expect_json``."""
     mocker.patch("time.sleep")
     obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
-    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
+    responses.add(responses.POST, BASE_URL, status=202, **desafio)
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
 
     df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
     obter.assert_called_once_with()
+    assert len(responses.calls) == 3  # desafio, contagem e página
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
+
+
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
+@responses.activate
+def test_json_sem_result_levanta_com_a_url(stf, metodo):
+    """O objeto JSON sem ``result`` levanta ``PaginaInesperadaError`` com a URL, sem nova tentativa."""
+    responses.add(responses.POST, BASE_URL, json={"message": "erro"}, status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="não é o objeto JSON da busca") as info:
+        getattr(stf, metodo)("pejotização")
+
+    assert info.value.url == BASE_URL
+    assert info.value.pagina is None  # a contagem não é página da busca
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf, mocker):
+    """A página explícita que volta sem ``result`` vai para ``PaginaInesperadaError.pagina``."""
+    mocker.patch("time.sleep")
+    contagem = json.loads(load_sample("stf", "listar_decisoes/results_normal_page_01.json"))
+    contagem["result"]["hits"]["total"]["value"] = 15
+    responses.add(responses.POST, BASE_URL, json=contagem)
+    responses.add(responses.POST, BASE_URL, json={"message": "erro"})
+
+    with pytest.raises(PaginaInesperadaError) as info:
+        stf.listar_decisoes("pejotização", paginas=[2], tamanho_pagina=5)
+
+    assert info.value.pagina == 2
+    assert len(responses.calls) == 2
 
 
 @responses.activate
@@ -126,9 +177,25 @@ def test_desafio_repetido_depois_da_renovacao_levanta(stf, mocker):
     mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
     responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
 
-    with pytest.raises(RuntimeError, match="desafiou de novo"):
+    with pytest.raises(WafChallengeError, match="desafiou de novo") as info:
         stf.listar_decisoes("pejotização", paginas=1)
+    assert info.value.tribunal == "STF"
+    assert info.value.url == BASE_URL
     assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker):
+    """Navegador ausente ou cookie não emitido valem para a sessão inteira, como no TJPE."""
+    mocker.patch(
+        "juscraper.courts.stf.client.obter_waf_token",
+        side_effect=RuntimeError("O portal do STF nao emitiu o cookie aws-waf-token em 60s."),
+    )
+    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
+
+    with pytest.raises(WafChallengeError, match="nao emitiu o cookie"):
+        stf.contar_decisoes("pejotização")
+    assert len(responses.calls) == 1
 
 
 @responses.activate

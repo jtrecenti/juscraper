@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""
-Script para automatizar o processo de release do juscraper.
-"""
+"""Script para automatizar o processo de release do juscraper."""
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
 
-def run_command(cmd: str, check: bool = True) -> subprocess.CompletedProcess:
-    """Execute um comando shell."""
+def run_command(cmd: str, *, check: bool = True) -> subprocess.CompletedProcess:
+    """Executa um comando, sem shell: os argumentos saem de ``shlex.split(cmd)``."""
     print(f"Executando: {cmd}")
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=False)
+    result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, check=False)
     if check and result.returncode != 0:
         print(f"Erro ao executar comando: {cmd}")
         print(f"Stdout: {result.stdout}")
@@ -55,29 +54,90 @@ def update_version(new_version: str) -> None:
     print(f"Versão atualizada para {new_version}")
 
 
-def update_changelog(version: str) -> None:
-    """Atualiza o CHANGELOG.md."""
-    changelog_path = Path("CHANGELOG.md")
-    if not changelog_path.exists():
-        print("CHANGELOG.md não encontrado!")
-        return
+def _localizar_unreleased(conteudo: str) -> tuple[re.Match[str], re.Match[str]]:
+    """Devolve o título ``## [Unreleased]`` e o link ``[Unreleased]: ...`` do fim do CHANGELOG.
 
-    content = changelog_path.read_text(encoding="utf-8")
-    today = datetime.now().strftime("%Y-%m-%d")
-
-    # Adiciona nova seção de versão
-    new_section = f"\n## [{version}] - {today}\n\n### Added\n- \n\n### Changed\n- \n\n### Fixed\n- \n\n"
-
-    # Insere após o cabeçalho
-    lines = content.split('\n')
-    insert_index = 2  # Após o título e linha em branco
-    lines.insert(insert_index, new_section.strip())
-
-    changelog_path.write_text('\n'.join(lines), encoding="utf-8")
-    print(f"CHANGELOG.md atualizado com versão {version}")
+    Levanta ``ValueError`` quando falta a seção ou o link, ou quando o link vem antes dela.
+    """
+    secoes = list(re.finditer(r"^## \[Unreleased\][ \t]*$", conteudo, flags=re.MULTILINE))
+    if len(secoes) != 1:
+        raise ValueError("CHANGELOG.md precisa de exatamente uma seção '## [Unreleased]'.")
+    link = re.search(
+        r"^\[Unreleased\]: (?P<base>\S+/compare/)(?P<anterior>\S+)\.\.\.HEAD[ \t]*$",
+        conteudo,
+        flags=re.MULTILINE,
+    )
+    if link is None or link.start() < secoes[0].end():
+        raise ValueError("CHANGELOG.md precisa do link '[Unreleased]: .../compare/<tag>...HEAD' no fim.")
+    return secoes[0], link
 
 
-def main():
+def promover_unreleased(conteudo: str, versao: str, data: str) -> str:
+    """Transforma ``[Unreleased]`` na seção ``[versao] - data`` do CHANGELOG.
+
+    Segue o passo 2 do método 2 do PUBLISHING.md: as entradas de ``[Unreleased]``
+    passam à versão nova, um ``[Unreleased]`` vazio fica acima dela e, nos links do
+    fim do arquivo, ``[Unreleased]`` passa a comparar a partir da tag nova, que
+    ganha o link da comparação com a tag anterior. O resto do texto não muda.
+    Levanta ``ValueError`` quando falta a seção ou o link de ``[Unreleased]`` ou
+    quando a versão já está no arquivo.
+    """
+    if re.search(rf"^## \[{re.escape(versao)}\]", conteudo, flags=re.MULTILINE):
+        raise ValueError(f"CHANGELOG.md já tem a seção [{versao}].")
+    secao, link = _localizar_unreleased(conteudo)
+    base, anterior = link["base"], link["anterior"]
+    return (
+        conteudo[:secao.end()]
+        + f"\n\n## [{versao}] - {data}"
+        + conteudo[secao.end():link.start()]
+        + f"[Unreleased]: {base}v{versao}...HEAD\n[{versao}]: {base}{anterior}...v{versao}"
+        + conteudo[link.end():]
+    )
+
+
+def unreleased_vazio(conteudo: str) -> bool:
+    """Diz se ``[Unreleased]`` não tem entradas: só linhas em branco ou subtítulos ``###``.
+
+    A seção vai até o próximo ``## `` ou até o link ``[Unreleased]:`` do fim do arquivo.
+    """
+    secao, link = _localizar_unreleased(conteudo)
+    corpo = re.split(r"^## ", conteudo[secao.end():link.start()], maxsplit=1, flags=re.MULTILINE)[0]
+    return all(not linha.strip() or linha.startswith("### ") for linha in corpo.splitlines())
+
+
+def preparar_changelog(version: str) -> str:
+    """Lê o CHANGELOG.md e devolve o texto com ``[Unreleased]`` promovido à versão nova.
+
+    Encerra o script se o arquivo faltar ou estiver fora do formato esperado e avisa,
+    sem impedir o release, quando ``[Unreleased]`` não tem entradas.
+    """
+    try:
+        conteudo = Path("CHANGELOG.md").read_text(encoding="utf-8")
+        changelog = promover_unreleased(conteudo, version, datetime.now().astimezone().strftime("%Y-%m-%d"))
+    except (OSError, ValueError) as erro:
+        print(f"CHANGELOG.md não pode ser atualizado: {erro}")
+        sys.exit(1)
+    if unreleased_vazio(conteudo):
+        print(f"Aviso: [Unreleased] do CHANGELOG.md está vazio; a seção [{version}] sairá sem entradas.")
+    return changelog
+
+
+def tag_existe(tag: str) -> bool:
+    """Diz se a tag já existe no repositório local ou no ``origin``, por consultas somente leitura.
+
+    Levanta ``RuntimeError`` quando a tag não está nas refs locais e o ``origin`` não pôde
+    ser consultado (sem rede, sem remoto ou sem acesso). O ``git ls-remote --exit-code``
+    sai com 2 quando o remoto respondeu sem a tag.
+    """
+    if run_command(f"git show-ref --verify --quiet refs/tags/{tag}", check=False).returncode == 0:
+        return True
+    remoto = run_command(f"git ls-remote --exit-code --tags origin refs/tags/{tag}", check=False)
+    if remoto.returncode not in (0, 2):
+        raise RuntimeError(f"Não foi possível consultar as tags do origin: {remoto.stderr.strip()}")
+    return remoto.returncode == 0
+
+
+def main() -> None:
     """Entry point for the release script."""
     parser = argparse.ArgumentParser(description="Script de release do juscraper")
     parser.add_argument("version", help="Nova versão (ex: 0.2.0)")
@@ -95,6 +155,23 @@ def main():
     print(f"Versão atual: {current_version}")
     print(f"Nova versão: {args.version}")
 
+    # Confere o CHANGELOG.md antes de qualquer alteração, inclusive no dry run
+    changelog = preparar_changelog(args.version)
+
+    # Confere a tag, local e no origin, também no dry run, para não deixar commit de versão sem tag
+    try:
+        existe = tag_existe(f"v{args.version}")
+    except RuntimeError as erro:
+        print(erro)
+        if not args.dry_run:
+            print("Sem confirmar que a tag está livre no origin, nenhum arquivo foi alterado.")
+            sys.exit(1)
+        print(f"Aviso: o dry run segue sem conferir a tag v{args.version} no origin.")
+        existe = False
+    if existe:
+        print(f"A tag v{args.version} já existe! Nenhum arquivo foi alterado.")
+        sys.exit(1)
+
     if args.dry_run:
         print("=== MODO DRY RUN - Nenhuma alteração será feita ===")
         return
@@ -109,18 +186,18 @@ def main():
     # Executa testes e linting se não foi solicitado para pular
     if not args.skip_tests:
         print("Executando linting...")
-        run_command("uv run pylint src/juscraper/")
-        run_command("uv run isort --check-only src/ tests/")
-        run_command("uv run flake8 src/ tests/")
+        # Gate de lint do CI: os hooks do pre-commit; a suíte offline roda no passo seguinte
+        run_command("uv run pre-commit run --all-files")
 
         print("Executando testes...")
-        run_command("uv run pytest tests/ -v")
+        run_command("uv run pytest -n 2 tests/ -v")
 
     # Atualiza versão
     update_version(args.version)
 
     # Atualiza changelog
-    update_changelog(args.version)
+    Path("CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    print(f"CHANGELOG.md atualizado com versão {args.version}")
 
     # Commit das alterações
     run_command('git add pyproject.toml CHANGELOG.md')
@@ -133,7 +210,7 @@ def main():
     print("Para finalizar:")
     print("1. git push origin main")
     print(f"2. git push origin v{args.version}")
-    print("3. Criar release no GitHub com a tag v{args.version}")
+    print(f"3. Criar release no GitHub com a tag v{args.version}")
 
 
 if __name__ == "__main__":

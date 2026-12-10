@@ -31,6 +31,8 @@ Repita o processo acima em [test.pypi.org](https://test.pypi.org) com:
 
 ### Método 1: Usando o Script Automatizado
 
+O script faz os passos 1 a 3 do método 2, sem o push: atualiza a versão, promove `[Unreleased]` do `CHANGELOG.md` à versão nova como no passo 2 (avisa se a seção estiver vazia) e cria o commit e a tag, parando antes de alterar arquivos se a tag já existir localmente ou no `origin` ou se o `origin` não puder ser consultado (no `--dry-run`, essa falha de consulta só gera aviso).
+
 ```bash
 # Instalar dependências de desenvolvimento
 uv sync --all-extras
@@ -50,7 +52,7 @@ git push origin v0.1.0
    version = "0.1.0"
    ```
 
-2. **Atualizar CHANGELOG.md** com as mudanças da nova versão
+2. **Atualizar CHANGELOG.md**: renomear `[Unreleased]` para `[0.1.0] - AAAA-MM-DD`, abrir um `[Unreleased]` vazio acima dela e, nos links do fim do arquivo, apontar `[Unreleased]` para `compare/v0.1.0...HEAD` e acrescentar `[0.1.0]` (`compare/<tag anterior>...v0.1.0`).
 
 3. **Commit e tag**:
    ```bash

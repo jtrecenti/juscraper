@@ -7,17 +7,23 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 """
 from __future__ import annotations
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from typing import Literal
+
+from ...schemas import (
+    DataJulgamentoMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 
 
-class InputCJSGTJRR(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Accepted input for TJRR ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/PrimeFaces com ViewState (jurisprudencia.tjrr.jus.br).
-    ``pesquisa`` aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
-    sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
+    Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
     """
 
@@ -33,3 +39,4 @@ class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     """
 
     classe: str | None = None
+    tipo_decisao: Literal["acordao", "monocratica"] | None = None

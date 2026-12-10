@@ -4,12 +4,13 @@ from __future__ import annotations
 import ast
 import pathlib
 import warnings
+from typing import TypeGuard
 
 import pytest
 
-import juscraper
 from juscraper.core.avisos import avisar
 from juscraper.core.failures import avisar_falhas
+from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
 
 
 def test_aviso_chamado_daqui_aponta_para_esta_linha():
@@ -35,30 +36,28 @@ def test_categoria_e_repassada():
         avisar("velho", DeprecationWarning)
 
 
-def _emite_aviso_direto(no: ast.AST) -> bool:
+def _emite_aviso_direto(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom | ast.Import]:
     # Pega a referência, e não só a chamada: ``w = warnings.warn`` e
     # ``partial(warnings.warn, ...)`` também emitem sem passar por ``avisar``.
     if isinstance(no, ast.Attribute):
         return ast.unparse(no) in {"warnings.warn", "warnings.warn_explicit"}
-    if isinstance(no, ast.ImportFrom) and no.module == "warnings":
+    if not importa_modulo(no, "warnings"):
+        return False
+    if isinstance(no, ast.ImportFrom):
         return any(nome.name in {"warn", "warn_explicit", "*"} for nome in no.names)
-    if isinstance(no, ast.Import):
-        # ``import warnings as w`` esconderia ``w.warn`` da checagem acima.
-        return any(nome.name == "warnings" and nome.asname for nome in no.names)
-    return False
+    # ``import warnings as w`` esconderia ``w.warn`` da checagem acima.
+    return any(nome.name == "warnings" and nome.asname for nome in no.names)
 
 
 def test_nenhum_warnings_warn_fora_de_avisos():
     # Gate: aviso emitido direto com ``warnings.warn`` volta a depender de
     # ``stacklevel`` contado à mão, que um decorador ou helper desloca.
     # ``warnings.filterwarnings`` e ``catch_warnings`` continuam permitidos.
-    raiz = pathlib.Path(juscraper.__file__).parent
-    permitido = raiz / "core" / "avisos.py"
     diretos = [
-        f"{arquivo.relative_to(raiz)}:{no.lineno}"
-        for arquivo in sorted(raiz.rglob("*.py"))
-        if arquivo != permitido
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        f"{caminho}:{no.lineno}"
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho != "core/avisos.py"
+        for no in nos_da_arvore(arvore)
         if _emite_aviso_direto(no)
     ]
 

@@ -17,7 +17,6 @@ import inspect
 import pickle
 import threading
 from collections.abc import Callable
-from importlib import import_module
 
 import numpy as np
 import pandas as pd
@@ -26,13 +25,9 @@ import pytest
 from juscraper import _SCRAPERS
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.core.base import BaseScraper
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.parse_utils import coerce_date_columns
-
-
-def _classe(sigla: str) -> type:
-    modulo, nome = _SCRAPERS[sigla].split(":")
-    classe: type = getattr(import_module(modulo), nome)
-    return classe
+from tests._helpers import classe_da_sigla
 
 
 class _Mixin:
@@ -113,7 +108,7 @@ def test_coluna_numerica_continua_com_nan():
     tabela = _Raspador().tabela()
 
     assert tabela["numero"].dtype == np.float64
-    assert np.isnan(tabela.loc[1, "numero"])
+    assert np.isnan(tabela["numero"].loc[1])
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -128,6 +123,51 @@ def test_dicionario_de_tabelas_e_normalizado_e_o_resto_fica():
 def test_staticmethod_e_classmethod_tambem_sao_normalizados():
     assert _Raspador.tabela_estatica()["texto"].tolist() == [None, "b"]
     assert _Raspador().tabela_de_classe()["texto"].tolist() == [None, "_Raspador"]
+
+
+@pytest.mark.usefixtures("inferencia_do_pandas_3")
+def _com_none() -> pd.DataFrame:
+    return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+
+
+def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
+    """O mesmo contrato numa classe criada dentro do teste, com um mixin de fora antes na ordem alfabética.
+
+    As classes do módulo nascem na importação; criada aqui, a classe passa pelo
+    ``__init_subclass__`` durante o teste (é o que o teste de mutação enxerga).
+    """
+
+    class MixinDeFora:
+        def a_de_fora(self) -> pd.DataFrame:
+            return _com_none()
+
+    class Raspador(MixinDeFora, BaseScraper):
+        def b_tabela(self) -> pd.DataFrame:
+            return _com_none()
+
+        @staticmethod
+        def c_estatica() -> pd.DataFrame:
+            return _com_none()
+
+        @classmethod
+        def d_de_classe(cls) -> pd.DataFrame:
+            return _com_none()
+
+    raspador = Raspador("teste")
+
+    assert raspador.b_tabela()["texto"].tolist() == [None, "b"]
+    assert Raspador.c_estatica()["texto"].tolist() == [None, "b"]
+    assert Raspador.d_de_classe()["texto"].tolist() == [None, "b"]
+    # O método do mixin de fora não é embrulhado.
+    assert raspador.a_de_fora()["texto"].isna().tolist() == [True, False]
+
+    # A subclasse reaproveita o embrulho do pai, sem embrulhar de novo.
+    embrulhos = (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__)
+
+    class Neto(Raspador):
+        pass
+
+    assert (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__) == embrulhos
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -279,7 +319,7 @@ def test_tipo_string_explicito_nao_e_tocado():
     tabela = _Raspador().tabela_string_explicita()
 
     assert isinstance(tabela["texto"].dtype, pd.StringDtype)
-    assert tabela.loc[0, "texto"] is pd.NA
+    assert tabela["texto"].loc[0] is pd.NA
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -326,7 +366,7 @@ def test_embrulho_preserva_assinatura_e_docstring():
 
 @pytest.mark.parametrize("sigla", sorted(_SCRAPERS))
 def test_todo_metodo_publico_de_raspador_registrado_e_embrulhado(sigla):
-    classe = _classe(sigla)
+    classe = classe_da_sigla(sigla)
     sem_embrulho = []
     for nome in dir(classe):
         if nome.startswith("_"):
@@ -337,3 +377,35 @@ def test_todo_metodo_publico_de_raspador_registrado_e_embrulhado(sigla):
             sem_embrulho.append(nome)
 
     assert sem_embrulho == []
+
+
+class _RaspadorParcial(BaseScraper):
+    def __init__(self, parcial: pd.DataFrame) -> None:
+        super().__init__("teste")
+        self.parcial = parcial
+
+    def cjsg(self) -> pd.DataFrame:
+        raise ColetaParcialError("1 de 2 janelas falharam", resultado=self.parcial, falhas=[])
+
+
+def _parcial(texto: pd.Series):
+    with pytest.raises(ColetaParcialError) as erro:
+        _RaspadorParcial(pd.DataFrame({"texto": texto, "numero": [np.nan, 1.0]})).cjsg()
+    return erro.value.resultado
+
+
+def test_resultado_de_coleta_parcial_sai_com_none_no_lugar_de_nan():
+    # ``concat`` de páginas em que a chave falta num registro deixa ``NaN`` na
+    # coluna ``object``, como no parcial do eSAJ, DataJud, TJSP e TJMG.
+    parcial = _parcial(pd.Series(["a", np.nan], dtype=object))
+
+    assert parcial["texto"].tolist() == ["a", None]
+    assert np.isnan(parcial.loc[0, "numero"])
+
+
+@pytest.mark.usefixtures("inferencia_do_pandas_3")
+def test_resultado_de_coleta_parcial_sai_como_object_no_pandas_3():
+    parcial = _parcial(pd.Series(["a", None]))
+
+    assert parcial["texto"].dtype == object
+    assert parcial["texto"].tolist() == ["a", None]

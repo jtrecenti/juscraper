@@ -5,7 +5,8 @@ conteúdo ``None`` e a coluna ``motivo_falha`` preenchida, e entra num único
 ``UserWarning`` ao fim da chamada. O 401 interrompe o lote, com as falhas
 anteriores numa nota do erro. O 404 só conta como ausência na listagem, cujo
 404 a API usa para CNJ inexistente. Exceção sem motivo no vocabulário de
-``juscraper.core.failures`` propaga.
+``juscraper.core.failures`` vira linha ``resposta_inesperada`` (matriz de
+falhas do ``CONTRIBUTING.md``).
 """
 from __future__ import annotations
 
@@ -24,9 +25,10 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
-from juscraper.core.failures import STATUS_CONSULTA_FALHA
+from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import load_sample
+from tests._helpers import chamadas_para, load_sample, relogio_do_intervalo
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
@@ -106,7 +108,7 @@ def _base_df(documentos: list[dict[str, Any]], cnj: str = CNJ_1) -> pd.DataFrame
 
 
 def _notas(erro: BaseException) -> str:
-    return " ".join(getattr(erro, "__notes__", []))
+    return " ".join(notas_do_erro(erro))
 
 
 def _sso_cai_na_chamada(scraper: JusbrScraper, chamada: int) -> None:
@@ -193,7 +195,7 @@ def test_cpopg_404_da_listagem_e_ausencia_sem_motivo(recwarn):
     df = scraper.cpopg(CNJ_1)
 
     assert df.loc[0, "status_consulta"] == "Nao encontrado na lista inicial"
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
 
 
@@ -211,6 +213,40 @@ def test_cpopg_404_nos_detalhes_e_falha_http_404():
     assert df.loc[0, "numeroProcessoOficial"] == numero
 
 
+def _lista_com_dois_processos(primeiro: dict[str, Any]) -> str:
+    """A listagem real de ``typical_single.json`` com ``primeiro`` antes do processo do sample."""
+    lista = json.loads(load_sample("jusbr", "cpopg/typical_single.json"))
+    lista["content"].insert(0, {**lista["content"][0], **primeiro})
+    return json.dumps(lista)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cpopg_item_da_listagem_sem_numero_nao_interrompe_os_seguintes():
+    scraper = _scraper()
+    numero = _numero_oficial("cpopg/typical_single.json")
+    _add_lista(CNJ_1, body=_lista_com_dois_processos({"numeroProcesso": None}), status=200)
+    _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
+
+    df = scraper.cpopg(CNJ_1)
+
+    assert df["numeroProcesso"].tolist() == [numero]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cpopg_detalhes_falhos_nao_interrompem_os_processos_seguintes():
+    scraper = _scraper()
+    numero = _numero_oficial("cpopg/typical_single.json")
+    _add_lista(CNJ_1, body=_lista_com_dois_processos({"numeroProcesso": CNJ_2}), status=200)
+    _add_detalhes(CNJ_2, status=404, json={"erro": "x"})
+    _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
+
+    with pytest.warns(UserWarning, match=rf"processo {CNJ_2}, detalhes: http_404"):
+        df = scraper.cpopg(CNJ_1)
+
+    assert df["motivo_falha"].tolist() == ["http_404", None]
+    assert df.loc[1, "numeroProcesso"] == numero
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_404_e_falha_http_404():
     scraper = _scraper()
@@ -219,7 +255,7 @@ def test_download_documents_404_e_falha_http_404():
     with pytest.warns(UserWarning, match="texto: http_404"):
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
-    assert df.loc[0, "texto"] is None
+    assert df["texto"].loc[0] is None
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
@@ -280,7 +316,7 @@ def test_texto_falho_binario_bom():
     with pytest.warns(UserWarning, match=r"1 download\(s\) de documento falharam.*texto: http_404"):
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
 
-    assert df.loc[0, "texto"] is None
+    assert df["texto"].loc[0] is None
     assert df.loc[0, "_raw_binary_api"] == b"%PDF"
     assert df.loc[0, "motivo_falha"] == "http_404"
 
@@ -295,7 +331,7 @@ def test_binario_falho_texto_bom():
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
 
     assert df.loc[0, "texto"] == "conteúdo"
-    assert df.loc[0, "_raw_binary_api"] is None
+    assert df["_raw_binary_api"].loc[0] is None
     assert df.loc[0, "motivo_falha"] == "http_403"
 
 
@@ -309,9 +345,10 @@ def test_texto_e_binario_falhos_motivo_do_texto_e_aviso_com_os_dois():
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
 
     mensagem = str(avisos[0].message)
-    assert "2 download(s) de documento falharam" in mensagem
-    assert "texto: http_404" in mensagem
-    assert "binario: http_403" in mensagem
+    assert mensagem.startswith("JusbrScraper.download_documents: 2 download(s) de documento falharam")
+    # Cada falha diz o processo, a peça e o que dela faltou.
+    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}, texto: http_404" in mensagem
+    assert f"processo {CNJ_1}, documento {UUID_BIN_1}, binario: http_403" in mensagem
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
@@ -322,7 +359,7 @@ def test_download_sem_falha_tem_motivo_none_e_nenhum_aviso(recwarn):
 
     df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
 
 
@@ -381,7 +418,7 @@ def test_listagem_timeout_retentado_recupera():
 
     df = scraper.cpopg(CNJ_1)
 
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert df.loc[0, "numeroProcesso"] == numero
 
 
@@ -397,27 +434,60 @@ def test_conexao_nao_e_retentada_e_vira_motivo_conexao():
     assert df.loc[0, "motivo_falha"] == "conexao"
 
 
+@responses.activate(registry=OrderedRegistry)
+def test_conexao_que_cai_no_meio_do_corpo_vira_linha_conexao():
+    """Antes, o ``ChunkedEncodingError`` escapava da linha de falha e interrompia o lote."""
+    scraper = _scraper()
+    responses.add(responses.GET, LIST_URL, body=requests.exceptions.ChunkedEncodingError("corpo cortado"))
+    numero = _add_lista_tipica(CNJ_2)
+    _add_detalhes(numero, status=200, body=load_sample("jusbr", "cpopg/typical_single_details.json"))
+
+    with pytest.warns(UserWarning, match="listagem: conexao"):
+        df = scraper.cpopg([CNJ_1, CNJ_2])
+
+    assert list(df["motivo_falha"]) == ["conexao", None]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_corpo_comprimido_corrompido_vira_linha_resposta_inesperada():
+    """Antes, o ``ContentDecodingError`` escapava da linha de falha e interrompia o lote."""
+    scraper = _scraper()
+    responses.add(responses.GET, LIST_URL, body=requests.exceptions.ContentDecodingError("gzip inválido"))
+    numero = _add_lista_tipica(CNJ_2)
+    _add_detalhes(numero, status=200, body=load_sample("jusbr", "cpopg/typical_single_details.json"))
+
+    with pytest.warns(UserWarning, match="listagem: resposta_inesperada"):
+        df = scraper.cpopg([CNJ_1, CNJ_2])
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada", None]
+
+
 # ---------------------------------------------------------------------------
 # Exceção fora do vocabulário propaga
 # ---------------------------------------------------------------------------
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_excecao_fora_do_vocabulario_propaga():
+def test_cpopg_excecao_fora_do_vocabulario_vira_resposta_inesperada():
     scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.TooManyRedirects("laço"))
 
-    with pytest.raises(requests.TooManyRedirects):
-        scraper.cpopg(CNJ_1)
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.cpopg(CNJ_1)
+
+    assert df.loc[0, "status_consulta"] == STATUS_CONSULTA_FALHA
+    assert df.loc[0, "motivo_falha"] == "resposta_inesperada"
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_download_excecao_fora_do_vocabulario_propaga():
+def test_download_excecao_fora_do_vocabulario_vira_resposta_inesperada():
     scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=requests.TooManyRedirects("laço"))
 
-    with pytest.raises(requests.TooManyRedirects):
-        scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "resposta_inesperada"
 
 
 # ---------------------------------------------------------------------------
@@ -462,7 +532,7 @@ def test_politica_chega_ao_documento(mocker):
 
 
 # ---------------------------------------------------------------------------
-# Aviso aponta para quem chamou; pausa também depois de falha
+# Aviso aponta para quem chamou; a falha também conta para a pausa
 # ---------------------------------------------------------------------------
 
 
@@ -481,13 +551,15 @@ def test_aviso_agregado_aponta_para_quem_chamou():
 def test_falha_da_listagem_tambem_pausa(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.25)
     scraper.auth(_jwt())
-    pausa = mocker.patch("time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
+    _add_lista(CNJ_2, status=403, json={"erro": "negado"})
 
     with pytest.warns(UserWarning, match="falharam"):
-        scraper.cpopg(CNJ_1)
+        scraper.cpopg([CNJ_1, CNJ_2])
 
-    pausa.assert_called_once_with(0.25)
+    # A listagem que falhou conta como pedido: a seguinte espera sleep_time do fim dela.
+    assert pausas == [0.25]
 
 
 # ---------------------------------------------------------------------------
@@ -568,6 +640,7 @@ def test_peca_sem_arquivo_nao_gera_requisicao_nem_falha(arquivo):
     assert len(df) == 1
     linha = df.iloc[0]
     assert linha["idDocumento"] == UUID_TEXT_1
+    assert linha["numero_processo"] == CNJ_1
     assert linha["texto"] is None
     assert linha["_raw_text_api"] is None
     assert linha["_raw_binary_api"] is None
@@ -582,6 +655,39 @@ def test_peca_com_arquivo_no_mesmo_lote_continua_baixando():
 
     df = _scraper().download_documents(_base_df([sem_arquivo, _doc(UUID_TEXT_2)]))
 
-    assert [call.request.url.split("?")[0] for call in responses.calls] == [_texto_url(UUID_TEXT_2)]
+    # Só a peça com arquivo chega ao tribunal.
+    assert len(responses.calls) == len(chamadas_para(_texto_url(UUID_TEXT_2))) == 1
     assert df["texto"].tolist() == [None, "texto da peca"]
     assert df["motivo_falha"].tolist() == [None, None]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_bloqueio_no_binario_vence_o_erro_do_texto():
+    """O texto que falha não esconde o bloqueio anti-bot do binário: a linha sai ``bloqueio_anti_bot``."""
+    scraper = _scraper()
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
+    responses.add(
+        responses.GET, _binario_url(UUID_BIN_1), body=WafChallengeError("JusBR", _binario_url(UUID_BIN_1)),
+    )
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "bloqueio_anti_bot"
+
+
+@responses.activate
+def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
+    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``CNJ Invalido`` sem motivo."""
+    scraper = _scraper()
+    _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
+    formatado = "1111111-11.1111.1.11.1111"
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.cpopg([CNJ_1, "sem número", formatado])
+
+    linhas = df.set_index("processo_pesquisado")
+    assert linhas.loc[CNJ_2, "processo"] == CNJ_2
+    assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
+    assert linhas.loc["sem número", "status_consulta"] == "CNJ Invalido"
+    assert pd.isna(linhas.loc["sem número", "motivo_falha"])

@@ -4,6 +4,11 @@ from typing import Literal, overload
 
 _NON_DIGIT_RE = re.compile(r"\D")
 
+#: Número CNJ formatado (``NNNNNNN-DD.AAAA.J.TR.OOOO``), sem âncoras nem grupos,
+#: para compor regexes de parsers (ex.: com prefixo ou grupo de captura).
+CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
+CNJ_FORMATADO_RE = re.compile(CNJ_FORMATADO)
+
 
 def clean_cnj(numero: str) -> str:
     """Limpa o número do processo, mantendo apenas dígitos.
@@ -40,14 +45,14 @@ def split_cnj(numero: str) -> dict:
 
 
 @overload
-def format_cnj(numero: str, strict: Literal[True] = ...) -> str: ...
+def format_cnj(numero: str, *, strict: Literal[True] = ...) -> str: ...
 
 
 @overload
-def format_cnj(numero: str | None, strict: bool = ...) -> str | None: ...
+def format_cnj(numero: str | None, *, strict: bool = ...) -> str | None: ...
 
 
-def format_cnj(numero: str | None, strict: bool = True) -> str | None:
+def format_cnj(numero: str | None, *, strict: bool = True) -> str | None:
     """Formata um número de processo CNJ para o padrão NNNNNNN-DD.AAAA.J.TR.OOOO.
 
     Args:
@@ -62,8 +67,8 @@ def format_cnj(numero: str | None, strict: bool = True) -> str | None:
 
     Returns:
         String no formato canônico. Quando ``strict=False`` e o número não
-        puder ser formatado, retorna o input original (``None``, vazio,
-        não-string ou sem 20 dígitos).
+            puder ser formatado, retorna o input original (``None``, vazio,
+            não-string ou sem 20 dígitos).
     """
     if not strict:
         if not numero or not isinstance(numero, str):

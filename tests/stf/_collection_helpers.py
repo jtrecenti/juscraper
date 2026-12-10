@@ -7,7 +7,45 @@ from datetime import date, datetime, timezone
 import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
+from juscraper.courts.stf.schemas import InputContarDecisoesSTF
 from tests._helpers import load_sample
+
+
+def filtros(pesquisa=None, **kwargs):
+    """Os filtros de ``build_payload`` como o client os entrega, com as datas já em ``ddMMyyyy``.
+
+    ``model_construct`` não valida: ``pesquisa=None`` é a busca por tudo, e os
+    demais campos ficam com o default do schema.
+    """
+    return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
+
+
+def payload_esperado(pesquisa=None, *, pagina=1, tamanho_pagina=10, reference_time=None, **kwargs):
+    """O corpo de ``build_payload`` para a busca com estes filtros e esta página."""
+    return build_payload(
+        filtros(pesquisa, **kwargs), pagina=pagina, tamanho_pagina=tamanho_pagina, reference_time=reference_time
+    )
+
+
+def assert_filtros_no_corpo(corpo, pesquisa, classes):
+    """Nomes de campo do Elasticsearch para os filtros que os contratos passam juntos (#514).
+
+    Escritos à mão, e não derivados de ``build_payload``: base ``acordaos``,
+    ``classes``, inteiro teor e as datas de julgamento (01/01/2024 a 31/12/2024)
+    e de publicação (01/02/2024 a 30/11/2024).
+    """
+    assert corpo["post_filter"]["bool"]["must"] == [
+        {"term": {"base": "acordaos"}},
+        {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": classes}},
+    ]
+    consulta_bool = corpo["query"]["function_score"]["query"]["bool"]
+    busca = consulta_bool["filter"][0]["query_string"]
+    assert busca["query"] == pesquisa
+    assert "inteiro_teor_texto.plural" in busca["fields"]
+    assert consulta_bool["filter"][1:] == [
+        {"range": {"julgamento_data": {"format": "ddMMyyyy", "from": "01012024", "lte": "31122024"}}},
+        {"range": {"publicacao_data": {"format": "ddMMyyyy", "from": "01022024", "lte": "30112024"}}},
+    ]
 
 
 def sample_rows():
@@ -45,7 +83,7 @@ class Source:
         if self.before:
             self.before(body)
         rows = self.select(body)
-        response = json.loads(load_sample("stf", "collection/response.json"))
+        response = json.loads(load_sample("stf", "collection/limites.json"))
         result = response["result"]
         result["hits"]["total"]["value"] = len(rows)
         start = body["from"]
@@ -89,13 +127,28 @@ class Source:
         return rows
 
 
+def data_payloads(source):
+    """Os pedidos de páginas (``size`` > 0), sem os de contagem."""
+    return [body for body in source.payloads if body["size"]]
+
+
+def manifest(directory):
+    """O ``manifest.json`` da pasta de retomada."""
+    return json.loads((directory / "manifest.json").read_text())
+
+
+def write_manifest(directory, value):
+    """Regrava o ``manifest.json`` da pasta de retomada."""
+    (directory / "manifest.json").write_text(json.dumps(value))
+
+
 def add_sample(sample, integral=False, **kwargs):
     """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``."""
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))
     if kwargs.get("classe"):
         value = kwargs["classe"]
         kwargs["classe"] = sorted(set([value] if isinstance(value, str) else value))
-    expected = build_payload(**kwargs)
+    expected = payload_esperado(**kwargs)
     expected["aggs"] = {}
     expected["track_total_hits"] = True
     if integral:
@@ -117,3 +170,21 @@ def add_sample(sample, integral=False, **kwargs):
     responses.add(responses.POST, BASE_URL, json=response, match=[match])
     if kwargs.get("pagina", 1) == 1:
         responses.add(responses.POST, BASE_URL, json=response, match=[count_match])
+
+
+def coletar_no_formato_antigo(stf, pesquisa=None, **kwargs):
+    """Coleta pela pasta antiga do STF (``version`` 1), como a 0.6.0 gravava, sem passar pelo ``listar_decisoes``.
+
+    A coleta nova grava no formato comum; os contratos da pasta antiga, lida e
+    retomada até a 0.8.0, precisam dela gravada como antes.
+    """
+    from juscraper.courts.stf._collection import Collection
+    from juscraper.courts.stf._input import search_input
+    from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+    from juscraper.utils.params import normalize_paginas
+
+    kwargs["paginas"] = normalize_paginas(kwargs.get("paginas"))
+    inp, limites = search_input(
+        InputListarDecisoesSTF, "STFScraper.listar_decisoes()", "*" if pesquisa is None else pesquisa, kwargs
+    )
+    return Collection(stf._buscar, stf.sleep_time, inp, limites).run()  # noqa: SLF001 - a busca do raspador, como o client a passa

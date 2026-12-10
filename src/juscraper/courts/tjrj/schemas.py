@@ -1,27 +1,40 @@
 """Pydantic schemas for TJRJ scraper endpoints."""
 from __future__ import annotations
 
-from pydantic import field_validator
+from typing import Literal
 
-from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from pydantic import field_validator, model_validator
+
+from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
+from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
+
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
+Competencia = Literal["1", "2", "3"]
+Origem = Literal["1", "2", "3", "4", "5"]
 
 
-class InputCJSGTJRJ(SearchBase):
+class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     """Accepted input for TJRJ ``cjsg`` / ``cjsg_download``.
 
-    Endpoint ASPX (ejuris). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. O TJRJ so expoe filtro por ano
+    Endpoint ASPX (ejuris). O TJRJ so expoe filtro por ano
     (``ano_inicio``/``ano_fim``); ``data_julgamento_*`` e
     ``data_publicacao_*`` nao sao aceitos — o backend ASPX nao expoe esses
     filtros, e este schema rejeita via ``extra="forbid"``.
+
+    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
+    da requisicao: o formulario exige "Pesquisa Livre" ou o numero do
+    processo, que a biblioteca nao envia.
     """
 
     ano_inicio: str | int | None = None
     ano_fim: str | int | None = None
-    # TODO (#212): apertar com Literal[...] após captura do form ASPX/ejuris — vale para `competencia` e `origem`.
-    competencia: str = "1"
-    origem: str = "1"
+    # Opcoes de ``cmbCompetencia`` e ``cmbOrigem`` no formulario do ejuris. A
+    # lista de competencias muda com a origem (``"3"`` Fazendaria so aparece na
+    # Turma Recursal; o Conselho da Magistratura so tem ``"0"``, "Selecione...").
+    # O download confere a combinacao com o form da origem; ``None`` usa a
+    # primeira opcao do form, como o navegador.
+    competencia: Competencia | None = None
+    origem: Origem = "1"
     tipo_acordao: bool = True
     tipo_monocratica: bool = True
     magistrado_codigo: str | None = None
@@ -29,7 +42,7 @@ class InputCJSGTJRJ(SearchBase):
 
     @field_validator("competencia", "origem", mode="before")
     @classmethod
-    def _coerce_int(cls, value):
+    def _coerce_int(cls, value: object) -> object:
         # O backend ASPX espera string no body, mas o usuario tipicamente
         # pensa em valores discretos pequenos (1/2/3) — aceitar ``int`` evita
         # surpresa do tipo `competencia=2 -> ValidationError`. Coerce so para
@@ -39,6 +52,29 @@ class InputCJSGTJRJ(SearchBase):
         if isinstance(value, int):
             return str(value)
         return value
+
+    @model_validator(mode="after")
+    def _exige_termo(self) -> InputCJSGTJRJ:
+        # O JS do formulario (``ValidarPreenchimento``) nao deixa submeter sem
+        # "Pesquisa Livre" nem numero; enviado mesmo assim, o servidor devolve
+        # o formulario sem registrar a busca e sem mensagem (sondagem de
+        # 30/11/2026, com e sem filtro de ano).
+        exigir_algum_criterio(
+            "TJRJ cjsg",
+            'O formulário do portal exige "Pesquisa Livre", "Num. Única" ou "Num. Antiga" (o número '
+            "não é enviado pela biblioteca); sem eles, o servidor devolve o formulário sem registrar a busca.",
+            pesquisa=self.pesquisa,
+        )
+        return self
+
+    @model_validator(mode="after")
+    def _anos_em_ordem(self) -> InputCJSGTJRJ:
+        # O JS do portal (``ValidarIntervaloData``) nao deixa submeter intervalo
+        # invertido; enviado mesmo assim, o portal devolve 0 documentos.
+        inicio, fim = str(self.ano_inicio or ""), str(self.ano_fim or "")
+        if inicio.isdigit() and fim.isdigit():
+            validate_intervalo_datas(inicio, fim, max_dias=None, formato="%Y", rotulo="ano")
+        return self
 
 
 class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

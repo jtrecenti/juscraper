@@ -6,7 +6,9 @@ from collections.abc import Callable
 import jwt
 import requests
 
+from ...core.exceptions import FalhaDeAutenticacaoError
 from ...core.failures import resumir_falhas
+from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
 # URL do endpoint de token do SSO, nao uma senha.
@@ -15,7 +17,7 @@ TOKEN_URL = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connec
 CLIENT_ID = "portalexterno-frontend"
 
 
-class ErroSsoPdpj(RuntimeError):
+class ErroSsoPdpj(FalhaDeAutenticacaoError, RuntimeError):
     """Falha ao renovar o token no SSO do PJe.
 
     Nao herda de ``requests.RequestException`` de proposito: os downloads dos
@@ -78,11 +80,8 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe respondeu HTTP {resposta.status_code} ao renovar o token; tente de novo."
         )
-    try:
-        dados = resposta.json()
-    except ValueError:
-        dados = {}
-    access = dados.get("access_token") if isinstance(dados, dict) else None
+    dados = corpo_json_objeto(resposta)
+    access = dados.get("access_token")
     if not isinstance(access, str) or not access:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (resposta sem access_token)")
     # O Keycloak pode rotacionar o refresh token; sem um novo, o antigo segue valendo.
@@ -94,9 +93,9 @@ class AuthPdpj(requests.auth.AuthBase):
 
     Fica em ``session.auth``. O ``requests`` aplica o ``auth`` depois de mesclar
     os cabecalhos da sessao e da chamada, entao o valor posto aqui vence o
-    cabecalho fixo da sessao e o ``authorization`` explicito que o JusBR passa
-    ao baixar texto de documento. Isso cobre todo HTTP dos scrapers, inclusive
-    os lacos longos de download, sem checagem de validade em cada metodo.
+    cabecalho fixo da sessao e o de qualquer chamada. Isso cobre todo HTTP dos
+    scrapers, inclusive os lacos longos de download, sem checagem de validade
+    em cada metodo.
     """
 
     def __init__(

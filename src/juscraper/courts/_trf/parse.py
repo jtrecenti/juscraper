@@ -1,11 +1,11 @@
-"""HTML parser for TRF PJe ``ConsultaPublica`` detail pages (TRF1/TRF3/TRF5).
+"""HTML parser for TRF PJe ``ConsultaPublica`` detail pages (TRF5, TJPE).
 
 PJe renders the detail page as XHTML with stable ID suffixes
 (``processoEvento``, ``processoPartesPoloAtivoResumidoList``, etc.) and
 labeled ``<div class="propertyView">`` panels. This parser walks the
 labels by visible text and the tables by ID suffix, so deployment-specific
-``j_idNNN`` prefixes don't matter. The same parser serves all three PJe
-ConsultaPública deployments — the only known markup difference (number of
+``j_idNNN`` prefixes don't matter. The same parser serves all the PJe
+ConsultaPública JSF deployments; the only known markup difference (number of
 ``<td>`` cells in the polo tables) is absorbed defensively (see
 :func:`_parse_polo`).
 """
@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import re
 import warnings
+from collections.abc import Iterator
 from typing import Any
 
-from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 
 # The detail HTML is XHTML with an ``<?xml?>`` prolog; BS4's HTML parser
 # handles it but emits a noisy warning every parse. Filter once at import.
@@ -42,6 +43,27 @@ def _norm_ws(text: str | None) -> str | None:
     return s or None
 
 
+def _pares_em_negrito(value_el: Tag) -> Iterator[tuple[str | None, str | None]]:
+    """Pares ``rótulo -> valor`` de um painel sem rótulo que os traz em negrito.
+
+    O painel do órgão julgador tem o ``<label>`` vazio e o conteúdo
+    ``<b>Órgão Julgador</b><br/>valor<div><b>Endereço</b><br/>valor</div>``.
+    O valor de cada ``<b>`` é o texto que vem depois dele, até o próximo
+    ``<b>`` ou o fim do painel.
+    """
+    rotulo: str | None = None
+    textos: list[str] = []
+    for texto in value_el.find_all(string=True):
+        if texto.parent is not None and texto.parent.name == "b":
+            if rotulo is not None:
+                yield rotulo, _norm_ws(" ".join(textos))
+            rotulo, textos = _norm_ws(texto), []
+        elif rotulo is not None:
+            textos.append(str(texto))
+    if rotulo is not None:
+        yield rotulo, _norm_ws(" ".join(textos))
+
+
 def _parse_property_views(soup: BeautifulSoup) -> dict[str, str | None]:
     """Pull ``label -> value`` pairs out of the top ``propertyView`` panels."""
     out: dict[str, str | None] = dict.fromkeys(_PROCESS_LABELS.values())
@@ -51,19 +73,25 @@ def _parse_property_views(soup: BeautifulSoup) -> dict[str, str | None]:
         if not label_el or not value_el:
             continue
         label = _norm_ws(label_el.get_text())
-        if not label:
-            continue
-        for visible, key in _PROCESS_LABELS.items():
-            if label.startswith(visible):
-                out[key] = _norm_ws(value_el.get_text(separator=" "))
-                break
+        pares = [(label, _norm_ws(value_el.get_text(separator=" ")))] if label else _pares_em_negrito(value_el)
+        for rotulo, valor in pares:
+            key = _chave_do_rotulo(rotulo)
+            if key:
+                out[key] = valor
     return out
+
+
+def _chave_do_rotulo(rotulo: str | None) -> str | None:
+    """Coluna de saída do rótulo visível, ou ``None`` se o rótulo não interessa."""
+    if not rotulo:
+        return None
+    return next((key for visible, key in _PROCESS_LABELS.items() if rotulo.startswith(visible)), None)
 
 
 def _parse_polo(soup: BeautifulSoup, suffix: str) -> list[dict[str, str | None]]:
     """Parse a polo (ativo/passivo) participants table into a list of dicts.
 
-    TRF1/TRF3 render 3 ``<td>`` cells per row (an empty leading cell, then
+    TRF1 renders 3 ``<td>`` cells per row (an empty leading cell, then
     participant text and status); TRF5 renders 2 (participant text, then
     status). Reading the *last two* non-empty cells handles both shapes and
     stays forward-compatible if a leading cell is added or dropped.
@@ -120,18 +148,22 @@ def _parse_movimentacoes(soup: BeautifulSoup) -> list[dict[str, str | None]]:
     return out
 
 
+# A data é ISO (``yyyy-MM-dd``) com hora opcional; ancorá-la no formato evita
+# que o ``-`` interno da data seja lido como o separador dos campos.
 _DOC_RE = re.compile(
-    r"ID:\s*(\d+)\s*-\s*([\d\-:.\s]+?)\s*-\s*(.+?)$",
+    r"ID:\s*(\d+)\s*-\s*(\d{4}-\d{2}-\d{2}(?:\s+[\d:.]+)?)\s*-\s*(.+?)$",
     flags=re.DOTALL,
 )
 
 
 def _parse_documentos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
-    """Parse the documentos table into ``[{id, data, descricao}, ...]``.
+    """Lê a tabela de documentos como ``[{id, data, descricao}, ...]``.
 
-    PJe formats each row as ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>``.
-    Rows that don't match keep their full text in ``descricao`` so we don't
-    drop data when the format drifts.
+    O PJe escreve cada linha como
+    ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>``. A linha fora desse
+    formato guarda o texto inteiro em ``descricao``, para não perder dado
+    quando o formato muda. As páginas do TRF1 e do TRF5 dos samples listam os
+    documentos sem o prefixo ``ID:`` e caem nesse caso.
     """
     table = soup.find(
         "table", id=lambda i: bool(i and i.endswith(":processoDocumentoGridTab"))
@@ -161,6 +193,20 @@ def _parse_documentos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
         else:
             out.append({"id": None, "data": None, "descricao": text})
     return out
+
+
+COLUNAS_DETALHE: tuple[str, ...] = (
+    *_PROCESS_LABELS.values(),
+    "polo_ativo",
+    "polo_passivo",
+    "movimentacoes",
+    "documentos",
+)
+"""Colunas de :func:`parse_detail`, na ordem do registro.
+
+O DataFrame do ``cpopg`` as traz mesmo quando nenhum CNJ do lote foi lido,
+em vez de sair só com ``id_cnj`` e ``motivo_falha``.
+"""
 
 
 def parse_detail(html: str) -> dict[str, Any]:

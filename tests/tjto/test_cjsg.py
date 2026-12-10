@@ -1,87 +1,56 @@
-import pandas as pd
+"""Integração do ``cjsg`` do TJTO.
+
+Do mesmo IP, o AWS WAF do portal deixa passar só 4 requisições e bloqueia a
+5ª por 10 minutos ou mais, também de IP residencial e também com 1 minuto
+entre as buscas (sonda de 29/11/2026: quatro buscas de uma página, uma por
+minuto, e a quinta bloqueada). Requisições recusadas, como um ``curl`` com
+user agent que não é de navegador, também contam. Por isso a suíte do TJTO,
+com ``test_cjpg.py``, faz 4 POSTs: as colunas, a paginação e o parse vêm de
+uma única busca de 2 páginas; o filtro de data, numa busca de uma página; e
+o cjpg baixa uma página (a paginação dele é o mesmo laço do cjsg, coberto
+offline em ``test_cjpg_contract.py``). ``tipo_documento="decisoes"`` e o
+resto do contrato (filtros no payload, ``paginas`` inteiro, nomes recusados) ficam
+nos testes offline. Rodar a suíte duas vezes em menos de 10 minutos cai no
+bloqueio: ``BotChallengeBlockedError`` na primeira página, ou
+``ColetaParcialError`` com ele em ``__cause__`` numa página seguinte. Sem
+folga no limite, uma nova tentativa por timeout já bloqueia: o marker
+``anti_bot`` converte o bloqueio em xfail, porque ele depende do IP.
+"""
+from datetime import date
+
 import pytest
 
+import juscraper as jus
 from juscraper.courts.tjto.client import TJTOScraper
 
+COLUNAS = {
+    "processo", "uuid", "classe", "tipo_julgamento", "assunto",
+    "competencia", "relator", "data_autuacao", "data_julgamento",
+    "processo_link",
+}
 
-@pytest.mark.integration
-def test_cjsg_basic_dataframe():
-    scraper = TJTOScraper()
-    df = scraper.cjsg("direito", paginas=1)
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-    assert {"processo", "classe", "relator", "data_julgamento"}.issubset(set(df.columns))
-
-
-@pytest.mark.integration
-def test_cjsg_colunas_esperadas():
-    scraper = TJTOScraper()
-    df = scraper.cjsg("direito", paginas=1)
-    colunas_esperadas = {
-        "processo", "uuid", "classe", "tipo_julgamento", "assunto",
-        "competencia", "relator", "data_autuacao", "data_julgamento",
-        "processo_link",
-    }
-    assert colunas_esperadas.issubset(set(df.columns))
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
 
-@pytest.mark.integration
-def test_cjsg_paginacao():
-    scraper = TJTOScraper()
-    df_p1 = scraper.cjsg("dano moral", paginas=1)
-    df_p2 = scraper.cjsg("dano moral", paginas=range(1, 3))
-    assert len(df_p2) > len(df_p1)
+def test_cjsg_duas_paginas_com_as_colunas_esperadas():
+    """2 POSTs: as duas primeiras páginas de ``"direito"``, cruas e lidas."""
+    scraper = jus.scraper("tjto")
+    assert isinstance(scraper, TJTOScraper)
+    brutos = scraper.cjsg_download("direito", paginas=range(1, 3))
+    df = scraper.cjsg_parse(brutos)
+    assert len(brutos) == 2
+    assert COLUNAS.issubset(df.columns)
+    # 20 resultados por página, sem repetir entre as duas.
+    assert len(df) == 40
+    assert df["uuid"].is_unique
 
 
-@pytest.mark.integration
-def test_cjsg_paginas_int():
-    scraper = TJTOScraper()
-    df_int = scraper.cjsg("direito", paginas=2)
-    df_range = scraper.cjsg("direito", paginas=range(1, 3))
-    assert len(df_int) == len(df_range)
-
-
-@pytest.mark.integration
 def test_cjsg_filtro_data():
-    scraper = TJTOScraper()
-    df = scraper.cjsg(
+    df = TJTOScraper().cjsg(
         "direito",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="30/06/2024",
         paginas=1,
     )
-    assert isinstance(df, pd.DataFrame)
     assert not df.empty
-
-
-@pytest.mark.integration
-def test_cjsg_download_e_parse():
-    scraper = TJTOScraper()
-    brutos = scraper.cjsg_download("direito", paginas=1)
-    assert isinstance(brutos, list)
-    assert len(brutos) == 1
-    df = scraper.cjsg_parse(brutos)
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-
-
-@pytest.mark.integration
-def test_cjsg_tipo_documento_decisoes():
-    scraper = TJTOScraper()
-    df = scraper.cjsg("direito", paginas=1, tipo_documento="decisoes")
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-
-
-@pytest.mark.integration
-def test_cjsg_factory():
-    import juscraper as jus
-    scraper = jus.scraper("tjto")
-    assert isinstance(scraper, TJTOScraper)
-    df = scraper.cjsg("direito", paginas=1)
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-
-
-if __name__ == "__main__":
-    pytest.main([__file__])
+    assert df["data_julgamento"].dropna().between(date(2024, 1, 1), date(2024, 6, 30)).all()

@@ -14,11 +14,13 @@ dizer que o CNJ não existe (ver :func:`fetch_process_list`).
 
 import logging
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import requests
 
 from ...core.exceptions import InvalidJSONResponseError
+from ...core.failures import e_status
+from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 
@@ -42,17 +44,6 @@ USER_AGENT = (
 _STATUS_CNJ_INEXISTENTE = 404
 
 
-def _forma_invalida(response: requests.Response, url: str) -> InvalidJSONResponseError:
-    """Erro para um corpo JSON válido na forma que o endpoint não usa.
-
-    O ``request_fn`` é chamado com ``expect_json=True``, então o corpo já é
-    JSON; o erro aqui é de forma, e sai com o mesmo motivo ``json_invalido``.
-    """
-    return InvalidJSONResponseError(
-        url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200]
-    )
-
-
 def fetch_process_list(
     request_fn: RequestFn,
     cnj_cleaned: str,
@@ -62,30 +53,30 @@ def fetch_process_list(
 
     Returns:
         O objeto JSON da listagem. Para CNJ inexistente (404), ``{"content": []}``,
-        que o :mod:`client` registra como "Nao encontrado na lista inicial".
+            que o :mod:`client` registra como "Nao encontrado na lista inicial".
 
     Raises:
         requests.HTTPError: Status de erro fora dos retentáveis, exceto o 404.
-        RetryExhaustedError, requests.Timeout, requests.ConnectionError: Ver
-            ``HTTPScraper._request_with_retry``.
+        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
+        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
+        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
         InvalidJSONResponseError: Corpo que não é JSON, ou objeto sem a lista
             ``content`` de objetos.
     """
     url = f"{base_api_url}?numeroProcesso={cnj_cleaned}"
     logger.debug("Buscando a lista de processos em %s", url)
     try:
-        response = request_fn("GET", url, perfil="listagem", expect_json=True)
+        response = request_fn("GET", url, perfil="listagem")
     except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == _STATUS_CNJ_INEXISTENTE:
+        if e_status(exc, _STATUS_CNJ_INEXISTENTE):
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise
-    data = response.json()
-    content = data.get("content") if isinstance(data, dict) else None
+    data = exigir_json(response, dict, url=url)
+    content = data.get("content")
     if not isinstance(content, list) or not all(isinstance(item, dict) for item in content):
-        raise _forma_invalida(response, url)
-    # A conferência acima garante o objeto com ``content``; o mypy não estreita ``data`` por ela.
-    return cast(dict[str, Any], data)
+        raise InvalidJSONResponseError.fora_da_forma(response, url=url)
+    return data
 
 
 def fetch_process_details(
@@ -100,20 +91,21 @@ def fetch_process_details(
 
     Raises:
         requests.HTTPError: Status de erro fora dos retentáveis, inclusive o 404.
-        RetryExhaustedError, requests.Timeout, requests.ConnectionError: Ver
-            ``HTTPScraper._request_with_retry``.
+        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
+        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
+        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
         InvalidJSONResponseError: Corpo que não é JSON, ou que não é objeto nem
             lista cujo primeiro item é objeto.
     """
     url = f"{base_api_url}{numero_processo_oficial}"
     logger.debug("Buscando os detalhes do processo em %s", url)
-    response = request_fn("GET", url, perfil="listagem", expect_json=True)
-    data = response.json()
+    response = request_fn("GET", url, perfil="listagem")
+    data = exigir_json(response, url=url)
     if isinstance(data, dict):
         return data
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
-    raise _forma_invalida(response, url)
+    raise InvalidJSONResponseError.fora_da_forma(response, url=url)
 
 
 def fetch_document_text(
@@ -121,14 +113,14 @@ def fetch_document_text(
     numero_processo: str,
     id_documento: str,
     base_api_url_docs: str,
-    *,
-    authorization: str = "",
 ) -> str:
     """Baixa o texto bruto de um documento.
 
     Raises:
-        requests.HTTPError, RetryExhaustedError, requests.Timeout,
-            requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
+        requests.HTTPError: Ver ``HTTPScraper._request_with_retry``.
+        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
+        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
+        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
     """
     # Recebe o CNJ limpo na URL, mas espera o CNJ original (com máscara) para a query string
     numero_processo_url = clean_cnj(numero_processo)
@@ -138,13 +130,11 @@ def fetch_document_text(
         f"?numeroProcesso={numero_processo_param}&idDocumento={id_documento}"
     )
 
-    # Headers explícitos por requisição (override dos defaults da session).
-    # Antes da migração, o caller lia ``session.headers['authorization']`` aqui;
-    # agora o caller passa explicitamente em ``authorization`` para que o
-    # request_fn (``_request_with_retry``) não precise ser ``self`` consciente.
+    # O ``Authorization`` não entra aqui: quem o põe em toda requisição é o
+    # ``AuthPdpj`` em ``session.auth`` (``_pdpj_sso.renovacao``), que sobrescreve
+    # o cabeçalho e renova o token quando ele está para vencer.
     request_headers = {
         'accept': '*/*',
-        'authorization': authorization,
         'user-agent': USER_AGENT,
         'referer': 'https://portaldeservicos.pdpj.jus.br/consulta',
     }
@@ -176,8 +166,10 @@ def fetch_document_binary(
     """Baixa o binário de um documento.
 
     Raises:
-        requests.HTTPError, RetryExhaustedError, requests.Timeout,
-            requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
+        requests.HTTPError: Ver ``HTTPScraper._request_with_retry``.
+        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
+        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
+        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
     """
     numero_processo_param = numero_processo  # original, pode estar com máscara
     doc_url = (

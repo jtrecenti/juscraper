@@ -1,0 +1,316 @@
+---
+title: "O que os sistemas dos tribunais fazem sem avisar"
+description: "Falta de padronização e condutas estranhas dos portais dos tribunais e das bases do CNJ, explicadas para quem não programa."
+---
+
+Este texto é para quem usa dados do Judiciário sem programar: pesquisadores, procuradores, gestores públicos, servidores de tribunal e do CNJ. Ele reúne o que a equipe do juscraper encontrou nos sistemas dos tribunais e do CNJ ao longo da manutenção do pacote. Cada caso tem fonte pública (uma *issue* ou um *pull request* no GitHub do projeto), quase sempre com a medição feita no próprio portal.
+
+O foco está nos sistemas, e não nos erros do pacote. Em todos os casos abaixo, o sistema responde como se tudo tivesse dado certo, e os dados vêm incompletos, trocados ou fora do filtro pedido. Ninguém recebe mensagem de erro. Um raspador feito às pressas, para uma pesquisa só, segue rodando e entrega uma planilha que parece completa.
+
+## Antes de começar: dado público não é dado aberto
+
+Quase tudo o que está aqui é **público**: qualquer pessoa pode abrir o portal e ler uma decisão. Isso não quer dizer que seja **aberto**, no sentido de ser possível baixar, contar e comparar com segurança. Para isso, um sistema precisaria, no mínimo:
+
+- usar o mesmo formato de data, de número de processo e de código de tribunal em todas as bases;
+- dizer o total exato de resultados, ou avisar claramente quando o número é só um piso;
+- responder com erro quando algo dá errado, em vez de devolver uma página vazia com aparência de "nenhum resultado";
+- aplicar o filtro pedido ou recusá-lo, e nunca ignorá-lo em silêncio;
+- avisar quando o comportamento muda, com data e descrição;
+- oferecer a base inteira para download em lote.
+
+Cada seção abaixo mostra o que acontece quando um desses pontos falta.
+
+### Três termos usados no texto
+
+- **Portal** é o site de consulta do tribunal. **API** é a porta de entrada que um programa usa para fazer a mesma consulta e receber a resposta em formato de dados.
+- **Raspador** é o programa que faz as consultas e organiza as respostas numa tabela.
+- **Sinal de sucesso** é o código que o sistema manda junto com cada resposta para dizer se a consulta deu certo (o código 200, no padrão da web). Um programa simples confere só esse código.
+
+## 1. Cada sistema fala uma língua
+
+### No DataJud, cada tribunal grava a data de um jeito
+
+**O que o sistema faz.** O DataJud é a base nacional do CNJ com os dados de todos os processos. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam `2020-01-21T10:33:23`, outros `20200121103323`. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro "ajuizados em 2020", escrito no primeiro formato, nunca encontra uma data escrita no segundo.
+
+**Por que passa despercebido.** A consulta responde com sucesso e devolve números plausíveis, ou zero. Não há aviso de que parte da base ficou de fora.
+
+**O efeito na pesquisa.** Processos de BPC (assuntos 6114, 11946 e 11947) ajuizados em 2020:
+
+| Tribunal | Filtro escrito como "2020-01-01" | Total real | Ficou de fora |
+|---|---:|---:|---:|
+| TRF1 | 1.306 | 60.855 | 97,9% |
+| TRF2 | 14.905 | 15.041 | 0,9% |
+| TRF3 | 0 | 28.063 | 100% |
+| TRF4 | 0 | 26.021 | 100% |
+| TRF5 | 24.942 | 71.116 | 64,9% |
+| TRF6 | 10.799 | 11.330 | 4,7% |
+
+O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação entre regiões concluiria que a 3ª e a 4ª Regiões não têm ações de BPC. Quem percebeu o problema foi uma pessoa que usava o pacote para baixar esses processos.
+
+*Fonte:* [issue #51](https://github.com/jtrecenti/juscraper/issues/51) (fevereiro de 2026). O juscraper pergunta pelos dois formatos ao mesmo tempo.
+
+### No DataJud, o código do tribunal segue o nome do estado
+
+**O que o sistema faz.** O número único do processo traz o código do tribunal. Na Justiça Estadual, ele segue a ordem alfabética do nome do estado, e não a da sigla: 8.11 é o TJMT, 8.12 o TJMS e 8.13 o TJMG. Os processos da Justiça Militar da União (7.01 a 7.12) ficam na base do STM.
+
+**Por que passa despercebido.** Quem monta a tabela de códigos pela sigla consulta a base do tribunal errado, e ela responde, com sucesso, que o processo não existe.
+
+**O efeito na pesquisa.** Processos que existem são dados como inexistentes, e as bases de dois estados se misturam.
+
+*Fonte:* `src/juscraper/aggregators/datajud/mappings.py`, conferido contra cada base.
+
+### Datas: formato, fuso e dias que não existem
+
+**O que os sistemas fazem.**
+
+- **Formato aceito no filtro.** O TJRS e o TJSC só aceitam datas como `13/03/2025`. Em outro formato, a busca volta vazia. O TJRN só aceita `13-03-2025`, com hífen. Em outro formato, o filtro é descartado e a busca volta **sem filtro**.
+- **Qual data o filtro usa.** No TJPB, o filtro "data de julgamento" age sobre uma data interna de disponibilização, e vêm decisões de 2020 numa busca por 2023.
+- **Fuso horário.** O TJBA grava toda data às 3h da manhã no horário universal (meia-noite em Brasília). O TJDFT grava o instante exato em horário universal, e uma decisão de 13/11 à noite aparece como 14/11. O STM recorta o dia pelo horário universal.
+- **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em "23:59:59" deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
+- **Datas impossíveis.**
+  - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período.
+  - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
+  - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
+  - Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).
+- **Janela máxima.** Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.
+
+**Por que passa despercebido.** "Nenhum resultado" ou "resultados fora do período" parecem respostas legítimas. A data impossível vem num campo preenchido.
+
+**O efeito na pesquisa.** Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.
+
+*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ); TJPA em `src/juscraper/courts/tjpa/client.py`.
+
+### Quantos resultados cabem numa página, e qual é a primeira
+
+**O que os sistemas fazem.**
+
+- **Tamanho da página.** No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link "última página" com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O TJSC mostra sempre 10, mesmo quando se pedem 50 ou 100 (medido em 30/11/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5.
+- **Numeração.** A API do TJDFT conta as páginas a partir de zero. Quem pede "a página 1" recebe os resultados 11 a 20 e nunca vê os 10 primeiros, justamente os que o próprio portal considera mais relevantes.
+
+**Por que passa despercebido.** A primeira página vem certa, e o total de páginas parece plausível.
+
+**O efeito na pesquisa.** No TJAM, quem supunha 20 por página baixava metade das páginas (140 de 280). No TJDFT, uma busca por "anticrese" trazia 10 decisões de 29.
+
+*Fontes:* [#824](https://github.com/jtrecenti/juscraper/pull/824) (eSAJ), [#356](https://github.com/jtrecenti/juscraper/pull/356) (TJPR), [#601](https://github.com/jtrecenti/juscraper/pull/601) (TJDFT); PDPJ em `src/juscraper/aggregators/pdpj/client.py`.
+
+### Valores de filtro com maiúscula, acento ou sigla
+
+**O que os sistemas fazem.**
+
+- **TJRN.** O portal distingue maiúsculas e minúsculas nos filtros: "Monocraticas" dá zero, mesmo com 83.270 resultados para "dano moral" sem o filtro.
+- **TJAP.** O filtro de votação "Unanime", sem acento, trazia os mesmos acórdãos de "Maioria".
+- **TRF3.** "1A. SEÇÃO" dá zero, e "1A" encontra.
+- **Falcão (Justiça do Trabalho).** A classe escrita por extenso, em vez da sigla, dá zero.
+- **TJRO.** Um campo de filtro deixou de funcionar sem aviso: "alimentos" voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578.
+
+**Por que passa despercebido.** Zero é uma resposta possível.
+
+**O efeito na pesquisa.** Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.
+
+*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO); TJAP, TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`.
+
+### Codificação de caracteres
+
+**O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum.
+
+**Por que passa despercebido.** O texto vem quase todo legível.
+
+**O efeito na pesquisa.** A busca por palavra falha: "art. 14" com espaço comum não encontra "art. 14" com o espaço especial.
+
+*Fontes:* [#291](https://github.com/jtrecenti/juscraper/issues/291) (PJe), [#731](https://github.com/jtrecenti/juscraper/pull/731); eSAJ em `src/juscraper/courts/_esaj/parse.py`.
+
+## 2. Números que não são o que parecem
+
+### "10.000" no DataJud quer dizer "pelo menos 10.000"
+
+**O que o sistema faz.** Por padrão, o DataJud para de contar em 10.000 e responde `{"value": 10000, "relation": "gte"}`, que significa "pelo menos 10.000". O total exato só vem se a consulta pedir expressamente.
+
+**Por que passa despercebido.** 10.000 parece um número de verdade, e o "pelo menos" fica num campo técnico ao lado.
+
+**O efeito na pesquisa.** No TRF4, a contagem de processos de BPC dizia 10.000. O total real era **509.395**, cinquenta vezes mais. Qualquer dimensionamento feito com esse número (força de trabalho, custo, amostra) erra na mesma proporção.
+
+*Fonte:* [issue #51](https://github.com/jtrecenti/juscraper/issues/51). O juscraper sempre pede o total exato.
+
+### Sistemas que só entregam os 10.000 primeiros
+
+**O que os sistemas fazem.** Há duas variantes:
+
+- **Contagem travada.** No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o "pelo menos". Desde 05/12/2026, o Falcão só entrega a quem não faz login os 200 primeiros documentos de uma busca e recusa a página seguinte com erro.
+- **Total certo, entrega parcial.** No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.
+
+O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (`excedeuLimiteTecnico`) e na mensagem "Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros" (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.
+
+**Por que passa despercebido.** A coleta para quando as páginas acabam, e acabar em 10.000 parece coincidência.
+
+**O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
+
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.
+
+## 3. "Sucesso" que esconde uma falha
+
+### O DataJud entrega resposta parcial como completa
+
+**O que o sistema faz.** O DataJud distribui cada base entre vários servidores. Quando alguns deles falham, por excesso de carga, a resposta vem com sinal de sucesso e só com o que os outros encontraram. O aviso fica num campo técnico (`_shards.failed`).
+
+**Por que passa despercebido.** O sinal é de sucesso. Uma página vazia por falha parece o fim dos resultados.
+
+**O efeito na pesquisa.** Em 15/11/2026, a base do TJRJ contou 1 processo e devolveu a página vazia, porque um dos servidores recusou a consulta. A coleta para no meio ou pula registros, e a perda cai nos momentos de maior uso do sistema.
+
+*Fontes:* [#489](https://github.com/jtrecenti/juscraper/issues/489), [#566](https://github.com/jtrecenti/juscraper/pull/566). O juscraper confere o campo e só aceita a coleta que chega ao total exato.
+
+### Bloqueio, CAPTCHA e erro com cara de "nenhum resultado"
+
+**O que os sistemas fazem.**
+
+- **TJGO.** Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJGO em dezembro de 2026.
+- **TJAP.** Responde com sucesso e o texto "A verificação de segurança falhou", sem a lista de decisões.
+- **TJTO.** Depois de cerca de 7 buscas seguidas, o firewall responde com uma página vazia.
+- **STM e TJSC.** Servem a página de bloqueio ("Request Rejected" no STM; "Verificação de segurança", com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.
+- **TJRS e TJMG.** O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia "ORA-20000: Oracle Text error", em 8 de 8 tentativas (novembro de 2026).
+- **TJRO.** Em 30/11/2026, o firewall respondeu já ao primeiro pedido com a página "STIC - Página Bloqueada" ("Seu acesso a esta página foi bloqueado por suspeita de robotização"), também com sinal de sucesso.
+- **TJPI.** A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de "nenhum resultado".
+- **TJPE.** Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive num navegador comum.
+- **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
+- **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
+
+**Por que passa despercebido.** Para um programa simples, tudo isso é "a consulta funcionou e não havia nada", ou "o documento é este".
+
+**O efeito na pesquisa.** Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.
+
+*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia, e o tribunal ficou sem raspador.
+
+## 4. Filtros ignorados
+
+### TJSC: uma palavra inventada trazia a base inteira
+
+**O que o sistema faz.** O portal de jurisprudência do TJSC mudou de endereço. O endereço antigo continuou funcionando, mas passou a redirecionar a consulta de um jeito que descarta o termo e os filtros.
+
+**Por que passa despercebido.** Vêm resultados, muitos e plausíveis.
+
+**O efeito na pesquisa.** A busca pela palavra inventada "xyzzyqwertyabc" trazia os mesmos **4.145.654** documentos que a busca por "direito". Qualquer estudo temático no TJSC, feito pelo endereço antigo, estudava a base inteira sem saber.
+
+*Fonte:* [#495](https://github.com/jtrecenti/juscraper/issues/495), [#573](https://github.com/jtrecenti/juscraper/pull/573). O juscraper recusa o redirecionamento e avisa que o portal mudou de endereço.
+
+### Outros filtros descartados
+
+- **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
+- **TRF3:** o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.
+- **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
+
+*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475).
+
+## 5. Respostas que mudam
+
+### A mesma consulta, outra resposta
+
+**O que os sistemas fazem.** No TJRJ e no TJRR, o portal guarda a busca na sessão do navegador. Uma segunda busca, na mesma sessão, recebe o resultado da primeira.
+
+**Por que passa despercebido.** Os resultados são reais, só que de outra pergunta.
+
+**O efeito na pesquisa.** No TJRJ, 20 consultas com termos, anos e origens diferentes deram todas o mesmo total, **962**. No TJRR, uma busca filtrada para 2024 voltou com julgados de novembro de 2026.
+
+*Fontes:* [#475](https://github.com/jtrecenti/juscraper/pull/475) (TJRJ), [#611](https://github.com/jtrecenti/juscraper/pull/611) (TJRR).
+
+### Ordem que se embaralha entre as páginas
+
+**O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos.
+
+**Por que passa despercebido.** O total bate, e toda página vem cheia.
+
+**O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta.
+
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão). O juscraper ordena a coleta completa por um critério estável (número do documento ou data).
+
+### Página que se repete
+
+**O que os sistemas fazem.** No TJPA, a página pedida além do total devolve a última página de novo. No TJRR, o portal ignorava o número da página e devolvia sempre a primeira. O DataJud e o PDPJ às vezes devolvem o mesmo marcador de "próxima página" que receberam. No TJSP, a mesma página de movimentações volta com um marcador novo a cada pedido.
+
+**Por que passa despercebido.** Cada página é válida.
+
+**O efeito na pesquisa.** Linhas duplicadas, ou uma coleta que nunca termina. No TJRR, uma busca com 1.241 páginas devolvia, em todas elas, os mesmos 10 processos da primeira.
+
+*Fontes:* [#287](https://github.com/jtrecenti/juscraper/issues/287) (TJRR); TJPA, TJSP, DataJud e PDPJ em `src/juscraper/`. O juscraper recusa página repetida e marcador que não avança.
+
+### O comportamento muda sem aviso
+
+**O que o sistema faz.** Em 15/11/2026, o filtro de data de julgamento do TJPA andava um dia: buscar os julgados de 13/03 trazia os de 14/03. Em 26/11/2026, o portal deixou de deslocar o filtro. Nos dois momentos, não houve comunicado.
+
+**Por que passa despercebido.** Numa janela larga, todas as datas devolvidas caem dentro do período pedido. Perdem-se só o primeiro dia e o último.
+
+**O efeito na pesquisa.** Quem corrigiu o desvio passou a errar no sentido contrário. As bordas da janela, onde costumam estar mudanças de lei e de entendimento, ficam erradas.
+
+*Fontes:* [#604](https://github.com/jtrecenti/juscraper/pull/604), [#734](https://github.com/jtrecenti/juscraper/pull/734).
+
+## 6. Conteúdo escondido ou misturado
+
+### Ementa repetida, e ementa que não existe
+
+**O que o sistema faz.** Na busca de jurisprudência do eSAJ, cada acórdão de ementa longa traz duas versões da ementa: uma prévia cortada, visível, e a completa, escondida até o clique em "mais". Quem lê o texto da página junta as duas. Além disso, cerca de 32% dos acórdãos do TJSP não têm ementa, e o campo traz a palavra "N/A".
+
+**Por que passa despercebido.** A ementa vem inteira, só que com o começo repetido.
+
+**O efeito na pesquisa.** Numa coleta de 7.262 acórdãos criminais do TJSP, 52% vieram com o início repetido. Isso distorce a contagem de tamanho, a busca de duplicatas e a classificação automática de resultados.
+
+*Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
+
+### Movimentações atrás de um botão
+
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
+
+**Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
+
+**O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados.
+
+*Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe).
+
+### Registros que não são do tribunal
+
+**O que os sistemas fazem.**
+
+- **TJPR.** Nas primeiras páginas, a cada cinco linhas, a lista de acórdãos traz um caso da Corte Interamericana de Direitos Humanos, sem número de processo, sem relator e com data fora do filtro.
+- **TJRR.** A página traz duas listas, de acórdãos e de decisões monocráticas, cada uma com a sua paginação. Quem lê a paginação errada perde páginas da outra.
+- **TJMG.** Quando há recursos repetitivos no resultado, o portal mostra só a contagem por categoria (por exemplo, 1 repetitivo e 2.522 acórdãos), sem a lista.
+
+**O efeito na pesquisa.** No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
+
+*Fontes:* [#494](https://github.com/jtrecenti/juscraper/issues/494) (TJPR), [#319](https://github.com/jtrecenti/juscraper/issues/319) e [#826](https://github.com/jtrecenti/juscraper/pull/826) (TJRR), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG).
+
+### Resposta que pesa mais que o conteúdo
+
+**O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 10 decisões tem cerca de 2,2 MB, e o portal ignora o pedido de páginas maiores (sondagem de 30/11/2026).
+
+**O efeito na pesquisa.** Baixar a base inteira do TJRS, cerca de 11,6 milhões de documentos, significaria trafegar algo como 16 TB, a maior parte repetida. O custo de coletar recai sobre quem pesquisa, e também sobre o próprio tribunal, que serve esse volume.
+
+### Identificador que não identifica
+
+**O que os sistemas fazem.** No TJBA, o código de cada decisão é calculado a partir do texto, e não do documento: 444 de 11.361 decisões repetem o código de outra, e 3 vêm sem código. Na nova API do TJMT, as decisões monocráticas antigas vêm com o identificador zero: as 20 primeiras de uma busca por "dano moral", todas iguais.
+
+**O efeito na pesquisa.** Ao remover duplicatas pelo código, decisões diferentes são apagadas. No TJBA, 2 decisões distintas sumiram assim.
+
+*Fontes:* [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA), [#490](https://github.com/jtrecenti/juscraper/issues/490) (TJMT).
+
+### O que é público no processo não é aleatório
+
+**O que o sistema faz.** No primeiro grau do eSAJ, parte dos documentos ligados às movimentações só abre com a senha do processo, dada às partes no cartório. O link desses documentos não leva ao arquivo, e sim a um formulário de senha.
+
+**Por que passa despercebido.** Não há erro. A coleta de documentos só fica menor.
+
+**O efeito na pesquisa.** A restrição segue um padrão. Sentenças, decisões e despachos vêm públicos. Certidões, intimações, cartas e decursos de prazo vêm sob senha: 19 de 58 documentos no TJSP, 29 de 33 no TJAM e 369 de 416 no TJCE, nos processos sondados. Um estudo sobre comunicação de atos e prazos fica com a base enviesada para os atos decisórios.
+
+*Fonte:* [#481](https://github.com/jtrecenti/juscraper/issues/481) (aberta, novembro de 2026).
+
+## Perguntas para fazer a qualquer base de dados judiciais
+
+1. O total que a base informa é exato, ou é um teto (10.000, 1.000)?
+2. A soma do que foi baixado bate com esse total?
+3. Em que formato a base guarda as datas, e em que fuso? O filtro de data é aplicado à data que eu quero?
+4. O que a base faz com um filtro que não entende: recusa, devolve zero ou ignora?
+5. Quando a consulta falha ou é bloqueada, a base avisa, ou devolve uma página vazia?
+6. A ordem dos resultados é estável de uma página para a outra?
+7. Os identificadores são únicos?
+8. O que fica de fora por sigilo, senha ou carregamento posterior, e isso segue algum padrão?
+9. Quando o comportamento da base mudou pela última vez, e quem avisou?
+
+## Como este documento é mantido
+
+Os casos vêm de *issues* e *pull requests* do juscraper, com a data da medição. Os sistemas mudam: um comportamento descrito aqui pode ter mudado de novo. Quem encontrar um caso novo, ou notar que um caso mudou, pode abrir uma [issue](https://github.com/jtrecenti/juscraper/issues). A regra de atualização para quem mantém o pacote está no `CONTRIBUTING.md`, em **Condutas dos sistemas**.

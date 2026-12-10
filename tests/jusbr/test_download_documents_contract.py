@@ -32,7 +32,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, relogio_do_intervalo
 
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
 BASE_BINARY_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos"
@@ -145,6 +145,10 @@ def test_download_documents_baixa_texto_e_binario(mocker):
     assert len(df.iloc[0]["texto"]) > 0
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
     assert len(df.iloc[0]["_raw_binary_api"]) > 0
+    # O ``AuthPdpj`` em ``session.auth`` põe o token nas duas requisições.
+    assert [chamada.request.headers["Authorization"] for chamada in responses.calls] == [
+        f"Bearer {_fake_jwt()}"
+    ] * 2
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -197,6 +201,8 @@ def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
+    # Sem pedido de texto, o bruto também fica ``None``, não ``""``.
+    assert df.iloc[0]["_raw_text_api"] is None
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
     assert len(df.iloc[0]["_raw_binary_api"]) > 0
 
@@ -223,6 +229,8 @@ def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
+    # Sem pedido de texto, o bruto também fica ``None``, não ``""``.
+    assert df.iloc[0]["_raw_text_api"] is None
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
 
 
@@ -368,6 +376,10 @@ def test_download_documents_limite_zero_nao_baixa_nem_pausa(mocker):
         ("tramitacao_ndarray", "tramitacao", UUID_BIN_1),
         ("dados_basicos_invalido", "documentos", UUID_TEXT_2),
         ("documentos_invalido", "tramitacao", UUID_BIN_1),
+        # ``dadosBasicos`` ausente não derruba a leitura dos outros caminhos.
+        ("sem_dados_basicos", "documentos", UUID_TEXT_2),
+        # Lista só com itens que não são objeto conta como vazia e passa ao próximo caminho.
+        ("dados_basicos_sem_objeto", "documentos", UUID_TEXT_2),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
@@ -408,6 +420,10 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
     elif metadata_location == "documentos_invalido":
         detalhes["dadosBasicos"]["documentos"] = []
         detalhes["documentos"] = {"container": "malformado"}
+    elif metadata_location == "sem_dados_basicos":
+        del detalhes["dadosBasicos"]
+    elif metadata_location == "dados_basicos_sem_objeto":
+        detalhes["dadosBasicos"]["documentos"] = ["item-que-nao-e-objeto"]
 
     responses.add(
         responses.GET,
@@ -422,9 +438,9 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_download_documents_limite_conta_so_linhas_produzidas_e_sleep_so_apos_sucesso(mocker):
-    """Metadata inválida ou sem UUID não consome limite nem dispara pausa."""
-    sleep = mocker.patch("time.sleep")
+def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
+    """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
+    pausas = relogio_do_intervalo(mocker)
     scraper = _authenticated_scraper(sleep_time=0.25)
     documentos = [
         "metadata-invalida",
@@ -439,15 +455,22 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_sleep_so_apos_su
         status=200,
     )
 
-    df = scraper.download_documents(_base_df(documentos), max_docs_per_process=1)
+    responses.add(
+        responses.GET,
+        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_2}/texto",
+        body=load_sample("jusbr", "documents/text_typical.txt"),
+        status=200,
+    )
 
-    assert df["idDocumento"].tolist() == ["valido-1"]
-    sleep.assert_called_once_with(0.25)
+    df = scraper.download_documents(_base_df(documentos), max_docs_per_process=2)
+
+    assert df["idDocumento"].tolist() == ["valido-1", "valido-2"]
+    assert pausas == [0.25]
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
-    """Metadados extras ficam ordenados antes das colunas preferenciais ausentes."""
+    """Colunas preferenciais, mesmo ausentes do metadado, vêm antes dos extras ordenados."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
     documento = _doc_meta(
@@ -469,11 +492,17 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     assert list(df.columns) == [
         "numero_processo",
         "idDocumento",
+        "idCodex",
         "sequencia",
         "descricao",
         "nome",
+        "tipoDocumento",
         "tipo",
+        "dataHoraJuntada",
+        "dataJuntada",
+        "nivelSigilo",
         "hrefTexto",
+        "hrefBinario",
         "texto",
         "_raw_text_api",
         "_raw_binary_api",
@@ -481,15 +510,11 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
         "alphaExtra",
         "arquivo",
         "zetaExtra",
-        "idCodex",
-        "tipoDocumento",
-        "dataHoraJuntada",
-        "dataJuntada",
-        "nivelSigilo",
-        "hrefBinario",
     ]
     assert df.loc[0, "alphaExtra"] == 1
     assert df.loc[0, "zetaExtra"] == 2
+    # A coluna preferida ausente do metadado entra vazia, como ``None``.
+    assert df.loc[0, "idCodex"] is None
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -528,6 +553,30 @@ def test_download_documents_sem_auth_levanta_runtime_error():
     base_df = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=_href_binario(UUID_BIN_1))])
     with pytest.raises(RuntimeError, match=r"[Aa]utentica"):
         scraper.download_documents(base_df)
+
+
+@responses.activate(registry=OrderedRegistry)
+@pytest.mark.parametrize("vazio", [None, float("nan"), "  "])
+def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
+    """Linha sem ``numeroProcesso`` (``None`` do ``cpopg`` que falhou, ``NaN`` de CSV) não derruba o lote."""
+    mocker.patch("time.sleep")
+    scraper = _authenticated_scraper()
+    sem_numero = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_2), href_binario=None)])
+    sem_numero["numeroProcesso"] = vazio
+    base_df = pd.concat(
+        [sem_numero, _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=None)])],
+        ignore_index=True,
+    )
+    responses.add(
+        responses.GET,
+        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        body=load_sample("jusbr", "documents/text_typical.txt"),
+        status=200,
+    )
+
+    df = scraper.download_documents(base_df)
+
+    assert df["hrefTexto"].tolist() == [_href_texto(UUID_TEXT_1)]
 
 
 def test_download_documents_kwarg_desconhecido_levanta_type_error():

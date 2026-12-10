@@ -6,14 +6,14 @@ The ``informacoes-basicas`` fragments copy the markup of the first item of
 from __future__ import annotations
 
 import pytest
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_parse import _informacoes_basicas
 from tests.trf3._cjsg_mock import sample
 
 
-def _item(*extras: str) -> BeautifulSoup:
+def _item(*extras: str) -> Tag:
     spans = "".join(f'<span class="info">{texto}</span>' for texto in extras)
     html = (
         '<li class="acordao-retorno"><div class="informacoes-basicas">'
@@ -25,7 +25,9 @@ def _item(*extras: str) -> BeautifulSoup:
         '<span class="info">Julgamento: 30/06/2026</span>'
         "</div></li>"
     )
-    return BeautifulSoup(html, "html.parser").select_one("li")
+    item = BeautifulSoup(html, "html.parser").select_one("li")
+    assert item is not None
+    return item
 
 
 def test_relator_acordao_reconhecido_pelo_titulo_de_magistrado():
@@ -59,3 +61,45 @@ def test_ementa_nao_parte_o_termo_destacado_da_pontuacao():
     ementas = " ".join(df["ementa"])
     assert "FORNECIMENTO DE MEDICAMENTO. ASTREINTES" in ementas
     assert "MEDICAMENTO ." not in ementas
+
+
+def test_br_seguidos_viram_uma_linha_em_branco() -> None:
+    """Os ``<br>`` em sequência entre os parágrafos da ementa viram uma linha em branco, não várias."""
+    df = jus.scraper("trf3").cjsg_parse([sample("single_page.html").decode("utf-8")])
+
+    # No HTML, três ``<br>`` separam a linha do fiscal da lei do título "Ementa".
+    assert "FISCAL DA LEI: MINISTERIO PUBLICO FEDERAL - PR/SP\n\nEmenta\n\nPROCESSO CIVIL." in df.iloc[0]["ementa"]
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "acordaos_2012.html",
+        "monocraticas_page_01.html",
+        "monocraticas_turmas_recursais_page_01.html",
+        "results_normal_page_01.html",
+        "results_normal_page_02.html",
+        "single_page.html",
+        "turmas_recursais_page_01.html",
+    ],
+)
+def test_nenhum_bloco_tem_mais_de_uma_linha_em_branco_seguida(nome: str) -> None:
+    """Em todas as páginas capturadas, ementa e inteiro teor não têm duas linhas em branco seguidas."""
+    df = jus.scraper("trf3").cjsg_parse([sample(nome).decode("utf-8")])
+
+    textos = [t for coluna in ("ementa", "inteiro_teor") for t in df[coluna] if isinstance(t, str)]
+    assert textos
+    assert not any("\n\n\n" in t for t in textos)
+
+
+def test_titulo_de_base_desconhecida_deixa_base_vazia_e_le_os_documentos() -> None:
+    """Uma base com título que o parser não conhece sai ``None``, sem derrubar a leitura da página."""
+    html = sample("results_normal_page_01.html").decode("utf-8")
+    assert "Pesquisa de Jurisprudência - Base TRF3" in html
+    html = html.replace("Pesquisa de Jurisprudência - Base TRF3", "Pesquisa de Jurisprudência - Base Nova")
+
+    df = jus.scraper("trf3").cjsg_parse([html])
+
+    assert len(df) == 10
+    assert df["base"].isna().all()
+    assert df["processo"].notna().all()

@@ -8,7 +8,7 @@ pytest.importorskip(
     "txtcaptcha",
     reason=(
         "TJMG hits a numeric image captcha solved via txtcaptcha "
-        '(extra opcional `[tjmg]`; instale com `uv pip install -e ".[tjmg]"`).'
+        '(extra opcional `[captcha]`; instale com `uv pip install -e ".[captcha]"`).'
     ),
 )
 
@@ -62,3 +62,26 @@ def test_cjsg_download_parse_separados():
     df = tjmg.cjsg_parse(raw)
     assert not df.empty
     assert df["ementa"].str.len().max() > 0
+
+
+@pytest.mark.integration
+def test_cjsg_segue_a_busca_categorizada():
+    """Com acórdãos de repetitivos no resultado, o portal responde com a busca categorizada."""
+    df = jus.scraper("tjmg").cjsg(
+        pesquisa="usucapiao",
+        paginas=1,
+        data_julgamento_inicio="2025-01-01",
+        data_julgamento_fim="2025-12-31",
+    )
+    assert len(df) > 10  # a página 1 de cada lista: repetitivos e demais acórdãos
+    assert df["processo"].is_unique
+
+
+@pytest.mark.integration
+def test_cjsg_download_sem_filtro_de_data_levanta_muitos_resultados():
+    """Em 26/11/2026, "muitos resultados"; em 15/11/2026, ``ORA-20000``.
+
+    O erro do banco fica coberto offline (``test_cjsg_busca_sem_lista_contract.py``).
+    """
+    with pytest.raises(ValueError, match="muitos resultados"):
+        jus.scraper("tjmg").cjsg_download(pesquisa="dano moral", paginas=1)

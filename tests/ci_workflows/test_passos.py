@@ -1,4 +1,4 @@
-"""Executa com bash os blocos ``run:`` dos workflows de integração e de changelog.
+"""Executa com bash os blocos ``run:`` dos workflows de integração, de changelog e de testes.
 
 Ler o texto do YAML não prende o comportamento: reverter um código de saída ou
 a montagem do alvo deixaria as linhas conferidas no lugar. Aqui cada bloco roda
@@ -59,14 +59,59 @@ def uv_falso(tmp_path):
 
 @pytest.fixture
 def arvore(tmp_path):
-    for nome in ("tjmt", "jusbr", "tjrs"):
+    for nome in ("tjmt", "jusbr", "tjrs", "tjto"):
         (tmp_path / "tests" / nome).mkdir(parents=True)
         (tmp_path / "docs" / "notebooks").mkdir(parents=True, exist_ok=True)
         (tmp_path / "docs" / "notebooks" / f"{nome}.ipynb").write_text("{}", encoding="utf-8")
     return tmp_path
 
 
-AMBIENTE_DO_ALVO = {"NOTEBOOKS_COM_CREDENCIAL": "jusbr pdpj", "FORA_DO_CI": "tjrs"}
+AMBIENTE_DO_ALVO = {"NOTEBOOKS_COM_CREDENCIAL": "jusbr pdpj", "FORA_DO_CI": "tjrs", "PAUSA_TJTO": "900"}
+
+
+@pytest.mark.parametrize(
+    ("ambiente", "pausa"),
+    [
+        ({"TRIBUNAL": "tjmt tjto"}, "900"),
+        ({"TRIBUNAL": "tjmt\ttjto"}, "900"),
+        ({"TRIBUNAL": "tjmt"}, ""),
+        # Execução completa: o TJTO roda, a menos que esteja em FORA_DO_CI.
+        ({"TRIBUNAL": ""}, "900"),
+        ({"TRIBUNAL": "", "FORA_DO_CI": "tjrs tjto"}, ""),
+        # A execução dirigida ignora a lista FORA_DO_CI.
+        ({"TRIBUNAL": "tjto", "FORA_DO_CI": "tjrs tjto"}, "900"),
+    ],
+    ids=[
+        "dirigida-com-tjto", "dirigida-com-tab", "dirigida-sem-tjto",
+        "completa", "completa-sem-tjto", "dirigida-ignora-a-lista",
+    ],
+)
+def test_alvo_pede_a_pausa_do_tjto_so_quando_ele_roda(arvore, ambiente, pausa):
+    codigo, saidas, log = rodar(
+        bloco_run("integration.yml", "Resolver o alvo"), arvore, **{**AMBIENTE_DO_ALVO, **ambiente},
+    )
+
+    assert codigo == 0, log
+    assert saidas["pausa_tjto"] == pausa
+
+
+@pytest.mark.parametrize(
+    "passo", ["Esperar o WAF do TJTO antes dos notebooks", "Esperar o WAF do TJTO antes do teste release"]
+)
+def test_pausa_do_tjto_espera_os_segundos_pedidos(tmp_path, passo):
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    (pasta / "sleep").write_text('#!/bin/bash\necho "$@" > "$ESPERA"\n', encoding="utf-8")
+    (pasta / "sleep").chmod(0o755)
+    espera = tmp_path / "espera"
+
+    codigo, _, log = rodar(
+        bloco_run("integration.yml", passo), tmp_path,
+        PAUSA="900", ESPERA=str(espera), PATH=f"{pasta}{os.pathsep}{os.environ['PATH']}",
+    )
+
+    assert codigo == 0, log
+    assert espera.read_text(encoding="utf-8").split() == ["900"]
 
 
 def test_alvo_dirigido_monta_testes_notebooks_e_release(arvore):
@@ -159,8 +204,7 @@ def checkout_de_pr(pasta, mudanca):
     """Monta base, ramo e o commit de merge do PR; ``mudanca`` altera a árvore no ramo."""
     pasta.mkdir(parents=True, exist_ok=True)
     git(pasta, "init", "-q", "-b", "main")
-    for caminho in ("src/juscraper/courts/tjmt/client.py", "src/juscraper/utils/x.py", "tests/tjmt/test_a.py",
-                    "tests/tjmt/test_b.py", "CHANGELOG.md", "README.md"):
+    for caminho in ("src/juscraper/utils/x.py", "CHANGELOG.md", "README.md"):
         (pasta / caminho).parent.mkdir(parents=True, exist_ok=True)
         (pasta / caminho).write_text(f"{caminho}\n" * 20, encoding="utf-8")
     git(pasta, "add", "-A")
@@ -224,67 +268,53 @@ def test_changelog(tmp_path, mudanca, dispensado, esperado):
 
 
 @pytest.mark.parametrize(
-    ("mudanca", "esperado"),
+    ("tribunal", "suite", "fora"),
     [
-        (acrescentar("src/juscraper/courts/tjmt/client.py"), "tjmt"),
-        # O teste movido para fora do diretório ainda conta para o tribunal de onde saiu.
-        (mover("tests/tjmt/test_b.py", "tests/core/test_b.py"), "tjmt"),
-        (acrescentar("src/juscraper/utils/x.py"), ""),
+        # A execução dirigida roda o teste release e ignora FORA_DO_CI.
+        ("tjmt", "release", None),
+        # A completa roda os notebooks e diz quem ficou fora, para que a falta
+        # de falhas não se leia como tribunal em dia.
+        ("", "notebooks", "`tjpb`, `tjrs`"),
     ],
-    ids=["codigo-do-tribunal", "teste-movido", "codigo-comum"],
+    ids=["dirigida", "completa"],
 )
-def test_lista_de_tribunais_do_pr(tmp_path, mudanca, esperado):
-    pasta = tmp_path / "repo"
-    (pasta / "scripts").mkdir(parents=True)
-    shutil.copy(RAIZ / "scripts" / "integration_report.py", pasta / "scripts")
-    (pasta / "src/juscraper/aggregators").mkdir(parents=True)
-    checkout_de_pr(pasta, mudanca)
-
-    codigo, saidas, log = rodar(
-        bloco_run("integration.yml", "Listar os tribunais que o PR toca"), pasta, FORA_DO_CI="tjrs",
-    )
-
-    assert codigo == 0, log
-    assert saidas["tribunais"] == esperado
-
-
-def test_tribunal_fora_do_ci_gera_aviso_com_o_comando_local(tmp_path):
-    pasta = tmp_path / "repo"
-    (pasta / "scripts").mkdir(parents=True)
-    shutil.copy(RAIZ / "scripts" / "integration_report.py", pasta / "scripts")
-    (pasta / "src/juscraper/aggregators").mkdir(parents=True)
-    (pasta / "tests/tjrs").mkdir(parents=True)
-    (pasta / "src/juscraper/courts/tjrs").mkdir(parents=True)
-    (pasta / "src/juscraper/courts/tjrs/client.py").write_text("x\n", encoding="utf-8")
-    checkout_de_pr(pasta, acrescentar("src/juscraper/courts/tjrs/client.py"))
-
-    codigo, saidas, log = rodar(
-        bloco_run("integration.yml", "Listar os tribunais que o PR toca"), pasta, FORA_DO_CI="tjrs tjpb",
-    )
-
-    assert codigo == 0, log
-    assert (saidas["tribunais"], saidas["fora"]) == ("", "tjrs")
-    assert "::warning title=Fora do CI::O PR toca tjrs" in log
-    assert "uv run pytest tests/tjrs" in log
-
-
-def test_relatorio_do_pr_traz_a_suite_release_e_quem_ficou_fora(tmp_path):
+def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, fora):
     (tmp_path / "scripts").mkdir()
     shutil.copy(RAIZ / "scripts" / "integration_report.py", tmp_path / "scripts")
     junit = '<testsuites><testsuite><testcase classname="tests.tjmt.t" name="x"/></testsuite></testsuites>'
-    for nome in ("integracao", "release"):
+    for nome in ("integracao", suite):
         (tmp_path / f"junit-{nome}.xml").write_text(junit, encoding="utf-8")
     resumo = tmp_path / "resumo.md"
 
     codigo, _, log = rodar(
-        bloco_run("integration.yml", "Montar o relatório"), tmp_path, TRIBUNAL="tjmt", FORA_DO_PR="tjrs",
-        FORA_DO_CI="tjrs tjpb", EXECUCAO="https://example.invalid/1", DATA="2026-11-04",
+        bloco_run("integration.yml", "Montar o relatório"), tmp_path, TRIBUNAL=tribunal,
+        FORA_DO_CI="tjrs tjpb", EXECUCAO="https://example.invalid/1",
         GITHUB_STEP_SUMMARY=str(resumo),
     )
 
     assert codigo == 0, log
     corpo = resumo.read_text(encoding="utf-8")
-    assert "| release | 1 | 0 | 0 |" in corpo
+    assert f"| {suite} | 1 | 0 | 0 |" in corpo
     # Execução dirigida sem notebook não lista a suíte de notebooks.
-    assert "| notebooks |" not in corpo
-    assert "Fora desta execução, porque dão problema só no runner do GitHub: `tjrs`." in corpo
+    assert ("| notebooks |" in corpo) == (suite == "notebooks")
+    assert ("Fora desta execução" in corpo) == (fora is not None)
+    if fora is not None:
+        assert fora in corpo
+
+
+@pytest.mark.parametrize(
+    ("resultado", "resultado_piso", "esperado"),
+    [
+        ("success", "success", 0),
+        ("success", "failure", 1),
+        ("failure", "success", 1),
+    ],
+    ids=["tudo-verde", "piso-falhou", "matriz-falhou"],
+)
+def test_testes_obrigatorios_exigem_a_matriz_e_o_piso_do_pandas(tmp_path, resultado, resultado_piso, esperado):
+    codigo, _, log = rodar(
+        bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path,
+        RESULTADO=resultado, RESULTADO_PISO=resultado_piso,
+    )
+
+    assert codigo == esperado, log

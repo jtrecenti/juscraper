@@ -19,7 +19,9 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
-from tests._helpers import load_sample
+from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.failures import notas_do_erro
+from tests._helpers import load_sample, urls_enviadas
 
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
@@ -31,6 +33,7 @@ COERCED_DOCUMENT_COLUMNS = [
     "numero_processo",
     "id_documento",
     "id_codex",
+    "id_origem",
     "sequencia",
     "data_juntada",
     "nome",
@@ -40,7 +43,9 @@ COERCED_DOCUMENT_COLUMNS = [
     "arquivo_id",
     "arquivo_tipo",
     "arquivo_tamanho",
+    "arquivo_tamanho_texto",
     "arquivo_paginas",
+    "_raw",
 ]
 
 
@@ -201,23 +206,28 @@ def test_download_documents_coage_with_binary_falso_em_string():
 
 @responses.activate
 def test_download_documents_a_partir_de_cpopg_df():
-    """Documentos podem vir aninhados em ``tramitacoes[*].documentos``."""
+    """Documentos aninhados em ``tramitacoes[*].documentos`` saem com as colunas de :meth:`documentos`."""
+    _mock_documentos_endpoint()
     _mock_cpopg_endpoint()
+    _mock_any_text_endpoint()
     s = _mk_scraper()
+    colunas_documentos = [c for c in s.documentos(PROC).columns if c != "motivo_falha"]
     cpopg_df = s.cpopg(PROC)
     detalhes = cpopg_df.iloc[0]["detalhes"]
     docs = list(detalhes.get("documentos") or [])
     for tram in detalhes.get("tramitacoes", []) or []:
         docs.extend(tram.get("documentos") or [])
-    if not docs:
-        # processo sem nenhum documento -> retorno vazio sem erro
-        out = s.download_documents(cpopg_df)
-        assert out.empty
-        return
-    for doc in docs:
-        _mock_text_endpoint(doc["id"], f"texto:{doc['id']}")
+
     out = s.download_documents(cpopg_df)
+
     assert len(out) == len(docs)
+    assert colunas_documentos == COERCED_DOCUMENT_COLUMNS
+    assert out.columns.tolist() == [*COERCED_DOCUMENT_COLUMNS, "texto", "_raw_texto", "motivo_falha"]
+    # Valores do sample real do cpopg, em ``tramitacoes[0].documentos[0]``.
+    primeira = out.iloc[0]
+    assert primeira["id_origem"] == "141530864"
+    assert primeira["arquivo_tamanho_texto"] == 875
+    assert primeira["_raw"]["id"] == primeira["id_documento"]
 
 
 @responses.activate
@@ -238,25 +248,29 @@ def test_download_documents_with_binary_baixa_bytes():
     assert out.iloc[0]["binario"].startswith(b"\x89PNG")
 
 
-def test_download_documents_exige_pelo_menos_um_modo():
+def test_download_documents_exige_pelo_menos_um_modo(mocker):
     s = _mk_scraper()
     df = pd.DataFrame([{
         "processo": PROC,
         "id_documento": "abc",
         "numero_processo": PROC,
     }])
-    with pytest.raises(ValueError, match=r"with_text.*with_binary"):
+    pedido = mocker.patch.object(s, "_request_with_retry")
+    with pytest.raises(ValidationError, match=r"with_text.*with_binary"):
         s.download_documents(df, with_text=False, with_binary=False)
+    pedido.assert_not_called()
 
 
-def test_download_documents_rejeita_df_sem_id_documento_ou_detalhes():
+def test_download_documents_rejeita_df_sem_id_documento_ou_detalhes(mocker):
     s = _mk_scraper()
     df = pd.DataFrame([{"processo": PROC, "outra_coluna": 1}])
+    pedido = mocker.patch.object(s, "_request_with_retry")
     with pytest.raises(
-        ValueError,
+        ValidationError,
         match=r"base_df precisa ter coluna 'id_documento'.*ou 'detalhes'",
     ):
         s.download_documents(df)
+    pedido.assert_not_called()
 
 
 def test_download_documents_kwarg_desconhecido_raises_typeerror():
@@ -323,6 +337,7 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
     top_document = {
         "id": "doc-top",
         "idCodex": "codex-top",
+        "idOrigem": "origem-top",
         "sequencia": 1,
         "dataHoraJuntada": "2026-01-02T03:04:05",
         "nome": "Documento do topo",
@@ -332,6 +347,7 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
             "id": "arquivo-top",
             "tipo": "application/pdf",
             "tamanho": 123,
+            "tamanhoTexto": 45,
             "quantidadePaginas": 2,
         },
     }
@@ -394,6 +410,7 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
         "numero_processo": "cnj-retornado-1",
         "id_documento": "doc-top",
         "id_codex": "codex-top",
+        "id_origem": "origem-top",
         "sequencia": 1,
         "data_juntada": "2026-01-02T03:04:05",
         "nome": "Documento do topo",
@@ -403,7 +420,9 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
         "arquivo_id": "arquivo-top",
         "arquivo_tipo": "application/pdf",
         "arquivo_tamanho": 123,
+        "arquivo_tamanho_texto": 45,
         "arquivo_paginas": 2,
+        "_raw": top_document,
     }
 
 
@@ -459,7 +478,7 @@ def test_download_documents_falha_consome_limite_e_gera_um_aviso_agregado():
     assert out["texto"].isna().all()
     assert out["motivo_falha"].tolist() == ["retry_esgotado_500", "http_404"]
     # O 500 é retentado até o fim das tentativas; o 404 não.
-    documentos_pedidos = [call.request.url.rsplit("/", 2)[-2] for call in responses.calls]
+    documentos_pedidos = [url.rsplit("/", 2)[-2] for url in urls_enviadas()]
     assert list(dict.fromkeys(documentos_pedidos)) == ["doc-a", "doc-b"]
     assert documentos_pedidos.count("doc-b") == 1
     assert len(avisos) == 1
@@ -548,26 +567,40 @@ def test_download_documents_401_no_meio_do_lote_anota_falhas_anteriores():
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
     assert erro.value.response.status_code == 401
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401" in notas
     assert "doc-a, texto: retry_esgotado_500" in notas
 
 
 @responses.activate
-def test_download_documents_id_nan_nao_ocupa_vaga_nem_vira_requisicao(caplog):
-    """``NaN`` no id (o que o pandas põe no id ausente) é pulado como ``None``."""
+def test_download_documents_le_id_e_processo_da_tabela_de_csv(tmp_path):
+    """A tabela que voltou de CSV: o id é pedido sem os espaços, e o ``numero_processo`` vazio dá lugar ao processo."""
+    _mock_text_endpoint("doc-b", "texto b\n")
+    arquivo = tmp_path / "documentos.csv"
+    _docs_df(" doc-b ").assign(numero_processo=None).to_csv(arquivo, index=False)
+
+    out = _mk_scraper().download_documents(pd.read_csv(arquivo, dtype={"processo": str}))
+
+    assert out.iloc[0]["texto"] == "texto b"
+    assert [url.rsplit("/", 2)[-2] for url in urls_enviadas()] == ["doc-b"]
+
+
+@responses.activate
+@pytest.mark.parametrize("id_ausente", [float("nan"), pd.NA, "  "])
+def test_download_documents_id_nan_nao_ocupa_vaga_nem_vira_requisicao(caplog, id_ausente):
+    """``NaN`` no id (o que o pandas põe no id ausente), ``pd.NA`` e o id em branco são pulados como ``None``."""
     _mock_text_endpoint("doc-b", "texto b\n")
     s = _mk_scraper()
 
     with caplog.at_level(logging.WARNING, logger="juscraper.aggregators.pdpj.client"):
-        out = s.download_documents(_docs_df(float("nan"), "doc-b"), max_docs_per_process=1)
+        out = s.download_documents(_docs_df(id_ausente, "doc-b"), max_docs_per_process=1)
 
     # Documento que a API listou sem id, sem falha anterior: o log avisa que foi pulado.
     assert "sem id_documento" in caplog.text
 
     assert out["id_documento"].tolist() == ["doc-b"]
     assert out.iloc[0]["texto"] == "texto b"
-    assert [call.request.url.rsplit("/", 2)[-2] for call in responses.calls] == ["doc-b"]
+    assert [url.rsplit("/", 2)[-2] for url in urls_enviadas()] == ["doc-b"]
 
 
 @responses.activate
@@ -669,7 +702,7 @@ def test_download_documents_sso_fora_do_ar_no_meio_do_lote_anota_falhas_anterior
     with pytest.raises(SsoPdpjIndisponivelError) as erro:
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes da falha do SSO, 1 download(s) de documento" in notas
     assert "doc-a, texto: http_404" in notas
 
@@ -736,3 +769,43 @@ def test_documento_sem_arquivo_ocupa_vaga_do_limite():
 
     assert out["id_documento"].tolist() == ["doc-a"]
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_download_documents_bloqueio_no_binario_vence_o_erro_do_texto_e_encerra_o_lote():
+    """O texto que falha não esconde o bloqueio no binário: a linha sai ``bloqueio_anti_bot`` e o lote para."""
+    _mock_text_error("doc-a", 404)
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario"),
+    )
+    s = _mk_scraper()
+
+    outro = "00000000000000000000"
+    docs = pd.concat([_docs_df("doc-a"), _docs_df("doc-b").assign(processo=outro, numero_processo=outro)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = s.download_documents(docs, with_binary=True)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert not any("doc-b" in url for url in urls_enviadas())
+
+
+@responses.activate
+def test_download_documents_sem_pedido_pula_documento_sem_id_como_o_download():
+    """O processo que o bloqueio deixou sem pedido não ganha linha de documento sem id, nem a vaga do limite."""
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    outro = "00000000000000000000"
+    do_outro = _docs_df(None, "doc-c", "doc-d").assign(processo=outro, numero_processo=outro)
+    docs = pd.concat([_docs_df("doc-a"), do_outro])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = _mk_scraper().download_documents(docs, max_docs_per_process=1)
+
+    assert out["id_documento"].tolist() == ["doc-a", "doc-c"]
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]

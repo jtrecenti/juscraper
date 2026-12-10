@@ -6,26 +6,28 @@ com ``extra="forbid"`` herdado de :class:`SearchBase`.
 """
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from ...schemas import (
+    AutoChunkMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
 
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
+OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
-class InputCJSGTJBA(SearchBase, DataPublicacaoMixin):
+
+class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJBA ``cjsg`` / ``cjsg_download``.
 
-    Endpoint GraphQL. ``pesquisa`` aceita os aliases deprecados ``query`` /
-    ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`, que
-    roda *antes* deste modelo. Apos a normalizacao, os kwargs que sobram
-    caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`. Filtro de data de publicacao vem de
+    Endpoint GraphQL. Kwargs desconhecidos sao rejeitados por
+    ``extra="forbid"`` herdado de :class:`SearchBase`. Filtro de data de publicacao vem de
     :class:`DataPublicacaoMixin`.
 
     ``BACKEND_DATE_FORMAT="%Y-%m-%d"`` (ISO) — o backend GraphQL aceita
@@ -43,8 +45,9 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin):
     turmas_recursais: bool = True
     tipo_acordaos: bool = True
     tipo_decisoes_monocraticas: bool = True
-    # TODO (#212): apertar com Literal[...] após captura do GraphQL.
-    ordenado_por: str = "dataPublicacao"
+    # Valores do seletor "Ordenar por" do portal; o GraphQL tipa ``ordenadoPor``
+    # como ``String`` e responde erro interno para qualquer outro valor.
+    ordenado_por: OrdenadoPor = "dataPublicacao"
     tamanho_pagina: TamanhoPagina = 10
 
 

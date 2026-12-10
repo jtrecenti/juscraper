@@ -1,12 +1,14 @@
 """Parse raw HTML results from the TJSC jurisprudence search (eproc)."""
-import re
 from collections.abc import Iterator
 
 import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
+from juscraper.core.avisos import avisar
+from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import format_cnj
+from juscraper.utils.texto import sem_acento
 
 _FIELD_MAP = {
     "PROCESSO": "processo",
@@ -20,24 +22,33 @@ _FIELD_MAP = {
     "DECISAO": "decisao",
 }
 
-_LABEL_REPLACEMENTS = str.maketrans({
-    "Ã": "A",
-    "Õ": "O",
-    "Ó": "O",
-    "Ç": "C",
-    "É": "E",
-    "Á": "A",
-})
+# Campos de texto longo. O portal os mostra com ``white-space: pre-line``
+# (classe ``quebraLinha``): o ``\r\n`` do texto separa os parágrafos.
+_CAMPOS_TEXTO_LONGO = frozenset({"ementa", "decisao"})
 
 
-def _normalize_label(label: str) -> str:
-    """Normalize only the accented characters historically accepted by TJSC."""
-    return label.translate(_LABEL_REPLACEMENTS)
+def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
+    """O ``resValue`` que segue ``rotulo``, antes do próximo rótulo.
+
+    A DECISÃO vem em dois: o ``limitado``, que o portal recorta na tela, e o
+    ``completo``, com o mesmo texto; vale o ``completo``. Parear rótulos e
+    valores pela posição deslocava os campos seguintes, e a ``ementa`` recebia
+    a decisão.
+    """
+    valores: list[Tag] = []
+    for irmao in rotulo.find_next_siblings("div"):
+        classes = irmao.get_attribute_list("class")
+        if "resLabel" in classes:
+            break
+        if "resValue" in classes:
+            valores.append(irmao)
+    completos = [valor for valor in valores if "completo" in valor.get_attribute_list("class")]
+    return next(iter(completos or valores), None)
 
 
 def _resolve_field(label: str) -> str | None:
-    """Resolve exact and partial labels after normalizing accents."""
-    normalized_label = _normalize_label(label)
+    """Resolve exact and partial labels after removing accents."""
+    normalized_label = sem_acento(label)
     direct_match = _FIELD_MAP.get(normalized_label)
     if direct_match:
         return direct_match
@@ -48,28 +59,46 @@ def _resolve_field(label: str) -> str | None:
     return None
 
 
-def _extract_class(value) -> str | None:
-    """Extract the class description from the process field when present."""
-    class_text = str(value.get_text(separator="\n", strip=True))
-    lines = (line.strip() for line in class_text.split("\n") if line.strip())
-    for line in lines:
-        if not re.match(r"^[A-Z]{2,}", line) or "-" not in line:
-            continue
-        parts = line.split(" - ", 1)
-        if len(parts) == 2:
-            return parts[1].strip()
-        break
+def _extract_class(value: Tag) -> str | None:
+    """Classe do campo PROCESSO, lida do ``<span>`` da segunda coluna do ``div.row``.
+
+    O ``<span>`` traz ``<código> - <classe>`` (``ApCiv - Apelação``, ``HC TR -
+    Habeas Corpus Criminal TR``, ``422070 - Recurso Administrativo``). A classe é
+    o texto depois do primeiro `` - ``, como o portal a escreve, ou o texto
+    inteiro sem `` - ``. Sem a segunda coluna ou sem o ``<span>``, não há classe.
+    """
+    linha = value.find("div", class_="row")
+    colunas = linha.find_all("div", recursive=False) if linha else []
+    span = colunas[1].find("span") if len(colunas) > 1 else None
+    if span is None:
+        return None
+    texto = " ".join(span.get_text(" ").split())
+    return texto.partition(" - ")[2] or texto or None
+
+
+def _raw_process_number(value: Tag) -> str | None:
+    """Return the process number without the ``/TJSC`` or ``/SC`` suffix, or ``None``.
+
+    O número costuma vir no link ``a.numero-processo``, com o sufixo ``/TJSC``
+    ou ``/SC``. Alguns registros (acórdãos do Conselho da Magistratura, por
+    exemplo) trazem só o texto ``<número>/TJSC``, sem link; ``/SC`` sem link não
+    foi observado no portal. Tirar o sufixo antes de formatar vale também para
+    números antigos fora do padrão CNJ, que format_cnj devolve crus.
+    """
+    link = value.find("a", class_="numero-processo")
+    if link:
+        return str(link.get_text(strip=True)).removesuffix("/TJSC").removesuffix("/SC")
+    for text in value.stripped_strings:
+        if text.endswith("/TJSC"):
+            return str(text).removesuffix("/TJSC")
     return None
 
 
-def _extract_process_fields(value) -> dict[str, str]:
+def _extract_process_fields(value: Tag) -> dict[str, str]:
     """Extract the linked process number and the adjacent class description."""
     fields = {}
-    link = value.find("a", class_="numero-processo")
-    if link:
-        # O eproc anexa "/TJSC" ao número. Tirar o sufixo antes de formatar vale
-        # também para números antigos fora do padrão CNJ, que format_cnj devolve crus.
-        raw_process = link.get_text(strip=True).removesuffix("/TJSC")
+    raw_process = _raw_process_number(value)
+    if raw_process:
         fields["processo"] = format_cnj(raw_process, strict=False) or raw_process
     process_class = _extract_class(value)
     if process_class is not None:
@@ -77,22 +106,22 @@ def _extract_process_fields(value) -> dict[str, str]:
     return fields
 
 
-def _parse_result_item(item) -> dict:
+def _parse_result_item(item: Tag) -> dict:
     """Parse a single resultadoItem div from the TJSC search page."""
     result = {}
-    labels = item.find_all("div", class_="resLabel")
-    values = item.find_all("div", class_="resValue")
-
-    for label, value in zip(labels, values, strict=False):
-        label_text = label.get_text(strip=True).upper()
-        key = _resolve_field(label_text)
-        if not key:
+    for label in item.find_all("div", class_="resLabel"):
+        key = _resolve_field(label.get_text(strip=True).upper())
+        value = _valor_do_rotulo(label)
+        if not key or value is None:
             continue
 
         if key == "processo":
             result.update(_extract_process_fields(value))
             continue
-        result[key] = value.get_text(strip=True)
+        if key in _CAMPOS_TEXTO_LONGO:
+            result[key] = html_para_texto(value.decode_contents(), preservar_quebras=True) or ""
+        else:
+            result[key] = value.get_text(strip=True)
 
     if "decisao" in result:
         result.setdefault("ementa", result["decisao"])
@@ -105,6 +134,28 @@ def _iter_result_items(resultados_brutos: list) -> Iterator[Tag]:
     for html in resultados_brutos:
         soup = BeautifulSoup(html, "html.parser")
         yield from soup.find_all("div", class_="resultadoItem")
+
+
+def _avisar_campos_vazios(registros: list[dict]) -> None:
+    """Avisa os registros sem número de processo e os com processo e sem classe."""
+    vazios = {
+        ("número de processo", "processo"): sum("processo" not in r for r in registros),
+        ("classe", "classe"): sum("processo" in r and "classe" not in r for r in registros),
+    }
+    for (descricao, coluna), quantos in vazios.items():
+        if quantos:
+            avisar(
+                f"TJSC cjsg: {quantos} registro(s) sem {descricao} reconhecível; "
+                f"a coluna '{coluna}' fica vazia nessas linhas."
+            )
+
+
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "orgao_julgador", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "uf", "decisao",
+]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -121,13 +172,13 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         if registro and ("ementa" in registro or "processo" in registro):
             registros.append(registro)
 
-    df = pd.DataFrame(registros)
-    if df.empty:
-        return df
+    _avisar_campos_vazios(registros)
 
-    for col in ["data_julgamento", "data_publicacao"]:
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
+    df = pd.DataFrame(registros)
+
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     principais = [
         "processo", "classe", "orgao_julgador", "relator",

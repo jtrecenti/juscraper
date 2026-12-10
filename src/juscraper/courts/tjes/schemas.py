@@ -8,45 +8,127 @@ validam kwargs via :class:`InputCJSGTJES` / :class:`InputCJPGTJES` com
 from __future__ import annotations
 
 from datetime import date
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, get_args
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputRelatoriaMixin, SearchBase, TamanhoPagina
+from pydantic import field_validator, model_validator
+
+from ...schemas import (
+    DataJulgamentoMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+    TamanhoPagina,
+)
+
+# Opcoes do seletor "Ordenacao" do portal para cada core, capturadas em
+# 15/11/2026 de ``assets/ConsultasPublicas-*.js``. Fora delas, a API responde
+# HTTP 500 (campo inexistente no core) ou aceita sem ordenar (campo vazio no core).
+_ORDENACAO_PJE = ("dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc")
+ORDENACOES_POR_CORE: dict[str, tuple[str, ...]] = {
+    "pje1g": _ORDENACAO_PJE,
+    "pje2g": _ORDENACAO_PJE,
+    "pje2g_mono": _ORDENACAO_PJE,
+    "legado": (
+        "data_julgamento desc",
+        "data_julgamento asc",
+        "data_publicacao desc",
+        "data_publicacao asc",
+        "numero_processo_legado asc",
+        "numero_processo_legado desc",
+    ),
+    "turma_recursal_legado": (
+        "data_julgamento desc",
+        "data_julgamento asc",
+        "num_processo asc",
+        "num_processo desc",
+    ),
+}
+
+CoreCJSG = Literal["pje2g", "pje2g_mono", "legado", "turma_recursal_legado"]
+OrdenacaoCJSG = Literal[
+    "dt_juntada desc",
+    "dt_juntada asc",
+    "nr_processo asc",
+    "nr_processo desc",
+    "data_julgamento desc",
+    "data_julgamento asc",
+    "data_publicacao desc",
+    "data_publicacao asc",
+    "numero_processo_legado asc",
+    "numero_processo_legado desc",
+    "num_processo asc",
+    "num_processo desc",
+]
+OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
 
-class InputCJSGTJES(SearchBase, DataJulgamentoMixin):
-    """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
+class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
-    Endpoint Elasticsearch (Solr) DSL. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Apos a normalizacao, os kwargs que
-    sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`.
+    Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
+    :class:`InputCJSGTJES` acrescenta ``core``, e cada schema declara as
+    ``ordenacao`` do seu core.
 
     Apenas filtro de ``data_julgamento_*`` — o backend Solr expoe um unico
     intervalo (``dataIni``/``dataFim``) mapeado para ``dt_juntada``. Nao ha
     filtro de data de publicacao; ``data_publicacao_*`` levanta
     ``TypeError`` em vez de ser silenciosamente descartado.
-
-    O parametro ``core`` e restrito aos cores de segundo grau; para primeiro
-    grau (``pje1g``), use :class:`InputCJPGTJES`.
-
-    ``relator`` e ``classe`` sao os nomes canonicos; ``magistrado`` e
-    ``classe_judicial`` (chaves brutas do Solr) sao aceitos com
-    ``DeprecationWarning`` e resolvidos pelo client.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    core: Literal["pje2g", "pje2g_mono", "legado", "turma_recursal_legado"] = "pje2g"
     busca_exata: bool = False
     relator: str | None = None
     orgao_julgador: str | None = None
     classe: str | None = None
     jurisdicao: str | None = None
     assunto: str | None = None
-    # TODO (#212): apertar com Literal[...] após captura do Solr.
-    ordenacao: str | None = None
     tamanho_pagina: TamanhoPagina = 20
+
+
+class InputCJSGTJES(_InputFiltrosTJES):
+    """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
+
+    Endpoint Elasticsearch (Solr) DSL. Kwargs desconhecidos sao rejeitados
+    por ``extra="forbid"`` herdado de :class:`SearchBase`.
+
+    O parametro ``core`` e restrito aos cores de segundo grau; para primeiro
+    grau (``pje1g``), use :class:`InputCJPGTJES`.
+
+    ``relator`` e ``classe`` sao os nomes canonicos; ``magistrado`` e
+    ``classe_judicial``, as chaves brutas do Solr, levantam ``TypeError``.
+
+    ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
+    dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por
+    relevancia.
+    """
+
+    core: CoreCJSG = "pje2g"
+    ordenacao: OrdenacaoCJSG | None = None
+
+    @field_validator("core", mode="before")
+    @classmethod
+    def _core_de_segundo_grau(cls, core: object) -> object:
+        """Antes do ``Literal``, para a mensagem apontar o ``cjpg`` a quem pede ``pje1g``."""
+        cores = get_args(CoreCJSG)
+        if core not in cores:
+            raise ValueError(
+                f"cjsg nao suporta core={core!r}. Use um de: {', '.join(sorted(cores))}. "
+                "Para primeiro grau (pje1g), use cjpg()."
+            )
+        return core
+
+    @model_validator(mode="after")
+    def _ordenacao_do_core(self) -> InputCJSGTJES:
+        aceitas = ORDENACOES_POR_CORE[self.core]
+        if self.ordenacao is not None and self.ordenacao not in aceitas:
+            raise ValueError(
+                f"ordenacao={self.ordenacao!r} nao existe no core {self.core!r}. "
+                f"Use uma de: {', '.join(aceitas)}."
+            )
+        return self
 
 
 class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
@@ -72,31 +154,26 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     cargo_julgador: str | None = None
 
 
-class OutputCJSGTJES(_OutputCJSGTJESBase):
-    """Output do cjsg (2o grau) do TJES."""
+class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
+    """Output do cjsg (2o grau) do TJES.
+
+    Nos cores ``legado`` e ``turma_recursal_legado`` nao ha ``dt_juntada``:
+    a data vem em ``data_julgamento``, e o ``legado`` traz tambem
+    ``data_publicacao``. As demais colunas canonicas vem dos campos proprios
+    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE_LEGADO``).
+    """
 
 
-class InputCJPGTJES(SearchBase, DataJulgamentoMixin):
+class InputCJPGTJES(_InputFiltrosTJES):
     """Accepted input for TJES ``cjpg`` / ``cjpg_download``.
 
     Endpoint Elasticsearch (Solr) de primeiro grau — sempre usa o core
-    ``pje1g``, por isso o campo ``core`` nao existe aqui. Aceita os mesmos
-    filtros de :class:`InputCJSGTJES` (exceto ``core``) como kwargs.
-    Apenas filtro de ``data_julgamento_*`` — mesmo motivo de
-    :class:`InputCJSGTJES`.
+    ``pje1g``, por isso o campo ``core`` nao existe aqui. Os filtros vem de
+    :class:`_InputFiltrosTJES`.
     """
 
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
-
-    busca_exata: bool = False
-    relator: str | None = None
-    orgao_julgador: str | None = None
-    classe: str | None = None
-    jurisdicao: str | None = None
-    assunto: str | None = None
-    # TODO (#212): apertar com Literal[...] após captura do Solr.
-    ordenacao: str | None = None
-    tamanho_pagina: TamanhoPagina = 20
+    # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).
+    ordenacao: OrdenacaoCJPG | None = None
 
 
 class OutputCJPGTJES(_OutputCJSGTJESBase):

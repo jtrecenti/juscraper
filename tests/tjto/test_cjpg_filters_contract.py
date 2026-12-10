@@ -12,7 +12,8 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from juscraper.courts.tjto.schemas import InputCJPGTJTO
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
 def _add_post(expected_payload: dict) -> None:
@@ -31,15 +32,17 @@ def test_cjpg_all_filters_land_in_body(mocker):
     """Every TJTO public filter must reach the form body for cjpg too."""
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
-        '"dano moral"',
+        InputCJPGTJTO(
+            pesquisa='"dano moral"',
+            tipo_documento="sentencas",
+            ordenacao="ASC",
+            numero_processo="0000000-00.0000.0.00.0000",
+            data_julgamento_inicio="01/01/2024",
+            data_julgamento_fim="31/03/2024",
+            soementa=True,
+        ),
         start=0,
-        type_minuta="3",
-        tip_criterio_inst="1",
-        tip_criterio_data="ASC",
-        numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="2024-01-01",
-        dat_jul_fim="2024-03-31",
-        soementa=True,
+        instancia="1",
     ))
 
     df = jus.scraper("tjto").cjpg(
@@ -54,51 +57,20 @@ def test_cjpg_all_filters_land_in_body(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload('"dano moral"', start=0, tip_criterio_inst="1"))
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjto").cjpg(pesquisa=None, query='"dano moral"', paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload('"dano moral"', start=0, tip_criterio_inst="1"))
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjto").cjpg(pesquisa=None, termo='"dano moral"', paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` via ``normalize_datas``."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="2024-01-01", dat_jul_fim="2024-03-31",
-    ))
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjto").cjpg(
-            '"dano moral"', paginas=1,
-            data_inicio="2024-01-01", data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
+    # O matcher deriva do builder; os nomes de campo do Solr ficam pinados aqui.
+    assert corpo_form_enviado(responses.calls[0].request) == {
+        "start": "0",
+        "rows": "20",
+        "type_minuta_selected": "3",
+        "q": '"dano moral"',
+        "tip_criterio_inst": "1",
+        "tip_criterio_data": "ASC",
+        "numero_processo": "0000000-00.0000.0.00.0000",
+        "tempo_julgados": "pers",
+        "dat_jul_ini": "01/01/2024",
+        "dat_jul_fim": "31/03/2024",
+        "soementa": "on",
+    }
 
 
 # --- Auto-fill de data parcial (TJTO não passa por run_auto_chunk) -----------
@@ -113,8 +85,9 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
     mocker.patch("time.sleep")
     hoje_br = date.today().strftime("%d/%m/%Y")
     _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="01/01/2024", dat_jul_fim=hoje_br,
+        InputCJPGTJTO(pesquisa='"dano moral"', data_julgamento_inicio="01/01/2024", data_julgamento_fim=hoje_br),
+        start=0,
+        instancia="1",
     ))
 
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
@@ -131,8 +104,9 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     """Só ``data_julgamento_fim`` → backend recebe ``dat_jul_ini=01/01/1990``."""
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="01/01/1990", dat_jul_fim="31/12/2024",
+        InputCJPGTJTO(pesquisa='"dano moral"', data_julgamento_inicio="01/01/1990", data_julgamento_fim="31/12/2024"),
+        start=0,
+        instancia="1",
     ))
 
     with pytest.warns(UserWarning, match=r"01/01/1990"):
@@ -154,4 +128,16 @@ def test_cjpg_data_publicacao_kwarg_raises():
         "data_publicacao_inicio",
         '"dano moral"',
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjto"), metodo),
+        ALIASES_REMOVIDOS,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJTOScraper.{metodo}()",
     )

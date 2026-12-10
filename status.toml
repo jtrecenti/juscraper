@@ -87,10 +87,16 @@ motivo = "Retornou 52 linhas de total e facetas; o total foi positivo."
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). Somente os parâmetros informados, sem validar outros processos ou filtros"
 
 [[fontes]]
+sigla = "stm"
+nome = "STM"
+tipo = "tribunal"
+endpoints = ["cjsg", "listar_processos", "movimentacoes", "baixar_modais", "listar_sessoes", "pautas", "baixar_inteiro_teor", "baixar_inteiros_teores"]
+
+[[fontes]]
 sigla = "tjac"
 nome = "TJAC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -161,7 +167,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='
 sigla = "tjce"
 nome = "TJCE"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -208,20 +214,6 @@ motivo = "Retornou 20 registros com processo e classe preenchidos, mas ementa e 
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
 
 [[fontes]]
-sigla = "tjgo"
-nome = "TJGO"
-tipo = "tribunal"
-endpoints = ["cjsg"]
-
-[fontes.observacoes.cjsg]
-estado = "indisponivel"
-verificado_em = 2026-10-14
-versao = "0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L193"]
-motivo = "A busca devolveu DataFrame vazio, e a resposta HTTP 200 contém o formulário de pesquisa sem resultados. O formulário carrega um widget Cloudflare Turnstile que preenche o campo g-recaptcha-response antes da busca, e a página menciona validação desse token no servidor; o raspador envia o campo vazio. A exigência do token é a causa provável do retorno vazio, também observado nas duas buscas de 03/10. Não foi testada busca com token válido."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[[fontes]]
 sigla = "tjmg"
 nome = "TJMG"
 tipo = "tribunal"
@@ -247,7 +239,7 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/7ab5eb287483c346cf264
 sigla = "tjms"
 nome = "TJMS"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -437,7 +429,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').cjsg(pesquisa='
 sigla = "tjsp"
 nome = "TJSP"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas"]
+endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "baixar_sentenca", "baixar_sentencas"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -499,7 +491,7 @@ excecao = "juscraper.core.exceptions.RetryExhaustedError"
 sigla = "trf1"
 nome = "TRF1"
 tipo = "tribunal"
-endpoints = ["cpopg"]
+endpoints = ["cpopg", "cposg"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -513,7 +505,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf1').cpopg(id_cnj='1
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
-endpoints = ["cpopg", "cjsg"]
+endpoints = ["cpopg", "cposg", "cjsg"]
 
 [fontes.observacoes.cpopg]
 estado = "nao_verificado"
@@ -552,3 +544,9 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c
 motivo = "As duas tentativas falharam ao localizar o CAPTCHA esperado. A resposta inspecionada exige JavaScript antes de exibir o conteúdo; o fluxo HTTP do cliente não chegou à consulta."
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf6').cpopg(id_cnj='10052295520234063801'), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros"
 excecao = "builtins.RuntimeError"
+
+[[fontes]]
+sigla = "tse"
+nome = "TSE"
+tipo = "tribunal"
+endpoints = ["baixar_inteiro_teor", "baixar_inteiros_teores"]

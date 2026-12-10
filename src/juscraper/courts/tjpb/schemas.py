@@ -1,12 +1,15 @@
 """Pydantic schemas for TJPB scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, SearchBase
+from ...schemas import AutoChunkMixin, DataJulgamentoMixin, OutputCJSGBase, RetomadaMixin, SearchBase
+
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
+IdOrigem = Literal["8", "2", "8,2"]
 
 
-class InputCJSGTJPB(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPB ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpb.client.TJPBScraper.cjsg_download`
@@ -15,15 +18,13 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin):
     sobre ``data_julgamento`` (refs #195: o backend filtra por
     disponibilizacao, nao por ``dt_ementa``).
 
-    Endpoint PJe-jurisprudencia (Laravel + Elasticsearch). ``pesquisa``
-    aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Datas de julgamento aceitam os aliases
-    ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas` (``data_publicacao_*``
-    nao e suportado pelo backend e fica fora do schema). Filtro de data
-    de julgamento herdado de :class:`DataJulgamentoMixin`. Backend espera
-    ``YYYY-MM-DD``.
+    Endpoint PJe-jurisprudencia (Laravel + Elasticsearch).
+    ``data_publicacao_*`` nao e suportado pelo backend e fica fora do
+    schema. Filtro de data
+    de julgamento herdado de :class:`DataJulgamentoMixin`. As datas ficam em
+    ``YYYY-MM-DD``; ``build_cjsg_payload`` as envia em ``DD/MM/YYYY``, o
+    formato que o backend aceita. ``auto_chunk`` (de :class:`AutoChunkMixin`)
+    divide por data a busca acima do teto de 10.000 resultados.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -32,8 +33,10 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin):
     id_classe: str | None = None
     id_orgao_julgador: str | None = None
     id_relator: str | None = None
-    # TODO (#212): investigar formato real (provavelmente list[str]).
-    id_origem: str = "8,2"
+    # Valores de ``ids_jurisdicoes`` em ``/api/pje/origens/list``: ``"8"`` Turmas
+    # Recursais, ``"2"`` Tribunal Pleno/Camaras/Secoes e ``"8,2"`` todas. A lista
+    # separada por virgula e o formato do proprio backend, nao uma lista do usuario.
+    id_origem: IdOrigem = "8,2"
     decisoes: bool = False
 
 

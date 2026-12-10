@@ -1,117 +1,118 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
-import logging
+import errno
+import functools
 import shutil
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast, overload
 
+import numpy as np
 import pandas as pd
-from pydantic import BaseModel
 
-from ...core.avisos import avisar
-from ...utils.params import (
-    SEARCH_ALIASES,
-    apply_input_pipeline_search,
-    normalize_pesquisa,
-    pop_deprecated_alias,
-    validate_intervalo_datas,
+from ...core.download import gravar_arquivo, pdf_ja_baixado
+from ...utils.pagination.retomada import (
+    MANIFESTO,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+    tabelas_da_retomada,
 )
 from .._esaj.acordao import EsajAcordaoScraper
-from .._esaj.base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
-from .._esaj.sentenca import EsajSentencaScraper
-from .cjpg_download import cjpg_download as cjpg_download_mod
-from .cjpg_download import fetch_cjpg_first_page
-from .cjpg_parse import cjpg_n_results, cjpg_parse_manager
-from .cpopg_download import cpopg_download_html, validar_download_pecas
-from .cpopg_parse import cpopg_parse_manager, get_cpopg_download_links
+from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
+from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.download import pasta_da_chamada
+from .._esaj.retomada import ler_pasta_do_esaj
+from .._esaj.schemas import InputCJSGEsajBase
+from ._falhas import TabelaDoProcesso, avisar_falhas_da_pasta, avisar_falhas_de_processo, motivos_da_pasta
+from .cpopg_download import caminho_do_documento, cpopg_download_html
+from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .cposg_download import cposg_download_html
-from .cposg_parse import cposg_parse_manager
-from .exceptions import QueryTooLongError, validate_pesquisa_length
+from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
+from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
-from .schemas import InputCJPGTJSP, InputCJSGTJSP
-
-logger = logging.getLogger("juscraper.tjsp")
-
-
-# Plurais legados de cjpg (refs #232). Singular canonico ja declarado em
-# ``InputCJPGTJSP``; plurais aparecem so como alias deprecados.
-_CJPG_PLURAL_ALIASES: tuple[tuple[str, str], ...] = (
-    ("classes", "classe"),
-    ("assuntos", "assunto"),
-    ("varas", "vara"),
+from .schemas import (
+    METHOD_API_REMOVIDO,
+    InputCJPGTJSP,
+    InputCJSGTJSP,
+    InputCPOPGDownloadTJSP,
+    InputCPOPGTJSP,
+    InputCPOSGTJSP,
 )
 
 
-def _pop_cjpg_plural_aliases(kwargs: dict) -> None:
-    """Popa aliases plurais cjpg (``classes``/``assuntos``/``varas`` -> singular).
-
-    Chamado em duas posicoes do client TJSP:
-
-    1. ``cjpg()`` antes de :func:`run_auto_chunk` — a validacao upfront do
-       schema dentro do chunking nao tolera kwargs nao-canonicos
-       (``extra_forbidden`` em :class:`InputCJPGTJSP`), entao precisa
-       acontecer aqui, nao apenas em ``cjpg_download``.
-    2. ``cjpg_download()`` para chamadas diretas que nao passaram por
-       ``cjpg()``. Idempotente: se ``cjpg()`` ja popou, e no-op.
-
-    Conflito plural+singular usa ``kwargs.get(_new) is not None`` (nao
-    ``_new in kwargs``) para nao tratar ``classe=None`` explicito como
-    conflito — alinha com a checagem de TJBA/DataJud. Refs #232.
-    """
-    for _old, _new in _CJPG_PLURAL_ALIASES:
-        if _old not in kwargs:
-            continue
-        if kwargs.get(_new) is not None:
-            kwargs.pop(_old)
-            raise ValueError(
-                f"Nao e possivel passar '{_new}' e '{_old}' simultaneamente."
-            )
-        kwargs[_new] = pop_deprecated_alias(kwargs, _old, _new)
-
-
-def _resolve_cjsg_pesquisa(pesquisa: str | None, kwargs: dict) -> str:
-    """Resolve ``pesquisa`` contra ``query``/``termo`` e popa os aliases de ``kwargs``.
-
-    O ``cjsg`` do TJSP tem ``pesquisa=""`` como default (busca aberta,
-    issue #229). Passado direto a :func:`normalize_pesquisa`, esse ``""``
-    conta como valor informado, e ``cjsg(query="x")`` cairia no erro de
-    conflito entre ``pesquisa`` e ``query``. Com alias presente, ``""`` vale
-    como ausente, a mesma regra que :func:`run_auto_chunk` aplica no
-    caminho multi-janela. ``pesquisa`` nao vazia junto de alias continua
-    sendo conflito.
-
-    Os aliases saem de ``kwargs`` aqui porque :func:`normalize_pesquisa`
-    so popa da propria copia; os aliases de data ficam para a base, que
-    emite o ``DeprecationWarning`` deles.
-    """
-    if any(alias in kwargs for alias in SEARCH_ALIASES):
-        pesquisa = pesquisa or None
-    resolvida = normalize_pesquisa(pesquisa, **kwargs)
-    for alias in SEARCH_ALIASES:
-        kwargs.pop(alias, None)
-    return resolvida
-
-
-def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) -> pd.DataFrame:
-    """Leva os PDFs de ``download_pecas`` da pasta de download, que ``cpopg`` apaga, para ``destino``.
+def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
+    """Leva os PDFs de ``download_pecas`` da pasta da chamada, que ``cpopg`` apaga, para ``destino``.
 
     Mantém o caminho relativo (``cpopg/<cnj>/documentos/<cdDocumento>.pdf``),
     o mesmo de ``cpopg_download(..., diretorio=destino)``. Um documento ligado
-    a duas movimentações aparece em duas linhas e se move uma vez.
+    a duas movimentações aparece em duas linhas e se move uma vez. No mesmo
+    disco, renomeia; entre discos, copia por
+    :func:`~juscraper.core.download.gravar_arquivo` e apaga a origem: o
+    ``shutil.move`` copiava direto no destino, e a interrupção deixava lá o
+    PDF cortado, que a chamada seguinte tomava por baixado.
     """
     novos: dict[str, str] = {}
     for caminho in movimentacoes["caminho_documento"].dropna().unique():
-        novo = Path(destino) / Path(caminho).relative_to(origem)
+        pdf = Path(caminho)
+        novo = Path(destino) / pdf.relative_to(origem)
         novo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(caminho, novo)
+        try:
+            pdf.replace(novo)
+        except OSError as exc:
+            if exc.errno != errno.EXDEV:
+                raise
+            gravar_arquivo(pdf.read_bytes(), novo)
+            pdf.unlink()
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
-    return movimentacoes.assign(caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]])
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return movimentacoes.assign(
+        caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]]  # type: ignore[misc]
+    )
 
 
-class TJSPScraper(EsajSentencaScraper, EsajAcordaoScraper):
-    """Raspador principal do TJSP, pelas páginas do eSAJ."""
+def _apontar_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
+    """Põe em ``caminho_documento`` o PDF que a retomada gravou direto em ``destino``.
+
+    Com ``retomada``, o HTML de cada processo fica na pasta temporária
+    ``origem``, e os PDFs, em ``<destino>/cpopg/<cnj>/documentos``
+    (:class:`~.cpopg_download._PecasPublicas`): o parse, que procura o PDF
+    junto do HTML, não os acha. O documento público cujo PDF está no destino
+    ganha o caminho dele; o que falhou continua ``None``.
+    """
+    caminhos = [
+        _pdf_no_destino(arquivo, documento, origem, destino)
+        if isinstance(documento, str) and pd.notna(publico) and publico
+        else None
+        for arquivo, documento, publico in zip(
+            movimentacoes["file_path"],
+            movimentacoes["cd_documento"],
+            movimentacoes["documento_publico"],
+            strict=True,
+        )
+    ]
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return movimentacoes.assign(caminho_documento=caminhos)  # type: ignore[arg-type]
+
+
+def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Path) -> str | None:
+    """O PDF do ``documento`` em ``destino``, pelo caminho do HTML ``arquivo`` relativo a ``origem``, ou ``None``."""
+    pdf = caminho_do_documento(Path(destino) / Path(arquivo).parent.relative_to(origem), documento)
+    return str(pdf) if pdf_ja_baixado(pdf) else None
+
+
+# Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
+# TJSP é o único que tem as quatro, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper):  # pylint: disable=too-many-ancestors
+    """Raspador principal do TJSP, pelas páginas do eSAJ.
+
+    O inteiro teor do acórdão sai por duas rotas: ``baixar_acordao``, pelo
+    ``cd_acordao`` do cjsg, num pedido (:mod:`juscraper.courts._esaj.acordao_cjsg`),
+    e ``baixar_acordao_por_processo``, pela movimentação do processo, para quem
+    só tem o número e a data de julgamento (:mod:`juscraper.courts._esaj.acordao`).
+    """
 
     BASE_URL = "https://esaj.tjsp.jus.br/"
     TRIBUNAL_NAME = "TJSP"
@@ -120,17 +121,7 @@ class TJSPScraper(EsajSentencaScraper, EsajAcordaoScraper):
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
-    CJSG_EXTRACT_CONVERSATION_ID = True
-
-    # Alem das arvores de cjsg herdadas de EsajSearchScraper, o TJSP expoe as
-    # arvores de 1o grau (cjpg). Os stems do cjpg sao no SINGULAR
-    # (``classeTreeSelect`` etc.), diferente do plural do cjsg. Refs #228.
-    TREE_ENDPOINTS: ClassVar[dict[str, str]] = {
-        **EsajSearchScraper.TREE_ENDPOINTS,
-        "classes_1": "cjpg/classeTreeSelect.do?campoId=classes",
-        "assuntos_1": "cjpg/assuntoTreeSelect.do?campoId=assuntos",
-        "varas_1": "cjpg/varasTreeSelect.do?campoId=varas",
-    }
+    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
 
     def __init__(
         self,
@@ -138,7 +129,18 @@ class TJSPScraper(EsajSentencaScraper, EsajAcordaoScraper):
         download_path: str | None = None,
         sleep_time: float = 0.5,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 0,5.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             verbose=verbose,
             download_path=download_path,
@@ -148,110 +150,159 @@ class TJSPScraper(EsajSentencaScraper, EsajAcordaoScraper):
         self.u_base = self.BASE_URL
         self.method: Literal["html"] | None = None
 
-    def listar_varas(self, *, grau: str = "1") -> pd.DataFrame:
-        """Lista as varas de primeiro grau disponiveis para filtrar (cjpg).
-
-        Baixa a arvore de varas do eSAJ para descobrir os IDs aceitos pelo
-        filtro ``vara`` de :meth:`cjpg`. A arvore agrupa as varas por
-        comarca/foro, entao ``id_pai``/``caminho`` carregam essa hierarquia.
+    def set_download_path(self, path: str | None = None) -> None:
+        """Define a pasta base dos downloads.
 
         Args:
-            grau: ``"1"`` (primeiro grau / cjpg). Unico valor aceito.
+            path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
+                uma pasta temporária é criada no primeiro uso.
 
-        Raises:
-            ValueError: Quando ``grau`` nao esta disponivel.
-
-        Returns:
-            pd.DataFrame: Arvore de varas (colunas ``id``, ``nome``,
-            ``id_pai``, ``nivel``, ``selecionavel``, ``caminho``).
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp.set_download_path("dados/tjsp")
         """
-        return self._listar_arvore(f"varas_{grau}")
-
-    def set_download_path(self, path: str | None = None):
-        """Set download base dir; with ``None``, a tempdir is created on first use."""
         self._download_path = path
 
-    def set_method(self, method: str):
-        """Valida e guarda o método de acesso do cpopg/cposg; só ``'html'`` é aceito."""
+    def set_method(self, method: str) -> None:
+        """Valida e guarda o método de acesso do cpopg/cposg; só ``'html'`` é aceito.
+
+        Args:
+            method: Método de acesso; só ``"html"``.
+
+        Raises:
+            ValueError: Quando ``method`` é ``"api"``, que foi removido, ou
+                outro valor diferente de ``"html"``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp.set_method("html")
+        """
         if method == "api":
-            raise ValueError(
-                "method='api' foi removido: a API do TJSP (api.tjsp.jus.br) deixou de devolver "
-                "processos, inclusive os que existem. Use method='html', o default."
-            )
+            raise ValueError(METHOD_API_REMOVIDO)
         if method != "html":
             raise ValueError(f"Método {method} nao suportado. O único método suportado é 'html'.")
         self.method = "html"
 
     # --- cjsg -----------------------------------------------------------
 
+    # Repete as overloads de ``EsajSearchScraper.cjsg`` porque aqui ``pesquisa``
+    # tem default ``""``.
+    @overload
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
         **kwargs: Any,
-    ):
-        """Pesquisa jurisprudencia de segundo grau do TJSP (CJSG).
+    ) -> int: ...
 
-        Override raso de :meth:`EsajSearchScraper.cjsg` so para ancorar a
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[False],
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: bool,
+        **kwargs: Any,
+    ) -> pd.DataFrame | int: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    def cjsg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame | int:
+        """Pesquisa jurisprudência de segundo grau do TJSP (CJSG).
+
+        Override raso de :meth:`EsajSearchScraper.cjsg` só para ancorar a
         docstring TJSP-especifica: o schema validador e
-        :class:`InputCJSGTJSP`, que difere do schema default da familia
-        (sem ``numero_recurso``/``data_publicacao_*``/``origem``; com
-        ``baixar_sg``). A logica de execucao continua na base.
+        :class:`InputCJSGTJSP`, que difere do schema default da família
+        (sem ``data_publicacao_*``/``origem``; com ``baixar_sg``). A lógica
+        de execução continua na base.
 
-        Diferente da familia eSAJ pura, ``pesquisa`` aceita string vazia
-        — o usuario pode buscar so por filtros (ex.: ``classe``,
+        Diferente da família eSAJ pura, ``pesquisa`` aceita string vazia
+        — o usuário pode buscar só por filtros (ex.: ``classe``,
         ``assunto``, ``data_julgamento_*``) sem termo textual. Mesmo
         comportamento de :meth:`cjpg` (issue #229).
 
         Args:
-            pesquisa (str): Termo livre buscado no acordao/ementa. Default
+            pesquisa: Termo livre buscado no acórdão/ementa. Default
                 ``""`` (sem termo, busca aberta por filtros). Limite de
                 120 caracteres (raises ``QueryTooLongError``).
-            paginas (int | list | range | None): Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
             **kwargs: Filtros aceitos por :class:`InputCJSGTJSP` (todos
                 opcionais; ``None`` = sem filtro):
 
-                * ``ementa`` (str): Termo buscado especificamente na
+                * ``ementa`` (str | None): Termo buscado especificamente na
                   ementa.
-                * ``classe`` (str): ID interno da classe processual.
-                * ``assunto`` (str): ID interno do assunto.
-                * ``comarca`` (str): ID interno da comarca.
-                * ``orgao_julgador`` (str): ID interno do orgao julgador.
+                * ``numero_recurso`` (str | None): Número do recurso (o
+                  ``processo`` das linhas do resultado), com ou sem
+                  máscara. Backend: ``dados.nuProcOrigem``.
+                * ``classe`` (int | str | list[int | str] | None): ID(s) interno(s)
+                  da classe processual.
+                * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
+                  do assunto.
+                * ``comarca`` (int | str | None): ID interno da comarca (um só).
+                * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
+                  interno(s) do órgão julgador.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
                   Default ``"acordao"``.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str, ``DD/MM/AAAA``): Intervalo de julgamento.
+                  (str | date | None): Intervalo de julgamento.
+                  Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``auto_chunk`` (bool): Default ``True``. Quando o
                   intervalo ``data_julgamento_*`` excede 1 ano,
                   divide internamente em janelas, baixa cada uma e
                   concatena com dedup por ``cd_acordao``.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
-                  faz so a chamada inicial e retorna ``int`` com o total
-                  de resultados em vez de ``pd.DataFrame``. Util pra
+                  faz só a chamada inicial e retorna ``int`` com o total
+                  de resultados em vez de ``pd.DataFrame``. Útil pra
                   estimar wall-clock antes de coleta longa (issue #92).
                   Soma bruta cross-janela em ``auto_chunk=True``.
-
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do
-        pydantic):
-
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela vai para
+                  a sua parte da pasta, e a janela completa não é pedida de
+                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            pd.DataFrame | int: Resultados parseados (colunas conforme
-            :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
-            ``data_julgamento``, ``cd_acordao``, ``relator``,
-            ``orgao_julgador``); ``int`` com o total de resultados quando
-            ``count_only=True``.
+            Resultados parseados (colunas conforme
+                :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
+                ``data_julgamento``, ``cd_acordao``, ``relator``,
+                ``orgao_julgador``); ``int`` com o total de resultados quando
+                ``count_only=True``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -262,542 +313,548 @@ class TJSPScraper(EsajSentencaScraper, EsajAcordaoScraper):
             >>> # Estimativa pre-scraping (issue #92):
             >>> n = tjsp.cjsg("dano moral", count_only=True)
 
-        See also:
+        See Also:
             :class:`~juscraper.courts.tjsp.schemas.InputCJSGTJSP` —
             schema pydantic e a fonte da verdade dos filtros aceitos.
-            :meth:`EsajSearchScraper.cjsg` — descricao detalhada do
+            :meth:`EsajSearchScraper.cjsg` — descrição detalhada do
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
-
-    def _cjsg_count_only(
-        self,
-        pesquisa: str,
-        paginas: int | list | range | None,
-        **kwargs: Any,
-    ) -> int:
-        """Override TJSP — valida limite de 120 chars antes do probe (#92).
-
-        O caminho normal de cjsg em TJSP passa por :meth:`cjsg_download`
-        (override), que roda :func:`validate_pesquisa_length` antes de
-        delegar para a base. Com ``count_only=True``, o ramo na base desvia
-        direto para :meth:`_cjsg_count_only` e pula esse check — entao
-        replicamos a validacao aqui antes de delegar para
-        :meth:`EsajSearchScraper._cjsg_count_only`. Resolve ``query``/``termo``
-        com :func:`_resolve_cjsg_pesquisa`, como :meth:`cjsg_download`, para
-        validar o termo que de fato vai ao backend.
-        """
-        pesquisa = _resolve_cjsg_pesquisa(pesquisa, kwargs)
-        validate_pesquisa_length(pesquisa, endpoint="CJSG")
-        return super()._cjsg_count_only(
-            pesquisa=pesquisa, paginas=paginas, **kwargs,
-        )
+        # Com ``**kwargs``, o mypy não escolhe a sobrecarga e o retorno viraria ``Any``.
+        resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
+        return resultado
 
     def cjsg_download(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
-        diretorio: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
-        """Baixa as paginas HTML brutas do CJSG TJSP (sem parsear).
+        """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
-        Roda :func:`validate_pesquisa_length` antes do pydantic para que
-        ``QueryTooLongError`` propague limpo (em vez de virar
-        ``ValidationError``). Aceita os mesmos filtros de :meth:`cjsg`;
-        veja la a lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Args:
-            pesquisa (str): Termo livre. Default ``""`` (sem termo).
+            pesquisa: Termo livre. Default ``""`` (sem termo).
                 Limite de 120 chars.
-            paginas (int | list | range | None): Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
-            diretorio (str | None): Sobrescreve :attr:`download_path`
-                para esta unica chamada. Default ``None``.
+            diretorio: Sobrescreve :attr:`download_path`
+                para esta única chamada. Default ``None``.
             **kwargs: Mesmos filtros aceitos por :meth:`cjsg` (validados
                 por :class:`InputCJSGTJSP`).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            str: Caminho do diretorio onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        pesquisa = _resolve_cjsg_pesquisa(pesquisa, kwargs)
-        validate_pesquisa_length(pesquisa, endpoint="CJSG")
         return super().cjsg_download(
             pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs,
         )
 
-    def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
-        """Aplica o limite de 120 chars antes de o auto-chunk dividir a busca em janelas."""
-        validate_pesquisa_length(pesquisa, endpoint=endpoint.upper())
-
-    def _build_cjsg_body(self, inp: BaseModel) -> dict:
-        data = inp.model_dump()
-        body: dict = build_tjsp_cjsg_body(
-            pesquisa=data["pesquisa"],
-            ementa=data.get("ementa"),
-            classe=data.get("classe"),
-            assunto=data.get("assunto"),
-            comarca=data.get("comarca"),
-            orgao_julgador=data.get("orgao_julgador"),
-            data_julgamento_inicio=data.get("data_julgamento_inicio"),
-            data_julgamento_fim=data.get("data_julgamento_fim"),
-            baixar_sg=data.get("baixar_sg", True),
-            tipo_decisao=data.get("tipo_decisao", "acordao"),
-        )
-        return body
-
-    # --- cjpg -----------------------------------------------------------
-    # A orquestracao (probe count_only -> auto-chunk -> download -> parse)
-    # e compartilhada com ``cjsg`` via ``EsajSearchScraper._run_search``
-    # (Template Method, #205). Os internals de download/parse
-    # (``cjpg_download.py`` + ``cjpg_parse.py``) sao unicos do TJSP e
-    # entram em ``_run_search`` como hooks resolvidos por nome.
-
-    def cjpg(
-        self,
-        pesquisa: str = "",
-        paginas: int | list | range | None = None,
-        **kwargs: Any,
-    ):
-        """Pesquisa jurisprudencia de primeiro grau do TJSP (CJPG).
-
-        Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretorio temporario antes de retornar. Diferente do CJSG, aqui
-        ``pesquisa`` aceita string vazia — o usuario pode buscar so por
-        filtros (ex.: todas as decisoes de uma vara especifica num
-        intervalo de datas).
-
-        Args:
-            pesquisa (str): Termo livre buscado na decisao. Default
-                ``""`` (sem termo). Limite de 120 caracteres (raises
-                ``QueryTooLongError``).
-            paginas (int | list | range | None): Paginas 1-based;
-                ``None`` baixa todas. Default ``None``.
-            **kwargs: Filtros aceitos por :class:`InputCJPGTJSP` (todos
-                opcionais; ``None`` = sem filtro):
-
-                * ``classe`` (int | str | list[int | str]): ID(s) internos
-                  de classe processual. Backend:
-                  ``classeTreeSelection.values`` (CSV).
-                * ``assunto`` (int | str | list[int | str]): ID(s) internos
-                  de assunto. Backend: ``assuntoTreeSelection.values``
-                  (CSV).
-                * ``vara`` (int | str | list[int | str]): ID(s) internos de
-                  vara, no formato em arvore do TJSP (ex.: ``"1-1-1"``).
-                  Backend: ``varasTreeSelection.values`` (CSV).
-                * ``id_processo`` (str): Numero CNJ formatado para
-                  filtrar uma instancia especifica. Normalizado via
-                  :func:`clean_cnj` antes do envio.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str, ``DD/MM/AAAA``): Intervalo de julgamento.
-                * ``auto_chunk`` (bool): Default ``True``. Quando o
-                  intervalo ``data_julgamento_*`` excede 1 ano,
-                  divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``id_processo``. Veja a secao
-                  "Auto-chunking" abaixo.
-                * ``count_only`` (bool): Default ``False``. Se ``True``,
-                  faz so o GET inicial, extrai o total de resultados via
-                  ``cjpg_n_results`` e retorna ``int`` em vez de
-                  ``pd.DataFrame``. Util pra estimar wall-clock antes de
-                  coleta longa (issue #92). Com ``auto_chunk=True`` +
-                  janela > 1 ano, itera janelas disjuntas e soma —
-                  soma bruta (sem dedup por ``id_processo``). ``paginas``
-                  e ignorado (emite ``UserWarning``).
-
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do
-        pydantic):
-
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``classes`` -> ``classe``
-            * ``assuntos`` -> ``assunto``
-            * ``varas`` -> ``vara``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-
-        Raises:
-            TypeError: Quando um kwarg desconhecido e passado (via
-                :func:`raise_on_extra_kwargs`).
-            ValidationError: Quando um filtro tem formato invalido.
-            QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
-            ValueError: Quando ``classe`` e ``classes`` (ou par equivalente)
-                sao passados simultaneamente.
-
-        Returns:
-            pd.DataFrame | int: Resultados parseados (colunas conforme
-            :class:`OutputCJPGTJSP` — ``id_processo``, ``cd_processo`` e
-            campos extras emitidos pelo parser via ``extra='allow'`` —
-            ``classe``, ``assunto``, ``magistrado``, ``comarca``,
-            ``foro``, ``vara``, ``data_disponibilizacao``, ``decisao``);
-            ``int`` com o total de resultados quando ``count_only=True``.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> # Busca textual + filtro de vara:
-            >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3),
-            ...                vara="1-1-1")
-            >>> # So filtros (sem termo) — IDs como int ou list:
-            >>> df = tjsp.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
-            ...                data_julgamento_inicio="01/01/2024",
-            ...                data_julgamento_fim="31/03/2024")
-            >>> # Estimativa pre-scraping (issue #92):
-            >>> n = tjsp.cjpg("dano moral", count_only=True)
-
-        See also:
-            :class:`~juscraper.courts.tjsp.schemas.InputCJPGTJSP` —
-            schema pydantic e a fonte da verdade dos filtros aceitos.
-
-        Auto-chunking (issue #130):
-            Se ``auto_chunk=True`` (default herdado de
-            :class:`~juscraper.schemas.AutoChunkMixin`) e o intervalo
-            ``data_julgamento_*`` exceder 1 ano, a busca e dividida em
-            janelas internas, baixadas e concatenadas com dedup por
-            ``id_processo``. Janela que falha levanta
-            :class:`~juscraper.core.exceptions.ColetaParcialError`, com as
-            janelas que passaram em ``.resultado``. ``auto_chunk=True`` + ``paginas != None``
-            em janela > 1 ano e :class:`ValueError`.
-        """
-        # Orquestracao (probe count_only -> auto-chunk -> download -> parse
-        # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        # ``pre_normalize`` popa os plurais antes do auto-chunk: a validacao
-        # upfront do schema dentro do chunking rejeita ``classes``/``assuntos``/
-        # ``varas`` via ``extra_forbidden``. Refs #232.
-        return self._run_search(
-            endpoint="cjpg",
-            input_cls=self.INPUT_CJPG,
-            dedup_key="id_processo",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            pre_normalize=_pop_cjpg_plural_aliases,
-        )
-
-    def _cjpg_count_only(
-        self,
-        pesquisa: str,
-        paginas: int | list | range | None,
-        **kwargs: Any,
-    ) -> int:
-        """Probe leve para ``cjpg(count_only=True)`` — refs #92.
-
-        Faz o GET inicial por janela, extrai ``n_results`` via
-        :func:`cjpg_n_results` e retorna a soma. ``paginas`` e ignorado.
-
-        Multi-janela: se o intervalo ``data_julgamento_*`` excede 1 ano
-        e ``auto_chunk=True``, itera janelas disjuntas via
-        :func:`iter_date_windows`. ``auto_chunk=False`` + janela > 1 ano
-        levanta :class:`ValueError` (consistencia com caminho normal).
-
-        **Fail-fast no auto-chunk**: o caminho normal (:func:`run_auto_chunk`)
-        tenta todas as janelas e levanta
-        :class:`~juscraper.core.exceptions.ColetaParcialError` com o parcial;
-        este probe usa ``sum()``, e a primeira janela que falha aborta a
-        iteracao. Contagem parcial nao tem uso, entao nao vale carrega-la.
-        """
-        if paginas is not None:
-            avisar(
-                "paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).",
-                UserWarning,
-            )
-
-        inp = apply_input_pipeline_search(
-            InputCJPGTJSP,
-            f"{type(self).__name__}.cjpg(count_only=True)",
-            pesquisa=pesquisa,
-            paginas=None,
-            kwargs=kwargs,
-            consume_pesquisa_aliases=True,
-            nullable_pesquisa=True,
-            max_dias=None,
-            origem_mensagem="O eSAJ",
-        )
-        validate_pesquisa_length(inp.pesquisa, endpoint="CJPG")
-
-        auto_chunk = inp.auto_chunk
-        di = inp.data_julgamento_inicio
-        df_ = inp.data_julgamento_fim
-
-        if not auto_chunk:
-            validate_intervalo_datas(
-                di, df_, max_anos=ESAJ_JANELA_ANOS, rotulo="data_julgamento", origem="O eSAJ",
-            )
-
-        def _probe(win_i: str | None, win_f: str | None) -> int:
-            r0 = fetch_cjpg_first_page(
-                pesquisa=inp.pesquisa,
-                session=self.session,
-                u_base=self.u_base,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                vara=inp.vara,
-                id_processo=inp.id_processo,
-                data_inicio=win_i,
-                data_fim=win_f,
-            )
-            return cjpg_n_results(r0.content)
-
-        if not auto_chunk or di is None or df_ is None:
-            return _probe(di, df_)
-
-        return somar_contagens_por_janela(_probe, di, df_)
-
-    def cjpg_download(
-        self,
-        pesquisa: str = "",
-        paginas: int | list | range | None = None,
-        diretorio: str | None = None,
-        **kwargs: Any,
-    ) -> str:
-        """Baixa as paginas HTML brutas do CJPG TJSP (sem parsear).
-
-        Delega a normalizacao de ``pesquisa`` ao pipeline (via
-        ``consume_pesquisa_aliases=True`` + ``nullable_pesquisa=True`` —
-        CJPG admite busca aberta com ``pesquisa=""``). Roda
-        :func:`validate_pesquisa_length` sobre o valor ja resolvido
-        (apos consumir ``query``/``termo``) para que ``QueryTooLongError``
-        propague mesmo quando o alias trouxe a string longa. Aceita os
-        mesmos filtros de :meth:`cjpg`; veja la a lista completa.
-
-        Args:
-            pesquisa (str): Termo livre. Default ``""``. Limite de 120
-                chars.
-            paginas (int | list | range | None): Paginas 1-based;
-                ``None`` baixa todas. Default ``None``.
-            diretorio (str | None): Sobrescreve :attr:`download_path`
-                para esta unica chamada. Default ``None``.
-            **kwargs: Mesmos filtros aceitos por :meth:`cjpg` (validados
-                por :class:`InputCJPGTJSP`).
-
-        Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
-            QueryTooLongError: Quando ``pesquisa`` (ou alias resolvido)
-                excede 120 chars.
-            ValueError: Quando o usuario passa um alias deprecado e o nome
-                canonico simultaneamente (ex.: ``classe`` e ``classes``;
-                refs #232).
-
-        Returns:
-            str: Caminho do diretorio onde os HTMLs foram salvos.
-        """
-        # Aliases plurais ja foram popados em ``cjpg()``; chamada direta a
-        # ``cjpg_download()`` precisa fazer a pop tambem. ``_pop_cjpg_plural_aliases``
-        # e idempotente (no-op quando ``cjpg()`` ja rodou). Refs #232.
-        _pop_cjpg_plural_aliases(kwargs)
-
-        inp = apply_input_pipeline_search(
-            InputCJPGTJSP,
-            f"{type(self).__name__}.cjpg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            consume_pesquisa_aliases=True,
-            nullable_pesquisa=True,
-            max_anos=ESAJ_JANELA_ANOS,
-            origem_mensagem="O eSAJ",
-        )
-        # Roda apos o pipeline para validar o valor ja resolvido (caso o
-        # usuario passe `query=<string longa>`). InputCJPGTJSP nao tem
-        # ``max_length`` em ``pesquisa``, entao ordem antes/depois do
-        # pydantic e funcionalmente equivalente.
-        validate_pesquisa_length(inp.pesquisa, endpoint="CJPG")
-
-        path: str = cjpg_download_mod(
-            pesquisa=inp.pesquisa,
-            session=self.session,
-            u_base=self.u_base,
-            download_path=diretorio or self.download_path,
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            vara=inp.vara,
-            id_processo=inp.id_processo,
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            paginas=inp.paginas,
-        )
-        return path
-
-    def cjpg_parse(self, path: str):
-        """Parse downloaded CJPG HTML files into a DataFrame."""
-        return cjpg_parse_manager(path)
+    def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
+        return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
 
     # --- cpopg ----------------------------------------------------------
     # Kept as-is — unique to TJSP, not eSAJ-search-shaped.
 
-    def cpopg(
+    def cpopg(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGTJSP)
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
         *,
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
-        diretorio: str | None = None,
-    ):
+        diretorio: str | Path | None = None,
+        retomada: str | Path | None = None,
+    ) -> dict[str, pd.DataFrame]:
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.
 
         Args:
-            id_cnj (str | list[str]): Numero CNJ ou lista de numeros CNJ.
-            method (str): So ``"html"`` (paginas do eSAJ), o default. O
-                ``"api"`` foi removido e levanta ``ValueError``.
-            baixar_movimentacoes (bool): Com ``False``, nao baixa as
-                movimentacoes, e a tabela delas sai vazia (a pagina no formato
-                antigo ja traz a lista e sai completa). Cada processo custa uma
-                requisicao a mais por cinco movimentacoes, mais uma; desligar
-                poupa essas requisicoes. Default ``True``.
-            download_pecas (bool): Com ``True``, baixa tambem o PDF de cada
-                documento publico das movimentacoes, sem login: dois pedidos
-                por documento, feitos na sessao que acabou de listar as
-                movimentacoes, porque o eSAJ so libera documento ja listado.
-                Documento com senha do processo fica de fora. So com
+            id_cnj: Número CNJ ou coleção deles (lista, tupla, a coluna de um
+                DataFrame). O número inválido não derruba o lote: vira a linha
+                ``entrada_invalida`` de ``basicos``.
+            method: Só ``"html"`` (páginas do eSAJ), o default. O
+                ``"api"`` foi removido e levanta ``pydantic.ValidationError``.
+            baixar_movimentacoes: Com ``False``, não baixa as
+                movimentações, e a tabela delas sai vazia (a página no formato
+                antigo já traz a lista e sai completa). Cada processo custa uma
+                requisição a mais por cinco movimentações, mais uma; desligar
+                poupa essas requisições. Default ``True``.
+            download_pecas: Com ``True``, baixa também o PDF de cada
+                documento público das movimentações, sem login: dois pedidos
+                por documento, feitos na sessão que acabou de listar as
+                movimentações, porque o eSAJ só libera documento já listado.
+                Documento com senha do processo fica de fora. Só com
                 ``baixar_movimentacoes=True``. Default ``False``.
-            diretorio (str | None): Onde ficam os PDFs de ``download_pecas``,
-                que o exige: ``cpopg`` apaga a pasta de download ao terminar.
-                Os PDFs vao para
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Nao
-                pode ficar dentro de :attr:`download_path`. Default ``None``.
+            diretorio: Onde ficam os PDFs de ``download_pecas``,
+                que o exige: ``cpopg`` apaga ao terminar a pasta em que baixou.
+                Os PDFs vão para
+                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
+                Default ``None``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas,
+                assim que consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
         Raises:
-            ValueError: Quando ``method`` nao e suportado, quando nenhum
-                arquivo baixado pode ser lido (nenhum arquivo candidato no
-                diretorio de download, ou todos com erro de leitura; nesse
-                caso o diretorio de download nao e apagado), ou quando
-                ``download_pecas`` e ``diretorio`` nao combinam com os demais
-                argumentos.
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
+                quando ``download_pecas`` e ``diretorio`` não combinam com os
+                demais argumentos (:class:`~juscraper.courts.tjsp.schemas.InputCPOPGTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            ValueError: Quando há arquivos baixados, nenhum pode ser lido e
+                nenhum outro processo do lote falhou no download (nesse caso a
+                pasta da chamada não é apagada, e o erro traz o caminho dela).
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra execução,
+                antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                processo gravado; ``.resultado`` traz a tabela ``basicos`` da
+                pasta (as quatro saem de :meth:`cpopg_parse` com a pasta).
 
         Returns:
-            dict[str, pd.DataFrame]: Tabelas ``basicos``, ``partes``,
-            ``movimentacoes`` e ``peticoes_diversas``. ``basicos`` traz a
-            ``situacao`` do cabecalho ("Extinto", "Suspenso" etc.) e
-            ``movimentacoes`` traz a lista completa, que o download busca
-            pagina a pagina. Em ``movimentacoes``, ``cd_documento`` e
-            ``documento_publico`` dizem se a linha tem documento e se ele
-            abre sem senha; ``caminho_documento`` traz o PDF baixado, ou
-            ``None`` sem ``download_pecas``, para documento com senha e para
-            o que falhou (as falhas saem num ``UserWarning``).
+            Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
+                ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
+                cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
+                a lista completa, que o download busca página a página. Em
+                ``movimentacoes``, ``cd_documento`` e ``documento_publico``
+                dizem se a linha tem documento e se ele abre sem senha;
+                ``caminho_documento`` traz o PDF baixado, ou ``None`` sem
+                ``download_pecas``, para documento com senha e para o que falhou
+                (as falhas saem num ``UserWarning``).
+
+                Todo CNJ pedido, e só ele, aparece em ``basicos``. O ``cpopg``
+                baixa numa pasta nova, ``<download_path>/cpopg_composto/<data>_<sufixo>``,
+                e ao terminar apaga só ela: o que um ``cpopg_download``
+                anterior ou o usuário deixou em :attr:`download_path` não é
+                lido nem apagado. A coluna ``motivo_falha``
+                e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
+                linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
+                a consulta diz não ter o número, ``entrada_invalida``,
+                ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
+                ``resposta_inesperada``), e o arquivo baixado que não pode ser
+                lido sai ``resposta_inesperada``. As falhas de download e as de
+                leitura saem juntas num único ``UserWarning``. Com
+                ``retomada``, as tabelas são as da pasta, com as linhas na
+                ordem de ``id_cnj``, e os PDFs de ``download_pecas`` vão direto
+                para ``diretorio``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tabelas = tjsp.cpopg("0000000-00.0000.0.00.0000")
+            >>> partes = tabelas["partes"]
         """
-        self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
-        if download_pecas != (diretorio is not None):
-            raise ValueError(
-                "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
-                "cpopg apaga a pasta de download ao terminar."
+        inp = InputCPOPGTJSP.model_validate({
+            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
+            "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
+        })
+        self.method = inp.method
+        ids = inp.id_cnj
+        # Lote vazio: nada foi pedido, e o parse da pasta vazia levantaria.
+        if not ids:
+            return tabelas_vazias()
+        if inp.retomada is not None:
+            tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
+            avisar_falhas_da_pasta(
+                tabelas["basicos"], "id_processo", "TJSPScraper.cpopg", "Eles saem na tabela basicos",
             )
-        if diretorio is not None and Path(diretorio).resolve().is_relative_to(Path(self.download_path).resolve()):
-            raise ValueError(f"diretorio {diretorio!r} fica dentro de download_path, que cpopg apaga ao terminar.")
-        self.cpopg_download(
-            id_cnj, method, baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
-        )
-        result = self.cpopg_parse(self.download_path)
-        if diretorio is not None:
-            result["movimentacoes"] = _mover_documentos(result["movimentacoes"], self.download_path, diretorio)
-        shutil.rmtree(self.download_path)
+            return tabelas
+
+        # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
+        # ``with``: o erro ou a interrupção mantém a pasta, com os PDFs ainda
+        # não movidos, e o caminho dela vai numa nota.
+        with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
+            # Sem o aviso do download: o parse lê as falhas que ele gravou na
+            # pasta e avisa uma vez só, junto com as de leitura.
+            self._baixar_cpopg(
+                ids, str(pasta), baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
+            )
+            result = cpopg_parse_manager(str(pasta), metodo="TJSPScraper.cpopg", pedidos=ids)
+            if inp.diretorio is not None:
+                result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
+        shutil.rmtree(pasta)
         return result
 
-    def cpopg_download(
+    def cpopg_download(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGDownloadTJSP)
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         *,
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
-    ):
-        """Baixa as paginas HTML do CPOPG.
+        retomada: str | Path | None = None,
+    ) -> dict[str, str] | str:
+        """Baixa as páginas HTML do CPOPG.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros CNJ.
-            method: So ``"html"``, o default. Ver :meth:`cpopg`.
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
+            method: Só ``"html"``, o default. Ver :meth:`cpopg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
-            baixar_movimentacoes: Com ``False``, nao baixa as movimentacoes.
-                Ver :meth:`cpopg`. Um download com ``True`` no mesmo diretorio
+            baixar_movimentacoes: Com ``False``, não baixa as movimentações.
+                Ver :meth:`cpopg`. Um download com ``True`` no mesmo diretório
                 baixa de novo o processo salvo sem elas.
                 Default ``True``.
-            download_pecas: Com ``True``, grava tambem o PDF de cada documento
-                publico das movimentacoes em
+            download_pecas: Com ``True``, grava também o PDF de cada documento
+                público das movimentações em
                 ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Ver
-                :meth:`cpopg`. Um download com ``True`` no mesmo diretorio
-                baixa de novo o processo salvo com documento publico sem PDF,
-                e pede so os PDFs que faltam. Default ``False``.
-        """
-        self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
-        if isinstance(id_cnj, str):
-            id_cnj = [id_cnj]
-        cpopg_download_html(
-            id_cnj_list=id_cnj,
-            session=self.session,
-            u_base=self.u_base,
-            download_path=diretorio or self.download_path,
-            sleep_time=self.sleep_time,
-            get_links_callback=get_cpopg_download_links,
-            baixar_movimentacoes=baixar_movimentacoes,
-            download_pecas=download_pecas,
-        )
+                :meth:`cpopg`. Um download com ``True`` no mesmo diretório
+                baixa de novo o processo salvo com documento público sem PDF,
+                e pede só os PDFs que faltam. Default ``False``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                com as tabelas do :meth:`cpopg`, e não em HTML, assim que
+                consultado (os PDFs de ``download_pecas`` vão para
+                ``diretorio``), e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
 
-    def cpopg_parse(self, path: str):
-        """Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.
+        Returns:
+            ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem arquivo;
+                vazio quando todos foram baixados. Os motivos são os de
+                :meth:`cpopg`, e as falhas também saem num ``UserWarning``. Elas
+                ficam gravadas na pasta do download, e :meth:`cpopg_parse` as
+                devolve em ``basicos``, como o :meth:`cpopg`. Com ``retomada``,
+                a pasta dela, que :meth:`cpopg_parse` lê.
 
         Raises:
-            ValueError: Quando ``path`` e um diretorio e nenhum arquivo dele
-                pode ser lido, ou quando ``path`` e um arquivo com extensao
-                diferente de ``.html``. Ver :func:`cpopg_parse_manager`.
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
+                com ``download_pecas=True`` e ``baixar_movimentacoes=False``
+                (:class:`~juscraper.courts.tjsp.schemas.InputCPOPGDownloadTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
         """
-        return cpopg_parse_manager(path)
+        inp = InputCPOPGDownloadTJSP.model_validate({
+            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
+            "download_pecas": download_pecas, "retomada": retomada,
+        })
+        self.method = inp.method
+        if inp.retomada is not None:
+            base = str(diretorio or self.download_path)
+            pasta = self._cpopg_na_retomada(inp, base, diretorio)
+            # Da tabela, e não do índice (:func:`motivos_da_pasta`): o índice traz também o motivo da
+            # peça que falhou, que já sai no aviso das peças e não está em ``basicos``.
+            basicos = tabela_da_retomada(
+                pasta, lambda _: tabelas_vazias()["basicos"], tribunal="TJSP", metodo="cpopg",
+            )
+            avisar_falhas_da_pasta(
+                basicos, "id_processo", "TJSPScraper.cpopg_download", "Eles saem na tabela basicos de cpopg_parse",
+            )
+            return pasta
+        falhas = self._baixar_cpopg(
+            inp.id_cnj, str(diretorio or self.download_path),
+            baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
+        )
+        avisar_falhas_de_processo(
+            falhas, [], "TJSPScraper.cpopg_download",
+            "Esses processos ficam sem arquivo; cpopg_parse os devolve na tabela basicos",
+        )
+        return falhas
+
+    def _baixar_cpopg(  # noqa: PLR0913 - o lote, a pasta, as opções do download e a pasta da retomada
+        self,
+        ids: list,
+        pasta: str,
+        *,
+        baixar_movimentacoes: bool,
+        download_pecas: bool,
+        retomada: Retomada | None = None,
+        tabela_do_processo: TabelaDoProcesso | None = None,
+        pasta_pecas: str | Path | None = None,
+    ) -> dict[str, str]:
+        """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
+        return cpopg_download_html(
+            id_cnj_list=ids,
+            session=self.session,
+            u_base=self.u_base,
+            download_path=pasta,
+            sleep_time=self.sleep_time,
+            baixar_movimentacoes=baixar_movimentacoes,
+            download_pecas=download_pecas,
+            retomada=retomada,
+            tabela_do_processo=tabela_do_processo,
+            pasta_pecas=pasta_pecas,
+            intervalo=self.intervalo_entre_pedidos,
+        )
+
+    def _na_retomada(
+        self,
+        inp: InputCPOPGDownloadTJSP | InputCPOSGTJSP,
+        base: str,
+        metodo: Literal["cpopg", "cposg"],
+        baixar: Callable[[str, Retomada | None], object],
+        identidade: dict[str, Any] | None = None,
+    ) -> str:
+        """O lote com a pasta de ``inp.retomada``, sem o aviso; devolve a pasta.
+
+        ``baixar(raiz, retomada)`` baixa cada processo numa pasta da chamada,
+        ``raiz``, dentro de ``<base>/<metodo>_composto``, de onde ele vai lido
+        para a pasta da retomada e é apagado. O erro que para o lote com
+        arquivos ainda em ``raiz`` (o erro inesperado do parse de um processo)
+        mantém a pasta e a cita numa nota, como sem ``retomada``
+        (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`).
+        """
+        with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
+            pasta = str(baixar_com_retomada(
+                inp, tribunal="TJSP", metodo=metodo, unidade="item", identidade=identidade,
+                baixar=lambda retomada: baixar(str(raiz), retomada),
+            ))
+        shutil.rmtree(raiz)
+        return pasta
+
+    def _cpopg_na_retomada(self, inp: InputCPOPGDownloadTJSP, base: str, diretorio: str | Path | None) -> str:
+        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as quatro tabelas de cada processo.
+
+        Com ``download_pecas``, os PDFs vão direto para ``diretorio`` (ou
+        ``base``), onde o já baixado não é pedido de novo, e o processo cuja
+        peça falhou por motivo passageiro é pedido de novo na retomada
+        (:func:`~._falhas.baixar_processos`). O ``diretorio`` passado entra na
+        busca da pasta, resolvido: o ``cpopg`` e o ``cpopg_download`` com os
+        mesmos argumentos usam a mesma pasta, e o ``download_path`` temporário
+        de cada raspador não a prende a uma sessão.
+        """
+        destino = (diretorio or base) if inp.download_pecas else None
+        na_busca = str(Path(diretorio).resolve()) if inp.download_pecas and diretorio is not None else None
+
+        def baixar(raiz: str, retomada: Retomada | None) -> object:
+            def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+                tabelas = tabelas_do_processo(arquivos, sem_arquivo)
+                if destino is not None:
+                    tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
+                return tabelas
+
+            return self._baixar_cpopg(
+                inp.id_cnj, raiz, baixar_movimentacoes=inp.baixar_movimentacoes,
+                download_pecas=inp.download_pecas, retomada=retomada, tabela_do_processo=tabela_do_processo,
+                pasta_pecas=destino,
+            )
+
+        return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
+
+    def cpopg_parse(self, path: str | Path) -> dict[str, pd.DataFrame]:
+        """Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.
+
+        ``basicos`` traz a coluna ``motivo_falha``, como no :meth:`cpopg`:
+        o arquivo que não pode ser lido e o processo que
+        :meth:`cpopg_download` não baixou nessa pasta saem numa linha com o
+        motivo, e as falhas, num ``UserWarning``. A pasta de ``retomada``
+        se lê sem aviso, que sai no download.
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados por
+                :meth:`cpopg_download`, ou a pasta de ``retomada``.
+
+        Returns:
+            Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
+                ``movimentacoes`` e ``peticoes_diversas``.
+
+        Raises:
+            ValueError: Quando ``path`` é um diretório sem falha de download
+                registrada e nenhum arquivo dele pode ser lido, ou quando
+                ``path`` é um arquivo com extensão diferente de ``.html``. Ver
+                :func:`cpopg_parse_manager`.
+        """
+        if (Path(path) / MANIFESTO).is_file():
+            vazias = {
+                nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in tabelas_vazias().items()
+            }
+            tabelas = tabelas_da_retomada(path, vazias, tribunal="TJSP", metodo="cpopg")
+            # A junção põe as colunas na ordem em que aparecem; a ordem fixa é a de sem retomada.
+            tabelas["basicos"] = ordenar_basicos(tabelas["basicos"])
+            return tabelas
+        return cpopg_parse_manager(str(path))
 
     # --- cposg ----------------------------------------------------------
 
-    def cposg(self, id_cnj: str, method: Literal["html"] = "html"):
-        """Fetch a second-degree process by CNJ and return a DataFrame.
+    def cposg(
+        self, id_cnj: str | Iterable[str], method: Literal["html"] = "html", *, retomada: str | Path | None = None,
+    ) -> pd.DataFrame:
+        """Consulta processos de segundo grau pelo número CNJ.
 
-        ``method`` aceita só ``"html"``, o default; o ``"api"`` foi removido e
-        levanta ``ValueError``.
+        Todo CNJ pedido, e só ele, aparece no DataFrame. O ``cposg`` baixa
+        numa pasta nova, ``<download_path>/cposg_composto/<data>_<sufixo>``, e
+        ao terminar apaga só ela: o que um ``cposg_download`` anterior ou o
+        usuário deixou em :attr:`download_path` não é lido nem apagado. A
+        coluna ``motivo_falha`` é
+        ``None`` no processo lido; o CNJ que não foi baixado ganha uma linha
+        só com ``processo`` e o motivo (``nao_encontrado`` quando a consulta
+        de 2º grau não mostra o número, ``entrada_invalida``,
+        ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
+        ``resposta_inesperada``), e o arquivo baixado que não pode ser lido
+        sai ``resposta_inesperada``. As falhas de download e as de leitura
+        saem juntas num único ``UserWarning``.
+
+        Args:
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
+            method: Só ``"html"``, o default; o ``"api"`` foi removido.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                assim que consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
+
+        Returns:
+            Uma linha por processo pedido, com ``processo``, os dados do
+                processo e ``motivo_falha``. Com ``retomada``, a tabela da
+                pasta, com as linhas na ordem de ``id_cnj``.
+
+        Raises:
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``
+                (:class:`~juscraper.courts.tjsp.schemas.InputCPOSGTJSP`),
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra execução,
+                antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                processo gravado; ``.resultado`` traz a tabela da pasta.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
-        self.set_method(method)
-        path = self.download_path
-        self.cposg_download(id_cnj, method)
-        result = self.cposg_parse(path)
-        if Path(path).exists():
-            shutil.rmtree(path)
-        else:
-            logger.warning("[TJSP] Aviso: diretório %s não existe e não pôde ser removido.", path)
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
+        self.method = inp.method
+        ids = inp.id_cnj
+        if inp.retomada is not None:
+            tabela = self.cposg_parse(self._cposg_na_retomada(inp, self.download_path))
+            avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
+            return tabela
+        with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
+            # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
+            self._baixar_cposg(ids, str(pasta))
+            result = cposg_parse_manager(str(pasta), metodo="TJSPScraper.cposg", pedidos=ids)
+        shutil.rmtree(pasta)
         return result
 
     def cposg_download(
         self,
-        id_cnj: str | list,
+        id_cnj: str | Iterable[str],
         method: Literal["html"] = "html",
-        diretorio: str | None = None,
-    ):
-        """Baixa as paginas HTML do CPOSG.
+        diretorio: str | Path | None = None,
+        *,
+        retomada: str | Path | None = None,
+    ) -> dict[str, str] | str:
+        """Baixa as páginas HTML do CPOSG.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros CNJ.
-            method: So ``"html"``, o default. Ver :meth:`cposg`.
+            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
+            method: Só ``"html"``, o default. Ver :meth:`cposg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
+            retomada: Pasta da coleta retomável. Cada processo vai para ela
+                com as linhas do :meth:`cposg`, e não em HTML, assim que
+                consultado, e repetir a chamada com os mesmos
+                argumentos e a mesma pasta consulta só os que faltam ou que
+                falharam por motivo passageiro (``nao_encontrado`` e
+                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
+                "Resumable collection". Default ``None``.
+
+        Returns:
+            ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem
+                arquivo; vazio quando todos foram baixados. Os motivos são os de
+                :meth:`cposg`, e as falhas também saem num ``UserWarning``. Elas
+                ficam gravadas na pasta do download, e :meth:`cposg_parse` as
+                devolve no DataFrame, como o :meth:`cposg`. Com ``retomada``,
+                a pasta dela, que :meth:`cposg_parse` lê.
+
+        Raises:
+            pydantic.ValidationError: Quando ``method`` não é ``"html"``,
+                antes de qualquer pedido.
+            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
         """
-        self.set_method(method)
-        if isinstance(id_cnj, str):
-            id_cnj = [id_cnj]
-        cposg_download_html(
-            id_cnj_list=id_cnj,
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
+        self.method = inp.method
+        if inp.retomada is not None:
+            # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
+            motivos: dict[str, str] = {}
+            pasta = self._cposg_na_retomada(inp, str(diretorio or self.download_path), motivos)
+            avisar_falhas_de_processo(
+                motivos, [], "TJSPScraper.cposg_download", "Eles saem no DataFrame de cposg_parse",
+            )
+            return pasta
+        falhas = self._baixar_cposg(inp.id_cnj, str(diretorio or self.download_path))
+        avisar_falhas_de_processo(
+            falhas, [], "TJSPScraper.cposg_download",
+            "Esses processos ficam sem arquivo; cposg_parse os devolve no DataFrame",
+        )
+        return falhas
+
+    def _baixar_cposg(
+        self,
+        ids: list,
+        pasta: str,
+        *,
+        retomada: Retomada | None = None,
+        tabela_do_processo: TabelaDoProcesso | None = None,
+    ) -> dict[str, str]:
+        """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
+        return cposg_download_html(
+            id_cnj_list=ids,
             session=self.session,
             u_base=self.u_base,
-            download_path=diretorio or self.download_path,
+            download_path=pasta,
             sleep_time=self.sleep_time,
+            retomada=retomada,
+            tabela_do_processo=tabela_do_processo,
+            intervalo=self.intervalo_entre_pedidos,
         )
 
-    def cposg_parse(self, path: str):
-        """Parse downloaded CPOSG files into a DataFrame."""
-        return cposg_parse_manager(path)
+    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
+        """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
+
+        Em ``motivos``, quando dado, entram os de :func:`~._falhas.motivos_da_pasta`,
+        lidos antes de a pasta fechar.
+        """
+
+        def baixar(raiz: str, retomada: Retomada | None) -> None:
+            self._baixar_cposg(inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo)
+            if motivos is not None and retomada is not None:
+                motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
+
+        return self._na_retomada(inp, base, "cposg", baixar)
+
+    def cposg_parse(self, path: str | Path) -> pd.DataFrame:
+        """Lê os arquivos HTML baixados por :meth:`cposg_download`.
+
+        Com a coluna ``motivo_falha``, como no :meth:`cposg`: o arquivo que não
+        pode ser lido e o processo que :meth:`cposg_download` não baixou nessa
+        pasta saem numa linha com o motivo, e as falhas, num ``UserWarning``.
+        A pasta de ``retomada`` se lê sem aviso, que sai no download.
+
+        Args:
+            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
+                de ``retomada``.
+
+        Returns:
+            Uma linha por processo, com ``processo``, os dados do processo e
+                ``motivo_falha``.
+        """
+        return ler_pasta_do_esaj(
+            path,
+            lambda _: tabela_vazia(),
+            lambda pasta: cposg_parse_manager(str(pasta)),
+            tribunal="TJSP",
+            metodo="cposg",
+        )
 
 
 __all__ = ["QueryTooLongError", "TJSPScraper"]

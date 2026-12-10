@@ -1,0 +1,212 @@
+"""Mensagem de ``BotChallengeBlockedError`` e das subclasses que descrevem outro sintoma."""
+from __future__ import annotations
+
+import copy
+import pickle
+
+import pytest
+import requests
+
+from juscraper.aggregators.falcao.download import BuscaRecusadaPeloBackendError
+from juscraper.core.exceptions import (
+    BotChallengeBlockedError,
+    BuscaRecusadaError,
+    ExtraAusenteError,
+    InvalidJSONResponseError,
+    PaginaInesperadaError,
+    RetryExhaustedError,
+    TxtcaptchaAusenteError,
+    WafChallengeError,
+)
+from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
+from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
+from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
+from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
+from juscraper.courts.trf6.download import DesafioF5Error
+
+URL = "https://example.test/consulta"
+
+
+def test_mensagem_padrao_descreve_o_403():
+    erro = BotChallengeBlockedError("TRF3", URL, reference="18.abc")
+    assert erro.args == (
+        f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
+        "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
+        "(VPN, hotspot). Reference: 18.abc.",
+    )
+
+
+def test_mensagem_substitui_o_texto_padrao():
+    erro = BotChallengeBlockedError("TRF6", URL, bot_manager="F5", mensagem="desafio JavaScript")
+    assert erro.args == ("desafio JavaScript",)
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF6", URL, "F5", None)
+
+
+def test_waf_challenge_passa_a_propria_mensagem():
+    renovado = WafChallengeError("TJPE", URL)
+    sem_cookie = WafChallengeError("TJPE", URL, motivo="navegador ausente")
+    (mensagem_renovado,) = renovado.args
+    (mensagem_sem_cookie,) = sem_cookie.args
+    assert "renovacao do cookie" in mensagem_renovado
+    assert mensagem_sem_cookie.endswith("nao foi obtido: navegador ausente")
+    assert "403" not in mensagem_renovado + mensagem_sem_cookie
+    assert (renovado.tribunal, renovado.url) == ("TJPE", URL)
+    assert renovado.bot_manager == sem_cookie.bot_manager == "AWS WAF"
+
+
+def test_desafio_f5_passa_a_propria_mensagem():
+    erro = DesafioF5Error(URL)
+    (mensagem,) = erro.args
+    assert mensagem.startswith(f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {URL}")
+    assert (erro.tribunal, erro.bot_manager) == ("TRF6", "F5")
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [
+        BotChallengeBlockedError("TRF3", URL, reference="18.abc"),
+        BotChallengeBlockedError("Falcao", URL, bot_manager="CloudFront", mensagem="bloqueio"),
+        WafChallengeError("TJPE", URL, motivo="navegador ausente"),
+        DesafioF5Error(URL),
+        InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        InvalidJSONResponseError(URL, 200, 1, "application/json", "[]", forma_errada=True),
+        TJMTJSONInvalidoError(URL, 200, 1, "application/json", "[]", forma_errada=True),
+        RetryExhaustedError(503, 3),
+        ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"),
+        AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
+        DocumentoNaoPdfError("123", "não é PDF"),
+        PastaInesperadaError("123", "sem parametros"),
+        TJAPApiError("falhou", detalhe="banco fora"),
+        TJAPSecurityCheckError("A verificação de segurança falhou"),
+        PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
+        BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
+        TxtcaptchaAusenteError("TJMG"),
+        ExtraAusenteError("playwright", "govbr", uso="o login pelo gov.br", complemento="Ou passe um token."),
+    ],
+    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
+         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada",
+         "busca-recusada", "txtcaptcha-ausente", "extra-ausente"],
+)
+@pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
+def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
+    """``args`` só guarda a mensagem; o ``__init__`` pede outros argumentos."""
+    copia = copiar(erro)
+    assert type(copia) is type(erro)
+    assert copia.args == erro.args
+    assert vars(copia) == vars(erro)
+    assert str(copia) == str(erro)
+    # ``name`` e ``msg`` do ``ImportError`` não ficam no ``__dict__``.
+    assert getattr(copia, "name", None) == getattr(erro, "name", None)
+    assert getattr(copia, "msg", None) == getattr(erro, "msg", None)
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJAPApiError("falhou")],
+    ids=["esaj", "tjap"],
+)
+@pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
+def test_erro_com_init_proprio_preserva_causa(erro, copiar):
+    try:
+        raise erro from ValueError("causa original")
+    except type(erro) as capturado:
+        copia = copiar(capturado)
+
+    assert type(copia) is type(erro)
+    assert copia.args == erro.args
+    assert vars(copia) == vars(erro)
+    assert type(copia.__cause__) is ValueError
+    assert copia.__cause__.args == ("causa original",)
+
+
+@pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
+def test_recusa_que_tambem_e_http_error_sobrevive_a_pickle_e_copy(copiar):
+    """O formato do objeto é o do ``OSError``, base do ``requests.HTTPError``, e não o do ``ValueError``.
+
+    ``_recriar_sem_init`` usa o ``__new__`` da base em C (``ValueError.__new__`` levantaria ``TypeError``) e
+    repõe ``args``, que o ``OSError`` de ``__init__`` próprio deixa vazio.
+    """
+    resposta = requests.Response()
+    resposta.status_code = 400
+    resposta.url = URL
+    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta)
+
+    copia = copiar(erro)
+
+    assert type(copia) is type(erro)
+    assert copia.args == erro.args == ('Falcao pesquisa: o portal recusou a busca: "Erro"',)
+    assert str(copia) == str(erro)
+    assert (copia.mensagem_do_portal, copia.tribunal, copia.etapa, copia.url) == ("Erro", "Falcao", "pesquisa", URL)
+    assert copia.response.status_code == 400
+
+
+def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():
+    """Quem capturava ``ValueError`` (contagem) ou ``RuntimeError`` (TRF3) continua capturando."""
+    erro = PaginaInesperadaError("x", tribunal="STM", etapa="contagem")
+    assert isinstance(erro, ValueError)
+    assert isinstance(erro, RuntimeError)
+    assert (erro.tribunal, erro.etapa, erro.pagina, erro.url) == ("STM", "contagem", None, None)
+
+
+def test_busca_recusada_traz_a_mensagem_do_portal():
+    """A recusa é uma página inesperada com o texto do portal na mensagem."""
+    erro = BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL)
+    assert isinstance(erro, PaginaInesperadaError)
+    assert erro.args == ('TJSP cjpg: o portal recusou a busca: "Preencha ao menos um campo."',)
+    assert (erro.mensagem_do_portal, erro.tribunal, erro.etapa, erro.url) == (
+        "Preencha ao menos um campo.", "TJSP", "cjpg", URL,
+    )
+
+
+def test_bloqueio_guarda_a_referencia_do_bot_manager():
+    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e")
+
+    assert erro.reference == "18.6f2e"
+    assert str(erro).endswith(" Reference: 18.6f2e.")
+
+
+def test_json_invalido_junta_o_inicio_do_corpo_a_mensagem():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 3, "text/html", "<html>erro</html>")
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 3 tentativa(s) "
+        "(status 200, content-type 'text/html'). Início do corpo: '<html>erro</html>'"
+    )
+
+
+def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1)
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
+    )
+
+
+def test_json_fora_da_forma_diz_que_o_corpo_e_json():
+    """O corpo é JSON válido: a mensagem aponta a forma, não um corpo quebrado."""
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1, "application/json", "[]", forma_errada=True)
+
+    assert erro.forma_errada
+    assert str(erro) == (
+        "Resposta JSON fora da forma esperada em https://exemplo.test/api após 1 tentativa(s) "
+        "(status 200, content-type 'application/json'). Início do corpo: '[]'"
+    )
+
+
+@pytest.mark.parametrize("classe", [InvalidJSONResponseError, TJMTJSONInvalidoError])
+def test_json_invalido_de_pickle_antigo_nao_e_forma_errada(classe):
+    """O estado de antes do atributo não traz ``forma_errada``; o default de classe responde."""
+    erro = classe.__new__(classe)
+    erro.__setstate__({"url": URL, "status_code": 200, "attempts": 1, "content_type": None, "snippet": None})
+
+    assert erro.forma_errada is False
+
+
+def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
+    """Pickle de antes da causa encadeada guardava só ``__dict__`` como estado."""
+    erro = RetryExhaustedError.__new__(RetryExhaustedError)
+    erro.__setstate__({"status_code": 503, "attempts": 4})
+
+    assert (erro.status_code, erro.attempts) == (503, 4)
+    assert erro.__cause__ is None

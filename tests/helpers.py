@@ -134,7 +134,7 @@ def assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool = False) 
 # Date-filter kwarg sets, tried in order. After the #84 refactor each
 # tribunal's InputCJSG uses ``extra="forbid"``, so a tribunal that filters only
 # by julgamento (TJSP, TJES, ...) raises ``TypeError`` when handed
-# ``data_publicacao_*`` — and a publicação-only tribunal (TJBA, TJGO) does the
+# ``data_publicacao_*`` — and a publicação-only tribunal (TJBA) does the
 # reverse. The helpers below try each set and skip the ones the schema rejects;
 # the first accepted, non-empty result wins. ``_BOTH_DATES`` comes first so an
 # eSAJ-style tribunal that ANDs both (e.g. TJAM) still matches (publicação
@@ -211,6 +211,7 @@ def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
     (an unsupported date kwarg under ``extra="forbid"``) is *not* swallowed: it
     propagates so the caller can try the next date-filter set.
     """
+    df: pd.DataFrame | None
     try:
         df = scraper.cjsg("", **kwargs)
     except ValueError:

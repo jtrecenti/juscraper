@@ -8,10 +8,14 @@ corpo sintético, porque o ``requests`` só precisa do ``Location``.
 """
 from __future__ import annotations
 
+import re
+
 import responses
+from bs4 import BeautifulSoup
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 from juscraper.courts.trf3.cjsg_download import BASE_URL, BASES, INDEX_URL, PAGE_URL, SEARCH_URL
+from juscraper.courts.trf3.cjsg_parse import SELETOR_DOCUMENTO
 from tests._helpers import load_sample_bytes
 
 FIRST_PAGE_URL = BASE_URL + "Home/ListaResumida/1"
@@ -30,19 +34,29 @@ ABAS = {"turmas_recursais": "index_turmas_recursais.html"}
 
 
 def add_search(
-    payload: dict[str, str], first_page: str, *, base: str = "acordaos", aba: str | None = None
+    payload: dict[str, str],
+    first_page: str,
+    *,
+    base: str = "acordaos",
+    aba: str | bytes | None = None,
+    documentos: int | None = None,
 ) -> None:
     """Registra o GET de abertura, o POST (exato) e a página 1.
 
     ``aba`` troca o formulário servido no GET de abertura, para simular uma
-    aba que perdeu o dropdown de órgão; sem ele vale o de :data:`ABAS`.
+    aba que perdeu o dropdown de órgão; sem ele vale o de :data:`ABAS`. Em
+    ``bytes``, é o próprio corpo do formulário, montado no teste.
+    ``documentos`` completa a página 1 até esse número
+    (:func:`pagina_com_documentos`), para o ``tamanho_pagina`` diferente do
+    da captura.
     """
     indice = BASES[base][0]
     formulario = ABAS.get(base, "index_acordaos.html") if aba is None else aba
+    corpo_aba = formulario if isinstance(formulario, bytes) else sample(formulario)
     responses.add(
         responses.GET,
         INDEX_URL.format(indice=indice),
-        body=sample(formulario),
+        body=corpo_aba,
         status=200,
         content_type=HTML,
     )
@@ -56,19 +70,94 @@ def add_search(
     responses.add(
         responses.GET,
         FIRST_PAGE_URL,
-        body=sample(first_page),
+        body=sample(first_page)
+        if documentos is None
+        else pagina_com_documentos(sample(first_page).decode(), documentos),
         status=200,
         content_type=HTML,
         match=[query_param_matcher({"np": "0"})],
     )
 
 
-def add_page(pagina: int, nome: str) -> None:
+_CNJ_RE = re.compile(r"(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})")
+
+
+def pagina_distinta(html: str, pagina: int) -> str:
+    """O mesmo sample com outros processos, para servir como a ``pagina`` sem repetir outra.
+
+    O ``cjsg`` levanta quando uma página traz os mesmos documentos de outra
+    (o portal que ignora ``np``); os contratos que servem um sample só a
+    várias páginas marcam o processo de cada documento com o número da página.
+    """
+    return _CNJ_RE.sub(rf"\1/p{pagina}", html)
+
+
+def add_page(
+    pagina: int,
+    nome: str | None = None,
+    *,
+    distinta: bool = False,
+    corpo: bytes | None = None,
+    status: int = 200,
+) -> None:
+    """Registra a página ``pagina`` (``np``); ``distinta`` passa o sample por :func:`pagina_distinta`.
+
+    ``corpo`` serve um corpo montado no teste no lugar do sample ``nome``, e
+    ``status`` troca o 200 (o 403 do Akamai, por exemplo).
+    """
+    if corpo is None:
+        assert nome is not None, "add_page precisa do sample ``nome`` ou do ``corpo``"
+        corpo = sample(nome)
     responses.add(
         responses.GET,
         PAGE_URL,
-        body=sample(nome),
-        status=200,
+        body=pagina_distinta(corpo.decode("utf-8"), pagina).encode("utf-8") if distinta else corpo,
+        status=status,
         content_type=HTML,
         match=[query_param_matcher({"np": str(pagina)})],
     )
+
+
+def corpo_busca(**campos: str) -> dict[str, str]:
+    """POST body of the portal with every field empty or at its default."""
+    body = {
+        "txtPesquisaLivre": "",
+        "chkAcordaos": "on",
+        "chkMostrarLista": "on",
+        "opcaoQtdePagina": "10",
+        "numero": "",
+        "magistrado": "0",
+        "data_inicial": "",
+        "data_final": "",
+        "data_tipo": "1",
+        "classe": "0",
+        "orgao": "0",
+        "ementa": "",
+        "indexacao": "",
+        "hdnMagistrado": "",
+        "hdnClasse": "",
+        "hdnOrgao": "",
+        "hdnOrgaoJef": "",
+    }
+    body.update(campos)
+    return body
+
+
+def pagina_com_documentos(html: str, n: int) -> str:
+    """O sample com ``n`` documentos: os dele, repetidos com outro processo até ``n``.
+
+    Os samples foram capturados com 10 por página, e numa busca de várias
+    páginas a página 1 tem de trazer o ``tamanho_pagina`` pedido
+    (``exigir_pagina_cheia``): os contratos de 30 e 50 por página servem a
+    página 1 completada.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    documentos = soup.select(SELETOR_DOCUMENTO)
+    ultimo = documentos[-1]
+    for indice in range(len(documentos), n):
+        marcado = _CNJ_RE.sub(rf"\1/c{indice}", str(documentos[indice % len(documentos)]))
+        copia = BeautifulSoup(marcado, "html.parser").select_one(SELETOR_DOCUMENTO)
+        assert copia is not None
+        ultimo.insert_after(copia)
+        ultimo = copia
+    return str(soup)

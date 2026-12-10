@@ -10,16 +10,19 @@ Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasil
 
 ## 📦 Instalação
 
-### Via PyPI (Recomendado)
+### Com uv (recomendado)
+
+O [uv](https://docs.astral.sh/uv/) instala o juscraper e as dependências em poucos segundos, bem mais rápido que o `pip`.
+
+```bash
+uv add juscraper           # em um projeto gerenciado pelo uv
+uv pip install juscraper   # em um ambiente virtual já existente
+```
+
+### Com pip
 
 ```bash
 pip install juscraper
-```
-
-### Com uv
-
-```bash
-uv add juscraper
 ```
 
 ### Versão de Desenvolvimento
@@ -55,17 +58,18 @@ dados.head()
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
 | STF      | contar_decisoes, listar_decisoes |
-| TJAC     | cjsg, baixar_acordao, baixar_acordaos |
+| TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
+| STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
+| TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
 | TJAP     | cjsg ⚠️ |
 | TJBA     | cjsg |
-| TJCE     | cjsg |
+| TJCE     | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
-| TJGO     | cjsg |
 | TJMG     | cposg, cjsg |
-| TJMS     | cjsg |
+| TJMS     | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT     | cjsg |
 | TJPA     | cjsg |
 | TJPB     | cjsg |
@@ -78,10 +82,10 @@ dados.head()
 | TJRR     | cjsg |
 | TJRS     | cjsg |
 | TJSC     | cjsg |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
 | TJTO     | cjsg, cjpg, cjsg_ementa |
-| TRF1     | cpopg |
-| TRF3     | cpopg, cjsg |
+| TRF1     | cpopg, cposg |
+| TRF3     | cpopg, cposg, cjsg |
 | TRF5     | cpopg |
 | TRF6     | cpopg |
 
@@ -99,14 +103,20 @@ dados.head()
 
 > ⚠️ **TJAP — `cjsg` indisponível:** desde ~2026 a busca de jurisprudência do TJAP (plataforma Tucujuris) passou a exigir um CAPTCHA [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Como o raspador faz requisições HTTP puras (sem navegador), não há como gerar o token e o backend responde `"A verificação de segurança falhou"`. Nesse caso `cjsg` levanta `TJAPSecurityCheckError` com a explicação, em vez de retornar vazio silenciosamente. Não há solução pela API pública. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — `cjsg` sem resultados:** desde 12/11/2026 (Projudi 3.194.1) a busca de jurisprudência do TJGO valida no servidor o token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), que o raspador não envia. Sem ele, o portal devolve a busca vazia, sem mensagem de erro, e `cjsg`/`cjsg_download` emitem `UserWarning` explicando o bloqueio. O portal responde do mesmo jeito a uma busca que de fato não tem resultados, por isso o aviso sai em toda busca vazia.
+> ⚠️ **TJGO — sem raspador:** desde 12/11/2026 (Projudi 3.194.1), a [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurisprudencia) só traz resultados numa sessão que passou pelo [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Sem ela, o portal devolve toda busca vazia (HTTP 200), igual a uma busca que de fato não encontrou nada. O desafio pede o clique de uma pessoa, e a Cloudflare recusa o clique num navegador controlado por automação (revalidado em 10/12/2026). O juscraper não resolve captcha interativo nem usa serviços pagos de resolução, e o raspador do TJGO foi retirado: `jus.scraper("tjgo")` levanta `ValueError` com essa explicação. Diagnóstico em [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md); ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+
+> ⚠️ **TSE — sem busca de jurisprudência:** a pesquisa do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/) exige um token de CAPTCHA validado no servidor, que o raspador, por fazer requisições HTTP puras (sem navegador), não tem como gerar; sem ele, a API responde `"Falha na verificação antirrobô."` (sonda de 16/11/2026). O raspador cobre o que o portal entrega sem CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão pelo código dela, `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários códigos, e os catálogos do formulário (`listar_classes`, `listar_relatores`, `listar_eleicoes` e `listar_normas`). O portal dos TREs usa os mesmos serviços, com o mesmo CAPTCHA na busca: o inteiro teor de uma decisão de TRE baixa pelo código dela, e os catálogos aceitam `tribunal="tre-sp"` (ou `"tres"`, os 27 juntos). `cjsg` levanta `NotImplementedError` com essa explicação. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+
+> ⚠️ **TJSE — sem raspador:** a [busca de jurisprudência do TJSE](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) exige um token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Sem ele, o portal responde `"Captcha inválido"` (HTTP 200) a qualquer busca, e não há outra rota pública de busca. O desafio pede o clique de uma pessoa ("Confirme que é humano") mesmo num Chrome com janela controlado por automação, então nem um navegador resolveria (revalidado em 10/12/2026). O juscraper não usa serviços pagos de resolução de captcha. `jus.scraper("tjse")` levanta `ValueError` com essa explicação. Diagnóstico completo, com o script de reprodução, em [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
+
+> ⚠️ **STM — bloqueio por IP:** o [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica atrás de um WAF que recusou todos os pedidos de um IP de datacenter fora do Brasil, com uma página "Request Rejected" em HTTP 200 (sonda de 16/11/2026). Nesse caso `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam `BotChallengeBlockedError`, e `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` encerram o lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levanta `ColetaParcialError`); tente de outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes`, `pautas`) vêm do eproc de 2º grau, que não fica atrás desse WAF.
 
 <!-- status:inicio -->
 ## Implementações e status
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-11-14.
+Tabelas geradas em 2026-12-10.
 
 [Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
 
@@ -116,21 +126,35 @@ Tabelas geradas em 2026-11-14.
 |---|---|---|---|---|
 | STF | `listar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | STF | `contar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| STM | `cjsg` | Não verificado | - | - |
+| STM | `listar_processos` | Não verificado | - | - |
+| STM | `movimentacoes` | Não verificado | - | - |
+| STM | `baixar_modais` | Não verificado | - | - |
+| STM | `listar_sessoes` | Não verificado | - | - |
+| STM | `pautas` | Não verificado | - | - |
+| STM | `baixar_inteiro_teor` | Não verificado | - | - |
+| STM | `baixar_inteiros_teores` | Não verificado | - | - |
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJAC | `baixar_acordao` | Não verificado | - | - |
-| TJAC | `baixar_acordaos` | Não verificado | - | - |
+| TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
+| TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJCE | `baixar_acordao` | Não verificado | - | - |
+| TJCE | `baixar_acordaos` | Não verificado | - | - |
 | TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJES | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJES | `cjpg` | Não verificado (último: Degradado) | 2026-10-03 | 2026-11-02 |
-| TJGO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMS | `cjpg` | Não verificado | - | - |
+| TJMS | `baixar_acordao` | Não verificado | - | - |
+| TJMS | `baixar_acordaos` | Não verificado | - | - |
+| TJMS | `baixar_sentenca` | Não verificado | - | - |
+| TJMS | `baixar_sentencas` | Não verificado | - | - |
 | TJMT | `cjsg` | Funcionando | 2026-11-14 | 2026-12-14 |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -150,15 +174,21 @@ Tabelas geradas em 2026-11-14.
 | TJSP | `cjpg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `baixar_acordao` | Não verificado | - | - |
 | TJSP | `baixar_acordaos` | Não verificado | - | - |
+| TJSP | `baixar_acordao_por_processo` | Não verificado | - | - |
+| TJSP | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJSP | `baixar_sentenca` | Não verificado | - | - |
 | TJSP | `baixar_sentencas` | Não verificado | - | - |
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TRF1 | `cposg` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
+| TRF3 | `cposg` | Não verificado | - | - |
 | TRF3 | `cjsg` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TSE | `baixar_inteiro_teor` | Não verificado | - | - |
+| TSE | `baixar_inteiros_teores` | Não verificado | - | - |
 
 ### Agregadores
 
@@ -270,14 +300,6 @@ Retornou 20 registros com processo e classe preenchidos, mas ementa e acordao es
 Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1036)
-
-#### TJGO: `cjsg`
-
-A busca devolveu DataFrame vazio, e a resposta HTTP 200 contém o formulário de pesquisa sem resultados. O formulário carrega um widget Cloudflare Turnstile que preenche o campo g-recaptcha-response antes da busca, e a página menciona validação desse token no servidor; o raspador envia o campo vazio. A exigência do token é a causa provável do retorno vazio, também observado nas duas buscas de 03/10. Não foi testada busca com token válido.
-
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L193)
 
 #### TJMG: `cjsg`
 
@@ -546,6 +568,8 @@ jusbr.auth_govbr()
 
 O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`), legível só pelo dono do arquivo, e as próximas instâncias do JusBR e do PDPJ o carregam sem novo login. Quando o portal entrega refresh token, o access token é renovado sozinho antes de vencer. Se o navegador não for encontrado, informe o executável em `auth_govbr(navegador=...)`. O login exige navegador com janela e não roda no Google Colab nem em CI; nesses ambientes, passe o token em `auth(token)` ou na variável de ambiente `PDPJ_JWT` (o JusBR também aceita `JUSBR_JWT`).
 
+No JusBR, `auth_firefox()` aproveita a sessão do SSO já aberta no Firefox e exige o extra `firefox` (`pip install 'juscraper[firefox]'`).
+
 ### Notebooks de Exemplo
 
 > [!WARNING]
@@ -559,7 +583,6 @@ O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/j
 - [Exemplo TJCE](docs/notebooks/tjce.ipynb)
 - [Exemplo TJDFT](docs/notebooks/tjdft.ipynb)
 - [Exemplo TJES](docs/notebooks/tjes.ipynb)
-- [Exemplo TJGO](docs/notebooks/tjgo.ipynb)
 - [Exemplo TJMG](docs/notebooks/tjmg.ipynb)
 - [Exemplo TJMS](docs/notebooks/tjms.ipynb)
 - [Exemplo TJMT](docs/notebooks/tjmt.ipynb)
@@ -579,6 +602,8 @@ O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/j
 - [Exemplo TRF3](docs/notebooks/trf3.ipynb)
 - [Exemplo TRF5](docs/notebooks/trf5.ipynb)
 - [Exemplo TRF6](docs/notebooks/trf6.ipynb)
+- [Exemplo TSE](docs/notebooks/tse.ipynb)
+- [Exemplo STM](docs/notebooks/stm.ipynb)
 - [Exemplo Datajud](docs/notebooks/datajud.ipynb)
 - [Exemplo Falcao](docs/notebooks/falcao.ipynb)
 - [Exemplo JusBR](docs/notebooks/jusbr.ipynb)

@@ -1,79 +1,73 @@
-"""Capture cpopg samples for TRF3 against the live PJe deployment.
+"""Captura samples do ``cpopg`` e do ``cposg`` do TRF3 contra a API real.
 
-Run from repo root::
+Rodar a partir da raiz do repositório::
 
-    python -m tests.fixtures.capture.trf3
+    uv run python -m tests.fixtures.capture.trf3
 
-Writes ``form_initial.html``, ``search_one_result.html``,
-``search_no_results.html`` and ``detail_normal.html`` to
-``tests/trf3/samples/cpopg/`` for the offline contract tests.
+Passa pelos helpers de produção em :mod:`juscraper.courts._pje_api.download`
+(``baixar_processo``, ``baixar_documento``) com um ``request_fn`` que grava
+cada resposta crua. Se a API mudar de forma, a captura quebra antes de os
+samples ficarem velhos.
 
-Goes through the *real* scraper helpers in
-:mod:`juscraper.courts._trf.download` — using the same payload-builder and
-field-extraction code as the production code path, so any drift between the
-scraper and what the live tribunal actually accepts breaks this script first
-(instead of silently producing stale samples).
+Arquivos gravados em ``tests/trf3/samples/<endpoint>/``, um por requisição:
+
+* ``<cenario>_busca.json``: envelope de ``/v1/processos?numeroProcesso=...``;
+* ``<cenario>_dados.json``: envelope de ``/v1/processos/<id>/dados``;
+* ``<cenario>_<recurso>_page_<n>.json``: página ``n`` (0-based, o valor do
+  parâmetro ``page``) de cada recurso paginado.
+
+O sample de peça (``cpopg_pecas/documento.pdf``) é o PDF do primeiro
+documento do cenário ``paginado`` do ``cpopg``.
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import juscraper as jus
-from juscraper.courts._trf.download import (
-    build_search_payload,
-    extract_ca_token,
-    extract_form_field_ids,
-    fetch_detail,
-    fetch_form,
-    submit_search,
-)
-from juscraper.utils.cnj import clean_cnj, format_cnj
+from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
+from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
+
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+SAMPLES = REPO_ROOT / "tests" / "trf3" / "samples"
 
-# Single-result CNJ taken from data/amostra_jf_primeiro_grau.csv — an active
-# JEF process (São José do Rio Preto / SP) likely to keep returning a hit.
-FOUND_CNJ = "50059460920254036324"
-
-# Synthetic CNJ shaped like a TRF3 process so the form mask validation passes;
-# backend returns an empty Ajax fragment with no ca token.
-MISSING_CNJ = "00000000020994030000"
+# Cenários de cada endpoint: (nome do cenário, CNJ formatado).
+# - paginado: JEF de Barueri com 70 movimentações (5 páginas).
+# - normal: movimentações em várias páginas e polo ativo vazio no 1º grau (a
+#   API devolve ``pageInfo.last = 0`` para recurso sem itens). O CNJ existe
+#   nos dois graus: cumprimento de sentença no 1º, apelação cível no 2º.
+# - erro_recurso: mandado de segurança cujo ``poloPassivo`` a API responde com
+#   500 a toda tentativa. Não há sample desse recurso; o contrato simula o 500.
+# - pagina_unica: agravo de instrumento com todos os recursos numa página só.
+#   O ``poloPassivo`` dele também responde 500.
+# - sem_resultado: CNJ que a busca não acha naquele grau.
+CENARIOS: dict[str, list[tuple[str, str]]] = {
+    "cpopg": [
+        ("paginado", "5003536-21.2025.4.03.6342"),
+        ("normal", "5021122-65.2018.4.03.6100"),
+        ("erro_recurso", "5025507-75.2026.4.03.6100"),
+        ("sem_resultado", "0000000-00.2099.4.03.0000"),
+    ],
+    "cposg": [
+        ("normal", "5021122-65.2018.4.03.6100"),
+        ("pagina_unica", "5026242-75.2026.4.03.0000"),
+        ("sem_resultado", "5003536-21.2025.4.03.6342"),
+    ],
+}
+APLICACOES = {"cpopg": APLICACAO_1G, "cposg": APLICACAO_2G}
 
 
 def main() -> None:
-    """Capture cpopg samples for TRF3."""
-    dest = REPO_ROOT / "tests" / "trf3" / "samples" / "cpopg"
-    dest.mkdir(parents=True, exist_ok=True)
+    """Captura os samples do TRF3."""
     scraper = jus.scraper("trf3", sleep_time=0.5)
+    brutos_1g = capturar_endpoint(scraper, APLICACOES["cpopg"], CENARIOS["cpopg"], SAMPLES / "cpopg", logger)
+    capturar_endpoint(scraper, APLICACOES["cposg"], CENARIOS["cposg"], SAMPLES / "cposg", logger)
 
-    form_html = fetch_form(scraper, scraper.BASE_URL)
-    (dest / "form_initial.html").write_text(form_html, encoding="utf-8")
-    field_ids = extract_form_field_ids(form_html, scraper.CLASSE_FIELD_NAME)
-    print(f"[trf3] field ids: {field_ids}")
-
-    found_payload = build_search_payload(
-        format_cnj(clean_cnj(FOUND_CNJ)), field_ids, scraper._classe_payload_fields(field_ids)
-    )
-    found_html = submit_search(scraper, scraper.BASE_URL, found_payload)
-    (dest / "search_one_result.html").write_text(found_html, encoding="utf-8")
-    ca = extract_ca_token(found_html)
-    if not ca:
-        raise RuntimeError(
-            f"[trf3] sample capture failed: no ca token for {FOUND_CNJ!r} — "
-            "process may have been archived or sigilo-protected."
-        )
-    print(f"[trf3]   found ca token: {ca}")
-
-    detail_html = fetch_detail(scraper, scraper.BASE_URL, ca)
-    (dest / "detail_normal.html").write_text(detail_html, encoding="latin-1")
-
-    missing_payload = build_search_payload(
-        format_cnj(clean_cnj(MISSING_CNJ)), field_ids, scraper._classe_payload_fields(field_ids)
-    )
-    missing_html = submit_search(scraper, scraper.BASE_URL, missing_payload)
-    (dest / "search_no_results.html").write_text(missing_html, encoding="utf-8")
-    print(f"[trf3] ALL samples written to {dest}")
+    capturar_peca(scraper, APLICACAO_1G, brutos_1g["paginado"], SAMPLES / "cpopg_pecas" / "documento.pdf", logger)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()
