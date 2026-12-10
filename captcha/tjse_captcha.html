@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -157,6 +157,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#why-juscraper-cannot-automate-this-site" id="toc-why-juscraper-cannot-automate-this-site" class="nav-link" data-scroll-target="#why-juscraper-cannot-automate-this-site">Why juscraper cannot automate this site</a></li>
   <li><a href="#reproduction" id="toc-reproduction" class="nav-link" data-scroll-target="#reproduction">Reproduction</a></li>
+  <li><a href="#revalidation-2026-12-10" id="toc-revalidation-2026-12-10" class="nav-link" data-scroll-target="#revalidation-2026-12-10">Revalidation (2026-12-10)</a></li>
   <li><a href="#status" id="toc-status" class="nav-link" data-scroll-target="#status">Status</a></li>
   </ul></li>
   </ul>
@@ -186,51 +187,107 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="tjse-jurisprudence-search" class="level1">
 <h1>TJSE Jurisprudence Search</h1>
-<p>The TJSE jurisprudence search at <a href="https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse" class="uri">https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse</a> uses <strong>Cloudflare Turnstile</strong>, an interactive captcha, and the backend <strong>does validate the token</strong>. A POST without a valid <code>cf-turnstile-response</code> field returns an HTTP 200 page with the error message:</p>
+<p>The TJSE jurisprudence search at <a href="https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse" class="uri">https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse</a> uses <strong>Cloudflare Turnstile</strong>, an interactive captcha, and the backend <strong>does validate the token</strong>. The widget (sitekey <code>0x4AAAAAABm4wVSbc9uzC01E</code>) writes the token into the hidden field <code>turnstile-hidden</code> of the <code>frmPrincipal</code> form. A POST without a valid token returns an HTTP 200 page with the error message:</p>
 <pre><code>&lt;span class="ui-messages-error-summary"&gt;Captcha inválido&lt;/span&gt;</code></pre>
+<p>This page is a refusal, not a search without results.</p>
 <section id="why-juscraper-cannot-automate-this-site" class="level2">
 <h2 class="anchored" data-anchor-id="why-juscraper-cannot-automate-this-site">Why juscraper cannot automate this site</h2>
-<p>Cloudflare Turnstile is an interactive captcha — it relies on browser fingerprinting, JavaScript execution, and Cloudflare challenge flows to issue tokens. The juscraper project only supports:</p>
+<p>Cloudflare Turnstile is an interactive captcha — it relies on browser fingerprinting, JavaScript execution, and Cloudflare challenge flows to issue tokens. On this portal it does not issue the token silently, even to a real browser driven by automation (see “Revalidation” below): it shows the “Confirme que é humano” checkbox and waits for a person to click it. The juscraper project only supports:</p>
 <ol type="1">
-<li>Sites whose captcha is decorative (backend does not validate the token). TJRJ and TJGO fall in this group.</li>
+<li>Sites whose captcha is decorative (backend does not validate the token). TJRJ and TJGO fell in this group (TJGO started validating its Turnstile token on 2026-11-12).</li>
 <li>Sites with text-based image captchas that can be decoded by <a href="https://github.com/jtrecenti/txtcaptcha"><code>txtcaptcha</code></a>.</li>
+<li>Challenges a browser solves without a person, such as the AWS WAF challenge of STF and TJPE (<code>waf</code> extra).</li>
 </ol>
-<p>Interactive captchas such as Turnstile, reCAPTCHA v2/v3 and hCaptcha are explicitly out of scope. We do not use paid anti-captcha services and do not ship browser-automation-based scrapers.</p>
+<p>Interactive captchas such as Turnstile, reCAPTCHA v2/v3 and hCaptcha are out of scope. We do not use paid anti-captcha services.</p>
 </section>
 <section id="reproduction" class="level2">
 <h2 class="anchored" data-anchor-id="reproduction">Reproduction</h2>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> requests, re</span>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> requests.Session()</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>s.headers.update({<span class="st">"User-Agent"</span>: <span class="st">"Mozilla/5.0"</span>})</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> s.get(</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> requests</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>URL <span class="op">=</span> (</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/"</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"consultarJurisprudencia.tjse"</span>,</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    timeout<span class="op">=</span><span class="dv">60</span>,</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>vs <span class="op">=</span> re.search(</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="vs">r'name="javax\.faces\.ViewState"[^&gt;]*value="([^"]+)"'</span>, r.text</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>).group(<span class="dv">1</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> {</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"frmPrincipal"</span>: <span class="st">"frmPrincipal"</span>,</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"itTermos"</span>: <span class="st">"dano moral"</span>,</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorTipoDocumento"</span>: <span class="st">"AC"</span>,</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorCompetencia"</span>: <span class="st">"SG"</span>,</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorTipoPeriodo"</span>: <span class="st">"DI"</span>,</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"cf-turnstile-response"</span>: <span class="st">""</span>,</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"btPesquisar"</span>: <span class="st">""</span>,</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"javax.faces.ViewState"</span>: vs,</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>r2 <span class="op">=</span> s.post(r.url, data<span class="op">=</span>data, timeout<span class="op">=</span><span class="dv">60</span>)</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">"Captcha inv"</span> <span class="kw">in</span> r2.text  <span class="co"># server-side validation</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"consultarJurisprudencia.tjse"</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> requests.Session()</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>s.headers.update({<span class="st">"User-Agent"</span>: <span class="st">"Mozilla/5.0"</span>})</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> s.get(URL, timeout<span class="op">=</span><span class="dv">60</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>vs <span class="op">=</span> re.search(</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="vs">r'name="javax\.faces\.ViewState"[^&gt;]*value="([^"]+)"'</span>, r.text</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>).group(<span class="dv">1</span>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> {</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"frmPrincipal"</span>: <span class="st">"frmPrincipal"</span>,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"itTermos"</span>: <span class="st">"dano moral"</span>,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorTipoDocumento"</span>: <span class="st">"AC"</span>,</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorCompetencia"</span>: <span class="st">"SG"</span>,</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sorTipoPeriodo"</span>: <span class="st">"DI"</span>,</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"turnstile-hidden"</span>: <span class="st">""</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"btPesquisar"</span>: <span class="st">""</span>,</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"javax.faces.ViewState"</span>: vs,</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>r2 <span class="op">=</span> s.post(URL, data<span class="op">=</span>data, timeout<span class="op">=</span><span class="dv">60</span>)</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">"Captcha inv"</span> <span class="kw">in</span> r2.text  <span class="co"># server-side validation</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="revalidation-2026-12-10" class="level2">
+<h2 class="anchored" data-anchor-id="revalidation-2026-12-10">Revalidation (2026-12-10)</h2>
+<p>Tested from a residential IP in Brazil. The portal answers directly (<code>Server: Apache</code>), without a Cloudflare interstitial; the Turnstile widget is embedded in the search form.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Attempt</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>POST with <code>turnstile-hidden</code> empty</td>
+<td>HTTP 200, “Captcha inválido”</td>
+</tr>
+<tr class="even">
+<td>POST without the <code>turnstile-hidden</code> field</td>
+<td>HTTP 200, “Captcha inválido”</td>
+</tr>
+<tr class="odd">
+<td>POST with a fake token in <code>turnstile-hidden</code></td>
+<td>HTTP 200, “Captcha inválido”</td>
+</tr>
+<tr class="even">
+<td>POST with the “Pesquisar na ementa + voto” button (<code>btPesquisarVoto</code>)</td>
+<td>HTTP 200, “Captcha inválido”</td>
+</tr>
+<tr class="odd">
+<td>PrimeFaces AJAX request (<code>javax.faces.partial.ajax=true</code>)</td>
+<td>HTTP 200 partial response, “Captcha inválido”</td>
+</tr>
+<tr class="even">
+<td>GET <code>resultadoJurisprudencia.tjse</code> after the refused search</td>
+<td>HTTP 302 back to the search form</td>
+</tr>
+<tr class="odd">
+<td>Google Chrome driven by Playwright, headless, 40 s</td>
+<td>no token; the “Confirme que é humano” checkbox is shown</td>
+</tr>
+<tr class="even">
+<td>Google Chrome driven by Playwright, with a window, 40 s</td>
+<td>no token; the same checkbox is shown</td>
+</tr>
+</tbody>
+</table>
+<p>The 2026-04-11 diagnosis named the field <code>cf-turnstile-response</code>; the form now uses <code>turnstile-hidden</code>, filled by the widget’s callback. The validation did not change. No other public search route was found on the TJSE site.</p>
 </section>
 <section id="status" class="level2">
 <h2 class="anchored" data-anchor-id="status">Status</h2>
 <ul>
-<li><strong>Date checked:</strong> 2026-04-11</li>
-<li><strong>Type:</strong> Cloudflare Turnstile (interactive)</li>
+<li><strong>First checked:</strong> 2026-04-11</li>
+<li><strong>Last checked:</strong> 2026-12-10</li>
+<li><strong>Type:</strong> Cloudflare Turnstile (interactive, asks a person to click)</li>
 <li><strong>Backend validates token:</strong> yes</li>
-<li><strong>Decision:</strong> not supported</li>
+<li><strong>Decision:</strong> not supported. <code>jus.scraper("tjse")</code> raises <code>ValueError</code> with this explanation and a link to this page.</li>
 </ul>
 
 
