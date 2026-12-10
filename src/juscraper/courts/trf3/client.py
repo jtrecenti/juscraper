@@ -260,10 +260,12 @@ class TRF3Scraper(PJeAPIScraper):
         com ``sleep_time`` entre páginas.
 
         Com o extra ``juscraper[tls]`` instalado, as requisições saem com o
-        TLS do Chrome, como no :meth:`cpopg`. O extra é opcional aqui: sem
-        ele, a busca usa o ``requests``, que o Akamai do portal atende de IP
-        residencial, mas deixa sem resposta até o timeout de IP de
-        datacenter (medido em 15/11/2026).
+        TLS do Chrome, como no :meth:`cpopg`. Instale o extra: sem ele, a
+        busca usa o ``requests``, que o Akamai do portal deixou sem resposta
+        até o timeout de IP de datacenter (15/11/2026) e também de IP
+        residencial (09/12/2026). O extra não é exigido, porque de outra rede
+        o ``requests`` pode passar; o timeout do primeiro pedido sem ele
+        traz uma nota com a instalação.
 
         Args:
             pesquisa: Texto da pesquisa livre, com os operadores do
@@ -359,6 +361,10 @@ class TRF3Scraper(PJeAPIScraper):
                 página com documentos e total de resultados ilegível.
             BotChallengeBlockedError: A Akamai bloqueou o IP (HTTP 403
                 ``Access Denied``).
+            requests.Timeout: O portal não respondeu depois das tentativas
+                do perfil ``"cjsg"``. Sem o extra ``juscraper[tls]``, o erro
+                do primeiro pedido traz uma nota que manda instalá-lo. Com a
+                conexão caída, ``requests.ConnectionError``, com a mesma nota.
             RuntimeError: O portal devolveu a página de sessão expirada, ou
                 respondeu 200 com uma página que não é a lista de resultados
                 (formulário de busca, manutenção), na primeira página ou nas

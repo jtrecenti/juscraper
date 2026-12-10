@@ -138,6 +138,8 @@ pytest -m integration                        # roda tudo; bloqueio Akamai vira x
 
 O hook é coberto por `tests/test_anti_bot_marker.py` (offline, via `pytester`), que reusa a implementação real e afirma os três casos: bloqueio+marker → xfail; regressão real → fail; bloqueio sem marker → fail.
 
+Teste de integração que passa pelo TLS de navegador (`core/tls_navegador.py`: `cpopg`/`cposg` do TRF3, `cposg` do TRF1, `cjsg` do TRF3) leva também `requer_tls_navegador` (`tests/_helpers.py`), que o pula com o motivo quando o `curl_cffi` não está instalado. Sem ele, o `cpopg`/`cposg` levantam `ExtraAusenteError`, e o `cjsg` do TRF3, que segue com o `requests`, levou ~15 min em timeouts em 09/12/2026, de IP residencial. Para rodá-los: `uv sync --extra dev --extra tls` (o workflow `Integração` já instala o extra).
+
 ### Ferramentas
 
 - **`responses`** (getsentry) — padrao para mockar `requests.Session` em testes de contrato. Usar `@responses.activate` ou context manager. Validar payload enviado com matchers (`urlencoded_params_matcher`, `json_params_matcher`).

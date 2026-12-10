@@ -18,7 +18,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
-from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
+from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado
 from tests.trf3._cjsg_mock import add_search, corpo_busca
@@ -309,3 +309,35 @@ def test_cjsg_com_o_extra_quebrado_avisa_e_segue_com_requests(monkeypatch):
 
     assert df.empty
     assert len(responses.calls) == 3
+
+
+@pytest.mark.usefixtures("tls_real")
+@responses.activate
+def test_cjsg_sem_o_extra_timeout_no_primeiro_pedido_manda_instalar_o_extra(extra_ausente, mocker):
+    """Sem o extra, o timeout do primeiro pedido sobe com o tipo de sempre e uma nota com ``juscraper[tls]``.
+
+    Em 09/12/2026, de IP residencial, o Akamai deixava sem resposta todo pedido
+    do ``requests``, e o ``ReadTimeout`` das 4 tentativas não dizia o que fazer.
+    """
+    mocker.patch("time.sleep")
+    extra_ausente("curl_cffi.requests")
+    responses.get(INDEX_URL.format(indice=0), body=requests.ReadTimeout("read timed out"))
+
+    with pytest.raises(requests.ReadTimeout) as info:
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+
+    assert info.value.__notes__ == [NOTA_SEM_TLS]
+    assert "pip install 'juscraper[tls]'" in NOTA_SEM_TLS
+    assert len(responses.calls) == 4
+
+
+@pytest.mark.usefixtures("tls_real")
+def test_cjsg_com_o_extra_timeout_sobe_sem_a_nota(curl_falso, mocker):
+    """Com o TLS de navegador montado, a nota não se aplica: o timeout sobe como veio."""
+    mocker.patch("time.sleep")
+    curl_falso.erro = _CurlTimeout("operation timed out")
+
+    with pytest.raises(requests.ReadTimeout) as info:
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+
+    assert not getattr(info.value, "__notes__", [])
