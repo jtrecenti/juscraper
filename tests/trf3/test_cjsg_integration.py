@@ -12,9 +12,9 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_download import cjsg_n_results
-from tests._helpers import assert_no_mojibake
+from tests._helpers import assert_no_mojibake, requer_tls_navegador
 
-pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot, requer_tls_navegador]
 
 SEMESTRE = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-06-30"}
 

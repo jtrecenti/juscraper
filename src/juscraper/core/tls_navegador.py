@@ -18,8 +18,9 @@ primeira requisição: sem o extra, o raspador é criado, e a primeira
 requisição que passa pelo adapter levanta ``ExtraAusenteError`` com a
 instrução de instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
-portal de jurisprudência atende de IP residencial, mas não de IP de
-datacenter.
+Akamai do portal de jurisprudência deixou sem resposta de IP de datacenter
+(15/11/2026) e também de IP residencial (09/12/2026); o timeout da
+abertura da busca sem o extra leva uma nota com a instalação.
 """
 from __future__ import annotations
 

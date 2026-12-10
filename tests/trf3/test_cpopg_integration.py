@@ -11,14 +11,14 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from tests._helpers import assert_no_mojibake
+from tests._helpers import assert_no_mojibake, requer_tls_navegador
 
 # A consulta pública do TRF3 fica atrás do Akamai: a clientes que o sensor de
 # bot não libera, a API devolve 403, e o ``cpopg``/``cposg`` registra a linha
 # com ``bloqueio_anti_bot`` e emite ``BloqueioAntiBotWarning``. O marker
 # ``anti_bot`` faz o conftest converter esse bloqueio em xfail (falha
 # ambiental, não regressão). Ver issue #292.
-pytestmark = [pytest.mark.anti_bot, pytest.mark.integration]
+pytestmark = [pytest.mark.anti_bot, pytest.mark.integration, requer_tls_navegador]
 
 # JEF de Barueri com mais de 15 movimentações, que exercita a paginação.
 _CNJ_1G = "50035362120254036342"
