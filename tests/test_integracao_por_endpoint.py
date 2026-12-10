@@ -16,8 +16,8 @@ módulo), dentro das fixtures e funções auxiliares que esse teste usa pelo nom
 dentro das classes-base que ele herda dos módulos auxiliares da raiz de
 ``tests/`` (``tests/_cjsg_integracao.py``). Não contam o nome numa docstring, a
 referência sem chamada, o teste offline e o teste desligado por ``xfail`` ou
-``skip`` (na marca direta ou num apelido do módulo, como o ``TURNSTILE`` do
-TJGO), que roda sem dar sinal de regressão.
+``skip`` (na marca direta ou num apelido do módulo), que roda sem dar sinal de
+regressão.
 """
 
 from __future__ import annotations
@@ -44,10 +44,6 @@ SEM_INTEGRACAO: dict[str, str] = {
     "tjap.cjsg": (
         "o portal exige o Cloudflare Turnstile (#279); o teste ao vivo segue como xfail não estrito, "
         "e o XPASS avisa quando a coleta voltar"
-    ),
-    "tjgo.cjsg": (
-        "o portal valida o token Cloudflare Turnstile desde 12/11/2026 (Projudi 3.194.1); "
-        "os testes ao vivo seguem como xfail estrito, que reprova quando a coleta voltar"
     ),
     "tjto.cjsg_ementa": (
         "o AWS WAF do TJTO bloqueia a 5ª requisição do mesmo IP, e a integração do TJTO "
