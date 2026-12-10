@@ -4,6 +4,10 @@ title: "juscraper"
 
 Scraper for Brazilian courts and other systems of the Brazilian judiciary. It collects case law, cases and documents from superior, state and federal courts and from national aggregators, and returns the data as pandas tables.
 
+::: {.callout-important title="Run juscraper from a residential connection in Brazil"}
+Several courts block or throttle datacenter IP addresses and addresses outside Brazil: cloud servers, Google Colab, CI (such as GitHub Actions) and VPNs that exit abroad. There, the same request that works at home can fail with a block, a CAPTCHA or a timeout. More in [Where to run](setup.qmd#where-to-run).
+:::
+
 ## Installation
 
 ### With uv (recommended)
@@ -126,7 +130,7 @@ Some portals block automated access. The full account of each case, with the exc
 
 > ⚠️ **TJBA — no `cpopg`:** the public first-degree PJe case search requires a slider captcha (Tencent) validated server-side, and `cpopg` raises an error with the explanation; `cjsg` works. See [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
 
-> ⚠️ **STM — IP-based blocking:** the case law portal rejected every request from a datacenter IP address outside Brazil (probe on 16 November 2026), and the scraper raises `BotChallengeBlockedError` or stops the batch with the reason `bloqueio_anti_bot`; try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
+> ⚠️ **STM — IP-based blocking:** the case law portal rejects datacenter connections from outside Brazil (see the notice at the top). The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
 
 <!-- status:inicio -->
 ## Implementações e status
@@ -567,19 +571,6 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L77)
 
 <!-- status:fim -->
-
-## What sets juscraper apart
-
-- **Raw data under control:** each main method splits into `*_download`, which fetches the portal's responses, and `*_parse`, which reads them; calling the two steps keeps the original HTML or JSON ([Download and parse in two steps](api-conventions.qmd#download-and-parse-in-two-steps)).
-- **Long collections resume where they stopped:** each page read can be stored in a folder, and repeating the call downloads only what is missing ([Resumable collection](api-conventions.qmd#resumable-collection-retomada)).
-- **Failures in sight:** a case or document that fails (not found, blocked, invalid response) stays in the table with the reason, instead of vanishing from the result ([Per-row failures](api-conventions.qmd#per-row-failures)).
-
-## Limitations
-
-Because the package is complex and niche, its scope is restricted to keep it simple to use.
-
-- The package does not parallelize requests; users who want parallel requests must build that themselves.
-- The package does not cover every feature the courts offer. Users who need other courts must write the scrapers.
 
 ## Documentation
 

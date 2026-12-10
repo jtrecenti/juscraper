@@ -8,6 +8,8 @@
 
 Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasileiro. Coleta jurisprudência, processos e documentos de tribunais superiores, estaduais e federais e de agregadores nacionais, e devolve os dados em tabelas do pandas.
 
+> **⚠️ Rode o juscraper numa conexão residencial no Brasil.** Vários tribunais bloqueiam ou limitam IPs de datacenter e de fora do Brasil: servidores de nuvem, Google Colab, CI (como o GitHub Actions) e VPN com saída no exterior. Nesses ambientes, a mesma consulta que funciona em casa pode falhar com bloqueio, CAPTCHA ou timeout. Mais em [Where to run](https://jtrecenti.github.io/juscraper/setup.html#where-to-run).
+
 ## Instalação
 
 ### Com uv (recomendado)
@@ -130,7 +132,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJBA — sem `cpopg`:** a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o `cpopg` levanta um erro com a explicação; o `cjsg` funciona. Ver [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
 
-> ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusou todos os pedidos de um IP de datacenter fora do Brasil (sonda de 16/11/2026), e o raspador levanta `BotChallengeBlockedError` ou encerra o lote com o motivo `bloqueio_anti_bot`; tente outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
+> ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusa conexões de datacenter fora do Brasil (veja o aviso no topo). As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
 
 <!-- status:inicio -->
 ## Implementações e status
@@ -571,19 +573,6 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L77)
 
 <!-- status:fim -->
-
-## Diferenciais
-
-- **Dados brutos sob controle:** cada método principal se divide em `*_download`, que baixa as respostas do portal, e `*_parse`, que as lê; chamando os dois passos, o HTML ou o JSON original fica guardado ([Download and parse in two steps](https://jtrecenti.github.io/juscraper/api-conventions.html#download-and-parse-in-two-steps)).
-- **Coleta longa que retoma de onde parou:** cada página lida pode ser gravada numa pasta, e repetir a chamada baixa só o que falta ([Resumable collection](https://jtrecenti.github.io/juscraper/api-conventions.html#resumable-collection-retomada)).
-- **Falhas à vista:** o processo ou documento que falha (não encontrado, bloqueio, resposta inválida) fica na tabela com o motivo, em vez de sumir do resultado ([Per-row failures](https://jtrecenti.github.io/juscraper/api-conventions.html#per-row-failures)).
-
-## Restrições
-
-Por ser um pacote bastante complexo e também nichado, adotamos algumas restrições sobre o escopo do pacote para que seja simples de usar.
-
-- O pacote não utiliza paralelização, ou seja, se o usuário tiver interesse em realizar requisições em paralelo, deverá desenvolver as adaptações necessárias.
-- O pacote não possui absolutamente todas as funcionalidades que os tribunais permitem. Se o usuário tiver interesse em consultar processos em mais tribunais, deverá desenvolver os raspadores.
 
 ## Documentação
 

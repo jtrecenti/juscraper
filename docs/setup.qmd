@@ -3,8 +3,27 @@ title: "Setup and access"
 ---
 
 `pip install juscraper` (or `uv add juscraper`) is enough for most courts. This
-page covers what some of them need on top of that: optional extras, the gov.br
-login of JusBR and PDPJ, and the portals that block automated access.
+page covers where to run it, what some courts need on top of that (optional
+extras, the gov.br login of JusBR and PDPJ) and the portals that block
+automated access.
+
+## Where to run
+
+Run juscraper from a residential connection in Brazil. Several courts block or
+throttle requests from datacenter IP addresses and from addresses outside
+Brazil, which covers cloud servers, Google Colab, CI runners (such as GitHub
+Actions) and VPNs that exit abroad. The same request that works from home can,
+there:
+
+- get a block page served as a success, which the scraper recognizes and
+  turns into `BotChallengeBlockedError` (in batch methods, a row with
+  `motivo_falha="bloqueio_anti_bot"`), as in the STM case below;
+- get a CAPTCHA or a refusal that a residential connection does not see;
+- hang until the request times out.
+
+A failure in one of those environments does not, by itself, mean that the
+portal changed or that juscraper broke: repeat the call from a residential
+connection in Brazil before reporting it.
 
 ## Optional extras
 
