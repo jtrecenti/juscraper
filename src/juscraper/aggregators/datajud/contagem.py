@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, NamedTuple
+from typing import Any
 
 from ...core.failures import (
     MOTIVO_RESPOSTA_PARCIAL,
     ErroComMotivo,
     anotar_falhas_anteriores,
     descrever_erro,
-    e_token_invalido,
 )
 from .chave import explicar_chave_recusada
 from .paginacao import _descrever_resposta_parcial
@@ -28,13 +27,6 @@ class ContagemForaDaFormaError(TypeError, ErroComMotivo):
     """A resposta 200 sem a contagem em ``hits.total`` (uma lista, por exemplo): JSON na forma errada."""
 
     motivo = "json_invalido"
-
-
-class Contagem(NamedTuple):
-    """A linha de um alias de ``contar_processos``, com o motivo da falha (``None`` na contagem lida)."""
-
-    linha: dict[str, Any]
-    motivo: str | None
 
 
 def linha_de_falha(tribunal: str, alias: str, motivo: str | None, causa: object) -> dict[str, Any]:
@@ -62,20 +54,15 @@ def linha_da_contagem(tribunal_sigla: str, alias: str, api_response: dict[str, A
     return {"tribunal": tribunal_sigla, "alias": alias, "count": count, "relation": relation, "error": None}
 
 
-def relancar_se_token_invalido(
+def anotar_chave_recusada(
     exc: Exception, falhas: list[tuple[str, BaseException]], *, chave_padrao: bool
 ) -> None:
-    """Relança o 401 da contagem, com as ``falhas`` anteriores e o que fazer em notas.
+    """Anota no 401 da contagem as ``falhas`` anteriores e o que fazer.
 
     Cada falha anterior, ``(alias, exceção)``, entra na nota pela exceção
     (:func:`~juscraper.core.failures.descrever_erro`), e não pelo motivo da
     coluna ``error``.
-
-    Raises:
-        requests.HTTPError: O próprio ``exc``, quando é o 401 da chave inválida.
     """
-    if e_token_invalido(exc):
-        anteriores = [f"{alias}: {descrever_erro(erro)}" for alias, erro in falhas]
-        anotar_falhas_anteriores(exc, anteriores, "contagem(ns) de tribunal")
-        exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))
-        raise exc
+    anteriores = [f"{alias}: {descrever_erro(erro)}" for alias, erro in falhas]
+    anotar_falhas_anteriores(exc, anteriores, "contagem(ns) de tribunal")
+    exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))

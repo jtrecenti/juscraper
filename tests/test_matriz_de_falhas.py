@@ -44,7 +44,7 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts.tjsp._tentativas import falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
-from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_com_escopo, nos_da_arvore
 
 CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
 
@@ -55,15 +55,8 @@ PONTOS: dict[str, Ponto] = {
 }
 """Cada ``except`` que classifica (``"<módulo>:<função qualificada>"``) e o harness dele."""
 
-CLASSIFICADORES = frozenset(
-    {"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve", "motivo_do_item"}
-)
-"""As funções de ``core/failures.py`` que decidem pelo tipo; as que as chamam com um parâmetro contam também.
-
-``motivo_do_item`` entraria pelo ponto fixo de :func:`classificadores` (chama
-``falha_propaga`` com o parâmetro); fica aqui por ser o ``except`` de item
-que a regra recomenda.
-"""
+CLASSIFICADORES = frozenset({"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve"})
+"""As funções de ``core/failures.py`` que decidem pelo tipo; as que as chamam com um parâmetro contam também."""
 
 LARGOS: tuple[type[BaseException], ...] = (BaseException, Exception, ImportError, requests.RequestException)
 """As bases que, capturadas, pegam uma falha que propaga ou encerra (o 401, o ``ImportError``, o bloqueio).
@@ -404,11 +397,8 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
 def _nome_do_pacote(chamada: ast.Call) -> str | None:
     """O nome da função chamada pelo nome ou por ``self``/``cls``; ``None`` para método de outro objeto."""
     funcao = chamada.func
-    if isinstance(funcao, ast.Name):
-        return funcao.id
-    if isinstance(funcao, ast.Attribute) and isinstance(funcao.value, ast.Name) and funcao.value.id in {"self", "cls"}:
-        return funcao.attr
-    return None
+    de_outro_objeto = isinstance(funcao, ast.Attribute) and nome_de(funcao.value) not in {"self", "cls"}
+    return None if de_outro_objeto else nome_de(funcao)
 
 
 def _base_estreita_de_engolido(tipos: tuple[type[BaseException], ...]) -> bool:
@@ -431,21 +421,24 @@ def estreitos_que_engolem(
     """
     funcoes = {
         no.name for arvore in arvores.values() for no in nos_da_arvore(arvore)
-        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef)
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     achados = set()
     for modulo, arvore in arvores.items():
         for escopo, no, _funcao in nos_com_escopo(arvore):
             if not isinstance(no, ast.Try):
                 continue
-            chama = any(
+            # Os handlers antes do corpo do try: quase nenhum captura RuntimeError ou ValueError.
+            suspeito = any(
+                _base_estreita_de_engolido(_capturados(handler, namespaces[modulo]))
+                and not _repassa_sempre(handler) and not _classifica(handler, nomes)
+                for handler in no.handlers
+            )
+            if suspeito and any(
                 isinstance(filho, ast.Call) and _nome_do_pacote(filho) in funcoes
                 for filho in ast.walk(ast.Module(body=no.body, type_ignores=[]))
-            )
-            for handler in no.handlers:
-                engole = _base_estreita_de_engolido(_capturados(handler, namespaces[modulo]))
-                if chama and engole and not _repassa_sempre(handler) and not _classifica(handler, nomes):
-                    achados.add(f"{modulo}:{escopo}")
+            ):
+                achados.add(f"{modulo}:{escopo}")
     return achados
 
 

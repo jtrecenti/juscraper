@@ -256,10 +256,6 @@ class Destino(enum.Enum):
     """A falha sobe como veio, sem virar linha nem ``ColetaParcialError``: todo item seguinte a encontraria."""
 
 
-_CLASSES_QUE_ENCERRAM: tuple[type[Exception], ...] = (BotChallengeBlockedError, ErroQueEncerra)
-"""As classes de :data:`Destino.ENCERRA`."""
-
-
 def _propaga(exc: BaseException) -> bool:
     """Ambiente, configuração, autenticação ou interrupção: o que todo item seguinte também encontraria."""
     return not isinstance(exc, Exception) or isinstance(
@@ -295,7 +291,7 @@ def destino_da_falha(exc: BaseException) -> Destino:
     """
     if _propaga(exc):
         return Destino.PROPAGA
-    if isinstance(exc, _CLASSES_QUE_ENCERRAM):
+    if isinstance(exc, (BotChallengeBlockedError, ErroQueEncerra)):
         return Destino.ENCERRA
     return Destino.LINHA
 

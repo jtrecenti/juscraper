@@ -14,9 +14,8 @@ from pydantic import ValidationError
 from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
-from ...core.exceptions import ColetaParcialError, RetryExhaustedError
+from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
-    consultar_em_lote,
     descrever_erro,
     e_token_invalido,
     exemplos_do_aviso,
@@ -27,6 +26,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.lote import LinhasDoItem, coletar_linhas_por_item
 from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
 from ...utils.pagination import (
@@ -40,7 +40,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .chave import explicar_chave_recusada
-from .contagem import Contagem, linha_da_contagem, linha_de_falha, relancar_se_token_invalido
+from .contagem import anotar_chave_recusada, linha_da_contagem, linha_de_falha
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -507,40 +507,39 @@ class DatajudScraper(HTTPScraper):
         # — segue o mesmo padrão do ``listar_processos`` para que ``numero_processo``
         # cruzando vários tribunais funcione (cada tribunal recebe só os seus CNJs).
         falhas: list[tuple[str, BaseException]] = []
-        # O laço de itens comum: intervalo entre tribunais, também depois de um
-        # que falhou, e o motivo que encerra deixa os seguintes sem pedido.
-        contagens = consultar_em_lote(
-            target_aliases,
-            lambda selecao: self._contar_alias(inp, selecao, falhas),
-            lambda motivo: Contagem({}, motivo),
-            sleep_time=self.sleep_time,
-        )
-        rows = [
-            contagem.linha or linha_de_falha(ALIAS_TO_TRIBUNAL.get(alias, ""), alias, contagem.motivo, "sem pedido")
-            for (alias, _), contagem in zip(target_aliases, contagens, strict=True)
-        ]
         colunas = ["tribunal", "alias", "count", "relation", "error"]  # Int64: com None de falha, viraria float
-        return pd.DataFrame(rows, columns=colunas).astype({"count": "Int64"})
+        try:
+            # O laço de itens comum: intervalo entre tribunais, também depois de um
+            # que falhou, e o motivo que encerra deixa os seguintes sem pedido.
+            return coletar_linhas_por_item(
+                target_aliases,
+                lambda selecao: self._contar_alias(inp, selecao, falhas),
+                lambda linhas: pd.DataFrame(linhas, columns=colunas).astype({"count": "Int64"}),
+                sleep_time=self.sleep_time,
+                sem_consulta=lambda selecao, motivo: [
+                    linha_de_falha(ALIAS_TO_TRIBUNAL.get(selecao[0], ""), selecao[0], motivo, "sem pedido")
+                ],
+            )
+        except CredencialRecusadaError as exc:
+            anotar_chave_recusada(exc, falhas, chave_padrao=self._usa_chave_padrao)
+            raise
 
     def _contar_alias(
         self, inp: InputContarProcessosDataJud, selecao: AliasSelection, falhas: list[tuple[str, BaseException]]
-    ) -> Contagem:
+    ) -> LinhasDoItem:
         """A contagem de um alias; a falha vira a linha dele, com o motivo, e entra em ``falhas``.
 
-        O 401 sobe com as falhas anteriores e o que fazer em notas
-        (:func:`relancar_se_token_invalido`); o destino das demais é o de
-        :func:`~juscraper.core.failures.destino_da_falha`.
+        O destino de cada falha é o de :func:`~juscraper.core.failures.destino_da_falha`.
         """
         alias, cnjs = selecao
         tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
         try:
             api_response = self._buscar(alias, build_contar_processos_payload(inp, numero_processo=cnjs))
-            return Contagem(linha_da_contagem(tribunal_sigla, alias, api_response), None)
+            return LinhasDoItem([linha_da_contagem(tribunal_sigla, alias, api_response)], None)
         except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-            relancar_se_token_invalido(exc, falhas, chave_padrao=self._usa_chave_padrao)
             motivo = motivo_do_item(exc)
             falhas.append((alias, exc))
-            return Contagem(linha_de_falha(tribunal_sigla, alias, motivo, exc), motivo)
+            return LinhasDoItem([linha_de_falha(tribunal_sigla, alias, motivo, exc)], motivo)
 
     def _buscar(self, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
         """Busca no alias pelo perfil ``"busca"``; falhas sobem como em :func:`call_datajud_api`."""
