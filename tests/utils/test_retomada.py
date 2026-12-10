@@ -11,6 +11,7 @@ import pickle
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -345,7 +346,7 @@ def test_caminho_do_windows_entra_com_barra_normal(monkeypatch):
     """A identidade não depende do sistema: no Windows, a barra invertida entra como ``/``, a do Linux."""
     monkeypatch.setattr(_identidade, "PurePath", PureWindowsPath)
 
-    def normalizada(busca: dict) -> dict:
+    def normalizada(busca: dict[str, Any]) -> Any:
         return _identidade.normalizar_caminhos({"busca": busca}, {"diretorio"})["busca"]
 
     assert normalizada({"diretorio": "dados\\pdfs\\", "pesquisa": "a\\b"}) == {
