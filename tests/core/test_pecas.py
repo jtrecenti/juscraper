@@ -9,10 +9,12 @@ import pytest
 import requests
 
 from juscraper.core.download import erro_de_gravacao
-from juscraper.core.exceptions import BotChallengeBlockedError, ExtraAusenteError
+from juscraper.core.exceptions import BotChallengeBlockedError, ExtraAusenteError, PaginaInesperadaError
+from juscraper.core.failures import MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.pecas import (
     ConsultaComPecas,
     Peca,
+    PecasEncerradasError,
     avisar_falhas_de_pecas,
     baixar_pecas,
     encerrar_pecas,
@@ -143,6 +145,37 @@ def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
         None, "bloqueio_anti_bot", [],
         [{"id": "x", "motivo_falha": "bloqueio_anti_bot"}, {"id": "y", "motivo_falha": "bloqueio_anti_bot"}], 2,
     )
+
+
+class _SessaoMorta(PecasEncerradasError):
+    """Como a ``SessaoRenovadaExpiradaError`` do ``_trf``: o motivo dela vale para as peças seguintes."""
+
+    motivo = MOTIVO_RESPOSTA_INESPERADA
+
+
+def test_baixar_pecas_para_no_erro_que_a_familia_diz_valer_para_as_seguintes(tmp_path):
+    """O ``PecasEncerradasError`` encerra a peça da vez e as seguintes, sem pedi-las, com o motivo dele.
+
+    O motivo (``resposta_inesperada``) é passageiro e fica no processo, para
+    a retomada pedi-lo de novo. A página inesperada sem a base fica só na
+    peça.
+    """
+    pedidas: list[str] = []
+    morta = _SessaoMorta("expirou de novo")
+    sozinha = PaginaInesperadaError("outra página", tribunal="TRF5", etapa="peça")
+    pecas = [
+        Peca("a", tmp_path / "a.html", _pedir(erro=sozinha, pedidas=pedidas, id_peca="a")),
+        Peca("b", tmp_path / "b.html", _pedir(erro=morta, pedidas=pedidas, id_peca="b")),
+        Peca("c", tmp_path / "c.html", _pedir(pedidas=pedidas, id_peca="c")),
+    ]
+
+    consulta = baixar_pecas(None, pecas, rotulo="TRF5, processo 1", logger=LOGGER)
+
+    assert pedidas == ["a", "b"]
+    assert consulta == ConsultaComPecas(
+        None, "resposta_inesperada", [], [{"id": i, "motivo_falha": "resposta_inesperada"} for i in "abc"], 2,
+    )
+    assert consulta.motivo_na_pasta() == "resposta_inesperada"
 
 
 def test_baixar_pecas_deixa_subir_o_extra_ausente(tmp_path):

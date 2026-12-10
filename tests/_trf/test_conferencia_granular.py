@@ -18,6 +18,7 @@ from juscraper.courts._trf.download import (
     BUSCA,
     DETAIL_PATH,
     DETALHE,
+    DOC_HTML_PATH,
     DOCUMENTOS,
     FORMULARIO,
     MOVIMENTACOES,
@@ -25,6 +26,7 @@ from juscraper.courts._trf.download import (
     ca_da_busca,
     com_paginas_extras,
     conferir,
+    fetch_documento,
     fetch_movs_page,
     paginacao_da_tabela,
 )
@@ -105,6 +107,37 @@ def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
     with pytest.raises(PaginaInesperadaError, match=f"{sigla} detalhe") as exc_info:
         conferir(cpopg_html(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
     assert not isinstance(exc_info.value, SessaoExpiradaError)
+
+
+# --- peça ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "pagina"),
+    [
+        (tribunal, pagina)
+        for tribunal in COM_PAGINAS_DE_ERRO
+        for pagina in ("peca_erro.html", "peca_sessao_expirada.html")
+    ],
+)
+@responses.activate
+def test_outra_pagina_no_endereco_da_peca_nao_e_peca(tribunal: str, pagina: str) -> None:
+    """A página de erro do PJe ou o formulário servidos no próprio endereço da peça levantam, sem renovar a sessão.
+
+    Guarda contra a volta da conferência só pelo endereço final: antes, a
+    resposta que não passava por redirecionamento era aceita como peça,
+    gravada e, por não estar vazia, nunca pedida de novo
+    (``arquivo_ja_baixado``).
+    """
+    scraper = RASPADORES[tribunal](sleep_time=0)
+    url = scraper.BASE_URL + DOC_HTML_PATH
+    responses.add(responses.GET, url, body=load_sample_bytes(tribunal, f"cpopg/{pagina}"))
+
+    with pytest.raises(PaginaInesperadaError, match=f"{tribunal.upper()} peça") as exc_info:
+        fetch_documento(scraper, scraper.BASE_URL, "abc123", "1")
+    assert not isinstance(exc_info.value, SessaoExpiradaError)
+    assert exc_info.value.url is not None
+    assert exc_info.value.url.startswith(url)
 
 
 # --- busca --------------------------------------------------------------------

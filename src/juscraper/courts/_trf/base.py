@@ -48,6 +48,7 @@ from .download import (
     MOVIMENTACOES,
     FormFieldIds,
     SessaoExpiradaError,
+    SessaoRenovadaExpiradaError,
     build_search_payload,
     ca_da_busca,
     com_paginas_extras,
@@ -66,6 +67,11 @@ logger = logging.getLogger("juscraper._trf")
 
 _T = TypeVar("_T")
 
+# Peças seguidas redirecionadas ao login depois de uma renovação certa que
+# fazem tratar a sessão renovada como expirada de novo (#859). Uma só pode ser
+# a própria peça (sob sigilo, por exemplo), e as boas que vêm depois seguem.
+_REDIRECIONADAS_QUE_ENCERRAM = 2
+
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
@@ -82,11 +88,14 @@ class _SessaoDasPecas:
 
     ``sem_ca`` diz se alguma peça já saiu sem pedido por faltar o ``ca`` na
     sessão nova, para registrar isso no log uma vez só por processo.
+    ``redirecionadas`` conta as peças seguidas que voltaram redirecionadas ao
+    login depois da renovação; zera a cada peça baixada.
     """
 
     renovada: bool = False
     tokens: dict[str, str] = field(default_factory=dict)
     sem_ca: bool = False
+    redirecionadas: int = 0
 
 
 class TRFConsultaScraper(HTTPScraper):
@@ -604,7 +613,11 @@ class TRFConsultaScraper(HTTPScraper):
         A sessão que expira no meio das peças é renovada uma vez por processo
         (:meth:`_peca`). A peça sem ``ca`` na sessão nova vai para as falhas
         com ``resposta_inesperada``, sem pedido e sem a pausa de
-        ``sleep_time``.
+        ``sleep_time``. Se a sessão renovada expira de novo (a 2ª peça
+        seguida redirecionada ao login), essa peça e as restantes saem com
+        ``resposta_inesperada``, sem pedido, e o processo também, para que a
+        ``retomada`` o peça de novo
+        (:func:`~juscraper.core.pecas.encerrar_pecas`).
         """
         proc_dir = Path(base_dir) / cnj
         sessao = _SessaoDasPecas()
@@ -635,8 +648,13 @@ class TRFConsultaScraper(HTTPScraper):
         sessão nova refaz busca e detalhe. A peça que volta redirecionada
         mesmo assim não conta como renovação falha: pode ser a peça, e não a
         sessão, e com ``max_renovacoes_falhas_seguidas=1`` encerraria o lote.
+        A peça isolada vai só ela para as falhas; a 2ª seguida
+        (``_REDIRECIONADAS_QUE_ENCERRAM``) indica que a sessão renovada
+        expirou, e as restantes não são pedidas (#859).
 
         Raises:
+            SessaoRenovadaExpiradaError: A 2ª peça seguida voltou
+                redirecionada ao login depois da renovação.
             SessaoExpiradaError: A peça voltou redirecionada ao login depois
                 da renovação, ou a sessão nova também voltou expirada.
         """
@@ -656,12 +674,26 @@ class TRFConsultaScraper(HTTPScraper):
         if self.sleep_time:
             time.sleep(self.sleep_time)
         try:
-            return fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
+            conteudo = fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
         except SessaoExpiradaError as exc:
             if sessao.renovada:
+                sessao.redirecionadas += 1
+                if sessao.redirecionadas >= _REDIRECIONADAS_QUE_ENCERRAM:
+                    raise self._sessao_renovada_expirada(cnj, doc_id) from exc
                 raise
             sessao.renovada = True  # mesmo que a renovação falhe
             logger.info("%s Renovando a sessão e refazendo o detalhe de %s para as peças que faltam.", exc, cnj)
             detalhe = self._em_sessao_renovada(lambda: self._fetch_one_na_sessao(cnj))
+        else:
+            sessao.redirecionadas = 0
+            return conteudo
         sessao.tokens = {d: c for c, d in extract_documento_urls(detalhe or "")}
         return self._peca(cnj, ca, doc_id, sessao)
+
+    def _sessao_renovada_expirada(self, cnj: str, doc_id: str) -> SessaoRenovadaExpiradaError:
+        """O erro que encerra as peças de ``cnj``; a mensagem é a linha do log do encerramento."""
+        return SessaoRenovadaExpiradaError(
+            f"{self.TRIBUNAL_NAME} peça: a peça {doc_id} do {cnj} é a {_REDIRECIONADAS_QUE_ENCERRAM}ª seguida "
+            "redirecionada ao login depois da renovação da sessão; a sessão renovada expirou de novo, e as peças "
+            "restantes do processo vão para pecas_falhas sem ser pedidas."
+        )

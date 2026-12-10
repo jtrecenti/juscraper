@@ -217,14 +217,15 @@ def test_peca_e_pedida_com_o_ca_e_o_id_do_link_do_detalhe(raspador: type[TRFCons
     scraper = raspador(sleep_time=0)
     doc_url = scraper.BASE_URL + DOC_HTML_PATH
     ca, id_peca = extract_documento_urls(cpopg_html(sigla, "detail_normal.html"))[0]
-    responses.add(responses.GET, doc_url, body=b"<html><body>Despacho</body></html>")
+    visualizador = load_sample_bytes(sigla, "cpopg/peca.html")
+    responses.add(responses.GET, doc_url, body=visualizador)
 
     conteudo = fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
 
     (peca,) = (chamada.request for chamada in responses.calls)
     assert (peca.method, url_enviada(peca).split("?")[0]) == ("GET", doc_url)
     assert params_enviados(peca) == {"ca": ca, "idProcessoDoc": id_peca, "codigo": ""}
-    assert conteudo == b"<html><body>Despacho</body></html>"
+    assert conteudo == visualizador
 
 
 # --- bloqueio do Akamai -------------------------------------------------------

@@ -37,9 +37,10 @@ BASE = "https://pje.cloud.tjpe.jus.br/1g/"
 LIST_URL = BASE + "ConsultaPublica/listView.seam"
 DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-# Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
-# qualquer HTML serve.
-DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+# Corpo da peça: o visualizador real (``peca.html``, gravado por
+# ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
+# "Gerar PDF" e grava sem mudar um byte.
+DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
 SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).

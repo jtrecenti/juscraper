@@ -27,9 +27,9 @@ DOC_URL = (
     "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
     "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
 )
-# Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
-# qualquer HTML serve.
-DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+# Corpo da peça: o visualizador real do TRF5 (``trf5/cpopg/peca.html``), da
+# mesma família; o portal JSF do TRF1 saiu do ar antes de ter sample da peça.
+DOCUMENTO = load_sample_bytes("trf5", "cpopg/peca.html")
 # Detalhe do fluxo das peças. O do TRF1 (``trf1/cpopg/detail_normal.html``)
 # tem 106 movimentações e veio sem o paginador, e por isso o ``cpopg`` o
 # recusa (``resposta_inesperada``); o fluxo das peças usa o detalhe JSF da

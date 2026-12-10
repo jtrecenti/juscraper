@@ -50,6 +50,8 @@ from bs4 import BeautifulSoup
 
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
+from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
 if TYPE_CHECKING:
@@ -97,14 +99,23 @@ BUSCA = PaginaEsperada(
 DETALHE = PaginaEsperada(
     "", "detalhe", lambda html: _MOVS_PANEL_MARKER in html, "o detalhe do processo", _MOTIVO_PAGINA_DE_ERRO
 )
+# O link "Gerar PDF" do visualizador da peça, que leva o id do binário do
+# documento (``idProcDocBin``): só vem com a peça carregada. Visto nas 33
+# peças de 7 processos do TRF5 e do TJPE em 09/12/2026 (samples
+# ``peca.html``), todas documentos do editor do PJe, e ausente na página de
+# erro do PJe (``peca_erro.html``), no formulário de busca e no login do SSO.
+_MARCADOR_DA_PECA = b"idProcDocBin"
 PECA = PaginaEsperada(
     "",
     "peça",
-    # Com a sessão expirada ou o token ``ca`` de outra sessão, o PJe redireciona
-    # a peça para o formulário de busca, passando pelo ``login.seam``.
-    lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH),
+    # O endereço final separa o redirecionamento (sessão expirada, token ``ca``
+    # de outra sessão, peça inexistente, que vai para ``error.seam``); o
+    # marcador, a página de erro servida no próprio endereço da peça, que,
+    # gravada, não seria pedida de novo (``arquivo_ja_baixado``).
+    lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH) and _MARCADOR_DA_PECA in resp.content,
     "o visualizador da peça",
-    "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão)",
+    "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão) ou serviu outra página "
+    "no endereço dela",
 )
 """As páginas de cada etapa, com ``tribunal`` vazio, como as de :attr:`TabelaPaginada.pagina`.
 
@@ -124,8 +135,24 @@ class SessaoExpiradaError(PaginaInesperadaError):
     (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
     vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
     vai para ``pecas_falhas``, como toda
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`. Nas peças, a
+    2ª redirecionada desde a última baixada, depois da renovação, vira
+    :class:`SessaoRenovadaExpiradaError`, que encerra as restantes.
     """
+
+
+class SessaoRenovadaExpiradaError(PecasEncerradasError):
+    """A sessão renovada nas peças de um processo expirou de novo: as peças restantes não são pedidas.
+
+    :meth:`~juscraper.courts._trf.base.TRFConsultaScraper._peca` a levanta,
+    a partir da :class:`SessaoExpiradaError` da peça (em ``__cause__``), na
+    2ª peça seguida redirecionada ao login depois de uma renovação certa;
+    como :class:`~juscraper.core.pecas.PecasEncerradasError`, essa peça e as
+    seguintes vão para ``pecas_falhas`` com ``resposta_inesperada``, sem
+    pedido (:func:`~juscraper.core.pecas.encerrar_pecas`).
+    """
+
+    motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
 def conferir(
@@ -567,8 +594,9 @@ def fetch_documento(
     inline via the PJe ProseMirror viewer — images are inline as ``data:`` URLs,
     so the returned payload is self-contained and can be persisted as a single
     ``.html`` file. Conferida como :data:`PECA`: a resposta redirecionada para
-    outra página levanta :class:`PaginaInesperadaError`, e
-    :class:`SessaoExpiradaError` quando o redirecionamento passou pelo login.
+    outra página, ou sem o link "Gerar PDF" do visualizador, levanta
+    :class:`PaginaInesperadaError`, e :class:`SessaoExpiradaError` quando o
+    redirecionamento passou pelo login.
     """
     url = base_url + DOC_HTML_PATH
     resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
