@@ -33,7 +33,9 @@ class InputAuthJusBR(BaseModel):
 class InputAuthFirefoxJusBR(BaseModel):
     """Accepted input for :meth:`JusbrScraper.auth_firefox`.
 
-    O metodo ``auth_firefox()`` nao aceita parametros — usa
+    O metodo ``auth_firefox()`` esta deprecado a partir da 0.7.0, com
+    remocao prevista na 0.8.0, em favor de ``auth_govbr()``.
+    Nao aceita parametros: usa
     ``browser_cookie3`` (extra ``juscraper[firefox]``) para extrair os
     cookies da sessao do Firefox e completa o fluxo OAuth sozinho. Este
     schema existe so para manter a simetria com os demais endpoints
