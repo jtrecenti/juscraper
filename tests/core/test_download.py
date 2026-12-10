@@ -8,6 +8,7 @@ outro gerador.
 """
 import ast
 import functools
+import pickle
 from pathlib import Path
 from typing import TypeGuard
 
@@ -340,9 +341,14 @@ def test_resposta_sem_pdf_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(err
     assert pelo_nome_antigo.value.motivo == MOTIVO_NAO_PDF
 
 
-def test_limite_de_requisicoes_do_tse_mantem_o_motivo_proprio():
-    assert issubclass(tse.LimiteDeRequisicoesError, RespostaSemPdfError)
-    assert tse.LimiteDeRequisicoesError.motivo == "limite_de_requisicoes"
+def test_limite_de_requisicoes_do_tse_fica_fora_da_base_sem_pdf():
+    """A recusa passageira não é resposta sem PDF: ``except RespostaSemPdfError`` não a pega."""
+    erro = tse.LimiteDeRequisicoesError("1", "x")
+    assert not isinstance(erro, RespostaSemPdfError)
+    assert not isinstance(erro, tse.InteiroTeorIndisponivelError)
+    assert erro.motivo == "limite_de_requisicoes"
+    copia = pickle.loads(pickle.dumps(erro))
+    assert (type(copia), copia.codigo_decisao, str(copia)) == (type(erro), "1", "Decisão 1: x")
 
 
 @pytest.mark.parametrize(
