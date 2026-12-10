@@ -687,6 +687,14 @@ def capturar_pecas(
     if not pecas:
         raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
     ca, id_peca = pecas[0]
+
+    def pedir_peca_inexistente() -> None:
+        try:
+            fetch_documento(scraper, scraper.BASE_URL, ca, ID_PECA_INEXISTENTE)
+        except SessaoExpiradaError as exc:
+            # A página gravada seria o formulário ou o login, e não a de erro do PJe.
+            raise RuntimeError(f"{rotulo} peça inexistente: a sessão expirou durante a captura") from exc
+
     with respostas_da_sessao(scraper.session) as respostas:
         fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
     finais = [r for r in respostas if not r.is_redirect and not descartar(r)]
@@ -697,7 +705,7 @@ def capturar_pecas(
         "peca_erro.html": resposta_recusada(
             scraper.session,
             f"{rotulo} peça inexistente",
-            lambda: fetch_documento(scraper, scraper.BASE_URL, ca, ID_PECA_INEXISTENTE),
+            pedir_peca_inexistente,
             descartar=lambda resp: resp.is_redirect or descartar(resp),
         ),
     }

@@ -100,10 +100,10 @@ DETALHE = PaginaEsperada(
     "", "detalhe", lambda html: _MOVS_PANEL_MARKER in html, "o detalhe do processo", _MOTIVO_PAGINA_DE_ERRO
 )
 # O link "Gerar PDF" do visualizador da peça, que leva o id do binário do
-# documento (``idProcDocBin``): só vem com a peça carregada. Visto nas 9
-# peças de 4 processos do TRF5 e do TJPE em 09/12/2026 (samples
-# ``peca.html``), e ausente na página de erro do PJe (``peca_erro.html``), no
-# formulário de busca e no login do SSO.
+# documento (``idProcDocBin``): só vem com a peça carregada. Visto nas 33
+# peças de 7 processos do TRF5 e do TJPE em 09/12/2026 (samples
+# ``peca.html``), todas documentos do editor do PJe, e ausente na página de
+# erro do PJe (``peca_erro.html``), no formulário de busca e no login do SSO.
 _MARCADOR_DA_PECA = b"idProcDocBin"
 PECA = PaginaEsperada(
     "",
@@ -135,7 +135,9 @@ class SessaoExpiradaError(PaginaInesperadaError):
     (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
     vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
     vai para ``pecas_falhas``, como toda
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`. Nas peças, a
+    2ª redirecionada desde a última baixada, depois da renovação, vira
+    :class:`SessaoRenovadaExpiradaError`, que encerra as restantes.
     """
 
 
