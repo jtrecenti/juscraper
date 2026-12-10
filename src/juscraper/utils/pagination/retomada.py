@@ -55,7 +55,7 @@ from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
-from ._identidade import identidade_da_busca
+from ._identidade import campos_de_caminho, diferencas_da_busca, identidade_da_busca
 from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
 from .chaves import chave_da_parte, chaves_canonicas
 
@@ -191,6 +191,7 @@ class _Pasta:
     manifesto: dict[str, Any]
     indice: Indice
     trava: TextIO | None
+    campos_de_caminho: frozenset[str] = frozenset()
     _arquivo_do_indice: TextIO | None = field(default=None, init=False)
 
     @property
@@ -238,7 +239,7 @@ class _Pasta:
 
 
 def _abrir_pasta(
-    pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str], unidade: str
+    pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str], unidade: str, caminhos: frozenset[str]
 ) -> _Pasta:
     """Confere a pasta, trava-a e lê o manifesto e o índice, antes de qualquer requisição.
 
@@ -258,7 +259,7 @@ def _abrir_pasta(
     pasta.mkdir(parents=True, exist_ok=True)
     trava = travar_pasta(pasta)
     try:
-        estado = _Pasta(pasta, identidade, unidade, {}, Indice(pasta), trava)
+        estado = _Pasta(pasta, identidade, unidade, {}, Indice(pasta), trava, caminhos)
         estado.manifesto = _manifesto_da_pasta(estado, fins_abertos)
         _conferir_arquivos(estado)
     except BaseException:
@@ -364,13 +365,14 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
     arquivo = estado.caminho / MANIFESTO
     if arquivo.exists():
         manifesto, anterior = _ler_manifesto(arquivo)
-        if anterior == estado.identidade:
+        diferencas = diferencas_da_busca(anterior, estado.identidade, estado.campos_de_caminho)
+        if diferencas is None:
             _conferir_mesma_busca(estado, manifesto)
             return manifesto
         if estado.indice.n_paginas or estado.indice.janelas:
             raise PastaRecusadaError(
                 f"A pasta de retomada {estado.caminho} guarda outra busca "
-                f"({_diferencas(anterior, estado.identidade)}). Repita os mesmos parâmetros, inclusive paginas, "
+                f"({diferencas}). Repita os mesmos parâmetros, inclusive paginas, "
                 "ou use outra pasta."
             )
         # nada gravado: a chamada anterior parou antes, e esta recomeça
@@ -401,6 +403,7 @@ class Retomada:
         identidade: A busca (:func:`identidade_da_busca`).
         fins_abertos: Os ``*_fim`` que o pipeline preencheu com hoje.
         unidade: A unidade de progresso (:data:`UNIDADES`).
+        campos_de_caminho: Os campos de caminho da busca, normalizados também na gravada (:func:`diferencas_da_busca`).
 
     Raises:
         PastaRecusadaError: A pasta é um arquivo, guarda outra busca, tem
@@ -417,9 +420,10 @@ class Retomada:
         fins_abertos: dict[str, str] | None = None,
         *,
         unidade: str = "pagina",
+        campos_de_caminho: Iterable[str] = (),
     ) -> None:
         """Abre a pasta, trava-a e confere o manifesto, antes de qualquer requisição."""
-        self._estado = _abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade)
+        self._estado = _abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade, frozenset(campos_de_caminho))
         self.prefixo: tuple[str, ...] = ()
 
     @property
@@ -850,17 +854,6 @@ def _tabela_vazia() -> pd.DataFrame:
     return pd.DataFrame()
 
 
-def _diferencas(anterior: dict[str, Any], atual: dict[str, Any]) -> str:
-    """Os campos que mudaram entre a busca da pasta e a pedida agora, para a mensagem."""
-    campos = [chave for chave in ("tribunal", "metodo") if anterior.get(chave) != atual.get(chave)]
-    busca_anterior, busca_atual = anterior.get("busca", {}), atual.get("busca", {})
-    campos += sorted(
-        chave for chave in busca_anterior.keys() | busca_atual.keys()
-        if busca_anterior.get(chave) != busca_atual.get(chave)
-    )
-    return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
-
-
 @contextmanager
 def abrir_retomada(
     inp: BaseModel, *, tribunal: str, metodo: str, unidade: str = "pagina", identidade: dict[str, Any] | None = None
@@ -885,6 +878,7 @@ def abrir_retomada(
         identidade_da_busca(inp, tribunal=tribunal, metodo=metodo, extra=identidade),
         getattr(inp, "fins_abertos", None),
         unidade=unidade,
+        campos_de_caminho=campos_de_caminho(type(inp)),
     )
     try:
         try:

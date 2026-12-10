@@ -1,14 +1,16 @@
 """A identidade da busca que a pasta da retomada guarda no manifesto (:mod:`.retomada`).
 
 Tribunal, método e os parâmetros validados; o campo de lista de ids marcado
-com :class:`ImpressaoNaIdentidade` entra pelo sha256 da lista.
+com :class:`ImpressaoNaIdentidade` entra pelo sha256 da lista, e o campo de
+caminho (:func:`campos_de_caminho`) entra normalizado.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from pathlib import PurePath
+from typing import TYPE_CHECKING, Any, get_args
 
 from .selecao import identificar_selecao
 
@@ -56,6 +58,50 @@ def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
     return impressoes
 
 
+def _tem_caminho(anotacao: object) -> bool:
+    if isinstance(anotacao, type) and issubclass(anotacao, PurePath):
+        return True
+    return any(_tem_caminho(arg) for arg in get_args(anotacao))
+
+
+def campos_de_caminho(modelo: type[BaseModel]) -> frozenset[str]:
+    """Os campos de ``modelo`` que aceitam um caminho (``str | Path``, como ``diretorio``)."""
+    return frozenset(nome for nome, campo in modelo.model_fields.items() if _tem_caminho(campo.annotation))
+
+
+def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> dict[str, Any]:
+    """``identidade`` com o texto de cada campo de caminho na forma normalizada: ``str(PurePath(valor))``.
+
+    A mesma pasta escrita de outro jeito (``"pdfs/"``, ``"./pdfs"``,
+    ``Path("pdfs")``) é a mesma busca. O caminho não é resolvido contra a
+    pasta atual: ``"pdfs"`` e ``"/abs/pdfs"`` seguem buscas diferentes. Vale
+    também para a identidade lida do manifesto gravado antes da normalização.
+    """
+    busca = identidade.get("busca")
+    if not isinstance(busca, dict):
+        return identidade
+    normalizados = {nome: str(PurePath(busca[nome])) for nome in campos if isinstance(busca.get(nome), str)}
+    return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
+
+
+def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any], campos_de_caminho: Iterable[str]) -> str | None:
+    """``None`` se a busca gravada no manifesto é a pedida agora; senão, os campos que diferem, para a mensagem.
+
+    A gravada passa antes por :func:`normalizar_caminhos`: a pasta gravada
+    antes da normalização, com ``"pdfs/"``, é a mesma busca de ``Path("pdfs")``.
+    """
+    gravada = normalizar_caminhos(gravada, campos_de_caminho)
+    if gravada == atual:
+        return None
+    campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
+    busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
+    campos += sorted(
+        chave for chave in busca_gravada.keys() | busca_atual.keys()
+        if busca_gravada.get(chave) != busca_atual.get(chave)
+    )
+    return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
+
+
 def identidade_da_busca(
     inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -69,11 +115,12 @@ def identidade_da_busca(
     exemplo), em JSON. O campo que guarda uma tabela (``DataFrame``) não
     entra: quem a recebe põe em ``extra`` as colunas que identificam os itens
     dela. O campo com o nome de uma chave de ``extra`` também não: o valor de
-    ``extra`` toma o lugar dele.
+    ``extra`` toma o lugar dele. O campo de caminho (``diretorio``) entra
+    normalizado (:func:`normalizar_caminhos`).
     """
     extra = {**_impressoes_marcadas(inp), **(extra or {})}
     tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
     busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     busca.update(extra)
-    return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
+    return normalizar_caminhos({"tribunal": tribunal, "metodo": metodo, "busca": busca}, campos_de_caminho(type(inp)))
