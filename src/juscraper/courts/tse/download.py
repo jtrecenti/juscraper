@@ -21,7 +21,7 @@ import requests
 
 from juscraper.core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError
+from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
@@ -54,8 +54,8 @@ INTERVALO_INTEIRO_TEOR = 10.0
 EXCESSO_DE_REQUISICOES = "Excesso de requisições"
 
 
-class InteiroTeorIndisponivelError(_RecriaSemInit, RespostaSemPdfError):
-    """O serviço respondeu, mas não entregou o PDF do inteiro teor; nada é gravado.
+class _ErroDaDecisao(_RecriaSemInit, ErroComMotivo):
+    """Base dos erros do pedido de inteiro teor: guarda o código e prefixa a mensagem com ele.
 
     ``motivo`` é o valor de :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`
     da linha em ``baixar_inteiros_teores``.
@@ -70,8 +70,16 @@ class InteiroTeorIndisponivelError(_RecriaSemInit, RespostaSemPdfError):
         super().__init__(f"Decisão {codigo_decisao}: {mensagem}")
 
 
-class LimiteDeRequisicoesError(InteiroTeorIndisponivelError):
-    """O serviço recusou o pedido com "Excesso de requisições"; basta esperar e pedir de novo."""
+class InteiroTeorIndisponivelError(_ErroDaDecisao, RespostaSemPdfError):
+    """O serviço respondeu, mas não entregou o PDF do inteiro teor; nada é gravado (``nao_pdf``)."""
+
+
+class LimiteDeRequisicoesError(_ErroDaDecisao):
+    """O serviço recusou o pedido com "Excesso de requisições"; basta esperar e pedir de novo.
+
+    Não é resposta sem PDF (:class:`InteiroTeorIndisponivelError`): é recusa
+    passageira, com motivo próprio (``limite_de_requisicoes``).
+    """
 
     motivo = MOTIVO_LIMITE_DE_REQUISICOES
 
