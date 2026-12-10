@@ -16,6 +16,8 @@ from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import load_sample
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 
 def _page(page: int, *, size: int = 10, include_sort: bool = True, total: int = 1000) -> dict[str, Any]:
     hits = []
@@ -49,7 +51,6 @@ def _install_pages(monkeypatch, pages: Iterable[dict[str, Any] | None]):
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
     return calls
 
 

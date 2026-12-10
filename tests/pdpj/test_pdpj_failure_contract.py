@@ -31,7 +31,7 @@ from juscraper.core.exceptions import (
     RetryExhaustedError,
     WafChallengeError,
 )
-from juscraper.core.failures import STATUS_CONSULTA_FALHA
+from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
 from tests._helpers import load_sample, timeout_enviado, urls_enviadas
 
@@ -313,7 +313,7 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
         getattr(_mk_scraper(), metodo)([OUTRO, PROC])
 
     assert erro.value.response.status_code == 401
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401, 1 consulta(s) de processo falharam" in notas
     assert f"processo {OUTRO}: nao_encontrado" in notas
 
@@ -713,7 +713,7 @@ def test_falha_do_sso_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     with pytest.raises(SsoPdpjIndisponivelError) as erro:
         getattr(scraper, metodo)([OUTRO, PROC])
 
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes da falha do SSO, 1 consulta(s) de processo falharam" in notas
 
 

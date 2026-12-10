@@ -21,6 +21,7 @@ from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import call_datajud_api
 from juscraper.core import http as core_http
 from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.failures import notas_do_erro
 from tests._helpers import corpo_json_enviado, load_sample_bytes
 
 URL_TJAC = f"{DatajudScraper.BASE_API_URL}/api_publica_tjac/_search"
@@ -272,7 +273,7 @@ def test_401_sobe_como_veio_sem_coleta_parcial():
 
 
 def _notas(erro: BaseException) -> str:
-    return " ".join(getattr(erro, "__notes__", []))
+    return " ".join(notas_do_erro(erro))
 
 
 @responses.activate
@@ -402,7 +403,7 @@ def test_timeout_de_conexao_nao_leva_a_dica_de_timeout():
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
 
     assert isinstance(exc_info.value.__cause__, requests.ConnectTimeout)
-    assert str(exc_info.value).endswith("Causa: ConnectTimeout: sem rota.")
+    assert str(exc_info.value).endswith("Causa: ConnectTimeout('sem rota').")
 
 
 @responses.activate

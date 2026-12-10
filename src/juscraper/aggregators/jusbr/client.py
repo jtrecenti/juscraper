@@ -24,7 +24,6 @@ from ...core.failures import (
     motivo_falha_ou_inesperada,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, corpo_json_objeto
 from ...utils.cnj import clean_cnj
@@ -330,7 +329,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             "jusbr", verbose=verbose, download_path=download_path, sleep_time=sleep_time, politica=politica,
         )
         self.token: str | None = None
-        self._intervalo = IntervaloEntrePedidos()
         if token is not None:
             self.auth(token)
         else:
@@ -565,7 +563,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
         # A listagem e os detalhes de um CNJ juntos, a ``sleep_time`` ou mais dos pedidos do CNJ anterior.
-        with self._intervalo.pedido(self.sleep_time):
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._linhas_do_cnj(cnj_cleaned, falhas)
 
     def _linhas_do_cnj(self, cnj_cleaned: str, falhas: list[str]) -> list[dict[str, Any]]:
@@ -691,7 +689,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             logger.debug("Documento sem arquivo no processo %s; sem download.", numero_processo)
             return _linha_documento(document_metadata, numero_processo, _SEM_CONTEUDO)
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
-        with self._intervalo.pedido(self.sleep_time):
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, falhas)
         raw_text, cleaned_text, _raw_binary, _motivo = conteudos
         if text_uuid and cleaned_text:

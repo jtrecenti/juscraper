@@ -20,6 +20,7 @@ from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     LoteEncerradoError,
     consultar_em_lote,
+    notas_do_erro,
 )
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils import pagination
@@ -301,4 +302,4 @@ def test_import_que_falha_nao_vira_coleta_parcial(tmp_path, falha):
     with pytest.raises(ImportError) as erro:
         baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
     assert erro.value is falha
-    assert not getattr(erro.value, "__notes__", [])
+    assert not notas_do_erro(erro.value)

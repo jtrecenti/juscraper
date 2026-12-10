@@ -25,7 +25,7 @@ from juscraper.courts.trf3.cjsg_download import (
     build_cjsg_payload,
 )
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from tests._helpers import AKAMAI_ACCESS_DENIED, assert_no_mojibake, load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, assert_no_mojibake, load_sample_bytes, relogio_do_intervalo
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
@@ -311,14 +311,13 @@ def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     Every call must use that value: a leftover literal (``time.sleep(1)``) or a
     missing pause both fail.
     """
-    sleep_mock = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     add_search(_semestre("medicamento"), "results_normal_page_01.html")
     add_page(2, "results_normal_page_02.html")
 
     jus.scraper("trf3", sleep_time=SLEEP_VALUE).cjsg("medicamento", paginas=range(1, 3), **SEMESTRE)
 
-    assert sleep_mock.call_args_list == [mocker.call(SLEEP_VALUE)]
+    assert pausas == [SLEEP_VALUE]
 
 
 @responses.activate

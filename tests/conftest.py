@@ -16,6 +16,7 @@ import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from tests._extra_ausente import simular_extra_ausente
+from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.helpers import DATA_ALVO_BR, DATA_ALVO_FIM_BR, DATA_ALVO_FIM_ISO, DATA_ALVO_ISO
 
@@ -93,6 +94,16 @@ def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
+
+
+@pytest.fixture
+def pausas(mocker) -> list[float]:
+    """As pausas do intervalo entre pedidos, sem dormir, com o relógio parado (``relogio_do_intervalo``).
+
+    O módulo que quer o relógio parado em todo teste declara
+    ``pytestmark = pytest.mark.usefixtures("pausas")``.
+    """
+    return relogio_do_intervalo(mocker)
 
 
 @pytest.fixture

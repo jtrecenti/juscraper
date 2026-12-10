@@ -772,7 +772,7 @@ def com_paginas_extras(
     esperada = tabela.pagina
     extras: list[str] = []
     for pagina in range(2, paginacao.n_pags + 1):
-        with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+        with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
             html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
         linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
         paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())

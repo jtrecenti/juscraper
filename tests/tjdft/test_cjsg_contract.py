@@ -12,7 +12,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjdft.parse import cjsg_parse
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample, relogio_do_intervalo
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
 
 BASE = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
@@ -265,11 +265,10 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
 @responses.activate
 def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(mocker):
     """Antes, o construtor recusava ``sleep_time`` e o ``cjsg`` não pausava entre as páginas."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
 
     jus.scraper("tjdft", sleep_time=0.25).cjsg_download("dano moral", paginas=range(1, 3))
 
-    assert sleep.call_args_list == [mocker.call(0.25)]
+    assert pausas == [0.25]

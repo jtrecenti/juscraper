@@ -596,18 +596,37 @@ def queda_do_keep_alive(causa: OSError | None = None) -> requests.ConnectionErro
     return requests.ConnectionError(ProtocolError("Connection aborted.", causa))
 
 
-def relogio_do_intervalo(mocker: Any, *instantes: float) -> list[float]:
-    """As esperas de ``IntervaloEntrePedidos``, com o relógio dele parado em 0 ou nos ``instantes``.
+def relogio_do_intervalo(mocker: Any, *instantes: float, relogio: Iterable[float] | None = None) -> list[float]:
+    """As esperas de ``IntervaloEntrePedidos``, sem dormir, com o relógio dele parado ou nos ``instantes``.
 
-    Parado (sem ``instantes``), cada espera é o ``sleep_time`` inteiro, e o
-    teste confere o número e o valor das pausas como antes do intervalo. Com
-    ``instantes``, o relógio dele devolve um por leitura, na ordem: o fim
-    de cada pedido e, antes do seguinte, o instante em que ele começa.
+    É o único lugar dos testes que troca o relógio e a espera de
+    ``juscraper.core.intervalo`` (gate em ``tests/core/test_pausa_entre_pedidos.py``).
+
+    Parado (sem ``instantes``), o relógio só anda o que o código dorme: cada
+    espera entre dois pedidos é o ``sleep_time`` inteiro, e o pedido aninhado
+    em outro do mesmo intervalo (o laço comum em volta da página do TJPI) não
+    espera de novo, como no processo de verdade. Com ``instantes``, o relógio
+    devolve um por leitura, na ordem: o fim de cada pedido e, antes do
+    seguinte, o instante em que ele começa. Com ``relogio``, um iterável que
+    pode não ter fim (``itertools.count(100.0, 0.1)``), devolve o seguinte a
+    cada leitura.
+
+    A espera trocada é o ``time.sleep`` do processo (o ``time`` de
+    ``core.intervalo`` é o módulo): a lista recebe também as outras esperas,
+    como o backoff de uma nova tentativa, que também fazem o relógio parado andar.
     """
+    if instantes and relogio is not None:
+        raise TypeError("relogio_do_intervalo: passe os instantes ou relogio=, não os dois")
     pausas: list[float] = []
-    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
-    if instantes:
-        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=instantes)
+    dormido = [0.0]  # fora de ``pausas``: o teste que limpa a lista não faz o relógio voltar
+
+    def dormir(segundos: float) -> None:
+        pausas.append(segundos)
+        dormido[0] += segundos
+
+    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=dormir)
+    if relogio is not None or instantes:
+        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=relogio if relogio is not None else instantes)
     else:
-        mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
+        mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: dormido[0])
     return pausas

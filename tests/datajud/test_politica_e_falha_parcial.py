@@ -18,6 +18,8 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import load_sample
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 URL_TJSP = "https://api-publica.datajud.cnj.jus.br/api_publica_tjsp/_search"
 RESPOSTA_VAZIA = {"hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}}
 
@@ -44,7 +46,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any] | None]) -> None
         return resposta
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr("juscraper.core.intervalo.time.sleep", lambda _: None)
 
 
 @responses.activate
@@ -642,7 +643,7 @@ def test_falha_na_primeira_pagina_lanca_erro_parcial_com_diagnostico(monkeypatch
     assert "página 1. Resultados parciais em erro.resultado: nenhum registro recebido" in mensagem
     # A dica de recorte e timeout fica para a falha por timeout
     # (``test_falhas_http.py``); aqui a causa é erro de conexão.
-    assert mensagem.endswith("Causa: ConnectionError: falha simulada.")
+    assert mensagem.endswith("Causa: ConnectionError('falha simulada').")
     assert exc_info.value.resultado.empty
     assert len(exc_info.value.falhas) == 1
     assert isinstance(exc_info.value.falhas[0][2], Exception)
@@ -733,7 +734,7 @@ def test_total_da_pagina_1_segue_a_regra_de_contar_processos(monkeypatch, total)
 
     erro = exc_info.value
     assert "página 1" in str(erro)
-    assert "Resposta inválida: Campo 'hits.total' da resposta DataJud" in str(erro)
+    assert "Resposta inválida: TypeError(\"Campo 'hits.total' da resposta DataJud" in str(erro)
     assert erro.resultado.empty
     assert isinstance(erro.__cause__, TypeError)
     assert contagem["error"].tolist() == ["json_invalido"]
@@ -898,7 +899,7 @@ _DIAGNOSTICO_PAGINA_2 = (
             TypeError("Cada elemento de 'hits.hits' da resposta DataJud deve ser um objeto."), id="hit-texto",
         ),
         pytest.param(
-            None, "Causa: ConnectionError: falha simulada.", requests.ConnectionError("falha simulada"),
+            None, "Causa: ConnectionError('falha simulada').", requests.ConnectionError("falha simulada"),
             id="conexao",
         ),
     ],

@@ -30,6 +30,7 @@ from juscraper.core.failures import (
     consultar_processo,
     destino_da_falha,
     linhas_de_processos,
+    notas_do_erro,
 )
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
@@ -289,7 +290,7 @@ def _levantar_coleta_parcial(exc: BaseException, _tmp_path: Path, _monkeypatch: 
     subiu = sobe_ou(exc, lambda: levantar_coleta_parcial(ler, [{"pagina": 1}], falha_da_pagina, lambda: "parcial"))
     if subiu:
         return subiu
-    notas = getattr(falha_da_pagina, "__notes__", [])
+    notas = notas_do_erro(falha_da_pagina)
     return NOTA if any("não puderam ser lidas" in nota for nota in notas) else SEM_NOTA
 
 
@@ -340,7 +341,7 @@ def _abrir_retomada(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.Mon
     subiu = sobe_ou(exc, lambda: baixar_com_retomada(inp, tribunal="TJXX", metodo="cjsg", baixar=baixar))
     if subiu != SOBE:
         return subiu or LINHA
-    notas = getattr(exc, "__notes__", [])
+    notas = notas_do_erro(exc)
     return f"{SOBE}, {NOTA if any('mesma retomada=' in nota for nota in notas) else SEM_NOTA}"
 
 

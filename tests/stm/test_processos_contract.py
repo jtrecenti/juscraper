@@ -16,7 +16,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialErr
 from juscraper.courts.stm.download import BASE_URL
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_processos_parse import COLUNAS, processos_parse_manager
-from tests._helpers import load_sample, load_sample_bytes, params_enviados
+from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
 
 AER_FISICO: dict[str, Any] = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
 
@@ -38,8 +38,7 @@ def _add_aer(pagina: int, *, body: str | None = None) -> None:
 @responses.activate
 def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
     """O contador "1 - 200 de 214" dá duas páginas, de 200 processos, com ``start`` 0 e 200."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_aer(1)
     _add_aer(2)
 
@@ -47,7 +46,7 @@ def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
 
     assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
     assert {params_enviados(call.request)["rows"] for call in responses.calls} == {"200"}
-    assert sleep.call_args_list == [mocker.call(2)]
+    assert pausas == [2]
     assert list(df.columns) == COLUNAS
     assert len(df) == 214
     assert not df.duplicated(["processo", "classe", "orgao"]).any()

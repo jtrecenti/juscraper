@@ -18,6 +18,7 @@ from ...core.exceptions import ColetaParcialError, RetryExhaustedError
 from ...core.failures import (
     MOTIVOS_QUE_ENCERRAM,
     anotar_falhas_anteriores,
+    descrever_erro,
     e_token_invalido,
     exemplos_do_aviso,
     falha_propaga,
@@ -131,7 +132,7 @@ def _descrever_causa(exc: Exception) -> str:
         return f"HTTP {status}"
     if _e_timeout_de_leitura(exc):
         return "timeout"
-    return f"{type(exc).__name__}: {exc}"
+    return descrever_erro(exc)
 
 
 def _timeout_com_prazo(timeout: object) -> bool:

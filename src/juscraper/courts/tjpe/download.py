@@ -31,6 +31,7 @@ from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
     extract_count_with_cascade,
+    nota_das_paginas_nao_lidas,
     recusar_alem_do_teto,
 )
 from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
@@ -921,11 +922,8 @@ def _levantar_parcial_dos_meios(
         except Exception as erro_de_leitura:
             if falha_propaga(erro_de_leitura):
                 raise
-            exc.add_note(
-                f"Essa é a busca com meio_tramitacao={meio!r}. As {len(baixadas)} página(s) do meio "
-                f"anterior não puderam ser lidas ({descrever_erro(erro_de_leitura)}); "
-                "o resultado parcial delas se perdeu."
-            )
+            nota = nota_das_paginas_nao_lidas(len(baixadas), erro_de_leitura, "do meio anterior")
+            exc.add_note(f"Essa é a busca com meio_tramitacao={meio!r}. {nota}")
             return
     if parcial is not None:
         partes.append(parcial.resultado)

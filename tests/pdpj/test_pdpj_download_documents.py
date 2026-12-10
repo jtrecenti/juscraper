@@ -20,6 +20,7 @@ import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.failures import notas_do_erro
 from tests._helpers import load_sample, urls_enviadas
 
 FAKE_TOKEN = (
@@ -566,7 +567,7 @@ def test_download_documents_401_no_meio_do_lote_anota_falhas_anteriores():
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
     assert erro.value.response.status_code == 401
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401" in notas
     assert "doc-a, texto: retry_esgotado_500" in notas
 
@@ -701,7 +702,7 @@ def test_download_documents_sso_fora_do_ar_no_meio_do_lote_anota_falhas_anterior
     with pytest.raises(SsoPdpjIndisponivelError) as erro:
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes da falha do SSO, 1 download(s) de documento" in notas
     assert "doc-a, texto: http_404" in notas
 

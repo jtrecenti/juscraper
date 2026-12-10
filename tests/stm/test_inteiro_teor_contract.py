@@ -19,7 +19,7 @@ from juscraper.core.failures import (
     MOTIVO_NAO_PDF,
 )
 from juscraper.courts.stm.inteiro_teor import EnderecoInvalidoError, InteiroTeorIndisponivelError, url_corrigida
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 
 PDF = b"%PDF-1.4\n%\xc7\xec\x8f\xa2\n1 0 obj\nendobj\n%%EOF\n"
 UUID = "cbb3c68a2a6c472eef9576d05988cef88459cc90295cd7a818e1b04802c93d21"
@@ -248,14 +248,13 @@ def test_lote_le_a_tabela_de_csv_com_celulas_vazias(tmp_path):
 
 @responses.activate
 def test_lote_espera_sleep_time_entre_os_pedidos(mocker, tmp_path):
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _pdf(URL_EPROC)
     _pdf(URL_WWW2)
 
     jus.scraper("stm", sleep_time=3).baixar_inteiros_teores(_cjsg(URL_EPROC, URL_WWW2), diretorio=str(tmp_path))
 
-    assert len(sleep.call_args_list) == 1
-    assert 0 < sleep.call_args.args[0] <= 3
+    assert pausas == [3]
 
 
 @responses.activate

@@ -27,6 +27,7 @@ from juscraper.aggregators.falcao._checkpoint import coletar_na_pasta_antiga
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.aggregators.pdpj.download import paginar_pesquisa, pesquisa_sem_registro
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.failures import notas_do_erro
 from tests._amostras_de_falha import (
     ENCERRA,
     JUNTA,
@@ -139,7 +140,7 @@ def _coletar_na_pasta_antiga(exc: BaseException, tmp_path: Path, monkeypatch: py
                 inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
             )
     except BaseException as erro:
-        notas = " ".join(getattr(erro, "__notes__", []))
+        notas = " ".join(notas_do_erro(erro))
         com_nota = "Repita a chamada com a mesma retomada=" in notas
         if erro is exc:
             return NOTA if com_nota else SEM_NOTA

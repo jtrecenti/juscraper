@@ -116,7 +116,7 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
     Args:
         scraper: Raspador eSAJ que provê ``session``, ``_request_with_retry``
-            (#203 retry policy), ``BASE_URL``, ``sleep_time`` e ``_intervalo``
+            (#203 retry policy), ``BASE_URL``, ``sleep_time`` e ``intervalo_entre_pedidos``
             (o intervalo mínimo entre os pedidos da instância, também entre o
             POST e o GET seguinte) e ``CJSG_CHROME_UA`` (com ``True``, o UA do
             Chrome, do TJSP; senão, o UA do juscraper).
@@ -136,7 +136,7 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    intervalo = scraper._intervalo  # noqa: SLF001 - API interna do pacote (#201)
+    intervalo = scraper.intervalo_entre_pedidos
     with intervalo.pedido(scraper.sleep_time):
         scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
@@ -274,7 +274,7 @@ def baixar_cjsg_na_retomada(
         ler_parcial=cjsg_ler_paginas,
         sleep_time=scraper.sleep_time,
         pagina_1=first_html,
-        intervalo=scraper._intervalo,  # noqa: SLF001 - API interna do pacote (#201)
+        intervalo=scraper.intervalo_entre_pedidos,
         itens_da_pagina=itens_da_pagina_esaj(cjsg_n_itens, cjsg_chaves),
         itens="acórdãos",
         retomada=retomada,
@@ -285,9 +285,9 @@ def baixar_cjsg_na_retomada(
 def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) -> requests.Response:
     """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``).
 
-    O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper._intervalo``).
+    O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper.intervalo_entre_pedidos``).
     """
-    with scraper._intervalo.pedido(scraper.sleep_time):  # noqa: SLF001 - API interna do pacote (#201)
+    with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
         resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "GET",
             f"{scraper.BASE_URL}cjsg/trocaDePagina.do",

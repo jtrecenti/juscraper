@@ -30,6 +30,7 @@ from tests._helpers import (
     corpo_form_parcial_matcher,
     load_sample,
     load_sample_bytes,
+    relogio_do_intervalo,
     urls_enviadas,
 )
 
@@ -534,7 +535,7 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 @responses.activate
 def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
-    mocker.patch("juscraper.core.intervalo.time.sleep")
+    relogio_do_intervalo(mocker)
     _form()
     _busca("cpopg/search_sessao_expirada.html")
 
@@ -552,8 +553,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
 
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
     """
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
+    pausas = relogio_do_intervalo(mocker)
     for _ in range(2):
         _form()
         _busca()
@@ -561,7 +561,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
 
     jus.scraper("tjpe", sleep_time=0.25).cpopg([CNJ, OUTRO_CNJ])
 
-    assert sleep.call_args_list == [mocker.call(0.25)]
+    assert pausas == [0.25]
 
 
 @responses.activate

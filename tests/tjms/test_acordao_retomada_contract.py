@@ -119,6 +119,44 @@ def test_outra_tabela_e_recusada_antes_de_pedir(tjms, cjsg, tmp_path):
 
 
 @responses.activate
+def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_path):
+    """A tabela do cjsg gravada em CSV e lida de volta é a mesma busca: a retomada pede só o que falta.
+
+    A célula vazia faz a coluna de códigos voltar como ``float`` (``3834193.0``),
+    e o ``None`` como ``NaN``: cada célula entra na impressão das linhas por
+    ``texto_da_celula``. A saída é a tabela desta chamada, com os tipos dela,
+    e não as linhas da primeira sessão misturadas às desta.
+    """
+    cjsg = cjsg.assign(cd_acordao=[*cjsg.cd_acordao[:3], None])
+    codigos = cjsg.cd_acordao.tolist()
+    _registrar(codigos[0])
+    _registrar(codigos[1])
+    responses.add_callback(
+        responses.GET,
+        GET_ARQUIVO,
+        callback=_interromper,
+        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
+    )
+    pasta = tmp_path / "retomada"
+    with pytest.raises(KeyboardInterrupt):
+        tjms.baixar_acordaos(cjsg, retomada=pasta)
+    arquivo = tmp_path / "cjsg.csv"
+    cjsg.to_csv(arquivo, index=False)
+    de_csv = pd.read_csv(arquivo)
+    assert de_csv["cd_acordao"].dtype == "float64"
+
+    responses.reset()
+    _registrar(codigos[2])
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        segunda = tjms.baixar_acordaos(de_csv, retomada=pasta)
+
+    assert _pedidos() == [codigos[2]]
+    assert segunda["motivo_falha"].tolist() == [None, None, None, "entrada_invalida"]
+    # As colunas dos códigos ficam como o CSV as leu, sem o texto da primeira sessão no meio dos números.
+    pd.testing.assert_frame_equal(segunda[["cd_acordao", "cd_foro"]], de_csv[["cd_acordao", "cd_foro"]])
+
+
+@responses.activate
 def test_completa_nao_pede_nada(tjms, cjsg, tmp_path):
     for codigo in cjsg.cd_acordao:
         _registrar(codigo)

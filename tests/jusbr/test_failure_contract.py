@@ -26,9 +26,9 @@ import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.exceptions import WafChallengeError
-from juscraper.core.failures import STATUS_CONSULTA_FALHA
+from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import chamadas_para, load_sample
+from tests._helpers import chamadas_para, load_sample, relogio_do_intervalo
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
@@ -108,7 +108,7 @@ def _base_df(documentos: list[dict[str, Any]], cnj: str = CNJ_1) -> pd.DataFrame
 
 
 def _notas(erro: BaseException) -> str:
-    return " ".join(getattr(erro, "__notes__", []))
+    return " ".join(notas_do_erro(erro))
 
 
 def _sso_cai_na_chamada(scraper: JusbrScraper, chamada: int) -> None:
@@ -551,8 +551,7 @@ def test_aviso_agregado_aponta_para_quem_chamou():
 def test_falha_da_listagem_tambem_pausa(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.25)
     scraper.auth(_jwt())
-    pausa = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
     _add_lista(CNJ_2, status=403, json={"erro": "negado"})
 
@@ -560,7 +559,7 @@ def test_falha_da_listagem_tambem_pausa(mocker):
         scraper.cpopg([CNJ_1, CNJ_2])
 
     # A listagem que falhou conta como pedido: a seguinte espera sleep_time do fim dela.
-    pausa.assert_called_once_with(0.25)
+    assert pausas == [0.25]
 
 
 # ---------------------------------------------------------------------------

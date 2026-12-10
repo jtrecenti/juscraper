@@ -19,6 +19,7 @@ import responses
 import juscraper as jus
 from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.failures import notas_do_erro
 from juscraper.courts._esaj import cjpg_parse as esaj_cjpg_parse
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.cjpg_download import cjpg_download
@@ -230,7 +231,7 @@ def test_download_do_cjpg_que_falha_sem_pagina_gravada_apaga_a_pasta(tmp_path, m
     erro = _cjpg_com_falha_no_download(tmp_path, mocker, [2])
 
     assert list((tmp_path / "cjpg").iterdir()) == []
-    assert not getattr(erro, "__notes__", None)
+    assert not notas_do_erro(erro)
 
 
 def _gravacao_que_cai_em(monkeypatch, prefixo: str) -> None:

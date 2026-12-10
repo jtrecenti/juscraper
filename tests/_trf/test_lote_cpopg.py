@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock, call
 
 import pytest
 import responses
@@ -17,7 +16,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts._trf import base as trf_base
 from juscraper.courts._trf.download import extract_ca_token
-from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados
+from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
 from tests._trf.test_pecas_cpopg import CNJ, OUTRO_CNJ
 from tests.trf5.test_cpopg_contract import CNJ_PAGINADO, DETAIL_URL, _buscas, _pedidos
@@ -46,18 +45,16 @@ def test_consulta_que_da_certo_sem_renovar_tambem_zera_a_conta() -> None:
 
 
 @responses.activate
-def test_renovacao_da_sessao_pausa_sleep_time(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_renovacao_da_sessao_pausa_sleep_time(mocker: Any) -> None:
     """A renovação da sessão expirada espera ``sleep_time`` antes de abrir a sessão nova; é a única pausa do CNJ."""
-    sleep = Mock()
-    monkeypatch.setattr("time.sleep", sleep)
-    monkeypatch.setattr("juscraper.core.intervalo.monotonic", lambda: 0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _buscas("sessao_expirada", "one_result")
 
     df = jus.scraper("trf5", sleep_time=0.25).cpopg(CNJ)
 
     assert df.iloc[0]["motivo_falha"] is None
     assert _pedidos() == ["formulario", "busca", "formulario", "busca", "detalhe"]
-    assert sleep.call_args_list == [call(0.25)]
+    assert pausas == [0.25]
 
 
 @responses.activate

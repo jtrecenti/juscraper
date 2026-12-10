@@ -13,13 +13,22 @@ Fragilidade: o gate vê ``time.sleep(...)`` e ``sleep`` importado de
 na espera, é conferido pelos testes do laço
 (``tests/utils/test_pagination_util.py::TestBaixarPaginasPedidas``) e pelos
 contratos que param o relógio de ``core.intervalo``.
+
+O intervalo da instância (o que separa todos os pedidos de um raspador) é
+criado só em ``HTTPScraper.__init__`` e lido por
+``intervalo_entre_pedidos``: nenhum módulo lê ``_intervalo`` de outro objeto,
+e nenhuma subclasse cria o seu, com esse nome ou outro (todo intervalo
+guardado num objeto está em ``INTERVALOS_GUARDADOS``, com o papel). Nos
+testes, só ``tests/_helpers.py::relogio_do_intervalo`` troca o relógio e a
+espera de ``core.intervalo``.
 """
 from __future__ import annotations
 
 import ast
 from collections import Counter
+from pathlib import Path
 
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 INTERVALO = "core/intervalo.py"
 
@@ -80,3 +89,153 @@ def test_o_gate_ve_o_sleep_do_laco():
         "    x.sleep(1)\n"
     )
     assert _esperas(ast.parse(codigo)) == 2
+
+
+#: Onde o intervalo da instância é criado e guardado; fora daqui, ``intervalo_entre_pedidos``.
+DONO_DO_INTERVALO = "core/http.py"
+MODULO_DO_INTERVALO = "juscraper.core.intervalo"
+NOMES_DO_MODULO = f"{MODULO_DO_INTERVALO}."  # o começo do alvo de um patch em core.intervalo
+RAIZ_TESTES = Path(__file__).resolve().parents[1]
+#: O único arquivo de teste que troca o relógio e a espera de ``core.intervalo``.
+HELPER_DO_RELOGIO = "_helpers.py"
+
+#: (arquivo, atributo) -> papel: cada ``IntervaloEntrePedidos()`` guardado num objeto ou numa classe.
+#: O da instância é o de ``core/http.py``; os demais separam outra coisa, e o raspador não cria um segundo.
+INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
+    ("core/http.py", "_intervalo"): "o da instância: todos os pedidos do raspador",
+    ("core/failures.py", "intervalo"): "o do lote de consultas, de uma chamada",
+    ("utils/divisao_por_data.py", "_entre_paginas"): "o da coleta dividida por data, de uma chamada",
+    ("courts/stf/_coleta.py", "_entre_buscas"): "o da coleta integral do STF, de uma chamada",
+    ("courts/stf/_collection.py", "_entre_buscas"): "o da coleta do STF por página, de uma chamada",
+    ("courts/_pje_api/base.py", "_intervalo_pecas"): "o das peças, separado dos pedidos da busca",
+    ("courts/stm/client.py", "_intervalo_inteiro_teor"): "o do inteiro teor, outro servidor (www2 e eproc)",
+    ("courts/tse/client.py", "_intervalo_inteiro_teor"): "na classe: o serviço limita todas as instâncias juntas",
+}
+
+
+def _intervalos_fora_do_lugar(arvore: ast.Module, *, dono: bool) -> list[str]:
+    """``x._intervalo...`` lido de outro objeto e, fora do dono, ``self._intervalo``."""
+    achados = []
+    for no in nos_da_arvore(arvore):
+        if not (isinstance(no, ast.Attribute) and no.attr.startswith("_intervalo")):
+            continue
+        de_si = isinstance(no.value, ast.Name) and no.value.id in {"self", "cls"}
+        if not de_si or (no.attr == "_intervalo" and not dono):
+            achados.append(f"{no.lineno}: {ast.unparse(no)}")
+    return achados
+
+
+def test_intervalo_da_instancia_so_no_httpscraper():
+    """``_intervalo`` só em ``core/http.py``; ``_intervalo...`` de outro objeto em nenhum lugar."""
+    achados = {
+        rel: linhas
+        for rel, arvore in arvores_do_pacote().items()
+        if (linhas := _intervalos_fora_do_lugar(arvore, dono=rel == DONO_DO_INTERVALO))
+    }
+    assert not achados, (
+        f"Intervalo da instância fora do lugar: {achados}. O intervalo que separa os pedidos de um raspador é "
+        "criado em HTTPScraper.__init__ e lido por scraper.intervalo_entre_pedidos, inclusive nos módulos de "
+        "download da família (CONTRIBUTING.md > Pausa entre pedidos); a subclasse não cria o seu. Um intervalo "
+        "com outro papel (as peças, um laço) tem nome próprio e só é lido pelo objeto que o guarda."
+    )
+
+
+def _cria_intervalo(valor: ast.expr | None) -> bool:
+    """``valor`` chama ``IntervaloEntrePedidos()`` (também dentro de ``x if y else z`` ou como ``m.Intervalo...()``)."""
+    return valor is not None and any(nome_chamado(no) == "IntervaloEntrePedidos" for no in ast.walk(valor))
+
+
+def _alvos(no: ast.Assign | ast.AnnAssign) -> list[ast.expr]:
+    return no.targets if isinstance(no, ast.Assign) else [no.target]
+
+
+def _intervalos_guardados(arvore: ast.Module) -> set[str]:
+    """Os atributos (``self.x = IntervaloEntrePedidos()``) e os nomes de classe que guardam um intervalo novo."""
+    guardados: set[str] = set()
+    for no in nos_da_arvore(arvore):
+        if isinstance(no, ast.Assign | ast.AnnAssign) and _cria_intervalo(no.value):
+            guardados.update(alvo.attr for alvo in _alvos(no) if isinstance(alvo, ast.Attribute))
+        elif isinstance(no, ast.ClassDef):
+            for item in no.body:
+                if isinstance(item, ast.Assign | ast.AnnAssign) and _cria_intervalo(item.value):
+                    guardados.update(alvo.id for alvo in _alvos(item) if isinstance(alvo, ast.Name))
+    return guardados
+
+
+def test_cada_intervalo_guardado_tem_um_papel_proprio():
+    """Todo intervalo guardado num objeto está em ``INTERVALOS_GUARDADOS``, e a lista não tem sobra."""
+    achados = {
+        (rel, nome) for rel, arvore in arvores_do_pacote().items() for nome in _intervalos_guardados(arvore)
+    }
+    novos = sorted(achados - INTERVALOS_GUARDADOS.keys())
+    assert not novos, (
+        f"Intervalo guardado sem papel listado: {novos}. O raspador usa o da instância "
+        "(self.intervalo_entre_pedidos, criado em HTTPScraper); um segundo intervalo na mesma instância não "
+        "separa os pedidos do primeiro. O que separa outra coisa (as peças, uma coleta) entra em "
+        "INTERVALOS_GUARDADOS, com o papel."
+    )
+    sobras = sorted(INTERVALOS_GUARDADOS.keys() - achados)
+    assert not sobras, f"INTERVALOS_GUARDADOS lista intervalos que não existem mais: {sobras}; tire-os da lista."
+
+
+def _trocas_do_relogio(arvore: ast.Module) -> list[str]:
+    """Os textos ``juscraper.core.intervalo.<nome>`` e os imports do módulo ``core.intervalo`` (não da classe)."""
+    achados = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value.startswith(NOMES_DO_MODULO):
+            achados.append(f"{no.lineno}: {no.value!r}")
+        elif isinstance(no, ast.Import) and any(a.name == MODULO_DO_INTERVALO for a in no.names):
+            achados.append(f"{no.lineno}: import {MODULO_DO_INTERVALO}")
+        elif isinstance(no, ast.ImportFrom) and no.module == "juscraper.core":
+            linha = f"{no.lineno}: from juscraper.core import intervalo"
+            achados.extend(linha for apelido in no.names if apelido.name == "intervalo")
+        elif isinstance(no, ast.ImportFrom) and no.module == MODULO_DO_INTERVALO:
+            outros = [a.name for a in no.names if a.name != "IntervaloEntrePedidos"]
+            achados.extend(f"{no.lineno}: from {MODULO_DO_INTERVALO} import {nome}" for nome in outros)
+    return achados
+
+
+def test_so_o_helper_troca_o_relogio_do_intervalo():
+    """Fora de ``tests/_helpers.py``, nenhum teste troca ``monotonic`` ou ``time.sleep`` de ``core.intervalo``."""
+    achados = {}
+    for arquivo in sorted(RAIZ_TESTES.rglob("*.py")):
+        rel = arquivo.relative_to(RAIZ_TESTES).as_posix()
+        texto = arquivo.read_text(encoding="utf-8")
+        if rel == HELPER_DO_RELOGIO or "intervalo" not in texto:
+            continue
+        if linhas := _trocas_do_relogio(ast.parse(texto, filename=str(arquivo))):
+            achados[rel] = linhas
+    assert not achados, (
+        f"Relógio do intervalo trocado à mão: {achados}. Use tests._helpers.relogio_do_intervalo(mocker), que "
+        "para o relógio (ou o faz andar nos instantes dados) e devolve a lista das pausas; estenda o helper "
+        "se o caso pedir outra coisa."
+    )
+
+
+def test_os_gates_do_intervalo_veem_a_volta_dos_dois_pontos():
+    """O ``scraper._intervalo`` de um módulo de download, a criação na subclasse e o patch à mão reprovam."""
+    download = "def f(scraper):\n    with scraper._intervalo.pedido(1):\n        pass\n"
+    subclasse = "class S:\n    def __init__(self):\n        self._intervalo = 1\n        self._intervalo_pecas = 2\n"
+    assert _intervalos_fora_do_lugar(ast.parse(download), dono=False) == ["2: scraper._intervalo"]
+    assert _intervalos_fora_do_lugar(ast.parse(subclasse), dono=False) == ["3: self._intervalo"]
+    assert _intervalos_fora_do_lugar(ast.parse(subclasse), dono=True) == []
+    guardados = (
+        "class S:\n"
+        "    c: ClassVar[IntervaloEntrePedidos] = IntervaloEntrePedidos()\n"
+        "    def __init__(self, x):\n"
+        "        self._entre_pedidos = IntervaloEntrePedidos() if x else None\n"
+        "        local = IntervaloEntrePedidos()\n"
+        "        self.outro = local\n"
+    )
+    assert _intervalos_guardados(ast.parse(guardados)) == {"c", "_entre_pedidos"}
+    teste = (
+        "from juscraper.core import intervalo\n"
+        "from juscraper.core.intervalo import IntervaloEntrePedidos, monotonic\n"
+        "def test(mocker):\n"
+        "    mocker.patch('juscraper.core.intervalo.monotonic', return_value=0.0)\n"
+    )
+    assert _trocas_do_relogio(ast.parse(teste)) == [
+        "1: from juscraper.core import intervalo",
+        "2: from juscraper.core.intervalo import monotonic",
+        "4: 'juscraper.core.intervalo.monotonic'",
+    ]

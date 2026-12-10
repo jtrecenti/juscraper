@@ -20,6 +20,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.core.failures import notas_do_erro
 from juscraper.courts.tjsp import cpopg_download, cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
@@ -351,7 +352,7 @@ def test_erro_do_parse_que_propaga_sobe_e_deixa_os_arquivos(tjsp, tmp_path, mock
 
     [chamada] = pastas_da_chamada(tmp_path / "download", "cpopg")
     assert list((chamada / "cpopg" / clean_cnj(CNJ)).glob("*.html"))
-    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in getattr(erro.value, "__notes__", [])
+    assert f"Os arquivos baixados ficaram em {chamada.resolve()}." in notas_do_erro(erro.value)
 
 
 def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:

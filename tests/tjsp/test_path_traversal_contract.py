@@ -17,7 +17,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.tjsp.cpopg_download import cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
-from tests._helpers import urls_enviadas
+from tests._helpers import relogio_do_intervalo, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -33,7 +33,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     tmp_path, mocker, codigo_invalido,
 ):
     """``processo.codigo`` inválido deve falhar antes de gravar o HTML."""
-    mocker.patch("juscraper.core.intervalo.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
@@ -56,7 +56,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     tmp_path, mocker,
 ):
     """Todos os códigos devem ser validados antes de qualquer GET de documento."""
-    mocker.patch("juscraper.core.intervalo.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     links = [
@@ -81,7 +81,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
 
 def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
     """Um processo inválido não interrompe o lote nem causa cinco retries."""
-    mocker.patch("juscraper.core.intervalo.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(side_effect=[

@@ -36,7 +36,7 @@ from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada, relogio_do_intervalo
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -222,13 +222,12 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
 @responses.activate
 def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(tribunal, mocker):
     """Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801)."""
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)  # a espera inteira
+    pausas = relogio_do_intervalo(mocker)
     _registrar_busca(tribunal)
 
     jus.scraper(tribunal, sleep_time=0.25).cjsg_download("dano moral", paginas=[2, 3])
 
-    assert sleep.call_args_list == [mocker.call(0.25)]
+    assert pausas == [0.25]
 
 
 # Por portal: o registro das respostas normais, com várias páginas (TJBA, TJPB e

@@ -26,14 +26,10 @@ from tests._helpers import load_sample, urls_enviadas
 from tests.falcao.test_falcao_contract import _register, _sample
 from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 _CORPO_400 = cast(dict, json.loads(load_sample("falcao", "pesquisa/erro_400_passageiro.json")))
 _MARCO = {"data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
-
-
-@pytest.fixture(autouse=True)
-def dormir(mocker):
-    """A espera entre pedidos, que a repetição faz mesmo com ``sleep_time=0``, sem dormir de verdade."""
-    return mocker.patch("juscraper.core.intervalo.time.sleep")
 
 
 def _com_400_antes(original: Callable) -> Callable:
@@ -123,19 +119,18 @@ def test_400_passageiro_e_repetido_em_todo_caminho(coleta, tmp_path, monkeypatch
 
 
 @responses.activate
-def test_repeticao_espera_o_sleep_time_maior(dormir):
+def test_repeticao_espera_o_sleep_time_maior(pausas):
     responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
     _register("acordaos")
 
     jus.scraper("falcao", verbose=0, sleep_time=2).listar_decisoes("dano moral", paginas=1)
 
     assert len(responses.calls) == 2
-    dormir.assert_called_once()
-    assert 1.5 < dormir.call_args.args[0] <= 2
+    assert pausas == [2]
 
 
 @responses.activate
-def test_repeticao_espera_mesmo_com_sleep_time_zero(falcao, dormir):
+def test_repeticao_espera_mesmo_com_sleep_time_zero(falcao, pausas):
     """Com ``sleep_time=0``, a repetição ``n`` espera ``min(n, 5)`` s: 20 pedidos seguidos gastariam a cota."""
     for _ in range(6):
         responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
@@ -144,12 +139,11 @@ def test_repeticao_espera_mesmo_com_sleep_time_zero(falcao, dormir):
     falcao.listar_decisoes("dano moral", paginas=1)
 
     assert len(responses.calls) == 7
-    esperas = [chamada.args[0] for chamada in dormir.call_args_list]
-    assert esperas == pytest.approx([1, 2, 3, 4, 5, 5], abs=0.5)
+    assert pausas == [1, 2, 3, 4, 5, 5]
 
 
 @responses.activate
-def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog, dormir):
+def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog, pausas):
     responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
 
     with (
@@ -167,7 +161,7 @@ def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog
     falhas = [r for r in caplog.records if "Request execution cancelled" in r.getMessage()]
     assert len(falhas) == 20
     assert {r.levelname for r in falhas} == {"INFO"}
-    assert len(dormir.call_args_list) == 19
+    assert len(pausas) == 19
 
 
 @responses.activate
