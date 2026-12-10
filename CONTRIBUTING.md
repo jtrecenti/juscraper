@@ -255,6 +255,7 @@ Falha externa aparece como falha. A sobrecarga do DataJud (HTTP 429 com `es_reje
 #### Limites conhecidos
 
 - Os endpoints sem teste ao vivo que conte, com o motivo de cada um, estão em `SEM_INTEGRACAO`: hoje o JusBR inteiro (o token sai do login no gov.br, com uma pessoa), o `cjsg` do TJAP e do TJGO (Cloudflare Turnstile; os testes seguem em `xfail`, que avisa quando a coleta voltar) e o `cjsg_ementa` do TJTO (o WAF do portal deixa passar só as 4 requisições que a integração do TJTO já faz).
+- DataJud: os testes ao vivo e a captura (`tests/fixtures/capture/datajud.py`) usam `JUSCRAPER_DATAJUD_API_KEY` no lugar da `DEFAULT_API_KEY` quando a variável existe, para rodar com a chave vigente da wiki do CNJ enquanto a padrão está recusada (HTTP 401). Sem ela, rodam com a padrão e falham no 401, sem pular.
 - PDPJ: os testes ao vivo pulam sem `JUSCRAPER_PDPJ_TOKEN`, que o workflow `Integração` não recebe; rodam só localmente, com o token de quem roda.
 - A guarda confere que o endpoint é chamado ao vivo, não o que o teste afirma sobre o resultado; a força da asserção fica com a revisão.
 - A guarda imita o pytest pela árvore sintática, sem coletar os testes. Ficam de fora a fixture do `tests/conftest.py` da raiz, a classe-base importada de módulo que não seja `tests/_*.py`, a marca dada por `pytest.param(..., marks=...)` e a marca acrescentada por hook; o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Coletar com o pytest cobriria esses casos, ao custo de um pytest dentro do teste.

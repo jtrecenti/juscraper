@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +47,8 @@ from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
-API_KEY = DatajudScraper.DEFAULT_API_KEY
+# ``JUSCRAPER_DATAJUD_API_KEY`` troca a chave padrão quando o CNJ a recusa (``chave.WIKI_DA_CHAVE``).
+API_KEY = os.environ.get("JUSCRAPER_DATAJUD_API_KEY") or DatajudScraper.DEFAULT_API_KEY
 BASE_API_URL = DatajudScraper.BASE_API_URL
 # Chave pública que o CNJ invalidou (id ``p6Gc9YkBZuTDd2BzwPmv``), recusada com 401
 # desde 09/12/2026: grava o sample do 401 mesmo depois que a chave padrão mudar.
@@ -117,7 +119,7 @@ def _capture(
 
 
 def capturar_chave_invalidada(session: requests.Session, dest: Path) -> None:
-    """Grava o corpo do 401 da ``CHAVE_INVALIDADA``, conferido como o raspador o lê."""
+    """Grava o corpo do 401 da ``CHAVE_INVALIDADA``; outra resposta só avisa, sem barrar as demais capturas."""
     response = session.post(
         f"{BASE_API_URL}/api_publica_tjdft/_search",
         json=build_payload(tribunal="TJDFT", tamanho_pagina=10),
@@ -125,13 +127,18 @@ def capturar_chave_invalidada(session: requests.Session, dest: Path) -> None:
         timeout=60,
     )
     if response.status_code != 401 or "has been invalidated" not in response.text:
-        raise SystemExit(f"[datajud] chave_invalidada_401.json: HTTP {response.status_code}, sem a chave invalidada.")
+        logger.warning("[datajud] chave_invalidada_401.json não gravado: HTTP %s, sem a chave invalidada.",
+                       response.status_code)
+        return
     dump(dest / "chave_invalidada_401.json", response.content)
     logger.info("[datajud] wrote chave_invalidada_401.json")
 
 
 def main() -> None:
-    """Capture the four samples from the live DataJud API.
+    """Capture the five samples from the live DataJud API.
+
+    The 401 of ``CHAVE_INVALIDADA`` comes first: it needs no valid key. The
+    other four use ``API_KEY``.
 
     The sequence is intentional: the multi-page page-2 capture depends on
     the ``sort`` of the last hit of page 1 (``search_after``), and the

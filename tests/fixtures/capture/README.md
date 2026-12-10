@@ -189,8 +189,9 @@ cookies reais do Firefox); candidato a cassette VCR na Fase 4 da #113.
 `DatajudScraper.listar_processos`. O DataJud expoe o indice Elasticsearch
 da CNJ via API publica (`api-publica.datajud.cnj.jus.br`). A
 `DEFAULT_API_KEY` publicada na documentacao oficial fica embutida em
-`aggregators/datajud/client.py` e o script reusa via import — nada de
-env vars.
+`aggregators/datajud/client.py` e o script reusa via import. Quando o CNJ
+a recusa (HTTP 401), `JUSCRAPER_DATAJUD_API_KEY` passa a chave vigente,
+publicada em https://datajud-wiki.cnj.jus.br/api-publica/acesso.
 
 Diferencas vs. familia 1B:
 
