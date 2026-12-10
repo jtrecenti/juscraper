@@ -110,6 +110,10 @@ def _texto(processo: str, documento: str, body: str | Exception = "conteudo") ->
                   content_type="text/plain")
 
 
+def _documentos_pedidos() -> list[str]:
+    return [str(chamada.request.url).rsplit("/", 2)[1] for chamada in responses.calls]
+
+
 @responses.activate
 def test_download_documents_retoma_por_processo(pdpj, tmp_path):
     docs = pd.DataFrame([
@@ -129,7 +133,40 @@ def test_download_documents_retoma_por_processo(pdpj, tmp_path):
     _texto(PROCESSOS[1], "c")
     segunda = pdpj.download_documents(docs, retomada=pasta)
 
-    assert [str(chamada.request.url).rsplit("/", 2)[1] for chamada in responses.calls] == ["c"]
+    assert _documentos_pedidos() == ["c"]
     assert segunda["texto"].tolist() == ["conteudo"] * 3
     with pytest.raises(PastaRecusadaError, match="documentos"):
         pdpj.download_documents(docs.iloc[::-1], retomada=pasta)
+
+
+@responses.activate
+def test_download_documents_com_a_tabela_lida_de_csv_retoma_os_mesmos_processos(pdpj, tmp_path):
+    """O ``processo`` em branco volta de CSV como ``NaN``: é a mesma busca e o mesmo item, e não some do lote.
+
+    Os itens se agrupam pelo processo lido por ``texto_da_celula``, o mesmo da
+    identidade da pasta; agrupados pelo valor cru, o ``NaN`` saía do lote e os
+    itens seguintes mudavam de posição.
+    """
+    docs = pd.DataFrame([
+        {"processo": "", "numero_processo": PROCESSOS[2], "id_documento": "z"},
+        {"processo": PROCESSOS[0], "numero_processo": PROCESSOS[0], "id_documento": "a"},
+        {"processo": PROCESSOS[1], "numero_processo": PROCESSOS[1], "id_documento": "c"},
+    ])
+    _texto(PROCESSOS[2], "z")
+    _texto(PROCESSOS[0], "a")
+    _texto(PROCESSOS[1], "c", requests.ConnectionError("caiu"))
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match="documento c: conexao"):
+        pdpj.download_documents(docs, retomada=pasta)
+    arquivo = tmp_path / "docs.csv"
+    docs.to_csv(arquivo, index=False)
+    de_csv = pd.read_csv(arquivo, dtype=str)
+    assert de_csv["processo"].isna().tolist() == [True, False, False]
+
+    responses.reset()
+    _texto(PROCESSOS[1], "c")
+    segunda = pdpj.download_documents(de_csv, retomada=pasta)
+
+    assert _documentos_pedidos() == ["c"]
+    assert segunda["id_documento"].tolist() == ["z", "a", "c"]
+    assert segunda["texto"].tolist() == ["conteudo"] * 3
