@@ -72,7 +72,6 @@ Most courts implement some of the methods below; the tables in the Implementatio
 | TJCE  | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT | cjsg |
 | TJES  | cjsg, cjpg |
-| TJGO  | cjsg |
 | TJMG  | cposg, cjsg |
 | TJMS  | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT  | cjsg |
@@ -108,9 +107,11 @@ Most courts implement some of the methods below; the tables in the Implementatio
 
 > ⚠️ **TJAP — `cjsg` unavailable:** since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies `"A verificação de segurança falhou"`. In that case `cjsg` raises `TJAPSecurityCheckError` with an explanation instead of silently returning empty. There is no workaround through the public API. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — `cjsg` returns no results:** since 12 November 2026 (Projudi 3.194.1) the TJGO jurisprudence search validates a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token server-side, which the scraper does not send. Without it the portal returns an empty search, with no error message, and `cjsg`/`cjsg_download` emit a `UserWarning` explaining the block. The portal answers a search that genuinely has no results the same way, so the warning is emitted on every empty search.
+> ⚠️ **TJGO — no scraper:** since 12 November 2026 (Projudi 3.194.1), the [TJGO jurisprudence search](https://projudi.tjgo.jus.br/ConsultaJurisprudencia) only returns results in a session that passed a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) challenge, validated server-side. Without it the portal answers every search with an empty page (HTTP 200), identical to a search that genuinely matches nothing. The challenge asks a person to click, and Cloudflare refuses the click in a browser driven by automation (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJGO scraper was removed: `jus.scraper("tjgo")` raises `ValueError` with this explanation. Full diagnosis in [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md); see [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 > ⚠️ **TSE — no jurisprudence search:** the search of the [TSE jurisprudence portal](https://jurisprudencia.tse.jus.br/) requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies `"Falha na verificação antirrobô."` (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, which downloads the PDF of a decision given its code, `baixar_inteiros_teores(codigos_decisao)`, which does the same for several codes, and the catalogs of the search form (`listar_classes`, `listar_relatores`, `listar_eleicoes` and `listar_normas`). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take `tribunal="tre-sp"` (or `"tres"`, the 27 together). `cjsg` raises `NotImplementedError` with this explanation. See [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+
+> ⚠️ **TJSE — no scraper:** the [TJSE jurisprudence search](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) requires a [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) token, validated server-side. Without it the portal answers every search with `"Captcha inválido"` (HTTP 200), and there is no other public search route. The challenge asks a person to click ("Confirme que é humano") even in a windowed Chrome driven by automation, so a browser would not solve it either (rechecked on 10 December 2026). juscraper does not use paid captcha-solving services. `jus.scraper("tjse")` raises `ValueError` with this explanation. Full diagnosis, with a reproduction script, in [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); see [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
 > ⚠️ **STM — IP-based blocking:** the [STM jurisprudence portal](https://jurisprudencia.stm.jus.br/) sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a "Request Rejected" page served as HTTP 200 (probe on 2026-11-16). In that case `cjsg`, `listar_processos` and `baixar_inteiro_teor` raise `BotChallengeBlockedError`, and `baixar_modais`, `movimentacoes` and `baixar_inteiros_teores` stop the batch with `motivo_falha="bloqueio_anti_bot"` (with `retomada=`, it raises `ColetaParcialError`); try another connection, such as a residential one in Brazil. The judgment sessions and their agendas (`listar_sessoes`, `pautas`) come from the second-instance eproc, which is not behind that WAF.
 
@@ -138,7 +139,6 @@ These notebooks send live requests to external services and are not guaranteed t
 - [TJCE example](notebooks/tjce.ipynb)
 - [TJDFT example](notebooks/tjdft.ipynb)
 - [TJES example](notebooks/tjes.ipynb)
-- [TJGO example](notebooks/tjgo.ipynb)
 - [TJMG example](notebooks/tjmg.ipynb)
 - [TJMS example](notebooks/tjms.ipynb)
 - [TJMT example](notebooks/tjmt.ipynb)

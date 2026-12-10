@@ -1,7 +1,7 @@
 # juscraper
 
 [![PyPI version](https://badge.fury.io/py/juscraper.svg)](https://badge.fury.io/py/juscraper)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11.5+](https://img.shields.io/badge/python-3.11.5+-blue.svg)](https://www.python.org/downloads/)
 [![Testes](https://github.com/jtrecenti/juscraper/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jtrecenti/juscraper/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Documentation](https://img.shields.io/badge/docs-available-brightgreen.svg)](https://jtrecenti.github.io/juscraper/)
@@ -68,7 +68,6 @@ dados.head()
 | TJCE     | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
-| TJGO     | cjsg |
 | TJMG     | cposg, cjsg |
 | TJMS     | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT     | cjsg |
@@ -104,9 +103,11 @@ dados.head()
 
 > ⚠️ **TJAP — `cjsg` indisponível:** desde ~2026 a busca de jurisprudência do TJAP (plataforma Tucujuris) passou a exigir um CAPTCHA [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Como o raspador faz requisições HTTP puras (sem navegador), não há como gerar o token e o backend responde `"A verificação de segurança falhou"`. Nesse caso `cjsg` levanta `TJAPSecurityCheckError` com a explicação, em vez de retornar vazio silenciosamente. Não há solução pela API pública. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — `cjsg` sem resultados:** desde 12/11/2026 (Projudi 3.194.1) a busca de jurisprudência do TJGO valida no servidor o token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), que o raspador não envia. Sem ele, o portal devolve a busca vazia, sem mensagem de erro, e `cjsg`/`cjsg_download` emitem `UserWarning` explicando o bloqueio. O portal responde do mesmo jeito a uma busca que de fato não tem resultados, por isso o aviso sai em toda busca vazia.
+> ⚠️ **TJGO — sem raspador:** desde 12/11/2026 (Projudi 3.194.1), a [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurisprudencia) só traz resultados numa sessão que passou pelo [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Sem ela, o portal devolve toda busca vazia (HTTP 200), igual a uma busca que de fato não encontrou nada. O desafio pede o clique de uma pessoa, e a Cloudflare recusa o clique num navegador controlado por automação (revalidado em 10/12/2026). O juscraper não resolve captcha interativo nem usa serviços pagos de resolução, e o raspador do TJGO foi retirado: `jus.scraper("tjgo")` levanta `ValueError` com essa explicação. Diagnóstico em [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md); ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 > ⚠️ **TSE — sem busca de jurisprudência:** a pesquisa do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/) exige um token de CAPTCHA validado no servidor, que o raspador, por fazer requisições HTTP puras (sem navegador), não tem como gerar; sem ele, a API responde `"Falha na verificação antirrobô."` (sonda de 16/11/2026). O raspador cobre o que o portal entrega sem CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão pelo código dela, `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários códigos, e os catálogos do formulário (`listar_classes`, `listar_relatores`, `listar_eleicoes` e `listar_normas`). O portal dos TREs usa os mesmos serviços, com o mesmo CAPTCHA na busca: o inteiro teor de uma decisão de TRE baixa pelo código dela, e os catálogos aceitam `tribunal="tre-sp"` (ou `"tres"`, os 27 juntos). `cjsg` levanta `NotImplementedError` com essa explicação. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+
+> ⚠️ **TJSE — sem raspador:** a [busca de jurisprudência do TJSE](https://www.tjse.jus.br/Dgorg/paginas/jurisprudencia/consultarJurisprudencia.tjse) exige um token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Sem ele, o portal responde `"Captcha inválido"` (HTTP 200) a qualquer busca, e não há outra rota pública de busca. O desafio pede o clique de uma pessoa ("Confirme que é humano") mesmo num Chrome com janela controlado por automação, então nem um navegador resolveria (revalidado em 10/12/2026). O juscraper não usa serviços pagos de resolução de captcha. `jus.scraper("tjse")` levanta `ValueError` com essa explicação. Diagnóstico completo, com o script de reprodução, em [`docs/captcha/tjse_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md); ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
 > ⚠️ **STM — bloqueio por IP:** o [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica atrás de um WAF que recusou todos os pedidos de um IP de datacenter fora do Brasil, com uma página "Request Rejected" em HTTP 200 (sonda de 16/11/2026). Nesse caso `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam `BotChallengeBlockedError`, e `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` encerram o lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levanta `ColetaParcialError`); tente de outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes`, `pautas`) vêm do eproc de 2º grau, que não fica atrás desse WAF.
 
@@ -142,7 +143,6 @@ No JusBR, `auth_firefox()` aproveita a sessão do SSO já aberta no Firefox e ex
 - [Exemplo TJCE](docs/notebooks/tjce.ipynb)
 - [Exemplo TJDFT](docs/notebooks/tjdft.ipynb)
 - [Exemplo TJES](docs/notebooks/tjes.ipynb)
-- [Exemplo TJGO](docs/notebooks/tjgo.ipynb)
 - [Exemplo TJMG](docs/notebooks/tjmg.ipynb)
 - [Exemplo TJMS](docs/notebooks/tjms.ipynb)
 - [Exemplo TJMT](docs/notebooks/tjmt.ipynb)

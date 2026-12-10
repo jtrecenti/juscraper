@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     from juscraper.courts.tjce.client import TJCEScraper
     from juscraper.courts.tjdft.client import TJDFTScraper
     from juscraper.courts.tjes.client import TJESScraper
-    from juscraper.courts.tjgo.client import TJGOScraper
     from juscraper.courts.tjmg.client import TJMGScraper
     from juscraper.courts.tjms.client import TJMSScraper
     from juscraper.courts.tjmt.client import TJMTScraper
@@ -74,7 +73,6 @@ _SCRAPERS: dict[str, str] = {
     "tjrr":  "juscraper.courts.tjrr.client:TJRRScraper",
     "tjsc":  "juscraper.courts.tjsc.client:TJSCScraper",
     "tjrj":  "juscraper.courts.tjrj.client:TJRJScraper",
-    "tjgo":  "juscraper.courts.tjgo.client:TJGOScraper",
     "tjmg":  "juscraper.courts.tjmg.client:TJMGScraper",
     "trf1":  "juscraper.courts.trf1.client:TRF1Scraper",
     "trf3":  "juscraper.courts.trf3.client:TRF3Scraper",
@@ -89,6 +87,31 @@ _SCRAPERS: dict[str, str] = {
     "comunica_cnj": "juscraper.aggregators.comunica_cnj.client:ComunicaCNJScraper",
     "falcao": "juscraper.aggregators.falcao.client:FalcaoScraper",
 }
+
+_SEM_RASPADOR: dict[str, str] = {
+    "tjgo": (
+        "O juscraper não tem mais raspador do TJGO: desde 12/11/2026 (Projudi 3.194.1) a busca "
+        "de jurisprudência (ConsultaJurisprudencia) só traz resultados numa sessão que passou "
+        "pelo Cloudflare Turnstile, validado no servidor, e o desafio pede o clique de uma "
+        "pessoa, que a Cloudflare recusa também num navegador controlado por automação; sem a "
+        "sessão, toda busca volta vazia, sem mensagem de erro (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md "
+        "e na issue #436."
+    ),
+    "tjse": (
+        "O juscraper não tem raspador do TJSE: a busca de jurisprudência do portal "
+        "(consultarJurisprudencia.tjse) exige um token do Cloudflare Turnstile, validado no "
+        "servidor, e o desafio pede o clique de uma pessoa, também num navegador controlado por "
+        "automação; sem o token, o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md "
+        "e na issue #376."
+    ),
+}
+"""Siglas de tribunais que o juscraper não cobre por bloqueio do portal, com o motivo.
+
+``scraper()`` levanta ``ValueError`` com esse motivo, em vez da mensagem genérica de sigla
+desconhecida.
+"""
 
 
 # Uma overload por sigla de `_SCRAPERS`, para o verificador de tipos de quem usa a
@@ -187,10 +210,6 @@ def scraper(sigla: Literal["tjrj"], *args: Any, **kwargs: Any) -> TJRJScraper: .
 
 
 @overload
-def scraper(sigla: Literal["tjgo"], *args: Any, **kwargs: Any) -> TJGOScraper: ...
-
-
-@overload
 def scraper(sigla: Literal["tjmg"], *args: Any, **kwargs: Any) -> TJMGScraper: ...
 
 
@@ -264,7 +283,9 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
             :class:`~juscraper.courts.tjsp.client.TJSPScraper` para ``"tjsp"``.
 
     Raises:
-        ValueError: Quando a sigla não corresponde a nenhum raspador.
+        ValueError: Quando a sigla não corresponde a nenhum raspador. Para
+            tribunal sem raspador por bloqueio do portal (o TJSE), a
+            mensagem diz o motivo.
         TypeError: Quando o construtor do raspador não aceita um dos
             argumentos repassados.
 
@@ -274,6 +295,8 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
         >>> jusbr = jus.scraper("jusbr")
     """
     sigla = sigla.lower()
+    if sigla in _SEM_RASPADOR:
+        raise ValueError(_SEM_RASPADOR[sigla])
     if sigla not in _SCRAPERS:
         raise ValueError(
             f"Scraper '{sigla}' not supported. Available: {', '.join(_SCRAPERS)}"

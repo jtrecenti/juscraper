@@ -134,8 +134,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             levanta ``ValueError`` antes de qualquer requisição
             (:func:`recusar_alem_do_teto`); com ``paginas=None`` e total
             acima do teto, ``UserWarning`` e o download para nele.
-        pagina_1: A página 1, já baixada por quem abriu a busca nela (TJGO,
-            TJMG, TJPE, TJRJ, TJRR e TRF3). O total é lido nela, e ``buscar``
+        pagina_1: A página 1, já baixada por quem abriu a busca nela (TJMG,
+            TJPE, TJRJ, TJRR e TRF3). O total é lido nela, e ``buscar``
             só é chamado para as demais páginas pedidas dentro do total: a
             menor pedida, se passa do total, vai para o log sem requisição.
             Com ``itens_da_pagina``, ela é conferida mesmo quando não foi

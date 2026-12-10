@@ -2,6 +2,8 @@ import subprocess
 import sys
 import typing
 
+import pytest
+
 import juscraper
 from juscraper import _SCRAPERS, scraper
 from tests._helpers import classe_da_sigla
@@ -47,3 +49,25 @@ def test_import_juscraper_nao_carrega_os_raspadores():
         [sys.executable, "-c", codigo], capture_output=True, text=True, check=True
     ).stdout
     assert saida.strip() == "[]"
+
+
+@pytest.mark.parametrize(
+    ("sigla", "diagnostico"),
+    [
+        ("tjse", "tjse_captcha.md"),
+        ("TJSE", "tjse_captcha.md"),
+        ("tjgo", "tjgo_captcha.md"),
+        ("TJGO", "tjgo_captcha.md"),
+    ],
+)
+def test_tribunal_sem_raspador_explica_o_bloqueio(sigla, diagnostico):
+    """TJSE (#376) e TJGO (#436) não têm raspador (Turnstile validado no servidor); o erro diz o motivo."""
+    with pytest.raises(ValueError, match="Cloudflare Turnstile") as erro:
+        scraper(sigla)
+    assert diagnostico in str(erro.value)
+    assert "Available:" not in str(erro.value)
+
+
+def test_sigla_desconhecida_lista_as_disponiveis():
+    with pytest.raises(ValueError, match=r"not supported\. Available: tjac"):
+        scraper("tjxx")
