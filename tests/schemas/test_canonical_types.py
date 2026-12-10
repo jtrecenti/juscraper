@@ -13,7 +13,7 @@ Dois enforcamentos em schemas concretos Input/Output (mapeados em
    nomes em schema novo reintroduz a divergência e quebra o teste.
 
 :data:`TYPE_GRACE_PERIOD` documenta as excecoes de tipo conhecidas,
-cada uma com o motivo: TJPI/TJGO nao convertem ``data_publicacao`` para
+cada uma com o motivo: o TJPI nao converte ``data_publicacao`` para
 ``date`` (pendente de limpeza no parser) e as linhas da Corte IDH no TJPR
 saem sem ``processo`` (permanente, imposta pela fonte). O campo de Input com
 :class:`~juscraper.schemas.lote.IdsDoLote` (a coleção de ids de um lote,
@@ -94,7 +94,7 @@ DEPRECATED_SYNONYMS: dict[str, str] = {
 # divergencias conhecidas e o motivo. Remover a entrada quando a correcao
 # entrar. Entradas permanentes, impostas pela fonte, dizem isso no comentario.
 TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
-    # TJPI e TJGO entregam data_publicacao sempre como string crua (nao
+    # TJPI entrega data_publicacao sempre como string crua (nao
     # convertem para datetime.date). O canonico do mixin e
     # ``date | str | None`` (mais permissivo). Migrar o parser para
     # converter para date unifica o tipo.
@@ -102,10 +102,6 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
         "OutputCJSGTJPI",
         "data_publicacao",
     ): "TJPI parser nao converte data_publicacao para date — unificar em PR de limpeza",
-    (
-        "OutputCJSGTJGO",
-        "data_publicacao",
-    ): "TJGO parser nao converte data_publicacao para date — unificar em PR de limpeza",
     # Com ``incluir_corte_idh=True``, as linhas da Corte IDH saem sem
     # processo: o portal nao tem numero para esses casos. Excecao permanente.
     (

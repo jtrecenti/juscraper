@@ -171,7 +171,6 @@ was removed in 0.7.0 and raises `TypeError`:
 | TJBA | `items_per_page` |
 | TJDFT | `quantidade_por_pagina` |
 | TJES (`cjsg` and `cjpg`) | `per_page` |
-| TJGO | `qtde_itens_pagina` |
 | TJMG | `linhas_por_pagina` |
 | TJMT | `quantidade_por_pagina` |
 
@@ -310,18 +309,6 @@ trf1.cpopg("0000000-00.0000.4.01.0000", True)
 
 # After
 trf1.cpopg("0000000-00.0000.4.01.0000", download_pecas=True)
-```
-
-### TJGO `cjsg`: `id_instancia` takes the Projudi form values
-
-The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. They now raise `ValidationError` before any request: use `151` for `2` and `15` for `3`. `1` (first degree) has no replacement, because the current form has no first-degree option.
-
-```python
-# Before
-tjgo.cjsg("dano moral", id_instancia=3)
-
-# After
-tjgo.cjsg("dano moral", id_instancia=15)
 ```
 
 ### eSAJ `cjsg`, eSAJ `cjpg` and TRF6 `cpopg`: from `relatora`/`magistrado` to `relator`
@@ -769,7 +756,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - Each page is stored as a Parquet table with pyarrow, a dependency of
   juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
 - It works in every method whose pages go through the shared page loop or
-  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, STM `listar_sessoes`, ComunicaCNJ
   `listar_comunicacoes` and Falcão `listar_decisoes` and
@@ -863,7 +850,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   shifts the next ones, and a new page would repeat a stored one). The same
   rule holds for an interrupted window of the split by date and for an
   interrupted list of an index. A complete collection does not start over:
-  where the portal opens the search on page 1 (TJGO, TJMG, TJPE, TJRJ, TJRR,
+  where the portal opens the search on page 1 (TJMG, TJPE, TJRJ, TJRR,
   TRF3), the resume still reads the current total and only warns, and the
   folder stays as the session that completed it left it. TJAP publishes no
   total. The cursor searches (DataJud `listar_processos`, PDPJ `pesquisa`)
@@ -1397,14 +1384,6 @@ Each entry gives the measurement date; the portals change without notice.
   Rights precedents into the table, outside the date filter. They are left
   out by default; `incluir_corte_idh=True` keeps them, with the `fonte`
   column.
-
-### TJGO `cjsg`
-
-- **Every search returns empty.** Since 12/11/2026 (Projudi 3.194.1) the
-  portal requires a Cloudflare Turnstile token, which juscraper does not
-  send. Without it the portal answers every search with an empty page and
-  HTTP 200; `cjsg` returns the empty DataFrame with a `UserWarning` that says
-  so. An empty result from the TJGO does not mean that nothing matches.
 
 ### TJPE `cjsg`
 

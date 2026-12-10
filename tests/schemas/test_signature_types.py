@@ -104,7 +104,6 @@ REGRAS: dict[str, Callable[[Caso], object]] = {
 #: dele, o que o pipeline converte antes do pydantic. Precisa continuar restrita
 #: a ``Literal`` (mais ``None``/``bool``), nunca ``str`` ou ``int`` livres.
 AMPLIADOS: dict[tuple[str, str], str] = {
-    ("tjgo", "id_serventia_subtipo"): "int, que o BeforeValidator do schema converte em str",
     ("tjrj", "competencia"): "int, que o field_validator do schema converte em str",
     ("tjrj", "origem"): "int, que o field_validator do schema converte em str",
 }

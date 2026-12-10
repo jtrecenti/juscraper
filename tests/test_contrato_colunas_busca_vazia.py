@@ -134,11 +134,7 @@ def test_sem_busca_vazia_sem_orfaos():
 
 @responses.activate
 def test_bloqueio_nao_vira_busca_vazia_no_json(mocker):
-    """O 403 do portal levanta erro em vez de virar DataFrame vazio com as colunas.
-
-    No HTML do TJGO, a página do Turnstile vira vazio com aviso: ver
-    ``tests/tjgo/test_cjsg_contract.py::test_cjsg_busca_vazia_avisa_do_turnstile``.
-    """
+    """O 403 do portal levanta erro em vez de virar DataFrame vazio com as colunas."""
     mocker.patch("time.sleep")
     responses.add(responses.POST, "https://jurisprudencia.tjrn.jus.br/api/pesquisar", status=403)
 
