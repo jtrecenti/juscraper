@@ -173,6 +173,24 @@ def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
     assert rodar["env"] == {EXIGE_QUARTO: "1"}
 
 
+def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
+    """O teste preso reprova pelo ``pytest-timeout`` e diz qual é, sem esperar o ``timeout-minutes`` do job.
+
+    Ver CONTRIBUTING.md > CI da suíte offline.
+    """
+    opcoes = pyproject()["tool"]["pytest"]["ini_options"]
+    prazo = opcoes["timeout"]
+    assert prazo > 0
+    # O `thread` encerra o worker do xdist e a pilha que ele imprime se perde.
+    assert opcoes.get("timeout_method", "signal") == "signal"
+    for nome, job in workflow("tests.yml")["jobs"].items():
+        for passo in job["steps"]:
+            # O `uv run` separa o pytest da suíte do `echo "pytest: ..."` do job `obrigatorios`.
+            if re.search(r"\buv run\b.*\bpytest\b", passo.get("run", "")):
+                assert prazo < job["timeout-minutes"] * 60, nome
+                assert "--timeout" not in passo["run"], nome
+
+
 def test_workflows_bloqueantes_nao_silenciam_falha():
     achados = []
     for nome in BLOQUEANTES:
