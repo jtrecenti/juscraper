@@ -492,7 +492,7 @@ def repassa():
 LEITURAS_DE_CAUSE_JUSTIFICADAS: dict[str, str] = {
     "core/exceptions.py:causa_original": "a leitura da cadeia que as outras usam",
     "core/exceptions.py:_RecriaSemInit.__reduce__": "a cópia do pickle leva a cadeia como veio, sem lê-la",
-    "courts/tjsp/_falhas.py:motivo_do_processo": (
+    "courts/_esaj/falhas_processo.py:motivo_do_processo": (
         "o último erro de TentativasEsgotadasError, que não é ColetaParcialError nem entra numa cadeia de parciais"
     ),
 }
