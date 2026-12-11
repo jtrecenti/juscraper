@@ -303,18 +303,22 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
 
 
 @pytest.mark.parametrize(
-    ("resultado", "resultado_piso", "esperado"),
+    ("resultado", "resultado_piso", "resultado_quarto", "esperado"),
     [
-        ("success", "success", 0),
-        ("success", "failure", 1),
-        ("failure", "success", 1),
+        ("success", "success", "success", 0),
+        ("success", "failure", "success", 1),
+        ("failure", "success", "success", 1),
+        ("success", "success", "failure", 1),
+        ("success", "success", "skipped", 1),
     ],
-    ids=["tudo-verde", "piso-falhou", "matriz-falhou"],
+    ids=["tudo-verde", "piso-falhou", "matriz-falhou", "quarto-falhou", "quarto-pulado"],
 )
-def test_testes_obrigatorios_exigem_a_matriz_e_o_piso_do_pandas(tmp_path, resultado, resultado_piso, esperado):
+def test_testes_obrigatorios_exigem_a_matriz_o_piso_do_pandas_e_o_quarto(
+    tmp_path, resultado, resultado_piso, resultado_quarto, esperado,
+):
     codigo, _, log = rodar(
         bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path,
-        RESULTADO=resultado, RESULTADO_PISO=resultado_piso,
+        RESULTADO=resultado, RESULTADO_PISO=resultado_piso, RESULTADO_QUARTO=resultado_quarto,
     )
 
     assert codigo == esperado, log

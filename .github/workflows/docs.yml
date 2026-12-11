@@ -37,6 +37,7 @@ jobs:
       with:
         fetch-depth: 0 # full history needed for correct versioning of py pkg
 
+    # Mesma versão da perna `pytest (filtro Lua no Quarto)` do tests.yml.
     - name: 🔵 Set up Quarto
       uses: quarto-dev/quarto-actions/setup@v2
       with:
