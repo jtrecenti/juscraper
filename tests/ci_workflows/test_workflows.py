@@ -160,8 +160,7 @@ def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
 def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     """O teste preso reprova pelo ``pytest-timeout`` e diz qual é, sem esperar o ``timeout-minutes`` do job.
 
-    Ver CONTRIBUTING.md > CI da suíte offline: sem ``timeout`` no pyproject.toml,
-    um worker do xdist ficou parado aos 39% até o job cair, sem nomear o teste.
+    Ver CONTRIBUTING.md > CI da suíte offline.
     """
     opcoes = pyproject()["tool"]["pytest"]["ini_options"]
     prazo = opcoes["timeout"]
@@ -169,10 +168,11 @@ def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     # O `thread` encerra o worker do xdist e a pilha que ele imprime se perde.
     assert opcoes.get("timeout_method", "signal") == "signal"
     for nome, job in workflow("tests.yml")["jobs"].items():
-        runs = [passo["run"] for passo in job["steps"] if re.search(r"\buv run\b.*\bpytest\b", passo.get("run", ""))]
-        if runs:
-            assert prazo < job["timeout-minutes"] * 60, nome
-            assert [run for run in runs if "--timeout" in run] == [], nome
+        for passo in job["steps"]:
+            # O `uv run` separa o pytest da suíte do `echo "pytest: ..."` do job `obrigatorios`.
+            if re.search(r"\buv run\b.*\bpytest\b", passo.get("run", "")):
+                assert prazo < job["timeout-minutes"] * 60, nome
+                assert "--timeout" not in passo["run"], nome
 
 
 def test_workflows_bloqueantes_nao_silenciam_falha():
