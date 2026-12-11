@@ -224,7 +224,7 @@ Notas:
   uv run python scripts/limpar_notebooks.py docs/notebooks/<tribunal>.ipynb
   ```
 
-  O script tira os carimbos de horário das células e as atualizações intermediárias das barras do tqdm; o resto do notebook fica como está. Detalhes e a opção `--check` estão na docstring do script.
+  O script tira os carimbos de horário das células e as atualizações intermediárias das barras do tqdm; o resto do notebook fica como está. Detalhes e a opção `--check` estão na docstring do script. O teste `tests/test_limpar_notebooks.py::test_notebooks_de_docs_sem_ruido_de_execucao`, da suíte offline do CI, roda a mesma conferência em todos os `docs/notebooks/*.ipynb` e reprova o notebook gravado sem limpeza, com o nome dele e o comando que o limpa.
 - Se o portal bloquear a reexecução e a mudança for só de nome (ex.: coluna renomeada), é aceitável editar o nome nos outputs gravados sem reexecutar, desde que a descrição do PR diga que o notebook não foi reexecutado, como no #719. Mudança de conteúdo (linhas, valores, formato da ementa) exige reexecução.
 
 ### Rodar os testes localmente

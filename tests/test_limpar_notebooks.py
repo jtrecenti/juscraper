@@ -102,3 +102,20 @@ def test_check_acusa_sem_gravar_e_modo_normal_grava(tmp_path, capsys):
     assert "iopub" not in gravado
     assert gravado == limpar_notebooks.serializar(json.loads(gravado))
     assert limpar_notebooks.main(["--check", str(caminho)]) == 0
+
+
+def test_notebooks_de_docs_sem_ruido_de_execucao():
+    """Reprova notebook de ``docs/notebooks/`` gravado sem passar pelo script."""
+    notebooks = sorted(limpar_notebooks.NOTEBOOKS.glob("*.ipynb"))
+    assert notebooks, f"nenhum notebook em {limpar_notebooks.NOTEBOOKS}"
+
+    com_ruido = [
+        caminho.relative_to(RAIZ).as_posix()
+        for caminho in notebooks
+        if limpar_notebooks.processar(caminho, check=True)
+    ]
+
+    assert not com_ruido, (
+        "notebooks com ruído de execução (carimbos de horário ou estados intermediários do tqdm): "
+        f"{', '.join(com_ruido)}. Limpe com: uv run python scripts/limpar_notebooks.py {' '.join(com_ruido)}"
+    )
