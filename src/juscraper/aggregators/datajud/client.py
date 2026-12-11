@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
-from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError, causa_original
+from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
     descrever_erro,
     e_token_invalido,
@@ -244,8 +244,7 @@ def _levantar_coleta_parcial(
 ) -> NoReturn:
     """O ``ColetaParcialError`` dos aliases, ``from`` o ``primeiro`` que falhou; com a pasta, ``resultado`` é ela."""
     mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
-    original = cast("Exception", causa_original(primeiro))
-    erro = None if retomada is None else retomada.coleta_parcial(original, _tabela_vazia, mensagem)
+    erro = None if retomada is None else retomada.coleta_parcial(falhas[0][2], _tabela_vazia, mensagem)
     if erro is None:
         erro = ColetaParcialError(mensagem, resultado=resultado, falhas=falhas)
     erro.falhas = falhas
@@ -780,7 +779,7 @@ class DatajudScraper(HTTPScraper):
         """
         frames = []
         falhas: list[tuple[str | None, str | None, Exception]] = []
-        parciais: list[ColetaParcialError] = []
+        primeiro: ColetaParcialError | None = None  # o ``__cause__`` do erro da coleta
         diagnosticos = []
         for posicao, (alias, cnjs) in enumerate(aliases):
             try:
@@ -793,7 +792,7 @@ class DatajudScraper(HTTPScraper):
                 )
             except ColetaParcialError as exc:
                 frame = exc.resultado
-                parciais.append(exc)
+                primeiro = primeiro or exc
                 falhas.extend(exc.falhas)
                 diagnosticos.append(texto_do_erro(exc))
             except requests.HTTPError as exc:
@@ -803,8 +802,8 @@ class DatajudScraper(HTTPScraper):
             frames.append(frame)
 
         resultado = juntar_tabelas(frames, _tabela_vazia())
-        if falhas:
-            _levantar_coleta_parcial(diagnosticos, falhas, parciais[0], resultado, retomada)
+        if primeiro is not None and falhas:
+            _levantar_coleta_parcial(diagnosticos, falhas, primeiro, resultado, retomada)
         return resultado
 
     def _anotar_chave_recusada(
