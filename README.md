@@ -74,7 +74,6 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 | TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
-| TJAP     | cjsg ⚠️ |
 | TJBA     | cjsg |
 | TJCE     | cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
@@ -116,7 +115,7 @@ Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o C
 
 Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em [Blocked portals](https://jtrecenti.github.io/juscraper/setup.html#blocked-portals).
 
-> ⚠️ **TJAP — `cjsg` indisponível:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que o raspador não resolve, e o `cjsg` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+> ⚠️ **TJAP — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde "A verificação de segurança falhou". O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
 > ⚠️ **TJGO — sem raspador:** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
@@ -162,7 +161,6 @@ Tabelas geradas em 2026-12-10.
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
@@ -273,16 +271,6 @@ Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no ce
 Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L653)
-
-#### TJAP: `cjsg`
-
-A busca foi bloqueada pela verificação de segurança e levantou TJAPSecurityCheckError. O bloqueio documentado anteriormente continua presente no cenário testado.
-
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjap').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L720) · [Evidência 2](https://github.com/jtrecenti/juscraper/issues/279) · [Evidência 3](https://github.com/jtrecenti/juscraper/pull/282)
-
-Exceção relacionada: juscraper.courts.tjap.exceptions.TJAPSecurityCheckError.
 
 #### TJBA: `cjsg`
 
@@ -583,7 +571,7 @@ A documentação completa, em inglês, está em <https://jtrecenti.github.io/jus
 - [Setup and access](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
 - [STF collection and checkpoints](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
 - [O que os sistemas fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
-- notebooks de exemplo por tribunal e agregador, na seção "Exemplos" da barra lateral do site.
+- notebooks de exemplo por tribunal e agregador, na seção "Examples" da barra lateral do site.
 
 ## Contribuição
 

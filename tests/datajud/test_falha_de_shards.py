@@ -15,7 +15,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 from tests._helpers import load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -84,7 +84,7 @@ def test_resposta_vazia_com_falha_de_shards_levanta_coleta_parcial(monkeypatch):
     assert "1 de 5 shard(s) falharam" in mensagem
     assert erro.resultado.empty
     assert len(erro.falhas) == 1
-    assert erro.__cause__ is erro.falhas[0][2]
+    assert causa_original(erro) is erro.falhas[0][2]
 
 
 def test_falha_de_shards_com_hits_preserva_paginas_anteriores_e_a_propria(monkeypatch):

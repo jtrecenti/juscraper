@@ -178,8 +178,6 @@ class TestPosicionaisDeprecados:
 
 #: Métodos públicos cujos filtros depois dos primeiros parâmetros só vão por nome desde a 0.7.0.
 _METODOS_SO_NOMEADOS = [
-    ("TJAP", "cjsg"),
-    ("TJAP", "cjsg_download"),
     ("TJBA", "cjsg"),
     ("TJBA", "cjsg_download"),
     ("TJDFT", "cjsg_download"),

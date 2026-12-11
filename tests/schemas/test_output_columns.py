@@ -278,12 +278,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
         },
     ),
-    ("tjap", "cjsg"): Leitura(
-        ignorar={
-            "security_check_failed.json": f"recusa do portal na verificação de segurança, {PARSER_LEVANTA}",
-            "parametros_insuficientes.json": _RECUSA_SEM_CRITERIO,
-        },
-    ),
     ("tjba", "cjsg"): _PAGINAS,
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
     ("tjes", "cjsg"): _PAGINAS,

@@ -1,6 +1,6 @@
 """O ``sleep_time`` do construtor chega a quem faz as requisições (refs #801 e #847).
 
-TJAP, TJBA, TJES, TJMT, TJPA, TJPB e TJPE fixavam 1 s no download, e TJPR e
+TJBA, TJES, TJMT, TJPA, TJPB e TJPE fixavam 1 s no download, e TJPR e
 TJRS não pausavam. Que o valor chega ao ``time.sleep`` está em
 ``tests/test_contrato_paginas_explicitas.py`` para TJBA, TJES, TJPA, TJPB e
 TJRS; aqui ficam os demais, de busca em vários passos, e as regras que valem
@@ -21,7 +21,7 @@ from tests._helpers import classe_da_sigla, subclasses
 SLEEP_TIME = 0.25
 
 
-@pytest.mark.parametrize("sigla", ["tjap", "tjdft", "tjmt", "tjpe", "tjpr"])
+@pytest.mark.parametrize("sigla", ["tjdft", "tjmt", "tjpe", "tjpr"])
 def test_default_do_sleep_time(sigla):
     assert jus.scraper(sigla).sleep_time == 1.0
 

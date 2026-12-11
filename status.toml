@@ -135,21 +135,6 @@ motivo = "Retornou 10 registros; colunas exigidas e preenchimento mínimo confer
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
 
 [[fontes]]
-sigla = "tjap"
-nome = "TJAP"
-tipo = "tribunal"
-endpoints = ["cjsg"]
-
-[fontes.observacoes.cjsg]
-estado = "indisponivel"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L720", "https://github.com/jtrecenti/juscraper/issues/279", "https://github.com/jtrecenti/juscraper/pull/282"]
-motivo = "A busca foi bloqueada pela verificação de segurança e levantou TJAPSecurityCheckError. O bloqueio documentado anteriormente continua presente no cenário testado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjap').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-excecao = "juscraper.courts.tjap.exceptions.TJAPSecurityCheckError"
-
-[[fontes]]
 sigla = "tjba"
 nome = "TJBA"
 tipo = "tribunal"

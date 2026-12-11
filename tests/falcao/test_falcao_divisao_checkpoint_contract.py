@@ -24,7 +24,7 @@ import juscraper as jus
 from juscraper.aggregators.falcao import _checkpoint
 from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import DATA_INICIO_PISO, SEARCH_URL
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import relogio_do_intervalo, urls_enviadas
 from tests.falcao._pasta_antiga import PASTA_ANTIGA
@@ -448,7 +448,7 @@ def test_dia_unico_acima_do_alcance_que_falha_no_meio_aponta_a_pasta_antiga(falc
 
     assert "paginas=" not in str(captura.value)
     assert any(str(checkpoint) in nota and "mesma retomada=" in nota for nota in captura.value.__notes__)
-    assert isinstance(captura.value.__cause__, requests.HTTPError)
+    assert isinstance(causa_original(captura.value), requests.HTTPError)
     assert len(captura.value.resultado) == _POR_PAGINA
 
 

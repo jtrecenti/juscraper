@@ -39,7 +39,6 @@ _MODULOS_DE_MENSAGEM = frozenset({"logger", "logging", "warnings"})
 # Caminho relativo a ``src/juscraper`` -> motivo. Cada entrada precisa
 # continuar com achado; a que fica sem sai da lista.
 EXCECOES = {
-    "courts/tjap/download.py": "compara a mensagem do envelope JSON da API, não HTML",
     "courts/tjmg/cposg_parse.py": (
         "consulta por número de processo; a página não traz ementas que citem a frase"
     ),
