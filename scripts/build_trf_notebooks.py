@@ -428,7 +428,7 @@ def execute_and_save(nb: nbformat.NotebookNode, path: Path) -> None:
     ep = ExecutePreprocessor(timeout=180, kernel_name="python3")
     ep.preprocess(nb, {"metadata": {"path": str(path.parent)}})
     nbformat.write(nb, str(path))
-    processar(path, check=False)  # tira carimbos de execução e barras intermediárias do tqdm
+    processar(path, check=False)
     print(f"  wrote {path}")
 
 

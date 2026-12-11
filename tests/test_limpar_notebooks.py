@@ -116,6 +116,6 @@ def test_notebooks_de_docs_sem_ruido_de_execucao():
     ]
 
     assert not com_ruido, (
-        "notebooks com ruído de execução (carimbos de horário ou estados intermediários do tqdm): "
-        f"{', '.join(com_ruido)}. Limpe com: uv run python scripts/limpar_notebooks.py {' '.join(com_ruido)}"
+        f"notebooks com ruído de execução: {', '.join(com_ruido)}. "
+        f"Limpe com: uv run python scripts/limpar_notebooks.py {' '.join(com_ruido)}"
     )
