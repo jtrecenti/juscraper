@@ -90,20 +90,47 @@ jobs:
       - name: Rodar a suíte offline com o piso do pandas
         run: uv run --no-sync pytest -n auto
 
+  # Os testes que rodam docs/sphinx_roles.lua no `quarto pandoc` pulam sem o
+  # Quarto, que as pernas acima não instalam; aqui, JUSCRAPER_EXIGE_QUARTO faz a
+  # falta dele reprovar. Fica neste workflow, que roda em todo PR, e não no
+  # docs.yml, que só roda em push na main.
+  pytest-quarto:
+    name: pytest (filtro Lua no Quarto)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.6.26
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.13"
+          cache-dependency-glob: uv.lock
+      - name: Instalar dependências de desenvolvimento
+        run: uv sync --frozen --extra dev
+      - name: Rodar os testes do filtro de papéis Sphinx
+        env:
+          JUSCRAPER_EXIGE_QUARTO: "1"
+        run: uv run pytest tests/test_docs_papeis_sphinx.py -rA
+
   # Check obrigatório é casado pelo nome do job. Este job dá um nome só para o
   # resultado de todas as pernas bloqueantes, que não muda quando a matriz muda.
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-piso-pandas]
+    needs: [pytest, pytest-piso-pandas, pytest-quarto]
     runs-on: ubuntu-latest
     steps:
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
           RESULTADO_PISO: ${{ needs.pytest-piso-pandas.result }}
+          RESULTADO_QUARTO: ${{ needs.pytest-quarto.result }}
         run: |
           echo "pytest: $RESULTADO"
           echo "pytest com o piso do pandas: $RESULTADO_PISO"
+          echo "pytest do filtro Lua no Quarto: $RESULTADO_QUARTO"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
+          test "$RESULTADO_QUARTO" = "success"

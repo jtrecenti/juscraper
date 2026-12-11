@@ -12,6 +12,7 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
@@ -154,7 +155,22 @@ def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
     runs = [passo.get("run") for passo in passos]
     # Sem --no-sync, o uv run devolveria o pandas do lock antes do pytest.
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DO_PISO, "uv run --no-sync pytest -n auto"]
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-piso-pandas"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-piso-pandas", "pytest-quarto"}
+
+
+def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
+    # Motivo no tests.yml. O Quarto da perna é o do docs.yml, que publica o site.
+    versoes = {
+        (nome, com["version"])
+        for nome, action, _, com in passos_com_action()
+        if action == "quarto-dev/quarto-actions" and "version" in com
+    }
+    assert {nome for nome, _ in versoes} == {"docs.yml", "tests.yml"}
+    assert len({versao for _, versao in versoes}) == 1, versoes
+    passos = workflow("tests.yml")["jobs"]["pytest-quarto"]["steps"]
+    (rodar,) = [passo for passo in passos if "pytest" in passo.get("run", "")]
+    assert rodar["run"].startswith("uv run pytest tests/test_docs_papeis_sphinx.py")
+    assert rodar["env"] == {EXIGE_QUARTO: "1"}
 
 
 def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
