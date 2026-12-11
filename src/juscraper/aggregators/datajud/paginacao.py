@@ -14,7 +14,7 @@ import pandas as pd
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, exemplos_do_aviso
 from ...utils.pagination import exigir_avanco_do_cursor
-from .parse import contagem_da_resposta
+from .parse import TotalDaConsulta, contagem_da_resposta
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +41,8 @@ def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
     return ultimo if isinstance(ultimo, list) else None
 
 
-def _next_search_after(
-    api_response: dict[str, Any],
-    *,
-    alias: str,
-    effective_size: int,
-) -> list[Any] | None:
-    hits = api_response.get("hits", {}).get("hits", [])
+def _next_search_after(hits: list[dict[str, Any]], *, alias: str, effective_size: int) -> list[Any] | None:
+    """Cursor da busca seguinte; ``None`` no fim. ``hits`` já passou por :func:`_hits_da_pagina`."""
     if not hits or len(hits) < effective_size:
         logger.info(
             "Last page reached for alias %s (less than %d results or no hits).",
@@ -90,7 +85,7 @@ def _mensagem_falha_parcial(
     alias: str,
     pagina: int,
     recebidos: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
 ) -> str:
     """Diagnóstico da paginação interrompida, com quanto veio e quanto faltou.
 
@@ -106,8 +101,8 @@ def _mensagem_falha_parcial(
     if total_info is None:
         return f"{inicio} Resultados parciais em erro.resultado: nenhum registro recebido."
     recebidos_txt = f"{inicio} Resultados parciais em erro.resultado: {recebidos} registro(s) recebido(s)"
-    total = total_info["value"]  # inteiro: a página 1 passou por ``contagem_da_resposta``
-    total_txt = str(total) if total_info.get("relation", "eq") == "eq" else f"pelo menos {total}"
+    total = total_info.value
+    total_txt = str(total) if total_info.relation == "eq" else f"pelo menos {total}"
     return f"{recebidos_txt} de {total_txt} encontrado(s) pela consulta."
 
 
@@ -120,10 +115,10 @@ def _falha_pagina(mensagem: str, causa: Exception) -> NoReturn:
     ) from causa
 
 
-def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int) -> dict[str, Any]:
+def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int) -> TotalDaConsulta:
     """Valida o total da primeira página com a mesma regra de ``contar_processos``."""
     try:
-        value, relation = contagem_da_resposta(api_response)
+        total = contagem_da_resposta(api_response)
     except TypeError as causa:
         partes = (
             _mensagem_falha_parcial(alias, pagina, 0, None),
@@ -131,8 +126,8 @@ def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int
             f"Resposta inválida: {descrever_erro(causa)}.",
         )
         _falha_pagina(" ".join(filter(None, partes)), causa)
-    logger.info("Total de processos encontrados para %s: %s (%s)", alias, value, relation)
-    return {"value": value, "relation": relation}
+    logger.info("Total de processos encontrados para %s: %s (%s)", alias, total.value, total.relation)
+    return total
 
 
 def _hits_da_pagina(
@@ -140,7 +135,7 @@ def _hits_da_pagina(
     alias: str,
     pagina: int,
     recebidos: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
 ) -> list[dict[str, Any]]:
     """Valida a estrutura dos resultados antes do uso do cursor."""
     diagnostico = _mensagem_falha_parcial(alias, pagina, recebidos, total_info)
@@ -181,7 +176,7 @@ def _verificar_avanco(
 def _verificar_termino_prematuro(
     hits: list[dict[str, Any]],
     effective_size: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
     percorridos: int,
     contexto: _FimPagina,
 ) -> None:
@@ -207,18 +202,15 @@ def _verificar_termino_prematuro(
     _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {descrever_erro(causa)}.", causa)
 
 
-def _total_exato(total_info: dict[str, Any] | None) -> int | None:
+def _total_exato(total_info: TotalDaConsulta | None) -> int | None:
     """Total informado pela consulta quando exato (``relation == "eq"``); ``None`` nos outros casos."""
-    if not total_info or total_info.get("relation", "eq") != "eq":
-        return None
-    total = total_info.get("value")
-    return total if isinstance(total, int) and not isinstance(total, bool) else None
+    return total_info.value if total_info is not None and total_info.relation == "eq" else None
 
 
 def _verificar_fim_pagina(
     hits: list[dict[str, Any]],
     effective_size: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
     percorridos: int,
     contexto: _FimPagina,
 ) -> None:
@@ -311,7 +303,7 @@ def _descrever_resposta_parcial(
 
 def _verificar_resposta_parcial(
     api_response: dict[str, Any],
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
     contexto: _FimPagina,
 ) -> None:
     """Sinaliza resposta parcial do Elasticsearch (shards falhos ou ``timed_out``), mesmo com HTTP 200.
@@ -329,7 +321,7 @@ def _verificar_resposta_parcial(
 def _verificar_pagina_vazia(
     api_response: dict[str, Any],
     effective_size: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
     percorridos: int,
     contexto: _FimPagina,
 ) -> None:
@@ -350,7 +342,7 @@ def _verificar_data_frame_vazio(
     alias: str,
     pagina: int,
     recebidos: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
 ) -> None:
     """Distingue fim vazio legítimo de hits que não geraram dados úteis."""
     if not api_response["hits"]["hits"]:
