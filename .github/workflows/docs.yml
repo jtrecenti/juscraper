@@ -12,8 +12,6 @@ on:
 name: Docs - Publish
 
 env:
-  UV_VERSION: "0.4.x"
-  PYTHON_VERSION: 3.11
   # O uv run da conferência de status usa o uv.lock como está, sem refazer a resolução.
   UV_FROZEN: "1"
 
@@ -21,13 +19,21 @@ permissions:
     contents: write
     pages: write
 
+# Dois pushes seguidos na main disputavam o gh-pages, e o segundo a publicar
+# era recusado ("cannot lock ref"). Na fila, o pendente mais novo substitui o
+# anterior, e o que já roda termina. Um disparo de outra branch não publica e
+# fica noutra fila.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   docs-publish:
     runs-on: ubuntu-latest
 
     steps:
     - name: Check out repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0 # full history needed for correct versioning of py pkg
 
@@ -37,22 +43,13 @@ jobs:
         version: 1.6.26
 
     - name: 🚀 Install uv
-      uses: astral-sh/setup-uv@v3
+      uses: astral-sh/setup-uv@v10.3.0
       with:
-        version: ${{ env.UV_VERSION }}
-
-    - name: 🐍 Set up Python ${{ env.PYTHON_VERSION }}
-      run: uv python install ${{ env.PYTHON_VERSION }}
+        python-version: "3.11"
 
     - name: 📦 Install juscraper and dependencies
       run: |
-        uv sync --frozen --python ${{ env.PYTHON_VERSION }} --all-extras
-
-    - name: 🔌 Activate venv
-      run: |
-        source .venv/bin/activate
-        echo "$VIRTUAL_ENV/bin" >> $GITHUB_PATH
-        echo "VIRTUAL_ENV=$VIRTUAL_ENV" >> $GITHUB_ENV
+        uv sync --frozen --all-extras
 
     - name: Verificar tabelas de status
       run: uv run scripts/gerar_status.py --check
@@ -60,10 +57,13 @@ jobs:
     - name: Run quartodoc
       run: |
         cd docs
-        quartodoc build
-        quarto render
+        uv run quartodoc build
+        uv run quarto render
 
+    # O site é o da main; um disparo manual de outra branch só confere se o
+    # site é gerado.
     - name: 🚢 Publish to GitHub Pages (and render)
+      if: github.ref == 'refs/heads/main'
       uses: quarto-dev/quarto-actions/publish@v2
       with:
         target: gh-pages

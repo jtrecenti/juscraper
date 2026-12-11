@@ -21,12 +21,14 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.12"
       # Com --frozen, o uv sync instala o lock como está; sem esta conferência,
       # um pyproject.toml alterado sem o uv.lock passaria despercebido.
       - name: Conferir o uv.lock
         run: uv lock --check
       - name: Instalar dependências de desenvolvimento
-        run: uv sync --frozen --extra dev --python 3.12
+        run: uv sync --frozen --extra dev
       - name: Conferir Ruff e dispensas temporárias
         env:
           # Num PR, a base é a ponta atual da branch de destino. O
@@ -45,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.12"
       # Caches do job: CONTRIBUTING.md > Política de lint e adoção gradual > CI.
       - id: cache-pre-commit
         uses: actions/cache@v4
@@ -73,11 +77,11 @@ jobs:
         # dependências dele nas versões de quem roda os hooks localmente.
         run: |
           uv export --extra dev --no-hashes --no-emit-project --quiet -o "$RUNNER_TEMP/restricoes.txt"
-          uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit run --all-files --show-diff-on-failure
+          uvx --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit run --all-files --show-diff-on-failure
       # Sem acerto exato, o cache é salvo de novo: antes, sai dele o ambiente
       # que o config não usa mais, que o restore-keys traria de volta.
       - if: steps.cache-pre-commit.outputs.cache-hit != 'true'
-        run: uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit gc
+        run: uvx --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit gc
       # O cache de um PR não serve aos outros: só o push para a main o salva.
       - if: github.event_name == 'push'
         uses: actions/cache/save@v4
