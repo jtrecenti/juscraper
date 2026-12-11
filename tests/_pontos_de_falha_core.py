@@ -50,6 +50,7 @@ from tests._amostras_de_falha import (
     esperado_no_lote,
     esperado_sem_encerramento,
     esperado_so_propaga,
+    levantar,
     sem_avisos,
     sobe_ou,
     sobe_se_propaga,
@@ -142,11 +143,7 @@ def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _mo
 
 def _pedir_peca_(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     tmp_path: Path = request.getfixturevalue("tmp_path")
-
-    def pedir() -> bytes:
-        raise exc
-
-    return sobe_ou(exc, lambda: _pedir_peca(Peca(1, tmp_path / "1.pdf", pedir), "TJXX", LOG)) or LINHA
+    return sobe_ou(exc, lambda: _pedir_peca(Peca(1, tmp_path / "1.pdf", levantar(exc)), "TJXX", LOG)) or LINHA
 
 
 def _linhas_de_processos(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
@@ -196,11 +193,7 @@ def _baixar_linha(exc: BaseException, _request: pytest.FixtureRequest, _monkeypa
 def _baixar_pecas(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Duas peças; a gravação da 1ª levanta ``exc`` (o que ``_pedir_peca`` não registra chega ao laço)."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
-
-    def gravar(_conteudo: bytes, _destino: Path) -> Path:
-        raise exc
-
-    monkeypatch.setattr("juscraper.core.pecas.gravar_arquivo", gravar)
+    monkeypatch.setattr("juscraper.core.pecas.gravar_arquivo", levantar(exc))
     pecas = [Peca(n, tmp_path / f"{n}.pdf", lambda: b"%PDF-1.4 peca") for n in (1, 2)]
     consultas: list[Any] = []
     subiu = sobe_ou(exc, lambda: consultas.append(baixar_pecas({}, pecas, rotulo="TJXX", logger=LOG)))
@@ -221,14 +214,11 @@ def _requisitar_com_renovacao(
         on_response(desafio)
         return desafio
 
-    def renovar() -> None:
-        raise exc
-
     traduzidas: list[WafChallengeError] = []
 
     def chamar() -> None:
         try:
-            requisitar_com_renovacao(enviar, "GET", "https://portal", renovar=renovar, tribunal="TJXX")
+            requisitar_com_renovacao(enviar, "GET", "https://portal", renovar=levantar(exc), tribunal="TJXX")
         except WafChallengeError as traduzida:
             traduzidas.append(traduzida)
 
@@ -275,10 +265,7 @@ def _levantar_coleta_parcial(
 ) -> str:
     """A página 2 caiu (``Timeout``), e a leitura da página 1 baixada levanta ``exc``."""
     falha_da_pagina = requests.Timeout("página 2")
-
-    def ler(_paginas: list[dict[str, Any]]) -> pd.DataFrame:
-        raise exc
-
+    ler = levantar(exc)
     subiu = sobe_ou(exc, lambda: levantar_coleta_parcial(ler, [{"pagina": 1}], falha_da_pagina, lambda: "parcial"))
     if subiu:
         return subiu

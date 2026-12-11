@@ -1264,12 +1264,13 @@ the warning; a partial Elasticsearch response is `resposta_parcial`.
 Every batch, page loop and resume follows the same rule for each kind of
 error, whatever the method:
 
-- A failure no other item would get past propagates as it came, with the
-  failures of the earlier items in a note: HTTP 401 of a credential you pass
-  (the DataJud API key, the PDPJ and JusBR token), raised as
-  `juscraper.core.exceptions.CredencialRecusadaError`, a `requests.HTTPError`
-  subclass; a failed sign-in; any `ImportError` (a missing optional extra or a
-  broken install); and a refused `retomada=` folder. It is never wrapped in
+- A failure no other item would get past propagates as it came: HTTP 401 of
+  a credential you pass (the DataJud API key, the PDPJ and JusBR token),
+  raised as `juscraper.core.exceptions.CredencialRecusadaError`, a
+  `requests.HTTPError` subclass; a failed sign-in; any `ImportError` (a
+  missing optional extra or a broken install); and a refused `retomada=`
+  folder. The 401 and the failed sign-in carry the failures of the earlier
+  items in a note ("Antes do 401, ..."); the `ImportError` does not. It is never wrapped in
   `ColetaParcialError`, because repeating the call would fail the same way.
   Ctrl-C also propagates, and a `retomada=` folder keeps what was saved. So
   does the PJe sign-in service being down (`SsoPdpjIndisponivelError`), which

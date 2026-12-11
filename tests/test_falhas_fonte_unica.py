@@ -16,6 +16,7 @@ from tests._ast_do_pacote import (
     Funcao,
     argumento_nomeado,
     arvores_do_pacote,
+    getattr_de,
     nome_chamado,
     nome_de,
     nomes_em,
@@ -26,19 +27,11 @@ from tests._helpers import excecoes_do_pacote
 MOTIVO_SO_EM = "core/failures.py"
 
 
-def _getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
-    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
-    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
-        return None
-    nome = no.args[1]
-    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
-
-
 def _le_motivo(no: ast.Attribute | ast.Call, erro: str) -> bool:
     """``<erro>.motivo`` ou ``getattr(<erro>, "motivo", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "motivo" and isinstance(no.value, ast.Name) and no.value.id == erro
-    objeto = _getattr_de(no, "motivo")
+    objeto = getattr_de(no, "motivo")
     return isinstance(objeto, ast.Name) and objeto.id == erro
 
 
@@ -126,8 +119,8 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
     """``<x>.response.status_code`` ou ``getattr(getattr(<x>, "response", ...), "status_code", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "status_code" and isinstance(no.value, ast.Attribute) and no.value.attr == "response"
-    resposta = _getattr_de(no, "status_code")
-    return resposta is not None and _getattr_de(resposta, "response") is not None
+    resposta = getattr_de(no, "status_code")
+    return resposta is not None and getattr_de(resposta, "response") is not None
 
 
 def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
@@ -732,9 +725,7 @@ def criada_aqui():
 def _notas_lidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas com ``getattr(<erro>, "__notes__", ...)``, que refaz ``notas_do_erro``."""
     return sorted(
-        no.lineno for no in ast.walk(arvore)
-        if isinstance(no, ast.Call) and nome_chamado(no) == "getattr" and len(no.args) >= 2
-        and isinstance(no.args[1], ast.Constant) and no.args[1].value == "__notes__"
+        no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Call) and getattr_de(no, "__notes__") is not None
     )
 
 

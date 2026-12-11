@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from ...core.auth import validar_jwt
 from ...core.avisos import avisar
 from ...core.celula import texto_da_celula
-from ...core.exceptions import ExtraAusenteError, importando_extra
+from ...core.exceptions import CredencialRecusadaError, ExtraAusenteError, importando_extra
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
@@ -30,7 +30,7 @@ from ...core.parse_utils import clean_document_text, corpo_json_objeto
 from ...utils.cnj import clean_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
+from .._pdpj_sso.renovacao import ErroSsoPdpj
 from .download import USER_AGENT, fetch_document_binary, fetch_document_text, fetch_process_details, fetch_process_list
 from .parse import parse_process_details_response, parse_process_list_response
 from .schemas import InputAuthGovbrJusBR, InputAuthJusBR, InputCPOPGJusBR, InputDownloadDocumentsJusBR
@@ -562,12 +562,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
             )
-        except requests.HTTPError as erro:
-            # Só o 401 chega aqui; as falhas anteriores viram nota do erro.
+        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
-            raise
-        except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _DESCRICAO_FALHAS_CPOPG)
             raise
         if inp.retomada is not None:
             falhas = _falhas_da_tabela(df, "processo")
@@ -914,12 +910,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
                 ordenar=_build_documents_dataframe,
             )
-        except requests.HTTPError as erro:
-            # Só o 401 chega aqui; as falhas anteriores viram nota do erro.
+        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
-            raise
-        except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
             raise
         if inp.retomada is not None:
             falhas = _falhas_da_tabela(df, "numero_processo")

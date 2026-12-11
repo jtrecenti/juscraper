@@ -1,8 +1,12 @@
 """A chave pública da API do DataJud recusada pelo CNJ (HTTP 401): o que dizer a quem usa a biblioteca."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import requests
 
+from ...core.exceptions import CredencialRecusadaError, causa_original
+from ...core.failures import anotar_falhas_anteriores, descrever_erro
 from ...core.parse_utils import corpo_json_objeto
 
 #: Página do CNJ que publica a chave pública vigente da API do DataJud.
@@ -33,3 +37,27 @@ def explicar_chave_recusada(exc: Exception, *, chave_padrao: bool) -> str:
         f"pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
         "jus.scraper('datajud', api_key='<chave>')."
     )
+
+
+def anotar_chave_recusada(
+    exc: CredencialRecusadaError,
+    falhas: Sequence[tuple[str, BaseException]],
+    descricao: str,
+    *,
+    chave_padrao: bool,
+    nao_consultados: str | None = None,
+) -> None:
+    """Anota no 401 as ``falhas`` anteriores, os aliases ``nao_consultados`` e o que fazer com a chave.
+
+    Cada falha anterior, ``(alias, exceção)``, entra na nota pela falha
+    original (:func:`~juscraper.core.exceptions.causa_original`, que atravessa
+    o ``ColetaParcialError`` do alias) com o ``repr`` e as notas
+    (:func:`~juscraper.core.failures.descrever_erro`), e não pelo motivo da
+    coluna ``error`` nem pelo texto do ``ColetaParcialError``, cujo
+    ``.resultado`` o 401 não traz.
+    """
+    anteriores = [f"{alias}: {descrever_erro(causa_original(erro))}" for alias, erro in falhas]
+    anotar_falhas_anteriores(exc, anteriores, descricao)
+    if nao_consultados:
+        exc.add_note(nao_consultados)
+    exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))
