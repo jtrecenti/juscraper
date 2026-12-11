@@ -236,12 +236,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./notebooks/tjap.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJAP</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="./notebooks/tjce.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TJCE</span></a>
   </div>
@@ -566,7 +560,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The portals below block the whole scraper or one of its methods; each entry gives the portal’s answer, the exception juscraper raises and the date of the probe. Blocks served as a successful response, which look like a search with no results, are explained for readers who do not program in <a href="./condutas-dos-sistemas.html#bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado">O que os sistemas dos tribunais fazem sem avisar</a> (in Portuguese).</p>
 <section id="tjap" class="level3">
 <h3 class="anchored" data-anchor-id="tjap">TJAP</h3>
-<p>Since ~2026 the TJAP jurisprudence search (Tucujuris platform) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> CAPTCHA, validated server-side. Because the scraper issues plain HTTP requests (no browser), it cannot produce the token and the backend replies <code>"A verificação de segurança falhou"</code>. In that case <code>cjsg</code> raises <code>TJAPSecurityCheckError</code> with an explanation instead of silently returning empty. There is no workaround through the public API. See <a href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
+<p>The <a href="https://tucujuris.tjap.jus.br/pages/consultar-jurisprudencia/consultar-jurisprudencia.html">TJAP jurisprudence search</a> (Tucujuris platform) requires a <a href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a> token, validated server-side. Without it the API answers every search with <code>"A verificação de segurança falhou"</code> (HTTP 200). The challenge asks a person to click (“Confirme que é humano”), and a browser driven by automation did not get the token either (rechecked on 10 December 2026). juscraper does not solve interactive captchas or use paid captcha-solving services, so the TJAP scraper was removed: <code>jus.scraper("tjap")</code> raises <code>ValueError</code> with this explanation. Full diagnosis, with a reproduction script, in <a href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjap_captcha.md"><code>docs/captcha/tjap_captcha.md</code></a>; see <a href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
 </section>
 <section id="tjgo" class="level3">
 <h3 class="anchored" data-anchor-id="tjgo">TJGO</h3>

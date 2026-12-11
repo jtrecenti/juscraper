@@ -203,12 +203,6 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./notebooks/tjap.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJAP</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="./notebooks/tjce.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TJCE</span></a>
   </div>
@@ -632,7 +626,7 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p><strong>Por que passa despercebido.</strong> Zero é uma resposta possível.</p>
 <p><strong>O efeito na pesquisa.</strong> Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO); TJAP, TRF3 e Falcão nos schemas e clientes de cada um em <code>src/juscraper/</code>.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO); TRF3 e Falcão nos schemas e clientes de cada um em <code>src/juscraper/</code>; TJAP no schema do raspador, retirado em dezembro de 2026 (<a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a>).</p>
 </section>
 <section id="codificação-de-caracteres" class="level3">
 <h3 class="anchored" data-anchor-id="codificação-de-caracteres">Codificação de caracteres</h3>
@@ -678,7 +672,7 @@ ul.task-list li input[type="checkbox"] {
 <p><strong>O que os sistemas fazem.</strong></p>
 <ul>
 <li><strong>TJGO.</strong> Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJGO em dezembro de 2026.</li>
-<li><strong>TJAP.</strong> Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões.</li>
+<li><strong>TJAP.</strong> Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJAP em dezembro de 2026.</li>
 <li><strong>TJTO.</strong> Depois de cerca de 7 buscas seguidas, o firewall responde com uma página vazia.</li>
 <li><strong>STM e TJSC.</strong> Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.</li>
 <li><strong>TJRS e TJMG.</strong> O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia “ORA-20000: Oracle Text error”, em 8 de 8 tentativas (novembro de 2026).</li>
@@ -690,7 +684,7 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p><strong>Por que passa despercebido.</strong> Para um programa simples, tudo isso é “a consulta funcionou e não havia nada”, ou “o documento é este”.</p>
 <p><strong>O efeito na pesquisa.</strong> Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/436">#436</a> e <a href="https://github.com/jtrecenti/juscraper/pull/536">#536</a> (TJGO), <a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a> (TJAP), <a href="https://github.com/jtrecenti/juscraper/issues/433">#433</a> (TJTO), <a href="https://github.com/jtrecenti/juscraper/pull/692">#692</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG), <a href="https://github.com/jtrecenti/juscraper/pull/554">#554</a> (TJPE), <a href="https://github.com/jtrecenti/juscraper/issues/472">#472</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/859">#859</a> (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia, e o tribunal ficou sem raspador.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/436">#436</a> e <a href="https://github.com/jtrecenti/juscraper/pull/536">#536</a> (TJGO), <a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a> (TJAP), <a href="https://github.com/jtrecenti/juscraper/issues/433">#433</a> (TJTO), <a href="https://github.com/jtrecenti/juscraper/pull/692">#692</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG), <a href="https://github.com/jtrecenti/juscraper/pull/554">#554</a> (TJPE), <a href="https://github.com/jtrecenti/juscraper/issues/472">#472</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/859">#859</a> (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia. No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.</p>
 <p>Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada um, o erro que o pacote levanta e a data da verificação, estão na página <a href="./setup.html#blocked-portals">Blocked portals</a>, em inglês.</p>
 </section>
 </section>
