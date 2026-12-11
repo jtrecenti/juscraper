@@ -357,7 +357,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não; <code>.resultado</code> traz o que foi baixado, e a causa pode ser <code>RespostaInesperadaDaDivisaoError</code> (documento de fora da janela). Com <code>retomada</code>, quando a coleta para (por qualquer dos erros daqui) com alguma página gravada, desta sessão ou de outra: <code>.resultado</code> traz o que está na pasta, e o erro original fica em <code>__cause__</code>.</td>
+<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não; <code>.resultado</code> traz o que foi baixado, e a causa pode ser <code>RespostaInesperadaDaDivisaoError</code> (documento de fora da janela). Com <code>retomada</code>, quando a coleta para (por qualquer dos erros daqui) com alguma página gravada, desta sessão ou de outra: <code>.resultado</code> traz o que está na pasta, e o erro original fica na cadeia de <code>__cause__</code> (<code>causa_original(erro)</code> chega a ele).</td>
 </tr>
 <tr class="odd">
 <td></td>
