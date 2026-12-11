@@ -62,8 +62,6 @@ website:
                   text: "TJAL"
                 - href: notebooks/tjam.ipynb
                   text: "TJAM"
-                - href: notebooks/tjap.ipynb
-                  text: "TJAP"
                 - href: notebooks/tjce.ipynb
                   text: "TJCE"
                 - href: notebooks/tjba.ipynb
@@ -203,7 +201,6 @@ quartodoc:
         - courts.tjac.client.TJACScraper
         - courts.tjal.client.TJALScraper
         - courts.tjam.client.TJAMScraper
-        - courts.tjap.client.TJAPScraper
         - courts.tjce.client.TJCEScraper
         - courts.tjba.client.TJBAScraper
         - courts.tjsp.client.TJSPScraper

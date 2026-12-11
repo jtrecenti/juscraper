@@ -23,7 +23,6 @@ from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
 from juscraper.core.parse_utils import normalizar_texto
-from juscraper.courts.tjap import parse as tjap_parse
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -148,12 +147,6 @@ CASOS = {
         lambda paginas: list(tjro_parse.cjsg_parse_manager(paginas)["ementa"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "ds_modelo_documento")],
         com_paragrafos=5,
-    ),
-    "tjap-cjsg": Caso(
-        lambda: _jsons("tjap", *_JSON_CJSG),
-        lambda paginas: list(tjap_parse.cjsg_parse_manager(paginas)["ementa"]),
-        lambda paginas: [oraculo(i["ementa"]) for p in paginas for i in p["dados"]],
-        com_paragrafos=40,
     ),
     "tjmg-cjsg": Caso(
         lambda: _htmls(

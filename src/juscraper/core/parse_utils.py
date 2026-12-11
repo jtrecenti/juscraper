@@ -77,7 +77,7 @@ _C1_PARA_CP1252 = {
 _C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
-# estilos, que vira ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
+# estilos, que virava ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
 # ``<style>``, ``<script>`` e ``<title>`` (``"p{text-align: justify;}"`` no
 # TJRN) e a tag cortada no fim do texto (``'<p dir="ltr" s...'``). Sem o
 # fechamento, o comentário e esses blocos valem até o fim, como no navegador.

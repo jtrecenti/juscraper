@@ -34,7 +34,7 @@ def dados():
     return {
         "validade_dias": 30,
         "fontes": [{
-            "sigla": "tjap", "nome": "TJAP", "tipo": "tribunal", "endpoints": ["cjsg", "cjpg"],
+            "sigla": "tjxx", "nome": "TJXX", "tipo": "tribunal", "endpoints": ["cjsg", "cjpg"],
             "observacoes": {"cjsg": {
                 "estado": "indisponivel", "verificado_em": date(2026, 6, 7), "versao": "0.3.0",
                 "motivo": "CAPTCHA | servidor\n<teste>",
@@ -162,8 +162,8 @@ REGISTRO_ANTIGO = """
 validade_dias = 30
 
 [[fontes]]
-sigla = "tjap"
-nome = "TJAP"
+sigla = "tjxx"
+nome = "TJXX"
 tipo = "tribunal"
 endpoints = ["cjsg", "cjpg"]
 
@@ -253,36 +253,10 @@ def test_vencimento_aponta_so_o_que_venceu_depois_da_geracao(raiz_antiga):
     assert executar_cli(raiz_antiga, "--vencimento", "--data", "2020-01-31").returncode == 0
     vencido = executar_cli(raiz_antiga, "--vencimento", "--data", "2020-02-01")
     assert vencido.returncode == 1
-    assert vencido.stdout.splitlines() == ["Vencida: tjap.cjsg"]
+    assert vencido.stdout.splitlines() == ["Vencida: tjxx.cjsg"]
     assert executar_cli(raiz_antiga, "--vencimento").returncode == 1
     assert readme.read_text(encoding="utf-8") == gerado
     assert executar_cli(raiz_antiga, "--data", "2020-02-01").returncode == 0
     regenerado = readme.read_text(encoding="utf-8")
     assert "| `cjsg` | Não verificado (último: Funcionando) | 2020-01-01 | 2020-01-31 |" in regenerado
     assert executar_cli(raiz_antiga, "--vencimento").returncode == 0
-
-
-def test_xfail_tjap_so_absorve_bloqueio_conhecido(pytester):
-    pytester.makepyfile('''
-        import pytest
-        from tests.tjap.test_tjap_cjsg import TestCJSGTJAP as ClasseOriginal
-        from juscraper.courts.tjap.exceptions import TJAPSecurityCheckError
-        from juscraper.core.exceptions import RetryExhaustedError
-
-        marcador = next(m for m in ClasseOriginal.pytestmark if m.name == "xfail")
-        pytestmark = pytest.mark.xfail(*marcador.args, **marcador.kwargs)
-
-        def test_bloqueio():
-            raise TJAPSecurityCheckError("A verificação de segurança falhou", "")
-
-        def test_bloqueio_do_ip():
-            raise RetryExhaustedError(403, 3)
-
-        def test_regressao():
-            raise ValueError("parser quebrado")
-
-        def test_recuperacao():
-            assert True
-    ''')
-    resultado = pytester.runpytest("-p", "no:asyncio")
-    resultado.assert_outcomes(xfailed=2, failed=1, xpassed=1)

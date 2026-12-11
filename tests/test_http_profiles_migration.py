@@ -17,7 +17,6 @@ from tests._helpers import load_sample_bytes
     ("modulo", "classe", "perfil", "timeout"),
     [
         ('courts.stf', 'STFScraper', 'cjsg', 60),
-        ('courts.tjap', 'TJAPScraper', 'cjsg', 30),
         ('courts.tjba', 'TJBAScraper', 'cjsg', 60),
         ('courts.tjdft', 'TJDFTScraper', 'cjsg', 10),
         ('courts.tjes', 'TJESScraper', 'cjsg', 30),

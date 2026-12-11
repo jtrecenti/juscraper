@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from juscraper.courts.tjac.client import TJACScraper
     from juscraper.courts.tjal.client import TJALScraper
     from juscraper.courts.tjam.client import TJAMScraper
-    from juscraper.courts.tjap.client import TJAPScraper
     from juscraper.courts.tjba.client import TJBAScraper
     from juscraper.courts.tjce.client import TJCEScraper
     from juscraper.courts.tjdft.client import TJDFTScraper
@@ -53,7 +52,6 @@ _SCRAPERS: dict[str, str] = {
     "tjac":  "juscraper.courts.tjac.client:TJACScraper",
     "tjal":  "juscraper.courts.tjal.client:TJALScraper",
     "tjam":  "juscraper.courts.tjam.client:TJAMScraper",
-    "tjap":  "juscraper.courts.tjap.client:TJAPScraper",
     "tjce":  "juscraper.courts.tjce.client:TJCEScraper",
     "tjms":  "juscraper.courts.tjms.client:TJMSScraper",
     "tjsp":  "juscraper.courts.tjsp.client:TJSPScraper",
@@ -89,6 +87,15 @@ _SCRAPERS: dict[str, str] = {
 }
 
 _SEM_RASPADOR: dict[str, str] = {
+    "tjap": (
+        "O juscraper não tem mais raspador do TJAP: a busca de jurisprudência do Tucujuris "
+        "(consultar-jurisprudencia) exige um token do Cloudflare Turnstile, validado no "
+        "servidor, e o desafio pede o clique de uma pessoa, também num navegador controlado por "
+        "automação; sem o token, o portal responde 'A verificação de segurança falhou' "
+        "(revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjap_captcha.md "
+        "e na issue #279."
+    ),
     "tjgo": (
         "O juscraper não tem mais raspador do TJGO: desde 12/11/2026 (Projudi 3.194.1) a busca "
         "de jurisprudência (ConsultaJurisprudencia) só traz resultados numa sessão que passou "
@@ -154,10 +161,6 @@ def scraper(sigla: Literal["tjal"], *args: Any, **kwargs: Any) -> TJALScraper: .
 
 @overload
 def scraper(sigla: Literal["tjam"], *args: Any, **kwargs: Any) -> TJAMScraper: ...
-
-
-@overload
-def scraper(sigla: Literal["tjap"], *args: Any, **kwargs: Any) -> TJAPScraper: ...
 
 
 @overload
