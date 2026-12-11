@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -495,7 +495,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>The portal sits behind a WAF that refuses requests depending on the source IP address: it rejected every request from a datacenter IP address outside Brazil and accepted a residential one in Brazil (16 November 2026). When refused, <code>cjsg</code> raises <code>BotChallengeBlockedError</code> instead of returning an empty search. Run this notebook from a connection the portal accepts.</p>
-<div id="f04bddbc" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:34.754460Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:34.754281Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:35.327498Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:35.327062Z&quot;}" data-execution_count="1">
+<div id="f04bddbc" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>stm <span class="op">=</span> jus.scraper(<span class="st">"stm"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -503,13 +503,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="basic-search" class="level2">
 <h2 class="anchored" data-anchor-id="basic-search">Basic search</h2>
 <p>Each page has 100 decisions, from the most recent judgment to the oldest. <code>paginas</code> is 1-based; <code>None</code> (default) downloads every page.</p>
-<div id="3d464a89" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:35.328930Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:35.328808Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:36.692471Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:36.692090Z&quot;}" data-execution_count="2">
+<div id="3d464a89" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> stm.cjsg(<span class="st">"deserção"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df.shape)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>df.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 6052.39it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 6052.39it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>(100, 12)</code></pre>
@@ -591,7 +591,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="available-columns" class="level2">
 <h2 class="anchored" data-anchor-id="available-columns">Available columns</h2>
-<div id="88994afe" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:36.693792Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:36.693722Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:36.695864Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:36.695586Z&quot;}" data-execution_count="3">
+<div id="88994afe" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>df.dtypes</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="3">
 <pre><code>processo            object
@@ -609,7 +609,7 @@ id_documento        object
 dtype: object</code></pre>
 </div>
 </div>
-<div id="4e074bf1" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:36.696886Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:36.696822Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:36.698423Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:36.698093Z&quot;}" data-execution_count="4">
+<div id="4e074bf1" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df[<span class="st">"ementa"</span>].iloc[<span class="dv">0</span>][:<span class="dv">300</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>EMENTA: DIREITO PROCESSUAL PENAL MILITAR. RECURSO EM SENTIDO ESTRITO. DESERÇÃO. PEDIDO DE PRISÃO PREVENTIVA. INSTRUÇÃO PROVISÓRIA DE DESERÇÃO. ART. 255 DO CPPM. AUSÊNCIA DE PERICULUM LIBERTATIS CONCRETO. MEDIDA CAUTELAR EXCEPCIONAL. SUFICIÊNCIA DO TERMO DE DESERÇÃO COMO INSTRUMENTO DE CAPTURA. ART. </code></pre>
@@ -619,26 +619,23 @@ dtype: object</code></pre>
 <section id="search-operators-and-fields" class="level2">
 <h2 class="anchored" data-anchor-id="search-operators-and-fields">Search operators and fields</h2>
 <p><code>pesquisa</code> takes the operators of the portal: <code>E</code> (the default between words), <code>OU</code>, <code>NÃO</code>, quotes for an exact phrase, and <code>*</code> and <code>?</code> as wildcards. <code>buscar_em</code> chooses where the term is searched: <code>"ementa"</code> (default), <code>"inteiro_teor"</code> (the full text of the acórdão, which includes the headnote) or <code>"numero"</code> (case number, complete or partial).</p>
-<div id="edc2f116" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:36.699346Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:36.699293Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:38.772017Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:38.771285Z&quot;}" data-execution_count="5">
+<div id="edc2f116" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>df_ou <span class="op">=</span> stm.cjsg(<span class="st">"peculato OU furto"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>df_frase <span class="op">=</span> stm.cjsg(<span class="st">'"corrupção ativa"'</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_ou.shape, df_frase.shape)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 16644.06it/s]
-Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 35848.75it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 16644.06it/s]
+Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 35848.75it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>(100, 12) (100, 12)</code></pre>
 </div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
-</div>
-<div id="441748a3" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:38.776063Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:38.775869Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:39.115228Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:39.114720Z&quot;}" data-execution_count="6">
-<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>stm.cjsg(<span class="st">"7000612-54.2022.7.00.0000"</span>, buscar_em<span class="op">=</span><span class="st">"numero"</span>).drop(columns<span class="op">=</span><span class="st">"ementa"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="441748a3" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>stm.cjsg(<span class="st">"7000612-54.2022.7.00.0000"</span>, buscar_em<span class="op">=</span><span class="st">"numero"</span>).drop(columns<span class="op">=</span><span class="st">"ementa"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 3934.62it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 3934.62it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="6">
 <div>
@@ -686,19 +683,16 @@ Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas
 <section id="filters" class="level2">
 <h2 class="anchored" data-anchor-id="filters">Filters</h2>
 <p><code>classe</code>, <code>relator</code>, <code>relator_acordao</code>, <code>revisor</code> and <code>assunto</code> are the filters of the “Filtrar por” column of the portal. They match the exact value the portal shows, in upper case.</p>
-<div id="0a0d16ae" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:39.116969Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:39.116854Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:40.153621Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:40.153256Z&quot;}" data-execution_count="7">
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>df_apelacao <span class="op">=</span> stm.cjsg(<span class="st">"deserção"</span>, classe<span class="op">=</span><span class="st">"APELAÇÃO"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_apelacao.shape)</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>df_apelacao[<span class="st">"classe"</span>].value_counts()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="0a0d16ae" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>df_apelacao <span class="op">=</span> stm.cjsg(<span class="st">"deserção"</span>, classe<span class="op">=</span><span class="st">"APELAÇÃO"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_apelacao.shape)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>df_apelacao[<span class="st">"classe"</span>].value_counts()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 11915.64it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 11915.64it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>(100, 12)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="7">
 <pre><code>classe
@@ -711,25 +705,22 @@ Name: count, dtype: int64</code></pre>
 <h2 class="anchored" data-anchor-id="date-range">Date range</h2>
 <p><code>data_julgamento_inicio</code>/<code>data_julgamento_fim</code> and <code>data_publicacao_inicio</code>/<code>data_publicacao_fim</code> take <code>DD/MM/YYYY</code>, <code>YYYY-MM-DD</code> or a <code>date</code>.</p>
 <p>The portal filters by date range only in its advanced search, so with these filters the search goes through it. The advanced search looks for <code>pesquisa</code> as an exact phrase in the field chosen by <code>buscar_em</code> and does not apply <code>E</code>, <code>OU</code>, <code>NÃO</code> or the wildcards. A term with more than one word outside quotes emits a <code>UserWarning</code>; put it in quotes to confirm the exact phrase.</p>
-<div id="5c279631" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:40.154947Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:40.154888Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:40.529504Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:40.528632Z&quot;}" data-execution_count="8">
-<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>df_datas <span class="op">=</span> stm.cjsg(</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"deserção"</span>,</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="st">"2025-03-01"</span>,</span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="st">"2025-03-31"</span>,</span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_datas.shape)</span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_datas[<span class="st">"data_julgamento"</span>].<span class="bu">min</span>(), df_datas[<span class="st">"data_julgamento"</span>].<span class="bu">max</span>())</span>
-<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>df_datas.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="5c279631" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>df_datas <span class="op">=</span> stm.cjsg(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"deserção"</span>,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="st">"2025-03-01"</span>,</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="st">"2025-03-31"</span>,</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_datas.shape)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_datas[<span class="st">"data_julgamento"</span>].<span class="bu">min</span>(), df_datas[<span class="st">"data_julgamento"</span>].<span class="bu">max</span>())</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>df_datas.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 15141.89it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 15141.89it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>(3, 12)
 2025-03-13 2025-03-20</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="8">
 <div>
@@ -806,19 +797,16 @@ Name: count, dtype: int64</code></pre>
 </div>
 </div>
 <p>An empty <code>pesquisa</code> returns everything in the range.</p>
-<div id="dffce6e7" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:40.531319Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:40.531162Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:41.003668Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:41.003195Z&quot;}" data-execution_count="9">
-<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>df_semana <span class="op">=</span> stm.cjsg(<span class="st">""</span>, data_julgamento_inicio<span class="op">=</span><span class="st">"10/03/2025"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"13/03/2025"</span>)</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_semana.shape)</span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>df_semana[<span class="st">"classe"</span>].value_counts().head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="dffce6e7" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>df_semana <span class="op">=</span> stm.cjsg(<span class="st">""</span>, data_julgamento_inicio<span class="op">=</span><span class="st">"10/03/2025"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"13/03/2025"</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_semana.shape)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>df_semana[<span class="st">"classe"</span>].value_counts().head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 28532.68it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 28532.68it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>(29, 12)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="9">
 <pre><code>classe
@@ -834,19 +822,16 @@ Name: count, dtype: int64</code></pre>
 <section id="download-and-parse-separately" class="level2">
 <h2 class="anchored" data-anchor-id="download-and-parse-separately">Download and parse separately</h2>
 <p><code>cjsg_download</code> returns the raw HTML of each page and <code>cjsg_parse</code> turns it into the DataFrame.</p>
-<div id="fe8339dc" class="cell" data-execution="{&quot;iopub.execute_input&quot;:&quot;2026-11-16T18:02:41.005025Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-16T18:02:41.004946Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-16T18:02:42.053627Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-16T18:02:42.053193Z&quot;}" data-execution_count="10">
-<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>brutos <span class="op">=</span> stm.cjsg_download(<span class="st">"deserção"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>df_parsed <span class="op">=</span> stm.cjsg_parse(brutos)</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(brutos), df_parsed.shape)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="fe8339dc" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>brutos <span class="op">=</span> stm.cjsg_download(<span class="st">"deserção"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>df_parsed <span class="op">=</span> stm.cjsg_parse(brutos)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(brutos), df_parsed.shape)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Baixando páginas STM:   0%|          | 0/1 [00:00&lt;?, ?it/s]Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 19239.93it/s]</code></pre>
+<pre><code>Baixando páginas STM: 100%|██████████| 1/1 [00:00&lt;00:00, 19239.93it/s]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>1 (100, 12)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
 </div>
 
