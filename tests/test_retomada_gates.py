@@ -68,12 +68,17 @@ LACOS: dict[str, str] = {
 }
 ABERTURA_A_MAO = ("abrir_retomada", "Retomada")
 
-# caminho -> (chamadas sem ``retomada=``, motivo)
-EXCECOES: dict[str, tuple[int, str]] = {}
-
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
 _LOGIN = "login, não coleta"
 _CONTAGEM = "contagem: um número por alias, sem tabela a guardar; repetir custa uma requisição por alias"
+
+# caminho -> (chamadas sem ``retomada=``, motivo)
+EXCECOES: dict[str, tuple[int, str]] = {
+    # ``contar_processos`` usa o laço de itens comum só pelo encerramento e pela pausa.
+    "aggregators/datajud/client.py": (1, _CONTAGEM),
+    # ``baixar_processos`` do eSAJ sem ``retomada=``: o caminho com a pasta é o do motor, logo acima na mesma função.
+    "courts/_esaj/falhas_processo.py": (1, "o download do eSAJ sem retomada=; com ela, a mesma função usa o motor"),
+}
 
 #: Endpoints do registro de schemas sem ``retomada``, com o motivo. Os pendentes citam o PR da série que os liga.
 SEM_RETOMADA: dict[tuple[str, str], str] = {

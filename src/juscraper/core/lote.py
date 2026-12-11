@@ -36,8 +36,7 @@ from juscraper.core.failures import (
     MOTIVOS_QUE_ENCERRAM,
     avisar_falhas,
     consultar_em_lote,
-    falha_propaga,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
     motivo_que_encerra,
 )
 from juscraper.schemas.mixins import RetomadaMixin
@@ -131,11 +130,9 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
 ) -> pd.DataFrame:
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
-    O destino da exceção de ``baixar`` sai da matriz de falhas
-    (:func:`~juscraper.core.failures.destino_da_falha`): ``ImportError``, o
-    401 e a interrupção propagam; o bloqueio anti-bot e o erro de disco
-    viram a linha e encerram o lote; o resto vira linha com o motivo de
-    :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`, e o lote segue.
+    A exceção de ``baixar`` vira a linha com o motivo de
+    :func:`~juscraper.core.failures.motivo_do_item`, e o destino dela é o de
+    :func:`~juscraper.core.failures.destino_da_falha`.
 
     Com ``inp.retomada``, cada linha vai para a pasta (unidade ``item``, na
     posição dela na tabela) com as duas colunas, e repetir a chamada com a
@@ -189,14 +186,11 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
     """O download de uma linha, com a falha no motivo; a que a matriz de falhas manda propagar sobe."""
     try:
         return _Download(baixar(linha), None)
-    except Exception as erro:
-        if falha_propaga(erro):
-            raise
-        motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)
-    if motivo in MOTIVOS_QUE_ENCERRAM:
-        lote.logger.warning("%s: %s em %s; o lote para aqui: %s", metodo, motivo, lote.rotulo(linha), mensagem)
-    else:
-        lote.logger.info("%s: %s", lote.rotulo(linha), mensagem)
+    except Exception as erro:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+        motivo = motivo_do_item(erro)
+        # A falha que encerra o lote sai em WARNING: é ela que deixa os itens seguintes sem pedido.
+        nivel = logging.WARNING if motivo in MOTIVOS_QUE_ENCERRAM else logging.INFO
+        lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotulo(linha), erro)
     return _Download(None, motivo)
 
 

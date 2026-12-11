@@ -233,6 +233,18 @@ Until then it still returns the same file name and emits a
 `DeprecationWarning`. If your code needs it, copy the function into your own
 project.
 
+### `JusbrScraper.auth_firefox()`: deprecated, use `auth_govbr()`
+
+`JusbrScraper.auth_firefox()` is deprecated since 0.7.0 and will be removed in
+0.8.0. Until then it still works, with the `firefox` extra, and emits a
+`DeprecationWarning`. It reads the PDPJ SSO session from the Firefox profile
+and does not keep the refresh token, so collection stops when the access token
+expires. Migrate to `auth_govbr()`, with the `govbr` extra
+(`pip install 'juscraper[govbr]'`): it logs in through gov.br in Chrome,
+Chromium or Edge, caches the token and renews it on its own (see
+[Setup and access](setup.qmd#jusbr-and-pdpj-authentication)). Where no
+windowed browser is available, pass a token you already have to `auth(token)`.
+
 ### Deprecated names and values removed in 0.7.0
 
 Release 0.7.0 removed every deprecated alias, value and positional shortcut
@@ -1263,19 +1275,25 @@ TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acord
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
-the warning, and `"RuntimeError: <message>"` for a partial Elasticsearch
-response.
+the warning; a partial Elasticsearch response is `resposta_parcial`.
 
 Every batch, page loop and resume follows the same rule for each kind of
 error, whatever the method:
 
 - A failure no other item would get past propagates as it came, with the
-  failures of the earlier items in a note: HTTP 401 (the token, the session or
-  the API key is no longer valid), a failed sign-in, any `ImportError` (a
-  missing optional extra or a broken install) and a refused `retomada=`
-  folder. It is never wrapped in `ColetaParcialError`, because repeating the
-  call would fail the same way. Ctrl-C also propagates, and a `retomada=`
-  folder keeps what was saved.
+  failures of the earlier items in a note: HTTP 401 of a credential you pass
+  (the DataJud API key, the PDPJ and JusBR token), raised as
+  `juscraper.core.exceptions.CredencialRecusadaError`, a `requests.HTTPError`
+  subclass; a failed sign-in; any `ImportError` (a missing optional extra or a
+  broken install); and a refused `retomada=` folder. It is never wrapped in
+  `ColetaParcialError`, because repeating the call would fail the same way.
+  Ctrl-C also propagates, and a `retomada=` folder keeps what was saved. So
+  does the PJe sign-in service being down (`SsoPdpjIndisponivelError`), which
+  repeating the call may fix: with `retomada=` and something saved, it comes
+  as `ColetaParcialError`, telling you to repeat the call.
+- HTTP 401 in the other scrapers is the session the portal opens (the TJMG
+  captcha, the TJMT API configuration), not a credential: it is an item
+  failure like any other status (`http_401`).
 - An anti-bot block (`bloqueio_anti_bot`) and a disk error
   (`erro_de_gravacao`) end the batch: the item gets the reason, and the
   following items get the same reason without a request.
@@ -1298,6 +1316,7 @@ error, whatever the method:
 | `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
+| `resposta_parcial` | The source answered but says the answer is incomplete (DataJud `contar_processos`: an Elasticsearch shard failed or the search timed out), so the count may be smaller than the real one; the shard reasons are in the log. |
 | `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE and STM `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`

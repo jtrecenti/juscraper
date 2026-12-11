@@ -42,7 +42,15 @@ class RenovacaoPdpjError(ErroSsoPdpj):
 
 
 class SsoPdpjIndisponivelError(ErroSsoPdpj):
-    """O SSO nao respondeu ou respondeu com erro transitorio; tentar de novo pode resolver."""
+    """O SSO nao respondeu ou respondeu com erro transitorio; tentar de novo pode resolver.
+
+    Para o lote, como toda falha de autenticacao, mas e ``passageira``
+    (``juscraper.core.failures.repetir_resolve``): com ``retomada=``, a falha
+    depois de alguma unidade gravada vira ``ColetaParcialError``, com a nota
+    que manda repetir a mesma chamada.
+    """
+
+    passageira = True
 
 
 # Status com que o Keycloak recusa um refresh token vencido, revogado ou

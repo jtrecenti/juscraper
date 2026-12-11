@@ -9,9 +9,7 @@ das derivadas abaixo, que só leem ``destino_da_falha`` e ``repetir_resolve``.
 """
 from __future__ import annotations
 
-import warnings
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -39,6 +37,7 @@ from tests._amostras_de_falha import (
     esperado_na_pagina,
     esperado_no_lote,
     esperado_sem_encerramento,
+    sem_espera_nem_aviso,
     sobe_ou,
 )
 from tests._helpers import load_sample
@@ -49,14 +48,6 @@ def esperado_na_pasta_antiga(exc: BaseException) -> str:
     if isinstance(exc, ColetaParcialError):
         return JUNTA
     return esperado_na_nota(exc)
-
-
-@contextmanager
-def _sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr("time.sleep", lambda *_: None)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        yield
 
 
 def _resposta(url: str, corpo: str | bytes, content_type: str = "application/json") -> requests.Response:
@@ -82,7 +73,7 @@ def _datajud() -> DatajudScraper:
     return DatajudScraper(verbose=0, sleep_time=0.0)
 
 
-def _contar_processos(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _contar_processos(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois tribunais; a contagem do 1º levanta ``exc``. O pedido ao 2º diz se o laço seguiu."""
     scraper = _datajud()
     pedidos: list[str] = []
@@ -94,12 +85,12 @@ def _contar_processos(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.M
         return _CONTAGEM
 
     monkeypatch.setattr(scraper, "_buscar", buscar)
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: scraper.contar_processos(numero_processo=[_CNJ_TJAC, _CNJ_TJAL]))
     return subiu or (LINHA if len(pedidos) == 2 else ENCERRA)
 
 
-def _buscar_pedaco(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _buscar_pedaco(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     scraper = _datajud()
 
     def buscar(_alias: str, _payload: dict[str, Any]) -> dict[str, Any]:
@@ -107,12 +98,12 @@ def _buscar_pedaco(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.Monk
 
     monkeypatch.setattr(scraper, "_buscar", buscar)
     buscar_pedaco = scraper._buscar_pedaco  # noqa: SLF001 - o ponto da matriz é o método interno
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: buscar_pedaco("api_publica_tjac", {}, lambda: "página 2"))
     return subiu or LINHA
 
 
-def _parse_pagina(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _parse_pagina(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     def parse(*_args: Any, **_kwargs: Any) -> pd.DataFrame:
         raise exc
 
@@ -127,15 +118,18 @@ def _parse_pagina(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.Monke
 # ---------------------------------------------------------------------------
 
 
-def _coletar_na_pasta_antiga(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _coletar_na_pasta_antiga(
+    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
     """A coleta na pasta antiga levanta ``exc``: observa se sobe, com ou sem a nota que manda repetir."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     inp = InputListarDecisoesFalcao(pesquisa="dano", retomada=str(tmp_path / "pasta"), ordenacao="menos_recente")
 
     def coletar(*_args: Any, **_kwargs: Any) -> NoReturn:
         raise exc
 
     try:
-        with _sem_espera_nem_aviso(monkeypatch):
+        with sem_espera_nem_aviso(monkeypatch):
             coletar_na_pasta_antiga(
                 inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
             )
@@ -158,7 +152,7 @@ _JUSBR_CNJ_1 = "00000000000000000000"
 _JUSBR_CNJ_2 = "11111111111111111111"
 
 
-def _jusbr_tentar(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _jusbr_tentar(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """``cpopg`` de dois CNJs; a listagem do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     scraper = jus.scraper("jusbr", sleep_time=0.0)
     scraper.auth(jwt.encode({"sub": "t", "exp": 9999999999}, "0123456789abcdef0123456789abcdef-k", algorithm="HS256"))
@@ -171,7 +165,7 @@ def _jusbr_tentar(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.Monke
         return _resposta(url, '{"content": []}')
 
     monkeypatch.setattr(scraper, "_request_with_retry", pedir)
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: scraper.cpopg([_JUSBR_CNJ_1, _JUSBR_CNJ_2]))
     return subiu or (LINHA if any(_JUSBR_CNJ_2 in url for url in pedidos) else ENCERRA)
 
@@ -202,7 +196,9 @@ def _pdpj(monkeypatch: pytest.MonkeyPatch, responder: Callable[[str], requests.R
     return scraper, pedidos
 
 
-def _pdpj_consultar_processo(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _pdpj_consultar_processo(
+    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
     """``cpopg`` de dois CNJs; o 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
 
     def responder(url: str) -> requests.Response:
@@ -211,12 +207,12 @@ def _pdpj_consultar_processo(exc: BaseException, _tmp_path: Path, monkeypatch: p
         return _resposta(url, load_sample("pdpj", "cpopg/processo_encontrado.json"))
 
     scraper, pedidos = _pdpj(monkeypatch, responder)
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: scraper.cpopg([_PROC, _OUTRO]))
     return subiu or (LINHA if any(_OUTRO in url for url in pedidos) else ENCERRA)
 
 
-def _pdpj_buscar_conteudo(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _pdpj_buscar_conteudo(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """``download_documents`` de dois processos; o texto do 1º levanta ``exc``. O do 2º diz se o lote seguiu."""
 
     def responder(url: str) -> requests.Response:
@@ -229,12 +225,12 @@ def _pdpj_buscar_conteudo(exc: BaseException, _tmp_path: Path, monkeypatch: pyte
         {"processo": _PROC, "numero_processo": _PROC, "id_documento": "doc-a"},
         {"processo": _OUTRO, "numero_processo": _OUTRO, "id_documento": "doc-b"},
     ])
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: scraper.download_documents(docs))
     return subiu or (LINHA if any(_OUTRO in url for url in pedidos) else ENCERRA)
 
 
-def _paginar_pesquisa(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _paginar_pesquisa(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """A página 1 traz uma linha e o cursor; a 2 levanta ``exc``."""
 
     def ler_pagina(_cursor: list[Any] | None, pagina: int) -> tuple[list[dict[str, Any]], list[Any], int]:
@@ -242,22 +238,22 @@ def _paginar_pesquisa(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.M
             return [{"numeroProcesso": _PROC}], [1, "a"], 10
         raise exc
 
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: paginar_pesquisa(ler_pagina, None))
     return subiu or LINHA
 
 
-def _pesquisa_sem_registro(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _pesquisa_sem_registro(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     def pedir(*_args: Any, **_kwargs: Any) -> requests.Response:
         raise exc
 
-    with _sem_espera_nem_aviso(monkeypatch):
+    with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: pesquisa_sem_registro(pedir, _PROC))
     return subiu or LINHA
 
 
 PONTOS: dict[str, Ponto] = {
-    "aggregators/datajud/client.py:DatajudScraper.contar_processos": Ponto(esperado_no_lote, _contar_processos),
+    "aggregators/datajud/client.py:DatajudScraper._contar_alias": Ponto(esperado_no_lote, _contar_processos),
     "aggregators/datajud/client.py:DatajudScraper._buscar_pedaco": Ponto(esperado_na_pagina, _buscar_pedaco),
     "aggregators/datajud/client.py:_parse_pagina": Ponto(esperado_na_pagina, _parse_pagina),
     "aggregators/falcao/_checkpoint.py:coletar_na_pasta_antiga": Ponto(

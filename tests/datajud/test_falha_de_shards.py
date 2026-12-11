@@ -275,31 +275,29 @@ class TestContarProcessos:
             "hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []},
         }
 
-    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch):
+    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch, caplog):
+        """A coluna ``error`` traz o motivo ``resposta_parcial``, e os motivos dos shards vão para o log."""
         parcial = self._contagem(falhos=2)
         parcial["_shards"]["failures"] = [_falha_de_shard("node_not_connected_exception", "sem nó")]
 
-        df = self._contar(monkeypatch, [self._contagem(), parcial])
+        with caplog.at_level("WARNING", logger="juscraper.aggregators.datajud"):
+            df = self._contar(monkeypatch, [self._contagem(), parcial])
 
         assert df["tribunal"].tolist() == ["TJSP", "TJRS"]
         assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [
-            None,
-            "RuntimeError: Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
-            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta.",
-        ]
+        assert df["error"].tolist() == [None, "resposta_parcial"]
+        assert (
+            "Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
+            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta."
+        ) in caplog.text
 
     def test_timed_out_vira_falha_do_tribunal(self, monkeypatch):
         df = self._contar(monkeypatch, [self._contagem(timed_out=True), self._contagem()])
 
         assert df["count"].tolist() == [pd.NA, 12345]
-        assert df["error"].tolist() == [
-            "RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu o tempo limite "
-            "(timed_out); a contagem pode estar incompleta.",
-            None,
-        ]
+        assert df["error"].tolist() == ["resposta_parcial", None]
 
     def test_resposta_parcial_sem_total_aponta_a_resposta_parcial(self, monkeypatch):
         """A resposta parcial é a causa; ``json_invalido`` a esconderia."""
@@ -308,7 +306,7 @@ class TestContarProcessos:
 
         df = self._contar(monkeypatch, [parcial, self._contagem()])
 
-        assert df["error"].iloc[0].startswith("RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu")
+        assert df["error"].iloc[0] == "resposta_parcial"
         assert df["error"].iloc[1] is None
 
     def test_resposta_completa_mantem_a_contagem(self, monkeypatch):

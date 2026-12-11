@@ -18,7 +18,7 @@ from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
-from ...core.failures import falha_propaga, falha_vira_linha
+from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
@@ -105,7 +105,7 @@ def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -
         conferencia.conferir(page, cjpg_n_itens(soup), chaves=cjpg_chaves(soup))
     except ValueError as erro:  # inclui PaginaInesperadaError
         logger.warning("cjpg: página %s recusada: %s", page, erro)
-        return _marca_nao_baixada(f"página {page} recusada: {erro}")
+        return _marca_nao_baixada(f"página {page} recusada: {descrever_erro(erro)}")
     return html_pagina
 
 
@@ -124,7 +124,7 @@ def _baixar_pagina(
     try:
         return _pedir_pagina(session, url, page, intervalo, sleep_time)
     except PaginaNaoBaixadaError as erro:
-        falha = str(erro)
+        falha = descrever_erro(erro)
     logger.error("cjpg: %s", falha)  # a causa já está na mensagem; sem a pilha, como antes
     return _marca_nao_baixada(falha)
 
@@ -153,8 +153,8 @@ def _pedir_pagina(
     marca :data:`MARCA_PAGINA_NAO_BAIXADA`, que
     :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa: as
     demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
-    parse (#460). A falha que propaga (o 401) sobe como veio, sem nova
-    tentativa (:func:`~juscraper.core.failures.falha_propaga`).
+    parse (#460). A falha que propaga
+    (:func:`~juscraper.core.failures.falha_propaga`) sobe como veio, sem nova tentativa.
 
     Raises:
         PaginaNaoBaixadaError: Com o número de tentativas e o último erro.
