@@ -358,7 +358,8 @@ def _request_api_page(
     """Consulta uma página e, após 401/403, renova a configuração uma vez.
 
     A consulta repetida usa a política de retry comum; um novo 401/403
-    propaga como ``HTTPError`` ou ``RetryExhaustedError``. ``api_url`` não
+    sobe como ``HTTPError`` ou ``RetryExhaustedError``, falha da página
+    (com página baixada, ``ColetaParcialError``). ``api_url`` não
     muda na renovação, porque ``_validate_api_config`` só aceita
     ``PRODUCTION_API_URL``.
     """

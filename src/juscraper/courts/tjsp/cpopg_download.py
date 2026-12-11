@@ -139,8 +139,7 @@ class _PecasPublicas:
             try:
                 baixar_pdf(destino, pedir)
             except Exception as erro:
-                # A falha do documento (de requests, de resposta, do parse) fica no documento; a
-                # que encerra (erro de disco, bloqueio) ou propaga (401, ImportError) sobe ao processo.
+                # A falha do documento fica no documento; a que encerra ou propaga sobe ao processo.
                 if not falha_vira_linha(erro):
                     raise
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)

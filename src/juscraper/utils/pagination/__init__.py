@@ -28,6 +28,7 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import (
     baixar_paginas_pedidas,
+    ler_as_baixadas,
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
     nota_das_paginas_nao_lidas,
@@ -78,6 +79,7 @@ __all__ = [
     "identificar_selecao",
     "impressao_dos_itens",
     "itens_json",
+    "ler_as_baixadas",
     "levantar_coleta_parcial",
     "maior_pagina",
     "menor_pagina",

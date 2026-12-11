@@ -28,11 +28,9 @@ from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVOS_QUE_ENCERRAM,
     avisar_falhas,
     consultar_em_lote,
-    falha_propaga,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
 )
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.processo import SINAL_NAO_ENCONTRADO
@@ -53,12 +51,13 @@ def cnj_invalido(id_cnj: object) -> bool:
 def motivo_do_processo(erro: BaseException) -> str:
     """Motivo de falha do processo cujo download falhou.
 
-    Sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`. O
-    :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
-    ``__cause__``, e é dele que sai o motivo.
+    Sai de :func:`~juscraper.core.failures.motivo_do_item`, que levanta a
+    falha que propaga. O :class:`~._tentativas.TentativasEsgotadasError` traz
+    o último erro em ``__cause__``, e é dele que sai o motivo.
     """
-    causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
-    return motivo_falha_ou_inesperada(causa)
+    if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None:
+        return motivo_do_item(erro.__cause__)
+    return motivo_do_item(erro)
 
 
 def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta da retomada
@@ -75,27 +74,26 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
     (``nao_encontrado``). A entrada sem 20 dígitos sai ``entrada_invalida``
-    sem chamar ``baixar``. O destino de cada exceção sai da matriz de falhas
-    (:func:`~juscraper.core.failures.destino_da_falha`): a que vira linha sai
-    com o motivo de :func:`motivo_do_processo`, e o lote segue, também o
-    erro do raspador (``KeyError``, ``TypeError``), que sai
-    ``resposta_inesperada``; o erro de cada uma sai em ``logger``, o do
-    módulo do grau. O bloqueio e o erro de disco
-    (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`) encerram o lote:
-    os CNJs seguintes saem com o mesmo motivo, sem pedido. A que propaga
-    (``ImportError``, interrupção) sobe, mas antes as falhas dos CNJs já
-    tentados vão para o registro que o parse lê (:func:`registrar_falhas`);
-    se o disco recusar o registro, o erro continua sendo o que sobe.
+    sem chamar ``baixar``. O laço é o de itens comum
+    (:func:`~juscraper.core.failures.consultar_em_lote`), com ou sem
+    ``retomada``: a exceção de cada CNJ sai com o motivo de
+    :func:`motivo_do_processo`, com o destino de
+    :func:`~juscraper.core.failures.destino_da_falha`, e o erro de cada um
+    sai em ``logger``, o do módulo do grau.
 
-    Com ``retomada``, o laço é o de itens comum
-    (:func:`~juscraper.core.failures.consultar_em_lote`), e não há registro:
-    cada CNJ vai para a pasta como ``tabela_do_processo(arquivos, sem_arquivo)``,
-    com os arquivos que ele deixou em ``pasta`` (apagados depois) ou o seu
-    motivo, que fica no índice dela. O processo já gravado sem falha, ou com
-    falha que repetir não muda, não é baixado de novo. ``motivo_das_pecas``
-    (CNJ limpo) dá o motivo da peça que falhou por motivo passageiro no
-    processo baixado (os PDFs de ``download_pecas`` do ``cpopg``): ele vai
-    para o índice, e não para a tabela, e a retomada pede o processo de novo.
+    Sem ``retomada``, as falhas vão para o registro que o parse lê
+    (:func:`registrar_falhas`); a falha que propaga sobe, mas antes as dos
+    CNJs já tentados vão para o registro, e se o disco o recusar, o erro
+    continua sendo o que sobe.
+
+    Com ``retomada``, não há registro: cada CNJ vai para a pasta como
+    ``tabela_do_processo(arquivos, sem_arquivo)``, com os arquivos que ele
+    deixou em ``pasta`` (apagados depois) ou o seu motivo, que fica no
+    índice dela. O processo já gravado sem falha, ou com falha que repetir
+    não muda, não é baixado de novo. ``motivo_das_pecas`` (CNJ limpo) dá o
+    motivo da peça que falhou por motivo passageiro no processo baixado (os
+    PDFs de ``download_pecas`` do ``cpopg``): ele vai para o índice, e não
+    para a tabela, e a retomada pede o processo de novo.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
@@ -107,24 +105,31 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
         _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo, motivo_das_pecas)
         return {}
     falhas: dict[str, str] = {}
-    tentados = 0
-    encerramento: str | None = None
+    tentados: list = []
+
+    def anotar(processo: _Processo) -> _Processo:
+        """Registra o CNJ da vez, consultado ou pulado pelo encerramento: o laço os percorre na ordem de ``ids``."""
+        id_cnj = ids[len(tentados)]
+        tentados.append(id_cnj)
+        if processo.motivo is not None:
+            falhas[chave_do_registro(id_cnj)] = processo.motivo
+        return processo
+
     try:
-        for id_cnj in tqdm(ids, desc="Baixando processos"):
-            # Depois do bloqueio ou do erro de disco, os CNJs seguintes saem com o mesmo motivo, sem pedido.
-            motivo = encerramento or _baixar_um(id_cnj, baixar, logger)
-            if motivo in MOTIVOS_QUE_ENCERRAM:
-                encerramento = motivo
-            if motivo is not None:
-                falhas[chave_do_registro(id_cnj)] = motivo
-            tentados += 1
+        # O laço de itens comum: depois do bloqueio ou do erro de disco, os CNJs seguintes saem sem pedido.
+        consultar_em_lote(
+            tqdm(ids, desc="Baixando processos"),
+            lambda id_cnj: anotar(_Processo(_baixar_um(id_cnj, baixar, logger))),
+            lambda motivo: anotar(_Processo(motivo)),
+            sleep_time=0,
+        )
     except BaseException:
         try:
-            registrar_falhas(pasta, ids[:tentados], falhas)
+            registrar_falhas(pasta, tentados, falhas)
         except OSError as erro:
             logger.warning("Falhas do lote não gravadas em %s: %s", pasta, erro)
         raise
-    registrar_falhas(pasta, ids[:tentados], falhas)
+    registrar_falhas(pasta, tentados, falhas)
     return falhas
 
 
@@ -221,12 +226,11 @@ def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Lo
         return MOTIVO_ENTRADA_INVALIDA
     try:
         return None if baixar(id_cnj) else MOTIVO_NAO_ENCONTRADO
-    except Exception as erro:
-        if falha_propaga(erro):
-            raise
+    except Exception as erro:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+        motivo = motivo_do_processo(erro)
         # A mensagem basta, sem traceback: o erro do raspador também vira linha (resposta_inesperada).
         logger.error("Erro ao baixar o processo %s: %s", id_cnj, erro)  # noqa: TRY400 - ver comentário acima
-        return motivo_do_processo(erro)
+        return motivo
 
 
 def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str) -> None:

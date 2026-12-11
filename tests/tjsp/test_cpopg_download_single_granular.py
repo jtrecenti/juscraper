@@ -7,8 +7,9 @@ import requests
 from bs4 import BeautifulSoup
 
 from juscraper.core.download import ErroDeGravacaoError
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
+from juscraper.courts.tjsp import _falhas
 from juscraper.courts.tjsp._falhas import motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import (
     _TIMEOUT,
@@ -384,3 +385,23 @@ def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_que_propaga
         cpopg_download_html(
             [CNJ, "2000000-00.2024.8.26.0001"], Mock(), BASE, str(tmp_path), 0, links_da_busca, download_pecas=True,
         )
+
+
+def test_interrupcao_depois_do_bloqueio_registra_os_cnjs_pulados(tmp_path, mocker):
+    """O CNJ que o bloqueio deixou sem pedido entra no registro já no laço, e a interrupção seguinte não o perde."""
+    ids = [CNJ, "2000000-00.2024.8.26.0001", "3000000-00.2024.8.26.0001"]
+
+    def tqdm_interrompido(iteravel, **_kwargs):
+        yield from list(iteravel)[:2]
+        raise KeyboardInterrupt
+
+    mocker.patch.object(_falhas, "tqdm", tqdm_interrompido)
+    registrar = mocker.patch.object(_falhas, "registrar_falhas")
+    baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado"))
+    with pytest.raises(KeyboardInterrupt):
+        _falhas.baixar_processos(ids, tmp_path, baixar, mocker.Mock())
+    baixar.assert_called_once()
+    (_pasta, tentados, falhas), _ = registrar.call_args
+    assert tentados == ids[:2]
+    assert set(falhas.values()) == {"bloqueio_anti_bot"}
+    assert len(falhas) == 2

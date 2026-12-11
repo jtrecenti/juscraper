@@ -791,10 +791,9 @@ class Retomada:
         atrasaria o erro também para quem não usa o parcial. A lista dos
         arquivos é a de agora, e eles têm de continuar na pasta até o acesso;
         a falha da leitura sobe no acesso, com uma nota, e a da unidade
-        continua no erro (``__cause__`` e ``falhas``). A recusa da pasta
-        (``PastaRecusadaError``), o ``ImportError``, o 401 e as demais falhas
-        que :func:`~juscraper.core.failures.repetir_resolve` recusa não viram
-        coleta parcial: repetir a chamada não as resolve.
+        continua no erro (``__cause__`` e ``falhas``). A falha que
+        :func:`~juscraper.core.failures.repetir_resolve` recusa não vira
+        coleta parcial: repetir a chamada não a resolve.
         """
         if not self._indice.n_paginas or not repetir_resolve(exc):
             return None
