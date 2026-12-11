@@ -600,14 +600,14 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 
 ## Documentação
 
-A documentação completa, em inglês, está em <https://jtrecenti.github.io/juscraper/>:
+A documentação completa está em <https://jtrecenti.github.io/juscraper/>:
 
 - [Referência da API](https://jtrecenti.github.io/juscraper/reference/): cada raspador, com os parâmetros de cada método;
 - [API conventions](https://jtrecenti.github.io/juscraper/api-conventions.html): nomes de parâmetros, datas, paginação, coleta retomável, falhas por linha e guia de migração;
 - [Setup and access](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
 - [STF collection and checkpoints](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
-- [O que os sistemas fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
-- notebooks de exemplo por tribunal e agregador, na seção "Examples" da barra lateral do site.
+- [O que os sistemas dos tribunais fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
+- notebooks de exemplo por tribunal e agregador, na seção "Exemplos" da barra lateral do site.
 
 ## Contribuição
 

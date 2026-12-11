@@ -61,4 +61,4 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 
 - Trabalhar em branch de feature e worktree dedicada: reutilizar a da sessão, se houver; senão, criar a partir da branch do PR ou de `origin/main`, preservando o checkout existente. Remover só a worktree criada pela própria sessão, sem trabalho pendente e sem vínculo com a ferramenta que gerencia a sessão.
 - Nunca enviar commits para `main`: push na branch e PR. Merge autorizado: `gh pr merge <n> --merge --delete-branch`. Nota de revisão no próprio PR: `gh pr review --comment`.
-- Commits, PRs, comentários de issue, revisões e docstrings de `src/` em português; arquivos de `docs/` em inglês, exceto `docs/condutas-dos-sistemas.qmd`, escrito para leitor brasileiro sem formação técnica. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
+- Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. As páginas e os notebooks de `docs/` ainda em inglês são traduzidos pelos lotes da #415; página nova ou reescrita já sai em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
