@@ -583,7 +583,7 @@ A documentação completa, em inglês, está em <https://jtrecenti.github.io/jus
 - [Setup and access](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
 - [STF collection and checkpoints](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
 - [O que os sistemas fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
-- notebooks de exemplo por tribunal e agregador, na seção "Exemplos" da barra lateral do site.
+- notebooks de exemplo por tribunal e agregador, na seção "Examples" da barra lateral do site.
 
 ## Contribuição
 
