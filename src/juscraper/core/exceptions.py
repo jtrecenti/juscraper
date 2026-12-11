@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import cached_property, partial
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import requests
 
@@ -424,21 +424,30 @@ class WafChallengeError(BotChallengeBlockedError):
 class FalhaDeAutenticacaoError(Exception):
     """Base da falha de autenticação que vale para todo pedido seguinte: o token ou a sessão de login.
 
-    Propaga em todo laço, como o 401 (``juscraper.core.failures.destino_da_falha``):
+    Propaga em todo laço (``juscraper.core.failures.destino_da_falha``):
     nenhum item seguinte passaria sem novo token ou novo login. É a base do
+    401 da credencial de quem usa (:class:`CredencialRecusadaError`) e do
     erro do SSO do PJe (``ErroSsoPdpj``), na PDPJ e no JusBR.
+
+    ``passageira`` diz se repetir a mesma chamada pode passar sem novo
+    token (``juscraper.core.failures.repetir_resolve``): só o serviço de
+    autenticação fora do ar (``SsoPdpjIndisponivelError``).
     """
 
+    passageira: ClassVar[bool] = False
 
-class SessaoDoPortalRecusadaError(requests.HTTPError):
-    """HTTP 401 de uma sessão que o próprio raspador abre e renova, e não de uma credencial de quem usa.
 
-    É o captcha do TJMG: a validação vale para a sessão, e o portal responde
-    401 quando ela expira. O raspador revalida e repete; o 401 que persiste
-    sai com esta classe, com a mesma resposta (``motivo_falha`` ``http_401``).
-    Não é o 401 de token que propaga na matriz de falhas
-    (:func:`~juscraper.core.failures.e_token_invalido`): repetir a chamada
-    abre outra sessão, e a falha vira a linha do item ou a coleta parcial.
+class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
+    """HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da PDPJ e do JusBR.
+
+    Só os raspadores que recebem a credencial de quem usa a levantam
+    (``HTTPScraper.credencial_de_quem_usa``), no lugar do ``requests.HTTPError``
+    do 401, com a mesma resposta; ``except requests.HTTPError`` continua
+    pegando. Propaga em todo laço, como toda
+    :class:`FalhaDeAutenticacaoError`: o token recusado vale para todo pedido
+    seguinte. O 401 dos demais raspadores é a sessão que o portal abre (o
+    captcha do TJMG, a configuração da API do TJMT): vira a linha do item
+    (``http_401``) ou a coleta parcial, porque a chamada repetida abre outra.
     """
 
 

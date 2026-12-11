@@ -13,6 +13,7 @@ Validam, sem tocar a rede (``responses``):
 import itertools
 import json
 import logging
+import shutil
 import warnings
 from pathlib import Path
 from typing import Any, cast
@@ -271,6 +272,25 @@ def test_listar_decisoes_falha_sem_paginas_nao_deixa_pasta_vazia(tmp_path, tempo
     with pytest.raises(requests.HTTPError):
         falcao.listar_decisoes("dano moral", paginas=1)
     assert not list(temporarios.iterdir())
+
+
+@responses.activate
+@pytest.mark.usefixtures("temporarios")
+def test_falha_ao_apagar_a_pasta_vazia_nao_troca_o_erro_da_coleta(tmp_path, monkeypatch):
+    """O ``rmtree`` que falha no ``except`` não mascara o erro da coleta."""
+    falcao = jus.scraper("falcao", verbose=0, sleep_time=0, download_path=str(tmp_path / "downloads"))
+    responses.add(responses.GET, SEARCH_URL, status=429,
+                  headers={"x-rate-limit-retry-after-seconds": "20880"})
+    rmtree = shutil.rmtree
+
+    def rmtree_que_falha(caminho, *, ignore_errors=False, **kwargs):
+        if not ignore_errors:
+            raise PermissionError("pasta presa")
+        rmtree(caminho, ignore_errors=True, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree_que_falha)
+    with pytest.raises(requests.HTTPError):
+        falcao.listar_decisoes("dano moral", paginas=1)
 
 
 @relevancia_avisa

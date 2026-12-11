@@ -13,6 +13,7 @@ from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    CredencialRecusadaError,
     ExtraAusenteError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
@@ -102,7 +103,7 @@ def test_vocabulario_publicado():
     assert set(MOTIVOS_FALHA) == {
         "http_<status>", "retry_esgotado_<status>", "timeout", "conexao", "json_invalido", "nao_encontrado",
         "sem_acordao", "nao_pdf", "resposta_inesperada", "entrada_invalida", "bloqueio_anti_bot",
-        "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao",
+        "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao", "resposta_parcial",
     }
 
 
@@ -242,7 +243,8 @@ def test_anotar_falhas_anteriores_so_com_falhas():
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
-        (_http_error(401), True),
+        (CredencialRecusadaError("401", response=_http_error(401).response), True),
+        (_http_error(401), False),
         (_http_error(403), False),
         (requests.HTTPError("sem resposta"), False),
         (RetryExhaustedError(401, 3), False),

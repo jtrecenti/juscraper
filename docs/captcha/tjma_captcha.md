@@ -29,20 +29,23 @@ unless a valid Google reCAPTCHA v2 invisible token is supplied in the
 ```
 
 `int_habilitado: 1` signals that Google reCAPTCHA is the active
-verification mode. The frontend also exposes a text captcha via
-`/v1/util/gera_captcha` (JWT token + hex-encoded base64 JPEG, 5
-alphanumeric characters), but it is **not** accepted on the search
-endpoints while Google reCAPTCHA is enabled — every variant tested
-(`tokenCaptcha`, `tokenG`, `captcha`, `g-recaptcha-response`, body
-headers) returns the same `captcha_not_provided` error.
+verification mode. The frontend also asks for a text captcha
+(`/v1/util/gera_captcha`: a JWT token and a JPEG with 5 alphanumeric
+characters). The 2026-04-11 diagnosis took it for an alternative; the
+2026-12-10 revalidation showed that it is a first layer and that the
+backend requires both. The text captcha goes in the header
+`Authorization: Bearer <tokenCaptcha> <typed text>`: with the wrong text
+the API answers `{"error": "incorrect_captcha"}`, and with the right text
+but no valid Google token, `{"response": {"validacao": {"captcha_error":
+"invalid_captcha_g"}}}` (HTTP 403).
 
-## Why juscraper cannot automate this site
+## Why juscraper does not cover this site
 
-Google reCAPTCHA v2 invisible is an interactive captcha. juscraper
-only supports decorative captchas and text-based image captchas
-(via [`txtcaptcha`](https://github.com/jtrecenti/txtcaptcha)). We do
-not use paid anti-captcha services and do not ship browser-automation
-based scrapers.
+Google reCAPTCHA v2 invisible shows an image challenge when it does not
+trust the browser, and it shows one to a browser driven by automation
+(see "Revalidation" below). juscraper does not solve interactive captchas
+and does not use paid anti-captcha services. `jus.scraper("tjma")` raises
+`ValueError` with this explanation and a link to this page.
 
 ## Reproduction
 
@@ -74,9 +77,26 @@ r = requests.get(
 assert r.json() == {"error": "captcha_not_provided"}
 ```
 
+## Revalidation (2026-12-10)
+
+Tested from a residential IP in Brazil.
+
+| Attempt | Result |
+| --- | --- |
+| Search without any token (the reproduction above, and only `txtTermos=dano`) | HTTP 400, `{"error": "captcha_not_provided"}` |
+| Text captcha with the wrong text | HTTP 400, `{"error": "incorrect_captcha"}` |
+| Text captcha with the right text, `tokenG` empty or fake | HTTP 403, `invalid_captcha_g` |
+| Chromium driven by Playwright, headless and with a window, 40 s | no token in `g-recaptcha-response` |
+| `grecaptcha.execute()`, the call the CONSULTAR button makes | image challenge ("Selecione todos os quadrados com..."), no token in 40 s |
+
+The site code also ships a Cloudflare Turnstile component (sitekey
+`0x4AAAAAACrrGI-p0Npl1vr2`, `/v1/util/turnstile/check_habilitado` answers
+`{"habilitado": 1}`), not used by the jurisprudence page yet.
+
 ## Status
 
-- **Date checked:** 2026-04-11
-- **Type:** Google reCAPTCHA v2 invisible (interactive)
-- **Backend validates token:** yes
-- **Decision:** not supported
+- **First checked:** 2026-04-11
+- **Last checked:** 2026-12-10
+- **Type:** text captcha plus Google reCAPTCHA v2 invisible (image challenge)
+- **Backend validates token:** yes, both
+- **Decision:** not supported ([#375](https://github.com/jtrecenti/juscraper/issues/375)).

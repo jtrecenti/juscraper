@@ -430,7 +430,8 @@ class FalcaoScraper(HTTPScraper):
                     "Use listar_decisoes_parse nesse diretório para recuperar o resultado parcial."
                 )
             else:
-                shutil.rmtree(temporario)
+                # ignore_errors: uma falha ao apagar a pasta vazia não troca o erro da coleta.
+                shutil.rmtree(temporario, ignore_errors=True)
             raise
         shutil.rmtree(temporario)
         return resultado
