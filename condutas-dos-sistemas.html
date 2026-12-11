@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -455,6 +455,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#resposta-que-pesa-mais-que-o-conteúdo" id="toc-resposta-que-pesa-mais-que-o-conteúdo" class="nav-link" data-scroll-target="#resposta-que-pesa-mais-que-o-conteúdo">Resposta que pesa mais que o conteúdo</a></li>
   <li><a href="#identificador-que-não-identifica" id="toc-identificador-que-não-identifica" class="nav-link" data-scroll-target="#identificador-que-não-identifica">Identificador que não identifica</a></li>
   <li><a href="#o-que-é-público-no-processo-não-é-aleatório" id="toc-o-que-é-público-no-processo-não-é-aleatório" class="nav-link" data-scroll-target="#o-que-é-público-no-processo-não-é-aleatório">O que é público no processo não é aleatório</a></li>
+  <li><a href="#processo-que-aparece-na-busca-e-só-abre-com-senha" id="toc-processo-que-aparece-na-busca-e-só-abre-com-senha" class="nav-link" data-scroll-target="#processo-que-aparece-na-busca-e-só-abre-com-senha">Processo que aparece na busca e só abre com senha</a></li>
   </ul></li>
   <li><a href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" id="toc-perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" class="nav-link" data-scroll-target="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">Perguntas para fazer a qualquer base de dados judiciais</a></li>
   <li><a href="#como-este-documento-é-mantido" id="toc-como-este-documento-é-mantido" class="nav-link" data-scroll-target="#como-este-documento-é-mantido">Como este documento é mantido</a></li>
@@ -782,6 +783,13 @@ ul.task-list li input[type="checkbox"] {
 <p><strong>Por que passa despercebido.</strong> Não há erro. A coleta de documentos só fica menor.</p>
 <p><strong>O efeito na pesquisa.</strong> A restrição segue um padrão. Sentenças, decisões e despachos vêm públicos. Certidões, intimações, cartas e decursos de prazo vêm sob senha: 19 de 58 documentos no TJSP, 29 de 33 no TJAM e 369 de 416 no TJCE, nos processos sondados. Um estudo sobre comunicação de atos e prazos fica com a base enviesada para os atos decisórios.</p>
 <p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/481">#481</a> (aberta, novembro de 2026).</p>
+</section>
+<section id="processo-que-aparece-na-busca-e-só-abre-com-senha" class="level3">
+<h3 class="anchored" data-anchor-id="processo-que-aparece-na-busca-e-só-abre-com-senha">Processo que aparece na busca e só abre com senha</h3>
+<p><strong>O que o sistema faz.</strong> No primeiro grau do eSAJ do TJCE, a busca pelo número de um processo restrito devolve a lista com o processo, como se ele fosse público. Ao abrir o processo, o portal mostra, com sinal de sucesso, um formulário que pede a senha, sem número, partes nem movimentações. O TJSP, no mesmo caso, responde que não há informações sobre o processo.</p>
+<p><strong>Por que passa despercebido.</strong> A busca encontrou o processo e a página abriu sem erro. Um raspador que lê essa página registra o processo com todos os campos em branco, sem dizer por quê.</p>
+<p><strong>O efeito na pesquisa.</strong> O processo entra na planilha como se tivesse sido coletado, mas vazio, e se mistura aos processos com dados faltantes por outros motivos. O juscraper passa a registrar esse caso como processo não encontrado na consulta pública, o mesmo tratamento do número inexistente, e avisa que o processo existe, mas só abre com a senha.</p>
+<p><em>Fonte:</em> <a href="https://github.com/jtrecenti/juscraper/issues/486">#486</a> (dezembro de 2026).</p>
 </section>
 </section>
 <section id="perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" class="level2">

@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -293,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse">cpopg_parse</a></td>
-<td>Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.</td>
+<td>Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cposg">cposg</a></td>
@@ -1589,7 +1589,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code>[<code>str</code>, <code>pd</code>.<code>DataFrame</code>]</td>
-<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e <code>movimentacoes</code> traz a lista completa, que o download busca página a página. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>. Com <code>retomada</code>, as tabelas são as da pasta, com as linhas na ordem de <code>id_cnj</code>, e os PDFs de <code>download_pecas</code> vão direto para <code>diretorio</code>.</td>
+<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e <code>movimentacoes</code> traz a lista completa, que o download busca página a página. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>; o processo cuja página pede a senha (segredo de justiça) fica fora das tabelas e sai num <code>UserWarning</code> à parte, só na chamada que fez a consulta. Com <code>retomada</code>, as tabelas são as da pasta, com as linhas na ordem de <code>id_cnj</code>, e os PDFs de <code>download_pecas</code> vão direto para <code>diretorio</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1679,7 +1679,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code>[<code>str</code>, <code>str</code>] | <code>str</code></td>
-<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>, e as falhas também saem num <code>UserWarning</code>. Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> as devolve em <code>basicos</code>, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>. Com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</td>
+<td><code>{CNJ formatado: motivo_falha}</code> dos processos que ficaram sem arquivo; vazio quando todos foram baixados. Os motivos são os de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>, e as falhas também saem num <code>UserWarning</code> (o processo que pede a senha, num aviso à parte). Elas ficam gravadas na pasta do download, e <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> as devolve em <code>basicos</code>, como o <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>. Com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -1712,7 +1712,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse">cpopg_parse</h3>
 <div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cpopg_parse(path)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.</p>
+<p>Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.</p>
 <p><code>basicos</code> traz a coluna <code>motivo_falha</code>, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code>cpopg</code></a>: o arquivo que não pode ser lido e o processo que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download"><code>cpopg_download</code></a> não baixou nessa pasta saem numa linha com o motivo, e as falhas, num <code>UserWarning</code>. A pasta de <code>retomada</code> se lê sem aviso, que sai no download.</p>
 <section id="parameters-14" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-14">Parameters</h4>

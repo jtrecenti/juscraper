@@ -73,7 +73,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -579,15 +579,15 @@ Run juscraper from a residential connection in Brazil
 </tr>
 <tr class="even">
 <td>TJAC</td>
-<td>cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</td>
+<td>cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</td>
 </tr>
 <tr class="odd">
 <td>TJAL</td>
-<td>cjsg</td>
+<td>cpopg, cjsg</td>
 </tr>
 <tr class="even">
 <td>TJAM</td>
-<td>cjsg</td>
+<td>cpopg, cjsg</td>
 </tr>
 <tr class="odd">
 <td>TJBA</td>
@@ -595,7 +595,7 @@ Run juscraper from a residential connection in Brazil
 </tr>
 <tr class="even">
 <td>TJCE</td>
-<td>cjsg, baixar_acordao, baixar_acordaos</td>
+<td>cpopg, cjsg, baixar_acordao, baixar_acordaos</td>
 </tr>
 <tr class="odd">
 <td>TJDFT</td>
@@ -760,7 +760,7 @@ Run juscraper from a residential connection in Brazil
 <section id="implementações-e-status" class="level2">
 <h2 class="anchored" data-anchor-id="implementações-e-status">Implementações e status</h2>
 <p>Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.</p>
-<p>Tabelas geradas em 2026-12-10.</p>
+<p>Tabelas geradas em 2026-12-11.</p>
 <p><a href="https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores">Critérios e atualização</a></p>
 <section id="tribunais" class="level3">
 <h3 class="anchored" data-anchor-id="tribunais">Tribunais</h3>
@@ -854,24 +854,38 @@ Run juscraper from a residential connection in Brazil
 </tr>
 <tr class="odd">
 <td>TJAC</td>
+<td><code>cpopg</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
+</tr>
+<tr class="even">
+<td>TJAC</td>
 <td><code>cjsg</code></td>
 <td>Não verificado (último: Funcionando)</td>
 <td>2026-10-03</td>
 <td>2026-11-02</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>TJAC</td>
 <td><code>baixar_acordao_por_processo</code></td>
 <td>Não verificado</td>
 <td>-</td>
 <td>-</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>TJAC</td>
 <td><code>baixar_acordaos_por_processo</code></td>
 <td>Não verificado</td>
 <td>-</td>
 <td>-</td>
+</tr>
+<tr class="odd">
+<td>TJAL</td>
+<td><code>cpopg</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
 </tr>
 <tr class="even">
 <td>TJAL</td>
@@ -882,17 +896,31 @@ Run juscraper from a residential connection in Brazil
 </tr>
 <tr class="odd">
 <td>TJAM</td>
+<td><code>cpopg</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
+</tr>
+<tr class="even">
+<td>TJAM</td>
+<td><code>cjsg</code></td>
+<td>Não verificado (último: Funcionando)</td>
+<td>2026-10-03</td>
+<td>2026-11-02</td>
+</tr>
+<tr class="odd">
+<td>TJBA</td>
 <td><code>cjsg</code></td>
 <td>Não verificado (último: Funcionando)</td>
 <td>2026-10-03</td>
 <td>2026-11-02</td>
 </tr>
 <tr class="even">
-<td>TJBA</td>
-<td><code>cjsg</code></td>
-<td>Não verificado (último: Funcionando)</td>
-<td>2026-10-03</td>
-<td>2026-11-02</td>
+<td>TJCE</td>
+<td><code>cpopg</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
 </tr>
 <tr class="odd">
 <td>TJCE</td>
@@ -1368,17 +1396,35 @@ Run juscraper from a residential connection in Brazil
 <p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘stf’).contar_decisoes(pesquisa=‘pejotização’, classe=‘Rcl’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
 <p><a href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469">Evidência 1</a></p>
 </section>
+<section id="tjac-cpopg" class="level4">
+<h4 class="anchored" data-anchor-id="tjac-cpopg">TJAC: <code>cpopg</code></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 24 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjac’).cpopg(id_cnj=‘0715474-89.2025.8.01.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L19">Evidência 1</a></p>
+</section>
 <section id="tjac-cjsg" class="level4">
 <h4 class="anchored" data-anchor-id="tjac-cjsg">TJAC: <code>cjsg</code></h4>
 <p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
 <p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjac’).cjsg(pesquisa=‘direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
 <p><a href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L519">Evidência 1</a></p>
 </section>
+<section id="tjal-cpopg" class="level4">
+<h4 class="anchored" data-anchor-id="tjal-cpopg">TJAL: <code>cpopg</code></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 33 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjal’).cpopg(id_cnj=‘0724078-75.2026.8.02.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L184">Evidência 1</a></p>
+</section>
 <section id="tjal-cjsg" class="level4">
 <h4 class="anchored" data-anchor-id="tjal-cjsg">TJAL: <code>cjsg</code></h4>
 <p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
 <p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjal’).cjsg(pesquisa=‘direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
 <p><a href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586">Evidência 1</a></p>
+</section>
+<section id="tjam-cpopg" class="level4">
+<h4 class="anchored" data-anchor-id="tjam-cpopg">TJAM: <code>cpopg</code></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 31 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjam’).cpopg(id_cnj=‘0696361-10.2021.8.04.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L349">Evidência 1</a></p>
 </section>
 <section id="tjam-cjsg" class="level4">
 <h4 class="anchored" data-anchor-id="tjam-cjsg">TJAM: <code>cjsg</code></h4>
@@ -1391,6 +1437,12 @@ Run juscraper from a residential connection in Brazil
 <p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
 <p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjba’).cjsg(pesquisa=‘direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
 <p><a href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L762">Evidência 1</a></p>
+</section>
+<section id="tjce-cpopg" class="level4">
+<h4 class="anchored" data-anchor-id="tjce-cpopg">TJCE: <code>cpopg</code></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 48 movimentações lidas da página do processo; 6 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjce’).cpopg(id_cnj=‘0050879-05.2020.8.06.0119’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L514">Evidência 1</a></p>
 </section>
 <section id="tjce-cjsg" class="level4">
 <h4 class="anchored" data-anchor-id="tjce-cjsg">TJCE: <code>cjsg</code></h4>
