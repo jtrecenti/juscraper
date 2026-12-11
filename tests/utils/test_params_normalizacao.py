@@ -20,6 +20,7 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
+from tests._amostras_de_falha import parcial_aninhado
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
 
@@ -516,14 +517,24 @@ class TestRunChunkedSearch:
         assert exc_info.value.resultado.empty
         assert "cd_acordao" in exc_info.value.resultado.columns
 
-    def test_bloqueio_dentro_da_coleta_parcial_da_janela_encerra_as_seguintes(self):
-        """A janela que levanta coleta parcial por bloqueio anti-bot guarda o que leu e não deixa pedir as outras."""
+    @pytest.mark.parametrize("cadeia", ["direta", "aninhada", "sem_cause"])
+    def test_bloqueio_dentro_da_coleta_parcial_da_janela_encerra_as_seguintes(self, cadeia):
+        """A janela que levanta coleta parcial por bloqueio anti-bot guarda o que leu e não deixa pedir as outras.
+
+        O bloqueio é achado em qualquer ponto da cadeia (``causa_original``): no
+        ``__cause__``, abaixo de outro parcial (a coleta parcial de uma etapa
+        que virou a de outra) ou, sem ``__cause__``, na primeira falha.
+        """
         pedidas: list[tuple[str | None, str | None]] = []
         lida = pd.DataFrame({"cd_acordao": ["a"]})
 
         def fetch(inicio, fim):
             pedidas.append((inicio, fim))
             bloqueio = BotChallengeBlockedError("TJXX", "https://portal.exemplo/consulta")
+            if cadeia == "sem_cause":
+                raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[(None, None, bloqueio)])
+            if cadeia == "aninhada":
+                raise parcial_aninhado(bloqueio, lida)
             raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[]) from bloqueio
 
         with pytest.raises(ColetaParcialError, match="3 de 3 janela") as exc_info:

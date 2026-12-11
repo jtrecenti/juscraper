@@ -30,7 +30,7 @@ import contextlib
 import enum
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeGuard, TypeVar
 
 import requests
 
@@ -468,7 +468,7 @@ def e_status(exc: BaseException, *status: int) -> bool:
     return status_http(exc) in status
 
 
-def e_token_invalido(exc: BaseException) -> bool:
+def e_token_invalido(exc: BaseException) -> TypeGuard[CredencialRecusadaError]:
     """Diz se ``exc`` é o 401 da credencial de quem usa (:class:`~juscraper.core.exceptions.CredencialRecusadaError`).
 
     O 401 dos raspadores sem credencial de quem usa é a sessão que o portal
@@ -563,16 +563,24 @@ def avisar_falhas(
     )
 
 
-def anotar_falhas_anteriores(erro: BaseException, falhas: list[str], descricao: str) -> None:
-    """Anexa ao erro que interrompeu o lote as falhas que vieram antes dele.
+def anotar_falhas_anteriores(erro: FalhaDeAutenticacaoError, falhas: list[str], descricao: str) -> None:
+    """Anexa ao erro que interrompeu o lote as falhas que vieram antes dele: ``"Antes <interrupcao>, <resumo>"``.
 
-    Usado no 401: um ``warnings.warn`` durante a propagação, com avisos
-    promovidos a erro (``-W error``), trocaria o 401 por um ``UserWarning`` e
-    esconderia a causa real. Por isso as falhas anteriores vão numa nota do
-    próprio erro (``__notes__``).
+    A única fonte da nota, no 401 da credencial de quem usa (DataJud, PDPJ,
+    JusBR) e na falha do SSO do PJe; o que interrompeu sai do atributo de
+    classe ``interrupcao`` do erro ("do 401", "da falha do SSO"). Um
+    ``warnings.warn`` durante a propagação, com avisos promovidos a erro
+    (``-W error``), trocaria o erro por um ``UserWarning`` e esconderia a
+    causa real. Por isso as falhas anteriores vão numa nota do próprio erro
+    (``__notes__``), resumidas como no aviso agregado (:func:`resumir_falhas`).
+
+    Args:
+        erro: O erro que interrompeu o lote e sobe.
+        falhas: Ver :func:`resumir_falhas`. Lista vazia não anota.
+        descricao: Ver :func:`resumir_falhas`.
     """
     if falhas:
-        erro.add_note(f"Antes do 401, {resumir_falhas(falhas, descricao)}")
+        erro.add_note(f"Antes {erro.interrupcao}, {resumir_falhas(falhas, descricao)}")
 
 
 _Bruto = TypeVar("_Bruto")

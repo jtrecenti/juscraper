@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
-from ..core.exceptions import ColetaParcialError
+from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 from .pagination.retomada import fins_abertos_da_pasta
@@ -506,9 +506,9 @@ def _baixar_janelas(
         if erro is None:
             continue
         falhas.append((win_i, win_f, erro))
-        # O bloqueio dentro da janela que falhou em parte (a causa) encerra as seguintes como o da janela inteira.
-        causa = erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
-        if causa is not None and destino_da_falha(causa) is Destino.ENCERRA:
+        # O bloqueio dentro da janela que falhou em parte (a falha original, em qualquer etapa da cadeia)
+        # encerra as seguintes como o da janela inteira.
+        if destino_da_falha(causa_original(erro)) is Destino.ENCERRA:
             falhas.extend((i, f, erro) for i, f in windows[posicao + 1:])
             break
     return frames, falhas
