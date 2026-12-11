@@ -20,14 +20,13 @@ website:
     background: "#005f73"
     search: true
     left:
-      - text: "Home"
+      - text: "Início"
         href: index.qmd
-      # Sem `text:`, como na barra lateral: o título vem de `quartodoc.title`.
       - href: reference/index.qmd
     right:
       - icon: github
         href: https://github.com/jtrecenti/juscraper
-        aria-label: GitHub repository
+        aria-label: Repositório no GitHub
 
   page-footer:
     left: |
@@ -39,9 +38,9 @@ website:
       style: "floating"
       contents:
         - href: index.qmd
-          text: "Home"
-        # Sem `text:`: o Quarto usa o título da página, que o README e o index.qmd citam.
-        # O da referência, gerada pelo quartodoc, é o `quartodoc.title`.
+          text: "Início"
+        # Sem `text:`: o Quarto usa o título da página. O da referência, gerada
+        # pelo quartodoc, é o `quartodoc.title`.
         - href: reference/index.qmd
         - href: api-conventions.qmd
         - href: setup.qmd

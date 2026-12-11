@@ -1197,7 +1197,7 @@ O gate de comportamento (`tests/test_conferencia_de_paginas_comportamento.py`) p
 - Quando a conduta muda ou some (o portal corrige, muda de endereço, passa a recusar), o caso ganha a data da mudança. A versão anterior fica quando ilustra mudança sem aviso, como o filtro de data do TJPA.
 - Fica de fora o defeito que é só do juscraper (parser, heurística, regressão). O documento descreve o sistema, e não o histórico do pacote.
 - O leitor não programa: termo técnico só com explicação, e código só em nome de campo ou valor que o leitor precise reconhecer.
-- O documento é em português, como todo `docs/`, e escrito para o leitor brasileiro sem formação técnica.
+- O documento é escrito para o leitor brasileiro sem formação técnica.
 
 ## Schemas pydantic
 

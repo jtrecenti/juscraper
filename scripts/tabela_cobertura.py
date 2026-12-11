@@ -14,8 +14,7 @@ tirada a docstring, é só ``raise NotImplementedError(...)``: os tribunais o
 mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
 As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de cada arquivo em
-``ARQUIVOS``, com títulos na língua do arquivo: o README é em português, e o
-``docs/index.qmd`` continua em inglês até a tradução da #415. O texto em
+``ARQUIVOS``, que também dá os títulos, na língua de cada arquivo. O texto em
 volta, como os avisos dos portais bloqueados, continua editado à mão.
 ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
