@@ -15,7 +15,10 @@ coleta parcial** > **Matriz de falhas**. As guardas:
 - gate de AST: o ``except`` largo (``Exception``, ``BaseException``,
   ``ImportError``, ``requests.RequestException``) que não repassa sempre
   chama a classificação com a exceção capturada, salvo as
-  :data:`EXCECOES_JUSTIFICADAS`.
+  :data:`EXCECOES_JUSTIFICADAS`;
+- gates de AST da coleta parcial: a cadeia do ``ColetaParcialError`` só por
+  ``causa_original``, a nota das falhas anteriores só por
+  ``anotar_falhas_anteriores`` e o harness sem função que só levanta a amostra.
 """
 from __future__ import annotations
 
@@ -489,3 +492,172 @@ def repassa():
     arvores = {"x.py": ast.parse(codigo)}
     namespace = {"PaginaInesperadaError": PaginaInesperadaError, "__builtins__": __builtins__}
     assert estreitos_que_engolem(arvores, {"x.py": namespace}, CLASSIFICADORES) == {"x.py:engole"}
+
+
+# ---------------------------------------------------------------------------
+# A cadeia do ColetaParcialError só por causa_original
+# ---------------------------------------------------------------------------
+
+LEITURAS_DE_CAUSE_JUSTIFICADAS: dict[str, str] = {
+    "core/exceptions.py:causa_original": "a leitura da cadeia que as outras usam",
+    "core/exceptions.py:_RecriaSemInit.__reduce__": "a cópia do pickle leva a cadeia como veio, sem lê-la",
+    "courts/tjsp/_falhas.py:motivo_do_processo": (
+        "o último erro de TentativasEsgotadasError, que não é ColetaParcialError nem entra numa cadeia de parciais"
+    ),
+}
+"""Leituras de ``__cause__`` em ``src/`` fora de :func:`~juscraper.core.exceptions.causa_original`, com o motivo."""
+
+
+def leituras_de_cause(arvores: Mapping[str, ast.Module]) -> set[str]:
+    """``modulo:escopo`` de cada leitura de ``__cause__`` (``x.__cause__`` ou ``getattr(x, "__cause__")``).
+
+    O tipo do objeto lido não se resolve pela AST; por isso o gate reprova
+    toda leitura, e a que não é de ``ColetaParcialError`` entra na lista
+    justificada. A gravação (``erro.__cause__ = causa``) passa.
+    """
+    achados = set()
+    for modulo, arvore in arvores.items():
+        for escopo, no, _funcao in nos_com_escopo(arvore):
+            lido = isinstance(no, ast.Attribute) and no.attr == "__cause__" and isinstance(no.ctx, ast.Load)
+            por_getattr = (
+                isinstance(no, ast.Call)
+                and _nome_chamado(no) == "getattr"
+                and any(isinstance(a, ast.Constant) and a.value == "__cause__" for a in no.args)
+            )
+            if lido or por_getattr:
+                achados.add(f"{modulo}:{escopo}")
+    return achados
+
+
+def test_cadeia_do_parcial_so_por_causa_original():
+    """A falha original de um ``ColetaParcialError`` sai de ``causa_original``, nunca de ``erro.__cause__``.
+
+    O parcial de uma etapa que vira o de outra (o meio do TJPE, o alias do
+    DataJud, a pasta do Falcão, a janela do auto-chunk) tem outro parcial no
+    ``__cause__``, e o parcial sem ``__cause__`` guarda a falha em
+    ``falhas[0]``: a leitura de um nível só não acha o bloqueio nem a página
+    reprovada (``run_chunked_search`` e ``BuscaNoCheckpoint.descartar_reprovada``,
+    até o PR do fechamento da área).
+    """
+    achados = leituras_de_cause(arvores_do_pacote())
+    assert sorted(achados - set(LEITURAS_DE_CAUSE_JUSTIFICADAS)) == []
+    assert sorted(set(LEITURAS_DE_CAUSE_JUSTIFICADAS) - achados) == [], "justificativa de leitura que não existe mais"
+
+
+def test_gate_da_cadeia_ve_cada_forma():
+    """Prova de mutação: a leitura de um nível e o ``getattr`` reprovam; a gravação e ``causa_original`` passam."""
+    codigo = '''
+def um_nivel(erro):
+    return erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
+
+def por_getattr(erro):
+    return getattr(erro, "__cause__", None)
+
+def grava(erro, causa):
+    erro.__cause__ = causa
+
+def pela_cadeia(erro):
+    return causa_original(erro)
+'''
+    assert leituras_de_cause({"x.py": ast.parse(codigo)}) == {"x.py:um_nivel", "x.py:por_getattr"}
+
+
+# ---------------------------------------------------------------------------
+# Os harnesses do contrato em matriz
+# ---------------------------------------------------------------------------
+
+HARNESSES = (_pontos_de_falha_core, _pontos_de_falha_agregadores, _pontos_de_falha_tribunais)
+
+
+def funcoes_que_so_levantam(arvores: Mapping[str, ast.Module]) -> set[str]:
+    """``modulo:nome`` de cada função cujo corpo, fora a docstring, é só ``raise <nome>``: o caso de ``levantar``."""
+    achados = set()
+    for modulo, arvore in arvores.items():
+        for no in nos_da_arvore(arvore):
+            if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            corpo = no.body[1:] if ast.get_docstring(no) is not None else no.body
+            if len(corpo) == 1 and isinstance(corpo[0], ast.Raise) and isinstance(corpo[0].exc, ast.Name):
+                achados.add(f"{modulo}:{no.name}")
+    return achados
+
+
+def test_harness_usa_levantar_em_vez_de_funcao_que_so_levanta():
+    """O pedido ou o parse trocado que só levanta a amostra é ``levantar(exc)`` (``tests/_amostras_de_falha.py``)."""
+    arvores = {
+        Path(modulo.__file__ or "").name: ast.parse(Path(modulo.__file__ or "").read_text(encoding="utf-8"))
+        for modulo in HARNESSES
+    }
+    assert sorted(funcoes_que_so_levantam(arvores)) == []
+
+
+def test_gate_do_harness_ve_cada_forma():
+    """Prova de mutação: a função que só levanta reprova, com ou sem docstring; a condicional passa."""
+    codigo = '''
+def pedir():
+    raise exc
+
+def gravar(_conteudo, _destino):
+    """Grava."""
+    raise exc
+
+def buscar(pagina):
+    if pagina == 2:
+        raise exc
+    return {}
+'''
+    assert funcoes_que_so_levantam({"x.py": ast.parse(codigo)}) == {"x.py:pedir", "x.py:gravar"}
+
+
+# ---------------------------------------------------------------------------
+# A nota das falhas anteriores ao erro que interrompe o lote
+# ---------------------------------------------------------------------------
+
+
+def _inicio_do_texto(no: ast.AST) -> str | None:
+    """O começo literal de um texto (``"..."``, f-string, soma de textos); ``None`` se não começa por literal."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        return no.value
+    if isinstance(no, ast.JoinedStr) and no.values:
+        return _inicio_do_texto(no.values[0])
+    if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Add):
+        return _inicio_do_texto(no.left)
+    return None
+
+
+def notas_de_falhas_anteriores_a_mao(arvores: Mapping[str, ast.Module]) -> set[str]:
+    """``modulo:escopo`` de cada ``add_note`` com texto que começa por "Antes ": a nota que só o helper monta."""
+    achados = set()
+    for modulo, arvore in arvores.items():
+        for escopo, no, _funcao in nos_com_escopo(arvore):
+            if isinstance(no, ast.Call) and _nome_chamado(no) == "add_note" and no.args:
+                inicio = _inicio_do_texto(no.args[0])
+                if inicio is not None and inicio.startswith("Antes "):
+                    achados.add(f"{modulo}:{escopo}")
+    return achados
+
+
+def test_nota_das_falhas_anteriores_so_pelo_helper():
+    """A nota "Antes do 401, ..." sai só de ``anotar_falhas_anteriores``, com o mesmo resumo em todo lote.
+
+    Até o fechamento da área, o DataJud ``listar_processos`` a montava à mão
+    ("Antes do 401: " e o texto inteiro de cada parcial), e o SSO do PJe tinha
+    uma cópia do helper.
+    """
+    achados = notas_de_falhas_anteriores_a_mao(arvores_do_pacote())
+    assert sorted(achados) == ["core/failures.py:anotar_falhas_anteriores"]
+
+
+def test_gate_da_nota_ve_cada_forma():
+    """Prova de mutação: a nota à mão reprova em literal, f-string e soma; a nota de outro texto passa."""
+    codigo = '''
+def soma(exc, textos):
+    exc.add_note("Antes do 401: " + "; ".join(textos))
+
+def formatada(exc, resumo):
+    exc.add_note(f"Antes da falha do SSO, {resumo}")
+
+def outra(exc, pasta):
+    exc.add_note(f"Os arquivos ficaram em {pasta}.")
+'''
+    assert notas_de_falhas_anteriores_a_mao({"x.py": ast.parse(codigo)}) == {"x.py:soma", "x.py:formatada"}

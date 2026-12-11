@@ -30,7 +30,7 @@ from ...core.parse_utils import clean_document_text, corpo_json_objeto
 from ...utils.cnj import clean_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
+from .._pdpj_sso.renovacao import INTERRUPCAO_DO_SSO, ErroSsoPdpj
 from .download import USER_AGENT, fetch_document_binary, fetch_document_text, fetch_process_details, fetch_process_list
 from .parse import parse_process_details_response, parse_process_list_response
 from .schemas import InputAuthGovbrJusBR, InputAuthJusBR, InputCPOPGJusBR, InputDownloadDocumentsJusBR
@@ -567,7 +567,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
             raise
         except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _DESCRICAO_FALHAS_CPOPG)
+            anotar_falhas_anteriores(erro_sso, falhas, _DESCRICAO_FALHAS_CPOPG, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = _falhas_da_tabela(df, "processo")
@@ -919,7 +919,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
             raise
         except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
+            anotar_falhas_anteriores(erro_sso, falhas, _DESCRICAO_FALHAS_DOCUMENTOS, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = _falhas_da_tabela(df, "numero_processo")

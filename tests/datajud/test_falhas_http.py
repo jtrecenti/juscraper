@@ -310,8 +310,11 @@ def test_401_depois_de_outra_falha_leva_a_falha_anterior_numa_nota():
         _scraper().listar_processos(numero_processo=cnjs, tamanho_pagina=10)
 
     notas = _notas(exc_info.value)
-    assert notas.startswith("Antes do 401: ")
-    assert "recusada" in notas
+    # A mesma nota do ``contar_processos``, da PDPJ e do JusBR, com a falha original do alias.
+    assert notas.startswith(
+        "Antes do 401, 1 coleta(s) de alias falharam. Falhas: api_publica_tjac: ConnectionError('recusada')."
+    )
+    assert "erro.resultado" not in notas  # o 401 não traz o .resultado do parcial do alias
     assert "não consultado" not in notas
 
 

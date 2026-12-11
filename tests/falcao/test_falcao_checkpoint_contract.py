@@ -13,13 +13,14 @@ import json
 import logging
 import warnings
 from pathlib import Path
+from typing import Any, cast
 
 import pandas as pd
 import pytest
 import requests
 import responses
 
-from juscraper.aggregators.falcao._checkpoint import coletar_na_pasta_antiga
+from juscraper.aggregators.falcao._checkpoint import BuscaNoCheckpoint, coletar_na_pasta_antiga
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
@@ -555,3 +556,65 @@ def test_coleta_parcial_sem_causa_na_pasta_nao_apaga_a_cadeia(tmp_path, com_falh
     assert causa_original(erro.value) is (causa if com_falha else parcial)
     # A mensagem cita a falha original, e não o de dentro.
     assert ("ConnectionError('caiu')" if com_falha else "ColetaParcialError") in str(erro.value)
+
+
+class _CheckpointDeUmaPagina:
+    """O ``Checkpoint`` que ``BuscaNoCheckpoint`` lê: a página 1 da janela já está no disco, na pasta dela."""
+
+    def __init__(self, pasta: Path) -> None:
+        self.pasta = pasta
+
+    def pagina_da_janela(self, _inicio: str, _fim: str, _pagina: int) -> dict:
+        return {}
+
+    def pasta_da_janela(self, _inicio: str, _fim: str) -> Path:
+        return self.pasta
+
+
+def _parcial_aninhado(causa: Exception) -> ColetaParcialError:
+    """O parcial de uma etapa que virou o de outra: ``__cause__`` é o de dentro, e o dele, ``causa``."""
+    etapa = ColetaParcialError("a etapa parou", resultado=pd.DataFrame(), falhas=[(None, None, causa)])
+    erro = ColetaParcialError("a coleta parou", resultado=pd.DataFrame(), falhas=etapa.falhas)
+    etapa.__cause__, erro.__cause__ = causa, etapa
+    return erro
+
+
+@pytest.mark.parametrize(
+    "montar",
+    [
+        lambda causa: causa,
+        _parcial_aninhado,
+        lambda causa: ColetaParcialError("a coleta parou", resultado=pd.DataFrame(), falhas=[(None, None, causa)]),
+    ],
+    ids=["direta", "parcial-aninhado", "parcial-sem-cause"],
+)
+def test_janela_reprovada_e_apagada_em_qualquer_ponto_da_cadeia(tmp_path, montar):
+    """A página reprovada apaga a janela também abaixo de outro parcial ou na 1ª falha do parcial sem ``__cause__``.
+
+    Antes, ``descartar_reprovada`` lia um nível só de ``__cause__``: o parcial
+    aninhado e o sem ``__cause__`` deixavam a janela, e a retomada falhava nela de novo.
+    """
+    janela = tmp_path / "janelas" / "a_b"
+    janela.mkdir(parents=True)
+    buscar = BuscaNoCheckpoint(
+        lambda *_args: {}, cast(Any, None), cast(Any, _CheckpointDeUmaPagina(janela))
+    )
+    buscar("2024-01-01", "2024-12-31", 1)
+
+    reprovada = PaginaInesperadaError("a página 2 deveria trazer documentos", tribunal="Falcao", etapa="busca")
+    buscar.descartar_reprovada(montar(reprovada))
+
+    assert not janela.exists()
+
+
+def test_falha_que_nao_reprova_a_pagina_mantem_a_janela(tmp_path):
+    janela = tmp_path / "janelas" / "a_b"
+    janela.mkdir(parents=True)
+    buscar = BuscaNoCheckpoint(
+        lambda *_args: {}, cast(Any, None), cast(Any, _CheckpointDeUmaPagina(janela))
+    )
+    buscar("2024-01-01", "2024-12-31", 1)
+
+    buscar.descartar_reprovada(_parcial_aninhado(requests.ConnectionError("caiu")))
+
+    assert janela.exists()

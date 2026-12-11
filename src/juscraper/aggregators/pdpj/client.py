@@ -39,7 +39,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
+from .._pdpj_sso.renovacao import INTERRUPCAO_DO_SSO, ErroSsoPdpj
 from .download import (
     BASE_URL,
     PERFIL_DOCUMENTO,
@@ -306,7 +306,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
         except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_CONSULTA)
+            anotar_falhas_anteriores(erro_sso, falhas, _ITEM_CONSULTA, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = falhas_de_processos(df)
@@ -904,7 +904,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)
             raise
         except ErroSsoPdpj as erro_sso:
-            anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_DOWNLOAD)
+            anotar_falhas_anteriores(erro_sso, falhas, _ITEM_DOWNLOAD, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = falhas_de_documentos(df)

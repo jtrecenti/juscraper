@@ -240,6 +240,13 @@ def test_anotar_falhas_anteriores_so_com_falhas():
     assert not hasattr(sem_falhas, "__notes__")
 
 
+def test_anotar_falhas_anteriores_diz_o_que_interrompeu():
+    """A falha do SSO usa a mesma nota, com o que interrompeu no lugar do 401."""
+    erro = RuntimeError("sso")
+    anotar_falhas_anteriores(erro, ["1: http_500"], "consulta(s) de processo", interrupcao="da falha do SSO")
+    assert erro.__notes__ == ["Antes da falha do SSO, 1 consulta(s) de processo falharam. Falhas: 1: http_500."]
+
+
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [

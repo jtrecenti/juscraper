@@ -563,16 +563,26 @@ def avisar_falhas(
     )
 
 
-def anotar_falhas_anteriores(erro: BaseException, falhas: list[str], descricao: str) -> None:
-    """Anexa ao erro que interrompeu o lote as falhas que vieram antes dele.
+def anotar_falhas_anteriores(
+    erro: BaseException, falhas: list[str], descricao: str, *, interrupcao: str = "do 401"
+) -> None:
+    """Anexa ao erro que interrompeu o lote as falhas que vieram antes dele: ``"Antes <interrupcao>, <resumo>"``.
 
-    Usado no 401: um ``warnings.warn`` durante a propagação, com avisos
-    promovidos a erro (``-W error``), trocaria o 401 por um ``UserWarning`` e
-    esconderia a causa real. Por isso as falhas anteriores vão numa nota do
-    próprio erro (``__notes__``).
+    A única fonte da nota, no 401 da credencial de quem usa (DataJud, PDPJ,
+    JusBR) e na falha do SSO do PJe (``interrupcao="da falha do SSO"``). Um
+    ``warnings.warn`` durante a propagação, com avisos promovidos a erro
+    (``-W error``), trocaria o erro por um ``UserWarning`` e esconderia a
+    causa real. Por isso as falhas anteriores vão numa nota do próprio erro
+    (``__notes__``), resumidas como no aviso agregado (:func:`resumir_falhas`).
+
+    Args:
+        erro: O erro que interrompeu o lote e sobe.
+        falhas: Ver :func:`resumir_falhas`. Lista vazia não anota.
+        descricao: Ver :func:`resumir_falhas`.
+        interrupcao: O que interrompeu, depois de "Antes", como ``"do 401"``.
     """
     if falhas:
-        erro.add_note(f"Antes do 401, {resumir_falhas(falhas, descricao)}")
+        erro.add_note(f"Antes {interrupcao}, {resumir_falhas(falhas, descricao)}")
 
 
 _Bruto = TypeVar("_Bruto")

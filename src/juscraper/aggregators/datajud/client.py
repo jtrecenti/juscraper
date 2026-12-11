@@ -39,8 +39,8 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
-from .chave import explicar_chave_recusada
-from .contagem import anotar_chave_recusada, linha_da_contagem, linha_de_falha
+from .chave import anotar_chave_recusada
+from .contagem import linha_da_contagem, linha_de_falha
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -138,8 +138,10 @@ def _timeout_com_prazo(timeout: object) -> bool:
     return timeout_valido(timeout, aceita_none=False)
 
 
-def _aliases_nao_consultados(restantes: list[AliasSelection]) -> str:
-    """Diagnóstico dos aliases que :meth:`DatajudScraper.listar_processos` deixa de consultar depois do 401."""
+def _aliases_nao_consultados(restantes: list[AliasSelection]) -> str | None:
+    """Os aliases que :meth:`DatajudScraper.listar_processos` deixa de consultar depois do 401; sem eles, ``None``."""
+    if not restantes:
+        return None
     nomes = ", ".join(exemplos_do_aviso([repr(alias) for alias, _ in restantes]))
     return f"HTTP 401 (chave da API recusada): alias(es) não consultado(s): {nomes}"
 
@@ -521,7 +523,7 @@ class DatajudScraper(HTTPScraper):
                 ],
             )
         except CredencialRecusadaError as exc:
-            anotar_chave_recusada(exc, falhas, chave_padrao=self._usa_chave_padrao)
+            anotar_chave_recusada(exc, falhas, "contagem(ns) de tribunal", chave_padrao=self._usa_chave_padrao)
             raise
 
     def _contar_alias(
@@ -781,6 +783,7 @@ class DatajudScraper(HTTPScraper):
         falhas: list[tuple[str | None, str | None, Exception]] = []
         primeiro: ColetaParcialError | None = None  # o ``__cause__`` do erro da coleta
         diagnosticos = []
+        anteriores: list[tuple[str, BaseException]] = []  # ``(alias, parcial)``, para a nota do 401
         for posicao, (alias, cnjs) in enumerate(aliases):
             try:
                 frame = self._listar_processos_por_alias(
@@ -795,9 +798,16 @@ class DatajudScraper(HTTPScraper):
                 primeiro = primeiro or exc
                 falhas.extend(exc.falhas)
                 diagnosticos.append(texto_do_erro(exc))
+                anteriores.append((alias, exc))
             except requests.HTTPError as exc:
                 if e_token_invalido(exc):  # A chave inválida recusa todos os aliases.
-                    self._anotar_chave_recusada(exc, diagnosticos, aliases[posicao + 1:])
+                    anotar_chave_recusada(
+                        exc,
+                        anteriores,
+                        "coleta(s) de alias",
+                        chave_padrao=self._usa_chave_padrao,
+                        nao_consultados=_aliases_nao_consultados(aliases[posicao + 1:]),
+                    )
                 raise
             frames.append(frame)
 
@@ -805,16 +815,6 @@ class DatajudScraper(HTTPScraper):
         if primeiro is not None and falhas:
             _levantar_coleta_parcial(diagnosticos, falhas, primeiro, resultado, retomada)
         return resultado
-
-    def _anotar_chave_recusada(
-        self, exc: requests.HTTPError, diagnosticos: list[str], restantes: list[AliasSelection],
-    ) -> None:
-        """As notas do 401 de :meth:`_listar_aliases`: as falhas anteriores, os aliases não consultados e a chave."""
-        if diagnosticos:
-            exc.add_note("Antes do 401: " + "; ".join(diagnosticos))
-        if restantes:
-            exc.add_note(_aliases_nao_consultados(restantes))
-        exc.add_note(explicar_chave_recusada(exc, chave_padrao=self._usa_chave_padrao))
 
     def _listar_processos_por_alias(
         self,

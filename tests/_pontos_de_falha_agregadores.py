@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 import jwt
 import pandas as pd
@@ -37,6 +37,7 @@ from tests._amostras_de_falha import (
     esperado_na_pagina,
     esperado_no_lote,
     esperado_sem_encerramento,
+    levantar,
     sem_espera_nem_aviso,
     sobe_ou,
 )
@@ -92,11 +93,7 @@ def _contar_processos(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 def _buscar_pedaco(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     scraper = _datajud()
-
-    def buscar(_alias: str, _payload: dict[str, Any]) -> dict[str, Any]:
-        raise exc
-
-    monkeypatch.setattr(scraper, "_buscar", buscar)
+    monkeypatch.setattr(scraper, "_buscar", levantar(exc))
     buscar_pedaco = scraper._buscar_pedaco  # noqa: SLF001 - o ponto da matriz é o método interno
     with sem_espera_nem_aviso(monkeypatch):
         subiu = sobe_ou(exc, lambda: buscar_pedaco("api_publica_tjac", {}, lambda: "página 2"))
@@ -104,10 +101,7 @@ def _buscar_pedaco(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
 
 
 def _parse_pagina(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    def parse(*_args: Any, **_kwargs: Any) -> pd.DataFrame:
-        raise exc
-
-    monkeypatch.setattr(datajud_client, "parse_datajud_api_response", parse)
+    monkeypatch.setattr(datajud_client, "parse_datajud_api_response", levantar(exc))
     parse_pagina = datajud_client._parse_pagina  # noqa: SLF001 - o ponto da matriz é a função interna
     subiu = sobe_ou(exc, lambda: parse_pagina({}, mostrar_movs=False, diagnostico="página 2"))
     return subiu or LINHA
@@ -125,13 +119,14 @@ def _coletar_na_pasta_antiga(
     tmp_path: Path = request.getfixturevalue("tmp_path")
     inp = InputListarDecisoesFalcao(pesquisa="dano", retomada=str(tmp_path / "pasta"), ordenacao="menos_recente")
 
-    def coletar(*_args: Any, **_kwargs: Any) -> NoReturn:
-        raise exc
-
     try:
         with sem_espera_nem_aviso(monkeypatch):
             coletar_na_pasta_antiga(
-                inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
+                inp,
+                {"colecao": "acordaos", "q": "dano"},
+                dividir=False,
+                coletar=levantar(exc),
+                coletar_dividindo=levantar(exc),
             )
     except BaseException as erro:
         notas = " ".join(notas_do_erro(erro))
@@ -244,11 +239,8 @@ def _paginar_pesquisa(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 def _pesquisa_sem_registro(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    def pedir(*_args: Any, **_kwargs: Any) -> requests.Response:
-        raise exc
-
     with sem_espera_nem_aviso(monkeypatch):
-        subiu = sobe_ou(exc, lambda: pesquisa_sem_registro(pedir, _PROC))
+        subiu = sobe_ou(exc, lambda: pesquisa_sem_registro(levantar(exc), _PROC))
     return subiu or LINHA
 
 

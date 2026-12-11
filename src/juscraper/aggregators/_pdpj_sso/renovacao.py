@@ -7,7 +7,6 @@ import jwt
 import requests
 
 from ...core.exceptions import FalhaDeAutenticacaoError
-from ...core.failures import resumir_falhas
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
@@ -26,15 +25,8 @@ class ErroSsoPdpj(FalhaDeAutenticacaoError, RuntimeError):
     """
 
 
-def anotar_falhas_antes_do_sso(erro: ErroSsoPdpj, falhas: list[str], descricao: str) -> None:
-    """Anexa ao erro do SSO as falhas do lote que vieram antes dele.
-
-    Mesmo tratamento que ``anotar_falhas_anteriores`` (``juscraper.core.failures``)
-    da ao 401: a falha do SSO tambem interrompe o lote, e as falhas anteriores
-    vao numa nota do erro, e nao num aviso.
-    """
-    if falhas:
-        erro.add_note(f"Antes da falha do SSO, {resumir_falhas(falhas, descricao)}")
+INTERRUPCAO_DO_SSO = "da falha do SSO"
+"""O ``interrupcao`` de ``juscraper.core.failures.anotar_falhas_anteriores`` quando o SSO interrompe o lote."""
 
 
 class RenovacaoPdpjError(ErroSsoPdpj):
