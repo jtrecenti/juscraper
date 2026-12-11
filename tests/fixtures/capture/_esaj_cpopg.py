@@ -31,6 +31,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _split_party_cell
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
@@ -219,7 +220,7 @@ def capture_busca_pede_senha(tribunal: str, cnj: str) -> None:
     if len(links) != 1:
         raise RuntimeError(f"[{tribunal}] {cnj}: esperava uma lista com um processo, veio {len(links)}")
     show = _get(scraper.session, requests.compat.urljoin(base, str(links[0]["href"]))).text
-    if 'id="numeroProcesso"' in show or 'id="senhaProcesso"' not in show:
+    if not _pede_senha(show):
         raise RuntimeError(f"[{tribunal}] {cnj}: o show.do não pediu a senha do processo")
 
     partes = split_cnj(clean_cnj(cnj))

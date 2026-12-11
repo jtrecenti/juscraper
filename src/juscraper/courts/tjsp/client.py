@@ -60,7 +60,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
-    _INPUT_CPOPG_DOWNLOAD = InputCPOPGDownloadTJSP
     PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
 
     def __init__(
@@ -385,8 +384,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
-                leitura saem juntas num único ``UserWarning``. Com
-                ``retomada``, as tabelas são as da pasta, com as linhas na
+                leitura saem juntas num único ``UserWarning``; o processo cuja
+                página pede a senha (segredo de justiça) fica fora das tabelas
+                e sai num ``UserWarning`` à parte, só na chamada que fez a
+                consulta. Com ``retomada``, as tabelas são as da pasta, com as linhas na
                 ordem de ``id_cnj``, e os PDFs de ``download_pecas`` vão direto
                 para ``diretorio``.
 
@@ -443,8 +444,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem arquivo;
                 vazio quando todos foram baixados. Os motivos são os de
-                :meth:`cpopg`, e as falhas também saem num ``UserWarning``. Elas
-                ficam gravadas na pasta do download, e :meth:`cpopg_parse` as
+                :meth:`cpopg`, e as falhas também saem num ``UserWarning`` (o
+                processo que pede a senha, num aviso à parte). Elas ficam
+                gravadas na pasta do download, e :meth:`cpopg_parse` as
                 devolve em ``basicos``, como o :meth:`cpopg`. Com ``retomada``,
                 a pasta dela, que :meth:`cpopg_parse` lê.
 

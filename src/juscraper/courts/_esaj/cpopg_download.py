@@ -107,7 +107,6 @@ class _Portal:
 
 
 PASTA_DOCUMENTOS = "documentos"
-
 """Subpasta do processo onde ``download_pecas`` grava os PDFs."""
 
 
@@ -330,9 +329,9 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         return path
     extrair_links = get_links_callback or links_da_busca
     portal = _Portal(session, u_base, tribunal)
-    # Documentos completos de uma tentativa que falhou depois deles; None é o
-    # processo que pede a senha, que também não se pede de novo.
-    concluidos: dict[str, str | None] = {}
+    # Documentos completos de uma tentativa que falhou depois deles.
+    concluidos: dict[str, str] = {}
+    senha: list[str] = [] if pedem_senha is None else pedem_senha
 
     def baixar() -> dict[str, str]:
         busca = _buscar(session, u_base, id_clean)
@@ -340,17 +339,11 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         links, codigos_processo = _ler_busca(portal, soup, busca, id_clean, extrair_links)
         return _baixar_documentos(
             portal, busca, soup, links, codigos_processo, path, id_clean,
-            baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
+            baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos, pedem_senha=senha,
         )
 
-    try:
-        with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
-            documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
-    finally:
-        if pedem_senha is not None:
-            pedem_senha.extend(
-                f"{format_cnj(id_clean)} (código {codigo})" for codigo, html in concluidos.items() if html is None
-            )
+    with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
+        documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
     _gravar_documentos(documentos, path, id_clean)
     return path
 
@@ -449,14 +442,17 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
     *,
     baixar_movimentacoes: bool,
     pecas: _PecasPublicas | None,
-    concluidos: dict[str, str | None],
+    concluidos: dict[str, str],
+    pedem_senha: list[str],
 ) -> dict[str, str]:
     """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.
 
     Cada documento completo (com as movimentações e, com ``pecas``, os PDFs)
     entra em ``concluidos``, que sobrevive à tentativa: o documento que já
-    está lá não é pedido de novo, nem o processo que pede a senha (``None``).
-    Os documentos ficam em memória até o último ser baixado; quem chama os grava com :func:`_gravar_documentos`.
+    está lá não é pedido de novo, nem o processo que pede a senha, que entra
+    em ``pedem_senha`` (``"<CNJ formatado> (código <código>)"``), também
+    persistente. Os documentos ficam em memória até o último ser baixado;
+    quem chama os grava com :func:`_gravar_documentos`.
 
     O processo que pede a senha (:func:`_pede_senha`) fica de fora, como na
     consulta pública; sem nenhum outro, o CNJ sai ``nao_encontrado``
@@ -467,7 +463,8 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
     # não é a página dele: o show.do ainda precisa ser pedido.
     busca_e_o_processo = len(links) == 1 and listagem_de_processos(soup) is None
     for link, codigo in zip(links, codigos_processo, strict=True):
-        if codigo in concluidos:
+        rotulo = f"{format_cnj(id_limpo)} (código {codigo})"
+        if codigo in concluidos or rotulo in pedem_senha:
             continue
         if busca_e_o_processo:
             html = exigir_pagina(resposta.text, portal.pagina_do_processo, url=resposta.url)
@@ -475,14 +472,14 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
             html = _show_do(portal, urljoin(portal.url_base, link), id_limpo, codigo)
         if _pede_senha(html):
             logger.info("Processo %s, código %s: a consulta pública pede a senha do processo.", id_limpo, codigo)
-            concluidos[codigo] = None
+            pedem_senha.append(rotulo)
             continue
         # As movimentações de cada documento saem logo depois do show.do
         # dele, enquanto a sessão está nesse processo.
         concluidos[codigo] = _completar_documento(
             portal, html, codigo, caminho, id_limpo, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
         )
-    documentos = {codigo: doc for codigo in codigos_processo if (doc := concluidos.get(codigo)) is not None}
+    documentos = {codigo: concluidos[codigo] for codigo in codigos_processo if codigo in concluidos}
     if not documentos:
         raise _ProcessoNaoEncontradoError(id_limpo)
     return documentos
@@ -655,7 +652,6 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
         raise PaginaInesperadaError(
             f"{portal.tribunal} {_ROTA_MOVIMENTACOES}: o eSAJ recusou as movimentações do processo {codigo_processo}.",
             tribunal=portal.tribunal,
-
             etapa=_ROTA_MOVIMENTACOES,
             url=resposta.url,
         )

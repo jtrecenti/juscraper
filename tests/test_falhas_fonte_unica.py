@@ -72,7 +72,7 @@ def test_motivo_da_excecao_so_em_failures():
     """Fora de ``core/failures.py``, o lote chama ``motivo_falha_ou_inesperada`` em vez de escolher o motivo.
 
     O ``ErroDeGravacaoError`` e o ``motivo`` da ``ErroComMotivo`` já tiveram uma cópia da regra em
-    ``core/lote.py`` e outra em ``tjsp/_falhas.py``.
+    ``core/lote.py`` e outra em ``_esaj/falhas_processo.py``.
     """
     fora = [
         f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM

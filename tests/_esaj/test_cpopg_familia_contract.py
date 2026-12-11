@@ -19,9 +19,18 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single
 from juscraper.courts._esaj.pasta import documentos_vinculados, parse_parametros_pasta
-from tests._helpers import PDF_FALSO, chamadas_para, load_sample, load_sample_bytes, params_enviados, rotas_enviadas
+from tests._helpers import (
+    PDF_FALSO,
+    chamadas_para,
+    classe_da_sigla,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    rotas_enviadas,
+)
 from tests.fixtures.capture import tjac, tjal, tjam, tjce
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio, parametros_da_busca
 
@@ -32,7 +41,8 @@ _HTML = "text/html;charset=UTF-8"
 
 
 def base_url(sigla: str) -> str:
-    return str(jus.scraper(sigla).BASE_URL)
+    classe: type[EsajSearchScraper] = classe_da_sigla(sigla)
+    return classe.BASE_URL
 
 
 def registrar_busca(sigla: str, cnj: str, sample: str = "cpopg/search.html") -> None:

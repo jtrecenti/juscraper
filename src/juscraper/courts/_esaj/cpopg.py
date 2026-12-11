@@ -104,13 +104,12 @@ def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Pa
 class EsajCpopgScraper(EsajSearchScraper):
     """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
 
-    ``INPUT_CPOPG`` e ``_INPUT_CPOPG_DOWNLOAD`` são os schemas de
-    :meth:`cpopg` e :meth:`cpopg_download`; o TJSP os troca pelos dele, com
-    ``method``, e sobrescreve os dois métodos para recebê-lo.
+    ``INPUT_CPOPG`` é o schema de :meth:`cpopg`; o TJSP o troca pelo dele,
+    com ``method``, e sobrescreve :meth:`cpopg` e :meth:`cpopg_download`
+    para recebê-lo.
     """
 
     INPUT_CPOPG: ClassVar[type[InputCPOPGEsaj]] = InputCPOPGEsaj
-    _INPUT_CPOPG_DOWNLOAD: ClassVar[type[InputCPOPGDownloadEsaj]] = InputCPOPGDownloadEsaj
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -290,7 +289,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
         """
-        return self._cpopg_download(self._INPUT_CPOPG_DOWNLOAD.model_validate({
+        return self._cpopg_download(InputCPOPGDownloadEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
             "download_pecas": download_pecas, "retomada": retomada,
         }), diretorio)
