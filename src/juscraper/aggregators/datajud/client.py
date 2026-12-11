@@ -238,17 +238,17 @@ def _conferir_busca(
 def _levantar_coleta_parcial(
     diagnosticos: list[str],
     falhas: list[tuple[str | None, str | None, Exception]],
-    causa: Exception,
+    primeiro: ColetaParcialError,
     resultado: pd.DataFrame,
     retomada: Retomada | None,
 ) -> NoReturn:
-    """O ``ColetaParcialError`` dos aliases; com a pasta, ``resultado`` é ela inteira, também das sessões anteriores."""
+    """O ``ColetaParcialError`` dos aliases, ``from`` o ``primeiro`` que falhou; com a pasta, ``resultado`` é ela."""
     mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
-    erro = None if retomada is None else retomada.coleta_parcial(causa, _tabela_vazia, mensagem)
+    erro = None if retomada is None else retomada.coleta_parcial(falhas[0][2], _tabela_vazia, mensagem)
     if erro is None:
         erro = ColetaParcialError(mensagem, resultado=resultado, falhas=falhas)
     erro.falhas = falhas
-    raise erro from causa
+    raise erro from primeiro
 
 
 def _tabela_vazia() -> pd.DataFrame:
@@ -678,8 +678,10 @@ class DatajudScraper(HTTPScraper):
                 alias mapeado.
             ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
                 impedir a conclusão da coleta. ``erro.resultado`` contém os
-                registros preservados e ``erro.falhas`` contém as causas. Na
-                falha HTTP, a causa é a exceção original: ``requests.HTTPError``
+                registros preservados e ``erro.falhas`` contém as causas. O
+                ``__cause__`` é o erro do alias, e o dele, a exceção original
+                (``causa_original(erro)`` chega a ela). Na falha HTTP, a causa
+                é a exceção original: ``requests.HTTPError``
                 (status em ``.response.status_code``), ``RetryExhaustedError``
                 (429, 502 ou 503 em todas as tentativas, status em
                 ``.status_code``), ``requests.Timeout``, erro de conexão ou
@@ -777,6 +779,7 @@ class DatajudScraper(HTTPScraper):
         """
         frames = []
         falhas: list[tuple[str | None, str | None, Exception]] = []
+        primeiro: ColetaParcialError | None = None  # o ``__cause__`` do erro da coleta
         diagnosticos = []
         for posicao, (alias, cnjs) in enumerate(aliases):
             try:
@@ -789,6 +792,7 @@ class DatajudScraper(HTTPScraper):
                 )
             except ColetaParcialError as exc:
                 frame = exc.resultado
+                primeiro = primeiro or exc
                 falhas.extend(exc.falhas)
                 diagnosticos.append(texto_do_erro(exc))
             except requests.HTTPError as exc:
@@ -798,8 +802,8 @@ class DatajudScraper(HTTPScraper):
             frames.append(frame)
 
         resultado = juntar_tabelas(frames, _tabela_vazia())
-        if falhas:
-            _levantar_coleta_parcial(diagnosticos, falhas, falhas[0][2], resultado, retomada)
+        if primeiro is not None and falhas:
+            _levantar_coleta_parcial(diagnosticos, falhas, primeiro, resultado, retomada)
         return resultado
 
     def _anotar_chave_recusada(

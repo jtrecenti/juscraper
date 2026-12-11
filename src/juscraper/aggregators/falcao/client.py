@@ -378,7 +378,8 @@ class FalcaoScraper(HTTPScraper):
                 (documento de fora da janela). Com ``retomada``, quando a
                 coleta para (por qualquer dos erros daqui) com alguma página
                 gravada, desta sessão ou de outra: ``.resultado`` traz o que
-                está na pasta, e o erro original fica em ``__cause__``.
+                está na pasta, e o erro original fica na cadeia de
+                ``__cause__`` (``causa_original(erro)`` chega a ele).
             RespostaInesperadaDaDivisaoError: Documento de fora da janela
                 na primeira janela da divisão, antes de qualquer outra
                 baixada: levanta sem o ``ColetaParcialError``.
