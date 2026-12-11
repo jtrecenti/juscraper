@@ -7,7 +7,9 @@ module). Fixtures are kept here so pytest picks them up automatically.
 from __future__ import annotations
 
 import functools
+import ipaddress
 import os
+import socket
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -42,9 +44,9 @@ def pytest_collection_modifyitems(config, items):
     """Dá a cada teste ``integration`` sem prazo próprio o prazo ``PRAZO_INTEGRACAO`` (pytest-timeout).
 
     Uma conexão lenta prendia a integração por horas (#441); com o prazo, só o
-    teste que estoura reprova. Offline e notebooks do ``--nbmake`` ficam de
-    fora. ``--timeout=N`` na linha de comando vale no lugar deste prazo
-    (``0`` desliga); ``@pytest.mark.timeout(N)`` ajusta um teste.
+    teste que estoura reprova. Os offline ficam com o ``timeout`` do
+    ``pyproject.toml``. ``--timeout=N`` na linha de comando vale no lugar
+    destes prazos (``0`` desliga); ``@pytest.mark.timeout(N)`` ajusta um teste.
     """
     if config.getoption("timeout") is not None:
         return
@@ -124,6 +126,59 @@ def _sem_tls_navegador(monkeypatch, request):
     if request.node.get_closest_marker("integration") is not None or "tls_real" in request.fixturenames:
         return
     monkeypatch.setattr("juscraper.courts._pje_api.base.montar_tls_navegador", lambda *_: None)
+
+
+def _loopback(host: object) -> bool:
+    """``localhost`` ou IP de loopback (``127.0.0.1``, ``::1``, ``::ffff:127.0.0.1``)."""
+    if host == "localhost":
+        return True
+    try:
+        endereco = ipaddress.ip_address(str(host))
+    except ValueError:
+        return False
+    return (getattr(endereco, "ipv4_mapped", None) or endereco).is_loopback
+
+
+@pytest.fixture(autouse=True)
+def _sem_rede_externa(monkeypatch, request):
+    """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
+
+    O erro sai no teardown porque o raspador registra a falha de rede na linha
+    e o teste passaria. Caso e limites: ``CONTRIBUTING.md`` > **CI da suíte
+    offline**.
+    """
+    if request.node.get_closest_marker("integration") is not None:
+        yield
+        return
+    tentativas: list[str] = []
+    getaddrinfo = socket.getaddrinfo
+
+    def barrar(alvo: object) -> None:
+        tentativas.append(repr(alvo))
+        raise OSError(f"teste offline tentou acessar a rede: {alvo!r}")
+
+    def getaddrinfo_local(host, *args, **kwargs):
+        if host is not None and not _loopback(host):
+            barrar(host)
+        return getaddrinfo(host, *args, **kwargs)
+
+    def so_loopback(original):
+        def conectar(sock, endereco):
+            if isinstance(endereco, tuple) and not _loopback(endereco[0]):
+                barrar(endereco)
+            return original(sock, endereco)
+        return conectar
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo_local)
+    monkeypatch.setattr(socket.socket, "connect", so_loopback(socket.socket.connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", so_loopback(socket.socket.connect_ex))
+    yield
+    if tentativas:
+        pytest.fail(
+            f"teste offline tentou acessar a rede ({', '.join(sorted(set(tentativas)))}); "
+            "simule a resposta com ``responses`` ou marque o teste ``integration``.",
+            pytrace=False,
+        )
 
 
 @pytest.fixture

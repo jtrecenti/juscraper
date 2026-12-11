@@ -150,6 +150,10 @@ Versões no CI: cada action tem a mesma versão em todos os workflows, e o Depen
 
 A perna marcada com `cobertura` na matriz mede a cobertura, publica o total e a tabela por arquivo no resumo da execução e reprova abaixo do `fail_under` de `[tool.coverage.report]`, no `pyproject.toml`: 94%, um ponto abaixo dos 95% medidos quando o workflow chegou (#101). O resumo é publicado também quando o piso reprova. Para conferir localmente, rodar a suíte inteira com `uv run pytest --cov`; num subconjunto, a cobertura total fica baixa e o piso reprova, então ali vale `--cov-fail-under=0`.
 
+Cada teste tem prazo de 300 s, local e no CI (`timeout` em `[tool.pytest.ini_options]`, do `pytest-timeout`). Os `integration` ficam com o `PRAZO_INTEGRACAO` do `tests/conftest.py` (600 s); os notebooks rodam com `--timeout=0`, e o prazo deles é o `--nbmake-timeout`, por célula. O teste que estoura reprova com `Failed: Timeout (>300.0s) from pytest-timeout`, com a linha em que parou no traceback e a pilha das outras threads em `Captured stdout call`, e a sessão segue: no log do job, procurar `Timeout (>`. Para reproduzir, rodar só esse teste (`uv run pytest "tests/<caminho>::<teste>"`); se ele passa sozinho, a espera depende do ambiente (rede, carga, outro teste do mesmo worker). Fica o método padrão, `signal`: o `thread` encerra o worker, e sob o xdist a pilha que ele imprime se perde, sobrando só `worker 'gw0' crashed while running ...`. Teste preso em código C que não devolve o controle ao Python escapa do `signal` e para no `timeout-minutes` do job.
+
+Os testes offline não acessam a rede. O fixture `_sem_rede_externa`, do `tests/conftest.py`, barra a conexão com host fora do loopback e dá erro no teardown do teste que a tentou (`teste offline tentou acessar a rede`), mesmo quando o código trata a falha de rede (o raspador a registra na linha e segue). Ele cobre o `socket` do Python (`requests`, `urllib3`); o `curl_cffi` conecta em C, mas não está no ambiente do CI, e os testes `tls_real` usam um falso. Caso: entre 07 e 11/12/2026, o job da suíte offline parou 4 vezes por volta de 40% e ficou parado até o limite do job (30 min) ou o cancelamento, em versões diferentes do Python. Os testes de schema liam os samples do TJPR com o `cjsg_parse` público, que busca no portal a ementa completa das linhas truncadas: de IP residencial o portal responde, e no runner a conexão ficava presa. Teste que precise de servidor usa um socket em `127.0.0.1`, como os de `tests/core/test_http.py`.
+
 ### Pirâmide de testes
 
 | Camada | Sufixo do arquivo | Marker | Quando construir |
@@ -200,6 +204,7 @@ pytest --nbmake docs/notebooks/ \
   --ignore=docs/notebooks/pdpj.ipynb \
   --ignore=docs/notebooks/tjmg.ipynb \
   --nbmake-timeout=300 \
+  --timeout=0 \
   -n auto
 ```
 
@@ -242,7 +247,7 @@ Ao mexer num tribunal ou agregador, rodar antes do PR os testes de integração,
 uv sync --extra dev --extra docs --extra waf --extra tls  # TJMG e TRF6: ver a nota do extra [captcha] em Notebooks; tls: TRF3 e cposg do TRF1
 uv run playwright install chromium               # navegador do extra waf (STF, TJPE)
 uv run pytest tests/<nome> -m integration
-uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300
+uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0
 uv run pytest tests/test_release_date_filter.py -m release -k <nome>
 ```
 

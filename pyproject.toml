@@ -391,6 +391,8 @@ markers = [
     "anti_bot: integration test prone to anti-bot blocking (e.g. Akamai on TRF PJe); a BotChallengeBlockedError is reported as xfail (env-dependent on the client IP), so a real regression still fails loudly",
 ]
 filterwarnings = ["error"]
+# Prazo por teste (pytest-timeout); ver CONTRIBUTING.md > CI da suíte offline.
+timeout = 300
 
 [tool.coverage.run]
 source = ["src"]
