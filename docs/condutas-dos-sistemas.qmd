@@ -303,6 +303,16 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fonte:* [#481](https://github.com/jtrecenti/juscraper/issues/481) (aberta, novembro de 2026).
 
+### Processo que aparece na busca e só abre com senha
+
+**O que o sistema faz.** No primeiro grau do eSAJ do TJCE, a busca pelo número de um processo restrito devolve a lista com o processo, como se ele fosse público. Ao abrir o processo, o portal mostra, com sinal de sucesso, um formulário que pede a senha, sem número, partes nem movimentações. O TJSP, no mesmo caso, responde que não há informações sobre o processo.
+
+**Por que passa despercebido.** A busca encontrou o processo e a página abriu sem erro. Um raspador que lê essa página registra o processo com todos os campos em branco, sem dizer por quê.
+
+**O efeito na pesquisa.** O processo entra na planilha como se tivesse sido coletado, mas vazio, e se mistura aos processos com dados faltantes por outros motivos. O juscraper passa a registrar esse caso como processo não encontrado na consulta pública, o mesmo tratamento do número inexistente, e avisa que o processo existe, mas só abre com a senha.
+
+*Fonte:* [#486](https://github.com/jtrecenti/juscraper/issues/486) (dezembro de 2026).
+
 ## Perguntas para fazer a qualquer base de dados judiciais
 
 1. O total que a base informa é exato, ou é um teto (10.000, 1.000)?

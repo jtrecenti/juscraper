@@ -263,7 +263,7 @@ class TestCPOPGUnit:
         def falhar(_caminho):
             raise com_nota(ValueError('marcação ilegível'), 'Os arquivos baixados ficaram em /tmp/x.')
 
-        monkeypatch.setattr('juscraper.courts.tjsp.cpopg_parse.cpopg_parse_single', falhar)
+        monkeypatch.setattr('juscraper.courts._esaj.cpopg_parse.cpopg_parse_single', falhar)
         with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):
             cpopg_parse_manager(str(tmp_path))
 

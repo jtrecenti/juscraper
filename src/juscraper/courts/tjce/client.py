@@ -2,11 +2,15 @@
 import requests
 
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
+from .._esaj.cpopg import EsajCpopgScraper
 from ._tls import _TJCETLSAdapter
 
 
-class TJCEScraper(EsajAcordaoCjsgScraper):
+class TJCEScraper(EsajCpopgScraper, EsajAcordaoCjsgScraper):
     """TJCE usa o eSAJ com adaptador TLS (SECLEVEL=1).
+
+    Oferece o ``cjsg``, o inteiro teor do acórdão e o ``cpopg``
+    (:mod:`juscraper.courts._esaj.cpopg`).
 
     O inteiro teor do acórdão sai direto do ``cd_acordao`` do cjsg
     (``cjsg/getArquivo.do``), sem login e sem captcha (sonda de 2026-11); ver

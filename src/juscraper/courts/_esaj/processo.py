@@ -4,11 +4,11 @@ O ``show.do``, a busca que cai direto no processo e o
 ``carregarMovimentacoesAjax.do`` respondem 200 também com a página de erro
 ("Não foi possível executar esta operação"), o formulário de busca e a sessão
 expirada. Lida ou gravada, essa página daria processo sem partes nem
-movimentações. As conferências daqui servem ao cpopg e ao cposg do TJSP e ao
+movimentações. As conferências daqui servem ao cpopg do eSAJ, ao cposg do TJSP e ao
 acórdão por processo (TJAC e TJSP), e levantam ``PaginaInesperadaError``
 (:func:`~juscraper.utils.pagination.exigir_pagina`). A página do tipo certo
 cuja marcação o código não lê (listagem sem processo, link sem código) levanta
-:class:`MarcacaoInesperadaError`: o cpopg e o cposg do TJSP refazem a busca na
+:class:`MarcacaoInesperadaError`: o cpopg e o cposg refazem a busca na
 primeira, que pode passar, e não na segunda, que daria o mesmo resultado.
 
 O fluxo da consulta de 2º grau (``search.do``, modal ou listagem, ``show.do``
@@ -39,7 +39,7 @@ SINAL_NAO_ENCONTRADO = "a consulta pública não mostra o número, que pode não
 """Sinal do ``nao_encontrado`` no aviso agregado, para ``sinal_nao_encontrado`` de ``avisar_falhas``.
 
 O eSAJ responde igual ao número inexistente e ao processo em segredo de
-justiça, que a consulta pública não mostra. Serve ao cpopg e ao cposg do TJSP
+justiça, que a consulta pública não mostra. Serve ao cpopg do eSAJ, ao cposg do TJSP
 e ao acórdão por processo.
 """
 
@@ -67,7 +67,7 @@ class MarcacaoInesperadaError(PaginaInesperadaError):
     processo sem ``cdProcesso`` e o cursor de movimentações que não avança.
     Ao contrário da página de outro tipo (a de erro do eSAJ com HTTP 200, a
     sessão perdida), um novo pedido devolveria a mesma marcação: o download
-    cpopg e cposg do TJSP não refaz a busca por ela. Vira o mesmo motivo
+    cpopg e cposg do eSAJ não refaz a busca por ela. Vira o mesmo motivo
     ``resposta_inesperada`` da classe base.
     """
 

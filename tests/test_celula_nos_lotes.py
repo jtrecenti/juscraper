@@ -38,7 +38,7 @@ LEITURA_DE_ESCALAR = frozenset({"isna", "notna", "isnull", "notnull", "isnan"})
 LEITURAS_DE_CELULA_LIBERADAS = {
     "core/celula.py": "o próprio helper: celula_vazia e _inteiro_exato",
     "courts/tjmt/parse.py": "a data do JSON do portal, depois de pd.to_datetime (NaT), não uma célula do usuário",
-    "courts/tjsp/client.py": "documento_publico da tabela que o parse do TJSP monta, não da tabela de entrada",
+    "courts/_esaj/cpopg.py": "documento_publico da tabela que o parse do cpopg do eSAJ monta, não da tabela de entrada",
 }
 
 

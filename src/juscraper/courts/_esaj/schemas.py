@@ -1,4 +1,4 @@
-"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS) e downloads em lote.
+"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS), ``cpopg`` e downloads em lote.
 
 O ``cjsg`` do TJSP diverge (``baixar_sg`` em vez de ``origem``, sem
 ``data_publicacao_*``) e tem schema próprio em
@@ -6,30 +6,37 @@ O ``cjsg`` do TJSP diverge (``baixar_sg`` em vez de ``origem``, sem
 tribunal construído sobre :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`.
 Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` servem às bases de
 :mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
-e :mod:`~juscraper.courts._esaj.sentenca`.
+e :mod:`~juscraper.courts._esaj.sentenca`. Os do ``cpopg`` servem a
+:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper` (TJAC, TJAL, TJAM,
+TJCE e TJSP); o TJSP acrescenta ``method``.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Any, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
+    CnjInputBase,
     CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     DiretorioMixin,
+    DownloadPecasMixin,
     IdFiltro,
     IdFiltroUnico,
+    OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
+from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.cnj import clean_cnj
+from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
 
 
@@ -229,3 +236,72 @@ class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
 
     caminho_sentenca: str | None = None
     motivo_falha: str | None = None
+
+
+class ConsultaPorCnjEsaj(CnjInputBase, RetomadaMixin):
+    """``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e, no TJSP, ``cposg``).
+
+    ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
+    de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
+    número sem 20 dígitos, ou que não é texto (a célula vazia), vira a linha
+    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
+    inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
+    colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
+    coleção levantam ``TypeError``.
+    """
+
+    id_cnj: Annotated[
+        list[Any],
+        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
+        ImpressaoNaIdentidade(),
+    ]
+
+
+class InputCPOPGDownloadEsaj(ConsultaPorCnjEsaj):
+    """Accepted input for ``cpopg_download`` do eSAJ (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`).
+
+    ``download_pecas`` exige ``baixar_movimentacoes``: os documentos vêm das
+    movimentações. ``diretorio`` não entra aqui: no ``_download`` ele só
+    troca a pasta do download.
+    """
+
+    baixar_movimentacoes: bool = True
+    download_pecas: bool = False
+
+    @model_validator(mode="after")
+    def _pecas_vem_das_movimentacoes(self) -> Self:
+        if self.download_pecas and not self.baixar_movimentacoes:
+            raise ValueError(
+                "download_pecas=True exige baixar_movimentacoes=True: os documentos vêm das movimentações."
+            )
+        return self
+
+
+class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
+    """Accepted input for ``cpopg`` do eSAJ (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`).
+
+    Além das regras de :class:`InputCPOPGDownloadEsaj`, ``download_pecas`` e
+    ``diretorio`` andam juntos: o ``cpopg`` apaga ao terminar a pasta em que
+    baixou, e os PDFs só ficam no ``diretorio``. O validador sobrescreve o de
+    :class:`~juscraper.schemas.DownloadPecasMixin`, que só avisaria do
+    ``diretorio`` sem ``download_pecas``.
+    """
+
+    @model_validator(mode="after")
+    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> Self:  # noqa: ARG002 - assinatura do validador sobrescrito
+        if self.download_pecas != (self.diretorio is not None):
+            raise ValueError(
+                "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
+                "cpopg apaga ao terminar a pasta em que baixou."
+            )
+        return self
+
+
+class OutputCPOPGEsaj(OutputCnjConsultaBase):
+    """Colunas observaveis em uma linha do DataFrame de ``cpopg`` do eSAJ.
+
+    ``cpopg`` retorna um dicionário de 4 DataFrames (``basicos``, ``partes``,
+    ``movimentacoes`` e ``peticoes_diversas``) — este schema captura a coluna
+    minima compartilhada (``id_cnj``, herdada). Campos especificos de
+    cada frame fluem via ``extra='allow'``.
+    """

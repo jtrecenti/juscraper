@@ -41,7 +41,7 @@ from juscraper.core.failures import (
 )
 from juscraper.core.pecas import PecasEncerradasError
 from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
-from juscraper.courts.tjsp._tentativas import falha_passageira
+from juscraper.courts._esaj.tentativas import falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_com_escopo, nos_da_arvore

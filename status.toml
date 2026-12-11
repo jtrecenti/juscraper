@@ -96,7 +96,15 @@ endpoints = ["cjsg", "listar_processos", "movimentacoes", "baixar_modais", "list
 sigla = "tjac"
 nome = "TJAC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
+
+[fontes.observacoes.cpopg]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L19"]
+motivo = "Retornou 1 processo, com id_processo e classe preenchidos e 24 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cpopg(id_cnj='0715474-89.2025.8.01.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False"
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -110,7 +118,15 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='
 sigla = "tjal"
 nome = "TJAL"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cpopg", "cjsg"]
+
+[fontes.observacoes.cpopg]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L184"]
+motivo = "Retornou 1 processo, com id_processo e classe preenchidos e 33 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cpopg(id_cnj='0724078-75.2026.8.02.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False"
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -124,7 +140,15 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='
 sigla = "tjam"
 nome = "TJAM"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cpopg", "cjsg"]
+
+[fontes.observacoes.cpopg]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L349"]
+motivo = "Retornou 1 processo, com id_processo e classe preenchidos e 31 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cpopg(id_cnj='0696361-10.2021.8.04.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False"
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -152,7 +176,15 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='
 sigla = "tjce"
 nome = "TJCE"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+
+[fontes.observacoes.cpopg]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L514"]
+motivo = "Retornou 1 processo, com id_processo e classe preenchidos e 48 movimentações lidas da página do processo; 6 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cpopg(id_cnj='0050879-05.2020.8.06.0119', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False"
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
