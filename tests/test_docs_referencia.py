@@ -9,8 +9,8 @@ página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
 CONTRIBUTING, item 16 de "Adding a new tribunal".
 
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
-``docs/notebooks/<sigla>.ipynb``, listado na seção "Examples" da barra lateral
-(em "Courts" ou "Aggregators", conforme o pacote), ou uma página própria
+``docs/notebooks/<sigla>.ipynb``, listado na seção "Exemplos" da barra lateral
+(em "Tribunais" ou "Agregadores", conforme o pacote), ou uma página própria
 declarada em ``PAGINA_PROPRIA``, com o motivo, que basta estar na barra
 lateral (o STF fica no topo, ao lado de "Setup and access"). Tribunal e
 agregador se separam como na tabela de cobertura (``scripts/tabela_cobertura.py``). A tabela de cobertura listava TRF1 e
@@ -36,8 +36,8 @@ PAGINA_PROPRIA = {
     # A página mostra a coleta com retomada, longa demais para um notebook: o código vai com `eval: false`.
     "stf": "stf.qmd",
 }
-# Grupo da tabela de cobertura -> seção de "Examples" na barra lateral.
-SECAO_DO_GRUPO = {"tribunais": "Courts", "agregadores": "Aggregators"}
+# Grupo da tabela de cobertura -> seção de "Exemplos" na barra lateral.
+SECAO_DO_GRUPO = {"tribunais": "Tribunais", "agregadores": "Agregadores"}
 
 
 def metodos_herdados(classe: type) -> list[str]:
@@ -113,7 +113,7 @@ def barra_lateral() -> dict[str, tuple[str, ...]]:
 
 @cache
 def secao_de_exemplo() -> dict[str, str]:
-    """Sigla -> seção de "Examples" em que o notebook dela fica, pelo grupo da tabela de cobertura."""
+    """Sigla -> seção de "Exemplos" em que o notebook dela fica, pelo grupo da tabela de cobertura."""
     return {sigla: SECAO_DO_GRUPO[grupo] for grupo, siglas in tabela_cobertura.cobertura().items() for sigla in siglas}
 
 
@@ -129,7 +129,7 @@ def test_raspador_registrado_tem_exemplo_na_barra_lateral(sigla):
         f"{sigla!r} não tem docs/{notebook}: escreva o notebook, ou declare a página de exemplo, com o motivo, "
         "em PAGINA_PROPRIA de tests/test_docs_referencia.py"
     )
-    esperado = ("Examples", secao_de_exemplo()[sigla])
+    esperado = ("Exemplos", secao_de_exemplo()[sigla])
     assert barra_lateral().get(notebook) == esperado, (
         f"docs/{notebook} precisa estar na barra lateral de docs/_quarto.yml, em {' > '.join(esperado)}"
     )

@@ -1,8 +1,6 @@
 ---
 title: "O que os sistemas dos tribunais fazem sem avisar"
 description: "Falta de padronização e condutas estranhas dos portais dos tribunais e das bases do CNJ, explicadas para quem não programa."
-# O site é em inglês (`lang: en` em _quarto.yml); esta página é em português.
-lang: pt
 ---
 
 Este texto é para quem usa dados do Judiciário sem programar: pesquisadores, procuradores, gestores públicos, servidores de tribunal e do CNJ. Ele reúne o que a equipe do juscraper encontrou nos sistemas dos tribunais e do CNJ ao longo da manutenção do pacote. Cada caso tem fonte pública (uma *issue* ou um *pull request* no GitHub do projeto), quase sempre com a medição feita no próprio portal.

@@ -14,9 +14,10 @@ tirada a docstring, é só ``raise NotImplementedError(...)``: os tribunais o
 mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
 As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de cada arquivo em
-``ARQUIVOS``, com títulos na língua do arquivo: o README é em português e
-``docs/`` é em inglês. O texto em volta, como os avisos dos portais bloqueados, continua
-editado à mão. ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
+``ARQUIVOS``, com títulos na língua do arquivo: o README é em português, e o
+``docs/index.qmd`` continua em inglês até a tradução da #415. O texto em
+volta, como os avisos dos portais bloqueados, continua editado à mão.
+``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ NOTEBOOKS_MANUAIS = {
     "tjce": RAIZ / "docs" / "notebooks" / "tjce.ipynb",
 }
 _LINHA_METODO = re.compile(r"\|\s*([a-z_]+(?:\s*/\s*[a-z_]+)*)\s*\|\s*(Yes|No)\s*\|")
-# Sem prosa no marcador: ele fica igual no README, em português, e em ``docs/``, em inglês.
+# Sem prosa no marcador: ele fica igual nos dois arquivos, qualquer que seja a língua de cada um.
 INICIO = "<!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->"
 FIM = "<!-- tabela-cobertura:fim -->"
 
