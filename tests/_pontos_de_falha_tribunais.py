@@ -253,7 +253,7 @@ def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
     except BaseException as erro:
         if erro is exc:
             return SOBE
-        # Antes do PARCIAL: o de dentro sem causa nem falhas vira a causa do novo (``causa_do_parcial``).
+        # Antes do PARCIAL: o de dentro também é a causa do novo, e o JUNTA diz mais.
         if isinstance(exc, ColetaParcialError) and isinstance(erro, ColetaParcialError):
             return JUNTA
         if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:

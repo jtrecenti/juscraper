@@ -45,7 +45,7 @@ from tests.helpers import run_filtro_data_unica, run_fim_da_janela, run_paginaca
 
 # Every tribunal registered in the public factory.
 TRIBUNAIS = [
-    "tjac", "tjal", "tjam", "tjap", "tjba", "tjce", "tjdft", "tjes",
+    "tjac", "tjal", "tjam", "tjba", "tjce", "tjdft", "tjes",
     "tjmg", "tjms", "tjmt", "tjpa", "tjpb", "tjpe", "tjpi",
     "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjsp",
     "tjto", "stm",
@@ -53,7 +53,6 @@ TRIBUNAIS = [
 
 # Tribunals where the date filter itself is broken. Remove once fixed.
 KNOWN_FILTRO_FAILURES = {
-    "tjap": "Tucujuris UI/backend does not expose date filtering (no date input exists)",
     "tjrj": "ASP.NET backend exposes only year-level filter (ano_inicio/ano_fim); "
             "InputCJSGTJRJ rejects data_julgamento_*/data_publicacao_* via extra=forbid (refs #143, #220)",
 }
@@ -61,9 +60,6 @@ KNOWN_FILTRO_FAILURES = {
 # Tribunals where pagination specifically is broken (usually HTTP errors
 # bubbling up on page 2). Subset of above for clarity.
 KNOWN_PAGINACAO_FAILURES = {
-    "tjap": "Tucujuris UI/backend does not expose date filtering; run_paginacao_data_unica "
-            "exhausts every date-filter set and re-raises TypeError (same root cause as "
-            "KNOWN_FILTRO_FAILURES).",
     "tjrj": "test passes data_julgamento_*/data_publicacao_* kwargs that TJRJ rejects via "
             "extra=forbid (granularidade so anual). Same root cause as KNOWN_FILTRO_FAILURES (refs #220).",
 }

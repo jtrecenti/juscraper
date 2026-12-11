@@ -41,10 +41,6 @@ SEM_INTEGRACAO: dict[str, str] = {
         "o token sai do login no gov.br, que pede uma pessoa (senha e segundo fator); "
         "não há credencial de serviço para o teste ao vivo usar"
     ),
-    "tjap.cjsg": (
-        "o portal exige o Cloudflare Turnstile (#279); o teste ao vivo segue como xfail não estrito, "
-        "e o XPASS avisa quando a coleta voltar"
-    ),
     "tjto.cjsg_ementa": (
         "o AWS WAF do TJTO bloqueia a 5ª requisição do mesmo IP, e a integração do TJTO "
         "já faz as 4 que cabem (ver o docstring de tests/tjto/test_cjsg.py); "

@@ -72,7 +72,6 @@ What each method takes and returns is in [Main methods](api-conventions.qmd#main
 | TJAC  | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL  | cpopg, cjsg |
 | TJAM  | cpopg, cjsg |
-| TJAP  | cjsg ⚠️ |
 | TJBA  | cjsg |
 | TJCE  | cpopg, cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT | cjsg |
@@ -114,7 +113,7 @@ The aggregators: DataJud is the CNJ public API of case metadata; ComunicaCNJ, th
 
 Some portals block automated access. The full account of each case, with the exceptions the scraper raises, is in [Blocked portals](setup.qmd#blocked-portals).
 
-> ⚠️ **TJAP — `cjsg` unavailable:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that the scraper does not solve, and `cjsg` raises an error with the explanation. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+> ⚠️ **TJAP — no scraper:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and without it the portal answers "A verificação de segurança falhou". The scraper was removed, and `jus.scraper("tjap")` raises an error with the explanation. See [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
 > ⚠️ **TJGO — no scraper:** since 12 November 2026 the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click and, without it, comes back empty, with no error message. The scraper was removed, and `jus.scraper("tjgo")` raises an error with the explanation. See [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
@@ -163,7 +162,6 @@ Tabelas geradas em 2026-12-11.
 | TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -299,16 +297,6 @@ Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no ce
 Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L653)
-
-#### TJAP: `cjsg`
-
-A busca foi bloqueada pela verificação de segurança e levantou TJAPSecurityCheckError. O bloqueio documentado anteriormente continua presente no cenário testado.
-
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjap').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L720) · [Evidência 2](https://github.com/jtrecenti/juscraper/issues/279) · [Evidência 3](https://github.com/jtrecenti/juscraper/pull/282)
-
-Exceção relacionada: juscraper.courts.tjap.exceptions.TJAPSecurityCheckError.
 
 #### TJBA: `cjsg`
 
@@ -615,7 +603,7 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 - [Setup and access](setup.qmd): optional dependencies, gov.br login and blocked portals;
 - [STF collection and checkpoints](stf.qmd): full collection of the STF;
 - [O que os sistemas fazem sem avisar](condutas-dos-sistemas.qmd) (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;
-- example notebooks for each court and aggregator, in the "Exemplos" section of the sidebar.
+- example notebooks for each court and aggregator, in the "Examples" section of the sidebar.
 
 ::: {.callout-warning title="Notebook runtime and Google Colab"}
 These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project's reference environment; a connection failure on Colab does not, by itself, indicate a `juscraper` regression.

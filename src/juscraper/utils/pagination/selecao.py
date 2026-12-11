@@ -119,10 +119,11 @@ def maior_pagina(paginas: Paginas) -> int:
 def paginas_unicas(paginas: Paginas) -> Sequence[int]:
     """As páginas pedidas na ordem pedida, cada uma uma vez só, na posição em que aparece primeiro.
 
-    Para o portal que não informa o total e por isso não corta a seleção com
-    :func:`paginas_no_intervalo` (TJAP), e para guardar a seleção num
-    checkpoint (STF). O ``range`` volta como veio, sem ser percorrido, porque
-    não repete página.
+    Para a seleção que não é cortada pelo total com
+    :func:`paginas_no_intervalo` (o cursor do DataJud, que conta as páginas
+    pedidas antes de saber o total), e para guardar a seleção num checkpoint
+    (STF). O ``range`` volta como veio, sem ser percorrido, porque não repete
+    página.
     """
     return _unicas(_pedidas_obrigatorias(paginas, "paginas_unicas"))
 

@@ -78,7 +78,7 @@ def test_envelope_de_erro_traz_url_e_corpo_na_mensagem(mocker):
     assert "status 200" in str(erro)
     assert f"Início do corpo: {ENVELOPE_DE_ERRO!r}" in str(erro)
     # Envelope de erro da API não é corpo fora do JSON esperado: fica fora do
-    # vocabulário, como os envelopes de erro do TJRS e do TJAP.
+    # vocabulário, como o envelope de erro do TJRS.
     with pytest.raises(TypeError):
         motivo_falha(erro)
     copia = pickle.loads(pickle.dumps(erro))

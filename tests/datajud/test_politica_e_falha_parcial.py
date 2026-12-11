@@ -15,7 +15,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 from tests._helpers import load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -145,7 +145,7 @@ def test_hits_none_apos_pagina_valida_preserva_resultado_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -165,7 +165,7 @@ def test_hits_total_string_na_primeira_pagina_gera_erro_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -193,7 +193,7 @@ def test_hits_hits_string_apos_pagina_valida_preserva_resultado_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -224,7 +224,7 @@ def test_hit_final_sem_dict_apos_pagina_valida_preserva_resultado_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -248,7 +248,7 @@ def test_pagina_intermediaria_com_hits_null_gera_erro_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -279,7 +279,7 @@ def test_pagina_vazia_antes_do_total_exato_gera_erro_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -305,7 +305,7 @@ def test_pagina_curta_antes_do_total_exato_gera_erro_parcial():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -399,7 +399,7 @@ def test_envelope_invalido_na_pagina_de_navegacao_gera_erro_parcial(resposta):
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -424,7 +424,7 @@ def test_hit_com_source_vazio_nao_encerra_coleta_silenciosamente():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 @responses.activate
@@ -460,8 +460,8 @@ def test_source_que_nao_e_objeto_gera_erro_em_vez_de_coluna_0():
     with pytest.raises(ColetaParcialError) as exc_info:
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10, mostrar_movs=True)
 
-    assert isinstance(exc_info.value.__cause__, TypeError)
-    assert "'_source'" in str(exc_info.value.__cause__)
+    assert isinstance(causa_original(exc_info.value), TypeError)
+    assert "'_source'" in str(causa_original(exc_info.value))
     assert exc_info.value.resultado.empty
 
 
@@ -500,7 +500,7 @@ def test_erro_parcial_informa_alias_pagina_total_e_causa():
     assert erro.falhas
     causas = [falha[2] for falha in erro.falhas if isinstance(falha[2], Exception)]
     assert causas
-    assert any(erro.__cause__ is causa for causa in causas)
+    assert any(causa_original(erro) is causa for causa in causas)
 
 
 # ---------------------------------------------------------------------------
@@ -647,7 +647,7 @@ def test_falha_na_primeira_pagina_lanca_erro_parcial_com_diagnostico(monkeypatch
     assert exc_info.value.resultado.empty
     assert len(exc_info.value.falhas) == 1
     assert isinstance(exc_info.value.falhas[0][2], Exception)
-    assert exc_info.value.__cause__ is exc_info.value.falhas[0][2]
+    assert causa_original(exc_info.value) is exc_info.value.falhas[0][2]
 
 
 def test_falha_no_meio_lanca_erro_parcial_preservando_contagem(monkeypatch):
@@ -663,7 +663,7 @@ def test_falha_no_meio_lanca_erro_parcial_preservando_contagem(monkeypatch):
     assert len(exc_info.value.resultado) == 20
     assert len(exc_info.value.falhas) == 1
     assert isinstance(exc_info.value.falhas[0][2], Exception)
-    assert exc_info.value.__cause__ is exc_info.value.falhas[0][2]
+    assert causa_original(exc_info.value) is exc_info.value.falhas[0][2]
 
 
 def test_total_truncado_pelo_elasticsearch_vira_pelo_menos(monkeypatch):
@@ -736,7 +736,7 @@ def test_total_da_pagina_1_segue_a_regra_de_contar_processos(monkeypatch, total)
     assert "página 1" in str(erro)
     assert "Resposta inválida: TypeError(\"Campo 'hits.total' da resposta DataJud" in str(erro)
     assert erro.resultado.empty
-    assert isinstance(erro.__cause__, TypeError)
+    assert isinstance(causa_original(erro), TypeError)
     assert contagem["error"].tolist() == ["json_invalido"]
 
 
@@ -759,7 +759,7 @@ def test_pagina_com_hits_null_apos_pagina_valida_lanca_erro_parcial(monkeypatch)
     ]
     assert len(erro.falhas) == 1
     assert isinstance(erro.falhas[0][2], Exception)
-    assert erro.__cause__ is erro.falhas[0][2]
+    assert causa_original(erro) is erro.falhas[0][2]
 
 
 def test_paginas_descartadas_antes_do_intervalo_nao_contam_como_recebidas(monkeypatch):
@@ -835,7 +835,7 @@ def test_termino_antes_do_total_exato_levanta_em_todo_modo_de_paginas(
     assert obtido == (esperado or [])
     assert "página 2" in str(erro)
     assert "de 25 encontrado(s)" in str(erro)
-    assert causa in str(erro.__cause__)
+    assert causa in str(causa_original(erro))
 
 
 @pytest.mark.parametrize("modo", MODOS_PAGINAS.values(), ids=MODOS_PAGINAS.keys())
@@ -915,7 +915,7 @@ def test_falha_na_pagina_2_diz_onde_parou_quanto_veio_e_por_que(monkeypatch, pag
     assert str(erro) == f"{_DIAGNOSTICO_PAGINA_2} {motivo}"
     assert len(erro.resultado) == 10
     [(_, _, recebida)] = erro.falhas
-    assert erro.__cause__ is recebida
+    assert causa_original(erro) is recebida
     assert (type(recebida), str(recebida)) == (type(causa), str(causa))
 
 

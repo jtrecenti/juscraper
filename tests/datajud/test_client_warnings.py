@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 
 
 @pytest.fixture()
@@ -63,7 +63,7 @@ class TestApiFailureRaisesPartialError:
         assert exc_info.value.resultado.empty
         assert len(exc_info.value.falhas) == 1
         assert exc_info.value.falhas[0][2] is causa
-        assert exc_info.value.__cause__ is causa
+        assert causa_original(exc_info.value) is causa
 
 
 class TestParseErrorEmitsWarning:

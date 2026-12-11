@@ -91,7 +91,6 @@ would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 | Tribunal and method | What the portal requires |
 |---|---|
 | TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
-| TJAP `cjsg` | `pesquisa`, `numero_processo`, `numero_acordao`, `numero_ano`, `relator`, `secretaria`, `classe`, `origem` or a `votacao` other than `"0"` |
 | TJMG `cjsg` | `pesquisa` (dates are not enough) |
 | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
@@ -159,8 +158,7 @@ A page listed twice is downloaded once, in the position where it first
 appears. When the portal reports the total, pages beyond it are not requested
 and are reported in a single warning on the scraper's logger
 (`juscraper.<sigla>`, such as `juscraper.tjsp` or `juscraper.falcao`).
-Exceptions: TJAP, which does not report the total, still requests an explicit
-page beyond the end from the portal; PDPJ and DataJud walk their cursor (it
+Exceptions: PDPJ and DataJud walk their cursor (it
 only moves forward) up to the largest requested page, return only the
 requested pages and stop silently at the end of the results.
 
@@ -185,13 +183,15 @@ When a page fails (after the retries) and another requested page was already
 downloaded, the search stops and raises
 `juscraper.core.exceptions.ColetaParcialError`: `.resultado` holds the pages
 downloaded so far, already parsed, in the format of the full return (a
-DataFrame, also in `*_download`), `__cause__` is the page's exception, and the
+DataFrame, also in `*_download`), `__cause__` is the page's exception (in TJPE
+`cjsg` without `meio_tramitacao`, the error of the failed `meio_tramitacao`
+search, which holds the page's exception; see **Per-row failures**), and the
 message lists the missing pages as a value for `paginas=` (PDPJ `pesquisa`,
 which follows a cursor and does not know the total, gives the first missing
 page). A
 failure on the first requested page is raised as is. This holds for every
 paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
-`pesquisa`; the eSAJ, Falcão (without `retomada`), STF, DataJud and TJAP keep their own loops (see
+`pesquisa`; the eSAJ, Falcão (without `retomada`), STF and DataJud keep their own loops (see
 **Per-row failures**).
 
 ### Page Size
@@ -337,21 +337,9 @@ tjsc.cjsg("dano moral", buscar_em="inteiro_teor")
 stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 ```
 
-### TJAP `cjsg`: from `votacao="Unanime"` to `votacao="Unânime"`
-
-The Tucujuris portal only recognizes `"Unânime"`, with the accent. On 15 Nov 2026, `votacao="Unanime"`, the spelling the docstring suggested up to 0.5.0, returned the same decisions as `"Maioria"`. `"Unanime"` now raises `ValidationError` before any request.
-
-```python
-# Before
-tjap.cjsg("dano", votacao="Unanime")
-
-# After
-tjap.cjsg("dano", votacao="Unânime")
-```
-
 ### Boolean filters are keyword-only
 
-Boolean parameters of `cjsg`/`cjsg_download` in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position raises `TypeError`.
+Boolean parameters of `cjsg`/`cjsg_download` in TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position raises `TypeError`.
 
 ```python
 # Before
@@ -414,7 +402,7 @@ df = df.rename(columns={
 })
 ```
 
-### TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
+### TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
 
 The filter names renamed in 0.3.0 were deprecated for one release cycle and
 are gone in 0.7.0. Passing an old name raises `TypeError`, listing the name.
@@ -423,7 +411,6 @@ The canonical name sends the same value to the portal.
 | Court | Old name | Canonical name |
 | --- | --- | --- |
 | TJPB, TJRN, TJRO | `nr_processo` | `numero_processo` |
-| TJAP | `numero_cnj` | `numero_processo` |
 | TJES, TJRO | `magistrado` | `relator` |
 | TJES, TJRO | `classe_judicial` | `classe` |
 | TJPE | `classe_cnj` | `classe` |
@@ -812,15 +799,13 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `listar_comunicacoes` and Falcão `listar_decisoes` and
   `listar_decisoes_download`.
   It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
-  and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
+  and TJMS; `cjpg` of TJSP and TJMS). There, the
   pages go to the folder as Parquet tables instead of HTML files, and with
   `auto_chunk` each window is stored apart: a resume skips the windows
   already complete, the collection stops at the first window that fails
   (without `retomada`, it moves on to the others), and decisions repeated
   across windows are dropped from the result and from the partial result
-  (`cjsg_parse` on the folder returns every row). TJAP does not publish
-  the total: a short page already stored ends the resume without a request,
-  and there is no warning of a changed total.
+  (`cjsg_parse` on the folder returns every row).
   STF `listar_decisoes` uses the same folder format, with each date window
   of its full collection stored apart (see "STF collection and checkpoints").
   A folder written by juscraper 0.6.0 or earlier in the old STF format
@@ -902,8 +887,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   interrupted list of an index. A complete collection does not start over:
   where the portal opens the search on page 1 (TJMG, TJPE, TJRJ, TJRR,
   TRF3), the resume still reads the current total and only warns, and the
-  folder stays as the session that completed it left it. TJAP publishes no
-  total. The cursor searches (DataJud `listar_processos`, PDPJ `pesquisa`)
+  folder stays as the session that completed it left it. The cursor searches (DataJud `listar_processos`, PDPJ `pesquisa`)
   only warn and go on from the stored cursor: the cursor is a position in
   the index order, not a page number, and starting over would download the
   whole search again; in DataJud, a cursor that ends before the current
@@ -1382,6 +1366,15 @@ other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
 pages, rows or windows (also when a `*_download` method, which returns raw
 pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
+`erro.__cause__` is the exception of the first failure. When the
+`ColetaParcialError` of one stage becomes the error of another (TJPE `cjsg`
+without `meio_tramitacao`, which runs one search per `meio_tramitacao`; each
+alias of DataJud `listar_processos`; Falcão `listar_decisoes` with a
+`retomada=` folder in the old format), the outer error's `__cause__` is the
+inner `ColetaParcialError`, whose `__cause__` is the original exception, so the
+traceback shows both stages. `juscraper.core.exceptions.causa_original(erro)`
+walks the chain down to the original exception, however many stages there
+are; read the original failure with it rather than with `__cause__`.
 
 ## Portal behaviors that look like bugs
 

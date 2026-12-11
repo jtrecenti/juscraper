@@ -22,7 +22,7 @@ import responses
 from juscraper.aggregators.falcao._checkpoint import coletar_na_pasta_antiga
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
 from tests._helpers import query_param_subset_matcher
 from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import (
@@ -503,12 +503,37 @@ def test_checkpoint_dir_e_resume_deprecados_seguem_como_retomada(falcao, tmp_pat
         falcao.listar_decisoes("dano moral", retomada=checkpoint, checkpoint_dir=checkpoint)
 
 
+def test_coleta_parcial_entra_na_cadeia_da_saida_pela_pasta(tmp_path):
+    """O ``ColetaParcialError`` da coleta é o ``__cause__`` do da pasta, e o dele, a falha da página.
+
+    Antes, o de fora apontava direto para a falha, e o de dentro sumia da
+    cadeia. A mensagem cita a falha, e não o de dentro.
+    """
+    causa = requests.ConnectionError("caiu")
+    parcial = ColetaParcialError("Falcao: a coleta parou.", resultado=pd.DataFrame(), falhas=[(None, None, causa)])
+    parcial.__cause__ = causa
+    inp = InputListarDecisoesFalcao(pesquisa="dano", retomada=str(tmp_path / "pasta"), ordenacao="menos_recente")
+
+    def coletar(*_args, **_kwargs):
+        raise parcial
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # o aviso da ordem instável da busca
+        with pytest.raises(ColetaParcialError, match=r"\(ConnectionError\('caiu'\)\)") as erro:
+            coletar_na_pasta_antiga(
+                inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
+            )
+
+    assert erro.value.__cause__ is parcial
+    assert causa_original(erro.value) is causa
+
+
 @pytest.mark.parametrize("com_falha", [True, False], ids=["causa-da-1a-falha", "sem-falhas"])
 def test_coleta_parcial_sem_causa_na_pasta_nao_apaga_a_cadeia(tmp_path, com_falha):
-    """O ``ColetaParcialError`` da coleta sem ``__cause__`` não vira ``from None`` na saída pela pasta.
+    """O ``ColetaParcialError`` da coleta entra na cadeia da saída pela pasta, com ou sem ``__cause__``.
 
-    Sem causa, vale a exceção da primeira falha; sem falhas, o próprio
-    parcial. Antes, ``from erro.__cause__`` com ``None`` apagava a cadeia.
+    O de fora aponta para o de dentro, e ``causa_original`` segue dele para
+    a exceção da primeira falha; sem falhas, para nele.
     """
     causa = requests.ConnectionError("caiu")
     parcial = ColetaParcialError(
@@ -526,4 +551,7 @@ def test_coleta_parcial_sem_causa_na_pasta_nao_apaga_a_cadeia(tmp_path, com_falh
                 inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
             )
 
-    assert erro.value.__cause__ is (causa if com_falha else parcial)
+    assert erro.value.__cause__ is parcial
+    assert causa_original(erro.value) is (causa if com_falha else parcial)
+    # A mensagem cita a falha original, e não o de dentro.
+    assert ("ConnectionError('caiu')" if com_falha else "ColetaParcialError") in str(erro.value)

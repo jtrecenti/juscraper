@@ -15,7 +15,7 @@ mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
 As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de cada arquivo em
 ``ARQUIVOS``, com títulos na língua do arquivo: o README é em português e
-``docs/`` é em inglês. O texto em volta, como a nota sobre o CAPTCHA do TJAP, continua
+``docs/`` é em inglês. O texto em volta, como os avisos dos portais bloqueados, continua
 editado à mão. ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
 
@@ -80,9 +80,6 @@ SUFIXOS_DE_ETAPA = ("_download", "_parse")
 
 # O registro que ``jus.scraper()`` consulta: um raspador fora dele não é público.
 REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disable=protected-access
-
-# Marca ao lado do método, explicada em nota fora do bloco gerado.
-MARCAS = {("tjap", "cjsg"): "⚠️"}
 
 # Nome exibido dos agregadores; os tribunais usam a sigla em maiúsculas.
 NOMES_AGREGADORES = {
@@ -192,12 +189,8 @@ def _linhas(raspadores: list[dict[str, object]]) -> list[tuple[str, str]]:
         metodos = raspador["metodos"]
         if not isinstance(metodos, list):
             raise TypeError(f"metodos de {raspador['sigla']} deveria ser lista: {metodos!r}")
-        linhas.append((str(raspador["nome"]), _celula(str(raspador["sigla"]), metodos)))
+        linhas.append((str(raspador["nome"]), ", ".join(metodos)))
     return linhas
-
-
-def _celula(sigla: str, metodos: list[str]) -> str:
-    return ", ".join(f"{metodo} {MARCAS[sigla, metodo]}" if (sigla, metodo) in MARCAS else metodo for metodo in metodos)
 
 
 def bloco(grupos: dict[str, dict[str, list[str]]], titulos: tuple[str, str, str, str, str]) -> str:

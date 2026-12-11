@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
 from tests._helpers import load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -156,7 +156,7 @@ def test_pagina_que_repete_a_anterior_levanta_com_as_anteriores(monkeypatch):
     with pytest.raises(ColetaParcialError, match=r"página 2 da busca devolveu o mesmo cursor") as exc_info:
         jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
 
-    assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
+    assert isinstance(causa_original(exc_info.value), PaginaInesperadaError)
     assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
     assert len(calls) == 2
 
