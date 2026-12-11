@@ -129,7 +129,7 @@ Some portals block automated access. The full account of each case, with the exc
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-10.
+Tabelas geradas em 2026-12-11.
 
 [Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
 
@@ -147,17 +147,17 @@ Tabelas geradas em 2026-12-10.
 | STM | `pautas` | Não verificado | - | - |
 | STM | `baixar_inteiro_teor` | Não verificado | - | - |
 | STM | `baixar_inteiros_teores` | Não verificado | - | - |
-| TJAC | `cpopg` | Não verificado | - | - |
+| TJAC | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
-| TJAL | `cpopg` | Não verificado | - | - |
+| TJAL | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJAM | `cpopg` | Não verificado | - | - |
+| TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAP | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJCE | `cpopg` | Não verificado | - | - |
+| TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |
@@ -244,6 +244,14 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_d
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469)
 
+#### TJAC: `cpopg`
+
+Retornou 1 processo, com id_processo e classe preenchidos e 24 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cpopg(id_cnj='0715474-89.2025.8.01.0001', download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L19)
+
 #### TJAC: `cjsg`
 
 Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
@@ -252,6 +260,14 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L519)
 
+#### TJAL: `cpopg`
+
+Retornou 1 processo, com id_processo e classe preenchidos e 33 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cpopg(id_cnj='0724078-75.2026.8.02.0001', download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L184)
+
 #### TJAL: `cjsg`
 
 Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
@@ -259,6 +275,14 @@ Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no ce
 Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586)
+
+#### TJAM: `cpopg`
+
+Retornou 1 processo, com id_processo e classe preenchidos e 31 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cpopg(id_cnj='0696361-10.2021.8.04.0001', download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L349)
 
 #### TJAM: `cjsg`
 
@@ -285,6 +309,14 @@ Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no ce
 Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L762)
+
+#### TJCE: `cpopg`
+
+Retornou 1 processo, com id_processo e classe preenchidos e 48 movimentações lidas da página do processo; 6 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+
+Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cpopg(id_cnj='0050879-05.2020.8.06.0119', download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L514)
 
 #### TJCE: `cjsg`
 
