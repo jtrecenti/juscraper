@@ -377,3 +377,50 @@ def test_filtros_de_caminho_apontam_para_arquivos_existentes():
     ]
     assert padroes
     assert [padrao for padrao in padroes if not any(RAIZ.glob(padrao))] == []
+
+
+@functools.cache
+def workflow(nome):
+    return yaml.safe_load((RAIZ / ".github/workflows" / nome).read_text(encoding="utf-8"))
+
+
+def passos_com_action():
+    """Cada passo com ``uses:``, como ``(workflow, repo da action, versão, with)``.
+
+    O repo é ``dono/nome``: ``actions/cache/save`` e ``actions/cache`` são a
+    mesma action e andam na mesma versão.
+    """
+    for caminho in WORKFLOWS:
+        for job in workflow(caminho.name)["jobs"].values():
+            for passo in job.get("steps", []):
+                if "uses" in passo:
+                    action, _, versao = passo["uses"].partition("@")
+                    yield caminho.name, "/".join(action.split("/")[:2]), versao, passo.get("with") or {}
+
+
+def test_cada_action_tem_uma_so_versao_em_todos_os_workflows():
+    # Um workflow que fica para trás na versão de uma action roda com outro
+    # comportamento e passa despercebido (docs.yml e publish.yml ficaram no
+    # checkout@v4 e no setup-uv@v3 enquanto os demais subiam).
+    versoes = defaultdict(set)
+    for _, action, versao, _ in passos_com_action():
+        versoes[action].add(versao)
+    assert {action: sorted(vs) for action, vs in versoes.items() if len(vs) > 1} == {}
+
+
+def test_versao_do_uv_vem_da_mesma_regra_em_todos_os_workflows():
+    # Sem `version` nem `version-file`, o setup-uv escolhe o uv do mesmo jeito
+    # em todo workflow; fixar a versão num só deixa esse workflow com outro uv.
+    fixadas = [
+        f"{nome}: {com}"
+        for nome, action, _, com in passos_com_action()
+        if action == "astral-sh/setup-uv" and {"version", "version-file"} & set(com)
+    ]
+    assert fixadas == []
+
+
+def test_publicacao_da_documentacao_roda_uma_de_cada_vez():
+    # Motivo no próprio docs.yml (run 48627258601, 10/12/2026).
+    concorrencia = workflow("docs.yml")["concurrency"]
+    assert "${{" not in concorrencia["group"]
+    assert concorrencia["cancel-in-progress"] is False
