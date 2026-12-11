@@ -4,13 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ...core.failures import (
-    MOTIVO_RESPOSTA_PARCIAL,
-    ErroComMotivo,
-    anotar_falhas_anteriores,
-    descrever_erro,
-)
-from .chave import explicar_chave_recusada
+from ...core.failures import MOTIVO_RESPOSTA_PARCIAL, ErroComMotivo
 from .paginacao import _descrever_resposta_parcial
 from .parse import contagem_da_resposta
 
@@ -52,17 +46,3 @@ def linha_da_contagem(tribunal_sigla: str, alias: str, api_response: dict[str, A
     except TypeError as exc:  # ``json_invalido``, como no JusBR e na PDPJ
         raise ContagemForaDaFormaError(str(exc)) from exc
     return {"tribunal": tribunal_sigla, "alias": alias, "count": count, "relation": relation, "error": None}
-
-
-def anotar_chave_recusada(
-    exc: Exception, falhas: list[tuple[str, BaseException]], *, chave_padrao: bool
-) -> None:
-    """Anota no 401 da contagem as ``falhas`` anteriores e o que fazer.
-
-    Cada falha anterior, ``(alias, exceção)``, entra na nota pela exceção
-    (:func:`~juscraper.core.failures.descrever_erro`), e não pelo motivo da
-    coluna ``error``.
-    """
-    anteriores = [f"{alias}: {descrever_erro(erro)}" for alias, erro in falhas]
-    anotar_falhas_anteriores(exc, anteriores, "contagem(ns) de tribunal")
-    exc.add_note(explicar_chave_recusada(exc, chave_padrao=chave_padrao))
