@@ -66,7 +66,7 @@ from .paginacao import (
     _verificar_pagina_vazia,
     _verificar_resposta_parcial,
 )
-from .parse import COLUNAS_BUSCA_VAZIA, parse_datajud_api_response
+from .parse import COLUNAS_BUSCA_VAZIA, TotalDaConsulta, parse_datajud_api_response
 from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 
 if TYPE_CHECKING:
@@ -222,7 +222,7 @@ def _conferir_busca(
     api_response: dict[str, Any],
     hits: list[dict[str, Any]],
     effective_size: int,
-    total_info: dict[str, Any] | None,
+    total_info: TotalDaConsulta | None,
     contexto: tuple[_FimPagina, int, bool],
 ) -> None:
     """Conferências da busca entregue: resposta parcial e, no fim do cursor, término prematuro.
@@ -909,7 +909,7 @@ class DatajudScraper(HTTPScraper):
         inp: InputListarProcessosDataJud,
         paginas: Paginas | None,
         coleta: ColetaPorCursor[pd.DataFrame],
-    ) -> Iterator[tuple[int, dict[str, Any], dict[str, Any] | None, int, dict[str, Any] | None]]:
+    ) -> Iterator[tuple[int, dict[str, Any], TotalDaConsulta | None, int, dict[str, Any] | None]]:
         """Percorre o cursor físico até a última página necessária.
 
         Entrega cada busca com o número da página de ``tamanho_pagina`` a que
@@ -943,7 +943,7 @@ class DatajudScraper(HTTPScraper):
         size_maximo = tamanho_pagina
         last_page = None if paginas is None else maior_pagina(paginas)
         current_page = percorridos // tamanho_pagina + 1
-        total_info: dict[str, Any] | None = None
+        total_info: TotalDaConsulta | None = None
         folga = 0
         intervalo = IntervaloEntrePedidos()  # entre as buscas do alias: o tempo do consumidor abate da espera
         while _pagina_por_buscar(current_page, last_page):
@@ -962,15 +962,11 @@ class DatajudScraper(HTTPScraper):
             _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
-                total_base, folga = _base_e_folga(total_base, total_info["value"])
+                total_base, folga = _base_e_folga(total_base, total_info.value)
             effective_size = query_payload["size"]
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
-            next_search_after = _next_search_after(
-                api_response,
-                alias=alias,
-                effective_size=effective_size,
-            )
+            next_search_after = _next_search_after(hits, alias=alias, effective_size=effective_size)
             recebidos_antes = recebidos
             if pagina_pedida(paginas, current_page):
                 recebidos += len(hits)
@@ -984,7 +980,7 @@ class DatajudScraper(HTTPScraper):
             if coleta.na_pasta:  # antes do ``yield``: a busca que falha não vai para a pasta
                 conferir()
             # Só a primeira busca da sessão, e depois das conferências: o total da resposta parcial não conta.
-            coleta.observar(-(-total_info["value"] // tamanho_pagina), total_info["value"])
+            coleta.observar(-(-total_info.value // tamanho_pagina), total_info.value)
             yield current_page, api_response, total_info, recebidos_antes, _estado_do_cursor(
                 next_search_after, percorridos, recebidos, total_base,
             )
