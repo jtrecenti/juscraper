@@ -24,8 +24,10 @@ desses casos.
 import ast
 import inspect
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 from collections.abc import Iterator
@@ -41,6 +43,9 @@ from tests.test_docs_interlinks import _docstrings
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
 FILTRO = DOCS / "sphinx_roles.lua"
+#: Prazo, em segundos, de cada ``quarto pandoc``. Leva ~1 s; com a máquina em
+#: load acima de 100 e 32 chamadas simultâneas, até ~8 s.
+PRAZO_DO_QUARTO = 60
 
 # Trecho de código Markdown: sequência de crases, conteúdo, a mesma sequência.
 _TRECHO_DE_CODIGO = re.compile(r"(`+)(.+?)\1", re.DOTALL)
@@ -133,20 +138,41 @@ def _alvos_pelo_espelho(texto: str) -> list[str]:
     return [alvo for _, alvo in sorted(alvos)]
 
 
-def _alvos_pelo_filtro(texto: str) -> list[str]:
-    """Alvos de link que o filtro Lua cria, rodando-o no Pandoc do Quarto."""
+def _alvos_pelo_filtro(texto: str, filtro: Path = FILTRO) -> list[str]:
+    """Alvos de link que o filtro Lua cria, rodando-o no Pandoc do Quarto.
+
+    Se o ``quarto pandoc`` falhar ou passar de ``PRAZO_DO_QUARTO``, o teste
+    reprova com o código de saída e o stderr dele, que a ``CalledProcessError``
+    de ``check=True`` não mostra.
+    """
     # A saída vai para arquivo porque o ``quarto pandoc`` do Quarto 1.6, versão
     # que o CI da documentação usa, escreve no stderr quando o stdout não é um
     # terminal; o 1.10 escreve no stdout. Com ``-o``, as duas gravam no arquivo.
     with tempfile.TemporaryDirectory() as pasta:
         destino = Path(pasta) / "saida.json"
-        subprocess.run(
-            ["quarto", "pandoc", "-f", "markdown", "-t", "json", "--lua-filter", str(FILTRO), "-o", str(destino)],
-            input=texto,
-            capture_output=True,
+        comando = ["quarto", "pandoc", "-f", "markdown", "-t", "json", "--lua-filter", str(filtro), "-o", str(destino)]
+        # O ``quarto`` é um script que chama o deno, e este o pandoc, sem
+        # ``exec``: no prazo estourado, mata-se o grupo inteiro, não só o script.
+        with subprocess.Popen(
+            comando,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            check=True,
-        )
+            start_new_session=True,
+        ) as processo:
+            try:
+                stdout, stderr = processo.communicate(texto, timeout=PRAZO_DO_QUARTO)
+            except subprocess.TimeoutExpired:
+                os.killpg(processo.pid, signal.SIGKILL)
+                stdout, stderr = processo.communicate()
+                pytest.fail(f"`quarto pandoc` passou de {PRAZO_DO_QUARTO} s: {comando}\nstderr:\n{stderr}")
+        if processo.returncode != 0 or not destino.exists():
+            pytest.fail(
+                f"`quarto pandoc` saiu com código {processo.returncode}"
+                f"{'' if destino.exists() else ' e não gravou a saída'}: {comando}\n"
+                f"stderr:\n{stderr}\nstdout:\n{stdout}"
+            )
         saida = destino.read_text(encoding="utf-8")
     alvos: list[str] = []
 
@@ -371,3 +397,16 @@ def test_filtro_lua_converte_como_o_espelho(texto, esperado):
     if shutil.which("quarto") is None:
         pytest.skip("quarto não está no PATH")
     assert _alvos_pelo_filtro(texto) == esperado
+
+
+def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
+    # Uma falha do ``quarto pandoc`` sob carga ficou só com o nome do teste:
+    # a ``CalledProcessError`` não trazia o stderr (CONTRIBUTING > Tests).
+    if shutil.which("quarto") is None:
+        pytest.skip("quarto não está no PATH")
+    quebrado = tmp_path / "quebrado.lua"
+    quebrado.write_text('error("filtro quebrado de propósito")\n', encoding="utf-8")
+    with pytest.raises(pytest.fail.Exception) as falha:
+        _alvos_pelo_filtro("texto", quebrado)
+    assert "saiu com código" in str(falha.value)
+    assert "filtro quebrado de propósito" in str(falha.value)
