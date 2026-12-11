@@ -1382,6 +1382,15 @@ other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
 pages, rows or windows (also when a `*_download` method, which returns raw
 pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
+`erro.__cause__` is the exception of the first failure. When the
+`ColetaParcialError` of one stage becomes the error of another (TJPE `cjsg`
+without `meio_tramitacao`, which runs one search per `meio_tramitacao`; each
+alias of DataJud `listar_processos`; Falcão `listar_decisoes` with a
+`retomada=` folder in the old format), the outer error's `__cause__` is the
+inner `ColetaParcialError`, whose `__cause__` is the original exception, so the
+traceback shows both stages. `juscraper.core.exceptions.causa_original(erro)`
+walks the chain down to the original exception, however many stages there
+are; read the original failure with it rather than with `__cause__`.
 
 ## Portal behaviors that look like bugs
 
