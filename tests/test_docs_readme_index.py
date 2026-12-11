@@ -41,7 +41,7 @@ SECOES = {
 # Seções que só o site tem: história e créditos, que não ajudam a escolher a biblioteca.
 SO_NO_INDEX = ["About"]
 # Extras do pyproject.toml que não são para quem usa a biblioteca.
-EXTRAS_INTERNOS = {"dev", "docs", "web"}
+EXTRAS_INTERNOS = {"dev", "docs"}
 
 _TITULO = re.compile(r"^#{1,6} (.+)$", re.MULTILINE)
 _AVISO = re.compile(r"^> ⚠️ \*\*(\w+) —", re.MULTILINE)
