@@ -5,8 +5,10 @@ mesma página em inglês. A tabela de cobertura, gerada, tem a guarda de
 ``tests/test_tabela_cobertura.py``; o texto escrito à mão em volta dela é
 conferido aqui: as seções em par, com os mesmos links; os avisos ⚠️ com o
 relato completo em ``docs/setup.qmd``; os extras da página contra o
-``pyproject.toml``; e links e âncoras que existem. As regras estão no
-``CONTRIBUTING.md`` (**Recusa e bloqueio do portal** e **Extra opcional ausente**).
+``pyproject.toml``; e links e âncoras que existem, também em
+``docs/condutas-dos-sistemas.qmd``, que liga ao relato técnico dos bloqueios.
+As regras estão no ``CONTRIBUTING.md`` (**Recusa e bloqueio do portal** e
+**Extra opcional ausente**).
 """
 import re
 import tomllib
@@ -22,6 +24,7 @@ DOCS = RAIZ / "docs"
 README = RAIZ / "README.md"
 INDEX = DOCS / "index.qmd"
 SETUP = DOCS / "setup.qmd"
+CONDUTAS = DOCS / "condutas-dos-sistemas.qmd"
 SITE = "https://jtrecenti.github.io/juscraper/"
 tabela_cobertura = carregar_script("tabela_cobertura", RAIZ / "scripts" / "tabela_cobertura.py")
 
@@ -126,7 +129,7 @@ def test_extras_documentados():
     assert na_pagina == extras, "docs/setup.qmd > Optional extras lista cada extra do pyproject.toml"
 
 
-@pytest.mark.parametrize("origem", [README, INDEX, SETUP], ids=lambda p: p.name)
+@pytest.mark.parametrize("origem", [README, INDEX, SETUP, CONDUTAS], ids=lambda p: p.name)
 def test_links_apontam_para_o_que_existe(origem):
     quebrados = []
     for destino, fragmento in _links(origem, _texto(origem)):
