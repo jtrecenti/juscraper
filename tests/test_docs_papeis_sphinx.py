@@ -22,11 +22,15 @@ desses casos.
 """
 
 import ast
+import contextlib
 import inspect
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -41,6 +45,10 @@ from tests.test_docs_interlinks import _docstrings
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
 FILTRO = DOCS / "sphinx_roles.lua"
+#: Prazo, em segundos, de cada ``quarto pandoc``. Leva ~1 s; com a máquina em
+#: load acima de 100 e 32 chamadas simultâneas, até ~8 s.
+PRAZO_DO_QUARTO = 60
+requer_quarto = pytest.mark.skipif(shutil.which("quarto") is None, reason="quarto não está no PATH")
 
 # Trecho de código Markdown: sequência de crases, conteúdo, a mesma sequência.
 _TRECHO_DE_CODIGO = re.compile(r"(`+)(.+?)\1", re.DOTALL)
@@ -133,20 +141,42 @@ def _alvos_pelo_espelho(texto: str) -> list[str]:
     return [alvo for _, alvo in sorted(alvos)]
 
 
-def _alvos_pelo_filtro(texto: str) -> list[str]:
-    """Alvos de link que o filtro Lua cria, rodando-o no Pandoc do Quarto."""
+def _alvos_pelo_filtro(texto: str, filtro: Path = FILTRO) -> list[str]:
+    """Alvos de link que o filtro Lua cria, rodando-o no Pandoc do Quarto.
+
+    Falha ou prazo estourado (``PRAZO_DO_QUARTO``) reprovam com o motivo, o
+    comando, o stderr e o stdout do ``quarto pandoc``.
+    """
     # A saída vai para arquivo porque o ``quarto pandoc`` do Quarto 1.6, versão
     # que o CI da documentação usa, escreve no stderr quando o stdout não é um
     # terminal; o 1.10 escreve no stdout. Com ``-o``, as duas gravam no arquivo.
     with tempfile.TemporaryDirectory() as pasta:
         destino = Path(pasta) / "saida.json"
-        subprocess.run(
-            ["quarto", "pandoc", "-f", "markdown", "-t", "json", "--lua-filter", str(FILTRO), "-o", str(destino)],
-            input=texto,
-            capture_output=True,
+        comando = ["quarto", "pandoc", "-f", "markdown", "-t", "json", "--lua-filter", str(filtro), "-o", str(destino)]
+        # O ``quarto`` é um script que chama o deno, e este o pandoc, sem
+        # ``exec``: no prazo estourado, mata-se o grupo inteiro, não só o script.
+        with subprocess.Popen(
+            comando,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            check=True,
-        )
+            start_new_session=True,
+        ) as processo:
+            try:
+                stdout, stderr = processo.communicate(texto, timeout=PRAZO_DO_QUARTO)
+                motivo = f"saiu com código {processo.returncode}"
+            except subprocess.TimeoutExpired:
+                if sys.platform == "win32":
+                    processo.kill()
+                else:
+                    # o grupo pode ter acabado no mesmo instante em que o prazo estourou
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
+                        os.killpg(processo.pid, signal.SIGKILL)
+                stdout, stderr = processo.communicate()
+                motivo = f"passou de {PRAZO_DO_QUARTO} s"
+        if processo.returncode != 0:
+            pytest.fail(f"`quarto pandoc` {motivo}: {comando}\nstderr:\n{stderr}\nstdout:\n{stdout}")
         saida = destino.read_text(encoding="utf-8")
     alvos: list[str] = []
 
@@ -364,10 +394,30 @@ def test_espelho_python_do_filtro(texto, esperado):
     assert _alvos_pelo_espelho(texto) == esperado
 
 
+@requer_quarto
 @pytest.mark.parametrize(("texto", "esperado"), AMOSTRAS)
 def test_filtro_lua_converte_como_o_espelho(texto, esperado):
     # O gate das docstrings confia no espelho; este teste prende o espelho ao
     # comportamento real do filtro quando o Quarto está instalado.
-    if shutil.which("quarto") is None:
-        pytest.skip("quarto não está no PATH")
     assert _alvos_pelo_filtro(texto) == esperado
+
+
+@requer_quarto
+def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
+    # Uma falha do ``quarto pandoc`` sob carga ficou só com o nome do teste,
+    # sem o stderr (CONTRIBUTING > Tests).
+    quebrado = tmp_path / "quebrado.lua"
+    quebrado.write_text('error("filtro quebrado de propósito")\n', encoding="utf-8")
+    with pytest.raises(pytest.fail.Exception) as falha:
+        _alvos_pelo_filtro("texto", quebrado)
+    assert "saiu com código" in str(falha.value)
+    assert "filtro quebrado de propósito" in str(falha.value)
+
+
+@requer_quarto
+def test_prazo_estourado_reprova_com_o_comando(monkeypatch):
+    monkeypatch.setitem(globals(), "PRAZO_DO_QUARTO", 0.01)
+    with pytest.raises(pytest.fail.Exception) as falha:
+        _alvos_pelo_filtro("texto")
+    assert "passou de 0.01 s" in str(falha.value)
+    assert str(FILTRO) in str(falha.value)
