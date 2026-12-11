@@ -185,7 +185,9 @@ When a page fails (after the retries) and another requested page was already
 downloaded, the search stops and raises
 `juscraper.core.exceptions.ColetaParcialError`: `.resultado` holds the pages
 downloaded so far, already parsed, in the format of the full return (a
-DataFrame, also in `*_download`), `__cause__` is the page's exception, and the
+DataFrame, also in `*_download`), `__cause__` is the page's exception (in TJPE
+`cjsg` without `meio_tramitacao`, the error of the failed `meio_tramitacao`
+search, which holds the page's exception; see **Per-row failures**), and the
 message lists the missing pages as a value for `paginas=` (PDPJ `pesquisa`,
 which follows a cursor and does not know the total, gives the first missing
 page). A
