@@ -13,6 +13,7 @@ import logging
 import juscraper as jus
 from juscraper.courts.tjce.cjsg_download import _TJCETLSAdapter
 
+from ._esaj_cpopg import capture_cpopg_samples, cnj_ficticio
 from ._util import capture_cjsg_samples, dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ def main() -> None:
         monocratica_query="usucapiao predio rural",
     )
     capture_acordao_samples()
+    capture_cpopg()
 
 
 def capture_acordao_samples() -> None:
@@ -53,6 +55,19 @@ def capture_acordao_samples() -> None:
         )
     dump(samples_dir_for("tjce", "acordao") / "arquivo_nao_localizado.html", resposta.content)
     logger.info("[tjce] wrote arquivo_nao_localizado.html (bytes=%s)", len(resposta.content))
+
+
+# Processo cível com poucas movimentações e documento público (10/12/2026).
+CPOPG_CNJ = "0050879-05.2020.8.06.0119"
+# Processo em segredo de justiça: a busca devolve a página que pede a senha.
+CPOPG_CNJ_SENHA = "0204142-84.2025.8.06.0312"
+
+
+def capture_cpopg() -> None:
+    """Grava os samples do cpopg (:func:`~._esaj_cpopg.capture_cpopg_samples`)."""
+    capture_cpopg_samples(
+        "tjce", CPOPG_CNJ, cnj_ficticio(9999999, 2024, "06", "0001"), cnj_senha=CPOPG_CNJ_SENHA,
+    )
 
 
 if __name__ == "__main__":

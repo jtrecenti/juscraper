@@ -1,4 +1,4 @@
-"""Linhas de falha da consulta processual do TJSP (``cpopg`` e ``cposg``).
+"""Linhas de falha da consulta processual do eSAJ (o ``cpopg`` da família e o ``cposg`` do TJSP).
 
 O processo que não foi baixado, ou cujo arquivo não pôde ser lido, fica no
 resultado numa linha com ``motivo_falha`` (#460). Os helpers aqui servem aos
@@ -33,8 +33,8 @@ from ...core.failures import (
     motivo_do_item,
 )
 from ...utils.cnj import clean_cnj, format_cnj
-from .._esaj.processo import SINAL_NAO_ENCONTRADO
-from ._tentativas import TentativasEsgotadasError
+from .processo import SINAL_NAO_ENCONTRADO
+from .tentativas import TentativasEsgotadasError
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
@@ -52,7 +52,7 @@ def motivo_do_processo(erro: BaseException) -> str:
     """Motivo de falha do processo cujo download falhou.
 
     Sai de :func:`~juscraper.core.failures.motivo_do_item`, que levanta a
-    falha que propaga. O :class:`~._tentativas.TentativasEsgotadasError` traz
+    falha que propaga. O :class:`~.tentativas.TentativasEsgotadasError` traz
     o último erro em ``__cause__``, e é dele que sai o motivo.
     """
     if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None:

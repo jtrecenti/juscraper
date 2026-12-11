@@ -24,8 +24,8 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj.cpopg import _mover_documentos
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
-from juscraper.courts.tjsp.client import _mover_documentos
 from tests._helpers import (
     PDF_FALSO,
     chamadas_para,

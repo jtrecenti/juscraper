@@ -1,9 +1,9 @@
-"""Novas tentativas do download de um processo do TJSP (``cpopg`` e ``cposg``).
+"""Novas tentativas do download de um processo do eSAJ (o ``cpopg`` da família e o ``cposg`` do TJSP).
 
 Os dois graus refazem o processo pelo mesmo laço, :func:`com_novas_tentativas`,
 e pelo mesmo critério, :func:`falha_passageira`. A regra e a definição de
 pronto da área estão em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha
-e coleta parcial** > **Download cpopg e cposg do TJSP**.
+e coleta parcial** > **Download cpopg e cposg do eSAJ**.
 """
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ import requests
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo, repetir_resolve
-from .._esaj.prazos import TENTATIVAS, falha_de_transporte_passageira
-from .._esaj.processo import MarcacaoInesperadaError
+from .prazos import TENTATIVAS, falha_de_transporte_passageira
+from .processo import MarcacaoInesperadaError
 
 _Resultado = TypeVar("_Resultado")
 

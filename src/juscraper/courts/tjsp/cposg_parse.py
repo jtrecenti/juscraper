@@ -10,8 +10,8 @@ from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
-from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
-from .cpopg_parse import _split_incident_header, arquivos_candidatos
+from .._esaj.cpopg_parse import arquivos_candidatos, split_incident_header
+from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -145,7 +145,7 @@ def _extract_header_sem_numero(soup: BeautifulSoup) -> dict:
     """
     processo_tag = soup.select_one('span.unj-larger')
     texto = processo_tag.get_text(strip=True) if processo_tag else ''
-    cnj, classe = _split_incident_header(texto)
+    cnj, classe = split_incident_header(texto)
     if cnj:
         return {'id_original': cnj, 'processo': cnj, 'classe': classe}
 

@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import pytest
 from bs4 import BeautifulSoup
 
+from juscraper.courts._esaj.cpopg_download import caminho_do_documento
+from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
 from juscraper.courts._esaj.pasta import (
     DocumentoNaoPdfError,
     PastaInesperadaError,
@@ -13,8 +15,6 @@ from juscraper.courts._esaj.pasta import (
     documentos_vinculados,
     pdf_pela_pasta,
 )
-from juscraper.courts.tjsp.cpopg_download import caminho_do_documento
-from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_single_html
 from tests._helpers import PDF_FALSO, load_sample
 
 _SAMPLES = Path(__file__).parent / "samples"

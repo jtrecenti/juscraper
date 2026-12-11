@@ -1,7 +1,7 @@
 """Mesma política de falhas e novas tentativas no download ``cpopg`` e ``cposg`` do TJSP.
 
 Guarda da definição de pronto em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas
-por linha e coleta parcial** > **Download cpopg e cposg do TJSP**: cada caso
+por linha e coleta parcial** > **Download cpopg e cposg do eSAJ**: cada caso
 roda nos dois graus, e uma diferença entre eles reprova aqui.
 """
 import json
@@ -15,7 +15,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS
+from juscraper.courts._esaj.falhas_processo import ARQUIVO_FALHAS
 from tests._helpers import chamadas_para, load_sample_bytes
 from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
 
@@ -53,7 +53,7 @@ class Grau(NamedTuple):
 GRAUS = [
     Grau(
         "cpopg", _registrar_cpopg, "cpopg/search_mensagem_de_erro.html",
-        "juscraper.courts.tjsp.cpopg_download._completar_documento",
+        "juscraper.courts._esaj.cpopg_download._completar_documento",
     ),
     Grau(
         "cposg", _registrar_cposg, "cposg/show.html",

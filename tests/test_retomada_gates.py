@@ -76,8 +76,8 @@ _CONTAGEM = "contagem: um número por alias, sem tabela a guardar; repetir custa
 EXCECOES: dict[str, tuple[int, str]] = {
     # ``contar_processos`` usa o laço de itens comum só pelo encerramento e pela pausa.
     "aggregators/datajud/client.py": (1, _CONTAGEM),
-    # ``baixar_processos`` do TJSP sem ``retomada=``: o caminho com a pasta é o do motor, logo acima na mesma função.
-    "courts/tjsp/_falhas.py": (1, "o download do TJSP sem retomada=; com ela, a mesma função passa pelo motor"),
+    # ``baixar_processos`` do eSAJ sem ``retomada=``: o caminho com a pasta é o do motor, logo acima na mesma função.
+    "courts/_esaj/falhas_processo.py": (1, "o download do eSAJ sem retomada=; com ela, a mesma função usa o motor"),
 }
 
 #: Endpoints do registro de schemas sem ``retomada``, com o motivo. Os pendentes citam o PR da série que os liga.

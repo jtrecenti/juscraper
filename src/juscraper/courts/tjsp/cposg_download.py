@@ -14,10 +14,10 @@ from bs4 import BeautifulSoup, Tag
 from ...core.download import gravar_textos
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj, format_cnj
+from .._esaj.falhas_processo import TabelaDoProcesso, baixar_processos
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from ._falhas import TabelaDoProcesso, baixar_processos
-from ._tentativas import com_novas_tentativas, verificar_bloqueio
+from .._esaj.tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
@@ -46,7 +46,7 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     """Downloads the HTML of one or more processes from the CPOSG.
 
     Com ``retomada``, cada processo vai para a pasta como
-    ``tabela_do_processo``, obrigatória com ela (:func:`~._falhas.baixar_processos`).
+    ``tabela_do_processo``, obrigatória com ela (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
     Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
     ``intervalo``: o raspador passa o da instância, que separa também as
     chamadas seguidas; ``None``, um novo, e o primeiro processo não espera.
@@ -59,8 +59,8 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
             ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
-            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_processos`
-            e :func:`~._tentativas.com_novas_tentativas`).
+            motivo de cada falha são os do cpopg (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`
+            e :func:`~juscraper.courts._esaj.tentativas.com_novas_tentativas`).
     """
     if isinstance(id_cnj_list, str):
         id_cnj_list = [id_cnj_list]

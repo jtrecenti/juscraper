@@ -1,6 +1,6 @@
 """Functions for parsing DATAJUD API responses."""
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 import pandas as pd
 
@@ -24,7 +24,14 @@ def _envelope_hits(api_response: object) -> dict[str, Any] | None:
     return hits if isinstance(hits, dict) else None
 
 
-def contagem_da_resposta(api_response: object) -> tuple[int, str]:
+class TotalDaConsulta(NamedTuple):
+    """``hits.total`` validado por :func:`contagem_da_resposta`; quem o recebe não confere de novo."""
+
+    value: int
+    relation: str
+
+
+def contagem_da_resposta(api_response: object) -> TotalDaConsulta:
     """``count`` e ``relation`` de ``hits.total`` na resposta de ``contar_processos``.
 
     A página 1 de ``listar_processos`` passa pela mesma regra.
@@ -43,7 +50,7 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     # ``bool`` herda de ``int``: ``True`` não é contagem.
     if not isinstance(value, int) or isinstance(value, bool) or relation not in ("eq", "gte"):
         raise TypeError(f"Campo 'hits.total' da resposta DataJud fora do formato: {total!r}.")
-    return value, relation
+    return TotalDaConsulta(value, relation)
 
 
 def _lista_de_hits(api_response: object) -> list[Any]:

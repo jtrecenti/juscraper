@@ -8,27 +8,31 @@ TJSP has a divergent public API from the 5 eSAJ-puros:
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
   limite de ``pesquisa``, e ``OutputCJPGTJSP`` continua aqui como alias.
 - ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
-  unico aceito (o ``"api"`` foi removido). ``id_cnj`` aceita qualquer coleção
-  e não confere os itens: o CNJ inválido vira linha ``entrada_invalida``.
+  unico aceito (o ``"api"`` foi removido). O ``cpopg`` usa os schemas da
+  família (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`), mais
+  ``method``. ``id_cnj`` aceita qualquer coleção e não confere os itens: o
+  CNJ inválido vira linha ``entrada_invalida``.
 
 ``cjsg`` e ``cjpg`` reforcam um limite de 120 caracteres em ``pesquisa``, no
 validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
 """
 from __future__ import annotations
 
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ValidationError, field_validator
 
-from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, RetomadaMixin
-from ...schemas.lote import IdsDoLote, Recusa
-from ...utils.pagination import ImpressaoNaIdentidade
+from ...schemas import OutputCnjConsultaBase
 from .._esaj.schemas import (
+    ConsultaPorCnjEsaj,
     InputCJPGEsaj,
     InputCJSGEsajBase,
+    InputCPOPGDownloadEsaj,
+    InputCPOPGEsaj,
     OutputBaixarAcordaosBase,
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
+    OutputCPOPGEsaj,
 )
 from .exceptions import QueryTooLongError, validate_pesquisa_length
 
@@ -113,23 +117,9 @@ METHOD_API_REMOVIDO = (
 )
 
 
-class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
-    """``id_cnj``, ``method`` e ``retomada`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
+class _MethodHtml(BaseModel):
+    """``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles no TJSP: só ``"html"``, o default."""
 
-    ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
-    de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
-    número sem 20 dígitos, ou que não é texto (a célula vazia), vira a linha
-    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
-    inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
-    colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
-    coleção levantam ``TypeError``.
-    """
-
-    id_cnj: Annotated[
-        list[Any],
-        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
-        ImpressaoNaIdentidade(),
-    ]
     method: Literal["html"] = "html"
 
     @field_validator("method", mode="before")
@@ -140,57 +130,19 @@ class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
         return valor
 
 
-class InputCPOPGDownloadTJSP(_ConsultaPorCnjTJSP):
-    """Accepted input for :meth:`TJSPScraper.cpopg_download`.
-
-    ``download_pecas`` exige ``baixar_movimentacoes``: os documentos vêm das
-    movimentações. ``diretorio`` não entra aqui: no ``_download`` ele só
-    troca a pasta do download.
-    """
-
-    baixar_movimentacoes: bool = True
-    download_pecas: bool = False
-
-    @model_validator(mode="after")
-    def _pecas_vem_das_movimentacoes(self) -> Self:
-        if self.download_pecas and not self.baixar_movimentacoes:
-            raise ValueError(
-                "download_pecas=True exige baixar_movimentacoes=True: os documentos vêm das movimentações."
-            )
-        return self
+class InputCPOPGDownloadTJSP(InputCPOPGDownloadEsaj, _MethodHtml):
+    """Accepted input for :meth:`TJSPScraper.cpopg_download`: o :class:`InputCPOPGDownloadEsaj`, mais ``method``."""
 
 
-class InputCPOPGTJSP(InputCPOPGDownloadTJSP, DownloadPecasMixin):
-    """Accepted input for :meth:`TJSPScraper.cpopg`.
-
-    Além das regras de :class:`InputCPOPGDownloadTJSP`, ``download_pecas`` e
-    ``diretorio`` andam juntos: o ``cpopg`` apaga ao terminar a pasta em que
-    baixou, e os PDFs só ficam no ``diretorio``. O validador sobrescreve o de
-    :class:`~juscraper.schemas.DownloadPecasMixin`, que só avisaria do
-    ``diretorio`` sem ``download_pecas``.
-    """
-
-    @model_validator(mode="after")
-    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> Self:  # noqa: ARG002 - assinatura do validador sobrescrito
-        if self.download_pecas != (self.diretorio is not None):
-            raise ValueError(
-                "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
-                "cpopg apaga ao terminar a pasta em que baixou."
-            )
-        return self
+class InputCPOPGTJSP(InputCPOPGEsaj, InputCPOPGDownloadTJSP):  # pylint: disable=too-many-ancestors - regras por mixins
+    """Accepted input for :meth:`TJSPScraper.cpopg`: o :class:`InputCPOPGEsaj`, mais ``method``."""
 
 
-class OutputCPOPGTJSP(OutputCnjConsultaBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cpopg`.
-
-    ``cpopg`` retorna uma tupla de 4 DataFrames (movimentacoes, partes,
-    peticoes diversas, dados basicos) — este schema captura a coluna
-    minima compartilhada (``id_cnj``, herdada). Campos especificos de
-    cada frame fluem via ``extra='allow'``.
-    """
+class OutputCPOPGTJSP(OutputCPOPGEsaj):
+    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cpopg`, as do :class:`OutputCPOPGEsaj`."""
 
 
-class InputCPOSGTJSP(_ConsultaPorCnjTJSP):
+class InputCPOSGTJSP(ConsultaPorCnjEsaj, _MethodHtml):
     """Accepted input for :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`.
 
     ``id_cnj`` e ``method`` como em :class:`InputCPOPGTJSP`.

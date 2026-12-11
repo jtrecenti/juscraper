@@ -16,8 +16,8 @@ from typing import TypeVar
 import pandas as pd
 import pytest
 
+from juscraper.courts._esaj.cpopg_parse import cpopg_parse_manager
 from juscraper.courts._esaj.parse import cjsg_parse_manager
-from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager
 from tests._helpers import load_sample_bytes
 
@@ -47,7 +47,9 @@ def test_cpopg_parse_nao_depende_da_ordem_da_listagem(tmp_path, monkeypatch):
     _copiar("cpopg/show_principal.html", tmp_path / "cpopg" / PRIMEIRO / f"{PRIMEIRO}_A.html")
     _copiar("cpopg/show_incidente.html", tmp_path / "cpopg" / SEGUNDO / f"{SEGUNDO}_B.html")
 
-    em_ordem, invertida = _nas_duas_ordens(lambda: cpopg_parse_manager(str(tmp_path)), monkeypatch)
+    em_ordem, invertida = _nas_duas_ordens(
+        lambda: cpopg_parse_manager(str(tmp_path), metodo="TJSPScraper.cpopg_parse"), monkeypatch,
+    )
 
     assert isinstance(em_ordem, dict)
     assert isinstance(invertida, dict)

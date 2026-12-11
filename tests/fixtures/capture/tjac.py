@@ -9,6 +9,7 @@ import logging
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
 
+from ._esaj_cpopg import capture_cpopg_samples, cnj_ficticio
 from ._util import capture_acordao_samples, capture_cjsg_samples, dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ def main() -> None:
     )
     capture_acordao_samples("tjac", ACORDAO_CASOS)
     capture_getarquivo_recaptcha()
+    capture_cpopg()
 
 
 def capture_getarquivo_recaptcha() -> None:
@@ -62,6 +64,17 @@ def capture_getarquivo_recaptcha() -> None:
         )
     dump(samples_dir_for("tjac", "acordao") / "getarquivo_recaptcha.html", resposta.content)
     logger.info("[tjac] wrote getarquivo_recaptcha.html (bytes=%s)", len(resposta.content))
+
+
+# Processo cível com poucas movimentações e documento público (10/12/2026).
+CPOPG_CNJ = "0715474-89.2025.8.01.0001"
+
+
+def capture_cpopg() -> None:
+    """Grava os samples do cpopg (:func:`~._esaj_cpopg.capture_cpopg_samples`)."""
+    capture_cpopg_samples(
+        "tjac", CPOPG_CNJ, cnj_ficticio(9999999, 2024, "01", "0001"),
+    )
 
 
 if __name__ == "__main__":

@@ -25,21 +25,21 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.courts._esaj import cjpg_download
+from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
+from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
 from juscraper.courts._esaj.cjpg_download import PaginaNaoBaixadaError, _extract_page_count, _pedir_pagina
+from juscraper.courts._esaj.cpopg_download import _PecasPublicas
+from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
+from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
+from juscraper.courts._esaj.tentativas import com_novas_tentativas
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjpe import download as tjpe_download
 from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_dos_meios
 from juscraper.courts.tjpr.parse import _extract_ementa
-from juscraper.courts.tjsp import _tentativas, cpopg_parse, cposg_parse
-from juscraper.courts.tjsp import cpopg_download as tjsp_cpopg
-from juscraper.courts.tjsp._falhas import baixar_processos
-from juscraper.courts.tjsp._tentativas import com_novas_tentativas
-from juscraper.courts.tjsp.cpopg_download import _PecasPublicas
-from juscraper.courts.tjsp.cpopg_parse import _ler_arquivos
+from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
 from tests._amostras_de_falha import (
     ENCERRA,
@@ -300,7 +300,7 @@ def _novas_tentativas_do_tjsp(
     exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> str:
     """Toda tentativa levanta ``exc``; conta as tentativas até a desistência."""
-    monkeypatch.setattr(_tentativas.time, "sleep", lambda _segundos: None)
+    monkeypatch.setattr(tentativas.time, "sleep", lambda _segundos: None)
     baixar = Mock(side_effect=exc)
     try:
         com_novas_tentativas(baixar, "1", 0.0, LOG)
@@ -356,9 +356,11 @@ PONTOS: dict[str, Ponto] = {
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjpe/download.py:cjsg_download_dos_meios": Ponto(esperado_nos_meios, _meios_do_tjpe),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
-    "courts/tjsp/_falhas.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
-    "courts/tjsp/_tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
-    "courts/tjsp/cpopg_download.py:_PecasPublicas.baixar": Ponto(esperado_sem_encerramento, _documento_publico_do_tjsp),
-    "courts/tjsp/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
+    "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
+    "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
+    "courts/_esaj/cpopg_download.py:_PecasPublicas.baixar": Ponto(
+        esperado_sem_encerramento, _documento_publico_do_tjsp,
+    ),
+    "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
 }
