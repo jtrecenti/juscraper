@@ -20,6 +20,7 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
+from tests._amostras_de_falha import parcial_aninhado
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
 
@@ -533,9 +534,7 @@ class TestRunChunkedSearch:
             if cadeia == "sem_cause":
                 raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[(None, None, bloqueio)])
             if cadeia == "aninhada":
-                etapa = ColetaParcialError("a etapa parou", resultado=lida, falhas=[])
-                etapa.__cause__ = bloqueio
-                raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[]) from etapa
+                raise parcial_aninhado(bloqueio, lida)
             raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[]) from bloqueio
 
         with pytest.raises(ColetaParcialError, match="3 de 3 janela") as exc_info:

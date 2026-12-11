@@ -1,9 +1,11 @@
 """A chave pública da API do DataJud recusada pelo CNJ (HTTP 401): o que dizer a quem usa a biblioteca."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import requests
 
-from ...core.exceptions import causa_original
+from ...core.exceptions import CredencialRecusadaError, causa_original
 from ...core.failures import anotar_falhas_anteriores, descrever_erro
 from ...core.parse_utils import corpo_json_objeto
 
@@ -38,8 +40,8 @@ def explicar_chave_recusada(exc: Exception, *, chave_padrao: bool) -> str:
 
 
 def anotar_chave_recusada(
-    exc: Exception,
-    falhas: list[tuple[str, BaseException]],
+    exc: CredencialRecusadaError,
+    falhas: Sequence[tuple[str, BaseException]],
     descricao: str,
     *,
     chave_padrao: bool,

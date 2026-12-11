@@ -47,7 +47,7 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts.tjsp._tentativas import falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
-from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, getattr_de, nome_chamado, nome_de, nos_com_escopo, nos_da_arvore
 
 CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
 
@@ -185,15 +185,6 @@ def test_destino_trocado_num_ponto_reprova_a_matriz(request, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _nome_chamado(chamada: ast.Call) -> str | None:
-    funcao = chamada.func
-    if isinstance(funcao, ast.Name):
-        return funcao.id
-    if isinstance(funcao, ast.Attribute):
-        return funcao.attr
-    return None
-
-
 def _parametros(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     argumentos = funcao.args
     return {a.arg for a in [*argumentos.posonlyargs, *argumentos.args, *argumentos.kwonlyargs]}
@@ -203,7 +194,7 @@ def _chama_com(no: ast.AST, nomes: frozenset[str], variaveis: set[str]) -> bool:
     """Se ``no`` chama uma função de ``nomes`` passando, na posição, uma das ``variaveis``."""
     return any(
         isinstance(filho, ast.Call)
-        and _nome_chamado(filho) in nomes
+        and nome_chamado(filho) in nomes
         and any(isinstance(arg, ast.Name) and arg.id in variaveis for arg in filho.args)
         for filho in ast.walk(no)
     )
@@ -219,7 +210,7 @@ def _chamadas_com_parametro(arvores: Mapping[str, ast.Module]) -> dict[str, set[
             parametros = _parametros(no)
             chamadas.setdefault(no.name, set()).update(
                 nome for filho in ast.walk(no)
-                if isinstance(filho, ast.Call) and (nome := _nome_chamado(filho)) is not None
+                if isinstance(filho, ast.Call) and (nome := nome_chamado(filho)) is not None
                 and any(isinstance(arg, ast.Name) and arg.id in parametros for arg in filho.args)
             )
     return chamadas
@@ -519,12 +510,7 @@ def leituras_de_cause(arvores: Mapping[str, ast.Module]) -> set[str]:
     for modulo, arvore in arvores.items():
         for escopo, no, _funcao in nos_com_escopo(arvore):
             lido = isinstance(no, ast.Attribute) and no.attr == "__cause__" and isinstance(no.ctx, ast.Load)
-            por_getattr = (
-                isinstance(no, ast.Call)
-                and _nome_chamado(no) == "getattr"
-                and any(isinstance(a, ast.Constant) and a.value == "__cause__" for a in no.args)
-            )
-            if lido or por_getattr:
+            if lido or getattr_de(no, "__cause__") is not None:
                 achados.add(f"{modulo}:{escopo}")
     return achados
 
@@ -573,7 +559,7 @@ def funcoes_que_so_levantam(arvores: Mapping[str, ast.Module]) -> set[str]:
     """``modulo:nome`` de cada função cujo corpo, fora a docstring, é só ``raise <nome>``: o caso de ``levantar``."""
     achados = set()
     for modulo, arvore in arvores.items():
-        for no in nos_da_arvore(arvore):
+        for no in ast.walk(arvore):  # árvores dos harnesses e da prova, fora do cache de ``nos_da_arvore``
             if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue
             corpo = no.body[1:] if ast.get_docstring(no) is not None else no.body
@@ -630,7 +616,7 @@ def notas_de_falhas_anteriores_a_mao(arvores: Mapping[str, ast.Module]) -> set[s
     achados = set()
     for modulo, arvore in arvores.items():
         for escopo, no, _funcao in nos_com_escopo(arvore):
-            if isinstance(no, ast.Call) and _nome_chamado(no) == "add_note" and no.args:
+            if isinstance(no, ast.Call) and nome_chamado(no) == "add_note" and no.args:
                 inicio = _inicio_do_texto(no.args[0])
                 if inicio is not None and inicio.startswith("Antes "):
                     achados.add(f"{modulo}:{escopo}")

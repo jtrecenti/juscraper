@@ -7,6 +7,7 @@ from typing import NamedTuple
 import pytest
 import requests
 
+from juscraper.aggregators._pdpj_sso.renovacao import RenovacaoPdpjError
 from juscraper.core import failures
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
@@ -228,22 +229,28 @@ def test_descrever_erro_aceita_nota_que_nao_e_texto():
     assert descrever_erro(erro) == "ValueError('x')"
 
 
+def _credencial_recusada() -> CredencialRecusadaError:
+    resp = requests.Response()
+    resp.status_code = 401
+    return CredencialRecusadaError("401", response=resp)
+
+
 def test_anotar_falhas_anteriores_so_com_falhas():
-    com_falhas = _http_error(401)
+    com_falhas = _credencial_recusada()
     anotar_falhas_anteriores(com_falhas, ["doc 1: http_404"], "download(s) de documento")
     assert com_falhas.__notes__ == [
         "Antes do 401, 1 download(s) de documento falharam. Falhas: doc 1: http_404."
     ]
 
-    sem_falhas = _http_error(401)
+    sem_falhas = _credencial_recusada()
     anotar_falhas_anteriores(sem_falhas, [], "download(s) de documento")
     assert not hasattr(sem_falhas, "__notes__")
 
 
 def test_anotar_falhas_anteriores_diz_o_que_interrompeu():
-    """A falha do SSO usa a mesma nota, com o que interrompeu no lugar do 401."""
-    erro = RuntimeError("sso")
-    anotar_falhas_anteriores(erro, ["1: http_500"], "consulta(s) de processo", interrupcao="da falha do SSO")
+    """A falha do SSO usa a mesma nota, com o que interrompeu (``interrupcao`` da classe) no lugar do 401."""
+    erro = RenovacaoPdpjError("sso")
+    anotar_falhas_anteriores(erro, ["1: http_500"], "consulta(s) de processo")
     assert erro.__notes__ == ["Antes da falha do SSO, 1 consulta(s) de processo falharam. Falhas: 1: http_500."]
 
 

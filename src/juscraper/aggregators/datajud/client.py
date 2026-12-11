@@ -780,10 +780,7 @@ class DatajudScraper(HTTPScraper):
         os aliases não consultados e o que fazer com a chave.
         """
         frames = []
-        falhas: list[tuple[str | None, str | None, Exception]] = []
-        primeiro: ColetaParcialError | None = None  # o ``__cause__`` do erro da coleta
-        diagnosticos = []
-        anteriores: list[tuple[str, BaseException]] = []  # ``(alias, parcial)``, para a nota do 401
+        parciais: list[tuple[str, ColetaParcialError]] = []  # ``(alias, parcial)``: a coleta parcial e a nota do 401
         for posicao, (alias, cnjs) in enumerate(aliases):
             try:
                 frame = self._listar_processos_por_alias(
@@ -795,15 +792,12 @@ class DatajudScraper(HTTPScraper):
                 )
             except ColetaParcialError as exc:
                 frame = exc.resultado
-                primeiro = primeiro or exc
-                falhas.extend(exc.falhas)
-                diagnosticos.append(texto_do_erro(exc))
-                anteriores.append((alias, exc))
+                parciais.append((alias, exc))
             except requests.HTTPError as exc:
                 if e_token_invalido(exc):  # A chave inválida recusa todos os aliases.
                     anotar_chave_recusada(
                         exc,
-                        anteriores,
+                        parciais,
                         "coleta(s) de alias",
                         chave_padrao=self._usa_chave_padrao,
                         nao_consultados=_aliases_nao_consultados(aliases[posicao + 1:]),
@@ -812,8 +806,10 @@ class DatajudScraper(HTTPScraper):
             frames.append(frame)
 
         resultado = juntar_tabelas(frames, _tabela_vazia())
-        if primeiro is not None and falhas:
-            _levantar_coleta_parcial(diagnosticos, falhas, primeiro, resultado, retomada)
+        falhas = [falha for _, parcial in parciais for falha in parcial.falhas]
+        if falhas:  # o ``__cause__`` do erro da coleta é o primeiro parcial
+            diagnosticos = [texto_do_erro(parcial) for _, parcial in parciais]
+            _levantar_coleta_parcial(diagnosticos, falhas, parciais[0][1], resultado, retomada)
         return resultado
 
     def _listar_processos_por_alias(

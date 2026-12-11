@@ -432,9 +432,14 @@ class FalhaDeAutenticacaoError(Exception):
     ``passageira`` diz se repetir a mesma chamada pode passar sem novo
     token (``juscraper.core.failures.repetir_resolve``): só o serviço de
     autenticação fora do ar (``SsoPdpjIndisponivelError``).
+
+    ``interrupcao`` diz o que interrompeu o lote na nota das falhas
+    anteriores (``juscraper.core.failures.anotar_falhas_anteriores``), depois
+    de "Antes": "do 401", "da falha do SSO".
     """
 
     passageira: ClassVar[bool] = False
+    interrupcao: ClassVar[str] = "da falha de autenticação"
 
 
 class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
@@ -449,6 +454,8 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
     captcha do TJMG, a configuração da API do TJMT): vira a linha do item
     (``http_401``) ou a coleta parcial, porque a chamada repetida abre outra.
     """
+
+    interrupcao = "do 401"
 
 
 class PastaRecusadaError(ValueError):

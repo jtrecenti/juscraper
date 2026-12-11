@@ -24,6 +24,7 @@ from juscraper.aggregators.falcao._checkpoint import BuscaNoCheckpoint, coletar_
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
+from tests._amostras_de_falha import parcial_aninhado
 from tests._helpers import query_param_subset_matcher
 from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import (
@@ -571,50 +572,31 @@ class _CheckpointDeUmaPagina:
         return self.pasta
 
 
-def _parcial_aninhado(causa: Exception) -> ColetaParcialError:
-    """O parcial de uma etapa que virou o de outra: ``__cause__`` é o de dentro, e o dele, ``causa``."""
-    etapa = ColetaParcialError("a etapa parou", resultado=pd.DataFrame(), falhas=[(None, None, causa)])
-    erro = ColetaParcialError("a coleta parou", resultado=pd.DataFrame(), falhas=etapa.falhas)
-    etapa.__cause__, erro.__cause__ = causa, etapa
-    return erro
+_REPROVADA = PaginaInesperadaError("a página 2 deveria trazer documentos", tribunal="Falcao", etapa="busca")
 
 
 @pytest.mark.parametrize(
-    "montar",
+    ("erro", "apagada"),
     [
-        lambda causa: causa,
-        _parcial_aninhado,
-        lambda causa: ColetaParcialError("a coleta parou", resultado=pd.DataFrame(), falhas=[(None, None, causa)]),
+        (_REPROVADA, True),
+        (parcial_aninhado(_REPROVADA), True),
+        (ColetaParcialError("a coleta parou", resultado=pd.DataFrame(), falhas=[(None, None, _REPROVADA)]), True),
+        (parcial_aninhado(requests.ConnectionError("caiu")), False),
     ],
-    ids=["direta", "parcial-aninhado", "parcial-sem-cause"],
+    ids=["direta", "parcial-aninhado", "parcial-sem-cause", "falha-que-nao-reprova"],
 )
-def test_janela_reprovada_e_apagada_em_qualquer_ponto_da_cadeia(tmp_path, montar):
+def test_janela_reprovada_e_apagada_em_qualquer_ponto_da_cadeia(tmp_path, erro, apagada):
     """A página reprovada apaga a janela também abaixo de outro parcial ou na 1ª falha do parcial sem ``__cause__``.
 
     Antes, ``descartar_reprovada`` lia um nível só de ``__cause__``: o parcial
-    aninhado e o sem ``__cause__`` deixavam a janela, e a retomada falhava nela de novo.
+    aninhado e o sem ``__cause__`` deixavam a janela, e a retomada falhava nela
+    de novo. A falha que não reprova a página deixa a janela.
     """
     janela = tmp_path / "janelas" / "a_b"
     janela.mkdir(parents=True)
-    buscar = BuscaNoCheckpoint(
-        lambda *_args: {}, cast(Any, None), cast(Any, _CheckpointDeUmaPagina(janela))
-    )
+    buscar = BuscaNoCheckpoint(lambda *_args: {}, cast(Any, None), cast(Any, _CheckpointDeUmaPagina(janela)))
     buscar("2024-01-01", "2024-12-31", 1)
 
-    reprovada = PaginaInesperadaError("a página 2 deveria trazer documentos", tribunal="Falcao", etapa="busca")
-    buscar.descartar_reprovada(montar(reprovada))
+    buscar.descartar_reprovada(erro)
 
-    assert not janela.exists()
-
-
-def test_falha_que_nao_reprova_a_pagina_mantem_a_janela(tmp_path):
-    janela = tmp_path / "janelas" / "a_b"
-    janela.mkdir(parents=True)
-    buscar = BuscaNoCheckpoint(
-        lambda *_args: {}, cast(Any, None), cast(Any, _CheckpointDeUmaPagina(janela))
-    )
-    buscar("2024-01-01", "2024-12-31", 1)
-
-    buscar.descartar_reprovada(_parcial_aninhado(requests.ConnectionError("caiu")))
-
-    assert janela.exists()
+    assert janela.exists() is not apagada

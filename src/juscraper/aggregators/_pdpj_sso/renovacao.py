@@ -24,9 +24,7 @@ class ErroSsoPdpj(FalhaDeAutenticacaoError, RuntimeError):
     falha do SSO viraria texto ``None`` ou "processo nao encontrado" em silencio.
     """
 
-
-INTERRUPCAO_DO_SSO = "da falha do SSO"
-"""O ``interrupcao`` de ``juscraper.core.failures.anotar_falhas_anteriores`` quando o SSO interrompe o lote."""
+    interrupcao = "da falha do SSO"
 
 
 class RenovacaoPdpjError(ErroSsoPdpj):

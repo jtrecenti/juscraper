@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
 from ...core.celula import celula_vazia, texto_da_celula
+from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
@@ -39,7 +40,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.renovacao import INTERRUPCAO_DO_SSO, ErroSsoPdpj
+from .._pdpj_sso.renovacao import ErroSsoPdpj
 from .download import (
     BASE_URL,
     PERFIL_DOCUMENTO,
@@ -302,11 +303,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
             )
-        except requests.HTTPError as erro:
+        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
-            raise
-        except ErroSsoPdpj as erro_sso:
-            anotar_falhas_anteriores(erro_sso, falhas, _ITEM_CONSULTA, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = falhas_de_processos(df)
@@ -900,11 +898,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 metodo="download_documents",
                 identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
             )
-        except requests.HTTPError as erro:
+        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)
-            raise
-        except ErroSsoPdpj as erro_sso:
-            anotar_falhas_anteriores(erro_sso, falhas, _ITEM_DOWNLOAD, interrupcao=INTERRUPCAO_DO_SSO)
             raise
         if inp.retomada is not None:
             falhas = falhas_de_documentos(df)
