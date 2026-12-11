@@ -269,6 +269,27 @@ def test_falha_parcial_repete_busca_sem_refazer_o_documento_completo(tmp_path, c
     assert pausa.call_args_list == [call(0.2)]
 
 
+def test_processo_que_pede_senha_fica_de_fora_e_nao_e_pedido_de_novo(tmp_path, contexto):
+    """O processo que pede a senha, numa busca com outro legível, fica de fora e vai para o aviso do lote.
+
+    Também não é pedido de novo na tentativa seguinte.
+    """
+    sessao, resposta, extrair, _, diretorio = contexto
+    extrair.return_value = LINKS
+    pagina_da_senha = Mock(text=load_sample("tjce", "cpopg/show_pede_senha.html"), status_code=200)
+    sessao.get.side_effect = [
+        resposta, pagina_da_senha, Mock(status_code=500),
+        resposta, _documento("Petição"),
+    ]
+    pedem_senha: list[str] = []
+    cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair, pedem_senha=pedem_senha)
+    assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
+        BASE + "cpopg/search.do", *URLS_DOCUMENTOS, BASE + "cpopg/search.do", URLS_DOCUMENTOS[1],
+    ]
+    assert sorted(path.name for path in diretorio.iterdir()) == [f"{CNJ_LIMPO}_SEGUNDO.html"]
+    assert pedem_senha == [f"{CNJ} (código PRIMEIRO)"]
+
+
 def test_codigos_validados_antes_de_baixar_documentos(tmp_path, contexto):
     sessao, _, extrair, _, diretorio = contexto
     extrair.return_value = [LINKS[0], "sem-codigo"]

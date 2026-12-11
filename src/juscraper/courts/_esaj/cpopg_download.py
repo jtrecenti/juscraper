@@ -60,14 +60,6 @@ class _ProcessoNaoEncontradoError(LookupError):
     """A busca respondeu "Não existem informações disponíveis" para o CNJ."""
 
 
-class _ProcessoPedeSenhaError(_ProcessoNaoEncontradoError):
-    """A busca achou o processo, mas a página dele só pede a senha (processo restrito).
-
-    Sai ``nao_encontrado``, como o número sem processo, e o aviso de
-    :func:`cpopg_download_html` diz que o motivo é a senha.
-    """
-
-
 # A página do processo traz o bloco de movimentações vazio e um botão "Exibir
 # movimentações"; o JavaScript do eSAJ busca a lista em
 # carregarMovimentacoesAjax.do, cinco linhas por página, e segue o cursor de
@@ -76,12 +68,13 @@ class _ProcessoPedeSenhaError(_ProcessoNaoEncontradoError):
 _ROTA_MOVIMENTACOES = "cpopg/carregarMovimentacoesAjax.do"
 _PRIMEIRA_PAGINA = re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""")
 _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
-# A página do processo que pede a senha (segredo de justiça, no TJCE) traz o
-# cabeçalho .unj-entity-header vazio, sem nenhum campo de dado, e o campo da
-# senha, que a página com os dados também tem (no popup, escondido). O
-# incidente do TJSP não tem #numeroProcesso, mas tem foro, vara e assunto.
+# A página do processo que pede a senha (segredo de justiça, no TJCE) abre o
+# popup da senha ao carregar (``popupSenha: {mostrar: 'true' == 'true'``; nas
+# demais, o popup existe, escondido, com 'false') e traz o cabeçalho
+# .unj-entity-header vazio, sem nenhum campo de dado. O incidente do TJSP não
+# tem #numeroProcesso, mas tem foro, vara e assunto.
+_POPUP_DA_SENHA_ABERTO = re.compile(r"""popupSenha:\s*\{\s*mostrar:\s*'true'\s*==\s*'true'""")
 _DADO_DO_PROCESSO = re.compile(r"""id=["'](?:numeroProcesso|foroProcesso|varaProcesso|assuntoProcesso)["']""")
-_CAMPO_DA_SENHA = re.compile(r"""id=["']senhaProcesso["']""")
 _BOTAO_EXIBIR = re.compile(r'<div id="containerExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
@@ -254,10 +247,8 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             cpopg_download_html_single(
                 id_cnj, session, u_base, download_path, sleep_time, get_links_callback,
                 tribunal=tribunal, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, intervalo=intervalo,
+                pedem_senha=pedem_senha,
             )
-        except _ProcessoPedeSenhaError:
-            pedem_senha.append(id_cnj)
-            return False
         except _ProcessoNaoEncontradoError:
             return False
         return True
@@ -273,8 +264,8 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             avisar(
                 f"{tribunal}Scraper.cpopg_download: a consulta pública pede a senha do processo em "
                 f"{', '.join(pedem_senha)}. O processo existe, mas é restrito (segredo de justiça) e só abre "
-                "com a senha que o cartório dá às partes; ele sai na tabela basicos com motivo_falha "
-                "nao_encontrado, sem dados."
+                "com a senha que o cartório dá às partes; ele fica fora das tabelas, e o CNJ sem outro "
+                "processo na busca sai na tabela basicos com motivo_falha nao_encontrado, sem dados."
             )
         # Também quando um erro do raspador encerra o lote: a falha do
         # documento não fica registrada em outro lugar.
@@ -298,6 +289,7 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
     intervalo: IntervaloEntrePedidos | None = None,
+    pedem_senha: list[str] | None = None,
 ) -> str:
     """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
@@ -319,6 +311,9 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         baixar_movimentacoes: Com ``False``, não pede as movimentações.
         pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
         intervalo: O intervalo do lote; ``None``, um novo, e o processo não espera.
+        pedem_senha: Recebe ``"<CNJ formatado> (código <código>)"`` de cada
+            processo da busca cuja página pede a senha (:func:`_pede_senha`),
+            para o aviso do lote.
 
     Returns:
         Pasta onde os arquivos do processo foram gravados.
@@ -335,8 +330,9 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         return path
     extrair_links = get_links_callback or links_da_busca
     portal = _Portal(session, u_base, tribunal)
-    # Documentos completos de uma tentativa que falhou depois deles.
-    concluidos: dict[str, str] = {}
+    # Documentos completos de uma tentativa que falhou depois deles; None é o
+    # processo que pede a senha, que também não se pede de novo.
+    concluidos: dict[str, str | None] = {}
 
     def baixar() -> dict[str, str]:
         busca = _buscar(session, u_base, id_clean)
@@ -347,8 +343,14 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
         )
 
-    with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
-        documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    try:
+        with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
+            documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    finally:
+        if pedem_senha is not None:
+            pedem_senha.extend(
+                f"{format_cnj(id_clean)} (código {codigo})" for codigo, html in concluidos.items() if html is None
+            )
     _gravar_documentos(documentos, path, id_clean)
     return path
 
@@ -447,18 +449,18 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
     *,
     baixar_movimentacoes: bool,
     pecas: _PecasPublicas | None,
-    concluidos: dict[str, str],
+    concluidos: dict[str, str | None],
 ) -> dict[str, str]:
     """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.
 
     Cada documento completo (com as movimentações e, com ``pecas``, os PDFs)
     entra em ``concluidos``, que sobrevive à tentativa: o documento que já
-    está lá não é pedido de novo. Os documentos ficam em memória até o último
-    ser baixado; quem chama os grava com :func:`_gravar_documentos`.
+    está lá não é pedido de novo, nem o processo que pede a senha (``None``).
+    Os documentos ficam em memória até o último ser baixado; quem chama os grava com :func:`_gravar_documentos`.
 
     O processo que pede a senha (:func:`_pede_senha`) fica de fora, como na
     consulta pública; sem nenhum outro, o CNJ sai ``nao_encontrado``
-    (``_ProcessoPedeSenhaError``), o motivo que o eSAJ do TJSP dá ao
+    (``_ProcessoNaoEncontradoError``), o motivo que o eSAJ do TJSP dá ao
     processo em segredo de justiça, e o aviso do lote diz que foi a senha.
     """
     # Uma lista com um único processo (e o colapso "Incidentes e recursos")
@@ -473,15 +475,16 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
             html = _show_do(portal, urljoin(portal.url_base, link), id_limpo, codigo)
         if _pede_senha(html):
             logger.info("Processo %s, código %s: a consulta pública pede a senha do processo.", id_limpo, codigo)
+            concluidos[codigo] = None
             continue
         # As movimentações de cada documento saem logo depois do show.do
         # dele, enquanto a sessão está nesse processo.
         concluidos[codigo] = _completar_documento(
             portal, html, codigo, caminho, id_limpo, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
         )
-    documentos = {codigo: concluidos[codigo] for codigo in codigos_processo if codigo in concluidos}
+    documentos = {codigo: doc for codigo in codigos_processo if (doc := concluidos.get(codigo)) is not None}
     if not documentos:
-        raise _ProcessoPedeSenhaError(id_limpo)
+        raise _ProcessoNaoEncontradoError(id_limpo)
     return documentos
 
 
@@ -491,7 +494,7 @@ def _pede_senha(html: str) -> bool:
     Lida, daria uma linha sem número, classe, partes nem movimentações, e
     nenhum erro (sondagem do TJCE em 10/12/2026).
     """
-    return _DADO_DO_PROCESSO.search(html) is None and _CAMPO_DA_SENHA.search(html) is not None
+    return _POPUP_DA_SENHA_ABERTO.search(html) is not None and _DADO_DO_PROCESSO.search(html) is None
 
 
 def _show_do(portal: _Portal, url: str, id_limpo: str, codigo: str) -> str:
