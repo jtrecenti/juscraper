@@ -106,6 +106,14 @@ def nome_chamado(no: ast.AST) -> str | None:
     return nome_de(no.func) if isinstance(no, ast.Call) else None
 
 
+def getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
+    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
+    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
+        return None
+    nome = no.args[1]
+    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
+
+
 def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
     """``import modulo``, ``import modulo.x`` ou ``from modulo[.x] import ...``, com ou sem ``as``.
 

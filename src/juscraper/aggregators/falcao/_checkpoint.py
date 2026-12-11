@@ -432,7 +432,6 @@ class BuscaNoCheckpoint:
         vindo do disco, de outra sessão: se o índice mudou, só apagar a página
         reprovada faria toda retomada falhar nela de novo.
         """
-        causa = erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
-        reprovada = isinstance(causa, (PaginaInesperadaError, RespostaInesperadaDaDivisaoError))
+        reprovada = isinstance(causa_original(erro), (PaginaInesperadaError, RespostaInesperadaDaDivisaoError))
         if reprovada and self._janela_devolvida is not None:
             shutil.rmtree(self._janela_devolvida, ignore_errors=True)

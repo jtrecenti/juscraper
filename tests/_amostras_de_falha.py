@@ -196,6 +196,15 @@ def levantar(exc: BaseException) -> Callable[..., Any]:
     return levantar_
 
 
+def parcial_aninhado(causa: Exception, resultado: pd.DataFrame | None = None) -> ColetaParcialError:
+    """O parcial de uma etapa que virou o de outra: ``__cause__`` é o de dentro, e o dele, ``causa``."""
+    resultado = pd.DataFrame() if resultado is None else resultado
+    etapa = ColetaParcialError("a etapa parou", resultado=resultado, falhas=[(None, None, causa)])
+    erro = ColetaParcialError("a coleta parou", resultado=resultado, falhas=etapa.falhas)
+    etapa.__cause__, erro.__cause__ = causa, etapa
+    return erro
+
+
 def sem_avisos(harness: Harness) -> Harness:
     """O harness com os avisos do lote e da divisão ignorados: o pytest os tornaria erro (``filterwarnings``)."""
 
