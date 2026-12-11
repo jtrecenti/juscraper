@@ -21,8 +21,10 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.12"
       - name: Instalar dependências de desenvolvimento
-        run: uv sync --frozen --extra dev --python 3.12
+        run: uv sync --frozen --extra dev
       - name: Conferir complexidade
         env:
           # Num PR, a base é a ponta atual da branch de destino. O
@@ -42,6 +44,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.12"
       - name: Procurar achados novos de segurança
         env:
           # Mesma base do gate de complexidade.
@@ -51,4 +55,4 @@ jobs:
         # triados na #101 ficam aceitos, e um novo reprova.
         run: |
           base="$(git merge-base HEAD "$SEMGREP_BASE")"
-          uvx --python 3.12 semgrep==1.180.0 scan --config p/python --config p/security-audit --metrics=off --error --baseline-commit "$base" src
+          uvx semgrep==1.180.0 scan --config p/python --config p/security-audit --metrics=off --error --baseline-commit "$base" src
