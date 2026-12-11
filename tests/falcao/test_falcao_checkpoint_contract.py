@@ -11,14 +11,18 @@ nas páginas já gravadas, nem misturar buscas diferentes no mesmo diretório.
 """
 import json
 import logging
+import warnings
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import requests
 import responses
 
+from juscraper.aggregators.falcao._checkpoint import coletar_na_pasta_antiga
 from juscraper.aggregators.falcao.download import SEARCH_URL
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import query_param_subset_matcher
 from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import (
@@ -497,3 +501,29 @@ def test_checkpoint_dir_e_resume_deprecados_seguem_como_retomada(falcao, tmp_pat
     assert len(df) == TAMANHO_PADRAO
     with pytest.raises(ValueError, match="'retomada' e 'checkpoint_dir' ao mesmo tempo"):
         falcao.listar_decisoes("dano moral", retomada=checkpoint, checkpoint_dir=checkpoint)
+
+
+@pytest.mark.parametrize("com_falha", [True, False], ids=["causa-da-1a-falha", "sem-falhas"])
+def test_coleta_parcial_sem_causa_na_pasta_nao_apaga_a_cadeia(tmp_path, com_falha):
+    """O ``ColetaParcialError`` da coleta sem ``__cause__`` não vira ``from None`` na saída pela pasta.
+
+    Sem causa, vale a exceção da primeira falha; sem falhas, o próprio
+    parcial. Antes, ``from erro.__cause__`` com ``None`` apagava a cadeia.
+    """
+    causa = requests.ConnectionError("caiu")
+    parcial = ColetaParcialError(
+        "Falcao: a coleta parou.", resultado=pd.DataFrame(), falhas=[(None, None, causa)] if com_falha else []
+    )
+    inp = InputListarDecisoesFalcao(pesquisa="dano", retomada=str(tmp_path / "pasta"), ordenacao="menos_recente")
+
+    def coletar(*_args, **_kwargs):
+        raise parcial
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # o aviso da ordem instável da busca
+        with pytest.raises(ColetaParcialError) as erro:
+            coletar_na_pasta_antiga(
+                inp, {"colecao": "acordaos", "q": "dano"}, dividir=False, coletar=coletar, coletar_dividindo=coletar
+            )
+
+    assert erro.value.__cause__ is (causa if com_falha else parcial)

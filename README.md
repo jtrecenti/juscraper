@@ -123,6 +123,14 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJSE — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
+> ⚠️ **TJMA — sem raspador:** a busca de jurisprudência exige um captcha de texto e um reCAPTCHA v2, os dois validados no servidor, e `jus.scraper("tjma")` levanta um erro com a explicação. Ver [issue #375](https://github.com/jtrecenti/juscraper/issues/375).
+
+> ⚠️ **TRF2 — sem raspador:** a consulta processual pública do eproc exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e `jus.scraper("trf2")` levanta um erro com a explicação. Ver [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
+
+> ⚠️ **TRF4 — sem raspador:** a consulta processual unificada exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e a do eproc está desativada; `jus.scraper("trf4")` levanta um erro com a explicação. Ver [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
+
+> ⚠️ **TJBA — sem `cpopg`:** a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o `cpopg` levanta um erro com a explicação; o `cjsg` funciona. Ver [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
+
 > ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusa conexões de datacenter fora do Brasil (veja o aviso no topo). As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
 
 <!-- status:inicio -->

@@ -37,7 +37,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError, SessaoDoPortalRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, CredencialRecusadaError
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.parse import cjsg_parse
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, timeout_enviado, urls_enviadas
@@ -179,9 +179,8 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(txtcaptcha_falso, mocker):
 def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(txtcaptcha_falso, mocker):
     """O 401 do TJMG é a sessão do captcha, e não uma credencial: depois das revalidações, vira coleta parcial.
 
-    Sai ``SessaoDoPortalRecusadaError`` (um ``requests.HTTPError`` 401), que a
-    matriz de falhas não propaga como o 401 de token: a página 1 fica em
-    ``.resultado``.
+    Sai o ``requests.HTTPError`` 401 como veio, e não ``CredencialRecusadaError``,
+    o 401 de credencial de quem usa que propaga: a página 1 fica em ``.resultado``.
     """
     mocker.patch("time.sleep")
     add_form()
@@ -200,7 +199,8 @@ def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(txtcapt
     with pytest.raises(ColetaParcialError) as erro:
         jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
 
-    assert isinstance(erro.value.__cause__, SessaoDoPortalRecusadaError)
+    assert isinstance(erro.value.__cause__, requests.HTTPError)
+    assert not isinstance(erro.value.__cause__, CredencialRecusadaError)
     assert erro.value.__cause__.response.status_code == 401
     assert erro.value.resultado["processo"].nunique() > 5
 

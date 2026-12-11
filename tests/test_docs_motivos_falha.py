@@ -3,10 +3,8 @@
 A tabela lista exatamente os valores de :data:`juscraper.core.failures.MOTIVOS_FALHA`.
 Os motivos montados na hora (``http_404``, ``retry_esgotado_429``) e os das
 outras famílias (o ``motivo`` de cada ``ErroComMotivo``, de todo o pacote, e a
-coluna ``error`` de ``contar_processos`` do DataJud, quando o erro tem motivo
-no vocabulário) passam pela mesma verificação, :func:`documentado`, em que
-``<status>`` vale um código HTTP. O ``"<Classe>: <mensagem>"`` do DataJud fora
-do vocabulário fica nos testes de ``tests/datajud``.
+coluna ``error`` de ``contar_processos`` do DataJud) passam pela mesma
+verificação, :func:`documentado`, em que ``<status>`` vale um código HTTP.
 """
 
 from __future__ import annotations
@@ -105,6 +103,10 @@ def _contagem_que_levanta(erro):
     [
         pytest.param(_contagem_que_levanta(_http_error(503)), id="http"),
         pytest.param(lambda **_kwargs: {"hits": {"total": []}}, id="contagem-fora-do-formato"),
+        pytest.param(
+            lambda **_kwargs: {"timed_out": True, "hits": {"total": {"value": 1, "relation": "eq"}}},
+            id="resposta-parcial",
+        ),
     ],
 )
 def test_coluna_error_do_datajud_esta_documentada(monkeypatch, fake_call):

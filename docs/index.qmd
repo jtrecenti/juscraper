@@ -121,6 +121,14 @@ Some portals block automated access. The full account of each case, with the exc
 
 > ⚠️ **TJSE — no scraper:** the case law search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and there is no other public search route. `jus.scraper("tjse")` raises an error with the explanation. See [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
+> ⚠️ **TJMA — no scraper:** the case law search requires a text captcha and a reCAPTCHA v2, both validated server-side, and `jus.scraper("tjma")` raises an error with the explanation. See [issue #375](https://github.com/jtrecenti/juscraper/issues/375).
+
+> ⚠️ **TRF2 — no scraper:** the public eproc case search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and `jus.scraper("trf2")` raises an error with the explanation. See [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
+
+> ⚠️ **TRF4 — no scraper:** the unified case search requires a CAPTCHA (Cloudflare Turnstile) that asks a person to click, and the eproc one is switched off; `jus.scraper("trf4")` raises an error with the explanation. See [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
+
+> ⚠️ **TJBA — no `cpopg`:** the public first-degree PJe case search requires a slider captcha (Tencent) validated server-side, and `cpopg` raises an error with the explanation; `cjsg` works. See [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
+
 > ⚠️ **STM — IP-based blocking:** the case law portal rejects datacenter connections from outside Brazil (see the notice at the top). The judgment sessions and their agendas (`listar_sessoes` and `pautas`) are not behind that block.
 
 <!-- status:inicio -->

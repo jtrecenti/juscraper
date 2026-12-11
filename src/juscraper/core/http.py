@@ -32,7 +32,8 @@ from urllib3.exceptions import ProtocolError
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.failures import STATUS_TOKEN_INVALIDO
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
 logger = logging.getLogger("juscraper.core.http")
@@ -310,9 +311,16 @@ class HTTPScraper(BaseScraper):
     ``{"listagem": RequestPolicy(...), "documento": RequestPolicy(...)}``) e
     escolhem o perfil por chamada com ``_request_with_retry(..., perfil=...)``.
     O usuário ajusta campos de um perfil no construtor com ``politica=``.
+
+    O raspador que pede com a credencial de quem usa (a chave do DataJud, o
+    token da PDPJ e do JusBR) liga ``credencial_de_quem_usa``: o HTTP 401
+    dele sai :class:`~juscraper.core.exceptions.CredencialRecusadaError`, que
+    propaga em todo laço. Nos demais, o 401 é da sessão do portal e sai
+    ``requests.HTTPError``, falha do item como os outros status.
     """
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {}
+    credencial_de_quem_usa: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -538,7 +546,8 @@ class HTTPScraper(BaseScraper):
                 se a política o retenta.
             InvalidJSONResponseError: Quando ``expect_json`` vale (na chamada ou no perfil) e o corpo permanece
                 vazio/não-JSON após ``max_retries``.
-            requests.HTTPError: Para 4xx não-retryable (via ``raise_for_status``).
+            requests.HTTPError: Para 4xx não-retryable (via ``raise_for_status``); no 401 do raspador
+                com ``credencial_de_quem_usa``, a subclasse ``CredencialRecusadaError``.
         """
         if session is not None and not isinstance(session, requests.Session):
             raise TypeError(
@@ -579,10 +588,19 @@ class HTTPScraper(BaseScraper):
                 time.sleep(wait)
                 continue
 
-            resp.raise_for_status()
+            self._levantar_status(resp)
 
         # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
         raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
+
+    def _levantar_status(self, resp: requests.Response) -> None:
+        """O ``raise_for_status`` da resposta; o 401 da credencial de quem usa sai ``CredencialRecusadaError``."""
+        try:
+            resp.raise_for_status()
+        except requests.HTTPError as exc:
+            if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
+                raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
+            raise
 
     @staticmethod
     def _response_is_json(resp: requests.Response) -> bool:

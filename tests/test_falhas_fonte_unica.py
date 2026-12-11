@@ -11,11 +11,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-import pytest
-
 from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
 from tests._ast_do_pacote import (
-    MODULO,
     Funcao,
     argumento_nomeado,
     arvores_do_pacote,
@@ -599,8 +596,7 @@ class _FluxoDasMensagens:
     def _percorrer(self, expressao: ast.expr, escopo: _Escopo, achados: set[tuple[str, int]]) -> _Origens:
         """Confere ``expressao`` e devolve as origens a seguir dela."""
         excecoes = frozenset().union(*(self.excecoes(funcao) for funcao in escopo.funcoes))
-        funcao = escopo.funcoes[-1].name if escopo.funcoes else MODULO
-        conferir = escopo.modulo != MOTIVO_SO_EM and (escopo.modulo, funcao) not in TEXTO_COM_FORMATO_PROPRIO
+        conferir = escopo.modulo != MOTIVO_SO_EM
         origens: _Origens = []
         pendentes: list[ast.AST] = [expressao]
         while pendentes:
@@ -656,10 +652,6 @@ def _formata_excecao(no: ast.AST, excecoes: frozenset[str]) -> bool:
     return False
 
 
-TEXTO_COM_FORMATO_PROPRIO: dict[tuple[str, str], str] = {}
-"""Funções cujo texto chega a um destino com a exceção formatada de propósito, com o motivo."""
-
-
 def test_excecao_no_texto_da_coleta_so_por_descrever_erro():
     """Fora de ``core/failures.py``, o texto que chega a um destino descreve a exceção por ``descrever_erro``.
 
@@ -671,14 +663,6 @@ def test_excecao_no_texto_da_coleta_so_por_descrever_erro():
     inválida, que não chega a nenhum deles, pode citar ``{exc}``.
     """
     assert _FluxoDasMensagens(arvores_do_pacote()).excecoes_formatadas() == []
-
-
-@pytest.mark.parametrize(("modulo", "funcao"), sorted(TEXTO_COM_FORMATO_PROPRIO))
-def test_formato_proprio_existe(modulo, funcao):
-    """A função isenta do gate continua no módulo: a isenção de uma função removida esconderia outra de mesmo nome."""
-    assert (modulo, funcao) in {
-        (modulo, no.name) for no in nos_da_arvore(arvores_do_pacote()[modulo]) if isinstance(no, Funcao)
-    }
 
 
 def test_gate_do_texto_da_coleta_ve_cada_forma():

@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, cast
 
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
-from ...core.failures import descrever_erro, repetir_resolve
+from ...core.failures import causa_do_parcial, descrever_erro, repetir_resolve
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
 from ...utils import divisao_por_data
@@ -328,7 +328,7 @@ def coletar_na_pasta_antiga(
                 inp, checkpoint, dividir=dividir, coletar=coletar, coletar_dividindo=coletar_dividindo
             )
         except ColetaParcialError as erro:
-            raise _parcial_na_pasta(erro, destino) from erro.__cause__
+            raise _parcial_na_pasta(erro, destino) from causa_do_parcial(erro)
         except BaseException as erro:
             # Inclui interrupção manual: a cota já foi gasta nas páginas recebidas. A falha que
             # repetir não resolve (ImportError, pasta recusada) não ganha a nota que manda repetir.
@@ -359,7 +359,7 @@ def _parcial_na_pasta(erro: ColetaParcialError, destino: Path) -> ColetaParcialE
         f"a coleta dividida por data_juntada parou na janela de {janela[0]} a {janela[1]}"
     )
     parcial = ColetaParcialError(
-        f"Falcao: {onde} ({descrever_erro(erro.__cause__ or erro)}). As páginas já lidas estão no atributo "
+        f"Falcao: {onde} ({descrever_erro(causa_do_parcial(erro))}). As páginas já lidas estão no atributo "
         ".resultado do erro.",
         resultado=erro.resultado,
         falhas=erro.falhas,

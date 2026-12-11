@@ -13,15 +13,16 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.avisos import avisar
 from ...core.celula import texto_da_celula
+from ...core.exceptions import ExtraAusenteError, importando_extra
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
-    falha_propaga,
     motivo_de_varios_pedidos,
-    motivo_falha_ou_inesperada,
+    motivo_do_item,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -218,20 +219,15 @@ def _documentos_sem_pedido(
 
 
 def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; numa falha que vira linha ou encerra o lote, devolve ``(None, motivo)``.
+    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_do_item``.
 
-    O motivo entra em ``falhas`` com ``descricao``. O destino da falha sai da
-    matriz de falhas (``destino_da_falha`` em ``juscraper.core.failures``): o
-    401, a falha do SSO e o ``ImportError`` propagam, porque valem para o lote
-    inteiro; o motivo do bloqueio encerra o lote (``MOTIVOS_QUE_ENCERRAM``);
-    o resto sai pelo vocabulário, ``resposta_inesperada`` fora dele.
+    O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
+    ``destino_da_falha`` (``juscraper.core.failures``).
     """
     try:
         return buscar(), None
-    except Exception as exc:
-        if falha_propaga(exc):
-            raise
-        motivo = motivo_falha_ou_inesperada(exc)
+    except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+        motivo = motivo_do_item(exc)
         logger.warning("Falha em %s: %s", descricao, motivo)
         falhas.append(f"{descricao}: {motivo}")
         return None, motivo
@@ -286,6 +282,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     # "listagem" serve à lista de processos e aos detalhes, que são JSON;
     # "documento", ao texto e ao binário, que são maiores e mais lentos. O
     # usuário ajusta qualquer campo com ``politica=`` no construtor.
+    # O 401 é o da credencial de quem usa: sai CredencialRecusadaError, que propaga em todo laço.
+    credencial_de_quem_usa: ClassVar[bool] = True
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "listagem": RequestPolicy(
             timeout=15, retryable_statuses=_STATUS_RETENTAVEIS, retry_on_timeout=True, expect_json=True,
@@ -381,37 +379,50 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     def auth_firefox(self) -> bool:
         """Obtém o token pela sessão do SSO da PDPJ aberta no Firefox.
 
+        Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0: use
+        ``auth_govbr()``, com o extra ``juscraper[govbr]``, que faz o login no
+        gov.br, guarda o token em cache e o renova sozinho. Até a remoção,
+        este método continua funcionando e emite ``DeprecationWarning``.
+
         Lê os cookies de ``sso.cloud.pje.jus.br`` do perfil do Firefox, pede um
         código de autorização ao SSO e o troca por um token, que passa por
         :meth:`auth`. As duas requisições usam o ``timeout`` do perfil
-        ``"listagem"``. Exige o extra ``juscraper[firefox]``.
+        ``"listagem"``. Exige o extra ``juscraper[firefox]``. O refresh token
+        não é aproveitado: o token obtido aqui não é renovado sozinho.
 
         Returns:
             ``True`` quando o token foi aceito.
 
         Raises:
-            ImportError: Quando o ``browser_cookie3`` (extra
+            ExtraAusenteError: Quando o ``browser_cookie3`` (extra
                 ``juscraper[firefox]``) não está instalado.
-            RuntimeError: Quando a resposta do SSO não traz o cabeçalho
-                ``Location``, o ``code`` no fragmento ou o ``access_token``;
-                em geral, sessão do Firefox ausente ou vencida.
+            RuntimeError: Quando os cookies do Firefox não podem ser lidos
+                (sem perfil do Firefox), ou quando a resposta do SSO não traz o
+                cabeçalho ``Location``, o ``code`` no fragmento ou o
+                ``access_token``; em geral, sessão do Firefox ausente ou
+                vencida. A mensagem diz onde fazer login.
             ValueError: Quando o token devolvido é inválido ou está expirado.
             requests.RequestException: Falha de rede ao falar com o SSO.
+
+        Avisos:
+            ``DeprecationWarning``: Em toda chamada, com a migração para
+            ``auth_govbr()``.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> jusbr = jus.scraper("jusbr")
             >>> jusbr.auth_firefox()
         """
-        # Import tardio: o browser_cookie3 é dependência opcional, do extra ``firefox``.
-        try:
-            import browser_cookie3  # noqa: PLC0415
-        except ImportError as exc:
-            raise ImportError(
-                "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
-                "Instale com `pip install 'juscraper[firefox]'`, ou passe um token já obtido "
-                "em `auth(token)`."
-            ) from exc
+        avisar(
+            "JusbrScraper.auth_firefox() está deprecado e vai deixar de existir. "
+            "Use auth_govbr(), com o extra juscraper[govbr]: ele faz o login no gov.br e renova o token sozinho.",
+            DeprecationWarning,
+        )
+        with importando_extra(ExtraAusenteError(
+            "browser_cookie3", "firefox", uso="o `auth_firefox()`", tribunal="JusBR",
+            complemento="Sem o extra, passe um token já obtido em `auth(token)` ou use `auth_govbr()`.",
+        )):
+            import browser_cookie3  # noqa: PLC0415 - extra [firefox]
 
         u = (
             "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/"
@@ -422,19 +433,31 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         )
         timeout = self._perfis_http["listagem"].timeout
 
-        cookies = browser_cookie3.firefox(domain_name="sso.cloud.pje.jus.br")
+        orientacao_login = (
+            "Faça login em https://portaldeservicos.pdpj.jus.br pelo Firefox e tente de novo, "
+            "ou use `auth_govbr()`."
+        )
+        try:
+            cookies = browser_cookie3.firefox(domain_name="sso.cloud.pje.jus.br")
+        except browser_cookie3.BrowserCookieError as exc:
+            raise RuntimeError(
+                "JusBR: não foi possível ler os cookies do Firefox. "
+                f"Instale e abra o Firefox para criar um perfil. {orientacao_login}"
+            ) from exc
         session = requests.Session()
         session.cookies.update(cookies)
 
         resp = session.get(u, allow_redirects=False, timeout=timeout)
         location_url = resp.headers.get("Location")
         if location_url is None:
-            raise RuntimeError("JusBR: cabeçalho 'Location' ausente na resposta de auth.")
+            raise RuntimeError(f"JusBR: cabeçalho 'Location' ausente na resposta de auth. {orientacao_login}")
         fragment = urllib.parse.urlparse(location_url).fragment
         params = urllib.parse.parse_qs(fragment)
         codes = params.get("code", [])
         if not codes:
-            raise RuntimeError("JusBR: parâmetro 'code' ausente no fragmento de auth.")
+            raise RuntimeError(
+                f"JusBR: sessão do Firefox ausente ou vencida, 'code' não recebido do SSO. {orientacao_login}"
+            )
         code = codes[0]
         # URL do endpoint de token do SSO, não uma senha.
         token_url = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"  # nosec  # noqa: S105
@@ -450,7 +473,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         token = corpo_json_objeto(resp).get("access_token")
         if not isinstance(token, str) or not token:
             raise RuntimeError(
-                f"JusBR: 'access_token' ausente na resposta do SSO (HTTP {resp.status_code})."
+                f"JusBR: 'access_token' ausente na resposta do SSO (HTTP {resp.status_code}). "
+                "Tente de novo ou use `auth_govbr()`."
             )
         return self.auth(token)
 
@@ -501,7 +525,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou; um aviso por
@@ -814,7 +840,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
-                anteriores numa nota do erro.
+                anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
+                (``SsoPdpjIndisponivelError``) depois de um processo gravado sai
+                como ``ColetaParcialError``, com a pasta em ``.resultado``.
 
         Avisos:
             ``UserWarning``: Quando pelo menos um download falhou; um aviso por

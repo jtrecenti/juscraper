@@ -105,6 +105,15 @@ _SEM_RASPADOR: dict[str, str] = {
         "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md "
         "e na issue #436."
     ),
+    "tjma": (
+        "O juscraper não tem raspador do TJMA: a busca de jurisprudência do Jurisconsult "
+        "(apijuris.tjma.jus.br) exige um captcha de texto e um token do Google reCAPTCHA v2, os dois "
+        "validados no servidor, e o reCAPTCHA mostra o desafio de imagens também num navegador "
+        "controlado por automação; sem o token, a API responde 'captcha_not_provided' "
+        "(revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjma_captcha.md "
+        "e na issue #375."
+    ),
     "tjse": (
         "O juscraper não tem raspador do TJSE: a busca de jurisprudência do portal "
         "(consultarJurisprudencia.tjse) exige um token do Cloudflare Turnstile, validado no "
@@ -112,6 +121,24 @@ _SEM_RASPADOR: dict[str, str] = {
         "automação; sem o token, o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
         "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md "
         "e na issue #376."
+    ),
+    "trf2": (
+        "O juscraper não tem raspador do TRF2: a consulta processual pública do eproc (2º grau e "
+        "1º grau da JFRJ e da JFES) exige um token do Cloudflare Turnstile, validado no servidor, "
+        "e o desafio pede o clique de uma pessoa, também num navegador controlado por automação; "
+        "sem o token, o portal responde 'Código da imagem (captcha) incorreto' (revalidado em "
+        "10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md "
+        "e na issue #373."
+    ),
+    "trf4": (
+        "O juscraper não tem raspador do TRF4: a consulta pública do eproc está desativada, e a "
+        "consulta processual unificada (consulta.trf4.jus.br, 2º grau e 1º grau do RS, de SC e do "
+        "PR) exige um token do Cloudflare Turnstile, validado no servidor, e o desafio pede o "
+        "clique de uma pessoa, também num navegador controlado por automação; com token inválido, "
+        "o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md "
+        "e na issue #374."
     ),
 }
 """Siglas de tribunais que o juscraper não cobre por bloqueio do portal, com o motivo.
@@ -287,7 +314,7 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
 
     Raises:
         ValueError: Quando a sigla não corresponde a nenhum raspador. Para
-            tribunal sem raspador por bloqueio do portal (o TJSE), a
+            tribunal sem raspador por captcha do portal (TJGO, TJMA, TJSE, TRF2, TRF4), a
             mensagem diz o motivo.
         TypeError: Quando o construtor do raspador não aceita um dos
             argumentos repassados.

@@ -97,7 +97,7 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
             com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
         Exception: A outra falha de ``renovar`` que a matriz de falhas manda
-            propagar (interrupcao, 401), como veio.
+            propagar (``destino_da_falha``), como veio.
     """
 
     def gancho(resp: requests.Response) -> None:

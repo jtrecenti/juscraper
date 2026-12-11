@@ -22,6 +22,7 @@ import requests
 
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import AuthPdpj
+from juscraper.core.exceptions import ExtraAusenteError
 from tests._helpers import assert_unknown_kwarg_raises
 
 # PyJWT emite ``InsecureKeyLengthWarning`` para chaves HMAC < 32 bytes em SHA256;
@@ -173,6 +174,15 @@ def test_auth_recusado_preserva_token_e_header_anteriores(recusado):
 # ---------------------------------------------------------------------------
 
 _LOCATION_COM_CODE = "https://portaldeservicos.pdpj.jus.br/home#state=1234&code=codigo-sso"
+_ORIENTACAO_LOGIN = (
+    "Faça login em https://portaldeservicos.pdpj.jus.br pelo Firefox e tente de novo, ou use `auth_govbr()`."
+)
+
+
+def _auth_firefox(scraper):
+    """Chama o ``auth_firefox`` deprecado, conferindo o aviso de migração para ``auth_govbr``."""
+    with pytest.warns(DeprecationWarning, match=r"auth_firefox\(\) está deprecado.*Use auth_govbr\(\)"):
+        return scraper.auth_firefox()
 
 
 def _resposta(status: int = 200, headers: dict | None = None, corpo=None, texto: str | None = None):
@@ -196,6 +206,7 @@ def preparar_sso(mocker):
         # O browser_cookie3 é import tardio (extra ``firefox``): o fake entra por ``sys.modules``.
         falso = mocker.MagicMock()
         falso.firefox.return_value = {}
+        falso.BrowserCookieError = type("BrowserCookieError", (Exception,), {})
         mocker.patch.dict(sys.modules, {"browser_cookie3": falso})
         sessao = mocker.MagicMock()
         mocker.patch("juscraper.aggregators.jusbr.client.requests.Session", return_value=sessao)
@@ -209,8 +220,12 @@ def test_auth_firefox_troca_o_code_pelo_token_e_passa_pelo_auth(preparar_sso):
     sessao_sso.get.return_value = _resposta(302, {"Location": _LOCATION_COM_CODE})
     sessao_sso.post.return_value = _resposta(corpo={"access_token": token})
 
-    assert scraper.auth_firefox() is True
+    with pytest.warns(DeprecationWarning, match=r"juscraper\[govbr\]") as avisos:
+        assert scraper.auth_firefox() is True
 
+    # Um aviso só, atribuído a quem chamou a biblioteca.
+    assert len(avisos) == 1
+    assert avisos[0].filename == __file__
     assert scraper.token == token
     assert scraper.session.headers["authorization"] == f"Bearer {token}"
     # Os cookies do SSO lidos do Firefox vão na sessão avulsa.
@@ -239,18 +254,40 @@ def test_auth_firefox_troca_o_code_pelo_token_e_passa_pelo_auth(preparar_sso):
     )
 
 
-def test_auth_firefox_sem_o_extra_levanta_import_error_com_a_instalacao(mocker):
+def test_auth_firefox_sem_o_extra_levanta_extra_ausente_com_a_instalacao(mocker, extra_ausente):
     scraper = jus.scraper("jusbr")
-    # ``None`` em ``sys.modules`` faz o ``import`` levantar ``ImportError``.
-    mocker.patch.dict(sys.modules, {"browser_cookie3": None})
+    extra_ausente("browser_cookie3")
+    sessao = mocker.patch("juscraper.aggregators.jusbr.client.requests.Session")
 
     mensagem = (
-        "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
-        "Instale com `pip install 'juscraper[firefox]'`, ou passe um token já obtido "
-        "em `auth(token)`."
+        "JusBR: o `auth_firefox()` precisa do pacote opcional `browser_cookie3`. "
+        "Instale o extra que o traz: `pip install 'juscraper[firefox]'`. "
+        "Sem o extra, passe um token já obtido em `auth(token)` ou use `auth_govbr()`."
     )
-    with pytest.raises(ImportError, match=rf"^{re.escape(mensagem)}$"):
-        scraper.auth_firefox()
+    with pytest.raises(ExtraAusenteError, match=rf"^{re.escape(mensagem)}$") as erro:
+        _auth_firefox(scraper)
+    assert (erro.value.pacote, erro.value.extra, erro.value.tribunal) == ("browser_cookie3", "firefox", "JusBR")
+    sessao.assert_not_called()
+
+
+def test_auth_firefox_sem_perfil_orienta_login_e_preserva_token(preparar_sso):
+    token = _token({"sub": "t", "exp": 9999999999})
+    scraper, sessao_sso = preparar_sso(token=token)
+    falso = sys.modules["browser_cookie3"]
+    causa = falso.BrowserCookieError("Could not find Firefox profile directory")
+    falso.firefox.side_effect = causa
+
+    mensagem = (
+        "JusBR: não foi possível ler os cookies do Firefox. "
+        f"Instale e abra o Firefox para criar um perfil. {_ORIENTACAO_LOGIN}"
+    )
+    with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$") as erro:
+        _auth_firefox(scraper)
+
+    assert erro.value.__cause__ is causa
+    assert scraper.token == token
+    assert scraper.session.headers["authorization"] == f"Bearer {token}"
+    sessao_sso.get.assert_not_called()
 
 
 def test_auth_firefox_usa_timeout_da_politica(preparar_sso):
@@ -258,7 +295,7 @@ def test_auth_firefox_usa_timeout_da_politica(preparar_sso):
     sessao_sso.get.return_value = _resposta(302, {"Location": _LOCATION_COM_CODE})
     sessao_sso.post.return_value = _resposta(corpo={"access_token": _token({"sub": "t"})})
 
-    scraper.auth_firefox()
+    _auth_firefox(scraper)
 
     assert sessao_sso.get.call_args.kwargs["timeout"] == 4
 
@@ -266,15 +303,19 @@ def test_auth_firefox_usa_timeout_da_politica(preparar_sso):
 def test_auth_firefox_sem_location_levanta_runtime_error(preparar_sso):
     scraper, sessao_sso = preparar_sso()
     sessao_sso.get.return_value = _resposta(200)
-    with pytest.raises(RuntimeError, match=r"^JusBR: cabeçalho 'Location' ausente na resposta de auth\.$"):
-        scraper.auth_firefox()
+    mensagem = f"JusBR: cabeçalho 'Location' ausente na resposta de auth. {_ORIENTACAO_LOGIN}"
+    with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$"):
+        _auth_firefox(scraper)
+    sessao_sso.post.assert_not_called()
 
 
 def test_auth_firefox_sem_code_levanta_runtime_error(preparar_sso):
     scraper, sessao_sso = preparar_sso()
     sessao_sso.get.return_value = _resposta(302, {"Location": "https://x.test/home#error=login_required"})
-    with pytest.raises(RuntimeError, match=r"^JusBR: parâmetro 'code' ausente no fragmento de auth\.$"):
-        scraper.auth_firefox()
+    mensagem = f"JusBR: sessão do Firefox ausente ou vencida, 'code' não recebido do SSO. {_ORIENTACAO_LOGIN}"
+    with pytest.raises(RuntimeError, match=rf"^{re.escape(mensagem)}$"):
+        _auth_firefox(scraper)
+    sessao_sso.post.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -292,8 +333,8 @@ def test_auth_firefox_sem_access_token_levanta_runtime_error(preparar_sso, respo
     sessao_sso.get.return_value = _resposta(302, {"Location": _LOCATION_COM_CODE})
     sessao_sso.post.return_value = resposta
 
-    with pytest.raises(RuntimeError, match="access_token"):
-        scraper.auth_firefox()
+    with pytest.raises(RuntimeError, match=r"'access_token' ausente .* Tente de novo ou use `auth_govbr\(\)`\.$"):
+        _auth_firefox(scraper)
     assert scraper.token is None
 
 
@@ -303,5 +344,5 @@ def test_auth_firefox_token_vencido_levanta_value_error(preparar_sso):
     sessao_sso.post.return_value = _resposta(corpo={"access_token": _token({"sub": "t", "exp": 0})})
 
     with pytest.raises(ValueError, match="expirado"):
-        scraper.auth_firefox()
+        _auth_firefox(scraper)
     assert scraper.token is None
