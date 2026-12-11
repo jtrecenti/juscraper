@@ -165,7 +165,9 @@ jobs:
         run: |
           codigo=0
           # shellcheck disable=SC2086  # ALVO e IGNORAR são listas montadas acima
-          uv run pytest --nbmake $ALVO $IGNORAR --nbmake-timeout=300 -n auto --junitxml=junit-notebooks.xml || codigo=$?
+          # --timeout=0: o prazo do notebook é o --nbmake-timeout, por célula; o
+          # timeout do pyproject.toml (300 s) cortaria o notebook inteiro.
+          uv run pytest --nbmake $ALVO $IGNORAR --nbmake-timeout=300 --timeout=0 -n auto --junitxml=junit-notebooks.xml || codigo=$?
           echo "pytest saiu com código $codigo"
           if [ -n "$TRIBUNAL" ] || [ "$codigo" -gt 1 ]; then exit "$codigo"; fi
       - name: Esperar o WAF do TJTO antes do teste release

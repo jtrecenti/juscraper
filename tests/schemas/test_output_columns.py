@@ -58,6 +58,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import responses
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import _comunicacoes
@@ -82,6 +83,7 @@ from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
+from tests.tjpr._helpers import add_ementa_completa
 
 TESTS = Path(__file__).resolve().parent.parent
 CNJ_FICTICIO = "0000000-00.0000.0.00.0000"
@@ -201,6 +203,13 @@ def _modal_stm(arquivo: Path) -> tuple:
 def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
     """A linha que ``baixar_modais`` monta para o modal baixado."""
     return tabela_de_modais([pedido], [ConsultaDeModal(html, None)])
+
+
+@responses.activate
+def _cjsg_tjpr(paginas: list[str]) -> pd.DataFrame:
+    """O ``cjsg_parse`` público do TJPR, com a ementa completa das linhas truncadas servida pelo sample."""
+    add_ementa_completa()
+    return jus.scraper("tjpr").cjsg_parse(paginas)
 
 
 @dataclass(frozen=True)
@@ -351,6 +360,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("stm", "pautas"): Leitura(_pauta_stm, pasta="pautas", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
+        parser=_cjsg_tjpr,
         ignorar={
             "home.html": "página inicial, não chega ao parser",
             "pagina_intranet.html": f"página da intranet no lugar dos resultados, {PARSER_LEVANTA}",
