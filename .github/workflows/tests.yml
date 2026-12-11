@@ -36,7 +36,7 @@ jobs:
             cobertura: true
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python }}
           cache-dependency-glob: uv.lock
@@ -78,7 +78,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.11"
           cache-dependency-glob: uv.lock
@@ -103,7 +103,7 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: 1.6.26
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
           cache-dependency-glob: uv.lock
