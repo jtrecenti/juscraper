@@ -8,6 +8,8 @@ Writes ``docs/notebooks/trf6.ipynb`` with real outputs from a live cpopg
 lookup. Re-run whenever the scraper changes its output shape so the docs
 stay in sync. Each captcha solve downloads a HuggingFace pretrained CRNN
 on first call (cached afterwards in the global ``huggingface_hub`` cache).
+The written notebook goes through ``limpar_notebooks.processar``, which strips
+the execution noise that ``tests/test_limpar_notebooks.py`` rejects.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import nbformat
+from limpar_notebooks import processar
 from nbconvert.preprocessors import ExecutePreprocessor
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -187,6 +190,7 @@ def main() -> None:
     ep = ExecutePreprocessor(timeout=300, kernel_name="python3")
     ep.preprocess(nb, {"metadata": {"path": str(path.parent)}})
     nbformat.write(nb, str(path))
+    processar(path, check=False)
     print(f"  wrote {path}")
 
 

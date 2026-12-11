@@ -12,6 +12,15 @@ repos:
         pass_filenames: false
         files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/index\.qmd)$
 
+      # Limpa no lugar o notebook do commit; o teste de
+      # tests/test_limpar_notebooks.py confere todos (CONTRIBUTING.md >
+      # Notebooks como sanity check).
+      - id: limpar-notebooks
+        name: Tirar ruído de execução dos notebooks
+        entry: python scripts/limpar_notebooks.py
+        language: python
+        files: ^docs/notebooks/.*\.ipynb$
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.4.0
     hooks:
