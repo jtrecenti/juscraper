@@ -22,6 +22,7 @@ desses casos.
 """
 
 import ast
+import contextlib
 import inspect
 import json
 import os
@@ -29,6 +30,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -164,9 +166,16 @@ def _alvos_pelo_filtro(texto: str, filtro: Path = FILTRO) -> list[str]:
             try:
                 stdout, stderr = processo.communicate(texto, timeout=PRAZO_DO_QUARTO)
             except subprocess.TimeoutExpired:
-                os.killpg(processo.pid, signal.SIGKILL)
+                if sys.platform == "win32":
+                    processo.kill()
+                else:
+                    # o grupo pode ter acabado no mesmo instante em que o prazo estourou
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
+                        os.killpg(processo.pid, signal.SIGKILL)
                 stdout, stderr = processo.communicate()
-                pytest.fail(f"`quarto pandoc` passou de {PRAZO_DO_QUARTO} s: {comando}\nstderr:\n{stderr}")
+                pytest.fail(
+                    f"`quarto pandoc` passou de {PRAZO_DO_QUARTO} s: {comando}\nstderr:\n{stderr}\nstdout:\n{stdout}"
+                )
         if processo.returncode != 0 or not destino.exists():
             pytest.fail(
                 f"`quarto pandoc` saiu com código {processo.returncode}"
@@ -410,3 +419,13 @@ def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
         _alvos_pelo_filtro("texto", quebrado)
     assert "saiu com código" in str(falha.value)
     assert "filtro quebrado de propósito" in str(falha.value)
+
+
+def test_prazo_estourado_reprova_com_o_comando(monkeypatch):
+    if shutil.which("quarto") is None:
+        pytest.skip("quarto não está no PATH")
+    monkeypatch.setitem(globals(), "PRAZO_DO_QUARTO", 0.01)
+    with pytest.raises(pytest.fail.Exception) as falha:
+        _alvos_pelo_filtro("texto")
+    assert "passou de 0.01 s" in str(falha.value)
+    assert str(FILTRO) in str(falha.value)
