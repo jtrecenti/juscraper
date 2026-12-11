@@ -448,3 +448,6 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     assert docs["concurrency"] == {"group": "docs-${{ github.ref }}", "cancel-in-progress": False}
     (publicar,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "publish" in passo.get("uses", "")]
     assert publicar["if"] == "github.ref == 'refs/heads/main'"
+    # A action de publicar renderiza de novo fora do uv run (run 48842070455).
+    (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
+    assert setup_uv["with"]["activate-environment"] is True

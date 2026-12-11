@@ -46,6 +46,9 @@ jobs:
       uses: astral-sh/setup-uv@v10.3.0
       with:
         python-version: "3.11"
+        # A action de publicar gera o site de novo, fora do uv run: o Python
+        # do .venv precisa estar no PATH para o quarto achar o Jupyter.
+        activate-environment: true
 
     - name: 📦 Install juscraper and dependencies
       run: |
@@ -57,8 +60,8 @@ jobs:
     - name: Run quartodoc
       run: |
         cd docs
-        uv run quartodoc build
-        uv run quarto render
+        quartodoc build
+        quarto render
 
     # O site é o da main; um disparo manual de outra branch só confere se o
     # site é gerado.
