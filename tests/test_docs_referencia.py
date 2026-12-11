@@ -11,29 +11,33 @@ CONTRIBUTING, item 16 de "Adding a new tribunal".
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
 ``docs/notebooks/<sigla>.ipynb``, listado na seção "Examples" da barra lateral
 (em "Courts" ou "Aggregators", conforme o pacote), ou uma página própria
-declarada em ``PAGINA_PROPRIA``. A tabela de cobertura listava TRF1 e
+declarada em ``PAGINA_PROPRIA``, com o motivo, que basta estar na barra
+lateral (o STF fica no topo, ao lado de "Setup and access"). Tribunal e
+agregador se separam como na tabela de cobertura (``scripts/tabela_cobertura.py``). A tabela de cobertura listava TRF1 e
 ComunicaCNJ, e o site não tinha exemplo de nenhum dos dois.
 """
 
 
+from functools import cache
 from pathlib import Path
 
 import pytest
-import yaml
 
 from juscraper import _SCRAPERS
-from tests._helpers import classe_da_sigla, classes_publicadas
+from tests._helpers import classe_da_sigla, classes_publicadas, config_quarto
+from tests._tooling import carregar_script
 
-DOCS = Path(__file__).resolve().parents[1] / "docs"
+RAIZ = Path(__file__).resolve().parents[1]
+DOCS = RAIZ / "docs"
+tabela_cobertura = carregar_script("tabela_cobertura", RAIZ / "scripts" / "tabela_cobertura.py")
 
 # Raspador cujo exemplo é uma página do site, e não um notebook: sigla -> página, com o motivo.
 PAGINA_PROPRIA = {
     # A página mostra a coleta com retomada, longa demais para um notebook: o código vai com `eval: false`.
     "stf": "stf.qmd",
 }
-# Raspador registrado sem exemplo nenhum: sigla -> motivo. Vazio: todos têm.
-SEM_EXEMPLO: dict[str, str] = {}
-SECAO_DO_PACOTE = {"juscraper.courts": "Courts", "juscraper.aggregators": "Aggregators"}
+# Grupo da tabela de cobertura -> seção de "Examples" na barra lateral.
+SECAO_DO_GRUPO = {"tribunais": "Courts", "agregadores": "Aggregators"}
 
 
 def metodos_herdados(classe: type) -> list[str]:
@@ -89,54 +93,58 @@ def test_metodos_herdados_ignora_os_da_propria_classe():
     assert metodos_herdados(Raspador) == ["cjsg"]
 
 
-def _itens_da_barra_lateral(itens: list, secoes: tuple[str, ...] = ()) -> dict[str, tuple[str, ...]]:
-    """``href`` de cada item da barra lateral -> títulos das seções em que ele está."""
-    achados: dict[str, tuple[str, ...]] = {}
-    for item in itens:
-        if isinstance(item, str):
-            achados[item] = secoes
-        elif "contents" in item:
-            achados |= _itens_da_barra_lateral(item["contents"], (*secoes, item.get("section", "")))
-        else:
-            achados[item["href"]] = secoes
-    return achados
+@cache
+def barra_lateral() -> dict[str, tuple[str, ...]]:
+    """``href`` de cada item da barra lateral de ``docs/_quarto.yml`` -> títulos das seções em que ele está."""
+
+    def itens(conteudo: list, secoes: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
+        achados: dict[str, tuple[str, ...]] = {}
+        for item in conteudo:
+            if isinstance(item, str):
+                achados[item] = secoes
+            elif "contents" in item:
+                achados |= itens(item["contents"], (*secoes, item.get("section", "")))
+            elif alvo := item.get("href") or item.get("file"):  # `file` é sinônimo de `href` no Quarto
+                achados[alvo] = secoes
+        return achados
+
+    return itens(config_quarto()["website"]["sidebar"][0]["contents"], ())
 
 
-BARRA_LATERAL = _itens_da_barra_lateral(
-    yaml.safe_load((DOCS / "_quarto.yml").read_text(encoding="utf-8"))["website"]["sidebar"][0]["contents"]
-)
+@cache
+def secao_de_exemplo() -> dict[str, str]:
+    """Sigla -> seção de "Examples" em que o notebook dela fica, pelo grupo da tabela de cobertura."""
+    return {sigla: SECAO_DO_GRUPO[grupo] for grupo, siglas in tabela_cobertura.cobertura().items() for sigla in siglas}
 
 
-@pytest.mark.parametrize("sigla", sorted(set(_SCRAPERS) - set(SEM_EXEMPLO)))
+@pytest.mark.parametrize("sigla", sorted(_SCRAPERS))
 def test_raspador_registrado_tem_exemplo_na_barra_lateral(sigla):
     if sigla in PAGINA_PROPRIA:
         pagina = PAGINA_PROPRIA[sigla]
         assert (DOCS / pagina).is_file(), f"docs/{pagina}, a página de exemplo de {sigla!r}, não existe"
-        assert pagina in BARRA_LATERAL, f"docs/{pagina} não está na barra lateral de docs/_quarto.yml"
+        assert pagina in barra_lateral(), f"docs/{pagina} não está na barra lateral de docs/_quarto.yml"
         return
     notebook = f"notebooks/{sigla}.ipynb"
     assert (DOCS / notebook).is_file(), (
-        f"{sigla!r} não tem docs/{notebook}: escreva o notebook, ou declare a exceção, com o motivo, "
-        "em PAGINA_PROPRIA ou SEM_EXEMPLO de tests/test_docs_referencia.py"
+        f"{sigla!r} não tem docs/{notebook}: escreva o notebook, ou declare a página de exemplo, com o motivo, "
+        "em PAGINA_PROPRIA de tests/test_docs_referencia.py"
     )
-    pacote = next(p for p in SECAO_DO_PACOTE if classe_da_sigla(sigla).__module__.startswith(p + "."))
-    esperado = ("Examples", SECAO_DO_PACOTE[pacote])
-    assert BARRA_LATERAL.get(notebook) == esperado, (
+    esperado = ("Examples", secao_de_exemplo()[sigla])
+    assert barra_lateral().get(notebook) == esperado, (
         f"docs/{notebook} precisa estar na barra lateral de docs/_quarto.yml, em {' > '.join(esperado)}"
     )
 
 
-def test_excecoes_de_exemplo_sao_de_raspador_registrado_e_sem_notebook():
-    excecoes = set(PAGINA_PROPRIA) | set(SEM_EXEMPLO)
-    assert excecoes <= set(_SCRAPERS), f"exceção de raspador que saiu de _SCRAPERS: {sorted(excecoes - set(_SCRAPERS))}"
-    com_notebook = sorted(s for s in excecoes if (DOCS / "notebooks" / f"{s}.ipynb").is_file())
-    assert not com_notebook, f"{com_notebook} já têm notebook: tire a exceção"
+def test_pagina_propria_e_de_raspador_registrado_e_sem_notebook():
+    assert set(PAGINA_PROPRIA) <= set(_SCRAPERS), "PAGINA_PROPRIA tem raspador que saiu de _SCRAPERS"
+    com_notebook = sorted(s for s in PAGINA_PROPRIA if (DOCS / "notebooks" / f"{s}.ipynb").is_file())
+    assert not com_notebook, f"{com_notebook} já têm notebook: tire de PAGINA_PROPRIA"
 
 
 def test_todo_notebook_esta_na_barra_lateral():
     fora = sorted(
         caminho.name
         for caminho in (DOCS / "notebooks").glob("*.ipynb")
-        if f"notebooks/{caminho.name}" not in BARRA_LATERAL
+        if f"notebooks/{caminho.name}" not in barra_lateral()
     )
     assert not fora, f"notebooks fora da barra lateral de docs/_quarto.yml: {fora}"
