@@ -20,9 +20,8 @@ jobs:
 
     - name: Install uv
       uses: astral-sh/setup-uv@v10.3.0
-
-    - name: Set up Python
-      run: uv python install 3.11
+      with:
+        python-version: "3.11"
 
     - name: Build package
       run: |

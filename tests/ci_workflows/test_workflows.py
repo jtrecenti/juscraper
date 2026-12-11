@@ -26,6 +26,11 @@ BASE_DO_EVENTO = (
 )
 
 
+# Escolha do Python fora do `python-version` do setup-uv. O `-p` só conta logo
+# depois do comando do uv e das opções dele (o `-p` do pytest é outra coisa).
+PYTHON_FORA_DO_SETUP_UV = re.compile(r"uv python install|UV_PYTHON|--python\b|\b(uvx|uv \w+)( --?[\w-]+(=\S+)?)* -p\b")
+
+
 # Repo de hooks genéricos, sem ferramenta configurada no pyproject.toml nem pacote no uv.lock.
 PRE_COMMIT_HOOKS = "https://github.com/pre-commit/pre-commit-hooks"
 
@@ -39,13 +44,18 @@ def linhas(nome):
     return [linha.strip() for linha in (RAIZ / ".github/workflows" / nome).read_text(encoding="utf-8").splitlines()]
 
 
-def test_toda_instalacao_usa_o_lock():
-    instalacoes = [
-        f"{workflow.name}: {linha.strip()}"
-        for workflow in WORKFLOWS
-        for linha in workflow.read_text(encoding="utf-8").splitlines()
-        if "uv sync" in linha and not linha.strip().startswith("#")
+def linhas_de_codigo():
+    """Cada linha que não é comentário de cada workflow, como ``"<workflow>: <linha>"``."""
+    return [
+        f"{caminho.name}: {linha}"
+        for caminho in WORKFLOWS
+        for linha in linhas(caminho.name)
+        if not linha.startswith("#")
     ]
+
+
+def test_toda_instalacao_usa_o_lock():
+    instalacoes = [linha for linha in linhas_de_codigo() if "uv sync" in linha]
     assert len(instalacoes) >= 5
     assert [instalacao for instalacao in instalacoes if "--frozen" not in instalacao] == []
 
@@ -66,7 +76,7 @@ def test_pre_commit_no_ci_pula_so_o_que_roda_em_outro_passo():
     lint = linhas("lint.yml")
     assert 'uv export --extra dev --no-hashes --no-emit-project --quiet -o "$RUNNER_TEMP/restricoes.txt"' in lint
     assert (
-        'uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" '
+        'uvx --constraints "$RUNNER_TEMP/restricoes.txt" '
         "pre-commit run --all-files --show-diff-on-failure"
     ) in lint
     assert [linha for linha in lint if linha.startswith("SKIP:")] == ["SKIP: lint-policy,complexity"]
@@ -124,12 +134,7 @@ def test_uv_run_nao_refaz_a_resolucao():
 
 def test_nenhum_workflow_instala_fora_do_lock():
     proibidos = ("uv pip", "uv add", "pip install", "uv tool install")
-    achados = [
-        f"{workflow.name}: {linha.strip()}"
-        for workflow in WORKFLOWS
-        for linha in workflow.read_text(encoding="utf-8").splitlines()
-        if not linha.strip().startswith("#") and any(comando in linha for comando in proibidos)
-    ]
+    achados = [linha for linha in linhas_de_codigo() if any(comando in linha for comando in proibidos)]
     assert achados == [f"tests.yml: run: {INSTALACAO_DO_PISO}"]
 
 
@@ -419,8 +424,27 @@ def test_versao_do_uv_vem_da_mesma_regra_em_todos_os_workflows():
     assert fixadas == []
 
 
-def test_publicacao_da_documentacao_roda_uma_de_cada_vez():
+def test_python_vem_do_setup_uv_em_todos_os_workflows():
+    # O `python-version` do setup-uv define o UV_PYTHON, que o uv sync, o uv
+    # run, o uv build e o uvx seguem; qualquer outro jeito de escolher o
+    # Python faria o job rodar outro Python que o declarado.
+    fora_da_regra = [
+        nome
+        for nome, action, _, com in passos_com_action()
+        if action == "actions/setup-python" or (action == "astral-sh/setup-uv" and "python-version" not in com)
+    ]
+    assert fora_da_regra == []
+    assert [linha for linha in linhas_de_codigo() if PYTHON_FORA_DO_SETUP_UV.search(linha)] == []
+
+
+def test_dependabot_sobe_as_actions():
+    atualizacoes = yaml.safe_load((RAIZ / ".github/dependabot.yml").read_text(encoding="utf-8"))["updates"]
+    assert "github-actions" in [atualizacao["package-ecosystem"] for atualizacao in atualizacoes]
+
+
+def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # Motivo no próprio docs.yml (run 48627258601, 10/12/2026).
-    concorrencia = workflow("docs.yml")["concurrency"]
-    assert "${{" not in concorrencia["group"]
-    assert concorrencia["cancel-in-progress"] is False
+    docs = workflow("docs.yml")
+    assert docs["concurrency"] == {"group": "docs-${{ github.ref }}", "cancel-in-progress": False}
+    (publicar,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "publish" in passo.get("uses", "")]
+    assert publicar["if"] == "github.ref == 'refs/heads/main'"
