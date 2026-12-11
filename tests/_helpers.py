@@ -9,6 +9,7 @@ Examples
 >>> from tests._helpers import load_sample
 >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
+import functools
 import json
 import re
 import warnings
@@ -64,6 +65,13 @@ def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:
     return opcoes
 
 
+@functools.cache
+def config_quarto() -> dict[str, Any]:
+    """``docs/_quarto.yml`` lido uma vez: a referência (``quartodoc``) e a barra lateral (``website``)."""
+    config: dict[str, Any] = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))
+    return config
+
+
 def entradas_publicadas() -> list[tuple[str, bool]]:
     """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
 
@@ -71,7 +79,7 @@ def entradas_publicadas() -> list[tuple[str, bool]]:
     ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
     ``options`` da seção, senão o das ``options`` globais.
     """
-    config = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
+    config = config_quarto()["quartodoc"]
     padrao = _opcoes_suportadas(config.get("options", {})).get("include_inherited", False)
     entradas = []
     for secao in config["sections"]:

@@ -500,19 +500,6 @@ def descrever_erro(exc: BaseException) -> str:
     return " ".join([repr(exc), *notas_do_erro(exc)]).rstrip(".")
 
 
-def causa_do_parcial(parcial: ColetaParcialError) -> BaseException:
-    """A causa a encadear quando o ``ColetaParcialError`` ``parcial`` de uma etapa vira o de outra.
-
-    O ``__cause__`` dele; sem ele, a exceção da primeira entrada de
-    ``.falhas``; sem ela, o próprio ``parcial``. Sem isso, o ``from
-    parcial.__cause__`` de um parcial sem causa vira ``from None`` e apaga a
-    cadeia do traceback.
-    """
-    if parcial.__cause__ is not None:
-        return parcial.__cause__
-    return parcial.falhas[0][2] if parcial.falhas else parcial
-
-
 def texto_do_erro(exc: BaseException) -> str:
     """O texto de ``exc`` seguido das notas dele, para repetir outro ``ColetaParcialError`` numa mensagem nova."""
     return " ".join([str(exc), *notas_do_erro(exc)])

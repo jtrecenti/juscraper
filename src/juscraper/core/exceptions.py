@@ -513,11 +513,13 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     a pasta antes.
 
     O ``__cause__`` é a exceção de uma entrada de ``falhas``: a da primeira
-    falha (no DataJud, a do 401, que encerra a coleta). Quando o erro de uma
-    etapa vira o de outra (o meio de tramitação do TJPE, o alias do DataJud,
-    a pasta do Falcão), o novo leva as falhas dele em ``falhas`` e a causa
-    dele em ``__cause__``; na mensagem, o TJPE e o DataJud repetem o texto e
-    as notas do de dentro, e o Falcão cita só a causa, com as notas dela.
+    falha. Quando o erro de uma etapa vira o de outra (o meio de tramitação
+    do TJPE, o alias do DataJud, a pasta do Falcão), o novo leva as falhas do
+    de dentro em ``falhas``, e o ``__cause__`` dele é o de dentro, cujo
+    ``__cause__`` continua a falha original: o traceback mostra as duas
+    etapas. :func:`causa_original` percorre a cadeia até a falha original.
+    Na mensagem, o TJPE e o DataJud repetem o texto e as notas do de dentro,
+    e o Falcão cita só a falha original, com as notas dela.
     """
 
     def __init__(
@@ -581,6 +583,29 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
             except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
                 atributos["_ler_resultado"] = partial(_relancar, falha.with_traceback(None))
         return recriar, args, (atributos, causa)
+
+
+def causa_original(exc: BaseException) -> BaseException:
+    """A falha original de ``exc``: a primeira exceção da cadeia de ``__cause__`` que não é ``ColetaParcialError``.
+
+    Quando o ``ColetaParcialError`` de uma etapa vira o de outra (o meio de
+    tramitação do TJPE, o alias do DataJud, a pasta do Falcão), o
+    ``__cause__`` do de fora é o de dentro, e o do de dentro, a falha
+    original: ``causa_original(erro)`` chega a ela, quantas etapas houver.
+    O ``ColetaParcialError`` sem ``__cause__`` segue para a exceção da
+    primeira entrada de ``falhas``; sem nenhuma, volta ele mesmo. Outra
+    exceção volta como veio. ``isinstance(causa_original(erro),
+    requests.HTTPError)`` diz se a coleta parou numa falha HTTP, em qualquer
+    das etapas.
+    """
+    vistos: set[int] = set()
+    while isinstance(exc, ColetaParcialError) and id(exc) not in vistos:
+        vistos.add(id(exc))
+        seguinte = exc.__cause__ or (exc.falhas[0][2] if exc.falhas else None)
+        if seguinte is None:
+            break
+        exc = seguinte
+    return exc
 
 
 def _relancar(erro: BaseException) -> pd.DataFrame:

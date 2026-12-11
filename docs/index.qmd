@@ -567,7 +567,7 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 - [Setup and access](setup.qmd): optional dependencies, gov.br login and blocked portals;
 - [STF collection and checkpoints](stf.qmd): full collection of the STF;
 - [O que os sistemas fazem sem avisar](condutas-dos-sistemas.qmd) (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;
-- example notebooks for each court and aggregator, in the "Exemplos" section of the sidebar.
+- example notebooks for each court and aggregator, in the "Examples" section of the sidebar.
 
 ::: {.callout-warning title="Notebook runtime and Google Colab"}
 These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project's reference environment; a connection failure on Colab does not, by itself, indicate a `juscraper` regression.

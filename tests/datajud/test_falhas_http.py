@@ -20,7 +20,7 @@ from juscraper.aggregators.datajud.chave import WIKI_DA_CHAVE
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import call_datajud_api
 from juscraper.core import http as core_http
-from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError, RetryExhaustedError, causa_original
 from juscraper.core.failures import notas_do_erro
 from tests._helpers import corpo_json_enviado, load_sample_bytes
 
@@ -254,7 +254,7 @@ def test_429_esgotado_chega_ao_erro_parcial_como_causa():
     causa = erro.falhas[0][2]
     assert isinstance(causa, RetryExhaustedError)
     assert causa.status_code == 429
-    assert erro.__cause__ is causa
+    assert causa_original(erro) is causa
     assert "página 2" in str(erro)
     assert "Causa: HTTP 429 em todas as 3 tentativas." in str(erro)
     assert len(erro.resultado) == 10
@@ -386,7 +386,7 @@ def test_timeout_chega_ao_erro_parcial_como_causa():
     with pytest.raises(ColetaParcialError) as exc_info:
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
 
-    assert isinstance(exc_info.value.__cause__, requests.ReadTimeout)
+    assert isinstance(causa_original(exc_info.value), requests.ReadTimeout)
     assert "Causa: timeout. Reduza o recorte" in str(exc_info.value)
     assert "aumente o timeout com politica=" in str(exc_info.value)
 
@@ -402,7 +402,7 @@ def test_timeout_de_conexao_nao_leva_a_dica_de_timeout():
     with pytest.raises(ColetaParcialError) as exc_info:
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
 
-    assert isinstance(exc_info.value.__cause__, requests.ConnectTimeout)
+    assert isinstance(causa_original(exc_info.value), requests.ConnectTimeout)
     assert str(exc_info.value).endswith("Causa: ConnectTimeout('sem rota').")
 
 
@@ -418,7 +418,7 @@ def test_corpo_que_nao_e_json_no_meio_da_paginacao_chega_ao_erro_parcial():
     erro = exc_info.value
     causa = erro.falhas[0][2]
     assert isinstance(causa, InvalidJSONResponseError)
-    assert erro.__cause__ is causa
+    assert causa_original(erro) is causa
     assert causa.url == URL_TJAC
     assert "página 2" in str(erro)
     assert "10 registro(s) recebido(s) de 15" in str(erro)
@@ -435,8 +435,8 @@ def test_corpo_que_nao_e_json_na_primeira_pagina_sobe_com_o_contexto():
         _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=10)
 
     erro = exc_info.value
-    assert isinstance(erro.__cause__, InvalidJSONResponseError)
-    assert [causa for *_, causa in erro.falhas] == [erro.__cause__]
+    assert isinstance(causa_original(erro), InvalidJSONResponseError)
+    assert [causa for *_, causa in erro.falhas] == [causa_original(erro)]
     assert "página 1" in str(erro)
     assert "nenhum registro recebido" in str(erro)
     assert URL_TJAC in str(erro)

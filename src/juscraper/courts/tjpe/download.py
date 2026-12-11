@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from juscraper.core.failures import causa_do_parcial, descrever_erro, repetir_resolve, texto_do_erro
+from juscraper.core.failures import descrever_erro, repetir_resolve, texto_do_erro
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
@@ -929,15 +929,16 @@ def _levantar_parcial_dos_meios(
         mensagem = (
             f"{texto_do_erro(parcial)} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
         )
-        falhas, causa = parcial.falhas, causa_do_parcial(parcial)
+        falhas = parcial.falhas
     else:
         mensagem = (
             f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({descrever_erro(exc)}), e a coleta parou; "
             f"pode ser refeita com meio_tramitacao={meio!r}."
         )
-        falhas, causa = [(None, None, exc)], exc
+        falhas = [(None, None, exc)]
     if baixadas:
         mensagem += f" As {len(baixadas)} página(s) do meio anterior estão, já lidas, no atributo .resultado do erro."
     if nao_buscado:
         mensagem += f" A busca com meio_tramitacao={nao_buscado!r} não foi feita."
-    raise ColetaParcialError(mensagem, resultado=pd.concat(partes, ignore_index=True), falhas=falhas) from causa
+    # ``exc`` na cadeia; quando é o parcial do meio, a falha original fica abaixo dele (``causa_original``).
+    raise ColetaParcialError(mensagem, resultado=pd.concat(partes, ignore_index=True), falhas=falhas) from exc
