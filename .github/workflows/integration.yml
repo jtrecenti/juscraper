@@ -116,7 +116,7 @@ jobs:
             echo "ignorar_notebooks=$ignorar_notebooks"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
           cache-dependency-glob: uv.lock
