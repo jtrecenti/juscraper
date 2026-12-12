@@ -147,7 +147,7 @@ def test_tjal_nao_oferece_a_rota_direta_do_cd_acordao(tjal):
 def _rotear_busca_pelo_numero(cenarios: dict[str, str]) -> None:
     """Troca os ``search.do`` registrados por um por número CNJ, com o sample do cenário dele."""
     registrados = responses.mock.registered()
-    for resposta in [r for r in registrados if r.url.endswith("search.do")]:
+    for resposta in [r for r in registrados if isinstance(r.url, str) and r.url.endswith("search.do")]:
         responses.mock.remove(resposta)
     for cnj, cenario in cenarios.items():
         responses.add(
