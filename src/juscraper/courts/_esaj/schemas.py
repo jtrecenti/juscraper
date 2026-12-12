@@ -183,7 +183,7 @@ class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
-    ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
+    ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
     assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
     valida a entrada por este schema antes do primeiro pedido.
@@ -208,7 +208,7 @@ class OutputBaixarAcordaosBase(BaseModel):
 
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
-    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC).
+    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC e TJAL).
 
     As do :class:`OutputCJSGEsaj`, mais as da base.
     """

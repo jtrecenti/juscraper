@@ -1,0 +1,3547 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+	
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+	
+
+
+
+
+
+
+
+
+    <script language="javascript" type="text/JavaScript"
+            src="https://www2.tjal.jus.br/sajcas/verificarLogin.js?script=1797033844925"></script>
+
+    <script language="javascript">
+        if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
+            var GATEWAY_TRUE = 'gateway=true', GATEWAY_FALSE = 'gateway=false';
+            var urlRetornoSistema = '';
+            if (urlRetornoSistema === '') {
+                urlRetornoSistema = window.location.href;
+            }
+
+            if (urlRetornoSistema.indexOf(GATEWAY_FALSE) !== -1) {
+                urlRetornoSistema = urlRetornoSistema.replace(GATEWAY_FALSE, GATEWAY_TRUE);
+            } else {
+                urlRetornoSistema.lastIndexOf('?') !== -1 ? urlRetornoSistema += '&' : urlRetornoSistema += '?';
+                urlRetornoSistema += GATEWAY_TRUE;
+            }
+
+            window.location.href = urlRetornoSistema;
+        }
+    </script>
+
+
+	<title>Portal de Serviços e-SAJ</title>
+	<!-- Adicionado aqui para não impactar mobile -->
+	<link rel="stylesheet" href="/cposg5/softheme/src/css/app.css">
+	<link rel="stylesheet" href="/cposg5/softheme/src/fonts/saj/styles.css">
+	<link rel="stylesheet" href="/cposg5/css/formulario.css" type="text/css"/>
+	<link rel="stylesheet" href="/cposg5/css/modal.css" type="text/css"/>
+
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2.css" type="text/css" >
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2-bootstrap.css" type="text/css">
+	<link rel="stylesheet" href="/cposg5/css/saj/select2/saj-select2.css">
+
+	
+ 
+<script>
+	window.saj = window.saj || {};
+	window.saj.env = window.saj.env || {};
+	window.saj.env.root = '/cposg5';
+	window.saj.env.css = '/cposg5/css';
+	window.saj.env.js = '/cposg5/js';
+	window.saj.env.imagens = '/cposg5/imagens';
+
+	window.saj.cpo = window.saj.cpo || {};
+	// transfere variavel se cpo esta rodando para totem
+	window.saj.cpo.totem = 'false' == 'true';
+
+	window.saj.cpo.instanciaConsulta = {
+		SG5: 'true' == 'true',
+		SG5TJ: 'false' == 'true',
+		SG5CR: 'true' == 'true',
+		value: 'SG5CR'
+	}; 
+</script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.min.js?n=1620728708"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.func_toggle.js?n=17c60944-6bf2-4cb6-a5b0-ee5dc673fd4e"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.blockUI.min.js?n=35bfb486-2bd6-459f-b6d7-afffb938afa2"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.browser.min.js?n=6bb85501-3d25-479e-b10e-e5969d9121a4"></script>
+
+	<script language="javascript" type="text/javascript" src="/cposg5/webjars/lodash/4.17.21/lodash.js?n=8f2ea1b4-61dc-41ef-8051-8ec8a26113a9"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/select2/select2.js?n=1e3efd51-c0e7-411b-aa14-03d04ce02864"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/webjars/select2/3.5.4/select2_locale_pt-BR.js?n=ac99162f-0af9-4398-a0d4-c0bd13d07181"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-select2.js?n=8321edb0-255e-4770-93a3-14a063869ad2"></script>
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-web-2.2.41-4.js?n=d2f3f322-c16c-4d72-8650-fb62ea38382d"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-tooltip.js?n=093fe000-821d-403b-99db-3e31eddd154b"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-popup-modal-1.0.0-1.js?n=3ade4679-eeba-4a43-8fda-3df292a54e34"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-browser.js?n=f5063850-7e13-4e8b-af31-4a73a23a3505"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-mascara-input.js?n=a80d9e25-d3ba-4b78-a31c-57d851c7b487"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-numeroProcesso.js?n=449f3c9b-cfe4-47b9-8ee0-61378e4531cb"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj-cpo-cbpesquisa.js?n=3374557194"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/acessibilidade/acessibilidade.js?n=d70ec104-c715-4390-a68c-779089e198e8"></script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/softheme/src/js/app.js?n=16289891"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.3/umd/popper.min.js?n=7abe36ea-960f-46ef-ab16-fbd4ec76d9f4" integrity="sha384-vFJXuSJphROIrBnz7yo7oB41mKfc8JzQZiCq4NCceLEaO4IHwicKwpJf9c9IpFgh" crossorigin="anonymous"></script>
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-beta.2/js/bootstrap.min.js?n=1791337263" integrity="sha384-alpBpkh1PFOepccYVYDB4do5UnbKysX5WZXm3XxPqe5iKTfUKjNkCk9SaVuEZflJ" crossorigin="anonymous"></script>
+
+	
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 115000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+	
+  	
+ 
+ 
+ 
+ 
+
+<input type="hidden" name="" value="" />
+
+ 
+
+
+
+
+
+
+
+
+<script>
+	window.saj.cpo = window.saj.cpo || {};
+	window.saj.cpo.urlBaseAcessoRecursoProcessoParaUsuario = '/cposg5/autorizarAcessoRecursoProcessoParaUsuario.do?processoPK.cdProcesso=P0000BOEZ12KW&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0741201-23.2025.8.02.0001&cdVara=1';
+	window.saj.cpo.urlBaseAcessoRecursoMidiaAudienciaProcessoParaUsuario= '/cposg5/autorizarAcessoRecursoAudienciaGravada.do?processoPK.cdProcesso=P0000BOEZ12KW&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0741201-23.2025.8.02.0001&cdVara=1';
+	window.saj.cpo.urlBaseAcessoRecursoProcessoComSenha = '/cposg5/autorizarAcessoRecursoProcessoPorSenha.do?processoPK.cdProcesso=P0000BOEZ12KW&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0741201-23.2025.8.02.0001';
+	window.saj.cpo.abrirAutorizarAcessoRecursoProcessoPorSenha = '/cposg5/abrirAutorizarAcessoRecursoProcessoPorSenha.do?processoPK.cdProcesso=P0000BOEZ12KW&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0741201-23.2025.8.02.0001';
+</script>
+
+		<script language="javascript" type="text/JavaScript" src="/cposg5/js/acessoRecurso-2.10.2-0.js?n=1201333206"></script>
+		<script language="javascript" type="text/JavaScript" src="/cposg5/js/acessoProcesso-2.10.2-0.js?n=1088446236"></script>
+	
+
+
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 50000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+
+  
+	<!-- Correção temporária do alinhamento do divisor de seção de formulário do SPW -->
+	<script type="text/javascript">
+		$(function(){$('td[background$="spw/fundo_subtitulo2.gif"]').attr('valign', 'top')});
+	</script>
+</head>
+
+
+  <script language="javascript" type="text/JavaScript">
+	  $.saj.acessoRecurso = {
+		  popupMensagem: {
+			  limitePastaDigital: 'false',
+			  titulo: 'Aviso:',
+			  texto: "Você atingiu o limite diário de acessos à pasta digital em processos que não está vinculado.",
+		  }
+	  };
+	  $.saj.acessoRecurso.tituloPopupRecebimentoIntimacao = 'Aviso de intimação';
+	  $.saj.getUrlParameter = function getUrlParameter(sParam) {
+		var sPageURL = decodeURIComponent(window.location.search.substring(1)), sURLVariables = sPageURL.split('&'), sParameterName, i;
+		for (i = 0; i < sURLVariables.length; i++) {
+			sParameterName = sURLVariables[i].split('=');
+				if (sParameterName[0] === sParam) {
+					return sParameterName[1] === undefined ? true : sParameterName[1];
+				}
+		}
+	  };
+  </script>
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="text/javascript">
+	(function($) {
+		$(function(){
+			var captcha = $.saj.getUrlParameter('uuidCaptcha');
+
+			if (!captcha) {
+				return;
+			}
+
+			var url = $('.processoPrinc').attr('href');
+			$('.processoPrinc').attr('href', url+'&uuidCaptcha='+captcha);
+
+			var $processoPaiApenso = $('.processoPaiApenso');
+            $processoPaiApenso.attr('href', $processoPaiApenso.attr('href') + '&uuidCaptcha=' + captcha);
+
+            var $incidente = $('.incidente');
+            $incidente.attr('href', $incidente.attr('href') + '&uuidCaptcha=' + captcha);
+		})
+	})(jQuery);
+</script>
+
+	
+		<input type="hidden" name="cdProcesso" value="P0000BOEZ12KW"/>
+	
+	
+
+
+
+
+<!-- HEADER-->
+<div class="unj-entity-header">
+
+	
+
+
+
+
+<div class="unj-entity-header__actions">
+    <div class="container">
+        <div class="row">
+            <div class="col-3 col-md-4">
+                <a href="javascript:history.back();" class="unj-link-back">
+                    <i class="icon-back"></i>
+                </a>
+            </div>
+            <div class="col-13 col-md-12 unj-ta-r">
+                <!-- Pasta digital -->
+                
+                	
+		       		<a class="linkPasta btn btn-secondary btn-space" id="pbVisualizarAutos" title="Pasta Digital" href="#" name="">
+				        Visualizar autos
+	      			</a>
+                
+                <!-- Peticionar -->
+                
+            </div>
+        </div>
+    </div>
+</div>
+
+	
+
+
+
+
+
+
+<div class="unj-entity-header__summary">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-13">
+                <!--principal -->
+                
+                <!-- incidente -->
+                
+                    <span class="unj-label">Recurso</span>
+                    <div>
+                        <span class="unj-larger">
+                            
+                                Embargos de Declaração Cível (0741201-23.2025.8.02.0001)&nbsp;
+                            
+                        </span>
+                    </div>
+                    
+                        <span class="unj-tag">Arquivado</span>
+                    
+                    
+                
+                
+            </div>
+        </div>
+        <div class="row">
+            
+            
+                <div class="col-md-4">
+                    <span class="unj-label">
+                        Assunto
+                    </span>
+                    <div class="lh-1-1 line-clamp__2" id="assuntoProcesso"><span title="Interpretação / Revisão de Contrato">Interpretação / Revisão de Contrato</span></div>
+                </div>
+            
+            
+                <div class="col-md-3">
+                    <span class="unj-label">Seção</span>
+                    <div class="lh-1-1 line-clamp__2" id="secaoProcesso"> <span title="Tribunal de Justiça">Tribunal de Justiça</span></div>
+                </div>
+            
+            
+                <div class="col-md-3">
+                    <span class="unj-label">Órgão Julgador</span>
+                    <div class="lh-1-1 line-clamp__2" id="orgaoJulgadorProcesso"> <span title="1ª Câmara Cível">1ª Câmara Cível</span></div>
+                </div>
+            
+            
+                <div class="col-md-2">
+                    <span class="unj-label">Área</span>
+                    <div class="lh-1-1 line-clamp__2" id="areaProcesso"><span title="Cível">Cível</span></div>
+                </div>
+            
+            <!-- Processo principal -->
+            
+                <input type="hidden" name="" value="" />
+                <div class="col-md-3">
+                    
+                    <span class="unj-label">Processo Principal</span>
+                    <div><a class="processoPrinc" href="/cposg5/show.do?processo.foro=900&processo.codigo=P0000BOEZ0000">0741201-23.2025.8.02.0001</a></div>
+                </div>
+            
+        </div>
+    </div>
+</div>
+
+	
+
+
+
+
+
+<div class="unj-entity-header__details">
+    <div class="container">
+        <div class="unj-ta-r">
+            <a href="#maisDetalhes" class="unj-link-collapse" data-toggle="collapse" aria-expanded="false" aria-controls="maisDetalhes">
+                <span class="unj-link-collapse__show">
+                    <i class="unj-link-collapse__icon glyph glyph-chevron-down"></i>
+                    Mais
+                </span>
+                <span class="unj-link-collapse__hide">
+                    <i class="unj-link-collapse__icon glyph glyph-chevron-up"></i>
+                    Recolher
+                </span>
+            </a>
+        </div>
+        <div id="maisDetalhes" class="collapse" aria-expanded="false">
+            <div class="row unj-row--border-top">
+                
+                
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Relator</span>
+                        <div class="line-clamp__2" id="relatorProcesso"><span title="JUÍZA CONV. MARIA VERÔNICA C. DE C. SOUZA ARAÚJO">JUÍZA CONV. MARIA VERÔNICA C. DE C. SOUZA ARAÚJO</span></div>
+                    </div>
+                
+                
+                
+                
+                
+                
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Origem</span>
+                        <div class="line-clamp__2"><span title="Comarca de Maceió / Foro de Maceió / 6ª Vara Cível da Capital">Comarca de Maceió / Foro de Maceió / 6ª Vara Cível da Capital</span></div>
+                    </div>
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Volume / Apenso</span>
+                        <div class="line-clamp__2" id="volumeApensoProcesso"><span title="1 / 0">1 / 0</span></div>
+                    </div>
+                
+                
+                
+                
+                
+
+            </div>
+        </div>
+    </div>
+</div>
+
+</div>
+
+
+  <body>
+  <div class="div-conteudo container unj-mb-40">
+  	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+
+    
+
+
+
+<aside class="aside-nav aside-nav--left ">
+    <div class="aside-nav__inner">
+        <header class="aside-nav__main-menu__header"><span
+                class="aside-nav__main-menu__header__text">  Menu e-SAJ</span>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--light.png" alt="">
+            </a>
+        </header>
+        <nav class="aside-nav__main-menu">
+            <ul class="aside-nav__main-menu__list" id="conteudoMenuEsaj">
+            </ul>
+        </nav>
+        <div id="esaj-beta-switcher-placeholder"></div>
+    </div>
+</aside>
+<aside class="aside-nav aside-nav--right aside-nav__user ">
+    <div class="aside-nav__inner">
+        <div class="aside-nav__user__sign">
+            <div class="aside-nav__user__sign__brand">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/aside/brasoes/br-tjal.jpg" alt="">
+            </div>
+            <ul class="aside-nav__user__sign__list">
+                <li><span class="aside-nav__user__sign__place">Tribunal de Justiça do Estado de Alagoas</span></li>
+            </ul>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--dark.png" alt="">
+            </a>
+        </div>
+        <hr>
+        <div class="aside-nav__user__info">
+            <h4 class="aside-nav__user__title">Minha conta</h4>
+            <ul class="aside-nav__user__info__list">
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__name" id="menuNmUsuarioLogado"></span></li>
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__oab" id="menuUsuarioOabs">OAB: </span></li>
+            </ul>
+            <ul class="aside-nav__user__info__list-access">
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/esaj/cadastro.do">Meu perfil</a></li>
+                
+                    <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/caixapostal">Caixa Postal</a></li>
+                
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" id="logoutLink" href="#">Sair</a></li>
+            </ul>
+        </div>
+    </div>
+</aside>
+<header>
+    <link rel="shortcut icon" href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/clientes/AL/imagens/favicon.ico" type="image/x-icon"/>
+    <link href="https://www2.tjal.jus.br/esaj-layout/app.css" rel="stylesheet" type="text/css"/>
+    <nav class="header__navbar--normal">
+        
+        <a class="header__navbar__menu-hamburger open__aside-nav--left navbar-menu-hamburger__item__link">
+            <span class="menu-hamburger__alert" style="display:none;"></span>
+            <span class="glyph glyph-hamburger"></span>
+        </a>
+
+        <h1 class="header__navbar__title" href=""><a class="linkLogo" href="https://www2.tjal.jus.br/esaj-layout/redirecionarNovoEsaj.do"><strong>e-SAJ</strong></a> | Consulta de Processos de 2º Grau</h1>
+
+        <ul class="header__navbar__menu header__navbar__menu--right">
+            <li class="header__navbar__menu__item header__navbar__menu__item--initials">
+                <a class="header__navbar__brand__initials" href="http://www.tjal.jus.br"> TJAL </a>
+            </li>
+            <li class="header__navbar__menu__item header__navbar__menu__item--user">
+               <span class="header__navbar__name open__aside-nav--right">
+                     <span id="headerNmUsuarioLogado" class="header__navbar__name__text"></span>
+                     <span class="glyph glyph-contact header__navbar__name__icon"></span>
+               </span>
+            </li>
+        </ul>
+    </nav>
+</header>
+<div class="offcanvas-backdrop"></div>
+
+
+<script>
+    var dict = {
+        'certificado.tituloCertificadoDigital': 'Certificado digital',
+        'certificado.msgCarregandoCertificado': 'Carregando certificados...',
+        'certificado.msgNenhumCertificadoEncontrado': 'Nenhum certificado encontrado',
+        'certificado.msgErroCarregarCertificado': 'Erro ao carregar certificados',
+        'certificado.msgCertificadoExpirado': '[Expirado]',
+        'certificado.msgCertificadoNaoValido': '[Ainda não válido]',
+        'certificado.msgCertificadoNaoIcpBrasil': '[Não ICP-Brasil]',
+        'certificado.tituloProblemasAoAssinar': 'Falha de comunicação com o dispositivo de assinatura digital',
+
+        'label.contato': 'Contato',
+        'label.identificarSe': 'Identificar-se ',
+
+        'mensagem.aguarde': 'Por favor, aguarde.',
+        'mensagem.paginaNaoCarregada': 'Não foi possível carregar a página.',
+        'mensagem.marcarLido': 'Marcar como lido',
+        'mensagem.registrosSelecionados': 'Registros selecionados',
+        'mensagem.registroJaSelecionado': 'Este registro já está selecionado',
+
+        'mensagem.data.invalida': 'A data digitada é inválida.',
+        'mensagem.data.anoInvalido': 'O ano informado deve ser maior que',
+        'mensagem.data.mesInvalido': 'O mês não pode ser maior que 12.',
+        'mensagem.data.mes': 'O mês',
+        'mensagem.data.mesMaior29dias': 'não pode ter mais que 29 dias.',
+        'mensagem.data.mesMaior28dias': 'não pode ter mais que 28 dias.',
+        'mensagem.data.mesMaior31dias': 'não pode ter mais que 31 dias.',
+        'mensagem.data.mesMaior30dias': 'não pode ter mais que 30 dias.',
+
+        'mensagem.email.invalido': 'O formato do endereço de e-mail não é válido. Verifique se ele tem o formato "usuario@dominio".',
+        'mensagem.email.caracteresInvalidos': 'O endereço de e-mail possui caracteres inválidos',
+        'mensagem.email.usuarioInvalido': 'O formato do usuário informado no endereço de e-mail não é válido.',
+        'mensagem.email.ipInvalido': 'O endereço IP informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioInvalido': 'O formato do domínio informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioIncompleto': 'O domínio informado no endereço de e-mail deve possuir pelo menos duas partes. Por exemplo: "usuario@empresa.com.br".',
+
+        'mensagem.texto.tamanhoInvalido': 'O tamanho do texto digitado é maior do que o tamanho permitido. Tamanho permitido:',
+        'mensagem.texto.caracter': 'O caracter',
+        'mensagem.texto.caracterPosicaoInvalida': 'não está permitido na posição',
+
+        'mensagem.numero.numeroInvalido': 'O valor digitado não é um número válido.',
+        'mensagem.numero.numeroNaoPodeCasasDecimais': 'O número não pode conter casas decimais',
+        'mensagem.numero.numeroCasaDecimaisInvalidas': 'O número de casas decimais é inválido. O número pode conter apenas',
+        'mensagem.numero.casaDecimais': 'casas decimais',
+        'mensagem.numero.numeroInteiroInvalido': 'O número de dígitos inteiros é inválido. O número pode conter apenas',
+        'mensagem.numero.digitosInteiros': 'dígitos inteiros',
+        'mensagem.numero.numeroTamanhoInvalido': 'O número digitado não pode ser maior que',
+        'mensagem.numero.numeroZeroInvalido': 'O número digitado deve ser diferente de zero.'
+    }
+</script>
+
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.urlNovoMenuHtml = 'https://www2.tjal.jus.br/esaj-layout/menuPortalV2Html.do?servico=190301';
+
+    var appEsajCas = appEsajCas || {};
+    appEsajCas.urlServicoConteudoIdentificacao = 'https://www2.tjal.jus.br/sajcas/conteudoIdentificacaoJson?script=1796972562075&retorno=' + encodeURIComponent(location.href);
+</script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/portalV2-bundle.js?n=806192629"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/softplan-websigner-2.5.1.js?n=736057767"></script>
+
+<script src="https://www2.tjal.jus.br/sajcas/seletorVersaoBeta.js?n=25a70215-13f6-40eb-82b2-85620e647f9e&versao=2"></script>
+<script>
+    function exibirLibras() {
+        document.getElementById("gifLibras").style.display = 'block';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'static');
+        mudarPosicao(cel2, 'static');
+    }
+    function ocultarLibras() {
+        document.getElementById("gifLibras").style.display = 'none';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'relative');
+        mudarPosicao(cel2, 'relative');
+    }
+
+    function mudarPosicao(coll, posicao) {
+        if (!coll) {
+            return;
+        }
+        for (var i = 0, len = coll.length; i < len; i++) {
+            coll[i].style["position"] = posicao;
+        }
+    }
+</script>
+
+	
+
+
+
+
+		
+			
+				
+					
+			  	
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Apensos / Vinculados</h2>
+		
+	
+</div>
+	<!--  Tabela de (apensos) -->
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+		
+			
+			
+				<tr>
+					 <td colspan="3" align="left" id="dadosApensosNaoDisponiveis">Não há processos apensos ou vinculados para este processo.</td>
+				</tr>
+			
+		
+	</table>
+	<!-- Tabela de (apensos) -->
+	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Números de 1ª Instância</h2>
+		
+	
+</div>
+
+
+<table  style="margin-left:15px; margin-top:1px;"  align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+  
+  	
+	  <tr class="label"> 
+	    <td align="left" valign="top" width="200" >Nº de 1ª instância</td>
+		<td align="left" valign="top" width="250" >Foro</td>
+		<td align="left" valign="top" width="200" >Vara</td>
+		<td align="left" valign="top" width="250" >Juiz</td>
+		<td align="left" valign="top" width="*" >Obs.</td>
+	  </tr>
+	  <tr class="fundoEscuro" height="2" >
+		<td></td>
+		<td></td>
+		<td></td>
+		<td></td>
+		<td></td>
+	  </tr>
+  	
+  	
+  
+</table>
+
+
+
+<table style="margin-left:15px; margin-top:1px;"  align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+	  <tr class="fundoClaro"> 
+	    <td align="left" valign="top" width="200">
+			
+				
+				
+					0741201-23.2025.8.02.0001
+				
+			
+	    </td>
+		<td align="left" valign="top" width="250">
+	      Foro de Maceió
+	    </td>
+		<td align="left" valign="top" width="200">
+	      6ª Vara Cível da Capital
+	    </td>
+	    <td align="left" valign="top" width="250">
+	      Ney Costa Alcântara de Oliveira
+		</td>
+		<td align="left" valign="top">
+	      -
+		</td>
+	  </tr>
+			
+</table>
+
+			  	
+			  	
+			
+	  	
+			
+				
+				
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+
+	
+		
+		
+			<h2 class="subtitle">Partes do Processo</h2>
+		
+	
+</div>
+
+<!--  cabecalho da tabela de lista (partes) -->
+
+
+<!--  dados da lista partes principais (partes) -->
+<table id="tablePartesPrincipais" style="margin-left:15px; margin-top:1px;" align="center" border="0" cellPadding="0" cellSpacing="0" width="98%">
+	
+			
+
+
+
+
+
+
+
+	
+		
+	
+	
+	
+	
+
+
+<tr class="fundoClaro poloAtivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Embargante:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  José Alfredo dos Santos
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Allyson Sousa de Farias
+			  
+		  
+		  <input type="hidden" value="8763AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Adilson Falcão de Farias
+			  
+		  
+		  <input type="hidden" value="1445AAL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Liz Caetano Alves Francelino
+			  
+		  
+		  <input type="hidden" value="22196AL">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+	
+			
+
+
+
+
+
+
+
+	
+	
+		
+	
+	
+	
+
+
+<tr class="fundoClaro poloPassivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Embargado:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Banco Bradesco Financiamento S/A
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Carla Passos Melhado Cochi
+			  
+		  
+		  <input type="hidden" value="11043AAL">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+	
+</table>	
+
+
+
+			  	
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+		  			
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+		
+		
+	
+
+	
+		
+		
+			<h2 class="subtitle">Movimentações</h2>
+		
+	
+</div>
+
+ 
+	
+
+<table  style="margin-left:15px; margin-top:1px;" align="center" border="0" cellPadding="0" cellSpacing="0" width="98%">
+	
+		
+			<thead>
+				<tr> 
+				  <th width="120" class="label" style="vertical-align: bottom">Data</th>
+				  <th vAlign="middle" width="20" aria-hidden="true">&nbsp;</th>
+				  <th vAlign="middle"  class="label">Movimento</th>
+				</tr>
+				<tr class="fundoEscuro" height="2" aria-hidden="true">
+					<td></td>
+					<td></td>
+					<td></td>
+				</tr>
+			</thead>
+
+			
+			<tbody id="tabelaUltimasMovimentacoes">
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Arquivado Definitivamente
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=29"
+               name="M" cdDocumento="29"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 29)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=29"
+                   name="M"
+                   cdDocumento="29"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 29)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'CERTID&Atilde;O CERTIFICO e dou f&eacute;, que conforme o &sect; 8&ordm; do art 1&ordm; da Resolu&ccedil;&atilde;o n&ordm; 03/2007, acrescentado pela Resolu&ccedil;&atilde;o TJ-AL 14/2007, decorreu o prazo legal sem que fosse interposto quaisquer incidentes e/ou recursos ao venerando Ac&oacute;rd&atilde;o. O referido &eacute; verdade, dou f&eacute;. Macei&oacute; / AL, 27 de outubro de 2026 Bel&ordf;. Margarida Maria Melo Secret&aacute;rio da 1&ordf; C&acirc;mara C&iacute;vel TERMO DE BAIXA Fa&ccedil;o baixar nesta data estes autos ao Exmo(a). Sr(a) Dr(a). Juiz(a) de Direito da Vara de Origem. Macei&oacute; / AL, 27 de outubro de 2026 Bel&ordf;. Margarida Maria Melo Secret&aacute;rio da 1&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        01/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 30/09/2026
+Tipo de publica&ccedil;&atilde;o: Intima&ccedil;&atilde;o de Ac&oacute;rd&atilde;o
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4096'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        30/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=28"
+               name="M" cdDocumento="28"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 28)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=28"
+                   name="M"
+                   cdDocumento="28"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 28)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Julgado Sessão Presencial
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+			</tbody>
+			
+			
+			<tbody style="display: none;" id="tabelaTodasMovimentacoes">
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Arquivado Definitivamente
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=29"
+               name="M" cdDocumento="29"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 29)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=29"
+                   name="M"
+                   cdDocumento="29"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 29)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'CERTID&Atilde;O CERTIFICO e dou f&eacute;, que conforme o &sect; 8&ordm; do art 1&ordm; da Resolu&ccedil;&atilde;o n&ordm; 03/2007, acrescentado pela Resolu&ccedil;&atilde;o TJ-AL 14/2007, decorreu o prazo legal sem que fosse interposto quaisquer incidentes e/ou recursos ao venerando Ac&oacute;rd&atilde;o. O referido &eacute; verdade, dou f&eacute;. Macei&oacute; / AL, 27 de outubro de 2026 Bel&ordf;. Margarida Maria Melo Secret&aacute;rio da 1&ordf; C&acirc;mara C&iacute;vel TERMO DE BAIXA Fa&ccedil;o baixar nesta data estes autos ao Exmo(a). Sr(a) Dr(a). Juiz(a) de Direito da Vara de Origem. Macei&oacute; / AL, 27 de outubro de 2026 Bel&ordf;. Margarida Maria Melo Secret&aacute;rio da 1&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        01/10/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 30/09/2026
+Tipo de publica&ccedil;&atilde;o: Intima&ccedil;&atilde;o de Ac&oacute;rd&atilde;o
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4096'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        30/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=28"
+               name="M" cdDocumento="28"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 28)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=28"
+                   name="M"
+                   cdDocumento="28"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 28)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Julgado Sessão Presencial
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=24"
+               name="M" cdDocumento="24"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 24)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=24"
+                   name="M"
+                   cdDocumento="24"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 24)">
+                    Embargos de Declaração Não-acolhidos
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Vistos, relatados e discutidos estes autos de embargos de declara&ccedil;&atilde;o, 0741201-23.2025.8.02.0001/50000 em que figuram como parte embargante, Jos&eacute; Alfredo dos Santos, e como parte embargada, Banco Bradesco Financiamento S/A. Acordam os membros da 1&ordf; C&acirc;mara C&iacute;vel &agrave; unanimidade de votos, em conhecer do recurso para, no m&eacute;rito, rejeit&aacute;-lo, nos termos do voto Relatora. Participaram deste julgamento os Desembargadores mencionados na certid&atilde;o. Macei&oacute;, datado eletronicamente. Ju&iacute;za Conv. Maria Ver&ocirc;nica Correia de Carvalho Souza Ara&uacute;jo Relatora'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        24/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=23"
+               name="M" cdDocumento="23"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 23)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=23"
+                   name="M"
+                   cdDocumento="23"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 23)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Certifico que o/a 1&ordf; C&acirc;mara C&iacute;vel, assim decidiu: Por unanimidade de votos, em conhecer do recurso para, no m&eacute;rito, rejeit&aacute;-lo, nos termos do voto Relatora.. Participaram do julgamento: Ju&iacute;za Conv. Maria Ver&ocirc;nica C. de C. Souza Ara&uacute;jo, Des. Paulo Barros da Silva Lima e Juiz Convocado Manoel Cavalcante de Lima Neto . Presidiu a sess&atilde;o o Exmo. Senhor Des. Paulo Barros da Silva Lima. Para constar lavro a presente certid&atilde;o, do que dou f&eacute;. Macei&oacute;, 23 de setembro de 2026. Bel&ordf;. Margarida Maria Melo Secret&aacute;rio(a) do 1&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Julgado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">Por unanimidade de votos, em conhecer do recurso para, no m&eacute;rito, rejeit&aacute;-lo, nos termos do voto Relatora. </span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        14/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 11/09/2026
+Tipo de publica&ccedil;&atilde;o: Pr&oacute;ximos Julgados
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4084'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=21"
+               name="M" cdDocumento="21"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 21)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=21"
+                   name="M"
+                   cdDocumento="21"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 21)">
+                    Disponibilização no Diário da Justiça Eletrônico
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Certifico, para ci&ecirc;ncia das partes e dos interessados, a teor do art. 383 e 394 do Provimento n.&ordm; 13/2023, que: 1) o presente processo foi inclu&iacute;do na pauta de julgamento do dia 23/09/2026 &agrave;s 09:30. 2) o edital da referida pauta de julgamento est&aacute; disponibilizado no Di&aacute;rio da Justi&ccedil;a Eletr&ocirc;nico e poder&aacute; ser consultado no link: https://www2.tjal.jus.br/pauta-julgamento/consulta 3) os entes p&uacute;blicos ser&atilde;o intimados(as) eletronicamente, por meio de seus e-mails institucionais, de todo o teor do edital da pauta de julgamento supracitado, quando interessados. 4) o sistema de inscri&ccedil;&atilde;o de sustenta&ccedil;&atilde;o oral por meio de videoconfer&ecirc;ncia est&aacute; dispon&iacute;vel no endere&ccedil;ohttp://sadv.tjal.jus.br/login, at&eacute; 48h (quarenta e oito horas) &uacute;teis anteriores ao in&iacute;cio da sess&atilde;o, nos moldes do Regimento Interno e do Ato Normativo n.&ordm; 24/2024. 5) em caso de adiamento do julgamento do processo, o mesmo entrar&aacute; na pauta em mesa da sess&atilde;o subsequente e o interessado ter&aacute; que realizar nova inscri&ccedil;&atilde;o para sustenta&ccedil;&atilde;o oral. 6) a inclus&atilde;o em pauta do referido processo fora devidamente publicada no Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico Nacional. Macei&oacute;, 11 de setembro de 2026.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        10/09/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Inclusão em pauta
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Para 23/09/2026'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        31/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=18"
+               name="M" cdDocumento="18"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 18)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=18"
+                   name="M"
+                   cdDocumento="18"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 18)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'N&uacute;mero do Processo: 0741201-23.2025.8.02.0001/50000 Classe: Embargos de Declara&ccedil;&atilde;o C&iacute;vel &Oacute;rg&atilde;o: 1&ordf; C&acirc;mara C&iacute;vel Tipo de documento: Intima&ccedil;&atilde;o Publicado em: 27/08/2026 Disponibilizado no DJEN: no dia &uacute;til anterior a data da publica&ccedil;&atilde;o'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        27/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 26/08/2026
+Tipo de publica&ccedil;&atilde;o: Despacho
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4074'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        25/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=16"
+               name="M" cdDocumento="16"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 16)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=16"
+                   name="M"
+                   cdDocumento="16"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 16)">
+                    Solicitação de dia para Julgamento - Relator
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'R E L A T &Oacute; R I O Trata-se de embargos de declara&ccedil;&atilde;o interpostos por Jos&eacute; Alfredo dos Santos em face do ac&oacute;rd&atilde;o de p&aacute;gs. 235/243, que conheceu da apela&ccedil;&atilde;o c&iacute;vel por ele interposta e deu-lhe parcial provimento, apenas para afastar a cobran&ccedil;a da tarifa de registro de contrato no valor de R$ 485,03, mantendo a improced&ecirc;ncia dos demais pedidos e a distribui&ccedil;&atilde;o da sucumb&ecirc;ncia. Sustenta o embargante, em s&iacute;ntese, a exist&ecirc;ncia de omiss&atilde;o e contradi&ccedil;&atilde;o no julgado. Aponta omiss&atilde;o quanto &agrave; indica&ccedil;&atilde;o da cl&aacute;usula que pactuou expressamente a capitaliza&ccedil;&atilde;o mensal de juros, bem como quanto ao pleito de controle difuso de inconstitucionalidade da MP no 2.170-36/2001. Alega omiss&atilde;o em rela&ccedil;&atilde;o ao rec&aacute;lculo da taxa efetiva de juros remunerat&oacute;rios ap&oacute;s o afasamento das tarifas do contrato. Aduz ainda omiss&atilde;o na an&aacute;lise do CDC quanto ao seguro prestamista e IOF, e contradi&ccedil;&atilde;o na manuten&ccedil;&atilde;o dos &ocirc;nus sucumbenciais em seu desfavor. Requer o acolhimento do recurso com efeitos infringentes e prequestionamento expresso dos dispositivos citados. Devidamente intimada, a parte embargada n&atilde;o apresentou contrarraz&otilde;es. &Eacute; o relat&oacute;rio. Estando o processo em ordem, pe&ccedil;o inclus&atilde;o na pauta de julgamento subsequente. Macei&oacute;, datado eletronicamente. Ju&iacute;za Conv. Maria Ver&ocirc;nica Correia de Carvalho Souza Ara&uacute;jo Relatora'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Concluso ao Relator
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=14"
+               name="M" cdDocumento="14"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 14)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=14"
+                   name="M"
+                   cdDocumento="14"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 14)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'CONCLUS&Atilde;O Certifica esta 1&ordf; C&acirc;mara C&iacute;vel que, em cumprimento ao Ato Ordinat&oacute;rio retro, procedeu a transfer&ecirc;ncia dos presentes autos, motivo pelo qual, os faz conclusos &agrave; Exma. Sra. Ju&iacute;za Conv. Maria Ver&ocirc;nica C. de C. Souza Ara&uacute;jo - Relatora.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Transferido
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Magistrado de origem: Vaga - 3 / Ju&iacute;za Conv. Adriana Carla Feitosa Martins - Titular&Aacute;rea de atua&ccedil;&atilde;o do magistrado (origem): C&iacute;velMagistrado de destino: Vaga - 3 / Ju&iacute;za Conv. Maria Ver&ocirc;nica C. de C. Souza Ara&uacute;jo - Titular&Aacute;rea de atua&ccedil;&atilde;o do magistrado (destino): C&iacute;velMotivo: Em virtude da PORTARIA N&ordm; 1266, DE 03 DE AGOSTO DE 2026, que trata da convoca&ccedil;&atilde;o da Exma. Sra. Ju&iacute;za Conv. Maria Ver&ocirc;nica Correia de Carvalho Souza.para exercer as atividades judicantes no Tribunal de Justi&ccedil;a de Alagoas.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=12"
+               name="M" cdDocumento="12"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 12)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=12"
+                   name="M"
+                   cdDocumento="12"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 12)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        14/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 13/08/2026
+Tipo de publica&ccedil;&atilde;o: Despacho
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4065'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        12/08/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=10"
+               name="M" cdDocumento="10"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 10)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=10"
+                   name="M"
+                   cdDocumento="10"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 10)">
+                    Ato ordinatório praticado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'A T O O R D I N A T &Oacute; R I O 1. Redistribua-se o feito &agrave; Ju&iacute;za Convocada Maria Ver&ocirc;nica Correia de Carvalho Souza Ara&uacute;jo, em virtude do t&eacute;rmino da convoca&ccedil;&atilde;o da Ju&iacute;za Adriana Carla Feitosa Martins (Portaria n&ordm; 1227, de 29/07/2026 - Data da Publica&ccedil;&atilde;o 03/08/2026). 2. Publique-se. Cumpra-se. Macei&oacute;, datado eletronicamente. Tiago Calheiros Malta Chefe de Gabinete'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Concluso ao Relator
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=8"
+               name="M" cdDocumento="8"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 8)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=8"
+                   name="M"
+                   cdDocumento="8"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 8)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'CONCLUS&Atilde;O Certifico que decorreu o prazo sem manifesta&ccedil;&atilde;o do polo passivo. Fa&ccedil;o estes autos conclusos ao Excelent&iacute;ssimo Senhor Ju&iacute;za Conv. Adriana Carla Feitosa Martins - Relator.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        21/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 20/07/2026
+Tipo de publica&ccedil;&atilde;o: Despacho
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 4049'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        20/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=7"
+               name="M" cdDocumento="7"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 7)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=7"
+                   name="M"
+                   cdDocumento="7"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 7)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Poder Judici&aacute;rio Tribunal de Justi&ccedil;a do Estado de Alagoas Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico Nacional Certid&atilde;o de Publica&ccedil;&atilde;o Intima&ccedil;&atilde;o N&uacute;mero do Processo: 0741201-23.2025.8.02.0001/50000 Classe: Embargos de Declara&ccedil;&atilde;o C&iacute;vel &Oacute;rg&atilde;o: 1&ordf; C&acirc;mara C&iacute;vel Tipo de documento: Intima&ccedil;&atilde;o Publicado em: 21/07/2026 Disponibilizado no DJEN: no dia &uacute;til anterior a data da publica&ccedil;&atilde;o. Teor da Comunica&ccedil;&atilde;o N&ordm; 0741201-23.2025.8.02.0001/50000 - Embargos de Declara&ccedil;&atilde;o C&iacute;vel - Foro de Macei&oacute; - Embargante: Jos&eacute; Alfredo dos Santos. Advogados: Allyson Sousa de Farias (OAB: 8763/AL) e outros. Embargado: Banco Bradesco Financiamento S/A. Advogada: Carla Passos Melhado Cochi (OAB: 11043A/AL). - Juiz Ju&iacute;za Conv. Adriana Carla Feitosa Martins - ''A T O O R D I N A T &Oacute; R I O (Resolu&ccedil;&atilde;o TJAL n&ordm; 004/2023) 1. Intime-se a parte embargada para, querendo, apresentar contrarraz&otilde;es, no prazo de 5 (cinco) dias. 2. Publique-se. Macei&oacute;, datado eletronicamente. Tiago Calheiros Malta Chefe de Gabinete'' De acordo com as disposi&ccedil;&otilde;es dos artigos 4&ordm;, &sect;3&ordm;, da Lei 11.419, de 19 de dezembro de 2006, 224 do C&oacute;digo de Processo Civil e das Resolu&ccedil;&otilde;es 455/2022 c/c 569/2024, ambas do CNJ, a contagem do prazo ter&aacute; in&iacute;cio no primeiro dia &uacute;til que seguir ao da publica&ccedil;&atilde;o.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        17/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=5"
+               name="M" cdDocumento="5"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 5)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=5"
+                   name="M"
+                   cdDocumento="5"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 5)">
+                    Ato ordinatório praticado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'A T O O R D I N A T &Oacute; R I O (Resolu&ccedil;&atilde;o TJAL n&ordm; 004/2023) 1. Intime-se a parte embargada para, querendo, apresentar contrarraz&otilde;es, no prazo de 5 (cinco) dias. 2. Publique-se. Macei&oacute;, datado eletronicamente. Tiago Calheiros Malta Chefe de Gabinete'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        15/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Concluso ao Relator
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        15/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=3"
+               name="M" cdDocumento="3"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 3)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=3"
+                   name="M"
+                   cdDocumento="3"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P0000BOEZ12KW', 3)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'CONCLUS&Atilde;O Fa&ccedil;o estes autos conclusos &agrave; Excelent&iacute;ssima Senhora Ju&iacute;za Conv. Adriana Carla Feitosa Martins - Relatora. Macei&oacute;, 15 de julho de 2026. Bel&ordf;. Margarida Maria Melo Secret&aacute;rio(a) 1&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        15/07/2026
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Cadastro de Incidente Finalizado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Processo principal: 0741201-23.2025.8.02.0001'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+			</tbody>
+
+		
+		
+	
+</table>
+
+
+	<div id="divLinksTituloBlocoMovimentacoes" style="text-align:right">
+		
+
+
+
+
+
+
+
+<input id="mensagemNaoExibidamovimentacoes" type="hidden" value=""/>
+<input id="linkNaoExibidomovimentacoes" type="hidden" value="Recolher"/>
+
+<span id="mensagensExibindomovimentacoes" class="mensagemExibindo">
+
+</span> &nbsp;
+<a id="linkmovimentacoes" href="javascript:" class="linkNaoSelecionado unj-link-collapse">
+    <span id="setasDireitamovimentacoes" class="setasDireita">
+        <i class="unj-link-collapse__icon glyph glyph-chevron-down"></i>
+    </span>
+    Mais</a>
+
+<script>
+	$(function() {
+		var controlarLink = function() {
+			var $linkNaoExibido = $('input#linkNaoExibidomovimentacoes');
+			var conteudoLinkNaoApresentado = $linkNaoExibido.val();
+			var $link = $('a#linkmovimentacoes');
+
+			$linkNaoExibido.val($link.html());
+			$link.html(conteudoLinkNaoApresentado);
+		};
+
+		var controlarMensagem = function() {
+			var $mensagemNaoExibida = $('input#mensagemNaoExibidamovimentacoes');
+			var $spanMensagem = $('span#mensagensExibindomovimentacoes');
+			var mensagemExibida = $spanMensagem.html();
+			var mensagemNaoExibida = $mensagemNaoExibida.val();
+
+			$spanMensagem.html(mensagemNaoExibida);
+			$mensagemNaoExibida.val(mensagemExibida);
+		};
+
+		var controlarMensagemLink = function() {
+			controlarMensagem();
+			controlarLink();
+		};
+
+		var esconderElementosExtrasMostrarDefault = function() {
+			$('#tabelaTodasMovimentacoes').hide();
+			$('#tabelaUltimasMovimentacoes').show();
+		};
+
+		var mostrarElementosExtrasEsconderDefault = function() {
+			$('#tabelaUltimasMovimentacoes').hide();
+			$('#tabelaTodasMovimentacoes').show();
+		};
+
+		var initPagina = function() {
+            var setasDireita = '<span id="setasDireitamovimentacoes" class="setasDireita"><i class="unj-link-collapse__icon glyph glyph-chevron-up"></i></span>';
+			var $linkEscondido = $('input#linkNaoExibidomovimentacoes');
+			$linkEscondido.val(setasDireita+$linkEscondido.val());
+		};
+
+		var bindLink = function() {
+			var $link = $('a#linkmovimentacoes');
+			$link.funcToggle('click', mostrarElementosExtrasEsconderDefault, esconderElementosExtrasMostrarDefault);
+			$link.bind('click', controlarMensagemLink);
+		};
+
+		initPagina();
+		bindLink();
+		esconderElementosExtrasMostrarDefault();
+	});
+</script>
+
+	</div>
+
+			  	
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+		  			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Incidentes, ações incidentais, recursos e execuções de sentenças</h2>
+		
+	
+</div>
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+		
+		
+			<tr>
+			  <td colspan="3" align="left" id="processoSemIncidentes">
+			 	
+			 		
+			 		
+			 			Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo.
+			 		
+			 	
+			  </td> 
+		    </tr>
+		
+	
+</table>
+<!--  incidentes -->
+
+
+			  	
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+		  			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Petições diversas</h2>
+		
+	
+</div>
+<!--  Tabela de petições diversas -->
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+		
+		
+			<tr> 
+				<td colspan="2" align="left" id="processoSemDiversas" >
+					
+						
+						
+							Não há petições diversas vinculadas a este processo.
+						
+					
+				</td> 
+			</tr>
+		
+	
+</table>
+<!--  Tabela de petições diversas -->
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Composição do Julgamento</h2>
+		
+	
+</div>
+	
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		<tr class="label"> 
+		  <td width="140">Participação</td>
+		  <td >Magistrado</td>
+		</tr>
+		<tr class="fundoEscuro" height="2">
+			<td></td>
+			<td></td>
+		</tr>
+	</table>
+	
+	
+	
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		
+		  <tr class="fundoClaro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      Relator
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Juíza Conv. Maria Verônica C. de C. Souza Araújo&nbsp;
+		    </td>
+		  </tr>
+		
+		  <tr class="fundoEscuro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      2º Julgador
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Des. Paulo Barros da Silva Lima&nbsp;
+		    </td>
+		  </tr>
+		
+		  <tr class="fundoClaro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      3º Julgador
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Juiz Convocado Manoel Cavalcante de Lima Neto&nbsp;
+		    </td>
+		  </tr>
+		
+	</table>
+	
+
+
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Julgamentos</h2>
+		
+	
+</div>
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+  
+  	
+	  <tr class="label"> 
+	    <td align="left" valign="top" width="150" >Data</td>
+		<td align="left" valign="top" width="220" >Situação do julgamento</td>
+		<td align="left" valign="top" width="*" >Decisão</td>
+	  </tr>
+	  <tr class="fundoEscuro" height="2">
+		<td></td>
+		<td></td>
+		<td></td>
+	  </tr>
+  	
+  	
+  
+</table>
+
+
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		
+		  <tr class="fundoClaro"> 
+		    <td valign="top" align="left" valign="top" width="150">
+		      23/09/2026
+			</td>
+			<td align="left" valign="top" width="220"">
+		      Julgado
+		    </td>
+			<td align="left" valign="top" width="*">
+		      Por unanimidade de votos, em conhecer do recurso para, no mérito, rejeitá-lo, nos termos do voto Relatora.
+		    </td>
+		  </tr>
+		
+</table>
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+	  	<br/>
+	  	<br/>
+
+
+	
+		
+	
+	  
+
+
+
+
+
+
+
+
+      <div style="display:none;">
+          
+
+
+
+
+
+
+
+
+	
+		
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+</td>
+</tr>
+</table>
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="esajTabelaRodape" summary=" " role="presentation">
+    <tr>
+        <td class="esajCelulaRodapeCentro">
+            Desenvolvido pela Softplan em parceria com o Tribunal de Justiça de Alagoas
+            
+        </td>
+    </tr>
+</table>
+<link href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/css/saj-popup-modal.css" rel="stylesheet" type="text/css">
+<link href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/css/popup-beta.css" rel="stylesheet" type="text/css">
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.tituloCertificadoDigital = 'Certificado digital';
+    appEsajLayout.cliente = 'AL';
+    appEsajLayout.emailParaContato = '';
+    appEsajLayout.utilizarBotaoContato = 'true';
+    appEsajLayout.contexto = 'https://www2.tjal.jus.br/esaj-layout';
+    appEsajLayout.webSignerParametro = '';
+
+    if(window.jQuery) {
+        jQuery.saj = jQuery.saj || {};
+        jQuery.saj.certificado = jQuery.saj.certificado || {};
+        jQuery.saj.certificado.cliente = 'AL';
+        jQuery.saj.certificado.urlConteudoAjudaWebSigner = appEsajLayout.contexto + '/ajudaWebSigner.do';
+        jQuery.saj.certificado.licenca = 'AqYAKi5zYWphZG0udGpzcC5qdXMuYnIsKi5zZWEuc2MuZ292LmJyLCouc29mdHBsYW4uY29tLmJyLCoudGphYy5qdXMuYnIsKi50amFsLmp1cy5iciwqLnRqYW0uanVzLmJyLCoudGpjZS5qdXMuYnIsKi50am1zLmp1cy5iciwqLnRqcHIuanVzLmJyLCoudGpzYy5qdXMuYnIsKi50anNwLmp1cy5ickMAaXA0OjEwLjAuMC4wLzgsaXA0OjEyNy4wLjAuMC84LGlwNDoxNzIuMTYuMC4wLzEyLGlwNDoxOTIuMTY4LjAuMC8xNggAU3RhbmRhcmQAAAABcfpZUu/QD3s2bqedB8v9T7MiMQxcHNu0pUzGzO+7Ta++o+BbAVgPau7lzj6IUFI7RPFkPSnm0ZbCFAVBnKrqinyvE8MwEvmQhFcjlhGK+FfVV5mhVkkxSC3khDEUR8gsAPVvFncyyW2vTU2ODkyGdU0S/g62wHFtSwfGP6OFqlWpZTqbxbEGd1vfe9yHHulTYI7RcsGxaTMD6XgtPlStbOn9DxSYhN3S+4oTtIq7pUR6ETavPqYlXh5hwkxIpTe3Sf4awQucSigQ95sS9g7QpcGyVUVscm0J/rah9YwPCnHShzsttWA9aCmKrNdgFSTTo8TUOmESEP93TH6Z3dss+A==';
+        jQuery.saj.certificado.webSignerParametro = '';
+        jQuery.saj.certificado.cofreDigital = jQuery.saj.certificado.cofreDigital || {};
+        jQuery.saj.certificado.cofreDigital.habilitado = 'true' === 'true';
+        jQuery.saj.certificado.cofreDigital.enderecoBase = 'https://www2.tjal.jus.br/esaj-layout';
+    }
+
+</script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/app-bundle.js?n=2978165087"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/seletorVersaoBeta.js?n=32db3647-04d8-4058-8c7b-79513d6c2143&versao=1"></script>
+<script language="javascript" type="text/JavaScript" src="https://www2.tjal.jus.br/esaj-layout/js/softplan-websigner-2.5.1.js?n=736057767"></script>
+<script language="javascript" type="text/JavaScript" src=""></script>
+
+<script language="javascript" type="text/JavaScript" src="https://www2.tjal.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
+
+
+
+<div id="webSignerNaoInstalado" style="display: none;">
+    <p>Para utilização do certificado digital no Portal e-SAJ é necessário a instalação do plug-in Web Signer. Por favor, realize a instalação antes de continuar.</p>
+    <div class="footer_certificado">
+        <button id="redirecionarParaPaginaInstalacao" class="actionPrincipal spwBotaoDefault">Instalar</button>
+        <button class="fecharModalInstalacao spwBotao">Cancelar</button>
+        <button class="spwBotao" onclick="window.open('https://www2.tjal.jus.br/WebHelp//#id_instalacao_lacuna.htm','_blank')">Ajuda</button>
+    </div>
+</div>
+
+<div id="webSignerNaoSuportado" style="display: none;">
+    <p>O navegador utilizado não é compatível com a tecnologia (Web Signer) necessária para utilização do certificado digital. Por favor, utilize um dos navegadores homologados. Em caso de dúvidas, efetue a validação de requisitos <a href="https://www2.tjal.jus.br/petpg/abrirVerificacaoRequisitosPet.do" target="_blank">aqui</a>.</p>
+    <div class="footer_certificado">
+        <button class="fecharModalInstalacao spwBotaoDefault actionPrincipal">OK</button>
+    </div>
+</div>
+
+
+	
+
+
+
+	
+	
+
+
+      </div>
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+<footer>
+    <nav class="navbar__footer">
+        <div class="navbar__footer__container">
+
+            <ul class="navbar__footer__list-brand">
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/solucoes/saj-tribunais/" class="navbar__footer__list-brand__item__link link_softplan_tribunais">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-saj.png" alt="SAJ">
+                    </a>
+                </li>
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/" class="navbar__footer__list-brand__item__link link_softplan">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-softplan.png" alt="Softplan">
+                    </a>
+                </li>
+            </ul>
+
+            <ul class="navbar__footer__list-actions">
+            </ul>
+        </div>
+    </nav>
+</footer>
+
+	
+
+
+
+
+
+	
+
+	</div>
+	</body>
+
+</html>
+
+

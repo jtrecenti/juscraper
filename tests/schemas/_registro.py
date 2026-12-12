@@ -59,7 +59,7 @@ FORA_DO_REGISTRO: dict[str, str] = {
 
 #: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
-_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjsp")
+_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
 
 # (tribunal_code_lowercase, endpoint_name) -> (module_path, class_name)

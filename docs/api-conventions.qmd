@@ -937,7 +937,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TRF6, JusBR and PDPJ; the `cposg` of TJSP, TJMG, TRF1 and TRF3; PDPJ
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
-  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
+  (TJSP, TJAC, TJAL) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
   `baixar_inteiros_teores`; STM `pautas`; and the `download_documents` of
   JusBR and PDPJ. Each case number, session id or code (in `download_documents`, each case of the input
   table) is stored as the rows the method returns for it. A resume skips the
@@ -1044,10 +1044,10 @@ download the PDF of the acórdão and return its path:
 
 - `baixar_acordao(cd_acordao, cd_foro)`, in TJCE, TJMS and TJSP, takes the
   codes of the `cjsg` row: one request per acórdão.
-- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC and
-  TJSP, follows the process movements. It is the only route in TJAC, where
-  the direct one asks for a reCAPTCHA, and in TJSP it serves who has the
-  process number and the judgment date but not `cd_acordao`.
+- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC, TJAL
+  and TJSP, follows the process movements. It is the only route in TJAC and
+  TJAL, where the direct one asks for a reCAPTCHA, and in TJSP it serves
+  who has the process number and the judgment date but not `cd_acordao`.
 
 Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
 `baixar_acordaos_por_processo`), which adds `caminho_acordao` and
@@ -1094,7 +1094,7 @@ localizado" for an unknown code, or a captcha or login page),
 row gets `nao_pdf`. A code that is empty or not only digits raises
 `EntradaInvalidaError` (`entrada_invalida`) before any request.
 
-### Through the process movements (TJAC and TJSP)
+### Through the process movements (TJAC, TJAL and TJSP)
 
 `baixar_acordao_por_processo(processo, data_julgamento)` follows the process
 movements in the second-degree consultation, as the R package
