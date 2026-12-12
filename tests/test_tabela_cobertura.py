@@ -117,6 +117,10 @@ def test_heranca_e_stubs_na_cobertura():
     assert grupos["tribunais"]["tjac"] == [
         "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
     ]
+    # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
+    assert grupos["tribunais"]["tjal"] == [
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+    ]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
     # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
