@@ -1,7 +1,7 @@
 """Inteiro teor do acórdão pela movimentação do processo no cposg do eSAJ.
 
 Serve a quem tem o número do processo e a data de julgamento, mas não o
-``cd_acordao`` do cjsg. No TJAC, é a única rota: a direta do cjsg
+``cd_acordao`` do cjsg. No TJAC e no TJAL, é a única rota: a direta do cjsg
 (``cjsg/getArquivo.do?cdAcordao=...``, em :mod:`.acordao_cjsg`) pede
 reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordao``; esta fica
 como ``baixar_acordao_por_processo``. Esta rota, a mesma de
@@ -12,7 +12,7 @@ sem login e sem captcha:
    modal de incidentes (apelação e embargos têm ``cdProcesso``
    próprio no TJSP);
 2. as movimentações trazem links ``a.linkMovVincProc`` com ``cdDocumento``;
-   no TJAC vêm na página do processo, no TJSP em
+   no TJAC e no TJAL vêm na página do processo, no TJSP em
    ``carregarMovimentacoesAjax.do``, paginado por ``cursor``;
 3. ``verificarAcessoMovimentacao.do`` devolve, em texto, a URL da pasta
    digital do documento, ou a janela de senha quando o documento é restrito;
@@ -278,7 +278,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
     Atributos que o tribunal define:
         CPOSG_PATH: Caminho da consulta de 2º grau, relativo a ``BASE_URL``
-            (``"cposg5/"`` no TJAC, onde ``cposg/`` responde 503).
+            (``"cposg5/"`` no TJAC, onde ``cposg/`` responde 503, e no
+            TJAL, onde ``cposg/`` serve o "Portal de Serviços" sem a consulta).
         MOVIMENTACOES_AJAX: ``True`` quando as movimentações vêm de
             ``carregarMovimentacoesAjax.do`` (TJSP) e não da página do processo.
         TIPOS_DOCUMENTO_ACORDAO: Valores de ``deTipoDocDigital`` aceitos como
