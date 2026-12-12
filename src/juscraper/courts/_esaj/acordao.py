@@ -10,7 +10,7 @@ sem login e sem captcha:
 
 1. ``<cposg>/search.do`` com o número CNJ devolve a página do processo ou o
    modal de incidentes (apelação e embargos têm ``cdProcesso``
-   próprio no TJSP);
+   próprio no TJSP e no TJAL);
 2. as movimentações trazem links ``a.linkMovVincProc`` com ``cdDocumento``;
    no TJAC e no TJAL vêm na página do processo, no TJSP em
    ``carregarMovimentacoesAjax.do``, paginado por ``cursor``;

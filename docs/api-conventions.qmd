@@ -1046,8 +1046,8 @@ download the PDF of the acórdão and return its path:
   codes of the `cjsg` row: one request per acórdão.
 - `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC, TJAL
   and TJSP, follows the process movements. It is the only route in TJAC and
-  TJAL, where the direct one asks for a reCAPTCHA, and in TJSP it serves who has the
-  process number and the judgment date but not `cd_acordao`.
+  TJAL, where the direct one asks for a reCAPTCHA, and in TJSP it serves
+  who has the process number and the judgment date but not `cd_acordao`.
 
 Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
 `baixar_acordaos_por_processo`), which adds `caminho_acordao` and
