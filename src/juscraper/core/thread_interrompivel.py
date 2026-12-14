@@ -1,9 +1,7 @@
 """Espera por um worker em outra thread sem perder o Ctrl-C de quem chama.
 
-Usado onde o Playwright sincrono precisa de uma thread sem o loop ativo do
-Jupyter: a obtencao do cookie do WAF (:func:`juscraper.core.waf.obter_waf_token`)
-e o login do PDPJ pelo gov.br
-(:func:`juscraper.aggregators._pdpj_sso.login.obter_credencial_govbr`).
+Para trabalho bloqueante que precisa rodar fora da thread de quem chama, como o
+Playwright sincrono, que nao aceita a thread com o loop ativo do Jupyter.
 """
 from __future__ import annotations
 
@@ -53,15 +51,13 @@ def rodar_em_thread_interrompivel(
             erro.append(exc)
 
     worker = threading.Thread(target=trabalhar, name=nome, daemon=True)
-    concluiu = False
     try:
         worker.start()
         while worker.is_alive():
             worker.join(_INTERVALO_CONFERENCIA_CTRL_C)
-        concluiu = True
-    finally:
-        if not concluiu:
-            ao_interromper()
+    except BaseException:
+        ao_interromper()
+        raise
     if erro:
         raise erro[0]
     return resultado[0]
