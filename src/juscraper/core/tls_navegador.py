@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, cast
 
 import requests
 from requests.adapters import HTTPAdapter
+from requests.utils import select_proxy
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
 from .avisos import avisar
@@ -48,6 +49,10 @@ IMPERSONATE = "chrome"
 # impressão digital (``Connection`` não existe em HTTP/2) ou desligaria a
 # descompressão automática do corpo.
 _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-length", "host"})
+
+# Códigos do curl (``CurlECode``) que a tradução lê sem importar o ``curl_cffi``.
+_CURLE_COULDNT_CONNECT = 7
+_CURLE_BAD_CONTENT_ENCODING = 61
 
 
 class TLSNavegadorAdapter(HTTPAdapter):
@@ -87,15 +92,20 @@ class TLSNavegadorAdapter(HTTPAdapter):
 
         Raises:
             ExtraAusenteError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
-            requests.ConnectTimeout: Timeout ao conectar.
-            requests.ReadTimeout: A transferência passou do ``timeout``.
-            requests.ConnectionError: Outro erro de transporte (conexão, proxy,
-                stream HTTP/2 reiniciado, corpo incompleto).
+            requests.ConnectTimeout: Timeout antes de a conexão se abrir.
+            requests.ReadTimeout: Timeout com a conexão aberta.
+            requests.exceptions.ProxyError: Falha ao conectar ao proxy, inclusive por timeout.
+            requests.exceptions.SSLError: Falha no TLS.
+            requests.exceptions.ChunkedEncodingError: Corpo incompleto.
+            requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
+            requests.ConnectionError: Outro erro de transporte (conexão recusada,
+                servidor que fecha sem responder, stream HTTP/2 reiniciado).
         """
         curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
             self._sessao_curl = curl.Session(impersonate=IMPERSONATE)
-        proxies = kwargs.get("proxies")
+        pedidos = kwargs.get("proxies")
+        proxies: dict[str, str] = pedidos if isinstance(pedidos, dict) else {}
         try:
             resposta = self._sessao_curl.request(
                 cast("HttpMethod", request.method or "GET"),
@@ -106,27 +116,17 @@ class TLSNavegadorAdapter(HTTPAdapter):
                 # O requests pode mandar o caminho de um bundle de CA (str), que o curl_cffi aceita
                 # em execução, mas os tipos dele declaram só bool.
                 verify=kwargs.get("verify", True),  # type: ignore[arg-type]
-                proxies=cast("ProxySpec", proxies) if isinstance(proxies, dict) and proxies else None,
+                proxies=cast("ProxySpec", proxies) if proxies else None,
                 allow_redirects=False,
             )
-        except curl.exceptions.ConnectTimeout as exc:
-            raise requests.ConnectTimeout(str(exc), request=request) from exc
-        except curl.exceptions.Timeout as exc:
-            raise requests.ReadTimeout(str(exc), request=request) from exc
-        except (
-            curl.exceptions.ConnectionError,
-            curl.exceptions.ProxyError,
-            # No curl_cffi, HTTPError é transporte (stream HTTP/2 reiniciado, corpo incompleto), não status.
-            curl.exceptions.HTTPError,
-            curl.exceptions.ChunkedEncodingError,
-        ) as exc:
-            raise requests.ConnectionError(str(exc), request=request) from exc
         except curl.exceptions.RequestException as exc:
-            # Código do curl sem classe própria chega como RequestException puro; as
-            # subclasses restantes são de configuração (URL inválida, impersonate) e sobem.
-            if exc.__class__ is not curl.exceptions.RequestException:
+            # Como no ``requests``: proxy sem esquema é HTTP, e o SOCKS é conexão comum, sem ``ProxyError``.
+            proxy = select_proxy(request.url or "", proxies)
+            via_proxy = proxy is not None and not proxy.lower().startswith("socks")
+            equivalente = _erro_do_requests(exc, curl.exceptions, via_proxy=via_proxy)
+            if equivalente is None:
                 raise
-            raise requests.ConnectionError(str(exc), request=request) from exc
+            raise equivalente(str(exc), request=request) from exc
         return self.build_response(request, _como_urllib3(resposta))
 
     def close(self) -> None:
@@ -135,6 +135,49 @@ class TLSNavegadorAdapter(HTTPAdapter):
             self._sessao_curl.close()
             self._sessao_curl = None
         super().close()
+
+
+def _erro_do_requests(
+    exc: Exception, erros: ModuleType, *, via_proxy: bool
+) -> type[requests.RequestException] | None:
+    """A exceção do ``requests`` que o ``HTTPAdapter`` padrão levantaria no lugar de ``exc``, do ``curl_cffi``.
+
+    O ``curl_cffi`` (0.7.3 a 0.17) levanta ``Timeout`` puro para o código 28 do
+    curl, na conexão e na leitura, e nunca as subclasses ``ConnectTimeout`` e
+    ``ReadTimeout``. A fase sai da resposta parcial presa ao erro: o curl só
+    preenche ``primary_ip`` depois de abrir a conexão. Com proxy HTTP, a
+    conexão é com o proxy, e a falha antes de abri-la, ou o túnel recusado
+    (código 7, como o ``CONNECT`` respondido com 407), é ``ProxyError``, como
+    no ``requests``. Ficam trocados entre ``ConnectionError`` e
+    ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
+    proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
+    ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
+    ``ReadTimeout``. Devolve ``None`` para erro de configuração (URL inválida,
+    navegador a imitar desconhecido), que sobe como veio.
+    """
+    conectou = bool(getattr(getattr(exc, "response", None), "primary_ip", ""))
+    codigo = getattr(exc, "code", 0)
+    falhou_no_proxy = not conectou or codigo == _CURLE_COULDNT_CONNECT
+    if via_proxy and falhou_no_proxy and isinstance(exc, (erros.Timeout, erros.ConnectionError)):
+        return requests.exceptions.ProxyError
+    if isinstance(exc, erros.Timeout):
+        return requests.ReadTimeout if conectou else requests.ConnectTimeout
+    if codigo == _CURLE_BAD_CONTENT_ENCODING:
+        return requests.exceptions.ContentDecodingError
+    # Na ordem: ``SSLError`` é subclasse de ``ConnectionError``.
+    equivalentes: tuple[tuple[type | tuple[type, ...], type[requests.RequestException]], ...] = (
+        (erros.ProxyError, requests.exceptions.ProxyError),
+        (erros.SSLError, requests.exceptions.SSLError),
+        ((erros.IncompleteRead, erros.ChunkedEncodingError), requests.exceptions.ChunkedEncodingError),
+        # No curl_cffi, HTTPError é transporte (stream HTTP/2 reiniciado), não status.
+        ((erros.ConnectionError, erros.HTTPError), requests.ConnectionError),
+    )
+    for tipos, equivalente in equivalentes:
+        if isinstance(exc, tipos):
+            return equivalente
+    # Código do curl sem classe própria chega como RequestException puro; as subclasses
+    # restantes são de configuração.
+    return requests.ConnectionError if exc.__class__ is erros.RequestException else None
 
 
 def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
