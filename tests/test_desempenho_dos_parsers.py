@@ -37,14 +37,17 @@ from tests._helpers import load_sample, load_sample_bytes
 MARGEM = 3.0
 RODADAS = 7
 RODADAS_DA_CONFIRMACAO = 21
+# Rodadas antes de desistir cedo: com o menor tempo de 3, uma rodada lenta sozinha não reprova.
+RODADAS_ANTES_DE_DESISTIR = 3
 
 # Razão parser / parse puro do lxml de cada caso: a maior mediana medida em 14/12/2026 no Mac
 # (Python 3.15) e nos runners do GitHub (Python 3.11, 3.13 e 3.15, com e sem a suíte rodando junto).
+# Com a cobertura (perna 3.13 do CI), a razão sobe 1,2 a 1,5 vez e fica abaixo do limite.
 RAZAO_BASE: dict[str, float] = {
     "tjms_cjsg": 2.9,
     "stm_cjsg": 2.9,
-    "esaj_arvore": 3.8,
-    "tjsp_cposg": 4.2,
+    "esaj_arvore": 4.0,
+    "tjsp_cposg": 4.4,
     "trf6_cpopg": 1.6,
 }
 
@@ -90,16 +93,16 @@ def _caso(nome: str) -> Caso:
         return Caso(lambda: cposg_parse_single_html(caminho), caminho.read_bytes())
     if nome == "trf6_cpopg":
         pagina = load_sample("trf6", "cpopg/detail_normal.html", encoding="latin1")
-        return Caso(lambda: parse_detail(pagina), pagina.encode())
+        return Caso(lambda: parse_detail(pagina), pagina.encode("latin1"))
     raise AssertionError(nome)
 
 
 def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float) -> float:
     """Menor tempo do parser / menor tempo do parse puro, com as duas medidas alternadas e o GC parado.
 
-    Para antes das ``rodadas`` quando a razão passa de ``desiste_acima_de``: a
-    travessia quadrática leva segundos por chamada, e uma regressão desse
-    tamanho não some com mais rodadas.
+    Para antes das ``rodadas`` quando, depois de ``RODADAS_ANTES_DE_DESISTIR``,
+    a razão passa de ``desiste_acima_de``: a travessia quadrática leva segundos
+    por chamada, e uma regressão desse tamanho não some com mais rodadas.
     """
     caso.parser()  # aquece os caches (seletores compilados, imports tardios)
     do_parser: list[float] = []
@@ -114,7 +117,7 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float) -> float:
             lxml.html.document_fromstring(caso.html)
             do_parser.append(meio - inicio)
             da_regua.append(time.perf_counter() - meio)
-            if min(do_parser) / min(da_regua) > desiste_acima_de:
+            if len(do_parser) >= RODADAS_ANTES_DE_DESISTIR and min(do_parser) / min(da_regua) > desiste_acima_de:
                 break
     finally:
         gc.enable()
