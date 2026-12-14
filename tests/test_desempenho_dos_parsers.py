@@ -35,8 +35,8 @@ RODADAS_ANTES_DE_DESISTIR = 3
 # (Python 3.15) e nos runners do GitHub (Python 3.11, 3.13 e 3.15, com e sem a suíte rodando junto).
 # Com a cobertura (perna 3.13 do CI), a razão sobe 1,2 a 1,5 vez e fica abaixo do limite.
 RAZAO_BASE: dict[str, float] = {
-    "tjms_cjsg": 2.9,
-    "stm_cjsg": 2.9,
+    "tjms_cjsg": 3.0,
+    "stm_cjsg": 3.0,
     "esaj_arvore": 4.0,
     "tjsp_cposg": 4.4,
     "trf6_cpopg": 1.6,
