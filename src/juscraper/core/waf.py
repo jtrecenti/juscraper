@@ -25,6 +25,7 @@ import requests
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError, importando_extra
 from juscraper.core.failures import falha_propaga
+from juscraper.core.thread_interrompivel import rodar_em_thread_interrompivel
 
 WAF_COOKIE = "aws-waf-token"
 USER_AGENT = (
@@ -36,8 +37,6 @@ USER_AGENT = (
 # ``x-amzn-waf-action`` e o sinal documentado; o corpo cobre a resposta que chega
 # sem ele, como a que o TJPE devolveu no lugar do formulario da consulta publica.
 _MARCADORES_DESAFIO = (b"gokuProps", b"awsWafCookieDomainList")
-# Intervalo, em segundos, entre as conferencias do Ctrl-C enquanto o chamador espera o navegador.
-_INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
 
 def eh_desafio_waf(resp: requests.Response) -> bool:
@@ -156,33 +155,14 @@ def obter_waf_token(
     nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
     Chromium headless pode durar esse tempo depois da interrupcao.
     """
-    # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter; daemon,
-    # para não segurar a saída do interpretador.
+    # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter. No Ctrl-C, o
+    # ``cancelar`` pede que o worker feche o navegador.
     cancelar = threading.Event()
-    resultado: dict[str, Any] = {}
-
-    def trabalhar() -> None:
-        try:
-            resultado["token"] = _obtain_waf_token(pagina, timeout, tribunal, alternativa, cancelar)
-        # Tudo, inclusive ``SystemExit``: o erro é levantado de novo na thread do chamador.
-        except BaseException as exc:  # noqa: BLE001
-            resultado["erro"] = exc
-
-    worker = threading.Thread(target=trabalhar, name="juscraper-waf", daemon=True)
-    try:
-        worker.start()
-        # A espera sem prazo não vê o Ctrl-C que cai noutra thread (o macOS entrega o
-        # SIGINT a qualquer uma) ou logo antes do bloqueio; com prazo curto, o sinal
-        # pendente é conferido a cada volta.
-        while worker.is_alive():
-            worker.join(_INTERVALO_CONFERENCIA_CTRL_C)
-    finally:
-        # Sem efeito se o worker já terminou; no Ctrl-C, pede que ele feche o navegador.
-        cancelar.set()
-    if "erro" in resultado:
-        raise resultado["erro"]
-    token: str = resultado["token"]
-    return token
+    return rodar_em_thread_interrompivel(
+        lambda: _obtain_waf_token(pagina, timeout, tribunal, alternativa, cancelar),
+        nome="juscraper-waf",
+        ao_interromper=cancelar.set,
+    )
 
 
 def _obtain_waf_token(

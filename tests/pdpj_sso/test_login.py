@@ -492,20 +492,6 @@ def test_cancelamento_encerra_a_espera(mocker):
 
 
 @pytest.fixture
-def ctrl_c_ativo():
-    """Garante o tratamento padrao do Ctrl-C durante o teste, e o restaura depois.
-
-    O pytest rodado em segundo plano (job com ``&`` num shell nao interativo)
-    herda o SIGINT ignorado, e o Python nao instala o ``default_int_handler``
-    nesse caso: o SIGINT do teste se perderia e ele falharia sem relacao com
-    o login.
-    """
-    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
-    yield
-    signal.signal(signal.SIGINT, anterior)
-
-
-@pytest.fixture
 def ctrl_c_no_join(mocker):
     """Manda um SIGINT do Ctrl-C 0,2 s depois que o chamador entra no ``join`` do worker.
 

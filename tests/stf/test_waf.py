@@ -132,18 +132,6 @@ def test_browser_error_closes_browser_and_propagates(mocker, operation):
     assert browser.fechado
 
 
-@pytest.fixture
-def ctrl_c_ativo():
-    """Garante o tratamento padrao do Ctrl-C durante o teste, e o restaura depois.
-
-    O pytest rodado em segundo plano (job com ``&`` num shell nao interativo)
-    herda o SIGINT ignorado, e o Python nao instala o ``default_int_handler``.
-    """
-    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
-    yield
-    signal.signal(signal.SIGINT, anterior)
-
-
 def _espera_o_worker(thread: int) -> bool:
     """Diz se ``thread`` esta em ``obter_waf_token`` e ja passou do ``start`` do worker."""
     frame = sys._current_frames().get(thread)  # noqa: SLF001 - só a pilha diz onde a thread espera
