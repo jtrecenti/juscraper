@@ -15,6 +15,7 @@ import lxml.html
 from cssselect import HTMLTranslator
 from lxml import etree
 
+from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
@@ -31,7 +32,28 @@ várias vezes o HTML; o valor sai da maior página real medida, com folga
 (números em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Limites da leitura**).
 """
 
+# As wheels do lxml 6.0 em diante, no PyPI, trazem a libxml2 2.14; o lxml
+# compilado sobre a libxml2 do sistema (distribuição Linux, conda) pode trazer
+# uma anterior (CONTRIBUTING.md > Leitura de HTML > Versão da libxml2).
+_LIBXML2_MINIMA = (2, 14, 0)
+
 _T = TypeVar("_T")
+
+
+@functools.cache
+def _avisar_libxml2_antiga() -> None:
+    """Avisa, na primeira leitura, que a ``libxml2`` é anterior à 2.14, a medida nos testes."""
+    versao = etree.LIBXML_VERSION
+    if versao >= _LIBXML2_MINIMA:
+        return
+    avisar(
+        f"O lxml instalado usa a libxml2 {'.'.join(map(str, versao))}, anterior à 2.14, e a "
+        "leitura de HTML pode sair diferente da testada: entre outras diferenças, o '&nbsp' sem "
+        "ponto e vírgula fica no texto (nomes de advogado no cposg do TJSP) e, na 2.12, páginas "
+        "do STM são recusadas com HtmlForaDosLimitesError por um erro falso de memória. A wheel "
+        "do lxml no PyPI traz a libxml2 2.14: "
+        "pip install --force-reinstall --only-binary lxml 'lxml>=6.0'"
+    )
 
 
 def decodificar_html(conteudo: str | bytes) -> str:
@@ -82,9 +104,13 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     acentos (``str``) e com a conversão de latin-1. Com ``recover=True``, a
     ``libxml2`` que para num limite não levanta: devolve o que leu até ali
     (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
-    O tipo do erro muda com a versão da ``libxml2``, então a regra é o nível
-    ``FATAL`` ou o ``ERR_NO_MEMORY`` (por versão, em ``CONTRIBUTING.md``).
+    Da ``libxml2`` 2.13 em diante, todo limite registra um erro ``FATAL``. O
+    ``ERR_NO_MEMORY`` fica na regra só pela 2.12, que a leitura aceita com
+    aviso (:func:`_avisar_libxml2_antiga`) e que, no nó de texto acima do
+    limite, registra esse tipo sem o nível ``FATAL``: sem ele, o corte seria
+    silencioso (``CONTRIBUTING.md`` > **Leitura de HTML** > **Versão da libxml2**).
     """
+    _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
     texto = decodificar_html(origem)
     if "\x00" in texto:
