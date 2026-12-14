@@ -13,15 +13,14 @@ from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
+from tests.test_docs_readme_index import EXTRAS_INTERNOS
+from tests.test_extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
-# A única instalação fora do lock: a perna dos pisos troca as dependências da
-# instalação padrão pelo piso declarado no pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
-INSTALACAO_DOS_PISOS = 'uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "numpy==1.24.4"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )
@@ -39,6 +38,24 @@ PRE_COMMIT_HOOKS = "https://github.com/pre-commit/pre-commit-hooks"
 @functools.cache
 def pyproject():
     return tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+def extras_de_usuario():
+    """Os extras do pyproject.toml fora os internos (``dev``, ``docs``) e os aliases, que só repetem outro extra."""
+    return sorted(
+        nome for nome, deps in pyproject()["project"]["optional-dependencies"].items()
+        if nome not in EXTRAS_INTERNOS and any(Requirement(dep).name != "juscraper" for dep in deps)
+    )
+
+
+# A única instalação fora do lock: a perna dos pisos troca as dependências da
+# instalação padrão e dos extras de usuário pelo piso declarado no
+# pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
+INSTALACAO_DOS_PISOS = (
+    "uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "
+    + "".join(f"--extra {extra} " for extra in extras_de_usuario())
+    + '"numpy==1.24.4"'
+)
 
 
 def linhas(nome):
@@ -139,14 +156,20 @@ def test_nenhum_workflow_instala_fora_do_lock():
     assert achados == [f"tests.yml: run: {INSTALACAO_DOS_PISOS}"]
 
 
-def test_toda_dependencia_da_instalacao_padrao_declara_piso():
+def test_toda_dependencia_de_usuario_declara_piso():
     # Sem piso, o --resolution lowest-direct da perna dos pisos instalaria a
     # primeira versão publicada do pacote (o numpy sem piso ia ao 1.3.0).
-    sem_piso = [
-        dep for dep in pyproject()["project"]["dependencies"]
-        if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)
+    projeto = pyproject()["project"]
+    deps = projeto["dependencies"] + [
+        dep for extra in extras_de_usuario() for dep in projeto["optional-dependencies"][extra]
     ]
+    sem_piso = [dep for dep in deps if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)]
     assert sem_piso == []
+
+
+def test_todo_extra_de_usuario_tem_teste_com_o_pacote_real():
+    # Sem o teste, a perna instalaria o extra no piso e a suíte, que o simula, passaria igual.
+    assert sorted(MODULO_DO_EXTRA) == extras_de_usuario()
 
 
 def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
@@ -161,6 +184,8 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     runs = [passo.get("run") for passo in passos]
     # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
+    # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
+    assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
     assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
     # A receita para rodar a perna localmente é o mesmo comando.
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")

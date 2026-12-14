@@ -202,7 +202,10 @@ def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     inicio = html.find(ancora)
     if inicio < 0:
         return None
-    return extract_count_with_cascade(html[inicio:inicio + _COUNT_TRECHO], **cascata)
+    # O trecho termina no fim de uma tag: cortado dentro de um atributo, a
+    # libxml2 2.11 e 2.12 registram um erro fatal falso, e a leitura o recusa.
+    fim = html.rfind(">", inicio, inicio + _COUNT_TRECHO) + 1
+    return extract_count_with_cascade(html[inicio:fim], **cascata)
 
 
 def total_de_documentos(html: str) -> int | None:

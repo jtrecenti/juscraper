@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import ipaddress
 import os
+import signal
 import socket
 import subprocess
 import tempfile
@@ -140,6 +141,20 @@ def copia_da_trava(monkeypatch):
     yield
     for copia in copias:
         os.close(copia)
+
+
+@pytest.fixture
+def ctrl_c_ativo():
+    """Garante o tratamento padrão do Ctrl-C durante o teste, e o restaura depois.
+
+    O pytest rodado em segundo plano (job com ``&`` num shell não interativo)
+    herda o SIGINT ignorado, e o Python não instala o ``default_int_handler``
+    nesse caso: o SIGINT que o teste manda se perderia, e ele falharia sem
+    relação com o código testado.
+    """
+    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, anterior)
 
 
 @pytest.fixture
