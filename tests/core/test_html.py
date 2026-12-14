@@ -117,7 +117,13 @@ _ONZE_MB = "a" * (11 * _MB)
         (lambda: "<p id='t'>" + _ONZE_MB + "</p><p id='depois'>ok</p>", True),
         # Limite antes do primeiro elemento: a libxml2 levanta ``ParserError`` ("Document is empty").
         (lambda: _ONZE_MB + "<p id='depois'>ok</p>", True),
-        (lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False),
+        pytest.param(
+            lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False,
+            marks=pytest.mark.xfail(
+                etree.LIBXML_VERSION < (2, 12), strict=True,
+                reason="a libxml2 2.11 corta no atributo de 11 MB sem registrar erro (CONTRIBUTING > Versão)",
+            ),
+        ),
         (lambda: "<script>" + _ONZE_MB + "</script><p id='depois'>ok</p>", False),
     ],
     ids=["300-niveis", "100-mil-niveis", "texto-11mb", "texto-11mb-no-inicio", "atributo-11mb", "script-11mb"],
@@ -192,8 +198,8 @@ def versao_da_libxml2(monkeypatch):
     conferencia.cache_clear()
 
 
-@pytest.mark.parametrize("versao", [(2, 12, 10), (2, 13, 8)])
-def test_libxml2_anterior_a_2_14_avisa_uma_vez(versao_da_libxml2, versao):
+@pytest.mark.parametrize("versao", [(2, 9, 14), (2, 10, 3)])
+def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2, versao):
     """Política de CONTRIBUTING > Leitura de HTML > Versão da libxml2: aviso, não recusa."""
     versao_da_libxml2(versao)
     with warnings.catch_warnings(record=True) as avisos:
@@ -205,17 +211,27 @@ def test_libxml2_anterior_a_2_14_avisa_uma_vez(versao_da_libxml2, versao):
     assert len(avisos) == 1
     aviso = avisos[0]
     assert aviso.category is UserWarning
-    assert f"libxml2 {'.'.join(map(str, versao))}, anterior à 2.14" in str(aviso.message)
+    assert f"libxml2 {'.'.join(map(str, versao))}, anterior à 2.11" in str(aviso.message)
     assert "pip install --force-reinstall --only-binary lxml" in str(aviso.message)
     assert aviso.filename == __file__
 
 
-@pytest.mark.parametrize("versao", [(2, 14, 0), (2, 15, 1)])
-def test_libxml2_2_14_em_diante_nao_avisa(versao_da_libxml2, versao):
+@pytest.mark.parametrize("versao", [(2, 11, 9), (2, 12, 10), (2, 13, 8), (2, 14, 0)])
+def test_libxml2_medida_nao_avisa(versao_da_libxml2, versao):
     versao_da_libxml2(versao)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         parse_html("<p>a</p>")
+
+
+def test_nbsp_sem_ponto_e_virgula_sai_como_na_libxml2_2_14():
+    """A 2.11 a 2.13 deixariam ``&nbsp`` no texto (nome do advogado no ``cposg`` do TJSP)."""
+    doc = parse_html('<p id="a">&nbsp Fulano</p><p id="b">x&nbsp</p><a href="?a=1&nbsp=2&nbspx=3">l</a>')
+    assert element_text(css_first(doc, "#a")) == "\xa0 Fulano"
+    assert element_text(css_first(doc, "#b")) == "x\xa0"
+    # Antes de ``=`` ou de letra, nem a 2.14 decodifica no atributo.
+    assert [a.get("href") for a in css_select(doc, "a")] == ["?a=1&nbsp=2&nbspx=3"]
+    assert fragmentos_html("a&nbsp<b>x</b>")[0] == "a\xa0"
 
 
 _PARSERS_DO_LXML = {
