@@ -14,6 +14,7 @@ from juscraper.core.exceptions import (
     BuscaRecusadaError,
     ColetaParcialError,
     ExtraAusenteError,
+    HtmlForaDosLimitesError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
@@ -83,12 +84,13 @@ def test_desafio_f5_passa_a_propria_mensagem():
         TJRSBuscaError("Cannot parse", codigo=400),
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
+        HtmlForaDosLimitesError("O HTML tem 60 MB"),
         TxtcaptchaAusenteError("TJMG"),
         ExtraAusenteError("playwright", "govbr", uso="o login pelo gov.br", complemento="Ou passe um token."),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
          "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
-         "busca-recusada", "txtcaptcha-ausente", "extra-ausente"],
+         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
