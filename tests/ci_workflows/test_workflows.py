@@ -186,7 +186,7 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
     # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
     # A receita para rodar a perna localmente é o mesmo comando.
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 

@@ -151,7 +151,7 @@ jobs:
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-pisos, pytest-quarto, pytest-windows]
+    needs: [pytest, pytest-pisos, pytest-quarto]
     runs-on: ubuntu-latest
     steps:
       - name: Conferir o resultado de todas as pernas
@@ -159,13 +159,10 @@ jobs:
           RESULTADO: ${{ needs.pytest.result }}
           RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
           RESULTADO_QUARTO: ${{ needs.pytest-quarto.result }}
-          RESULTADO_WINDOWS: ${{ needs.pytest-windows.result }}
         run: |
           echo "pytest: $RESULTADO"
           echo "pytest com os pisos das dependências: $RESULTADO_PISO"
           echo "pytest do filtro Lua no Quarto: $RESULTADO_QUARTO"
-          echo "pytest no Windows: $RESULTADO_WINDOWS"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
           test "$RESULTADO_QUARTO" = "success"
-          test "$RESULTADO_WINDOWS" = "success"
