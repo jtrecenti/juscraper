@@ -65,7 +65,7 @@ def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") ->
     return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
 
 
-def cjpg_n_pags(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
+def cjpg_n_pags(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Extracts the number of pages from a CJPG first-page HTML.
 
     Divide :func:`cjpg_n_results` por 10, o tamanho de página do cjpg (o do

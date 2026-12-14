@@ -417,7 +417,7 @@ _LISTA_SEM_DOCUMENTOS = PaginaEsperada(
 )
 
 
-def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
+def _check_lista(html: str | Tag, url: str, *, pagina: int = 1) -> list[Tag]:
     """Devolve os documentos da página; levanta se ela não for a lista de resultados.
 
     O portal responde 200 também quando devolve outra coisa no lugar da lista
@@ -432,7 +432,7 @@ def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
     da busca, em :func:`cjsg_download_manager`.
 
     Args:
-        html: Corpo da resposta.
+        html: Corpo da resposta, ou a página já lida (``Tag``).
         url: Endereço da resposta, citado na mensagem de erro.
         pagina: Número da página, para a mensagem.
 
@@ -443,7 +443,7 @@ def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
         PaginaInesperadaError: A página não traz documentos nem o aviso de
             nenhum resultado. Herda de ``RuntimeError``.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     documentos: list[Tag] = soup.select(SELETOR_DOCUMENTO)
     if not documentos:
         exigir_pagina(soup, _LISTA_SEM_DOCUMENTOS, pagina=pagina, url=url)
@@ -465,14 +465,15 @@ def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
     return [chave for chave in chaves if chave != (None, None)]
 
 
-def cjsg_n_results(html: str) -> int | None:
+def cjsg_n_results(html: str | Tag) -> int | None:
     """Extrai o total de documentos da busca a partir de uma página da lista.
 
     Lê o resumo ``N ~ TOTAL`` (``section.secao-total``) e, se ele faltar, o
     contador ``i/TOTAL)`` do primeiro item. Página com "Nenhum Resultado
-    Encontrado" vale 0. Devolve ``None`` quando nenhum formato casa.
+    Encontrado" vale 0. Devolve ``None`` quando nenhum formato casa. Aceita a
+    página já lida (``Tag``), que não é alterada.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     total = extract_count_with_cascade(
         soup,
         css_selectors=_TOTAL_SELECTORS,
@@ -596,11 +597,13 @@ def cjsg_download_manager(
     resp.encoding = "utf-8"
     _check_sessao(resp)
     primeira = resp.text
+    # Uma leitura só da página 1, para a checagem da lista e o total.
+    sopa_1 = BeautifulSoup(primeira, "html.parser")
     # Antes de ler o total: uma página que não é a lista também não tem total,
     # e o erro dela é mais específico que o de total ilegível.
-    documentos = _check_lista(primeira, resp.url)
+    documentos = _check_lista(sopa_1, resp.url)
 
-    total = cjsg_n_results(primeira)
+    total = cjsg_n_results(sopa_1)
     n_paginas = _total_de_paginas(
         inp.paginas_normalizadas, None if total is None else math.ceil(total / inp.tamanho_pagina)
     )

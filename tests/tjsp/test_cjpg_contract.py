@@ -23,7 +23,7 @@ import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
-from tests._helpers import load_sample_bytes, timeout_enviado
+from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 BASE = "https://esaj.tjsp.jus.br/cjpg"
@@ -363,3 +363,16 @@ def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_p
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
     assert len(responses.calls) == 1 + 1
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_primeira_pagina_e_lida_uma_vez_para_a_contagem_e_a_conferencia(tmp_path, mocker):
+    """O total de páginas e a conferência da página 1 saem da mesma leitura do HTML."""
+    mocker.patch("time.sleep")
+    leituras = leituras_do_corpo(mocker, load_sample_bytes("tjsp", "cjpg/results_normal_page_01.html"), "utf-8")
+    _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
+    _add_trocar_de_pagina(2, "cjpg/results_normal_page_02.html")
+
+    jus.scraper("tjsp", download_path=str(tmp_path)).cjpg_download("dano moral", paginas=range(1, 3))
+
+    assert len(leituras) == 1
