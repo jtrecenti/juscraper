@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import warnings
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 import requests
@@ -85,6 +86,23 @@ def _erros_de_import_a_mao(no: ast.AST) -> list[str]:
         for filho in ast.walk(t)
         if (nome := nome_levantado(filho)) in ERROS_DE_EXTRA
     ]
+
+
+def test_testes_nao_importam_o_extra_na_coleta():
+    """``pytest.importorskip`` fora de um teste importa o pacote na coleta, em todo worker do xdist.
+
+    O ``txtcaptcha`` puxa o torch no import: a decisão de pular usa
+    ``importlib.util.find_spec`` num ``skipif``, ou o import fica dentro do teste.
+    """
+    raiz = Path(__file__).resolve().parents[1]
+    achados = [
+        f"{arquivo.relative_to(raiz).as_posix()}:{no.lineno}"
+        for arquivo in sorted(raiz.rglob("*.py"))
+        if "importorskip" in (texto := arquivo.read_text(encoding="utf-8"))
+        for _, no, funcao in nos_com_escopo(ast.parse(texto))
+        if funcao is None and isinstance(no, ast.Call) and nome_chamado(no) == "importorskip"
+    ]
+    assert achados == []
 
 
 def test_extra_ausente_so_por_extra_ausente_error():
