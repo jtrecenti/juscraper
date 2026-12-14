@@ -25,7 +25,13 @@ from juscraper.courts.trf3.cjsg_download import (
     build_cjsg_payload,
 )
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from tests._helpers import AKAMAI_ACCESS_DENIED, assert_no_mojibake, load_sample_bytes, relogio_do_intervalo
+from tests._helpers import (
+    AKAMAI_ACCESS_DENIED,
+    assert_no_mojibake,
+    leituras_do_corpo,
+    load_sample_bytes,
+    relogio_do_intervalo,
+)
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
@@ -353,3 +359,17 @@ def test_cjsg_envia_cabecalhos_de_navegador_e_referer(mocker):
     assert post.method == "POST"
     assert post.headers["Referer"] == INDEX_URL.format(indice=0)
     assert post.headers["Origin"] == "https://web.trf3.jus.br"
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_download_le_a_primeira_pagina_uma_vez(mocker):
+    """A checagem da lista, o total e a conferência da página 1 saem da mesma leitura do HTML."""
+    mocker.patch("time.sleep")
+    leituras = leituras_do_corpo(mocker, sample("results_normal_page_01.html"), "utf-8")
+    add_search(_semestre("medicamento"), "results_normal_page_01.html")
+    add_page(2, "results_normal_page_02.html")
+
+    paginas = jus.scraper("trf3").cjsg_download("medicamento", paginas=range(1, 3), **SEMESTRE)
+
+    assert len(paginas) == 2
+    assert len(leituras) == 1

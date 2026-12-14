@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
@@ -56,9 +56,12 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
     return debug_file
 
 
-def _extract_page_count(response: requests.Response, download_path: str, tribunal: str) -> int:
+def _extract_page_count(
+    response: requests.Response, download_path: str, tribunal: str, primeira: Tag | None = None
+) -> int:
+    """Total de páginas da busca, lido da página 1 (``primeira``, se já lida; senão, ``response.content``)."""
     try:
-        return cjpg_n_pags(response.content, tribunal=tribunal)
+        return cjpg_n_pags(response.content if primeira is None else primeira, tribunal=tribunal)
     except BuscaRecusadaError:
         raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
@@ -279,12 +282,17 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     intervalo = IntervaloEntrePedidos()
     intervalo.marcar_pedido()  # a página 1, que acabou de chegar
     sigla = _sigla(u_base, tribunal)
-    n_pags = _extract_page_count(r0, download_path, sigla)
+    # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
+    # as chaves saem antes da contagem, que pode tirar as linhas da sopa.
+    primeira = BeautifulSoup(r0.content, "html.parser")
+    n_itens_1, chaves_1 = cjpg_n_itens(primeira), cjpg_chaves(primeira)
+    n_pags = _extract_page_count(r0, download_path, sigla, primeira)
     if retomada is not None:
         baixar_paginas_pedidas(
             paginas,
             lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time),
-            Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(r0.content, tribunal=sigla)),
+            # Na sopa já contada: sem as linhas, o resumo e o aviso dão o mesmo total.
+            Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(primeira, tribunal=sigla)),
             tribunal=sigla,
             ler_parcial=cjpg_ler_paginas,
             sleep_time=sleep_time,
@@ -307,8 +315,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
 
         first_page_in_range = 1 in paginas_list
         if first_page_in_range:
-            primeira = BeautifulSoup(r0.text, "html.parser")
-            conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
+            conferencia.conferir(1, n_itens_1, chaves=chaves_1)
             _save_page(path, 1, r0.text)
 
         remaining = [p for p in paginas_list if p > 1]

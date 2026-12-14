@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, call
 
 import pandas as pd
 import pytest
+from bs4 import BeautifulSoup
 
 import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -396,7 +397,12 @@ class TestCJPGDownload1Based:
         )
 
         assert isinstance(path, str)
-        count_pages.assert_called_once_with(r0_response.content, tribunal="TJSP")
+        # A página 1 é lida uma vez, de ``r0.content``, e a contagem recebe a sopa dessa leitura.
+        count_pages.assert_called_once()
+        (primeira,), kwargs = count_pages.call_args
+        assert kwargs == {"tribunal": "TJSP"}
+        assert isinstance(primeira, BeautifulSoup)
+        assert str(primeira) == str(BeautifulSoup(r0_response.content, "html.parser"))
 
     def test_zero_pages_still_saves_first_page(self, tmp_path, mocker):
         path, files, _, mock_session, _, _ = self._download_with_mocks(

@@ -25,6 +25,7 @@ import pytest
 import requests
 import responses
 import yaml
+from bs4 import BeautifulSoup
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -150,6 +151,26 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_text(encoding=encoding)
+
+
+def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
+    """Guarda cada ``BeautifulSoup`` criado com ``corpo``, em bytes ou no texto decodificado em ``encoding``.
+
+    Para conferir quantas vezes o raspador lê a mesma página. Vale para todo
+    módulo, que importa o nome ``BeautifulSoup``: o que muda é o ``__init__``
+    da classe.
+    """
+    original = BeautifulSoup.__init__
+    texto = corpo.decode(encoding)
+    leituras: list[str | bytes] = []
+
+    def contar(self: BeautifulSoup, markup: Any = "", *args: Any, **kwargs: Any) -> None:
+        if isinstance(markup, (str, bytes)) and markup in (corpo, texto):
+            leituras.append(markup)
+        original(self, markup, *args, **kwargs)
+
+    mocker.patch.object(BeautifulSoup, "__init__", contar)
+    return leituras
 
 
 def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
