@@ -15,9 +15,23 @@ import lxml.html
 from cssselect import HTMLTranslator
 from lxml import etree
 
+from juscraper.core.exceptions import HtmlForaDosLimitesError
+
 HtmlElement = lxml.html.HtmlElement
 
 _CSS_TRANSLATOR = HTMLTranslator()
+
+_MB = 1024 * 1024
+
+LIMITE_DO_HTML = 50 * _MB
+"""Maior HTML, em bytes, que :func:`parse_html` lê.
+
+A árvore da ``libxml2`` ocupa de 8 a 10 vezes o tamanho do HTML (medido em
+14/12/2026: 20 MB de entrada, 210 MB a mais de memória), e nenhum limite da
+``libxml2`` cobre o tamanho do documento inteiro. A maior página real medida
+tem 1,6 MB (``cjsg`` do STM, ao vivo); 50 MB dão folga de 30 vezes e seguram o
+pico perto de 0,5 GB.
+"""
 
 
 def decodificar_html(conteudo: str | bytes) -> str:
@@ -31,19 +45,54 @@ def decodificar_html(conteudo: str | bytes) -> str:
 
 
 def parse_html(origem: str | bytes | HtmlElement) -> HtmlElement:
-    """Devolve a árvore ``lxml.html`` de ``origem``, sem reparsear se já for ``HtmlElement``."""
+    """Devolve a árvore ``lxml.html`` de ``origem``, sem reparsear se já for ``HtmlElement``.
+
+    Lê com os limites padrão da ``libxml2`` (``huge_tree`` desligado) e
+    recusa, em vez de cortar em silêncio, o HTML que passa deles ou de
+    :data:`LIMITE_DO_HTML` (números em ``CONTRIBUTING.md`` > **Leitura de
+    HTML**).
+
+    Raises:
+        HtmlForaDosLimitesError: ``origem`` tem mais de :data:`LIMITE_DO_HTML`
+            bytes (ou caracteres, se ``str``), ou a ``libxml2`` parou de ler
+            num limite de recursos (aninhamento além de 256 níveis, nó de
+            texto ou atributo com mais de 10 MB).
+    """
     if isinstance(origem, lxml.html.HtmlElement):
         return origem
+    if len(origem) > LIMITE_DO_HTML:
+        raise HtmlForaDosLimitesError(
+            f"O HTML tem {len(origem) / _MB:.0f} MB, acima do limite de {LIMITE_DO_HTML // _MB} MB "
+            "que a leitura aceita; a resposta foi recusada antes do parse."
+        )
     texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
     if not texto.strip():
         return lxml.html.Element("html")
-    parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True, huge_tree=True)
+    parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
     try:
-        return lxml.html.document_fromstring(texto.encode("utf-8"), parser=parser)
+        doc = lxml.html.document_fromstring(texto.encode("utf-8"), parser=parser)
     except etree.ParserError:
-        return lxml.html.Element("html")
+        doc = lxml.html.Element("html")
+    _exigir_dentro_dos_limites(parser)
+    return doc
+
+
+def _exigir_dentro_dos_limites(parser: lxml.html.HTMLParser) -> None:
+    """Levanta se a ``libxml2`` cortou a árvore num limite de recursos.
+
+    Com ``recover=True``, o corte não levanta: a árvore volta com o que foi
+    lido até o limite (ou vazia, com ``ParserError``, se o limite veio antes
+    do primeiro elemento), e só o ``error_log`` registra o erro.
+    """
+    for erro in parser.error_log:
+        if erro.type == etree.ErrorTypes.ERR_RESOURCE_LIMIT:
+            raise HtmlForaDosLimitesError(
+                f"A libxml2 parou de ler o HTML num limite de recursos (linha {erro.line}, "
+                f"coluna {erro.column}): {erro.message.strip()}. A resposta foi recusada para "
+                "não perder em silêncio o conteúdo depois do limite."
+            )
 
 
 @functools.cache

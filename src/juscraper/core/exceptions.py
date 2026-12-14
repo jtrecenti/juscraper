@@ -193,6 +193,32 @@ class BuscaRecusadaError(PaginaInesperadaError):
         )
 
 
+class HtmlForaDosLimitesError(PaginaInesperadaError):
+    """O HTML passa dos limites que :func:`juscraper.core.html.parse_html` lê.
+
+    Sai quando a resposta tem mais bytes que
+    :data:`juscraper.core.html.LIMITE_DO_HTML` (recusada antes do parse) ou
+    quando a ``libxml2`` para de ler a árvore num limite de recursos (mais de
+    256 níveis de aninhamento, nó de texto ou atributo com mais de 10 MB). Sem
+    ela, a página gigante consumiria memória sem limite, e a que passa de um
+    limite da ``libxml2`` viria cortada em silêncio.
+
+    Herda de :class:`PaginaInesperadaError`: segue o mesmo caminho na coleta
+    (motivo ``resposta_inesperada`` na linha, ``ColetaParcialError`` com as
+    páginas anteriores no laço de páginas). ``tribunal`` fica vazio, porque a
+    leitura do HTML não sabe de que portal ele veio; o laço que a chamou diz
+    a página.
+    """
+
+    def __init__(self, mensagem: str) -> None:
+        """Guarda a mensagem, com a etapa ``"leitura do HTML"``.
+
+        Args:
+            mensagem: Texto do erro, com o limite que a resposta passou.
+        """
+        super().__init__(mensagem, tribunal="", etapa="leitura do HTML")
+
+
 class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
     """O portal recusou o captcha resolvido em todas as tentativas de uma consulta.
 
