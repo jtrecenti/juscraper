@@ -520,3 +520,13 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # A action de publicar renderiza de novo fora do uv run (run 48842070455).
     (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
     assert setup_uv["with"]["activate-environment"] is True
+
+
+def test_perna_do_windows_mostra_a_libxml2_e_fica_fora_dos_obrigatorios():
+    # Motivo no tests-windows.yml e em CONTRIBUTING.md > Tests.
+    (job,) = workflow("tests-windows.yml")["jobs"].values()
+    assert job["runs-on"] == "windows-latest"
+    runs = [passo.get("run", "") for passo in job["steps"]]
+    assert any("etree.LIBXML_VERSION" in run for run in runs)
+    assert runs[-1] == "uv run pytest -n auto"
+    assert "pytest-windows" not in workflow("tests.yml")["jobs"]
