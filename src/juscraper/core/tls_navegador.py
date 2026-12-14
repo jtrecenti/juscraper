@@ -120,8 +120,9 @@ class TLSNavegadorAdapter(HTTPAdapter):
                 allow_redirects=False,
             )
         except curl.exceptions.RequestException as exc:
-            # O ``requests`` trata o proxy SOCKS como conexão comum, sem ``ProxyError``.
-            via_proxy = (select_proxy(request.url or "", proxies) or "").startswith("http")
+            # Como no ``requests``: proxy sem esquema é HTTP, e o SOCKS é conexão comum, sem ``ProxyError``.
+            proxy = select_proxy(request.url or "", proxies)
+            via_proxy = proxy is not None and not proxy.lower().startswith("socks")
             equivalente = _erro_do_requests(exc, curl.exceptions, via_proxy=via_proxy)
             if equivalente is None:
                 raise
@@ -163,6 +164,7 @@ def _erro_do_requests(
         return requests.ReadTimeout if conectou else requests.ConnectTimeout
     if codigo == _CURLE_BAD_CONTENT_ENCODING:
         return requests.exceptions.ContentDecodingError
+    # Na ordem: ``SSLError`` é subclasse de ``ConnectionError``.
     equivalentes: tuple[tuple[type | tuple[type, ...], type[requests.RequestException]], ...] = (
         (erros.ProxyError, requests.exceptions.ProxyError),
         (erros.SSLError, requests.exceptions.SSLError),

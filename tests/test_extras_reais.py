@@ -63,9 +63,10 @@ class _Portal(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.endswith("/lento"):  # pedido direto ou pelo portal como proxy
             time.sleep(1)
-        corpo = gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
-        if self.path == "/corrompido":
-            corpo = b"nao e gzip"
+        corpo = (
+            b"nao e gzip" if self.path == "/corrompido"
+            else gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
+        )
         self.send_response(200)
         self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(corpo)))
@@ -115,17 +116,10 @@ def test_tls_navegador_com_o_curl_cffi_instalado(portal, sessao_tls):
 
 def _conectar(endereco: tuple[str, int]) -> socket.socket | None:
     """O socket conectado a ``endereco``, ou ``None`` se o SYN ficar sem resposta por 0,3 s."""
-    cliente = socket.socket()
-    cliente.settimeout(0.3)
     try:
-        cliente.connect(endereco)
+        return socket.create_connection(endereco, timeout=0.3)
     except TimeoutError:
-        cliente.close()
         return None
-    except OSError:
-        cliente.close()
-        raise
-    return cliente
 
 
 @pytest.fixture
@@ -146,11 +140,12 @@ def porta_muda() -> Iterator[str]:
         except ConnectionRefusedError:
             servidor.listen(0)
             muda = False
-            while not muda and len(na_fila) < 16:
+            for _ in range(16):
                 cliente = _conectar(endereco)
-                muda = cliente is None
-                if cliente is not None:
-                    na_fila.append(cliente)
+                if cliente is None:
+                    muda = True
+                    break
+                na_fila.append(cliente)
         assert muda, "nenhum jeito de deixar uma conexão local sem resposta neste sistema"
         yield f"http://127.0.0.1:{endereco[1]}/"
     finally:
@@ -160,26 +155,25 @@ def porta_muda() -> Iterator[str]:
 
 
 def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, porta_muda, sessao_tls):
-    # Cada falha sai na exceção que o adapter padrão do requests levantaria.
-    with pytest.raises(requests.ConnectTimeout):
-        sessao_tls.get(porta_muda, timeout=(0.5, 0.5))
-    with pytest.raises(requests.ReadTimeout) as leitura:
-        sessao_tls.get(f"{portal}/lento", timeout=(0.5, 0.5))
-    assert not isinstance(leitura.value, requests.ConnectionError)
-    # Porta privilegiada, que nenhum teste ocupa: a conexão é recusada.
-    with pytest.raises(requests.ConnectionError) as recusada:
-        sessao_tls.get("http://127.0.0.1:1/", timeout=(5, 5))
-    assert not isinstance(recusada.value, (requests.Timeout, requests.exceptions.ProxyError))
-    for proxy in ("http://127.0.0.1:1", porta_muda.rstrip("/")):
-        with pytest.raises(requests.exceptions.ProxyError):
-            sessao_tls.get(f"{portal}/", timeout=(0.5, 0.5), proxies={"http": proxy})
-    with pytest.raises(requests.exceptions.ProxyError):
-        sessao_tls.get("https://portal.invalid/", timeout=(5, 5), proxies={"https": portal})
-    # O proxy que conecta e não responde é leitura, como no requests.
-    with pytest.raises(requests.ReadTimeout):
-        sessao_tls.get("http://portal.invalid/lento", timeout=(0.5, 0.5), proxies={"http": portal})
-    with pytest.raises(requests.exceptions.ContentDecodingError):
-        sessao_tls.get(f"{portal}/corrompido", timeout=(5, 5))
+    # Cada falha sai na exceção que o adapter padrão do requests levantaria, e não numa subclasse.
+    curto, folgado = (0.2, 0.2), (5, 5)  # prazo curto só onde o timeout é o esperado
+    casos = [
+        (porta_muda, {}, curto, requests.ConnectTimeout),
+        (f"{portal}/lento", {}, curto, requests.ReadTimeout),
+        # Porta privilegiada, que nenhum teste ocupa: a conexão é recusada.
+        ("http://127.0.0.1:1/", {}, folgado, requests.ConnectionError),
+        (f"{portal}/", {"http": "http://127.0.0.1:1"}, folgado, requests.exceptions.ProxyError),
+        (f"{portal}/", {"http": porta_muda.rstrip("/")}, curto, requests.exceptions.ProxyError),
+        # O portal como proxy recusa o túnel com 407.
+        ("https://portal.invalid/", {"https": portal}, folgado, requests.exceptions.ProxyError),
+        # O proxy que conecta e não responde é leitura, como no requests.
+        ("http://portal.invalid/lento", {"http": portal}, curto, requests.ReadTimeout),
+        (f"{portal}/corrompido", {}, folgado, requests.exceptions.ContentDecodingError),
+    ]
+    for url, proxies, prazo, esperada in casos:
+        with pytest.raises(requests.RequestException) as info:
+            sessao_tls.get(url, timeout=prazo, proxies=proxies)
+        assert type(info.value) is esperada, url
 
 
 def _parametros(funcao: Callable[..., object]) -> set[str]:
