@@ -1,7 +1,4 @@
-# Quebra de linha igual em todo sistema. O Git do Windows vem com
-# core.autocrlf=true e trocaria LF por CRLF no checkout de ~1.300 arquivos,
-# entre eles os conferidos por hash. Medição e motivo: CONTRIBUTING.md > Tests.
+# LF em todo sistema, e os samples (respostas reais, lidas byte a byte) como
+# foram capturados. Motivo: CONTRIBUTING.md > Tests.
 * text=auto eol=lf
-# Os samples são respostas reais, lidas byte a byte: ficam como foram
-# capturados, inclusive os que trazem CRLF do portal.
 tests/*/samples/** -text

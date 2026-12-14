@@ -1,9 +1,7 @@
 name: Testes no Windows
 
-# Informativo até as falhas de portabilidade serem corrigidas: roda em push
-# para a main, por disparo manual e no PR que muda este arquivo ou o
-# .gitattributes, e fica fora dos `Testes obrigatórios` (CONTRIBUTING.md > Tests).
-# Num workflow à parte para que a falha não deixe vermelho o `Testes`.
+# Informativo, fora dos `Testes obrigatórios`, e num workflow à parte para que
+# a falha não deixe vermelho o `Testes`: CONTRIBUTING.md > Tests.
 on:
   pull_request:
     paths:
@@ -24,9 +22,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # As wheels de Windows do lxml trazem outra libxml2 que as de Linux e macOS
-  # (CONTRIBUTING.md > Leitura de HTML > Versão da libxml2); o passo abaixo a
-  # imprime, para que a troca de versão da wheel apareça no log.
   pytest-windows:
     name: pytest (windows-latest, py3.13)
     runs-on: windows-latest
