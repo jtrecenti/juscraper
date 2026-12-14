@@ -204,9 +204,7 @@ def cjsg_n_pags(
 def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> int:
     """Total de páginas da busca, conferido com as linhas da primeira página (cjsg e cjpg); ``0`` sem resultados.
 
-    ``n_linhas`` é ``None`` quando a página não é de resultados. Quem já tem a
-    página 1 lida conta as linhas com ``cjsg_n_itens``/``cjpg_n_itens`` antes de
-    ``cjsg_n_results``/``cjpg_n_results``, que podem tirá-las da sopa.
+    ``n_linhas`` é ``None`` quando a página não é de resultados.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página não é de resultados

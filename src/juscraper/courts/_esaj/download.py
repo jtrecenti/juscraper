@@ -37,14 +37,7 @@ from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
 from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
-from .parse import (
-    _raise_page_error,
-    cjsg_chaves,
-    cjsg_ler_paginas,
-    cjsg_n_itens,
-    cjsg_n_results,
-    paginas_da_busca,
-)
+from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
 
 if TYPE_CHECKING:
     import requests
@@ -271,14 +264,12 @@ def baixar_cjsg_na_retomada(
         A pasta da ``retomada``.
     """
     first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
-    # Uma leitura só da página 1 para o total e as páginas, como em ``cjsg_n_pags``:
-    # as linhas antes da contagem, que pode tirá-las da sopa.
-    primeira = BeautifulSoup(first_html, "html.parser")
-    n_linhas = cjsg_n_itens(primeira)
-    n_resultados = cjsg_n_results(primeira, tribunal=scraper.tribunal_name)
-    n_pags = paginas_da_busca(
-        n_resultados, n_linhas, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
+    primeira = BeautifulSoup(first_html, "html.parser")  # uma leitura só, para as páginas e o total
+    n_pags = cjsg_n_pags(
+        primeira, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
     )
+    # Na sopa já contada: sem as linhas, o input oculto, o resumo e o aviso dão o mesmo total.
+    n_resultados = cjsg_n_results(primeira, tribunal=scraper.tribunal_name)
     baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         lambda pag: _pedir_pagina_cjsg(scraper, inp.tipo_decisao, pag).text,
