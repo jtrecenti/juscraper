@@ -19,6 +19,7 @@ import gzip
 import importlib
 import inspect
 import os
+import socket
 import sqlite3
 import threading
 import time
@@ -54,7 +55,7 @@ def _extra(nome: str) -> ModuleType:
 
 class _Portal(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path == "/lento":
+        if self.path.endswith("/lento"):  # pedido direto ou pelo portal como proxy
             time.sleep(1)
         corpo = gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
         self.send_response(200)
@@ -102,12 +103,69 @@ def test_tls_navegador_com_o_curl_cffi_instalado(portal, sessao_tls):
     assert sessao_tls.get(f"{portal}/", timeout=(5, 5)).text == "cookie=sessao=abc"
 
 
-def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, sessao_tls):
-    with pytest.raises(requests.ReadTimeout):
+def _conectar(endereco: tuple[str, int]) -> socket.socket | None:
+    """O socket conectado a ``endereco``, ou ``None`` se o SYN ficar sem resposta por 0,3 s."""
+    cliente = socket.socket()
+    cliente.settimeout(0.3)
+    try:
+        cliente.connect(endereco)
+    except TimeoutError:
+        cliente.close()
+        return None
+    except OSError:
+        cliente.close()
+        raise
+    return cliente
+
+
+@pytest.fixture
+def porta_muda() -> Iterator[str]:
+    """URL de uma porta de ``127.0.0.1`` em que a conexão não se abre nem é recusada.
+
+    No macOS, o socket em ``bind()`` sem ``listen()`` deixa o SYN sem resposta;
+    no Linux, que recusa nesse caso, o socket em ``listen()`` com a fila de
+    aceite cheia descarta o SYN. Endereço não roteável sairia da máquina.
+    """
+    servidor = socket.socket()
+    servidor.bind(("127.0.0.1", 0))
+    endereco = servidor.getsockname()
+    na_fila: list[socket.socket] = []
+    try:
+        try:
+            muda = _conectar(endereco) is None
+        except ConnectionRefusedError:
+            servidor.listen(0)
+            muda = False
+            while not muda and len(na_fila) < 16:
+                cliente = _conectar(endereco)
+                muda = cliente is None
+                if cliente is not None:
+                    na_fila.append(cliente)
+        assert muda, "nenhum jeito de deixar uma conexão local sem resposta neste sistema"
+        yield f"http://127.0.0.1:{endereco[1]}/"
+    finally:
+        for cliente in na_fila:
+            cliente.close()
+        servidor.close()
+
+
+def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, porta_muda, sessao_tls):
+    # Cada falha sai na exceção que o adapter padrão do requests levantaria.
+    with pytest.raises(requests.ConnectTimeout):
+        sessao_tls.get(porta_muda, timeout=(0.5, 0.5))
+    with pytest.raises(requests.ReadTimeout) as leitura:
         sessao_tls.get(f"{portal}/lento", timeout=(0.5, 0.5))
+    assert not isinstance(leitura.value, requests.ConnectionError)
     # Porta privilegiada, que nenhum teste ocupa: a conexão é recusada.
-    with pytest.raises(requests.ConnectionError):
+    with pytest.raises(requests.ConnectionError) as recusada:
         sessao_tls.get("http://127.0.0.1:1/", timeout=(5, 5))
+    assert not isinstance(recusada.value, (requests.Timeout, requests.exceptions.ProxyError))
+    for proxy in ("http://127.0.0.1:1", porta_muda.rstrip("/")):
+        with pytest.raises(requests.exceptions.ProxyError):
+            sessao_tls.get(f"{portal}/", timeout=(0.5, 0.5), proxies={"http": proxy})
+    # O proxy que conecta e não responde é leitura, como no requests.
+    with pytest.raises(requests.ReadTimeout):
+        sessao_tls.get("http://portal.invalid/lento", timeout=(0.5, 0.5), proxies={"http": portal})
 
 
 def _parametros(funcao: Callable[..., object]) -> set[str]:

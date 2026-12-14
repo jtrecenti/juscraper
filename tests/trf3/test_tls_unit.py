@@ -27,9 +27,13 @@ from tests.trf3._cjsg_mock import add_search, corpo_busca, sample
 URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4.03.6100"
 
 
-# Hierarquia do ``curl_cffi.requests.exceptions`` (0.17) usada pelo adapter.
+# Hierarquia do ``curl_cffi.requests.exceptions`` (0.7.3 a 0.17) usada pelo adapter. O
+# ``curl_cffi`` não levanta ``ConnectTimeout`` nem ``ReadTimeout``: o código 28 do curl sai
+# ``Timeout``, e a fase fica no ``primary_ip`` da resposta parcial presa ao erro.
 class _CurlErro(OSError):
-    pass
+    def __init__(self, msg: str, *, conectou: bool = False) -> None:
+        super().__init__(msg)
+        self.response = types.SimpleNamespace(primary_ip="127.0.0.1" if conectou else "")
 
 
 class _CurlTimeout(_CurlErro):
@@ -40,7 +44,7 @@ class _CurlConexao(_CurlErro):
     pass
 
 
-class _CurlConnectTimeout(_CurlConexao, _CurlTimeout):
+class _CurlSSL(_CurlConexao):
     pass
 
 
@@ -50,6 +54,10 @@ class _CurlProxy(_CurlErro):
 
 class _CurlHTTPError(_CurlErro):
     """No ``curl_cffi``, erro de transporte HTTP (stream HTTP/2 reiniciado), não status."""
+
+
+class _CurlIncompleta(_CurlHTTPError):
+    pass
 
 
 class _CurlChunked(_CurlErro):
@@ -95,10 +103,11 @@ class _CurlFalso:
         self.exceptions = types.SimpleNamespace(
             RequestException=_CurlErro,
             Timeout=_CurlTimeout,
-            ConnectTimeout=_CurlConnectTimeout,
             ConnectionError=_CurlConexao,
+            SSLError=_CurlSSL,
             ProxyError=_CurlProxy,
             HTTPError=_CurlHTTPError,
+            IncompleteRead=_CurlIncompleta,
             ChunkedEncodingError=_CurlChunked,
         )
         self.Session = self._nova_sessao
@@ -231,24 +240,36 @@ def test_reusa_a_sessao_curl_fecha_com_a_sessao_requests_e_reabre_depois(curl_fa
     assert [s.impersonate for s in curl_falso.sessoes] == ["chrome", "chrome"]
 
 
+PROXY = {"https": "http://127.0.0.1:3128"}
+
+
 @pytest.mark.parametrize(
-    ("erro", "esperada"),
+    ("erro", "proxies", "esperada"),
     [
-        (_CurlConnectTimeout("connect timed out"), requests.ConnectTimeout),
-        (_CurlTimeout("operation timed out"), requests.ReadTimeout),
-        (_CurlConexao("connection refused"), requests.ConnectionError),
-        (_CurlProxy("proxy"), requests.ConnectionError),
-        (_CurlHTTPError("HTTP/2 stream 3 reset by server"), requests.ConnectionError),
-        (_CurlChunked("chunked"), requests.ConnectionError),
-        (_CurlErro("código do curl sem classe própria"), requests.ConnectionError),
+        (_CurlTimeout("connection timed out"), None, requests.ConnectTimeout),
+        (_CurlTimeout("operation timed out", conectou=True), None, requests.ReadTimeout),
+        (_CurlTimeout("connection timed out"), PROXY, requests.exceptions.ProxyError),
+        (_CurlTimeout("proxy CONNECT aborted due to timeout", conectou=True), PROXY, requests.ReadTimeout),
+        (_CurlConexao("connection refused"), None, requests.ConnectionError),
+        (_CurlConexao("connection refused"), PROXY, requests.exceptions.ProxyError),
+        (_CurlConexao("empty reply from server", conectou=True), PROXY, requests.ConnectionError),
+        (_CurlProxy("could not resolve proxy"), PROXY, requests.exceptions.ProxyError),
+        (_CurlSSL("TLS connect error", conectou=True), None, requests.exceptions.SSLError),
+        (_CurlIncompleta("97 bytes missing", conectou=True), None, requests.exceptions.ChunkedEncodingError),
+        (_CurlChunked("chunked", conectou=True), None, requests.exceptions.ChunkedEncodingError),
+        (_CurlHTTPError("HTTP/2 stream 3 reset by server", conectou=True), None, requests.ConnectionError),
+        (_CurlErro("código do curl sem classe própria"), None, requests.ConnectionError),
     ],
 )
-def test_erros_de_transporte_do_curl_viram_excecoes_do_requests(curl_falso, erro, esperada):
+def test_erros_de_transporte_do_curl_viram_os_do_adapter_padrao_do_requests(curl_falso, erro, proxies, esperada):
     curl_falso.erro = erro
     session = _sessao_com_adapter()
 
-    with pytest.raises(esperada):
-        session.get(URL_BUSCA)
+    with pytest.raises(requests.RequestException) as info:
+        session.get(URL_BUSCA, proxies=proxies)
+
+    assert type(info.value) is esperada
+    assert info.value.__cause__ is erro
 
 
 def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):
@@ -366,7 +387,7 @@ def test_cjsg_sem_o_extra_queda_de_conexao_sobe_sem_a_nota(extra_ausente, mocker
 def test_cjsg_com_o_extra_timeout_sobe_sem_a_nota(curl_falso, mocker):
     """Com o TLS de navegador montado, a nota não se aplica: o timeout sobe como veio."""
     mocker.patch("time.sleep")
-    curl_falso.erro = _CurlTimeout("operation timed out")
+    curl_falso.erro = _CurlTimeout("operation timed out", conectou=True)
 
     with pytest.raises(requests.ReadTimeout) as info:
         jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
