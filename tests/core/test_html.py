@@ -190,18 +190,18 @@ def test_err_no_memory_sem_nivel_fatal_tambem_recusa(mocker):
 
 
 @pytest.fixture
-def versao_da_libxml2(monkeypatch):
-    """Simula a versão da libxml2 e refaz a conferência, que só roda na primeira leitura."""
+def versao_da_libxml2(request, monkeypatch):
+    """Simula a versão da libxml2 (parametrizada em ``versao``) e refaz a conferência da primeira leitura."""
     conferencia = modulo_html._avisar_libxml2_antiga  # noqa: SLF001 - o cache é o "uma vez só" sob teste
     conferencia.cache_clear()
-    yield lambda versao: monkeypatch.setattr(etree, "LIBXML_VERSION", versao)
+    monkeypatch.setattr(etree, "LIBXML_VERSION", request.param)
+    yield request.param
     conferencia.cache_clear()
 
 
-@pytest.mark.parametrize("versao", [(2, 9, 14), (2, 10, 3)])
-def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2, versao):
+@pytest.mark.parametrize("versao_da_libxml2", [(2, 9, 14), (2, 10, 3)], indirect=True)
+def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2):
     """Política de CONTRIBUTING > Leitura de HTML > Versão da libxml2: aviso, não recusa."""
-    versao_da_libxml2(versao)
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         doc = parse_html("<p>a</p>")
@@ -211,14 +211,14 @@ def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2, versao):
     assert len(avisos) == 1
     aviso = avisos[0]
     assert aviso.category is UserWarning
-    assert f"libxml2 {'.'.join(map(str, versao))}, anterior à 2.11" in str(aviso.message)
+    assert f"libxml2 {'.'.join(map(str, versao_da_libxml2))}, anterior à 2.11" in str(aviso.message)
     assert "pip install --force-reinstall --only-binary lxml" in str(aviso.message)
     assert aviso.filename == __file__
 
 
-@pytest.mark.parametrize("versao", [(2, 11, 9), (2, 12, 10), (2, 13, 8), (2, 14, 0)])
-def test_libxml2_medida_nao_avisa(versao_da_libxml2, versao):
-    versao_da_libxml2(versao)
+@pytest.mark.parametrize("versao_da_libxml2", [(2, 11, 9), (2, 12, 10), (2, 13, 8), (2, 14, 0)], indirect=True)
+@pytest.mark.usefixtures("versao_da_libxml2")
+def test_libxml2_medida_nao_avisa():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         parse_html("<p>a</p>")

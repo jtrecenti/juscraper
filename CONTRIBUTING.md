@@ -1257,6 +1257,7 @@ Medição de 14/12/2026 no Python 3.11, cada versão num venv à parte, sobre os
 - **As diferenças que não mudam dado testado** (o `\r\n`, o `–` da `&#150;`, o `<p>` em volta do texto solto, o nome do atributo malformado) ficam: nenhuma reprova teste nas quatro versões, e igualá-las seria reescrever o HTML antes do parse a cada caso. A comparação entre coletas feitas com versões diferentes da `libxml2` pode mostrar essas diferenças no texto.
 - **`&nbsp` seguido de letra ou dígito no texto** sai com `&nbsp` da 2.11 à 2.13, e com o espaço na 2.14. Não aparece em nenhum sample.
 - **Atributo acima de 10 MB na 2.11** corta o resto do documento sem registrar erro, e a leitura não percebe (`test_html_alem_dos_limites_da_libxml2_e_recusado[atributo-11mb]`, `xfail` só na 2.11). Nenhum portal real chega perto: o maior nó real tem 57 KB.
+- **Resposta que o portal manda cortada dentro de um atributo** (conexão interrompida, por exemplo) é recusada na 2.11 e na 2.12 e lida sem erro da 2.13 em diante. Igualar pediria distinguir, no `error_log`, o limite do fim do documento; recusar é o lado seguro, e o corte que a própria biblioteca fazia (o trecho do STM) já não acontece.
 - **Nenhuma perna do CI roda no Windows nem com a 2.11 a 2.13.** Uma regressão nessas versões só aparece na próxima medição.
 
 ### Guarda de desempenho

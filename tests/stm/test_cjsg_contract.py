@@ -220,7 +220,7 @@ def test_cjsg_documentos_le_contagem_e_ids_da_pagina():
 @pytest.mark.parametrize("sample", ["cjsg/results_normal_page_02.html", "cjsg/no_results.html"])
 def test_trecho_da_contagem_termina_no_fim_de_uma_tag(mocker, sample):
     """Cortado dentro de um atributo, a libxml2 2.11 e 2.12 dão erro fatal falso e a página seria recusada."""
-    ler = mocker.patch.object(stm_download, "extract_count_with_cascade", wraps=stm_download.extract_count_with_cascade)
+    ler = mocker.spy(stm_download, "extract_count_with_cascade")
     assert total_de_documentos(load_sample("stm", sample)) is not None
     trecho = ler.call_args_list[-1].args[0]
     assert trecho.endswith(">")

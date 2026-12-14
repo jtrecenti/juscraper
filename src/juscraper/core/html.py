@@ -49,12 +49,13 @@ _T = TypeVar("_T")
 
 @functools.cache
 def _avisar_libxml2_antiga() -> None:
-    """Avisa, na primeira leitura, que a ``libxml2`` é anterior à 2.11, a mais antiga medida."""
+    """Avisa, na primeira leitura, que a ``libxml2`` é anterior a ``_LIBXML2_MINIMA``, a mais antiga medida."""
     versao = etree.LIBXML_VERSION
     if versao >= _LIBXML2_MINIMA:
         return
     avisar(
-        f"O lxml instalado usa a libxml2 {'.'.join(map(str, versao))}, anterior à 2.11, a mais "
+        f"O lxml instalado usa a libxml2 {'.'.join(map(str, versao))}, anterior à "
+        f"{'.'.join(map(str, _LIBXML2_MINIMA[:2]))}, a mais "
         "antiga com que o juscraper mede a leitura de HTML, e as páginas podem ser lidas de "
         "outro jeito (texto diferente ou página recusada). A wheel do lxml no PyPI traz uma "
         "libxml2 medida: pip install --force-reinstall --only-binary lxml 'lxml>=6.0'"
@@ -109,19 +110,18 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     acentos (``str``) e com a conversão de latin-1. Com ``recover=True``, a
     ``libxml2`` que para num limite não levanta: devolve o que leu até ali
     (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
-    Da ``libxml2`` 2.13 em diante, todo limite registra um erro ``FATAL``. O
-    ``ERR_NO_MEMORY`` fica na regra pela 2.11 (a das wheels de Windows) e pela
-    2.12, que, no nó de texto acima do limite, registram esse tipo sem o nível
-    ``FATAL``: sem ele, o corte seria silencioso. O ``&nbsp`` sem ponto e
-    vírgula ganha o ponto e vírgula antes do parse, para sair igual em todas
-    as versões (``CONTRIBUTING.md`` > **Leitura de HTML** > **Versão da libxml2**).
+    A parada é um erro ``FATAL`` ou ``ERR_NO_MEMORY``, e o ``&nbsp`` sem ponto e
+    vírgula o ganha antes do parse; o motivo de cada um, por versão da
+    ``libxml2``, está em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Versão da libxml2**.
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
     texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
-    if "&nbsp" in texto:
+    # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ
+    # traz milhares de ``&nbsp;`` por página.
+    if texto.count("&nbsp") != texto.count("&nbsp;"):
         texto = _NBSP_SEM_PONTO_E_VIRGULA.sub("&nbsp;", texto)
     if not texto or texto.isspace():
         return vazio()
