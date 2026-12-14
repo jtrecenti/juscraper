@@ -19,9 +19,9 @@ WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
-# A única instalação fora do lock: a perna do piso do pandas troca o pandas do
-# lock pela série do piso declarado no pyproject.toml.
-INSTALACAO_DO_PISO = 'uv pip install "pandas==2.0.*" "numpy<2"'
+# A única instalação fora do lock: a perna dos pisos troca as dependências da
+# instalação padrão pelo piso declarado no pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
+INSTALACAO_DOS_PISOS = 'uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "numpy==1.24.4"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )
@@ -136,26 +136,34 @@ def test_uv_run_nao_refaz_a_resolucao():
 def test_nenhum_workflow_instala_fora_do_lock():
     proibidos = ("uv pip", "uv add", "pip install", "uv tool install")
     achados = [linha for linha in linhas_de_codigo() if any(comando in linha for comando in proibidos)]
-    assert achados == [f"tests.yml: run: {INSTALACAO_DO_PISO}"]
+    assert achados == [f"tests.yml: run: {INSTALACAO_DOS_PISOS}"]
 
 
-def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
+def test_toda_dependencia_da_instalacao_padrao_declara_piso():
+    # Sem piso, o --resolution lowest-direct da perna dos pisos instalaria a
+    # primeira versão publicada do pacote (o numpy sem piso ia ao 1.3.0).
+    sem_piso = [
+        dep for dep in pyproject()["project"]["dependencies"]
+        if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)
+    ]
+    assert sem_piso == []
+
+
+def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     projeto = pyproject()
-    (pandas,) = [dep for dep in projeto["project"]["dependencies"] if dep.startswith("pandas")]
-    piso = re.match(r"pandas\s*>=\s*(\d+\.\d+)", pandas)
-    assert piso, f"piso do pandas não reconhecido em {pandas!r}"
-    assert f'"pandas=={piso.group(1)}.*"' in INSTALACAO_DO_PISO, "a perna não instala a série do piso do pandas"
-    jobs = yaml.safe_load((RAIZ / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]
-    passos = jobs["pytest-piso-pandas"]["steps"]
+    jobs = workflow("tests.yml")["jobs"]
+    passos = jobs["pytest-pisos"]["steps"]
     # A perna roda no menor Python suportado (o motivo está no tests.yml).
     python_minimo = re.fullmatch(r">=\s*(\d+\.\d+)(?:\.\d+)?", projeto["project"]["requires-python"])
     assert python_minimo, projeto["project"]["requires-python"]
     pythons = [passo["with"]["python-version"] for passo in passos if "setup-uv" in passo.get("uses", "")]
     assert pythons == [python_minimo.group(1)]
     runs = [passo.get("run") for passo in passos]
-    # Sem --no-sync, o uv run devolveria o pandas do lock antes do pytest.
-    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DO_PISO, "uv run --no-sync pytest -n auto"]
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-piso-pandas", "pytest-quarto"}
+    # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
+    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
+    # A receita para rodar a perna localmente é o mesmo comando.
+    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
 
 def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():

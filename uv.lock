@@ -2243,7 +2243,7 @@ requires-dist = [
     { name = "juscraper", extras = ["captcha"], marker = "extra == 'tjmg'" },
     { name = "juscraper", extras = ["waf"], marker = "extra == 'stf'" },
     { name = "lizard", marker = "extra == 'dev'", specifier = "==1.23.0" },
-    { name = "lxml", specifier = ">=5.0" },
+    { name = "lxml", specifier = ">=6.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
     { name = "nbmake", marker = "extra == 'dev'", specifier = ">=1.5.0" },
     { name = "pandas", specifier = ">=2.0.0,<4.0.0" },

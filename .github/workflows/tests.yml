@@ -67,12 +67,12 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # O pyproject.toml aceita pandas>=2.0.0, mas o lock instala o pandas mais novo,
-  # e as pernas acima nunca rodam o piso. Esta perna troca o pandas do lock pela
-  # série do piso e roda a suíte offline. O pandas 2.0 só tem wheel até o Python
-  # 3.11 e foi compilado contra o NumPy 1, que fica abaixo de 2 no mesmo passo.
-  pytest-piso-pandas:
-    name: pytest (py3.11, piso do pandas)
+  # Roda a suíte offline com cada dependência de [project].dependencies no piso
+  # do pyproject.toml, que as pernas acima, presas ao lock, nunca rodam. O porquê
+  # do Python 3.11, do --upgrade e do numpy fixado: CONTRIBUTING.md > Pisos das
+  # dependências.
+  pytest-pisos:
+    name: pytest (py3.11, pisos das dependências)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,10 +83,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
-      - name: Trocar o pandas do lock pelo piso
-        run: uv pip install "pandas==2.0.*" "numpy<2"
-      # --no-sync: sem ele, o uv run reinstalaria o pandas do lock.
-      - name: Rodar a suíte offline com o piso do pandas
+      - name: Trocar as dependências da instalação padrão pelos pisos
+        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "numpy==1.24.4"
+      # --no-sync: sem ele, o uv run reinstalaria as versões do lock.
+      - name: Rodar a suíte offline com os pisos
         run: uv run --no-sync pytest -n auto
 
   # Os testes que rodam docs/sphinx_roles.lua no `quarto pandoc` pulam sem o
@@ -118,17 +118,17 @@ jobs:
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-piso-pandas, pytest-quarto]
+    needs: [pytest, pytest-pisos, pytest-quarto]
     runs-on: ubuntu-latest
     steps:
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
-          RESULTADO_PISO: ${{ needs.pytest-piso-pandas.result }}
+          RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
           RESULTADO_QUARTO: ${{ needs.pytest-quarto.result }}
         run: |
           echo "pytest: $RESULTADO"
-          echo "pytest com o piso do pandas: $RESULTADO_PISO"
+          echo "pytest com os pisos das dependências: $RESULTADO_PISO"
           echo "pytest do filtro Lua no Quarto: $RESULTADO_QUARTO"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"

@@ -313,7 +313,7 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
     ],
     ids=["tudo-verde", "piso-falhou", "matriz-falhou", "quarto-falhou", "quarto-pulado"],
 )
-def test_testes_obrigatorios_exigem_a_matriz_o_piso_do_pandas_e_o_quarto(
+def test_testes_obrigatorios_exigem_a_matriz_os_pisos_e_o_quarto(
     tmp_path, resultado, resultado_piso, resultado_quarto, esperado,
 ):
     codigo, _, log = rodar(
