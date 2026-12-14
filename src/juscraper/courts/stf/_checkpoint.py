@@ -14,13 +14,13 @@ import os
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal, TextIO
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...core.exceptions import PastaRecusadaError
-from ...utils.pagination.retomada import MANIFESTO, travar_pasta
+from ...utils.pagination.retomada import MANIFESTO, TravaDaPasta, travar_pasta
 from . import download
 from ._coleta import document_ids
 
@@ -122,7 +122,7 @@ class Checkpoint:
         self.directory = Path(directory) if directory is not None else None
         self.memory: dict[str, list[dict]] = {}
         self.manifest = Manifest(version=1, identity=identity, reference_time=utc_now(), root=Window())
-        self._lock: TextIO | None = None
+        self._lock: TravaDaPasta | None = None
         if self.directory is None:
             return
         try:
