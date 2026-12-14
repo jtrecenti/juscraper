@@ -1,6 +1,6 @@
 """Pasta antiga da retomada do Falcao (``version`` 1), lida e retomada até a 0.8.0.
 
-Legado: a coleta nova com ``retomada`` grava no formato comum (Parquet,
+Legado: a coleta nova com ``retomada`` grava no formato comum (tabelas em JSON com gzip,
 ``manifest.json`` e ``indice.jsonl`` do motor de
 :mod:`juscraper.utils.pagination.retomada`). Este módulo só continua a pasta
 gravada antes dele, com ``DeprecationWarning`` (:func:`pasta_antiga`), e sai na
@@ -53,7 +53,7 @@ _VERSAO = 1
 AVISO_PASTA_ANTIGA = (
     "Falcao: a pasta de retomada {pasta} está no formato antigo do Falcao (uma página JSON por arquivo), que esta "
     "versão ainda lê e retoma, até a 0.8.0, quando o suporte a ele sai. Conclua nela esta coleta; a próxima, em "
-    "pasta nova ou vazia, usa o formato comum da retomada (Parquet)."
+    "pasta nova ou vazia, usa o formato comum da retomada."
 )
 
 

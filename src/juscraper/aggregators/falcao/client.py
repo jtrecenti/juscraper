@@ -176,7 +176,7 @@ class FalcaoScraper(HTTPScraper):
         também coletas completas, use :meth:`listar_decisoes_download`.
 
         Com ``retomada``, as páginas vão para essa pasta, no formato comum da
-        retomada (cada página em Parquet, com ``manifest.json`` e
+        retomada (cada página já lida, com ``manifest.json`` e
         ``indice.jsonl``), que não é removida, e repetir a chamada com a
         mesma pasta continua uma coleta interrompida (pela cota diária do
         backend, por exemplo) requisitando só as páginas que faltam. O
@@ -286,7 +286,7 @@ class FalcaoScraper(HTTPScraper):
                   rejeita ``dataFim`` sozinho; limite superior anterior a
                   essa data levanta ``ValidationError``.
                 * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável, no formato comum (cada página em Parquet). A
+                  retomável, no formato comum (cada página já lida). A
                   pasta com a coleta da mesma busca (mesmo termo, coleção,
                   filtros, ``tamanho_pagina``, ``paginas`` e ``auto_chunk``)
                   é retomada sem requisitar as páginas já gravadas; a ordem
@@ -455,8 +455,8 @@ class FalcaoScraper(HTTPScraper):
         sequência, com mais dígitos se passarem de 9999.
 
         Com ``retomada``, nada vai para ``diretorio``: as páginas vão para
-        essa pasta, no formato comum da retomada (cada página já lida, em
-        Parquet, com ``manifest.json`` e ``indice.jsonl``), sem o JSON bruto,
+        essa pasta, no formato comum da retomada (cada página já lida,
+        com ``manifest.json`` e ``indice.jsonl``), sem o JSON bruto,
         e repetir a chamada com a mesma pasta continua a coleta interrompida
         sem requisitar as páginas já gravadas. A pasta antiga do Falcão, em
         JSON, segue lida e retomada no formato dela até a 0.8.0, com

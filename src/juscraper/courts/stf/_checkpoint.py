@@ -27,7 +27,7 @@ from ._coleta import document_ids
 AVISO_PASTA_LEGADA = (
     "STF: a pasta de retomada {pasta} está no formato antigo do STF, que esta versão ainda lê e retoma, até a "
     "0.8.0, quando o suporte a ele sai. Conclua nela esta coleta; a próxima, em pasta nova ou vazia, usa o "
-    "formato comum da retomada (Parquet)."
+    "formato comum da retomada."
 )
 
 
