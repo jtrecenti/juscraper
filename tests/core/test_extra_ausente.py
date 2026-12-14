@@ -23,7 +23,7 @@ from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
 from juscraper.core.waf import obter_waf_token, requisitar_com_renovacao
-from tests._ast_do_pacote import MODULO, arvores_do_pacote, nome_chamado, nome_levantado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nome_levantado, nos_com_escopo
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
@@ -95,13 +95,12 @@ def test_testes_nao_importam_o_extra_na_coleta():
     ``importlib.util.find_spec`` num ``skipif``, ou o import fica dentro do teste.
     """
     raiz = Path(__file__).resolve().parents[1]
-    textos = {arquivo: arquivo.read_text(encoding="utf-8") for arquivo in sorted(raiz.rglob("*.py"))}
     achados = [
         f"{arquivo.relative_to(raiz).as_posix()}:{no.lineno}"
-        for arquivo, texto in textos.items()
-        if "importorskip" in texto
-        for escopo, no, _ in nos_com_escopo(ast.parse(texto))
-        if escopo == MODULO and isinstance(no, ast.Call) and nome_chamado(no) == "importorskip"
+        for arquivo in sorted(raiz.rglob("*.py"))
+        if "importorskip" in (texto := arquivo.read_text(encoding="utf-8"))
+        for _, no, funcao in nos_com_escopo(ast.parse(texto))
+        if funcao is None and isinstance(no, ast.Call) and nome_chamado(no) == "importorskip"
     ]
     assert achados == []
 
