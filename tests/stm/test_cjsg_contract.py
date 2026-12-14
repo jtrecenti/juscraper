@@ -13,6 +13,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
+from juscraper.courts.stm import download as stm_download
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_documentos, total_de_documentos
 from juscraper.courts.stm.parse import COLUNAS
 from tests._helpers import load_sample, params_enviados, relogio_do_intervalo
@@ -214,6 +215,16 @@ def test_cjsg_documentos_le_contagem_e_ids_da_pagina():
     assert cjsg_documentos(load_sample("stm", "cjsg/no_results.html")) == (0, [])
     sem_aviso = load_sample("stm", "cjsg/no_results.html").replace("Nenhum documento encontrado", "")
     assert cjsg_documentos(sem_aviso) is None
+
+
+@pytest.mark.parametrize("sample", ["cjsg/results_normal_page_02.html", "cjsg/no_results.html"])
+def test_trecho_da_contagem_termina_no_fim_de_uma_tag(mocker, sample):
+    """Cortado dentro de um atributo, a libxml2 2.11 e 2.12 dão erro fatal falso e a página seria recusada."""
+    ler = mocker.spy(stm_download, "extract_count_with_cascade")
+    assert total_de_documentos(load_sample("stm", sample)) is not None
+    trecho = ler.call_args_list[-1].args[0]
+    assert trecho.endswith(">")
+    assert len(trecho) <= stm_download._COUNT_TRECHO  # noqa: SLF001 - o tamanho do trecho é o ponto do teste
 
 
 def test_total_de_documentos_le_o_aviso_maiusculo_no_trecho():

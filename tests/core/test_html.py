@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import warnings
 
 import lxml.html
 import pytest
@@ -116,7 +117,13 @@ _ONZE_MB = "a" * (11 * _MB)
         (lambda: "<p id='t'>" + _ONZE_MB + "</p><p id='depois'>ok</p>", True),
         # Limite antes do primeiro elemento: a libxml2 levanta ``ParserError`` ("Document is empty").
         (lambda: _ONZE_MB + "<p id='depois'>ok</p>", True),
-        (lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False),
+        pytest.param(
+            lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False,
+            marks=pytest.mark.xfail(
+                etree.LIBXML_VERSION < (2, 12), strict=True,
+                reason="a libxml2 2.11 corta no atributo de 11 MB sem registrar erro (CONTRIBUTING > Versão)",
+            ),
+        ),
         (lambda: "<script>" + _ONZE_MB + "</script><p id='depois'>ok</p>", False),
     ],
     ids=["300-niveis", "100-mil-niveis", "texto-11mb", "texto-11mb-no-inicio", "atributo-11mb", "script-11mb"],
@@ -170,6 +177,61 @@ def test_exigir_pagina_acrescenta_o_contexto_da_recusa(monkeypatch):
         exigir_pagina("<table><tr><td>1</td></tr></table>", lista, pagina=3, url="http://x")
     assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina, erro.value.url) == ("TJXX", "cjsg", 3, "http://x")
     assert isinstance(erro.value.__cause__, HtmlForaDosLimitesError)
+
+
+def test_err_no_memory_sem_nivel_fatal_tambem_recusa(mocker):
+    """Na libxml2 2.12, o nó de texto acima de 10 MB só registra ``ERR_NO_MEMORY`` com nível ``ERROR``."""
+    erro = mocker.Mock(level=etree.ErrorLevels.ERROR, type=etree.ErrorTypes.ERR_NO_MEMORY, line=1, column=9,
+                       message="Memory allocation failed\n")
+    mocker.patch.object(lxml.html, "HTMLParser", return_value=mocker.Mock(error_log=[erro]))
+    mocker.patch.object(lxml.html, "document_fromstring", return_value=lxml.html.Element("html"))
+    with pytest.raises(HtmlForaDosLimitesError, match="Memory allocation failed"):
+        parse_html("<p>a</p>")
+
+
+@pytest.fixture
+def versao_da_libxml2(request, monkeypatch):
+    """Simula a versão da libxml2 (parametrizada em ``versao``) e refaz a conferência da primeira leitura."""
+    conferencia = modulo_html._avisar_libxml2_antiga  # noqa: SLF001 - o cache é o "uma vez só" sob teste
+    conferencia.cache_clear()
+    monkeypatch.setattr(etree, "LIBXML_VERSION", request.param)
+    yield request.param
+    conferencia.cache_clear()
+
+
+@pytest.mark.parametrize("versao_da_libxml2", [(2, 9, 14), (2, 10, 3)], indirect=True)
+def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2):
+    """Política de CONTRIBUTING > Leitura de HTML > Versão da libxml2: aviso, não recusa."""
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        doc = parse_html("<p>a</p>")
+        parse_html(b"<p>b</p>")
+        fragmentos_html("<p>c</p>")
+    assert element_text(css_first(doc, "p")) == "a"
+    assert len(avisos) == 1
+    aviso = avisos[0]
+    assert aviso.category is UserWarning
+    assert f"libxml2 {'.'.join(map(str, versao_da_libxml2))}, anterior à 2.11" in str(aviso.message)
+    assert "pip install --force-reinstall --only-binary lxml" in str(aviso.message)
+    assert aviso.filename == __file__
+
+
+@pytest.mark.parametrize("versao_da_libxml2", [(2, 11, 9), (2, 12, 10), (2, 13, 8), (2, 14, 0)], indirect=True)
+@pytest.mark.usefixtures("versao_da_libxml2")
+def test_libxml2_medida_nao_avisa():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        parse_html("<p>a</p>")
+
+
+def test_nbsp_sem_ponto_e_virgula_sai_como_na_libxml2_2_14():
+    """A 2.11 a 2.13 deixariam ``&nbsp`` no texto (nome do advogado no ``cposg`` do TJSP)."""
+    doc = parse_html('<p id="a">&nbsp Fulano</p><p id="b">x&nbsp</p><a href="?a=1&nbsp=2&nbspx=3">l</a>')
+    assert element_text(css_first(doc, "#a")) == "\xa0 Fulano"
+    assert element_text(css_first(doc, "#b")) == "x\xa0"
+    # Antes de ``=`` ou de letra, nem a 2.14 decodifica no atributo.
+    assert [a.get("href") for a in css_select(doc, "a")] == ["?a=1&nbsp=2&nbspx=3"]
+    assert fragmentos_html("a&nbsp<b>x</b>")[0] == "a\xa0"
 
 
 _PARSERS_DO_LXML = {

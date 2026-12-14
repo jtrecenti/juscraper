@@ -8,6 +8,7 @@ e conferência de páginas HTML, mantendo a tolerância a fragmentos legados
 from __future__ import annotations
 
 import functools
+import re
 from collections.abc import Callable, Iterator
 from typing import TypeVar, cast
 
@@ -15,6 +16,7 @@ import lxml.html
 from cssselect import HTMLTranslator
 from lxml import etree
 
+from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
@@ -31,7 +33,33 @@ várias vezes o HTML; o valor sai da maior página real medida, com folga
 (números em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Limites da leitura**).
 """
 
+# A mais antiga medida: a das wheels de Windows do lxml (2.11.9). As de Linux e
+# macOS trazem a 2.14, e o lxml compilado sobre a libxml2 do sistema (distribuição
+# Linux, conda) pode trazer outra (CONTRIBUTING.md > Leitura de HTML > Versão da libxml2).
+_LIBXML2_MINIMA = (2, 11, 0)
+
+# ``&nbsp`` sem ponto e vírgula (o TJSP o põe antes do nome do advogado): a
+# libxml2 2.14 o decodifica, e as anteriores o deixam no texto. Seguido de
+# letra, dígito ou ``=``, fica como está: a 2.14 o decodifica no texto, mas não
+# no atributo (``?a=1&nbspx=2``), e só o parser sabe qual dos dois é.
+_NBSP_SEM_PONTO_E_VIRGULA = re.compile(r"&nbsp(?![;A-Za-z0-9=])")
+
 _T = TypeVar("_T")
+
+
+@functools.cache
+def _avisar_libxml2_antiga() -> None:
+    """Avisa, na primeira leitura, que a ``libxml2`` é anterior a ``_LIBXML2_MINIMA``, a mais antiga medida."""
+    versao = etree.LIBXML_VERSION
+    if versao >= _LIBXML2_MINIMA:
+        return
+    avisar(
+        f"O lxml instalado usa a libxml2 {'.'.join(map(str, versao))}, anterior à "
+        f"{'.'.join(map(str, _LIBXML2_MINIMA[:2]))}, a mais "
+        "antiga com que o juscraper mede a leitura de HTML, e as páginas podem ser lidas de "
+        "outro jeito (texto diferente ou página recusada). A wheel do lxml no PyPI traz uma "
+        "libxml2 medida: pip install --force-reinstall --only-binary lxml 'lxml>=6.0'"
+    )
 
 
 def decodificar_html(conteudo: str | bytes) -> str:
@@ -82,13 +110,19 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     acentos (``str``) e com a conversão de latin-1. Com ``recover=True``, a
     ``libxml2`` que para num limite não levanta: devolve o que leu até ali
     (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
-    O tipo do erro muda com a versão da ``libxml2``, então a regra é o nível
-    ``FATAL`` ou o ``ERR_NO_MEMORY`` (por versão, em ``CONTRIBUTING.md``).
+    A parada é um erro ``FATAL`` ou ``ERR_NO_MEMORY``, e o ``&nbsp`` sem ponto e
+    vírgula o ganha antes do parse; o motivo de cada um, por versão da
+    ``libxml2``, está em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Versão da libxml2**.
     """
+    _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
     texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
+    # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ
+    # traz milhares de ``&nbsp;`` por página.
+    if texto.count("&nbsp") != texto.count("&nbsp;"):
+        texto = _NBSP_SEM_PONTO_E_VIRGULA.sub("&nbsp;", texto)
     if not texto or texto.isspace():
         return vazio()
     dados = texto.encode("utf-8")
