@@ -7,6 +7,7 @@ parse vira cada item numa linha. Os contratos por tribunal ficam em
 from __future__ import annotations
 
 import json
+import os
 import pickle
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -32,7 +33,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
-from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada
+from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
 
@@ -375,6 +376,31 @@ def test_pasta_em_uso_levanta(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"), pytest.raises(ValueError, match="em uso"):
         Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cjsg"))
+
+
+@pytest.mark.usefixtures("copia_da_trava")
+def test_pasta_fechada_reabre_no_mesmo_processo_com_copia_da_trava_aberta(tmp_path):
+    """Interrompida ou recusada, a pasta fechada reabre, mesmo com a cópia da trava que um filho de ``fork`` herda."""
+    _baixar(tmp_path, _Portal(), paginas=[1])
+    inp = _Entrada(paginas=[1], retomada=tmp_path)
+    with pytest.raises(PastaRecusadaError, match="outra busca"):
+        Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cpopg"))
+    with pytest.raises(KeyboardInterrupt), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"):
+        raise KeyboardInterrupt
+
+    _baixar(tmp_path, _Portal(), paginas=[1])
+
+
+@pytest.mark.usefixtures("copia_da_trava")
+def test_filho_de_fork_que_fecha_a_trava_nao_solta_a_do_pai(tmp_path, monkeypatch):
+    """No filho de ``fork`` (outro processo), fechar a trava herdada só fecha a cópia dele; a do pai continua."""
+    trava = travar_pasta(tmp_path)
+    with monkeypatch.context() as filho:
+        filho.setattr(os, "getpid", lambda: -1)
+        trava.close()
+
+    with pytest.raises(PastaRecusadaError, match="em uso"):
+        travar_pasta(tmp_path)
 
 
 def test_versao_diferente_avisa(tmp_path):

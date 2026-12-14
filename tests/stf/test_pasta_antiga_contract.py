@@ -295,6 +295,16 @@ def test_checkpoint_lock_rejects_parallel_resume_before_http(stf, tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("copia_da_trava")
+def test_retomada_no_mesmo_processo_com_copia_da_trava_aberta(stf, tmp_path):
+    """A cópia da trava que um filho de ``fork`` herda não recusa a retomada no mesmo processo."""
+    Source(make_rows(2)).install()
+    coletar_no_formato_antigo(stf, retomada=tmp_path)
+
+    assert len(retomar(stf, retomada=tmp_path)) == 2
+
+
+@responses.activate
 def test_manifest_replace_failure_keeps_previous_progress(stf, tmp_path, monkeypatch):
     Source(make_rows(3)).install()
     replace = Path.replace
