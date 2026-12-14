@@ -6,7 +6,8 @@ versão deles instalada. Estes testes usam o pacote instalado na parte da API
 que ``src/`` chama, sem rede: o ``curl_cffi`` conversa com um servidor em
 ``127.0.0.1``, o Playwright sobe o driver sem abrir navegador, o
 ``browser_cookie3`` lê um ``cookies.sqlite`` montado aqui e o ``txtcaptcha``
-tem a assinatura de ``decrypt`` conferida (ler a imagem baixaria o modelo).
+recebe a chamada de ``decifrar_captcha`` conferida contra a assinatura de
+``decrypt`` (ler a imagem baixaria o modelo).
 
 Sem o extra, o teste pula; com ``JUSCRAPER_EXIGE_EXTRAS=1``, como na perna
 ``pytest (py3.11, pisos das dependências)`` do ``tests.yml``, a falta reprova.
@@ -28,6 +29,7 @@ from types import ModuleType
 import pytest
 import requests
 
+from juscraper.core.captcha import decifrar_captcha
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 
 EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
@@ -53,15 +55,18 @@ def _extra(nome: str) -> ModuleType:
 class _Portal(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/lento":
-            time.sleep(2)
+            time.sleep(1)
         corpo = gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
         self.send_response(200)
         self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Set-Cookie", "sessao=abc; Path=/")
         self.send_header("X-Portal", "1")
-        self.end_headers()
-        self.wfile.write(corpo)
+        try:
+            self.end_headers()
+            self.wfile.write(corpo)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # o pedido /lento: o cliente desistiu pelo timeout
 
     def log_message(self, *_args: object) -> None:
         pass
@@ -100,20 +105,18 @@ def test_tls_navegador_com_o_curl_cffi_instalado(portal, sessao_tls):
 def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, sessao_tls):
     with pytest.raises(requests.ReadTimeout):
         sessao_tls.get(f"{portal}/lento", timeout=(0.5, 0.5))
-    servidor_fechado = ThreadingHTTPServer(("127.0.0.1", 0), _Portal)
-    porta = servidor_fechado.server_address[1]
-    servidor_fechado.server_close()
+    # Porta privilegiada, que nenhum teste ocupa: a conexão é recusada.
     with pytest.raises(requests.ConnectionError):
-        sessao_tls.get(f"http://127.0.0.1:{porta}/", timeout=(5, 5))
+        sessao_tls.get("http://127.0.0.1:1/", timeout=(5, 5))
 
 
 def _parametros(funcao: Callable[..., object]) -> set[str]:
     return set(inspect.signature(funcao).parameters)
 
 
-@pytest.mark.parametrize("extra", ["waf", "govbr"])
-def test_playwright_instalado_tem_o_que_o_waf_e_o_login_govbr_usam(extra):
-    api = _extra(extra)
+def test_playwright_instalado_tem_o_que_o_waf_e_o_login_govbr_usam():
+    api = _extra("waf")
+    assert _extra("govbr") is api
     # core/waf.py e aggregators/_pdpj_sso/login.py; o navegador só existe na execução real.
     assert {"headless", "channel"} <= _parametros(api.BrowserType.launch)
     assert "endpoint_url" in _parametros(api.BrowserType.connect_over_cdp)
@@ -154,7 +157,14 @@ def test_browser_cookie3_instalado_le_o_perfil_do_firefox(tmp_path):
     assert issubclass(browser_cookie3.BrowserCookieError, Exception)
 
 
-def test_txtcaptcha_instalado_aceita_o_que_decifrar_captcha_passa():
+def test_txtcaptcha_instalado_aceita_o_que_decifrar_captcha_passa(monkeypatch):
     txtcaptcha = _extra("captcha")
-    # core/captcha.py chama decrypt([caminho], **opcoes); o TJMG passa mask e length.
-    assert {"files", "mask", "length"} <= _parametros(txtcaptcha.decrypt)
+    assinatura = inspect.signature(txtcaptcha.decrypt)
+
+    def decrypt(*args: object, **kwargs: object) -> list[str]:
+        assinatura.bind(*args, **kwargs)  # ler a imagem de verdade baixaria o modelo
+        return ["12345"]
+
+    monkeypatch.setattr(txtcaptcha, "decrypt", decrypt)
+    # As opções do TJMG.
+    assert decifrar_captcha(b"png", tribunal="TJMG", mask="[0-9]", length=5) == "12345"

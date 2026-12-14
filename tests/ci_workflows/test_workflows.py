@@ -13,6 +13,7 @@ from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
+from tests.test_docs_readme_index import EXTRAS_INTERNOS
 from tests.test_extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -39,16 +40,11 @@ def pyproject():
     return tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
 
 
-# Extras de quem desenvolve, não de quem instala a biblioteca: ficam fora da
-# perna dos pisos (CONTRIBUTING.md > Pisos das dependências).
-EXTRAS_DE_FERRAMENTA = {"dev", "docs"}
-
-
 def extras_de_usuario():
-    """Os extras do pyproject.toml fora as ferramentas e os aliases, que só repetem outro extra."""
+    """Os extras do pyproject.toml fora os internos (``dev``, ``docs``) e os aliases, que só repetem outro extra."""
     return sorted(
         nome for nome, deps in pyproject()["project"]["optional-dependencies"].items()
-        if nome not in EXTRAS_DE_FERRAMENTA and any(Requirement(dep).name != "juscraper" for dep in deps)
+        if nome not in EXTRAS_INTERNOS and any(Requirement(dep).name != "juscraper" for dep in deps)
     )
 
 
