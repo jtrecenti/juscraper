@@ -23,7 +23,14 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.download import download_cjsg_pages
 from juscraper.courts._esaj.schemas import InputCJSGEsajPuro
 from tests._esaj.conferencia import sem_input_de_total
-from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, timeout_enviado
+from tests._helpers import (
+    leituras_do_corpo,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    relogio_do_intervalo,
+    timeout_enviado,
+)
 
 BASE = "https://esaj.tjac.jus.br/"
 
@@ -277,3 +284,19 @@ def _so_as_primeiras_linhas(html: bytes, quantas: int) -> bytes:
     for linha in soup.select("tr.fundocinza1")[quantas:]:
         linha.decompose()
     return str(soup).encode("latin1", "replace")
+
+
+@responses.activate
+def test_primeira_pagina_e_lida_uma_vez_para_a_contagem_e_a_conferencia(tmp_path, mocker):
+    """O total de páginas e a conferência da página 1 saem da mesma leitura do HTML."""
+    paginas = _paginas_reais()
+    leituras = leituras_do_corpo(mocker, paginas["1"], "latin1")
+    _add(responses.POST, "resultadoCompleta.do")
+    for pagina, corpo in paginas.items():
+        aba = query_param_matcher({"tipoDeDecisao": "A", "pagina": pagina})
+        _add(responses.GET, "trocaDePagina.do", corpo, match=[aba])
+
+    pasta = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path)).cjsg_download("dano moral", paginas=[1, 2])
+
+    assert len(list(Path(pasta).iterdir())) == 2
+    assert len(leituras) == 1

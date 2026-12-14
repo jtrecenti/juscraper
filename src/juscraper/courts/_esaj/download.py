@@ -42,8 +42,8 @@ from .parse import (
     cjsg_chaves,
     cjsg_ler_paginas,
     cjsg_n_itens,
+    cjsg_n_pags,
     cjsg_n_results,
-    paginas_da_busca,
 )
 
 if TYPE_CHECKING:
@@ -165,7 +165,7 @@ def download_cjsg_pages(
     inp: InputCJSGEsajBase,
     body: dict,
     download_path: str,
-    get_n_pags_callback: Callable[[str], int],
+    get_n_pags_callback: Callable[[HtmlElement], int],
 ) -> str:
     """Faz o fluxo de dois passos do cjsg do eSAJ e grava os HTMLs brutos.
 
@@ -183,8 +183,10 @@ def download_cjsg_pages(
             ``tipoDecisaoSelecionados`` (``A`` ou ``D``).
         download_path: Pasta base; os arquivos vão para
             ``<download_path>/cjsg/<AAAAMMDDhhmmss>_<sufixo>/cjsg_NNNNN.html``.
-        get_n_pags_callback: Função que recebe o HTML da primeira página e
-            devolve o total de páginas.
+        get_n_pags_callback: Função que recebe a primeira página já lida
+            (``Tag``) e devolve o total de páginas. Pode tirar as linhas da
+            sopa (:func:`~juscraper.courts._esaj.parse.contar_pelo_texto`); as
+            linhas e chaves da conferência são lidas antes.
 
     Returns:
         Path to the directory containing the downloaded files.
@@ -201,7 +203,11 @@ def download_cjsg_pages(
     logger.info("Submetendo formulário de busca...")
     first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=tipo_decisao)
 
-    n_pags = get_n_pags_callback(first_html)
+    # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
+    # as chaves saem antes da contagem, que pode tirar as linhas da sopa.
+    primeira = parse_html(first_html)
+    n_itens_1, chaves_1 = cjsg_n_itens(primeira), cjsg_chaves(primeira)
+    n_pags = get_n_pags_callback(primeira)
 
     with pasta_da_chamada(download_path, "cjsg") as path:
         if n_pags == 0:
@@ -224,8 +230,7 @@ def download_cjsg_pages(
         conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
         if 1 in validas:
             if paginas_list:  # Sozinha, a página 1 não tem com quem ser comparada.
-                primeira = parse_html(first_html)
-                conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
+                conferencia.conferir(1, n_itens_1, chaves=chaves_1)
             _gravar_pagina_cjsg(path, 1, first_html)
         if not paginas_list:
             return str(path)
@@ -266,12 +271,12 @@ def baixar_cjsg_na_retomada(
         A pasta da ``retomada``.
     """
     first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
-    doc = parse_html(first_html)
-    n_linhas = cjsg_n_itens(doc)
-    n_resultados = cjsg_n_results(doc, tribunal=scraper.tribunal_name)
-    n_pags = paginas_da_busca(
-        n_resultados, n_linhas, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
+    primeira = parse_html(first_html)  # uma leitura só, para as páginas e o total
+    n_pags = cjsg_n_pags(
+        primeira, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
     )
+    # Na sopa já contada: sem as linhas, o input oculto, o resumo e o aviso dão o mesmo total.
+    n_resultados = cjsg_n_results(primeira, tribunal=scraper.tribunal_name)
     baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         lambda pag: _pedir_pagina_cjsg(scraper, inp.tipo_decisao, pag).text,

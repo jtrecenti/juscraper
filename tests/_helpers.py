@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import lxml.html
 import pytest
 import requests
 import responses
@@ -150,6 +151,26 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_text(encoding=encoding)
+
+
+def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
+    """Guarda cada ``document_fromstring`` chamado com ``corpo`` (bytes ou texto em ``encoding``).
+
+    Para conferir quantas vezes o raspador lê a mesma página. Vale para todo
+    módulo que passa por :func:`juscraper.core.html.parse_html`.
+    """
+    original = lxml.html.document_fromstring
+    texto = corpo.decode(encoding)
+    alvo_utf8 = texto.replace("\x00", "").encode("utf-8")
+    leituras: list[str | bytes] = []
+
+    def contar(markup: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(markup, (str, bytes)) and markup in (corpo, texto, alvo_utf8):
+            leituras.append(markup)
+        return original(markup, *args, **kwargs)
+
+    mocker.patch.object(lxml.html, "document_fromstring", contar)
+    return leituras
 
 
 def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:

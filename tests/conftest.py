@@ -11,6 +11,7 @@ import ipaddress
 import os
 import socket
 import subprocess
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -85,17 +86,28 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
+@pytest.fixture(scope="session")
+def _pasta_dos_xdg_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Pasta da sessão que guarda o ``XDG_CONFIG_HOME`` vazio de cada teste."""
+    return tmp_path_factory.mktemp("xdg_config")
+
+
 @pytest.fixture(autouse=True)
-def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
+def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
     """Isola os testes do token do PDPJ que exista na maquina de quem roda.
 
     JusBR e PDPJ carregam sozinhos ``PDPJ_JWT``/``JUSBR_JWT`` e o cache em
     ``$XDG_CONFIG_HOME/juscraper/``. Sem este isolamento, um token real no
     ambiente mudaria o resultado dos contratos que esperam instancia sem auth.
+
+    Cada teste recebe uma pasta vazia própria, criada com ``tempfile.mkdtemp``.
+    O ``tmp_path_factory.mktemp`` por teste listava a pasta-base inteira para
+    numerar a pasta nova; com uma pasta a mais por teste, o custo crescia com o
+    quadrado do número de testes e tomava boa parte da suíte offline.
     """
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
+    monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_pasta_dos_xdg_config))
 
 
 @pytest.fixture
