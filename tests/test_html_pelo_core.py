@@ -12,6 +12,8 @@ rápidos. Este teste reprova o que desfaz isso sem aparecer em nenhum outro:
 
 Por que a regra é estática, e não só de tempo: ``CONTRIBUTING.md`` > **Leitura
 de HTML** > **Guarda de desempenho**.
+O parser do ``lxml`` chamado direto, fora de ``core/html.py``, fica no gate
+``test_so_core_html_chama_o_parser_do_lxml`` (``tests/core/test_html.py``).
 """
 
 import ast

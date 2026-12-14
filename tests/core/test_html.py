@@ -1,10 +1,17 @@
 """Testes unitários dos helpers compartilhados de HTML (``juscraper.core.html``)."""
 from __future__ import annotations
 
+import ast
+
 import lxml.html
+import pytest
 from lxml import etree
 
+import juscraper.core.html as modulo_html
+from juscraper.core.exceptions import HtmlForaDosLimitesError
+from juscraper.core.failures import Destino, destino_da_falha, motivo_falha_ou_inesperada, repetir_resolve
 from juscraper.core.html import (
+    LIMITE_DO_HTML,
     HtmlElement,
     css_first,
     css_select,
@@ -12,10 +19,14 @@ from juscraper.core.html import (
     element_classes,
     element_text,
     find_parent,
+    fragmentos_html,
     inner_html,
     parse_html,
     remover_elemento,
 )
+from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._helpers import load_sample_bytes
 
 
 def test_decodificar_html_str_utf8_e_latin1():
@@ -43,12 +54,140 @@ def test_parse_html_reaproveita_elemento_e_tolera_casos_limite(mocker):
     assert td is not None
     assert element_text(td, strip=True) == "Resultados 1 a 20 de 45"
 
-    # Árvore profundamente aninhada (>256 níveis): exige huge_tree=True na libxml2.
-    profundo = "<div>" * 300 + '<p id="fundo">ok</p>' + "</div>" * 300
-    assert element_text(css_first(parse_html(profundo), "#fundo")) == "ok"
-
     mocker.patch.object(lxml.html, "document_fromstring", side_effect=etree.ParserError("falha"))
     assert parse_html("<p>x</p>").tag == "html"
+
+
+_MB = 1024 * 1024
+
+
+def _arvore_sem_limites(dados: bytes) -> bytes:
+    """Oráculo: a árvore lida com ``huge_tree=True``, sem os limites da libxml2."""
+    texto = decodificar_html(dados).replace("\x00", "")
+    parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True, huge_tree=True)
+    return etree.tostring(lxml.html.document_fromstring(texto.encode("utf-8"), parser=parser))
+
+
+def _profundidade(no: HtmlElement) -> int:
+    return 1 + max((_profundidade(filho) for filho in no), default=0)
+
+
+def _maior_texto(doc: HtmlElement) -> int:
+    return max(len((t or "").encode()) for no in doc.iter() for t in (no.text, no.tail))
+
+
+@pytest.mark.parametrize(
+    ("sigla", "sample", "medida", "minimo"),
+    [
+        # Os recordes dos samples HTML do repositório em 14/12/2026 (CONTRIBUTING > Limites da leitura).
+        ("_trf", "cpopg/detail_paginated.html", lambda dados: _profundidade(parse_html(dados)), 34),
+        ("stm", "cjsg/results_normal_page_01.html", len, 1_100_000),
+        ("tjmg", "cjsg/muitos_resultados.html", lambda dados: _maior_texto(parse_html(dados)), 57_000),
+    ],
+    ids=["mais-profunda", "maior", "maior-texto"],
+)
+def test_pagina_real_recordista_e_lida_inteira(sigla, sample, medida, minimo):
+    """A página real mais profunda, a maior e a de maior nó de texto cabem nos limites, sem corte."""
+    dados = load_sample_bytes(sigla, sample)
+    doc = parse_html(dados)
+    assert etree.tostring(doc) == _arvore_sem_limites(dados)
+    assert medida(dados) >= minimo
+    assert len(dados) * 20 < LIMITE_DO_HTML
+
+
+def test_dentro_dos_limites_da_libxml2_le_tudo():
+    # <html>, <body> e <p> entram na conta dos 256 níveis.
+    profundo = "<div>" * 250 + '<p id="fundo">ok</p>'
+    assert element_text(css_first(parse_html(profundo), "#fundo")) == "ok"
+    texto = "<p id='t'>" + "a" * (9 * _MB) + "</p><p id='depois'>ok</p>"
+    doc = parse_html(texto)
+    assert len(element_text(css_first(doc, "#t"))) == 9 * _MB
+    assert element_text(css_first(doc, "#depois")) == "ok"
+
+
+_ONZE_MB = "a" * (11 * _MB)
+
+
+@pytest.mark.parametrize(
+    ("montar", "tambem_fragmentos"),
+    [
+        (lambda: "<div>" * 300 + '<p id="fundo">ok</p>', False),
+        (lambda: "<div>" * 100_000 + '<p id="fundo">ok</p>', False),
+        (lambda: "<p id='t'>" + _ONZE_MB + "</p><p id='depois'>ok</p>", True),
+        # Limite antes do primeiro elemento: a libxml2 levanta ``ParserError`` ("Document is empty").
+        (lambda: _ONZE_MB + "<p id='depois'>ok</p>", True),
+        (lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False),
+        (lambda: "<script>" + _ONZE_MB + "</script><p id='depois'>ok</p>", False),
+    ],
+    ids=["300-niveis", "100-mil-niveis", "texto-11mb", "texto-11mb-no-inicio", "atributo-11mb", "script-11mb"],
+)
+def test_html_alem_dos_limites_da_libxml2_e_recusado(montar, tambem_fragmentos):
+    """Com ``recover=True`` a libxml2 corta em silêncio; ``parse_html`` e ``fragmentos_html`` levantam."""
+    html = montar()
+    with pytest.raises(HtmlForaDosLimitesError, match="parou de ler"):
+        parse_html(html)
+    if tambem_fragmentos:
+        with pytest.raises(HtmlForaDosLimitesError, match="parou de ler"):
+            fragmentos_html(html)
+
+
+def test_fragmentos_html_le_texto_solto_e_elementos():
+    assert fragmentos_html("  ") == []
+    texto, span = fragmentos_html("DANO<span class='high'>S</span> MORAIS")
+    assert texto == "DANO"
+    assert isinstance(span, HtmlElement)
+    assert (element_text(span), span.tail) == ("S", " MORAIS")
+
+
+def test_html_maior_que_o_limite_e_recusado_antes_do_parse(monkeypatch, mocker):
+    monkeypatch.setattr(modulo_html, "LIMITE_DO_HTML", 1000)
+    parse = mocker.spy(lxml.html, "document_fromstring")
+    assert element_text(css_first(parse_html("<p>" + "a" * 990 + "</p>"), "p")) == "a" * 990
+    for origem in ("<p>" + "a" * 1000 + "</p>", ("<p>" + "a" * 1000 + "</p>").encode()):
+        with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
+            parse_html(origem)
+        with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
+            fragmentos_html(origem)
+    # Em ``str``, o limite vale também para os bytes UTF-8 que o parser recebe.
+    with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
+        parse_html("<p>" + "ç" * 600 + "</p>")
+    assert parse.call_count == 1
+
+
+def test_html_fora_dos_limites_segue_a_matriz_de_falhas():
+    """Recusa vira a linha ``resposta_inesperada`` e, no laço de páginas, ``ColetaParcialError``."""
+    erro = HtmlForaDosLimitesError("O HTML tem 60 MB")
+    assert (erro.tribunal, erro.etapa) == ("", "leitura do HTML")
+    assert destino_da_falha(erro) is Destino.LINHA
+    assert motivo_falha_ou_inesperada(erro) == "resposta_inesperada"
+    assert repetir_resolve(erro)
+
+
+def test_exigir_pagina_acrescenta_o_contexto_da_recusa(monkeypatch):
+    monkeypatch.setattr(modulo_html, "LIMITE_DO_HTML", 10)
+    lista = PaginaEsperada("TJXX", "cjsg", lambda html: css_first(parse_html(html), "table") is not None)
+    with pytest.raises(HtmlForaDosLimitesError, match=r"^TJXX cjsg: a resposta de http://x foi recusada") as erro:
+        exigir_pagina("<table><tr><td>1</td></tr></table>", lista, pagina=3, url="http://x")
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina, erro.value.url) == ("TJXX", "cjsg", 3, "http://x")
+    assert isinstance(erro.value.__cause__, HtmlForaDosLimitesError)
+
+
+_PARSERS_DO_LXML = {
+    "fromstring", "document_fromstring", "fragment_fromstring", "fragments_fromstring",
+    "HTMLParser", "XMLParser", "iterparse",
+}
+
+
+def test_so_core_html_chama_o_parser_do_lxml():
+    """O parser chamado direto não teria o teto nem a conferência do corte (CONTRIBUTING > Limites da leitura)."""
+    achados = [
+        f"{rel}:{no.lineno} {nome}"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel != "core/html.py"
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Call) and (nome := nome_chamado(no)) in _PARSERS_DO_LXML
+    ]
+    assert achados == []
 
 
 def test_css_select_e_css_first():
