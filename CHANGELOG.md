@@ -213,6 +213,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Leitura de HTML: a leitura passa a sair igual com a `libxml2` 2.11 à 2.14, e não só com a 2.14. O piso `lxml>=6.0` não garante a `libxml2`: a wheel de Windows do `lxml` traz a 2.11.9, e o `lxml` da distribuição Linux, do conda ou compilado do código-fonte pode trazer a 2.12 ou a 2.13. Com elas, as páginas de busca do STM (`cjsg` e `listar_processos`) eram recusadas com `HtmlForaDosLimitesError` na 2.11 e na 2.12 (o que afetava toda instalação padrão de Windows), e o nome do advogado no `cposg` do TJSP saía com `&nbsp ` na frente. Com uma `libxml2` anterior à 2.11, que não foi medida, a primeira leitura de HTML emite um `UserWarning` com o comando que instala a wheel do PyPI.
 - STF e TJPE: o Ctrl-C enquanto o Chromium headless obtém o cookie `aws-waf-token` devolve o controle na hora. Antes, o chamador esperava o navegador terminar, até o prazo de 60 s mais o carregamento da página. A thread do navegador também não segura mais a saída do interpretador.
 - JusBR e PDPJ `auth_govbr()`: o Ctrl-C durante a espera pelo login devolve o controle na hora também quando o sinal chega a outra thread do processo (o macOS entrega o SIGINT a qualquer uma) ou um instante antes de a espera começar. Antes, nesses casos, o chamador ficava preso, com o navegador aberto, até o login terminar ou o prazo acabar.
 - eSAJ `cjpg`: a página recusada cita o erro, na mensagem do `ColetaParcialError`, com o `repr` e as notas, como as demais coletas parciais, e não só pelo texto.
