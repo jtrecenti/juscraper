@@ -1,6 +1,5 @@
 """Obtencao do cookie aws-waf-token com um Playwright falso (sem navegador nem rede)."""
 import asyncio
-import signal
 import sys
 import threading
 import time
@@ -14,6 +13,7 @@ import juscraper as jus
 from juscraper.core import waf
 from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
 from juscraper.courts.stf.download import BASE_URL
+from tests._ctrl_c import ctrl_c_na_espera
 from tests._helpers import load_sample
 
 
@@ -132,16 +132,6 @@ def test_browser_error_closes_browser_and_propagates(mocker, operation):
     assert browser.fechado
 
 
-def _espera_o_worker(thread: int) -> bool:
-    """Diz se ``thread`` esta em ``obter_waf_token`` e ja passou do ``start`` do worker."""
-    frame = sys._current_frames().get(thread)  # noqa: SLF001 - só a pilha diz onde a thread espera
-    codigos = set()
-    while frame is not None:
-        codigos.add(frame.f_code)
-        frame = frame.f_back
-    return waf.obter_waf_token.__code__ in codigos and threading.Thread.start.__code__ not in codigos
-
-
 @pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 @pytest.mark.usefixtures("ctrl_c_ativo")
 def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocker):
@@ -155,7 +145,6 @@ def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocke
     preso, liberar, fechou = threading.Event(), threading.Event(), threading.Event()
     fechar = browser.close
     worker_daemon: list[bool] = []
-    falha_do_envio: list[str] = []
 
     def goto_preso(_page, _url, **_kwargs):
         worker_daemon.append(threading.current_thread().daemon)
@@ -169,29 +158,15 @@ def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocke
     mocker.patch.object(_Page, "goto", goto_preso)
     mocker.patch.object(browser, "close", fechar_e_avisar)
 
-    def ctrl_c():
-        if not preso.wait(10):
-            falha_do_envio.append("o goto falso nao foi chamado")
-            return
-        limite = time.monotonic() + 10
-        while not _espera_o_worker(principal):
-            if time.monotonic() > limite:
-                falha_do_envio.append("a thread principal nao chegou a esperar o worker")
-                return
-            time.sleep(0.01)
-        if not liberar.is_set():  # com o teste ja encerrado, o sinal cairia no teste seguinte
-            signal.pthread_kill(threading.get_ident(), signal.SIGINT)
-
-    principal = threading.get_ident()
-    threading.Thread(target=ctrl_c, daemon=True).start()
     inicio = time.monotonic()
-    try:
-        # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
-        with pytest.raises(KeyboardInterrupt):
-            obter_waf_token(timeout=1)
-        decorrido = time.monotonic() - inicio
-    finally:
-        liberar.set()
+    with ctrl_c_na_espera(preso, waf.obter_waf_token) as falha_do_envio:
+        try:
+            # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
+            with pytest.raises(KeyboardInterrupt):
+                obter_waf_token(timeout=1)
+            decorrido = time.monotonic() - inicio
+        finally:
+            liberar.set()
 
     assert not falha_do_envio, falha_do_envio
     assert decorrido < 5

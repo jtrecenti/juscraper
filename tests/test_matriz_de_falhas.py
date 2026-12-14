@@ -71,9 +71,6 @@ que tem gate próprio (``tests/test_falhas_fonte_unica.py``).
 """
 
 EXCECOES_JUSTIFICADAS: dict[str, str] = {
-    "aggregators/_pdpj_sso/login.py:obter_credencial_govbr.trabalhar": (
-        "a thread do login guarda qualquer erro, que a thread de quem chamou relança como veio"
-    ),
     "aggregators/_pdpj_sso/login.py:_navegar": (
         "o erro do Playwright na abertura da consulta: sobe, salvo a classe tolerada passada por quem chama"
     ),
@@ -84,11 +81,11 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/exceptions.py:ColetaParcialError.__reduce__": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
     ),
+    "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
+        "o worker guarda qualquer erro, que a thread de quem chamou relança como veio"
+    ),
     "core/tls_navegador.py:tls_navegador_disponivel": (
         "só pergunta se o extra carrega, para seguir sem ele; não é falha de pedido"
-    ),
-    "core/waf.py:obter_waf_token.trabalhar": (
-        "a thread do navegador guarda qualquer erro, que a thread de quem chamou relança como veio"
     ),
 }
 """``except`` largos que não repassam sempre nem classificam, cada um com o motivo."""
