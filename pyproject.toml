@@ -102,8 +102,9 @@ waf = [
 ]
 tls = [
     # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
-    # que não respondem ao `requests`.
-    "curl_cffi>=0.7",
+    # que não respondem ao `requests`. Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das
+    # dependências.
+    "curl_cffi>=0.7.3",
 ]
 stf = [
     # Alias de `waf`, mantido para quem ja instala `juscraper[stf]` desde a 0.4.0.
