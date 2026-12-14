@@ -19,6 +19,7 @@ from juscraper.core.html import (
     element_classes,
     element_text,
     find_parent,
+    fragmentos_html,
     inner_html,
     parse_html,
     remover_elemento,
@@ -116,9 +117,19 @@ def test_dentro_dos_limites_da_libxml2_le_tudo():
     ids=["300-niveis", "100-mil-niveis", "texto-11mb", "texto-11mb-no-inicio", "atributo-11mb", "script-11mb"],
 )
 def test_html_alem_dos_limites_da_libxml2_e_recusado(html):
-    """Com ``recover=True`` a libxml2 corta em silêncio; ``parse_html`` levanta."""
-    with pytest.raises(HtmlForaDosLimitesError, match="limite de recursos"):
+    """Com ``recover=True`` a libxml2 corta em silêncio; ``parse_html`` e ``fragmentos_html`` levantam."""
+    with pytest.raises(HtmlForaDosLimitesError, match="parou de ler"):
         parse_html(html)
+    with pytest.raises(HtmlForaDosLimitesError, match="parou de ler"):
+        fragmentos_html(html)
+
+
+def test_fragmentos_html_le_texto_solto_e_elementos():
+    assert fragmentos_html("  ") == []
+    texto, span = fragmentos_html("DANO<span class='high'>S</span> MORAIS")
+    assert texto == "DANO"
+    assert isinstance(span, HtmlElement)
+    assert (element_text(span), span.tail) == ("S", " MORAIS")
 
 
 def test_html_maior_que_o_limite_e_recusado_antes_do_parse(monkeypatch, mocker):
@@ -128,6 +139,11 @@ def test_html_maior_que_o_limite_e_recusado_antes_do_parse(monkeypatch, mocker):
     for origem in ("<p>" + "a" * 1000 + "</p>", ("<p>" + "a" * 1000 + "</p>").encode()):
         with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
             parse_html(origem)
+        with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
+            fragmentos_html(origem)
+    # Em ``str``, o limite vale também para os bytes UTF-8 que o parser recebe.
+    with pytest.raises(HtmlForaDosLimitesError, match="acima do limite"):
+        parse_html("<p>" + "ç" * 600 + "</p>")
     assert parse.call_count == 1
 
 

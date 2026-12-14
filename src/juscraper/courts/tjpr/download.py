@@ -3,11 +3,10 @@ import functools
 import re
 from collections.abc import Callable
 
-import lxml.html
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
@@ -133,9 +132,9 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     # ``params`` codifica o termo: "&" ou "#" num f-string cortariam o ``criterio``.
     params = {"actionType": action_type, "idProcesso": id_registro, "criterio": criterio}
     resp = request_fn("GET", VISUALIZAR_URL, params=params, headers=_XHR_HEADERS, perfil="ementa")
-    fragmentos = lxml.html.fragments_fromstring(resp.text) if resp.text.strip() else []
+    fragmentos = fragmentos_html(resp.text)
     tem_tag_pagina = any(
-        isinstance(frag, lxml.html.HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in frag.iter())
+        isinstance(frag, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in frag.iter())
         for frag in fragmentos
     )
     texto = "".join(
