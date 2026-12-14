@@ -87,6 +87,9 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/tls_navegador.py:tls_navegador_disponivel": (
         "só pergunta se o extra carrega, para seguir sem ele; não é falha de pedido"
     ),
+    "core/waf.py:obter_waf_token.trabalhar": (
+        "a thread do navegador guarda qualquer erro, que a thread de quem chamou relança como veio"
+    ),
 }
 """``except`` largos que não repassam sempre nem classificam, cada um com o motivo."""
 

@@ -16,9 +16,9 @@ detecta o desafio com :func:`eh_desafio_waf`.
 """
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
-from concurrent import futures
 from typing import Any
 
 import requests
@@ -36,6 +36,8 @@ USER_AGENT = (
 # ``x-amzn-waf-action`` e o sinal documentado; o corpo cobre a resposta que chega
 # sem ele, como a que o TJPE devolveu no lugar do formulario da consulta publica.
 _MARCADORES_DESAFIO = (b"gokuProps", b"awsWafCookieDomainList")
+# Intervalo, em segundos, entre as conferencias do Ctrl-C enquanto o chamador espera o navegador.
+_INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
 
 def eh_desafio_waf(resp: requests.Response) -> bool:
@@ -148,13 +150,44 @@ def obter_waf_token(
     Raises:
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
+
+    No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
+    carregamento da pagina em que estiver (ate ``timeout``): o Playwright sincrono
+    nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
+    Chromium headless pode durar esse tempo depois da interrupcao.
     """
-    # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter.
-    with futures.ThreadPoolExecutor(max_workers=1) as executor:
-        return executor.submit(_obtain_waf_token, pagina, timeout, tribunal, alternativa).result()
+    # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter; daemon,
+    # para não segurar a saída do interpretador.
+    cancelar = threading.Event()
+    resultado: dict[str, Any] = {}
+
+    def trabalhar() -> None:
+        try:
+            resultado["token"] = _obtain_waf_token(pagina, timeout, tribunal, alternativa, cancelar)
+        # Tudo, inclusive ``SystemExit``: o erro é levantado de novo na thread do chamador.
+        except BaseException as exc:  # noqa: BLE001
+            resultado["erro"] = exc
+
+    worker = threading.Thread(target=trabalhar, name="juscraper-waf", daemon=True)
+    try:
+        worker.start()
+        # A espera sem prazo não vê o Ctrl-C que cai noutra thread (o macOS entrega o
+        # SIGINT a qualquer uma) ou logo antes do bloqueio; com prazo curto, o sinal
+        # pendente é conferido a cada volta.
+        while worker.is_alive():
+            worker.join(_INTERVALO_CONFERENCIA_CTRL_C)
+    finally:
+        # Sem efeito se o worker já terminou; no Ctrl-C, pede que ele feche o navegador.
+        cancelar.set()
+    if "erro" in resultado:
+        raise resultado["erro"]
+    token: str = resultado["token"]
+    return token
 
 
-def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: str) -> str:
+def _obtain_waf_token(
+    pagina: str, timeout: float, tribunal: str, alternativa: str, cancelar: threading.Event
+) -> str:
     complemento = f"Depois, rode `playwright install chromium`. {alternativa}".rstrip()
     with importando_extra(ExtraAusenteError(
         "playwright", "waf", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
@@ -168,9 +201,12 @@ def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: s
         try:
             context = browser.new_context(user_agent=USER_AGENT, locale="pt-BR")
             page = context.new_page()
+            # O Ctrl-C que chegou enquanto o navegador abria dispensa o carregamento.
+            if cancelar.is_set():
+                raise RuntimeError("A obtencao do cookie foi cancelada.")
             page.goto(pagina, wait_until="domcontentloaded", timeout=timeout * 1000)
             prazo = time.monotonic() + timeout
-            while time.monotonic() < prazo:
+            while not cancelar.is_set() and time.monotonic() < prazo:
                 for cookie in context.cookies():
                     if cookie["name"] == WAF_COOKIE:
                         token: str = cookie["value"]
