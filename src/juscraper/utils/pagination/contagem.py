@@ -146,8 +146,8 @@ def extract_count_with_cascade(
 
     Args:
         html: HTML bruto da primeira pagina de resultados, ou o trecho ja
-            parseado (``Tag``) onde a contagem esta, como o ``div`` de uma
-            tabela, sem parsear de novo. Com uma ``Tag``, a
+            parseado (``HtmlElement``) onde a contagem esta, como o ``div`` de uma
+            tabela, sem parsear de novo. Com um ``HtmlElement``, a
             cascata inteira (seletores, regex, ``fallback_html`` e
             ``aviso_vazio``) olha so o trecho.
         css_selectors: Seletores CSS tentados em ordem. Para cada um,
@@ -163,7 +163,7 @@ def extract_count_with_cascade(
             (:class:`AvisoVazio`), consultado quando a cascata nao acha
             contagem; se algum marcador aparece no texto de algum elemento
             dos seletores do aviso, o util retorna ``0``. Fora desses
-            elementos o marcador nao conta. Com uma ``Tag``, os seletores
+            elementos o marcador nao conta. Com um ``HtmlElement``, os seletores
             casam os descendentes dela, como ``css_selectors``.
         fallback_html: Se ``True``, as regex rodam no HTML bruto quando
             nenhum seletor casa elemento com texto. Default ``False``: o

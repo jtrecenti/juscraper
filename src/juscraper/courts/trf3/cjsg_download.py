@@ -432,7 +432,7 @@ def _check_lista(html: str | HtmlElement, url: str, *, pagina: int = 1) -> list[
     da busca, em :func:`cjsg_download_manager`.
 
     Args:
-        html: Corpo da resposta, ou a página já lida (``Tag``).
+        html: Corpo da resposta, ou a página já lida (``HtmlElement``).
         url: Endereço da resposta, citado na mensagem de erro.
         pagina: Número da página, para a mensagem.
 
@@ -471,7 +471,7 @@ def cjsg_n_results(html: str | HtmlElement) -> int | None:
     Lê o resumo ``N ~ TOTAL`` (``section.secao-total``) e, se ele faltar, o
     contador ``i/TOTAL)`` do primeiro item. Página com "Nenhum Resultado
     Encontrado" vale 0. Devolve ``None`` quando nenhum formato casa. Aceita a
-    página já lida (``Tag``), que não é alterada.
+    página já lida (``HtmlElement``), que não é alterada.
     """
     doc = parse_html(html)
     total = extract_count_with_cascade(

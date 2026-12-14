@@ -184,8 +184,8 @@ def download_cjsg_pages(
         download_path: Pasta base; os arquivos vão para
             ``<download_path>/cjsg/<AAAAMMDDhhmmss>_<sufixo>/cjsg_NNNNN.html``.
         get_n_pags_callback: Função que recebe a primeira página já lida
-            (``Tag``) e devolve o total de páginas. Pode tirar as linhas da
-            sopa (:func:`~juscraper.courts._esaj.parse.contar_pelo_texto`); as
+            (``HtmlElement``) e devolve o total de páginas. Pode tirar as linhas da
+            árvore (:func:`~juscraper.courts._esaj.parse.contar_pelo_texto`); as
             linhas e chaves da conferência são lidas antes.
 
     Returns:

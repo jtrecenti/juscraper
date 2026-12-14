@@ -54,8 +54,7 @@ AVISO_VAZIO_CJSG = AvisoVazio(("div.ementaClass",), ("nenhum resultado",))
 CJSG_RESULTADOS_POR_PAGINA = 20
 
 
-def _raise_page_error(soup: HtmlElement) -> None:
-    doc = _sopa(soup)
+def _raise_page_error(doc: HtmlElement) -> None:
     error_divs: list[HtmlElement] = []
     for elem in doc.iter("div", "span", "p"):
         classes = elem.get("class")
@@ -81,12 +80,11 @@ def _raise_page_error(soup: HtmlElement) -> None:
 _RECUSAS_DA_BUSCA = ("Preencha ao menos um campo de pesquisa",)
 
 
-def _levantar_sem_contagem(soup: HtmlElement, tribunal: str) -> NoReturn:
+def _levantar_sem_contagem(doc: HtmlElement, tribunal: str) -> NoReturn:
     # O eSAJ põe em ``#mensagemRetorno`` tanto a recusa da busca ("Preencha ao
     # menos um campo de pesquisa." no cjpg sem campo) quanto erros passageiros
     # ("Tente novamente mais tarde", consultas simultâneas). Só a recusa vira
     # ``BuscaRecusadaError``; o texto das demais vai na mensagem do erro.
-    doc = _sopa(soup)
     mensagem = mensagem_do_esaj(doc)
     if mensagem and any(recusa in mensagem for recusa in _RECUSAS_DA_BUSCA):
         raise BuscaRecusadaError(mensagem, tribunal=tribunal, etapa="contagem")
@@ -103,11 +101,10 @@ def _levantar_sem_contagem(soup: HtmlElement, tribunal: str) -> NoReturn:
     )
 
 
-def _total_do_resumo(soup: HtmlElement) -> int | None:
+def _total_do_resumo(doc: HtmlElement) -> int | None:
     # A célula tem de ser só o resumo: a de layout, que envolve a página
     # inteira, também contém "Resultados ..." e termina nos links de
     # paginação, de onde um ``\d+$`` tiraria o "1" de uma página só.
-    doc = _sopa(soup)
     for celula in doc.iter("td"):
         resumo = _RESUMO_RE.fullmatch(element_text(celula).strip())
         if resumo is not None:
@@ -115,7 +112,7 @@ def _total_do_resumo(soup: HtmlElement) -> int | None:
     return None
 
 
-def contar_pelo_texto(soup: HtmlElement, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
+def contar_pelo_texto(doc: HtmlElement, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
     """Total de resultados lido do texto da página, comum ao ``cjsg`` e ao ``cjpg``.
 
     As ementas e sentenças ficam nas linhas de ``seletor_linhas`` e citam
@@ -130,7 +127,6 @@ def contar_pelo_texto(soup: HtmlElement, *, seletor_linhas: str, aviso: AvisoVaz
             linhas ou pelos números soltos da página faria o download parar
             antes do fim sem aviso.
     """
-    doc = _sopa(soup)
     for linha in css_select(doc, seletor_linhas):
         linha.drop_tree()
     total = _total_do_resumo(doc)
@@ -141,10 +137,10 @@ def contar_pelo_texto(soup: HtmlElement, *, seletor_linhas: str, aviso: AvisoVaz
     _levantar_sem_contagem(doc, tribunal)
 
 
-def _total_declarado(soup: HtmlElement) -> int | None:
+def _total_declarado(doc: HtmlElement) -> int | None:
     # A página de ``trocaDePagina.do`` traz um único input, o da aba pedida
     # em ``tipoDeDecisao``: ``-A`` (acórdãos) ou ``-D`` (monocráticas).
-    inputs = css_select(_sopa(soup), 'input[id^="totalResultadoAbaRetornoFiltro-"]')
+    inputs = css_select(doc, 'input[id^="totalResultadoAbaRetornoFiltro-"]')
     if len(inputs) != 1:
         return None
     valor = (inputs[0].get("value") or "").strip()
@@ -177,12 +173,12 @@ def cjsg_n_results(html_source: str | bytes | HtmlElement, *, tribunal: str = "e
     Returns:
         Number of results (0 when the search returned no hits, >=1 otherwise).
     """
-    soup = _sopa(html_source)  # a ``Tag`` recebida perde as linhas em :func:`contar_pelo_texto`
-    _raise_page_error(soup)
-    total = _total_declarado(soup)
+    doc = parse_html(html_source)  # o ``HtmlElement`` recebido perde as linhas em :func:`contar_pelo_texto`
+    _raise_page_error(doc)
+    total = _total_declarado(doc)
     if total is not None:
         return total
-    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJSG, aviso=AVISO_VAZIO_CJSG, tribunal=tribunal)
+    return contar_pelo_texto(doc, seletor_linhas=SELETOR_LINHAS_CJSG, aviso=AVISO_VAZIO_CJSG, tribunal=tribunal)
 
 
 def cjsg_n_pags(
@@ -208,9 +204,9 @@ def cjsg_n_pags(
     Returns:
         Number of pages (0 when the search returned no hits, >=1 otherwise).
     """
-    soup = _sopa(html_source)
-    n_linhas = cjsg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
-    n_results = cjsg_n_results(soup, tribunal=tribunal)
+    doc = parse_html(html_source)
+    n_linhas = cjsg_n_itens(doc)  # antes da contagem, que pode tirar as linhas da árvore
+    n_results = cjsg_n_results(doc, tribunal=tribunal)
     return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
 
 
@@ -237,12 +233,6 @@ def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pag
     return n_pags
 
 
-def _sopa(pagina: str | bytes | HtmlElement) -> HtmlElement:
-    if isinstance(pagina, HtmlElement):
-        return pagina
-    return parse_html(pagina)
-
-
 def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     """Linhas de resultado de uma página do cjsg; ``None`` se ela não é página de resultados.
 
@@ -250,7 +240,7 @@ def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     ``totalResultadoAbaRetornoFiltro-*`` (ver :func:`_total_declarado`);
     o formulário, a página de erro e a sessão expirada, não.
     """
-    doc = _sopa(pagina)
+    doc = parse_html(pagina)
     if not css_select(doc, 'input[id^="totalResultadoAbaRetornoFiltro-"]'):
         return None
     return len(css_select(doc, SELETOR_LINHAS_CJSG))
@@ -261,7 +251,7 @@ def cjsg_chaves(pagina: str | bytes | HtmlElement) -> list[str]:
 
     A linha traz o link da ementa duas vezes; vale o primeiro.
     """
-    linhas = css_select(_sopa(pagina), SELETOR_LINHAS_CJSG)
+    linhas = css_select(parse_html(pagina), SELETOR_LINHAS_CJSG)
     links = (css_first(linha, "a.downloadEmenta[cdacordao]") for linha in linhas)
     return [str(link.get("cdacordao")) for link in links if link is not None]
 
@@ -316,16 +306,15 @@ def _extract_ementa(detail_row: HtmlElement) -> str:
     visível e sem ``style``, e a completa, com ``display: none``. Ementa curta
     vem numa ``div`` só. Preferir a oculta evita colar a prévia na ementa (#713).
     """
-    row = _sopa(detail_row)
-    divs = css_select(row, 'div[align="justify"]')
+    divs = css_select(detail_row, 'div[align="justify"]')
     ocultas = [div for div in divs if "display: none" in (div.get("style") or "")]
-    fonte = ocultas[0] if ocultas else divs[0] if divs else row
+    fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
     text = normalizar_texto(element_text(fonte, " ", strip=True))
     return text.removeprefix("Ementa:").strip()
 
 
 def _extract_labeled_value(detail_row: HtmlElement, label: str) -> tuple[str, str] | None:
-    full_text = element_text(_sopa(detail_row), " ", strip=True)
+    full_text = element_text(detail_row, " ", strip=True)
     value = normalizar_texto(full_text.replace(label, "", 1).strip().lstrip(":").strip())
     key = _normalize_key(label)
     if key == "outros_numeros":
@@ -334,27 +323,25 @@ def _extract_labeled_value(detail_row: HtmlElement, label: str) -> tuple[str, st
 
 
 def _extract_detail(detail_row: HtmlElement, data: dict) -> None:
-    row = _sopa(detail_row)
-    strong = next(row.iter("strong"), None)
+    strong = next(detail_row.iter("strong"), None)
     if strong is None:
         return
 
     label = element_text(strong, strip=True)
     if "ementa:" in label.lower():
-        data["ementa"] = _extract_ementa(row)
+        data["ementa"] = _extract_ementa(detail_row)
         return
 
-    labeled_value = _extract_labeled_value(row, label)
+    labeled_value = _extract_labeled_value(detail_row, label)
     if labeled_value is not None:
         key, value = labeled_value
         data[key] = value
 
 
 def _parse_result_row(result_row: HtmlElement) -> dict | None:
-    row = _sopa(result_row)
-    cells = [c for c in row if c.tag == "td"]
+    cells = [c for c in result_row if c.tag == "td"]
     if len(cells) < 2:
-        cells = list(row.iter("td"))
+        cells = list(result_row.iter("td"))
     if len(cells) < 2:
         return None
 

@@ -134,7 +134,7 @@ def extract_total_docs(html: str | HtmlElement) -> int | None:
             busca vazia (markup novo, resposta parcial). O download levanta
             nesse caso, por :func:`contagem_pelos_resultados`.
     """
-    doc = html if isinstance(html, HtmlElement) else parse_html(html)
+    doc = parse_html(html)
     n = extract_count_with_cascade(doc, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
     if n is None:
         n = extract_count_with_cascade(

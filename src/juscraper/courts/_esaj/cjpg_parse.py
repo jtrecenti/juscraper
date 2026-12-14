@@ -11,7 +11,6 @@ from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     _levantar_sem_contagem,
     _raise_page_error,
-    _sopa,
     contar_pelo_texto,
     ler_arquivo_ou_diretorio,
     paginas_da_busca,
@@ -59,9 +58,9 @@ def cjpg_n_results(page_source: str | bytes | HtmlElement, *, tribunal: str = "e
             vazia (formulário, página de erro, markup novo). Herda de
             ``ValueError``.
     """
-    soup = _sopa(page_source)  # a ``Tag`` recebida perde as linhas em ``contar_pelo_texto``
-    _raise_page_error(soup)
-    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
+    doc = parse_html(page_source)  # o ``HtmlElement`` recebido perde as linhas em ``contar_pelo_texto``
+    _raise_page_error(doc)
+    return contar_pelo_texto(doc, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
 
 
 def cjpg_n_pags(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ") -> int:
@@ -76,9 +75,9 @@ def cjpg_n_pags(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ
         PaginaInesperadaError: Numa busca de várias páginas, quando a página
             lida não traz 10 linhas, ou quando traz mais linhas que a contagem.
     """
-    soup = _sopa(page_source)
-    n_linhas = cjpg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
-    n_results = cjpg_n_results(soup, tribunal=tribunal)
+    doc = parse_html(page_source)
+    n_linhas = cjpg_n_itens(doc)  # antes da contagem, que pode tirar as linhas da árvore
+    n_results = cjpg_n_results(doc, tribunal=tribunal)
     return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=_CJPG_PAGE_SIZE, tribunal=tribunal)
 
 
@@ -89,7 +88,7 @@ def cjpg_n_itens(page_source: str | bytes | HtmlElement) -> int | None:
     vazia, o aviso no ``div.aviso`` (conta ``0``). O formulário, a página de
     erro e a sessão expirada não trazem nenhum dos dois.
     """
-    doc = _sopa(page_source)
+    doc = parse_html(page_source)
     if css_first(doc, "#divDadosResultado") is not None:
         return len(css_select(doc, SELETOR_LINHAS_CJPG))
     return 0 if extract_count_with_cascade(doc, aviso_vazio=AVISO_VAZIO_CJPG) == 0 else None
@@ -97,7 +96,7 @@ def cjpg_n_itens(page_source: str | bytes | HtmlElement) -> int | None:
 
 def cjpg_chaves(page_source: str | bytes | HtmlElement) -> list[str]:
     """``name`` do link de inteiro teor de cada linha do cjpg, para conferir a repetição de páginas."""
-    linhas = css_select(_sopa(page_source), SELETOR_LINHAS_CJPG)
+    linhas = css_select(parse_html(page_source), SELETOR_LINHAS_CJPG)
     links = (css_first(linha, "a[style='vertical-align: top'][name]") for linha in linhas)
     return [str(link.get("name")) for link in links if link is not None]
 
