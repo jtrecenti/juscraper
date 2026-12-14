@@ -161,7 +161,7 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     runs = [passo.get("run") for passo in passos]
     # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 

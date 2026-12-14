@@ -302,23 +302,24 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
         assert fora in corpo
 
 
+PERNAS_OBRIGATORIAS = ("RESULTADO", "RESULTADO_PISO", "RESULTADO_QUARTO", "RESULTADO_WINDOWS")
+
+
+# Cada caso troca o resultado de uma perna; as demais ficam em success.
 @pytest.mark.parametrize(
-    ("resultado", "resultado_piso", "resultado_quarto", "esperado"),
+    ("trocado", "esperado"),
     [
-        ("success", "success", "success", 0),
-        ("success", "failure", "success", 1),
-        ("failure", "success", "success", 1),
-        ("success", "success", "failure", 1),
-        ("success", "success", "skipped", 1),
+        ({}, 0),
+        ({"RESULTADO": "failure"}, 1),
+        ({"RESULTADO_PISO": "failure"}, 1),
+        ({"RESULTADO_QUARTO": "failure"}, 1),
+        ({"RESULTADO_QUARTO": "skipped"}, 1),
+        ({"RESULTADO_WINDOWS": "failure"}, 1),
     ],
-    ids=["tudo-verde", "piso-falhou", "matriz-falhou", "quarto-falhou", "quarto-pulado"],
+    ids=["tudo-verde", "matriz-falhou", "piso-falhou", "quarto-falhou", "quarto-pulado", "windows-falhou"],
 )
-def test_testes_obrigatorios_exigem_a_matriz_os_pisos_e_o_quarto(
-    tmp_path, resultado, resultado_piso, resultado_quarto, esperado,
-):
-    codigo, _, log = rodar(
-        bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path,
-        RESULTADO=resultado, RESULTADO_PISO=resultado_piso, RESULTADO_QUARTO=resultado_quarto,
-    )
+def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, trocado, esperado):
+    resultados = dict.fromkeys(PERNAS_OBRIGATORIAS, "success") | trocado
+    codigo, _, log = rodar(bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path, **resultados)
 
     assert codigo == esperado, log
