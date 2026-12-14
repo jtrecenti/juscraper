@@ -57,15 +57,6 @@ dependencies = [
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
     "pydantic>=2.9",
-    # `retomada=` grava a tabela de cada unidade da coleta em Parquet. Piso 23.0.1:
-    # fora da faixa do PYSEC-2026-113 (#342). Da 23.0.1 à 25 o pyarrow carrega com
-    # o numpy 1 do piso do pandas (2.0); a 26, a primeira com wheel para o Python
-    # 3.15, exige o numpy 2 sem declará-lo, e quem fica no numpy 1 precisa de
-    # pyarrow<26 (a perna do piso do pandas no CI instala assim). Até a 0.6.0 o
-    # pyarrow ficava fora das dependências para não arrastar a versão dele para
-    # quem instala o juscraper (o conflito com o cudf no Colab, #25); a retomada
-    # uniforme em todos os métodos o tornou obrigatório (#9).
-    "pyarrow>=23.0.1",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
 ]
@@ -375,10 +366,9 @@ strict_equality = true
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
-# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs),
-# e o pyarrow (sem py.typed e pesado para o hook).
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*", "pyarrow", "pyarrow.*", "txtcaptcha.*"]
+module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

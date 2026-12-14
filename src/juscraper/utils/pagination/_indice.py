@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.failures import descrever_erro
+from ._tabelas import EXTENSAO
 from .chaves import chave_canonica
 
 INDICE = "indice.jsonl"
@@ -103,7 +104,7 @@ class Indice:
         gravados = {
             arquivo.relative_to(pasta).as_posix()
             for sub in ("paginas", "partes")
-            for arquivo in (pasta / sub).rglob("*.parquet")
+            for arquivo in (pasta / sub).rglob(f"*{EXTENSAO}")
         }
         for linha in texto.splitlines():
             try:

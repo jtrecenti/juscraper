@@ -21,7 +21,7 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   lista; na tentativa que recomeça, uma que descarta as unidades gravadas da
   parte. O arquivo só recebe linhas no fim, e a última linha de uma unidade vale;
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
-  do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
+  do raspador, em JSON com gzip (:mod:`._tabelas`); ``partes/`` guarda as das
   janelas, das listas e das partes (:meth:`Retomada.parte`). A unidade que
   dá várias tabelas (as quatro do ``cpopg`` do TJSP) grava cada uma no seu
   arquivo (:func:`arquivo_da_tabela`);
@@ -48,13 +48,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
-from types import ModuleType
 from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
+from . import _tabelas
 from ._identidade import campos_de_caminho, diferencas_da_busca, identidade_da_busca
 from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
 from .chaves import chave_da_parte, chaves_canonicas
@@ -67,9 +67,10 @@ if TYPE_CHECKING:
 
 MANIFESTO = "manifest.json"
 TRAVA = ".lock"
-FORMATO = 4
-"""Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte), e a 4
-grava o tamanho e o sha256 de cada arquivo de tabela no índice."""
+FORMATO = 5
+"""Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte), a 4
+grava o tamanho e o sha256 de cada arquivo de tabela no índice, e a 5 grava as tabelas em JSON com gzip, e não
+em Parquet."""
 
 PastaDeRetomada = str | os.PathLike[str]
 # A regra de corte da busca dividida, gravada em ``divisao`` no manifesto (:func:`corte_proporcional_gravado`).
@@ -116,20 +117,6 @@ def _versao() -> str:
         return "desconhecida"
 
 
-def _parquet() -> ModuleType:
-    """O módulo da gravação e leitura em Parquet; o pyarrow só carrega com a pasta.
-
-    Raises:
-        ImportError: O pyarrow não carrega, com uma nota sobre o ``pyarrow<26``.
-    """
-    try:
-        from . import _parquet as modulo  # noqa: PLC0415 - o pyarrow só carrega com a pasta, não no import
-    except ImportError as exc:
-        exc.add_note("retomada= grava em Parquet com o pyarrow; com o numpy 1, instale pyarrow<26.")
-        raise
-    return modulo
-
-
 def arquivos_alheios(pasta: Path) -> list[str]:
     """Os nomes que impedem começar uma coleta na ``pasta`` sem manifesto; vazio na pasta livre.
 
@@ -172,8 +159,8 @@ def travar_pasta(pasta: Path) -> TextIO:
 
 
 def arquivo_da_tabela(arquivo: str, nome: str) -> str:
-    """O arquivo da tabela ``nome`` da unidade gravada em ``arquivo``: ``0000001.<nome>.parquet``."""
-    return f"{arquivo.removesuffix('.parquet')}.{chave_da_parte(nome)}.parquet"
+    """O arquivo da tabela ``nome`` da unidade gravada em ``arquivo``: ``0000001.<nome>.json.gz``."""
+    return f"{arquivo.removesuffix(_tabelas.EXTENSAO)}.{chave_da_parte(nome)}{_tabelas.EXTENSAO}"
 
 
 @dataclass
@@ -242,7 +229,6 @@ def _abrir_pasta(
     """
     if unidade not in UNIDADES:
         raise ValueError(f"unidade={unidade!r}: use uma de {sorted(UNIDADES)}.")
-    _parquet()  # antes de qualquer requisição: o pyarrow instalado pode não carregar
     if pasta.exists() and not pasta.is_dir():
         raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
     if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
@@ -517,9 +503,9 @@ class Retomada:
         """
         chave = self._chave(janela)
         if chave:
-            arquivo = f"partes/{chave}/{pagina:05d}.parquet"
+            arquivo = f"partes/{chave}/{pagina:05d}{_tabelas.EXTENSAO}"
         else:
-            arquivo = f"paginas/{pagina // 1000:04d}/{pagina:07d}.parquet"
+            arquivo = f"paginas/{pagina // 1000:04d}/{pagina:07d}{_tabelas.EXTENSAO}"
         if pagina in self._indice.paginas.get(chave, {}):
             self._estado.acrescentar({"janela": chave, "descartar": True, "pagina": pagina})
         if isinstance(tabela, Mapping):
@@ -541,7 +527,7 @@ class Retomada:
 
     def _gravar_tabela(self, tabela: pd.DataFrame, arquivo: str) -> dict[str, Any]:
         """Grava ``tabela`` em ``arquivo`` (relativo à pasta) e devolve o que vai para a linha do índice."""
-        conteudo = _parquet().em_parquet(tabela)
+        conteudo = _tabelas.em_bytes(tabela)
         gravar_arquivo(conteudo, self.pasta / arquivo)
         return {"arquivo": arquivo, **conferencia_do_arquivo(conteudo)}
 
@@ -813,7 +799,7 @@ class Retomada:
 
         def ler() -> pd.DataFrame:
             try:
-                tabela: pd.DataFrame = _parquet().juntar(pasta, arquivos, vazia)
+                tabela: pd.DataFrame = _tabelas.juntar(pasta, arquivos, vazia)
             except Exception as erro_de_leitura:
                 erro_de_leitura.add_note(
                     f"O que está gravado em {pasta} não pôde ser lido; repita a mesma chamada, "
@@ -946,7 +932,7 @@ def tabela_da_retomada(
     if not isinstance(brutos, (str, os.PathLike)):
         return ler(brutos)
     pasta, manifesto = _pasta_para_ler(brutos, tribunal=tribunal, metodo=metodo)
-    lida: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"]), lambda: ler([]))
+    lida: pd.DataFrame = _tabelas.juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"]), lambda: ler([]))
     return lida
 
 
@@ -958,7 +944,7 @@ def tabelas_da_retomada(
     A conferência e as exceções são as de :func:`tabela_da_retomada`.
     """
     pasta, manifesto = _pasta_para_ler(caminho, tribunal=tribunal, metodo=metodo)
-    indice, juntar = Indice(pasta), _parquet().juntar
+    indice, juntar = Indice(pasta), _tabelas.juntar
     return {nome: juntar(pasta, indice.arquivos(manifesto["ordem"], nome), vazia) for nome, vazia in vazias.items()}
 
 
