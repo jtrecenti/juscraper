@@ -2234,7 +2234,7 @@ requires-dist = [
     { name = "browser-cookie3", marker = "extra == 'firefox'", specifier = ">=0.20.1" },
     { name = "complexipy", marker = "extra == 'dev'", specifier = "==6.0.1" },
     { name = "cssselect", specifier = ">=1.2" },
-    { name = "curl-cffi", marker = "extra == 'tls'", specifier = ">=0.7" },
+    { name = "curl-cffi", marker = "extra == 'tls'", specifier = ">=0.7.3" },
     { name = "griffe", marker = "extra == 'dev'", specifier = ">=2.3.2" },
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.100" },
     { name = "ipykernel", marker = "extra == 'docs'", specifier = ">=6.29.5" },
