@@ -16,12 +16,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING
 
+import lxml.html
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro, repetir_resolve, texto_do_erro
+from juscraper.core.html import HtmlElement, css_select, element_text, find_parent, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
@@ -117,7 +118,7 @@ def extract_viewstate(html: str) -> str:
     return match.group(1)
 
 
-def extract_total_docs(html: str | Tag) -> int | None:
+def extract_total_docs(html: str | HtmlElement) -> int | None:
     """Lê o total de documentos do cabeçalho ou da página de escolha (refs #87).
 
     Sem os seletores, o HTML da página (``fallback_html``) só é lido com o
@@ -133,19 +134,19 @@ def extract_total_docs(html: str | Tag) -> int | None:
             busca vazia (markup novo, resposta parcial). O download levanta
             nesse caso, por :func:`contagem_pelos_resultados`.
     """
-    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
-    n = extract_count_with_cascade(soup, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
+    doc = html if isinstance(html, HtmlElement) else parse_html(html)
+    n = extract_count_with_cascade(doc, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
     if n is None:
         n = extract_count_with_cascade(
-            soup, regex_patterns=(_ROTULO_RE,), aviso_vazio=_AVISO_VAZIO, fallback_html=True
+            doc, regex_patterns=(_ROTULO_RE,), aviso_vazio=_AVISO_VAZIO, fallback_html=True
         )
     return n
 
 
-def _tem_link_de_documentos(soup: Tag) -> bool:
+def _tem_link_de_documentos(doc: HtmlElement) -> bool:
     """Diz se a tabela da escolha traz algum link do tipo (:data:`_LINK_DE_DOCUMENTOS_RE`)."""
-    links = soup.select(f"{_TABELA_DA_ESCOLHA} a")
-    return any(_LINK_DE_DOCUMENTOS_RE.search(link.get_text()) for link in links)
+    links = css_select(doc, f"{_TABELA_DA_ESCOLHA} a")
+    return any(_LINK_DE_DOCUMENTOS_RE.search(element_text(link)) for link in links)
 
 
 def is_escolha_page(html: str) -> bool:
@@ -155,7 +156,7 @@ def is_escolha_page(html: str) -> bool:
     documentos encontrados`` ou ``1 documento encontrado``. A página sem a
     classe da tabela não é parseada.
     """
-    return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(BeautifulSoup(html, "html.parser"))
+    return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(parse_html(html))
 
 
 def is_sem_resultados_page(html: str) -> bool:
@@ -168,8 +169,8 @@ def is_sem_resultados_page(html: str) -> bool:
     """
     if _CLASSE_DA_ESCOLHA not in html:
         return False
-    soup = BeautifulSoup(html, "html.parser")
-    return _AVISO_VAZIO.presente(soup) and not _tem_link_de_documentos(soup)
+    doc = parse_html(html)
+    return _AVISO_VAZIO.presente(doc) and not _tem_link_de_documentos(doc)
 
 
 def _e_resposta_da_busca(html: str) -> bool:
@@ -181,8 +182,8 @@ def _e_resposta_da_busca(html: str) -> bool:
         return True
     if _CLASSE_DA_ESCOLHA not in html:
         return False
-    soup = BeautifulSoup(html, "html.parser")
-    return _tem_link_de_documentos(soup) or _AVISO_VAZIO.presente(soup)
+    doc = parse_html(html)
+    return _tem_link_de_documentos(doc) or _AVISO_VAZIO.presente(doc)
 
 
 # Cada etapa do fluxo JSF confere a resposta antes de ler o ViewState ou a
@@ -209,32 +210,31 @@ _ESCOLHA = PaginaEsperada(
 _PAGINA = _ESCOLHA._replace(etapa="paginação")
 
 
-def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
+def _link_corresponde_tipo(link: HtmlElement, tipo: str) -> bool:
     """Diz se o link é o de resultados e se a primeira célula da sua linha rotula o tipo pedido."""
-    if not _LINK_DE_DOCUMENTOS_RE.search(link.get_text()):
+    if not _LINK_DE_DOCUMENTOS_RE.search(element_text(link)):
         return False
-    celula = link.find_parent("td")
-    if not celula:
+    celula = find_parent(link, "td")
+    if celula is None:
         return False
-    linha = celula.find_parent("tr")
+    linha = find_parent(celula, "tr")
     return linha is not None and _rotulo_da_linha(linha) == tipo
 
 
-def _rotulo_da_linha(linha: Tag) -> str:
+def _rotulo_da_linha(linha: HtmlElement) -> str:
     """Texto do ``<label>`` da primeira célula da linha da escolha; vazio sem ele."""
-    celula_rotulo = linha.find("td")
-    rotulo = celula_rotulo.find("label") if celula_rotulo else None
-    texto: str = rotulo.get_text(strip=True) if rotulo else ""
-    return texto
+    celula_rotulo = linha.find(".//td")
+    rotulo = celula_rotulo.find(".//label") if celula_rotulo is not None else None
+    return element_text(rotulo, strip=True) if rotulo is not None else ""
 
 
 def extract_escolha_button_id(html: str, tipo: str = "Acórdãos") -> str:
     """Extract the form submit ID for the result type link on the escolha page."""
-    soup = BeautifulSoup(html, "html.parser")
-    for link in soup.find_all("a", onclick=True):
+    doc = parse_html(html)
+    for link in css_select(doc, "a[onclick]"):
         if not _link_corresponde_tipo(link, tipo):
             continue
-        onclick = str(link["onclick"])
+        onclick = link.get("onclick") or ""
         match = re.search(r"'([^']+)':'[^']+'", onclick)
         if match:
             return match.group(1)
@@ -477,12 +477,12 @@ def contagens_da_escolha(html: str) -> dict[str, int]:
         PaginaInesperadaError: Uma linha da tabela traz o rótulo do tipo sem a
             contagem nem o aviso, ou a tabela não traz linha de tipo.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     contagens: dict[str, int] = {}
-    for linha in soup.select(f"{_TABELA_DA_ESCOLHA} tr"):
+    for linha in css_select(doc, f"{_TABELA_DA_ESCOLHA} tr"):
         if not (rotulo := _rotulo_da_linha(linha)):
             continue
-        if achado := _LINK_DE_DOCUMENTOS_RE.search(linha.get_text(" ", strip=True)):
+        if achado := _LINK_DE_DOCUMENTOS_RE.search(element_text(linha, " ", strip=True)):
             contagens[rotulo] = int(achado.group(1).replace(".", ""))
         elif _AVISO_VAZIO.presente(linha):
             contagens[rotulo] = 0
@@ -725,12 +725,14 @@ class _Pagina:
             return self.html
         ficaram = {self._indices[id(documento)] for documento in self.documentos}
         retiradas = set(self._indices.values()) - ficaram
-        soup = arvore_da_pagina(self.html)
-        for celula in soup.find_all("td", id=CELULA_DO_DOCUMENTO):
-            achado = CELULA_DO_DOCUMENTO.search(str(celula["id"]))
-            if achado and achado.group(1) in retiradas and celula.parent is not None:
-                celula.parent.decompose()
-        return str(soup)
+        doc = arvore_da_pagina(self.html)
+        for celula in css_select(doc, "td[id]"):
+            achado = CELULA_DO_DOCUMENTO.search(celula.get("id") or "")
+            if achado and achado.group(1) in retiradas:
+                parent = celula.getparent()
+                if parent is not None:
+                    parent.drop_tree()
+        return lxml.html.tostring(doc, encoding="unicode")
 
 
 def _contagem_da_pagina(pagina: _Pagina) -> int | None:

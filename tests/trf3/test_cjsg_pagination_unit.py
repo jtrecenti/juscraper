@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import re
 
+import lxml.html
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import css_first, css_select, parse_html
 from juscraper.courts.trf3 import cjsg_download
 from juscraper.courts.trf3.cjsg_download import (
     _AVISO_VAZIO,
@@ -69,12 +70,12 @@ def test_cjsg_n_results_fallback_parseia_html_uma_vez(mocker):
     """Sem resumo, a cascata do contador usa a árvore já criada."""
     chamadas = []
 
-    def contar_parse(html, parser):
+    def contar_parse(html):
         chamadas.append(html)
-        return BeautifulSoup(html, parser)
+        return parse_html(html)
 
-    mocker.patch.object(cjsg_download, "BeautifulSoup", side_effect=contar_parse)
-    mocker.patch.object(pagination.contagem, "BeautifulSoup", side_effect=contar_parse)
+    mocker.patch.object(cjsg_download, "parse_html", side_effect=contar_parse)
+    mocker.patch.object(pagination.contagem, "parse_html", side_effect=contar_parse)
 
     assert cjsg_n_results(_sem_resumo(_sample("results_normal_page_01.html"))) == 591
     assert len(chamadas) == 1
@@ -176,19 +177,20 @@ def test_check_lista_rejeita_aviso_fora_da_secao_de_paginas():
     only quotes the phrase elsewhere is not the list.
     """
     original = _sample("no_results.html")
-    soup = BeautifulSoup(original, "html.parser")
-    assert _AVISO_VAZIO.presente(soup)
+    doc = parse_html(original)
+    assert _AVISO_VAZIO.presente(doc)
     for seletor in _AVISO_VAZIO.seletores:
-        for secao in soup.select(seletor):
+        for secao in css_select(doc, seletor):
             secao.clear()
-    assert not _AVISO_VAZIO.presente(soup)
-    citacao = soup.new_tag("p")
-    citacao.string = f"Erro: {AVISO_DE_ZERO}"
-    assert soup.body is not None
-    soup.body.append(citacao)
+    assert not _AVISO_VAZIO.presente(doc)
+    citacao = lxml.html.Element("p")
+    citacao.text = f"Erro: {AVISO_DE_ZERO}"
+    body = css_first(doc, "body")
+    assert body is not None
+    body.append(citacao)
 
     with pytest.raises(RuntimeError, match="não é a lista de resultados"):
-        _check_lista(str(soup), PAGE_URL)
+        _check_lista(lxml.html.tostring(doc, encoding="unicode"), PAGE_URL)
 
 
 @pytest.mark.parametrize("aviso", [AVISO_DE_ZERO.upper(), AVISO_DE_ZERO.lower()])

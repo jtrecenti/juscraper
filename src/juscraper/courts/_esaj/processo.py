@@ -25,9 +25,8 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlparse
 
-from bs4 import BeautifulSoup, Tag
-
 from ...core.exceptions import PaginaInesperadaError
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...utils import safe_path_component
 from ...utils.cnj import format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
@@ -72,15 +71,15 @@ class MarcacaoInesperadaError(PaginaInesperadaError):
     """
 
 
-def mensagem_do_esaj(soup: Tag) -> str | None:
+def mensagem_do_esaj(soup: HtmlElement) -> str | None:
     """Texto de ``#mensagemRetorno``, o aviso que o eSAJ põe no lugar do resultado; ``None`` sem ele."""
-    mensagem = soup.select_one("#mensagemRetorno")
-    return mensagem.get_text(" ", strip=True) if mensagem is not None else None
+    no = css_first(soup, "#mensagemRetorno")
+    return element_text(no, " ", strip=True) if no is not None else None
 
 
 def parse_cd_processo(html: str) -> str | None:
     """``cdProcesso`` da página de um processo, ou ``None`` quando ela não o traz."""
-    entrada = BeautifulSoup(html, "html.parser").find("input", {"name": "cdProcesso"})
+    entrada = css_first(parse_html(html), 'input[name="cdProcesso"]')
     valor = entrada.get("value") if entrada is not None else None
     return safe_path_component(valor, field="cdProcesso") if valor else None
 
@@ -126,15 +125,15 @@ def pagina_de_movimentacoes(tribunal: str, etapa: str, numero: int) -> PaginaEsp
     )
 
 
-def busca_sem_informacoes(soup: BeautifulSoup) -> bool:
+def busca_sem_informacoes(soup: HtmlElement) -> bool:
     """``True`` quando a busca do eSAJ responde "Não existem informações disponíveis"."""
     mensagem = mensagem_do_esaj(soup)
     return mensagem is not None and _SEM_INFORMACOES in mensagem
 
 
-def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
+def listagem_de_processos(soup: HtmlElement) -> HtmlElement | None:
     """``#listagemDeProcessos``, o bloco da busca que lista processos; ``None`` fora dela."""
-    return soup.select_one("div#listagemDeProcessos")
+    return css_first(soup, "div#listagemDeProcessos")
 
 
 def codigos_dos_links(
@@ -236,10 +235,10 @@ def processos_da_busca(
     )
     if conferir_busca is not None:
         conferir_busca(resposta.text)
-    soup = BeautifulSoup(resposta.text, "html.parser")
-    if busca_sem_informacoes(soup):
+    doc = parse_html(resposta.text)
+    if busca_sem_informacoes(doc):
         return None
-    codigos = _codigos_da_busca(soup, cnj, tribunal, resposta.url)
+    codigos = _codigos_da_busca(doc, cnj, tribunal, resposta.url)
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
         return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
@@ -247,11 +246,11 @@ def processos_da_busca(
         # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
         seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
         return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
-    if codigos is None or mensagem_do_esaj(soup) is not None:
-        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(soup, cnj, esperada), resposta.url)
+    if codigos is None or mensagem_do_esaj(doc) is not None:
+        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(doc, cnj, esperada), resposta.url)
     # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
     # mudada passe por processo inexistente.
-    if listagem_de_processos(soup) is not None:
+    if listagem_de_processos(doc) is not None:
         problema = f"a busca de {cnj} abriu a listagem sem nenhum processo (nenhum {_LINK_DA_LISTAGEM})"
     else:
         problema = f"a busca de {cnj} abriu o modal de incidentes sem nenhum processo (nenhum {_INCIDENTE_DO_MODAL})"
@@ -265,7 +264,7 @@ def erro_da_busca(
     return classe(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa, url=url)
 
 
-def problema_da_busca(soup: BeautifulSoup, cnj: str, esperada: PaginaEsperada) -> str:
+def problema_da_busca(soup: HtmlElement, cnj: str, esperada: PaginaEsperada) -> str:
     """O que a busca trouxe no lugar de ``esperada``: a mensagem do eSAJ, se houver, ou o que falta nela.
 
     A página de erro do eSAJ com HTTP 200 traz a mensagem em ``#mensagemRetorno``
@@ -277,7 +276,7 @@ def problema_da_busca(soup: BeautifulSoup, cnj: str, esperada: PaginaEsperada) -
     return f"a resposta não é {esperada.descricao}: {esperada.motivo}"
 
 
-def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) -> list[str] | None:
+def _codigos_da_busca(doc: HtmlElement, cnj: str, tribunal: str, url: str) -> list[str] | None:
     """Códigos da listagem ou do modal de incidentes; ``None`` fora dos dois.
 
     A listagem ou o modal sem nenhum processo dá lista vazia.
@@ -286,12 +285,12 @@ def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) ->
         MarcacaoInesperadaError: Link da listagem sem ``processo.codigo`` (ver
             :func:`codigos_dos_links`) ou incidente do modal sem ``value``.
     """
-    if listagem_de_processos(soup) is not None:
-        hrefs = (str(link.get("href") or "") for link in soup.select(_LINK_DA_LISTAGEM))
+    if listagem_de_processos(doc) is not None:
+        hrefs = (str(link.get("href") or "") for link in css_select(doc, _LINK_DA_LISTAGEM))
         return codigos_dos_links(hrefs, cnj, tribunal, _ETAPA_DA_BUSCA, url)
-    if soup.select_one("#modalIncidentes") is None:
+    if css_first(doc, "#modalIncidentes") is None:
         return None
-    codigos = [str(entrada.get("value") or "") for entrada in soup.select(_INCIDENTE_DO_MODAL)]
+    codigos = [str(entrada.get("value") or "") for entrada in css_select(doc, _INCIDENTE_DO_MODAL)]
     if "" in codigos:
         posicao = codigos.index("") + 1
         problema = f"a busca de {cnj} listou processos, mas sem o código (value) do {posicao}º incidente do modal"
@@ -327,16 +326,16 @@ def _abrir_pelo_codigo(
     return codigo, exigir_pagina(resposta.text, esperada, url=resposta.url)
 
 
-def linhas_movimentacao(html: str) -> list[Tag]:
+def linhas_movimentacao(html: str) -> list[HtmlElement]:
     """Linhas de movimentação da página do processo ou do fragmento AJAX.
 
     A página do processo do TJAC repete as últimas movimentações em
     ``#tabelaUltimasMovimentacoes``; só ``#tabelaTodasMovimentacoes`` entra.
     O fragmento do ``carregarMovimentacoesAjax.do`` não tem nenhuma das duas.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    raiz = soup.select_one("#tabelaTodasMovimentacoes") or soup
-    return list(raiz.select("tr.movimentacaoProcesso"))
+    doc = parse_html(html)
+    raiz = css_first(doc, "#tabelaTodasMovimentacoes")
+    return css_select(doc if raiz is None else raiz, "tr.movimentacaoProcesso")
 
 
 def parse_cursor(html: str) -> str | None:
@@ -345,13 +344,13 @@ def parse_cursor(html: str) -> str | None:
     A primeira página traz o cursor no link "Mais"; as seguintes, numa linha
     oculta ``#metaPaginaMovimentacoes`` que diz se há mais páginas.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    meta = soup.select_one("#metaPaginaMovimentacoes")
+    doc = parse_html(html)
+    meta = css_first(doc, "#metaPaginaMovimentacoes")
     if meta is not None:
         if meta.get("data-tem-mais-paginas") != "true":
             return None
         return str(meta.get("data-cursor") or "") or None
-    link = soup.select_one("#linkMaisRecolherMovimentacoes")
+    link = css_first(doc, "#linkMaisRecolherMovimentacoes")
     return str(link.get("data-cursor") or "") or None if link is not None else None
 
 

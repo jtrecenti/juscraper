@@ -2,9 +2,9 @@
 import re
 
 import requests
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
@@ -45,10 +45,10 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     """
     if _MARCA_DO_BLOQUEIO not in resp.content:
         return
-    soup = BeautifulSoup(resp.content, "html.parser")
-    paragrafo = soup.select_one("#content p")
-    texto = " ".join(paragrafo.get_text().split()) if paragrafo else ""
-    support_id = _SUPPORT_ID.search(soup.get_text(" "))
+    doc = parse_html(resp.content)
+    paragrafo = css_first(doc, "#content p")
+    texto = " ".join(element_text(paragrafo).split()) if paragrafo is not None else ""
+    support_id = _SUPPORT_ID.search(element_text(doc, " "))
     referencia = support_id.group(1) if support_id else None
     mensagem = f'O portal do TJRO bloqueou a requisição em {resp.url} (página "Página Bloqueada", com HTTP 200)'
     mensagem += f': "{texto}"' if texto else "."

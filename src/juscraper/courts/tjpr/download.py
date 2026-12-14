@@ -3,10 +3,11 @@ import functools
 import re
 from collections.abc import Callable
 
+import lxml.html
 import pandas as pd
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import HTTPSemanticError
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
@@ -132,9 +133,15 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     # ``params`` codifica o termo: "&" ou "#" num f-string cortariam o ``criterio``.
     params = {"actionType": action_type, "idProcesso": id_registro, "criterio": criterio}
     resp = request_fn("GET", VISUALIZAR_URL, params=params, headers=_XHR_HEADERS, perfil="ementa")
-    soup = BeautifulSoup(resp.text, "html.parser")
-    texto = str(soup.get_text()).strip()
-    if not texto or soup.find(_TAGS_DE_PAGINA) is not None:
+    fragmentos = lxml.html.fragments_fromstring(resp.text) if resp.text.strip() else []
+    tem_tag_pagina = any(
+        isinstance(frag, lxml.html.HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in frag.iter())
+        for frag in fragmentos
+    )
+    texto = "".join(
+        frag if isinstance(frag, str) else f"{element_text(frag)}{frag.tail or ''}" for frag in fragmentos
+    ).strip()
+    if not texto or tem_tag_pagina:
         raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
     return texto
 
@@ -189,7 +196,7 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     }
 
 
-def _last_page_links(soup: BeautifulSoup, pagina: int) -> set[int]:
+def _last_page_links(doc: HtmlElement, pagina: int) -> set[int]:
     """Lê os totais dos links "Última Página" da ``pagina`` inteira.
 
     Ativo, o link é ``a.arrowLastOn`` e o href em JavaScript carrega
@@ -201,15 +208,15 @@ def _last_page_links(soup: BeautifulSoup, pagina: int) -> set[int]:
     renomeado não esconda o link da conferência.
     """
     totais = set()
-    for link in soup.select("a.arrowLastOn"):
-        href = str(link.get("href", ""))
+    for link in css_select(doc, "a.arrowLastOn"):
+        href = link.get("href") or ""
         encontrado = _PAGE_NUMBER_RE.search(href)
         totais.add(parse_page_number(
             encontrado.group(1) if encontrado else "",
             tribunal="TJPR",
             origem=f"link de última página {href!r}",
         ))
-    if pagina == 1 and soup.select_one("a.arrowLastOff") is not None:
+    if pagina == 1 and css_first(doc, "a.arrowLastOff") is not None:
         totais.add(1)
     return totais
 
@@ -229,14 +236,14 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     n_registros = extract_count_with_cascade(
-        soup, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, fallback_html=True
+        doc, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, fallback_html=True
     )
     return contagem_pelos_resultados(
         n_registros,
         resultados_por_pagina=RESULTS_PER_PAGE,
-        totais_links=_last_page_links(soup, pagina),
+        totais_links=_last_page_links(doc, pagina),
         tribunal="TJPR",
         n_linhas=_linhas(html)[0],
     )

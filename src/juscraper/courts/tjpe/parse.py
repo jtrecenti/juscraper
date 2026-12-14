@@ -1,12 +1,11 @@
 """Parse raw HTML results from the TJPE jurisprudence search."""
 
 import re
-import warnings
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from juscraper.core.html import HtmlElement, css_select, element_text, find_parent, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 from .schemas import TipoDecisao
@@ -40,7 +39,7 @@ def is_results_page(html: str) -> bool:
     return _TABELA_DA_LISTA.search(html) is not None
 
 
-def mensagens_de_validacao(html: str | Tag) -> str | None:
+def mensagens_de_validacao(html: str | HtmlElement) -> str | None:
     """As mensagens de validação do JSF que o formulário traz de volta; ``None`` sem elas.
 
     Com um campo que o portal não aceita, o POST devolve o formulário com a
@@ -48,13 +47,13 @@ def mensagens_de_validacao(html: str | Tag) -> str | None:
     ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
     inválida.`` (relator fora do dropdown, 01/12/2026).
     """
-    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
-    rotulos = soup.select("span.rich-messages-label")
-    textos = [rotulo.get_text(" ", strip=True) for rotulo in rotulos]
+    doc = parse_html(html)
+    rotulos = css_select(doc, "span.rich-messages-label")
+    textos = [element_text(rotulo, " ", strip=True) for rotulo in rotulos]
     return " ".join(texto for texto in textos if texto) or None
 
 
-def recusa_da_busca(html: str, soup: Tag | None = None) -> str | None:
+def recusa_da_busca(html: str, soup: HtmlElement | None = None) -> str | None:
     """A mensagem de validação da página de recusa; ``None`` na lista de resultados ou sem a mensagem.
 
     O formulário de volta com a mensagem (:func:`mensagens_de_validacao`) é a
@@ -77,29 +76,38 @@ CELULA_DO_DOCUMENTO = re.compile(r":resultadoDataTable:(\d+):")
 _URL_DO_PORTAL = "https://www.tjpe.jus.br"
 
 
-def _indice_na_tabela(elemento: Tag) -> str | None:
+def _indice_na_tabela(elemento: HtmlElement) -> str | None:
     """O índice do documento na tabela da lista, pela célula que contém ``elemento``; ``None`` fora dela."""
-    celula = elemento.find_parent("td", id=CELULA_DO_DOCUMENTO)
-    achado = CELULA_DO_DOCUMENTO.search(str(celula["id"])) if celula else None
-    return achado.group(1) if achado else None
+    atual = elemento.getparent()
+    while atual is not None:
+        if atual.tag == "td":
+            achado = CELULA_DO_DOCUMENTO.search(atual.get("id") or "")
+            if achado:
+                return achado.group(1)
+        atual = atual.getparent()
+    return None
 
 
-def _urls_do_inteiro_teor(soup: Tag) -> dict[str, str]:
+def _urls_do_inteiro_teor(doc: HtmlElement) -> dict[str, str]:
     """O link "Íntegra do Acórdão" de cada documento, pelo índice dele na tabela."""
     urls: dict[str, str] = {}
-    for link in soup.find_all("a", href=re.compile(r"downloadInteiroTeor")):
+    for link in css_select(doc, 'a[href*="downloadInteiroTeor"]'):
         if (indice := _indice_na_tabela(link)) is not None:
-            href = str(link["href"])
+            href = link.get("href") or ""
             urls.setdefault(indice, _URL_DO_PORTAL + href if href.startswith("/") else href)
     return urls
 
 
-def _tabelas_dos_documentos(soup: Tag) -> list[Tag]:
+def _tabelas_dos_documentos(doc: HtmlElement) -> list[HtmlElement]:
     """A tabela de campos de cada documento, achada pelo rótulo ``Processo``."""
-    tabelas: list[Tag] = []
-    for label in soup.find_all("label", string=lambda t: t and t.strip() == "Processo"):
-        tabela = label.find_parent("table")
-        if tabela and tabela not in tabelas:
+    tabelas: list[HtmlElement] = []
+    vistas: set[HtmlElement] = set()
+    for label in doc.iter("label"):
+        if element_text(label).strip() != "Processo":
+            continue
+        tabela = find_parent(label, "table")
+        if tabela is not None and tabela not in vistas:
+            vistas.add(tabela)
             tabelas.append(tabela)
     return tabelas
 
@@ -111,16 +119,16 @@ def _tabelas_dos_documentos(soup: Tag) -> list[Tag]:
 _SEM_VALOR = "-"
 
 
-def _valor_da_linha(row: Tag) -> str | None:
+def _valor_da_linha(row: HtmlElement) -> str | None:
     """Texto da célula de valor, com os espaços colapsados; ``None`` sem célula, em branco ou com o "-" do portal."""
-    value_td = row.find("td")
-    if not value_td:
+    value_td = row.find(".//td")
+    if value_td is None:
         return None
-    valor = " ".join(value_td.get_text(separator=" ", strip=True).split())
+    valor = " ".join(element_text(value_td, " ", strip=True).split())
     return valor if valor and valor != _SEM_VALOR else None
 
 
-def _parse_result_table(table: Tag) -> dict:
+def _parse_result_table(table: HtmlElement) -> dict:
     """Parse a single result table with alternating label/value rows.
 
     Célula vazia, ou com o "-" do portal, sai ``None``. O campo do rótulo
@@ -129,11 +137,11 @@ def _parse_result_table(table: Tag) -> dict:
     sempre em branco.
     """
     result = {}
-    rows = table.find_all("tr")
+    rows = list(table.iter("tr"))
     i = 0
     while i < len(rows):
-        label_el = rows[i].find("label")
-        field_name = FIELD_MAP.get(label_el.get_text(strip=True)) if label_el else None
+        label_el = rows[i].find(".//label")
+        field_name = FIELD_MAP.get(element_text(label_el, strip=True)) if label_el is not None else None
         if field_name and i + 1 < len(rows):
             valor = _valor_da_linha(rows[i + 1])
             if valor is not None or field_name not in result:  # o rótulo repetido em branco não apaga o valor
@@ -163,14 +171,12 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
-def arvore_da_pagina(html: str) -> BeautifulSoup:
+def arvore_da_pagina(html: str) -> HtmlElement:
     """Uma página de resultados, HTML da lista ou XML da paginação, lida como HTML."""
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-        return BeautifulSoup(html, "html.parser")
+    return parse_html(html)
 
 
-def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, dict]]:
+def documentos_da_pagina(html: str, soup: HtmlElement | None = None) -> list[tuple[str, dict]]:
     """As decisões de uma página de resultados (HTML ou XML da paginação), com o índice de cada uma na tabela.
 
     A página é lida uma vez. Os campos e o link do inteiro teor de cada decisão
@@ -188,13 +194,13 @@ def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, 
             tabela da lista, como no formulário de busca, que traz o rótulo
             ``Processo``.
     """
-    soup = arvore_da_pagina(html) if soup is None else soup
-    if mensagem := recusa_da_busca(html, soup):
+    doc = arvore_da_pagina(html) if soup is None else soup
+    if mensagem := recusa_da_busca(html, doc):
         raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
 
-    urls = _urls_do_inteiro_teor(soup)
+    urls = _urls_do_inteiro_teor(doc)
     documentos: list[tuple[str, dict]] = []
-    for tabela in _tabelas_dos_documentos(soup):
+    for tabela in _tabelas_dos_documentos(doc):
         if (indice := _indice_na_tabela(tabela)) is None:
             raise PaginaInesperadaError(
                 "TJPE cjsg: a página traz um bloco com o rótulo 'Processo' fora da tabela de resultados "

@@ -42,6 +42,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Busca que o portal recusa (sem termo ou campo) ou página de bloqueio | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Recusa e bloqueio do portal** |
 | Laço de páginas, `paginas` explícito | `CONTRIBUTING.md` > **Seleção de páginas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | `CONTRIBUTING.md` > **Intervalo de datas enviado ao backend** |
+| Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`) | `CONTRIBUTING.md` > **Leitura de HTML (`lxml.html` e `juscraper.core.html`)** |
 | Contagem de páginas/resultados em HTML | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** |
 | Conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida) | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** |
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |

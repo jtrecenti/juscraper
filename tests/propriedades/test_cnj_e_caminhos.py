@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
 from hypothesis import given
 from hypothesis import strategies as st
 
+from juscraper.core.html import css_first, parse_html
 from juscraper.courts.tjsc.parse import _raw_process_number
 from juscraper.utils import safe_path_component
 from juscraper.utils.cnj import CNJ_FORMATADO, clean_cnj, format_cnj
@@ -75,7 +75,7 @@ def test_tjsc_numero_do_processo_sai_sem_sufixo(numero: str, sufixo: str, forma:
         sufixo = "/TJSC"
     texto = f"{numero}{sufixo}"
     html = f'<div><a class="numero-processo">{texto}</a></div>' if com_link else f"<div><span>{texto}</span></div>"
-    tag = BeautifulSoup(html, "html.parser").div
+    tag = css_first(parse_html(html), "div")
     assert tag is not None
     assert _raw_process_number(tag) == numero
 

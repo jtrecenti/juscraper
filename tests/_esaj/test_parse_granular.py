@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import css_first, parse_html
 from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
@@ -298,7 +299,7 @@ class TestCJSGNResultsInputDeclarado:
         monkeypatch.setattr(esaj_parse, "contar_pelo_texto", _cascata_proibida)
 
         html = load_sample(court, f"cjsg/{sample}")
-        assert _total_declarado(BeautifulSoup(html, "html.parser")) == expected
+        assert _total_declarado(parse_html(html)) == expected
         assert cjsg_n_results(html) == expected
 
     @pytest.mark.parametrize("ementa", ["BONIFICAÇÃO POR RESULTADOS", "PESQUISAS SEM RESULTADOS"])
@@ -408,7 +409,7 @@ class TestCJSGParseSinglePage:
             '<div align="justify">Ementa: APELAÇÃO.\nConforme a Ementa: do REsp 1.234, '
             "nega-se provimento.</div></td></tr>"
         )
-        linha = BeautifulSoup(html, "html.parser").tr
+        linha = css_first(parse_html(html), "tr")
         assert linha is not None
 
         assert _extract_ementa(linha) == "APELAÇÃO.\nConforme a Ementa: do REsp 1.234, nega-se provimento."
@@ -425,7 +426,7 @@ class TestCJSGParseSinglePage:
         """Só o rótulo do ``<strong>`` sai; texto igual a um rótulo no meio do valor fica."""
         html = f'<tr class="ementaClass2"><td><strong>{rotulo}</strong> {valor}</td></tr>'
         data: dict = {}
-        linha = BeautifulSoup(html, "html.parser").tr
+        linha = css_first(parse_html(html), "tr")
         assert linha is not None
 
         _extract_detail(linha, data)
@@ -775,7 +776,7 @@ class TestLabeledValue:
     )
     def test_remove_caractere_invisivel(self, invisivel):
         html = f'<tr class="ementaClass2"><td><strong>Comarca:</strong> Rio\xa0Bra{invisivel}nco{invisivel}</td></tr>'
-        linha = BeautifulSoup(html, "html.parser").tr
+        linha = css_first(parse_html(html), "tr")
         assert linha is not None
 
         assert _extract_labeled_value(linha, "Comarca:") == ("comarca", "Rio Branco")

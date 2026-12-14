@@ -32,12 +32,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
+from ...core.html import HtmlElement, parse_html
 from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
-from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
+from .parse import (
+    _raise_page_error,
+    cjsg_chaves,
+    cjsg_ler_paginas,
+    cjsg_n_itens,
+    cjsg_n_results,
+    paginas_da_busca,
+)
 
 if TYPE_CHECKING:
     import requests
@@ -217,7 +224,7 @@ def download_cjsg_pages(
         conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
         if 1 in validas:
             if paginas_list:  # Sozinha, a página 1 não tem com quem ser comparada.
-                primeira = BeautifulSoup(first_html, "html.parser")
+                primeira = parse_html(first_html)
                 conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
             _gravar_pagina_cjsg(path, 1, first_html)
         if not paginas_list:
@@ -228,7 +235,7 @@ def download_cjsg_pages(
         )
         for pag in progresso:
             resp = _pedir_pagina_cjsg(scraper, tipo_decisao, pag)
-            soup = BeautifulSoup(resp.text, "html.parser")
+            soup = parse_html(resp.text)
             _raise_page_error(soup)
             conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
             _gravar_pagina_cjsg(path, pag, resp.text)
@@ -259,15 +266,18 @@ def baixar_cjsg_na_retomada(
         A pasta da ``retomada``.
     """
     first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
-    n_pags = cjsg_n_pags(
-        first_html, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
+    doc = parse_html(first_html)
+    n_linhas = cjsg_n_itens(doc)
+    n_resultados = cjsg_n_results(doc, tribunal=scraper.tribunal_name)
+    n_pags = paginas_da_busca(
+        n_resultados, n_linhas, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
     )
     baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         lambda pag: _pedir_pagina_cjsg(scraper, inp.tipo_decisao, pag).text,
         Contagem(
             n_pags=n_pags,
-            n_resultados=cjsg_n_results(first_html, tribunal=scraper.tribunal_name),
+            n_resultados=n_resultados,
             resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA,
         ),
         tribunal=scraper.tribunal_name,
@@ -302,7 +312,7 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
 
 
 def itens_da_pagina_esaj(
-    n_itens: Callable[[Tag], int | None], chaves: Callable[[Tag], list[str]]
+    n_itens: Callable[[HtmlElement], int | None], chaves: Callable[[HtmlElement], list[str]]
 ) -> Callable[[str], tuple[int, list[str]] | None]:
     """O gancho ``itens_da_pagina`` do laço comum para o cjsg e o cjpg do eSAJ, com uma leitura só da página.
 
@@ -311,7 +321,7 @@ def itens_da_pagina_esaj(
     """
 
     def itens(pagina: str) -> tuple[int, list[str]] | None:
-        soup = BeautifulSoup(pagina, "html.parser")
+        soup = parse_html(pagina)
         _raise_page_error(soup)
         n = n_itens(soup)
         return None if n is None else (n, chaves(soup))

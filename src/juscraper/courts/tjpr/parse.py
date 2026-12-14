@@ -1,10 +1,9 @@
 """Functions for parsing specific to TJPR."""
 import pandas as pd
-from bs4 import BeautifulSoup
-from bs4.element import Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.failures import falha_vira_linha
+from juscraper.core.html import HtmlElement, css_first, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
 from juscraper.utils.pagination import exigir_pagina
@@ -22,41 +21,46 @@ def _ementa_pendente(texto: str) -> bool:
     return chave_de_comparacao(texto) == _CHAVE_EMENTA_PENDENTE
 
 
-def _extract_processo(dados_td: Tag) -> str:
-    processo_a = dados_td.find("a", class_="decisao negrito")
-    if processo_a:
-        return str(processo_a.get_text(strip=True))
+def _extract_processo(dados_td: HtmlElement) -> str:
+    processo_a = css_first(dados_td, "a.decisao.negrito")
+    if processo_a is not None:
+        return element_text(processo_a, strip=True)
 
     processo = ""
-    for div in dados_td.find_all("div"):
-        if "Processo:" not in div.get_text():
+    for div in dados_td.iter("div"):
+        if "Processo:" not in element_text(div):
             continue
-        processo_div = div.find_all("div")
+        processo_div = [filho for filho in div.iter("div") if filho is not div]
         if processo_div:
-            processo = str(processo_div[0].get_text(strip=True))
+            processo = element_text(processo_div[0], strip=True)
     return processo
 
 
+def _valor_do_trecho(texto: str, label: str, proximo: str | None, *, use_text_sibling: bool) -> str:
+    value = texto.rsplit(label, maxsplit=1)[-1].strip()
+    if value or not use_text_sibling:
+        return value
+    return (proximo or "").strip()
+
+
 def _extract_labeled_value(
-    dados_td: Tag,
+    dados_td: HtmlElement,
     label: str,
     *,
     use_text_sibling: bool = False,
 ) -> str:
-    label_text = dados_td.find(string=lambda text: text and label in text)
-    if not label_text:
-        return ""
-
-    value = str(label_text).split(label)[-1].strip()
-    if value or not use_text_sibling or label_text.parent is None:
-        return value
-
-    sibling = label_text.parent.find_next_sibling(string=True)
-    return str(sibling).strip() if sibling else ""
+    for el in dados_td.iter():
+        if el.text and label in el.text:
+            return _valor_do_trecho(el.text, label, el.tail, use_text_sibling=use_text_sibling)
+        if el is not dados_td and el.tail and label in el.tail:
+            parent = el.getparent()
+            cauda_pai = parent.tail if parent is not None else None
+            return _valor_do_trecho(el.tail, label, cauda_pai, use_text_sibling=use_text_sibling)
+    return ""
 
 
 def _extract_ementa(
-    ementa_td: Tag,
+    ementa_td: HtmlElement,
     id_registro: str,
     criterio: str | None,
     request_fn: RequestFn | None,
@@ -73,12 +77,13 @@ def _extract_ementa(
     ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
     com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
     """
-    truncada = "leia mais" in ementa_td.get_text().lower()
-    ementa_el = ementa_td.find("div", id=f"ementa{id_registro}") or ementa_td
+    truncada = "leia mais" in element_text(ementa_td).lower()
+    ementa_el = css_first(ementa_td, f"div#ementa{id_registro}") if id_registro else None
+    alvo = ementa_el if ementa_el is not None else ementa_td
     # Na Corte IDH o link fica dentro do ``div#ementa<id>``; no TJ, fora.
-    for link in ementa_el.find_all("a"):
-        link.decompose()
-    ementa = str(ementa_el.get_text()).strip()
+    for link in list(alvo.iter("a")):
+        link.drop_tree()
+    ementa = element_text(alvo).strip()
     if _ementa_pendente(ementa):
         return None
     if not truncada or not id_registro or request_fn is None:
@@ -94,15 +99,15 @@ def _extract_ementa(
         return f"{ementa}\n[Erro ao buscar ementa completa: {error}]"
 
 
-def _input_value(td: Tag, name: str) -> str:
-    field = td.find("input", {"name": name})
-    return str(field["value"]) if field and "value" in field.attrs else ""
+def _input_value(td: HtmlElement, name: str) -> str:
+    field = css_first(td, f'input[name="{name}"]')
+    return str(field.get("value") or "") if field is not None else ""
 
 
 def _parse_row_corte_idh(
     id_caso: str,
-    dados_td: Tag,
-    ementa_td: Tag,
+    dados_td: HtmlElement,
+    ementa_td: HtmlElement,
     criterio: str | None,
     request_fn: RequestFn | None,
 ) -> dict[str, str | None]:
@@ -110,8 +115,8 @@ def _parse_row_corte_idh(
 
     Chaves na ordem da linha do TJ.
     """
-    caso_a = dados_td.find("a", class_="cidh-text")
-    caso = caso_a.get_text(strip=True).removeprefix("Caso:").strip() if caso_a else ""
+    caso_a = css_first(dados_td, "a.cidh-text")
+    caso = element_text(caso_a, strip=True).removeprefix("Caso:").strip() if caso_a is not None else ""
     return {
         "processo": None,
         "orgao_julgador": None,
@@ -124,7 +129,7 @@ def _parse_row_corte_idh(
 
 
 def _parse_row(
-    row: Tag,
+    row: HtmlElement,
     criterio: str | None,
     request_fn: RequestFn | None,
     *,
@@ -132,17 +137,17 @@ def _parse_row(
 ) -> dict[str, str | None] | None:
     # O portal mistura precedentes da Corte IDH na tabela de jurisprudência
     # (ver a divisão das 50 linhas em ``download.py``).
-    corte_idh = row.find("input", {"name": "idsSelecionadosCidh"})
-    if corte_idh and not incluir_corte_idh:
+    corte_idh = css_first(row, 'input[name="idsSelecionadosCidh"]')
+    if corte_idh is not None and not incluir_corte_idh:
         return None
 
-    cols = row.find_all("td")
+    cols = list(row.iter("td"))
     if len(cols) < 2:
         return None
 
     dados_td, ementa_td = cols[:2]
-    if corte_idh:
-        id_caso = str(corte_idh.get("value", ""))
+    if corte_idh is not None:
+        id_caso = corte_idh.get("value") or ""
         return _parse_row_corte_idh(id_caso, dados_td, ementa_td, criterio, request_fn)
 
     resultado: dict[str, str | None] = {
@@ -160,9 +165,9 @@ def _parse_row(
     return resultado
 
 
-def _linha_com_ementa_pendente(row: Tag) -> bool:
-    cols = row.find_all("td")
-    return len(cols) >= 2 and _ementa_pendente(cols[1].get_text())
+def _linha_com_ementa_pendente(row: HtmlElement) -> bool:
+    cols = list(row.iter("td"))
+    return len(cols) >= 2 and _ementa_pendente(element_text(cols[1]))
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer;
@@ -226,11 +231,11 @@ def cjsg_parse(
         # A página da intranet ou de erro no lugar dos resultados, que o
         # download também levanta, não é busca sem resultado.
         exigir_pagina(html, _RESULTADOS)
-        soup = BeautifulSoup(html, "html.parser")
-        tabela = soup.select_one("table.resultTable.jurisprudencia")
-        if not tabela:
+        doc = parse_html(html)
+        tabela = css_first(doc, "table.resultTable.jurisprudencia")
+        if tabela is None:
             continue
-        for row in tabela.find_all("tr")[1:]:  # pula o cabeçalho
+        for row in list(tabela.iter("tr"))[1:]:  # pula o cabeçalho
             result = _parse_row(row, criterio, request_fn, incluir_corte_idh=incluir_corte_idh)
             if result is not None:
                 resultados.append(result)
