@@ -1,0 +1,4 @@
+# LF em todo sistema, e os samples (respostas reais, lidas byte a byte) como
+# foram capturados. Motivo: CONTRIBUTING.md > Tests.
+* text=auto eol=lf
+tests/*/samples/** -text
