@@ -54,10 +54,18 @@ def _extra(nome: str) -> ModuleType:
 
 
 class _Portal(BaseHTTPRequestHandler):
+    def do_CONNECT(self) -> None:
+        """O portal como proxy que recusa o túnel por falta de credencial."""
+        self.send_response(407)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self) -> None:
         if self.path.endswith("/lento"):  # pedido direto ou pelo portal como proxy
             time.sleep(1)
         corpo = gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
+        if self.path == "/corrompido":
+            corpo = b"nao e gzip"
         self.send_response(200)
         self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(corpo)))
@@ -89,7 +97,9 @@ def portal() -> Iterator[str]:
 def sessao_tls() -> Iterator[requests.Session]:
     _extra("tls")
     sessao = requests.Session()
-    sessao.mount("http://", TLSNavegadorAdapter(tribunal="TRF3"))
+    adapter = TLSNavegadorAdapter(tribunal="TRF3")
+    sessao.mount("http://", adapter)
+    sessao.mount("https://", adapter)
     try:
         yield sessao
     finally:
@@ -163,9 +173,13 @@ def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, porta_muda
     for proxy in ("http://127.0.0.1:1", porta_muda.rstrip("/")):
         with pytest.raises(requests.exceptions.ProxyError):
             sessao_tls.get(f"{portal}/", timeout=(0.5, 0.5), proxies={"http": proxy})
+    with pytest.raises(requests.exceptions.ProxyError):
+        sessao_tls.get("https://portal.invalid/", timeout=(5, 5), proxies={"https": portal})
     # O proxy que conecta e não responde é leitura, como no requests.
     with pytest.raises(requests.ReadTimeout):
         sessao_tls.get("http://portal.invalid/lento", timeout=(0.5, 0.5), proxies={"http": portal})
+    with pytest.raises(requests.exceptions.ContentDecodingError):
+        sessao_tls.get(f"{portal}/corrompido", timeout=(5, 5))
 
 
 def _parametros(funcao: Callable[..., object]) -> set[str]:

@@ -31,8 +31,9 @@ URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4
 # ``curl_cffi`` não levanta ``ConnectTimeout`` nem ``ReadTimeout``: o código 28 do curl sai
 # ``Timeout``, e a fase fica no ``primary_ip`` da resposta parcial presa ao erro.
 class _CurlErro(OSError):
-    def __init__(self, msg: str, *, conectou: bool = False) -> None:
+    def __init__(self, msg: str, *, conectou: bool = False, code: int = 0) -> None:
         super().__init__(msg)
+        self.code = code
         self.response = types.SimpleNamespace(primary_ip="127.0.0.1" if conectou else "")
 
 
@@ -252,12 +253,17 @@ PROXY = {"https": "http://127.0.0.1:3128"}
         (_CurlTimeout("proxy CONNECT aborted due to timeout", conectou=True), PROXY, requests.ReadTimeout),
         (_CurlConexao("connection refused"), None, requests.ConnectionError),
         (_CurlConexao("connection refused"), PROXY, requests.exceptions.ProxyError),
-        (_CurlConexao("empty reply from server", conectou=True), PROXY, requests.ConnectionError),
+        (_CurlConexao("CONNECT tunnel failed, response 407", conectou=True, code=7), PROXY,
+         requests.exceptions.ProxyError),
+        (_CurlConexao("empty reply from server", conectou=True, code=52), PROXY, requests.ConnectionError),
+        (_CurlConexao("connection refused"), {"https": "socks5://127.0.0.1:1080"}, requests.ConnectionError),
         (_CurlProxy("could not resolve proxy"), PROXY, requests.exceptions.ProxyError),
         (_CurlSSL("TLS connect error", conectou=True), None, requests.exceptions.SSLError),
         (_CurlIncompleta("97 bytes missing", conectou=True), None, requests.exceptions.ChunkedEncodingError),
         (_CurlChunked("chunked", conectou=True), None, requests.exceptions.ChunkedEncodingError),
         (_CurlHTTPError("HTTP/2 stream 3 reset by server", conectou=True), None, requests.ConnectionError),
+        (_CurlHTTPError("unrecognized content encoding", conectou=True, code=61), None,
+         requests.exceptions.ContentDecodingError),
         (_CurlErro("código do curl sem classe própria"), None, requests.ConnectionError),
     ],
 )

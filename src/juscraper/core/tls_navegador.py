@@ -50,6 +50,10 @@ IMPERSONATE = "chrome"
 # descompressão automática do corpo.
 _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-length", "host"})
 
+# Códigos do curl (``CurlECode``) que a tradução lê sem importar o ``curl_cffi``.
+_CURLE_COULDNT_CONNECT = 7
+_CURLE_BAD_CONTENT_ENCODING = 61
+
 
 class TLSNavegadorAdapter(HTTPAdapter):
     """Adapter do ``requests`` que faz a requisição pelo ``curl_cffi`` com TLS do Chrome.
@@ -93,6 +97,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
             requests.exceptions.ProxyError: Falha ao conectar ao proxy, inclusive por timeout.
             requests.exceptions.SSLError: Falha no TLS.
             requests.exceptions.ChunkedEncodingError: Corpo incompleto.
+            requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
             requests.ConnectionError: Outro erro de transporte (conexão recusada,
                 servidor que fecha sem responder, stream HTTP/2 reiniciado).
         """
@@ -115,7 +120,8 @@ class TLSNavegadorAdapter(HTTPAdapter):
                 allow_redirects=False,
             )
         except curl.exceptions.RequestException as exc:
-            via_proxy = bool(select_proxy(request.url or "", proxies))
+            # O ``requests`` trata o proxy SOCKS como conexão comum, sem ``ProxyError``.
+            via_proxy = (select_proxy(request.url or "", proxies) or "").startswith("http")
             equivalente = _erro_do_requests(exc, curl.exceptions, via_proxy=via_proxy)
             if equivalente is None:
                 raise
@@ -138,16 +144,25 @@ def _erro_do_requests(
     O ``curl_cffi`` (0.7.3 a 0.17) levanta ``Timeout`` puro para o código 28 do
     curl, na conexão e na leitura, e nunca as subclasses ``ConnectTimeout`` e
     ``ReadTimeout``. A fase sai da resposta parcial presa ao erro: o curl só
-    preenche ``primary_ip`` depois de abrir a conexão. Com proxy, a conexão é
-    com o proxy, e a falha antes de abri-la é ``ProxyError``, como no
-    ``requests``. Devolve ``None`` para erro de configuração (URL inválida,
+    preenche ``primary_ip`` depois de abrir a conexão. Com proxy HTTP, a
+    conexão é com o proxy, e a falha antes de abri-la, ou o túnel recusado
+    (código 7, como o ``CONNECT`` respondido com 407), é ``ProxyError``, como
+    no ``requests``. Ficam trocados entre ``ConnectionError`` e
+    ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
+    proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
+    ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
+    ``ReadTimeout``. Devolve ``None`` para erro de configuração (URL inválida,
     navegador a imitar desconhecido), que sobe como veio.
     """
     conectou = bool(getattr(getattr(exc, "response", None), "primary_ip", ""))
-    if via_proxy and not conectou and isinstance(exc, (erros.Timeout, erros.ConnectionError)):
+    codigo = getattr(exc, "code", 0)
+    falhou_no_proxy = not conectou or codigo == _CURLE_COULDNT_CONNECT
+    if via_proxy and falhou_no_proxy and isinstance(exc, (erros.Timeout, erros.ConnectionError)):
         return requests.exceptions.ProxyError
     if isinstance(exc, erros.Timeout):
         return requests.ReadTimeout if conectou else requests.ConnectTimeout
+    if codigo == _CURLE_BAD_CONTENT_ENCODING:
+        return requests.exceptions.ContentDecodingError
     equivalentes: tuple[tuple[type | tuple[type, ...], type[requests.RequestException]], ...] = (
         (erros.ProxyError, requests.exceptions.ProxyError),
         (erros.SSLError, requests.exceptions.SSLError),
