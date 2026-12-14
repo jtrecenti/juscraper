@@ -53,7 +53,8 @@ dependencies = [
     # versão, texto ausente sai como None nos métodos públicos, por
     # BaseScraper.__init_subclass__ (core/base.py).
     "cssselect>=1.2",
-    "lxml>=5.0",
+    # Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das dependências.
+    "lxml>=6.0",
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
     "pydantic>=2.9",
