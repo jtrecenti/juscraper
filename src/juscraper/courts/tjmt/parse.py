@@ -1,10 +1,13 @@
 """Funções de análise dos resultados de pesquisa de jurisprudência do TJMT."""
+import re
 from datetime import date
 from typing import cast
 
 import pandas as pd
 
 from juscraper.core.parse_utils import html_para_texto
+
+_TIMESTAMP_TJMT = re.compile(r"(?:19|20)\d{2}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?", re.ASCII)
 
 CJSG_COLUMNS = (
     "id",
@@ -30,8 +33,14 @@ CJSG_COLUMNS = (
 
 
 def _coerce_tjmt_date(value: object) -> date | None:
-    """Converte um timestamp do TJMT para data sem normalizar para UTC."""
+    """Lê o dia civil sem inferir o formato a cada timestamp ISO do portal.
+
+    Nos demais formatos ou fora de 1900–2099, mantém a conversão
+    anterior, inclusive os limites de datas de cada versão do pandas.
+    """
     try:
+        if isinstance(value, str) and _TIMESTAMP_TJMT.fullmatch(value):
+            return pd.Timestamp(value).date()
         # Os stubs do pandas não aceitam ``object``; em execução, o que não é data vira NaT ou TypeError.
         parsed = pd.to_datetime(value, errors="coerce")  # type: ignore[call-overload]
     except (TypeError, ValueError):
