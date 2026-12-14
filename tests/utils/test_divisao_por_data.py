@@ -1442,7 +1442,7 @@ def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
         retomada.fechar()
 
     assert portal.pedidos == [(None, None, 1)]
-    assert list(tmp_path.rglob("*.parquet"))
+    assert list(tmp_path.rglob("*.json.gz"))
 
 
 # ------------------------------------------------- retomada com índice de listas
@@ -1582,7 +1582,7 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     portal.falhar_na_lista = ("b", 2)
     with pytest.raises(ColetaParcialError):
         _com_teto_na_pasta(portal, tmp_path)
-    arquivos = sorted(tmp_path.rglob("*.parquet"))
+    arquivos = sorted(tmp_path.rglob("*.json.gz"))
     esperado = _ids(baixar_com_teto(_PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc")).busca(),
                                     None, None, None, auto_chunk=True))
 

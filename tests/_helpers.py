@@ -575,7 +575,7 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
     laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
     """
     manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
-    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
+    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.json.gz"))
     return arquivos, manifesto["divisao"], manifesto["caminhos"]
 
 

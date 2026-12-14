@@ -263,9 +263,9 @@ def baixar_cjsg_na_retomada(
     """O cjsg com ``retomada``: as páginas pedidas vão pelo laço comum para a pasta, como a tabela do ``cjsg``.
 
     Abre a busca como :func:`download_cjsg_pages` e passa a página 1 ao laço
-    (``pagina_1``), que não a pede de novo; o laço grava cada página em
-    Parquet (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), e
-    não em HTML.
+    (``pagina_1``), que não a pede de novo; o laço grava cada página já
+    lida (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), e não
+    em HTML.
 
     Returns:
         A pasta da ``retomada``.

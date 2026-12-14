@@ -7,7 +7,6 @@ temporário que sobra), a trava e a conversão da falha em coleta parcial por
 """
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 
 import pandas as pd
@@ -23,7 +22,6 @@ from juscraper.core.failures import (
     notas_do_erro,
 )
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils import pagination
 from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import MANIFESTO, TRAVA, Retomada, abrir_retomada, arquivos_alheios
 
@@ -82,7 +80,7 @@ PROCESSOS = ["a", "b", "c", "d"]
 
 
 def _motivos(tabela: pd.DataFrame) -> list[str | None]:
-    """A coluna de motivos com ``None`` no vazio (o pandas 3 lê o texto nulo do Arrow como ``nan``)."""
+    """A coluna de motivos com ``None`` no vazio (o pandas 3 guarda o texto nulo como ``nan``)."""
     return [m if isinstance(m, str) else None for m in tabela["motivo_falha"]]
 
 
@@ -270,17 +268,6 @@ def test_pasta_de_outra_unidade_e_recusada(tmp_path):
         inp, tribunal="T", metodo="m", unidade="item"
     ):
         pass
-
-
-def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkeypatch, extra_ausente):
-    monkeypatch.delitem(sys.modules, "juscraper.utils.pagination._parquet", raising=False)
-    monkeypatch.delattr(pagination, "_parquet", raising=False)
-    extra_ausente("pyarrow")
-    pasta = tmp_path / "coleta"
-    with pytest.raises(ImportError) as erro:
-        _baixar_lote(pasta, PROCESSOS, _Fonte())
-    assert any("pyarrow<26" in nota for nota in erro.value.__notes__)
-    assert not pasta.exists()
 
 
 @pytest.mark.parametrize(

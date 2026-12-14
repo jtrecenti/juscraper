@@ -98,7 +98,7 @@ def test_arquivo_danificado_de_parte_concluida_manda_restaurar_ou_usar_outra_pas
         janela = retomada.parte("2024-01-01_2024-01-31")
         janela.gravar(1, _tabela("a"), (1, ["a"]))
         janela.concluir()
-    _trocar_um_byte(next((tmp_path / "partes").rglob("*.parquet")))
+    _trocar_um_byte(next((tmp_path / "partes").rglob("*.json.gz")))
 
     restaure = "Restaure esses arquivos de uma cópia, ou use outra pasta"
     with pytest.raises(PastaRecusadaError, match=restaure) as erro, _abrir(inp):
@@ -114,7 +114,7 @@ def test_so_as_unidades_que_valem_sao_conferidas(tmp_path):
         janela = retomada.parte("2024-01-01_2024-01-31")
         janela.gravar(1, _tabela("a"), (1, ["a"]))
         janela.descartar()
-    _trocar_um_byte(next((tmp_path / "partes").rglob("*.parquet")))
+    _trocar_um_byte(next((tmp_path / "partes").rglob("*.json.gz")))
 
     with _abrir(inp) as retomada:
         assert retomada is not None

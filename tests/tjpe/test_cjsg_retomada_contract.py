@@ -266,7 +266,7 @@ def test_busca_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
         _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
         _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
         assert len(_cjsg(retomada=tmp_path)) == 4
-    arquivos = sorted(tmp_path.rglob("*.parquet"))
+    arquivos = sorted(tmp_path.rglob("*.json.gz"))
 
     with _sessao():
         _teto(_janela_12)

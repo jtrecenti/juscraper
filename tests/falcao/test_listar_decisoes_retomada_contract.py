@@ -1,6 +1,6 @@
 """Contratos (offline) da retomada do Falcao no motor comum (``retomada=``, refs #9).
 
-A pasta nova ou vazia grava no formato comum (Parquet, ``manifest.json`` e
+A pasta nova ou vazia grava no formato comum (tabelas em JSON com gzip, ``manifest.json`` e
 ``indice.jsonl``), pelo laço de páginas comum ou pela divisão por data, e
 segue a regra única da retomada: a mesma busca continua sem pedir o que está
 gravado; outra busca, a pasta corrompida ou com arquivos alheios levanta

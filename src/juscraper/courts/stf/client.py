@@ -166,7 +166,7 @@ class STFScraper(HTTPScraper):
                 * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
                 * ``retomada`` (str | Path | None): Pasta da coleta retomável,
-                  no formato comum (cada página em Parquet, cada janela de
+                  no formato comum (cada página já lida, cada janela de
                   datas à parte). Sem ela, não grava arquivos. A pasta com a
                   coleta da mesma busca é retomada; a vazia ou ausente começa
                   uma coleta nova; a de outra busca, com o manifesto corrompido ou

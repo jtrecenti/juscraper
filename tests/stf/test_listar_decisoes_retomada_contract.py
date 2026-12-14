@@ -75,7 +75,7 @@ def test_queda_entre_a_tabela_e_o_indice_pede_a_pagina_de_novo(stf, tmp_path):
     linhas = arquivo_do_indice.read_text().splitlines()
     assert json.loads(linhas[-1])["pagina"] == 1
     arquivo_do_indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]))
-    assert list(tmp_path.rglob("*.parquet"))
+    assert list(tmp_path.rglob("*.json.gz"))
 
     source.before = None
     source.payloads.clear()
@@ -286,7 +286,7 @@ def test_residual_sem_data_e_janela_propria_na_pasta(stf, tmp_path, monkeypatch)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert [bool(sem_data(body)) for body in data_payloads(source)] == [True]
-    assert list((tmp_path / "partes" / "sem_data").glob("*.parquet"))
+    assert list((tmp_path / "partes" / "sem_data").glob("*.json.gz"))
 
 
 @responses.activate
