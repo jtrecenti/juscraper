@@ -1,0 +1,5 @@
+# Sem conversão de quebra de linha no checkout, em nenhum arquivo. O Git do
+# Windows vem com core.autocrlf=true e trocaria LF por CRLF em ~1.300 arquivos,
+# entre eles os samples (respostas reais, lidas byte a byte) e arquivos
+# conferidos por hash. Motivo e medição: CONTRIBUTING.md > Tests.
+* -text
