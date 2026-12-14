@@ -53,10 +53,7 @@ dependencies = [
     # versão, texto ausente sai como None nos métodos públicos, por
     # BaseScraper.__init_subclass__ (core/base.py).
     "cssselect>=1.2",
-    # 6.0 é a primeira com a libxml2 2.14: a 2.12 (lxml 5.0 a 5.3) registra um
-    # ERR_NO_MEMORY fatal falso no HTML cortado dentro de um atributo, que
-    # core/html.py recusa, e só a 2.14 decodifica o "&nbsp" sem ponto e vírgula
-    # do TJSP (CONTRIBUTING.md > Pisos das dependências).
+    # Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das dependências.
     "lxml>=6.0",
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",

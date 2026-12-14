@@ -67,16 +67,10 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # O pyproject.toml declara um piso para cada dependência da instalação padrão,
-  # mas o lock instala a versão mais nova, e as pernas acima nunca rodam os pisos.
-  # Esta perna troca as dependências de [project].dependencies pela menor versão
-  # que o pyproject aceita e roda a suíte offline. O --upgrade faz o uv trocar a
-  # versão do lock, que já satisfaz o requisito; as dependências delas sobem para
-  # a mais nova compatível, como na instalação de quem fixa os pisos. Roda no
-  # Python 3.11, o piso do requires-python, porque o pandas 2.0 só tem wheel até
-  # ele. O pandas 2.0 foi compilado contra o NumPy 1, e o NumPy 1.25 deprecou o
-  # np.find_common_type que o pandas 2.0.0 chama (o aviso vira erro pelo
-  # filterwarnings da suíte): o numpy fica no último 1.24, do tempo do pandas 2.0.0.
+  # Roda a suíte offline com cada dependência de [project].dependencies no piso
+  # do pyproject.toml, que as pernas acima, presas ao lock, nunca rodam. O porquê
+  # do Python 3.11, do --upgrade e do numpy fixado: CONTRIBUTING.md > Pisos das
+  # dependências.
   pytest-pisos:
     name: pytest (py3.11, pisos das dependências)
     runs-on: ubuntu-latest

@@ -20,7 +20,7 @@ WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
 # A única instalação fora do lock: a perna dos pisos troca as dependências da
-# instalação padrão pelo piso declarado no pyproject.toml (motivo do numpy no tests.yml).
+# instalação padrão pelo piso declarado no pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
 INSTALACAO_DOS_PISOS = 'uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "numpy==1.24.4"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
@@ -144,14 +144,14 @@ def test_toda_dependencia_da_instalacao_padrao_declara_piso():
     # primeira versão publicada do pacote (o numpy sem piso ia ao 1.3.0).
     sem_piso = [
         dep for dep in pyproject()["project"]["dependencies"]
-        if not any(spec.operator in {">=", "==", "~=", ">"} for spec in Requirement(dep).specifier)
+        if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)
     ]
     assert sem_piso == []
 
 
 def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     projeto = pyproject()
-    jobs = yaml.safe_load((RAIZ / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]
+    jobs = workflow("tests.yml")["jobs"]
     passos = jobs["pytest-pisos"]["steps"]
     # A perna roda no menor Python suportado (o motivo está no tests.yml).
     python_minimo = re.fullmatch(r">=\s*(\d+\.\d+)(?:\.\d+)?", projeto["project"]["requires-python"])
@@ -162,6 +162,8 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
     assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
+    # A receita para rodar a perna localmente é o mesmo comando.
+    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
 
 def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
