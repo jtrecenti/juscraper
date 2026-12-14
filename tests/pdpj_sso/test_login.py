@@ -1,6 +1,5 @@
 """Login gov.br com um Playwright falso (sem navegador nem rede)."""
 import asyncio
-import os
 import re
 import signal
 import subprocess
@@ -508,18 +507,23 @@ def ctrl_c_ativo():
 
 @pytest.fixture
 def ctrl_c_no_join(mocker):
-    """Manda o SIGINT do Ctrl-C 0,2 s depois que o chamador entra no ``join`` do worker.
+    """Manda um SIGINT do Ctrl-C 0,2 s depois que o chamador entra no ``join`` do worker.
 
-    O prazo conta a partir do ``join``, dentro do ``obter_credencial_govbr``: o
-    ``KeyboardInterrupt`` nao tem como sair do ``pytest.raises`` do teste.
+    O prazo conta a partir do primeiro ``join``, dentro do ``obter_credencial_govbr``:
+    o ``KeyboardInterrupt`` nao tem como sair do ``pytest.raises`` do teste. O chamador
+    repete o ``join`` com prazo curto; um sinal a cada volta sobraria para os testes seguintes.
     """
     join_original = threading.Thread.join
+    enviado = False
 
     def join(self, *args, **kwargs):
-        if threading.current_thread() is threading.main_thread():
-            # SIGINT real, como o do Ctrl-C: ``interrupt_main`` so marca o sinal, sem interromper a
-            # espera, e o ``worker.join()`` bloqueado seguiria ate o worker terminar.
-            threading.Timer(0.2, os.kill, args=(os.getpid(), signal.SIGINT)).start()
+        nonlocal enviado
+        if threading.current_thread() is threading.main_thread() and not enviado:
+            enviado = True
+            # SIGINT real, como o do Ctrl-C (``interrupt_main`` so marca o sinal, sem interromper a
+            # espera), entregue a thread do ``Timer`` e nao a principal: o pior caso do Ctrl-C do
+            # terminal, que o ``join`` sem prazo so veria quando o worker terminasse.
+            threading.Timer(0.2, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGINT)).start()
         return join_original(self, *args, **kwargs)
 
     mocker.patch.object(threading.Thread, "join", join)
@@ -666,18 +670,19 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     # interpretador. Medido do pai, o intervalo incluiria a partida do Python e
     # o import do juscraper, que sob carga passam do limite sozinhos. O
     # ``atexit`` serve de marca de saída porque o interpretador só o executa
-    # depois de esperar as threads que não são daemon. O Ctrl-C só sai quando
-    # o worker falso já está preso: com prazo fixo, um worker que demorasse a
-    # partir receberia o sinal antes de existir, e o teste passaria sem medir
-    # nada. Até o Python 3.12, o Ctrl-C que interrompe o ``join`` faz o
-    # ``threading`` liberar o lock do worker vivo e dá-lo por encerrado
-    # (tratamento do bpo-45274). O interpretador então sai sem esperar o
-    # worker, com ou sem daemon, e o tempo não denuncia um worker não daemon.
-    # Por isso o worker falso também informa se a própria thread é daemon, o
-    # que vale em toda versão. O filho reinstala o tratamento do Ctrl-C, pelo
-    # mesmo motivo da fixture ctrl_c_ativo: ele herda o SIGINT do pytest.
+    # depois de esperar as threads que não são daemon. O Ctrl-C só sai com o
+    # worker falso preso e a thread principal no ``join`` (conferido na pilha
+    # dela, não por prazo fixo, que sob carga chegaria cedo demais), e vai a
+    # outra thread, como o SIGINT do terminal pode ir no macOS. Até o Python
+    # 3.12, o Ctrl-C que interrompe o ``join`` faz o ``threading`` liberar o
+    # lock do worker vivo e dá-lo por encerrado (tratamento do bpo-45274). O
+    # interpretador então sai sem esperar o worker, com ou sem daemon, e o
+    # tempo não denuncia um worker não daemon. Por isso o worker falso também
+    # informa se a própria thread é daemon, o que vale em toda versão. O filho
+    # reinstala o tratamento do Ctrl-C, pelo mesmo motivo da fixture
+    # ctrl_c_ativo: ele herda o SIGINT do pytest.
     codigo = (
-        "import atexit, os, signal, sys, threading, time\n"
+        "import atexit, signal, sys, threading, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "from juscraper.aggregators._pdpj_sso import login\n"
         "worker_preso = threading.Event()\n"
@@ -686,11 +691,24 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "    worker_preso.set()\n"
         "    time.sleep(20)\n"
         "login._obter_credencial = credencial_presa\n"
+        "def principal_no_join():\n"
+        "    frame = sys._current_frames().get(threading.main_thread().ident)\n"
+        "    while frame is not None:\n"
+        "        if frame.f_code.co_name == 'join' and frame.f_code.co_filename == threading.__file__:\n"
+        "            return True\n"
+        "        frame = frame.f_back\n"
+        "    return False\n"
         "def ctrl_c():\n"
         "    worker_preso.wait()\n"
+        "    limite = time.monotonic() + 10\n"
+        "    while not principal_no_join():\n"
+        "        if time.monotonic() > limite:\n"
+        "            print('principal_fora_do_join', file=sys.stderr)\n"
+        "            return\n"
+        "        time.sleep(0.01)\n"
         "    inicio = time.monotonic()\n"
         "    atexit.register(lambda: print(f'saida_em={time.monotonic() - inicio:.3f}', file=sys.stderr))\n"
-        "    os.kill(os.getpid(), signal.SIGINT)\n"
+        "    signal.pthread_kill(threading.get_ident(), signal.SIGINT)\n"
         "threading.Thread(target=ctrl_c, daemon=True).start()\n"
         "login.obter_credencial_govbr(timeout=5)\n"
     )
@@ -698,6 +716,7 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
     )
 
+    assert "principal_fora_do_join" not in completado.stderr, completado.stderr
     assert "KeyboardInterrupt" in completado.stderr
     assert "worker_daemon=True" in completado.stderr, completado.stderr
     saida = re.search(r"saida_em=([\d.]+)", completado.stderr)

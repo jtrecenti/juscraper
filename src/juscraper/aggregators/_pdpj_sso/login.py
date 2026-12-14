@@ -58,6 +58,8 @@ _JANELA_FECHADA = "A janela do navegador foi fechada antes de o login terminar."
 ESPERA_PELA_PORTA = 30.0
 # Intervalo entre as leituras do arquivo da porta, no disco local; não é requisição ao portal.
 _INTERVALO_LEITURA_DA_PORTA = 0.2
+# Intervalo, em segundos, entre as conferencias do Ctrl-C enquanto o chamador espera o worker.
+_INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
 _NOMES_NAVEGADOR = (
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
@@ -143,7 +145,11 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
     concluiu = False
     try:
         worker.start()
-        worker.join()
+        # O ``join`` sem prazo nao ve o Ctrl-C que cai noutra thread (o macOS entrega o
+        # SIGINT a qualquer uma) ou logo antes do bloqueio; com prazo curto, o sinal
+        # pendente e conferido a cada volta.
+        while worker.is_alive():
+            worker.join(_INTERVALO_CONFERENCIA_CTRL_C)
         concluiu = True
     finally:
         if not concluiu:

@@ -212,6 +212,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- JusBR e PDPJ `auth_govbr()`: o Ctrl-C durante a espera pelo login devolve o controle na hora também quando o sinal chega a outra thread do processo (o macOS entrega o SIGINT a qualquer uma) ou um instante antes de a espera começar. Antes, nesses casos, o chamador ficava preso, com o navegador aberto, até o login terminar ou o prazo acabar.
 - eSAJ `cjpg`: a página recusada cita o erro, na mensagem do `ColetaParcialError`, com o `repr` e as notas, como as demais coletas parciais, e não só pelo texto.
 - Falcão `listar_decisoes`: o erro ao apagar a pasta temporária vazia, depois de uma coleta que falhou sem página, não troca mais o erro da coleta.
 - `pickle` e `copy.deepcopy` do raspador: os do eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP), o TRF1, o TRF3, o TRF5, o TJPE, o Falcão, o JusBR, o PDPJ e o STM passam a aceitá-los, como os demais já aceitavam; antes, levantavam `TypeError: cannot pickle '_thread.RLock' object`, e o raspador não ia, por exemplo, a um worker de `multiprocessing`. A cópia espera `sleep_time` a partir do último pedido do original.
