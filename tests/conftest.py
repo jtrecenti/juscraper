@@ -122,6 +122,20 @@ def pausas(mocker) -> list[float]:
 
 
 @pytest.fixture
+def ctrl_c_ativo():
+    """Garante o tratamento padrão do Ctrl-C durante o teste, e o restaura depois.
+
+    O pytest rodado em segundo plano (job com ``&`` num shell não interativo)
+    herda o SIGINT ignorado, e o Python não instala o ``default_int_handler``
+    nesse caso: o SIGINT que o teste manda se perderia, e ele falharia sem
+    relação com o código testado.
+    """
+    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, anterior)
+
+
+@pytest.fixture
 def tls_real():
     """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
 
@@ -192,20 +206,6 @@ def _sem_rede_externa(monkeypatch, request):
             "simule a resposta com ``responses`` ou marque o teste ``integration``.",
             pytrace=False,
         )
-
-
-@pytest.fixture
-def ctrl_c_ativo():
-    """Garante o tratamento padrao do Ctrl-C durante o teste, e o restaura depois.
-
-    O pytest rodado em segundo plano (job com ``&`` num shell nao interativo)
-    herda o SIGINT ignorado, e o Python nao instala o ``default_int_handler``
-    nesse caso: o SIGINT do teste se perderia e ele falharia sem relacao com o
-    codigo testado.
-    """
-    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
-    yield
-    signal.signal(signal.SIGINT, anterior)
 
 
 @pytest.fixture

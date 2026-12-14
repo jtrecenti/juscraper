@@ -6,7 +6,7 @@ import time
 import pytest
 
 from juscraper.core.thread_interrompivel import rodar_em_thread_interrompivel
-from tests._ctrl_c import enviar_ctrl_c_na_espera
+from tests._ctrl_c import ctrl_c_na_espera
 
 
 def _nunca_chamado() -> None:
@@ -49,14 +49,14 @@ def test_ctrl_c_noutra_thread_interrompe_a_espera_e_chama_ao_interromper():
         preso.set()
         interrompido.wait(10)
 
-    falha_do_envio = enviar_ctrl_c_na_espera(preso, rodar_em_thread_interrompivel)
     inicio = time.monotonic()
-    try:
-        with pytest.raises(KeyboardInterrupt):
-            rodar_em_thread_interrompivel(funcao, nome="juscraper-teste", ao_interromper=ao_interromper)
-        decorrido = time.monotonic() - inicio
-    finally:
-        interrompido.set()
+    with ctrl_c_na_espera(preso, rodar_em_thread_interrompivel) as falha_do_envio:
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                rodar_em_thread_interrompivel(funcao, nome="juscraper-teste", ao_interromper=ao_interromper)
+            decorrido = time.monotonic() - inicio
+        finally:
+            interrompido.set()
 
     assert not falha_do_envio, falha_do_envio
     assert decorrido < 5

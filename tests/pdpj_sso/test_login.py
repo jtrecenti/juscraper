@@ -498,21 +498,23 @@ def ctrl_c_no_join(mocker):
     O prazo conta a partir do primeiro ``join``, dentro do ``obter_credencial_govbr``:
     o ``KeyboardInterrupt`` nao tem como sair do ``pytest.raises`` do teste. O chamador
     repete o ``join`` com prazo curto; um sinal a cada volta sobraria para os testes seguintes.
+    O ``Timer`` que nao disparou ate o fim do teste (um teste que falhou antes do prazo) e
+    cancelado, para o sinal nao cair no teste seguinte.
     """
     join_original = threading.Thread.join
-    enviado = False
+    # SIGINT real, como o do Ctrl-C (``interrupt_main`` so marca o sinal, sem interromper a
+    # espera), entregue a thread do ``Timer`` e nao a principal: o pior caso do Ctrl-C do
+    # terminal, que o ``join`` sem prazo so veria quando o worker terminasse.
+    timer = threading.Timer(0.2, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGINT))
 
     def join(self, *args, **kwargs):
-        nonlocal enviado
-        if threading.current_thread() is threading.main_thread() and not enviado:
-            enviado = True
-            # SIGINT real, como o do Ctrl-C (``interrupt_main`` so marca o sinal, sem interromper a
-            # espera), entregue a thread do ``Timer`` e nao a principal: o pior caso do Ctrl-C do
-            # terminal, que o ``join`` sem prazo so veria quando o worker terminasse.
-            threading.Timer(0.2, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGINT)).start()
+        if threading.current_thread() is threading.main_thread() and timer.ident is None:  # ainda nao iniciado
+            timer.start()
         return join_original(self, *args, **kwargs)
 
     mocker.patch.object(threading.Thread, "join", join)
+    yield
+    timer.cancel()
 
 
 @pytest.mark.usefixtures("ctrl_c_ativo", "ctrl_c_no_join")
@@ -666,7 +668,7 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     # tempo não denuncia um worker não daemon. Por isso o worker falso também
     # informa se a própria thread é daemon, o que vale em toda versão. O filho
     # reinstala o tratamento do Ctrl-C, pelo mesmo motivo da fixture
-    # ctrl_c_ativo: ele herda o SIGINT do pytest.
+    # ctrl_c_ativo (tests/conftest.py): ele herda o SIGINT do pytest.
     codigo = (
         "import atexit, signal, sys, threading, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"

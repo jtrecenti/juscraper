@@ -11,7 +11,8 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from types import CodeType
 from typing import Any
 
@@ -26,10 +27,13 @@ def _espera_o_worker(thread: int, codigo: CodeType) -> bool:
     return codigo in codigos and threading.Thread.start.__code__ not in codigos
 
 
-def enviar_ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any]) -> list[str]:
+@contextmanager
+def ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any]) -> Iterator[list[str]]:
     """Manda o SIGINT quando ``preso`` estiver marcado e a thread atual esperar o worker.
 
-    Chamar da thread que vai esperar, logo antes da chamada testada.
+    Entrar no bloco da thread que vai esperar, logo antes da chamada testada. Ao
+    sair do bloco, o sinal que ainda nao saiu (teste que falhou antes) nao sai mais,
+    para nao cair no teste seguinte.
 
     Args:
         preso: Marcado pelo worker falso quando fica preso.
@@ -37,10 +41,11 @@ def enviar_ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any
             Nao o helper de ``core``: contra o codigo de antes dele, o sinal nao
             sairia, e o teste falharia sem provar nada sobre o Ctrl-C.
 
-    Returns:
+    Yields:
         Lista, vazia se o sinal saiu, onde a thread do envio anota por que nao o mandou.
     """
     principal = threading.get_ident()
+    encerrado = threading.Event()
     falhas: list[str] = []
 
     def ctrl_c() -> None:
@@ -49,11 +54,15 @@ def enviar_ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any
             return
         limite = time.monotonic() + 10
         while not _espera_o_worker(principal, dentro_de.__code__):
-            if time.monotonic() > limite:
+            if encerrado.is_set() or time.monotonic() > limite:
                 falhas.append("a thread principal nao chegou a esperar o worker")
                 return
             time.sleep(0.01)
-        signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+        if not encerrado.is_set():
+            signal.pthread_kill(threading.get_ident(), signal.SIGINT)
 
     threading.Thread(target=ctrl_c, daemon=True).start()
-    return falhas
+    try:
+        yield falhas
+    finally:
+        encerrado.set()

@@ -13,7 +13,7 @@ import juscraper as jus
 from juscraper.core import waf
 from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
 from juscraper.courts.stf.download import BASE_URL
-from tests._ctrl_c import enviar_ctrl_c_na_espera
+from tests._ctrl_c import ctrl_c_na_espera
 from tests._helpers import load_sample
 
 
@@ -158,15 +158,15 @@ def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocke
     mocker.patch.object(_Page, "goto", goto_preso)
     mocker.patch.object(browser, "close", fechar_e_avisar)
 
-    falha_do_envio = enviar_ctrl_c_na_espera(preso, waf.obter_waf_token)
     inicio = time.monotonic()
-    try:
-        # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
-        with pytest.raises(KeyboardInterrupt):
-            obter_waf_token(timeout=1)
-        decorrido = time.monotonic() - inicio
-    finally:
-        liberar.set()
+    with ctrl_c_na_espera(preso, waf.obter_waf_token) as falha_do_envio:
+        try:
+            # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
+            with pytest.raises(KeyboardInterrupt):
+                obter_waf_token(timeout=1)
+            decorrido = time.monotonic() - inicio
+        finally:
+            liberar.set()
 
     assert not falha_do_envio, falha_do_envio
     assert decorrido < 5
