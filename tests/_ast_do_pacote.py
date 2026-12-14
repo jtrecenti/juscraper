@@ -117,12 +117,17 @@ def getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
 def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
     """``import modulo``, ``import modulo.x`` ou ``from modulo[.x] import ...``, com ou sem ``as``.
 
-    O import relativo (``from .modulo import ...``) não conta: ``modulo`` é o
-    nome absoluto.
+    ``modulo`` pode ter ponto (``lxml.cssselect``), e então conta também
+    ``from lxml import cssselect``. O import relativo (``from .modulo import ...``)
+    não conta: ``modulo`` é o nome absoluto.
     """
     if isinstance(no, ast.Import):
-        return any(alias.name.split(".")[0] == modulo for alias in no.names)
-    return isinstance(no, ast.ImportFrom) and no.level == 0 and (no.module or "").split(".")[0] == modulo
+        nomes = [alias.name for alias in no.names]
+    elif isinstance(no, ast.ImportFrom) and no.level == 0 and no.module:
+        nomes = [no.module, *(f"{no.module}.{alias.name}" for alias in no.names)]
+    else:
+        return False
+    return any(nome == modulo or nome.startswith(f"{modulo}.") for nome in nomes)
 
 
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:

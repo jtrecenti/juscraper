@@ -1,23 +1,14 @@
 """Guarda de desempenho dos parsers HTML pesados (#1061).
 
-O #1061 trocou o ``BeautifulSoup(..., "html.parser")`` por ``lxml.html`` nos
-parsers, que ficaram 5 a 19 vezes mais rápidos. A volta ao bs4, ou uma
-travessia quadrática como era a da ``parse_arvore``, passaria nos outros
-testes sem aviso.
-
-Cada caso mede, na mesma rodada e alternando, o parser e o parse puro do mesmo
-HTML pelo ``lxml.html.document_fromstring``, que serve de régua: a razão entre
-os dois desconta a velocidade da máquina e a carga do momento. O teste reprova
-quando a razão passa de ``MARGEM`` vezes a razão-base do caso
-(``RAZAO_BASE``). Medida acima do limite é refeita com mais rodadas antes de
-reprovar, para que uma pausa da máquina não vire alarme.
-
-O que fazer quando reprova está em ``CONTRIBUTING.md`` > **Leitura de HTML
-(`lxml.html` e `juscraper.core.html`)**. A guarda estática do mesmo assunto
-(``BeautifulSoup``, ``.cssselect``) fica em ``tests/test_html_pelo_core.py``.
+Cada caso mede, alternando na mesma rodada, o parser e o parse puro do mesmo
+HTML por ``lxml.html.document_fromstring``, e reprova quando a razão entre os
+dois passa de ``MARGEM`` vezes a razão-base do caso (``RAZAO_BASE``). O que a
+guarda mede, os números e o que fazer quando ela reprova estão em
+``CONTRIBUTING.md`` > **Leitura de HTML** > **Guarda de desempenho**.
 """
 
 import gc
+import math
 import re
 import time
 from collections.abc import Callable
@@ -51,8 +42,6 @@ RAZAO_BASE: dict[str, float] = {
     "trf6_cpopg": 1.6,
 }
 
-AMOSTRAS = Path(__file__).parent
-
 
 @dataclass(frozen=True)
 class Caso:
@@ -68,20 +57,17 @@ def _arvore_grande() -> str:
     com o quadrado do tamanho.
     """
     html = load_sample("tjsp", "arvore/classes_1_min.html")
-    raiz = re.search(r'(<ul class="tree root[^>]*>)(.*)(</ul>\s*</div>)', html, re.S)
+    raiz = re.search(r'<ul class="tree root[^>]*>(.*)</ul>\s*</div>', html, re.S)
     assert raiz is not None
-    corpo = raiz.group(2)
-    primeiro_ramo = corpo.index("<ul>") + len("<ul>")
-    return "".join(
-        [html[: raiz.start()], raiz.group(1), corpo[:primeiro_ramo], corpo * 150, corpo[primeiro_ramo:],
-         raiz.group(3), html[raiz.end():]]
-    )
+    primeiro_ramo = raiz.start(1) + raiz.group(1).index("<ul>") + len("<ul>")
+    return html[:primeiro_ramo] + raiz.group(1) * 150 + html[primeiro_ramo:]
 
 
 def _caso(nome: str) -> Caso:
     if nome == "tjms_cjsg":
-        pagina = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html").decode("latin1")
-        return Caso(lambda: cjsg_ler_paginas([pagina]), pagina.encode("latin1"))
+        bruto = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
+        pagina = bruto.decode("latin1")
+        return Caso(lambda: cjsg_ler_paginas([pagina]), bruto)
     if nome == "stm_cjsg":
         pagina = load_sample("stm", "cjsg/results_normal_page_01.html")
         return Caso(lambda: stm_cjsg_parse([pagina]), pagina.encode())
@@ -89,7 +75,7 @@ def _caso(nome: str) -> Caso:
         arvore = _arvore_grande()
         return Caso(lambda: parse_arvore(arvore), arvore.encode())
     if nome == "tjsp_cposg":
-        caminho = AMOSTRAS / "tjsp" / "samples" / "cposg" / "show_com_incidentes.html"
+        caminho = Path(__file__).parent / "tjsp" / "samples" / "cposg" / "show_com_incidentes.html"
         return Caso(lambda: cposg_parse_single_html(caminho), caminho.read_bytes())
     if nome == "trf6_cpopg":
         pagina = load_sample("trf6", "cpopg/detail_normal.html", encoding="latin1")
@@ -97,7 +83,7 @@ def _caso(nome: str) -> Caso:
     raise AssertionError(nome)
 
 
-def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float) -> float:
+def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> float:
     """Menor tempo do parser / menor tempo do parse puro, com as duas medidas alternadas e o GC parado.
 
     Para antes das ``rodadas`` quando, depois de ``RODADAS_ANTES_DE_DESISTIR``,
