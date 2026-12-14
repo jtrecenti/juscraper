@@ -94,10 +94,12 @@ jobs:
           JUSCRAPER_EXIGE_EXTRAS: "1"
         run: uv run --no-sync pytest -n auto
 
-  # A suíte offline no Windows, que as pernas acima não cobrem. As wheels de
-  # Windows do lxml trazem outra libxml2 que as de Linux e macOS (CONTRIBUTING.md
-  # > Leitura de HTML > Versão da libxml2); o passo abaixo a imprime, para que
-  # a troca de versão da wheel apareça no log.
+  # A suíte offline no Windows, que as pernas acima não cobrem. Por ora é
+  # informativa, fora dos `Testes obrigatórios`, até as falhas de portabilidade
+  # serem corrigidas (CONTRIBUTING.md > Tests). As wheels de Windows do lxml
+  # trazem outra libxml2 que as de Linux e macOS (CONTRIBUTING.md > Leitura de
+  # HTML > Versão da libxml2); o passo abaixo a imprime, para que a troca de
+  # versão da wheel apareça no log.
   pytest-windows:
     name: pytest (windows-latest, py3.13)
     runs-on: windows-latest
@@ -115,10 +117,6 @@ jobs:
         run: uv sync --frozen --extra dev
       - name: Mostrar a versão da libxml2 do lxml
         run: uv run python -c "from lxml import etree; print('LIBXML_VERSION', etree.LIBXML_VERSION)"
-      - name: Medir as quebras de linha do checkout
-        run: |
-          git config --show-origin --get core.autocrlf || echo "core.autocrlf sem valor"
-          git ls-files --eol | awk '{print $1, $2}' | sort | uniq -c
       - name: Rodar a suíte offline
         run: uv run pytest -n auto
 
