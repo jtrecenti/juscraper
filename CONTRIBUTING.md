@@ -158,6 +158,8 @@ Cada dependência de `[project].dependencies` declara um piso (`>=`), e a perna 
 
 **Regra:** dependência nova na instalação padrão, ou piso mudado, passa pela perna dos pisos, que a pega sozinha. Antes do PR, rode-a localmente num ambiente à parte, sem tocar no `.venv` do projeto: `UV_PROJECT_ENVIRONMENT=<pasta> uv sync --frozen --extra dev -p 3.11`, depois `VIRTUAL_ENV=<pasta> uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "numpy==1.24.4"`, e rode com `UV_PROJECT_ENVIRONMENT=<pasta> uv run --no-sync pytest -n auto` (cerca de 1 minuto num Mac M-series). O piso que não passa sobe para a menor versão que passa, ou o código é corrigido, quando a correção é pequena e a versão antiga vale a pena; subir piso vai para o `CHANGELOG.md`. Instalar o projeto com `uv pip install -e .[dev]` fora do lock traz outras versões dos plugins do pytest (o `pytest-asyncio` novo quebra a coleta).
 
+O piso do lxml é a 6.0, a primeira com a libxml2 2.14. Medido em 14/12/2026 no Python 3.11: com o lxml 5.0 a 5.3 (libxml2 2.12), 34 testes do STM e da conferência de páginas falham, porque a libxml2 2.12 registra um `ERR_NO_MEMORY` fatal falso no HTML que acaba no meio de um atributo (o trecho da contagem do STM), e `juscraper.core.html` recusa a página; com o lxml 5.4 (libxml2 2.13), 2 testes do `cposg` do TJSP falham, porque só a libxml2 2.14 decodifica o `&nbsp` sem ponto e vírgula que o TJSP põe antes do nome do advogado.
+
 ### Pirâmide de testes
 
 | Camada | Sufixo do arquivo | Marker | Quando construir |
