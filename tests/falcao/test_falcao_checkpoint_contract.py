@@ -288,6 +288,19 @@ def test_resposta_sem_documentos_e_requisitada_de_novo(falcao, tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("copia_da_trava")
+def test_retomada_no_mesmo_processo_com_copia_da_trava_aberta(falcao, tmp_path):
+    """A cópia da trava que um filho de ``fork`` herda não recusa a retomada da coleta interrompida."""
+    checkpoint = tmp_path / "coleta"
+    _interromper_na_pagina_3(falcao, checkpoint, total=30)
+    _register("acordaos", total=30, pagina=3)
+
+    falcao.listar_decisoes_download("dano moral", retomada=checkpoint)
+
+    assert _paginas_pedidas() == [3]
+
+
+@responses.activate
 def test_checkpoint_completo_nao_requisita_pagina_alem_do_total(falcao, tmp_path):
     checkpoint = tmp_path / "coleta"
     for pagina in (1, 2):

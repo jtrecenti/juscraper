@@ -131,31 +131,58 @@ def arquivos_alheios(pasta: Path) -> list[str]:
     return sorted(item.name for item in pasta.iterdir() if item.name not in sobras)
 
 
-def _travar(arquivo: TextIO) -> None:
-    """Trava exclusiva e sem espera; a do sistema termina também quando o processo morre."""
-    if sys.platform == "win32":  # pragma: no cover - Windows
-        import msvcrt  # noqa: PLC0415 - só no Windows
+class TravaDaPasta:
+    """A trava exclusiva do arquivo :data:`TRAVA`, de :func:`travar_pasta` até :meth:`close`."""
 
-        msvcrt.locking(arquivo.fileno(), msvcrt.LK_NBLCK, 1)
-    else:
-        import fcntl  # noqa: PLC0415 - só em Unix; no topo, quebraria o import no Windows
+    def __init__(self, arquivo: TextIO) -> None:
+        """Trava ``arquivo`` sem esperar; a do sistema termina também quando o processo morre.
 
-        fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        Raises:
+            OSError: Outra execução já trava o arquivo.
+        """
+        self._arquivo = arquivo
+        self._processo = os.getpid()
+        self._trancar(travar=True)
+
+    def close(self) -> None:
+        """Solta a trava e fecha o arquivo; de novo, não faz nada.
+
+        O ``flock`` é da abertura do arquivo, que o filho de ``fork`` herda: só
+        fechar deixaria a pasta travada enquanto ele tivesse a cópia. O
+        ``LOCK_UN`` solta todas as cópias, e só o processo que travou o manda.
+        """
+        if self._arquivo.closed:
+            return
+        try:
+            if os.getpid() == self._processo:
+                self._trancar(travar=False)
+        finally:
+            self._arquivo.close()
+
+    def _trancar(self, *, travar: bool) -> None:
+        if sys.platform == "win32":  # pragma: no cover - Windows
+            import msvcrt  # noqa: PLC0415 - só no Windows
+
+            if travar:  # fechar solta a trava do Windows, e o filho não herda o arquivo
+                msvcrt.locking(self._arquivo.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415 - só em Unix; no topo, quebraria o import no Windows
+
+            fcntl.flock(self._arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB if travar else fcntl.LOCK_UN)
 
 
-def travar_pasta(pasta: Path) -> TextIO:
-    """Trava a ``pasta`` (pelo arquivo :data:`TRAVA`) contra outra execução; feche o arquivo devolvido para liberar.
+def travar_pasta(pasta: Path) -> TravaDaPasta:
+    """Trava a ``pasta`` (pelo arquivo :data:`TRAVA`) contra outra execução; feche a trava devolvida para liberar.
 
     Raises:
         PastaRecusadaError: Outra execução já trava a pasta.
     """
-    trava = (pasta / TRAVA).open("a", encoding="utf-8")
+    arquivo = (pasta / TRAVA).open("a", encoding="utf-8")
     try:
-        _travar(trava)
+        return TravaDaPasta(arquivo)
     except OSError as exc:
-        trava.close()
+        arquivo.close()
         raise PastaRecusadaError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
-    return trava
 
 
 def arquivo_da_tabela(arquivo: str, nome: str) -> str:
@@ -172,7 +199,7 @@ class _Pasta:
     unidade: str
     manifesto: dict[str, Any]
     indice: Indice
-    trava: TextIO | None
+    trava: TravaDaPasta | None
     _arquivo_do_indice: TextIO | None = field(default=None, init=False)
 
     @property
