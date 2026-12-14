@@ -7,7 +7,7 @@ name = "juscraper"
 version = "0.7.0"
 description = "Raspador de tribunais e outros sistemas relacionados ao poder judiciário."
 readme = "README.md"
-requires-python = ">=3.11.5"
+requires-python = ">=3.11"
 license = {file = "LICENSE"}
 authors = [
     {name = "Julio Trecenti", email = "jtrecenti@gmail.com"},
@@ -343,6 +343,15 @@ allow-star-arg-any = true
 # chama git, uv e o próprio Python com argumentos montados no script (o bandit
 # também só confere src/).
 "scripts/**" = ["T201", "S603", "S607"]
+
+[tool.uv]
+# O lock cobre só Python >= 3.11.5. O beautifulsoup4 dos extras dev e docs
+# (direto, e pelo types-lxml e pelo nbconvert) puxa a soupsieve, cuja 4.0, que
+# corrige os alertas GHSA-mmhr-3c5m-f64f, GHSA-6655-6qjp-jx7x e
+# GHSA-7g44-g9rc-x53w, não instala em 3.11.0 a 3.11.4; sem este recorte o lock
+# voltaria a ter a soupsieve 2.10 para essa faixa. A instalação padrão não tem
+# BeautifulSoup e continua aceitando qualquer 3.11.
+environments = ["python_full_version >= '3.11.5' and sys_platform != 'emscripten'"]
 
 [tool.mypy]
 python_version = "3.11"

@@ -19,7 +19,7 @@ from juscraper.core.html import HtmlElement, css_first, css_select, element_text
 
 _PROCESS_LABELS = {
     # Visible label -> output key. Labels carry HTML entities in raw bytes
-    # (``N&uacute;mero``); BS4 decodes them when ``get_text`` runs.
+    # (``N&uacute;mero``); lxml decodes them while parsing.
     "Número Processo": "processo",
     "Data da Distribuição": "data_distribuicao",
     "Classe Judicial": "classe",
