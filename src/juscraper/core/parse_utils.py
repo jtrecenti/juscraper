@@ -172,7 +172,7 @@ def _linhas_do_html(
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
     text = _SEM_TEXTO_RE.sub("", text)
     if preservar_quebras:
-        text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", _SEPARADOR_DE_LINHA)
+        text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
     text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
     text = _TAG_ABERTA_RE.sub("", _TAG_CELULA_RE.sub(" ", text))
     if decode_entities:

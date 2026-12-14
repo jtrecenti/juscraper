@@ -106,15 +106,19 @@ def test_cjsg_converte_datas_com_fusos_mistos_sem_alterar_o_dia_civil(mocker):
     assert pd.isna(dataframe.loc[2, "data_publicacao"])
 
 
-def test_cjsg_parse_preserva_datas_dos_formatos_do_portal():
-    paginas = [
-        json.loads(load_sample("tjmt", "cjsg/results_normal_page_01.json")),
-        json.loads(load_sample("tjmt", "cjsg/janela_publicacao.json")),
-    ]
-    tabela = TJMTScraper().cjsg_parse(paginas)
+@pytest.mark.parametrize(
+    ("amostra", "julgamento", "publicacao"),
+    [
+        ("results_normal_page_01.json", date(2017, 7, 19), date(2017, 7, 24)),
+        ("janela_publicacao.json", date(2025, 3, 10), date(2025, 3, 13)),
+    ],
+)
+def test_cjsg_parse_preserva_datas_dos_formatos_do_portal(amostra, julgamento, publicacao):
+    pagina = json.loads(load_sample("tjmt", f"cjsg/{amostra}"))
+    tabela = TJMTScraper().cjsg_parse([pagina])
 
-    assert tabela["data_julgamento"].tolist()[:2] == [date(2017, 7, 19), date(2025, 3, 10)]
-    assert tabela["data_publicacao"].tolist()[:2] == [date(2017, 7, 24), date(2025, 3, 13)]
+    assert tabela.loc[0, "data_julgamento"] == julgamento
+    assert tabela.loc[0, "data_publicacao"] == publicacao
 
 
 def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
@@ -127,8 +131,7 @@ def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
 
     tabela = TJMTScraper().cjsg_parse([_pagina(primeiro, segundo)])
 
-    assert tabela["data_julgamento"].isna().tolist() == [True, False]
-    assert tabela["data_publicacao"].isna().tolist() == [True, False]
+    assert tabela.loc[0, ["data_julgamento", "data_publicacao"]].isna().all()
     assert tabela.loc[1, "data_julgamento"] == date(2024, 2, 29)
     assert tabela.loc[1, "data_publicacao"] == date(2024, 3, 1)
 
