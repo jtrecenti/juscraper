@@ -19,7 +19,7 @@ import warnings
 from datetime import date
 from typing import Any
 
-import bs4
+import lxml.html
 import pytest
 import requests
 import responses
@@ -163,14 +163,15 @@ def test_divisao_le_cada_pagina_da_lista_uma_vez(mocker, monkeypatch):
     _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
     # Toda leitura da página, inclusive a de um helper fora do TJPE (a contagem de ``utils.pagination``).
     leituras_da_lista = 0
-    iniciar = bs4.BeautifulSoup.__init__
+    ler_html = lxml.html.document_fromstring
 
-    def contar(self, markup="", *args, **kwargs):
+    def contar(markup, *args, **kwargs):
         nonlocal leituras_da_lista
-        leituras_da_lista += "resultadoDataTable" in str(markup)
-        iniciar(self, markup, *args, **kwargs)
+        trecho = markup.decode("utf-8", errors="ignore") if isinstance(markup, bytes) else str(markup)
+        leituras_da_lista += "resultadoDataTable" in trecho
+        return ler_html(markup, *args, **kwargs)
 
-    monkeypatch.setattr(bs4.BeautifulSoup, "__init__", contar)
+    monkeypatch.setattr(lxml.html, "document_fromstring", contar)
 
     with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram"):
         brutos = _cjsg_download()

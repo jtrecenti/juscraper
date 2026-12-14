@@ -2,8 +2,8 @@
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
@@ -16,57 +16,47 @@ def _extract_field(text: str, field: str) -> str | None:
     return None
 
 
-def _parse_item(item_div: Tag) -> dict:
+def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None) -> dict:
+    campos: dict = {"inteiro_teor": full_text}
+    if processo := re.search(r"PROCESSO\s*(?:N[oº°]?\s*:?\s*)?(\d[\d.-]+)", full_text, re.IGNORECASE):
+        campos["processo"] = processo.group(1).strip()
+    if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
+        campos["classe"] = classe.group(1).strip()
+    if assunto := re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE):
+        campos["assunto"] = assunto.group(1).strip()
+    if ementa_match := re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL):
+        campos["ementa"] = ementa_match.group(1).strip()
+    elif summary_div is not None:
+        campos["ementa"] = normalizar_texto(element_text(summary_div, strip=True)[:2000])
+    return campos
+
+
+def _texto_direto(div: HtmlElement) -> str | None:
+    if div.text is not None:
+        return div.text
+    return next((c.tail for c in div if c.tail is not None), None)
+
+
+def _parse_item(item_div: HtmlElement) -> dict:
     """Parse a single result item from the TJPI search page."""
     result = {}
 
-    # Get badge (type of decision)
-    badge = item_div.find("span", class_=lambda c: c and "badge" in c)
-    if badge:
-        result["tipo"] = badge.get_text(strip=True)
+    badge = next((s for s in item_div.iter("span") if "badge" in (s.get("class") or "")), None)
+    if badge is not None:
+        result["tipo"] = element_text(badge, strip=True)
 
-    # Get publication date from h6
-    h6 = item_div.find("h6")
-    if h6:
-        text = h6.get_text(strip=True)
-        date_match = re.search(r"(\d{2}/\d{2}/\d{4})", text)
-        if date_match:
-            result["data_publicacao"] = date_match.group(1)
+    h6 = next(item_div.iter("h6"), None)
+    if h6 is not None and (date_match := re.search(r"(\d{2}/\d{2}/\d{4})", element_text(h6, strip=True))):
+        result["data_publicacao"] = date_match.group(1)
 
-    # Get visible summary
-    summary_div = item_div.find("div", class_="text-justify")
-    if summary_div:
-        # Get only the direct text, not hidden children
-        visible_text = summary_div.find(string=True, recursive=False)
-        if visible_text:
-            result["resumo"] = normalizar_texto(visible_text.strip())
+    summary_div = css_first(item_div, "div.text-justify")
+    if summary_div is not None and (visible_text := _texto_direto(summary_div)):
+        result["resumo"] = normalizar_texto(visible_text.strip())
 
-    # Get hidden full text (contains the complete decision)
-    hidden_div = item_div.select_one("div.d-none")
-    if hidden_div:
-        full_text = normalizar_texto(hidden_div.get_text(strip=True))
-        result["inteiro_teor"] = full_text
-
-        # Extract structured fields from full text
-        processo = re.search(r"PROCESSO\s*(?:N[oº°]?\s*:?\s*)?(\d[\d.-]+)", full_text, re.IGNORECASE)
-        if processo:
-            result["processo"] = processo.group(1).strip()
-
-        classe = re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE)
-        if classe:
-            result["classe"] = classe.group(1).strip()
-
-        assunto = re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE)
-        if assunto:
-            result["assunto"] = assunto.group(1).strip()
-
-        # Extract ementa
-        ementa_match = re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL)
-        if ementa_match:
-            result["ementa"] = ementa_match.group(1).strip()
-        elif summary_div:
-            # Fallback: use visible summary as ementa
-            result["ementa"] = normalizar_texto(summary_div.get_text(strip=True)[:2000])
+    hidden_div = css_first(item_div, "div.d-none")
+    if hidden_div is not None:
+        full_text = normalizar_texto(element_text(hidden_div, strip=True))
+        result.update(_extrair_campos_inteiro_teor(full_text, summary_div))
 
     return result
 
@@ -89,8 +79,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """
     registros = []
     for html in resultados_brutos:
-        soup = BeautifulSoup(html, "html.parser")
-        items = soup.find_all("div", attrs={"data-controller": "clipboard reveal"})
+        doc = parse_html(html)
+        items = css_select(doc, 'div[data-controller="clipboard reveal"]')
         for item in items:
             registro = _parse_item(item)
             if registro:

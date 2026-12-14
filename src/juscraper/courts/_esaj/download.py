@@ -32,12 +32,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
+from ...core.html import HtmlElement, parse_html
 from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
-from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
+from .parse import (
+    _raise_page_error,
+    cjsg_chaves,
+    cjsg_ler_paginas,
+    cjsg_n_itens,
+    cjsg_n_pags,
+    cjsg_n_results,
+)
 
 if TYPE_CHECKING:
     import requests
@@ -158,7 +165,7 @@ def download_cjsg_pages(
     inp: InputCJSGEsajBase,
     body: dict,
     download_path: str,
-    get_n_pags_callback: Callable[[Tag], int],
+    get_n_pags_callback: Callable[[HtmlElement], int],
 ) -> str:
     """Faz o fluxo de dois passos do cjsg do eSAJ e grava os HTMLs brutos.
 
@@ -177,8 +184,8 @@ def download_cjsg_pages(
         download_path: Pasta base; os arquivos vão para
             ``<download_path>/cjsg/<AAAAMMDDhhmmss>_<sufixo>/cjsg_NNNNN.html``.
         get_n_pags_callback: Função que recebe a primeira página já lida
-            (``Tag``) e devolve o total de páginas. Pode tirar as linhas da
-            sopa (:func:`~juscraper.courts._esaj.parse.contar_pelo_texto`); as
+            (``HtmlElement``) e devolve o total de páginas. Pode tirar as linhas da
+            árvore (:func:`~juscraper.courts._esaj.parse.contar_pelo_texto`); as
             linhas e chaves da conferência são lidas antes.
 
     Returns:
@@ -198,7 +205,7 @@ def download_cjsg_pages(
 
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da sopa.
-    primeira = BeautifulSoup(first_html, "html.parser")
+    primeira = parse_html(first_html)
     n_itens_1, chaves_1 = cjsg_n_itens(primeira), cjsg_chaves(primeira)
     n_pags = get_n_pags_callback(primeira)
 
@@ -233,7 +240,7 @@ def download_cjsg_pages(
         )
         for pag in progresso:
             resp = _pedir_pagina_cjsg(scraper, tipo_decisao, pag)
-            soup = BeautifulSoup(resp.text, "html.parser")
+            soup = parse_html(resp.text)
             _raise_page_error(soup)
             conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
             _gravar_pagina_cjsg(path, pag, resp.text)
@@ -264,7 +271,7 @@ def baixar_cjsg_na_retomada(
         A pasta da ``retomada``.
     """
     first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
-    primeira = BeautifulSoup(first_html, "html.parser")  # uma leitura só, para as páginas e o total
+    primeira = parse_html(first_html)  # uma leitura só, para as páginas e o total
     n_pags = cjsg_n_pags(
         primeira, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
     )
@@ -310,7 +317,7 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
 
 
 def itens_da_pagina_esaj(
-    n_itens: Callable[[Tag], int | None], chaves: Callable[[Tag], list[str]]
+    n_itens: Callable[[HtmlElement], int | None], chaves: Callable[[HtmlElement], list[str]]
 ) -> Callable[[str], tuple[int, list[str]] | None]:
     """O gancho ``itens_da_pagina`` do laço comum para o cjsg e o cjpg do eSAJ, com uma leitura só da página.
 
@@ -319,7 +326,7 @@ def itens_da_pagina_esaj(
     """
 
     def itens(pagina: str) -> tuple[int, list[str]] | None:
-        soup = BeautifulSoup(pagina, "html.parser")
+        soup = parse_html(pagina)
         _raise_page_error(soup)
         n = n_itens(soup)
         return None if n is None else (n, chaves(soup))

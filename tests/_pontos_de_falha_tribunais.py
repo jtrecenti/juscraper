@@ -19,11 +19,11 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 import requests
-from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
+from juscraper.core.html import css_first, parse_html
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
@@ -264,7 +264,7 @@ def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
 
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
-    celula = BeautifulSoup('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>', "html.parser").td
+    celula = css_first(parse_html('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>'), "td")
     assert celula is not None
     ementa: list[str | None] = []
     subiu = sobe_ou(exc, lambda: ementa.append(_extract_ementa(celula, "1", "dano", levantar(exc))))

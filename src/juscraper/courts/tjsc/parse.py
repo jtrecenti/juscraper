@@ -2,10 +2,17 @@
 from collections.abc import Iterator
 
 import pandas as pd
-from bs4 import BeautifulSoup
-from bs4.element import Tag
 
 from juscraper.core.avisos import avisar
+from juscraper.core.html import (
+    HtmlElement,
+    css_first,
+    css_select,
+    element_classes,
+    element_text,
+    inner_html,
+    parse_html,
+)
 from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import format_cnj
 from juscraper.utils.texto import sem_acento
@@ -27,7 +34,7 @@ _FIELD_MAP = {
 _CAMPOS_TEXTO_LONGO = frozenset({"ementa", "decisao"})
 
 
-def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
+def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
     """O ``resValue`` que segue ``rotulo``, antes do próximo rótulo.
 
     A DECISÃO vem em dois: o ``limitado``, que o portal recorta na tela, e o
@@ -35,14 +42,14 @@ def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
     valores pela posição deslocava os campos seguintes, e a ``ementa`` recebia
     a decisão.
     """
-    valores: list[Tag] = []
-    for irmao in rotulo.find_next_siblings("div"):
-        classes = irmao.get_attribute_list("class")
+    valores: list[HtmlElement] = []
+    for irmao in rotulo.itersiblings("div"):
+        classes = element_classes(irmao)
         if "resLabel" in classes:
             break
         if "resValue" in classes:
             valores.append(irmao)
-    completos = [valor for valor in valores if "completo" in valor.get_attribute_list("class")]
+    completos = [valor for valor in valores if "completo" in element_classes(valor)]
     return next(iter(completos or valores), None)
 
 
@@ -59,7 +66,7 @@ def _resolve_field(label: str) -> str | None:
     return None
 
 
-def _extract_class(value: Tag) -> str | None:
+def _extract_class(value: HtmlElement) -> str | None:
     """Classe do campo PROCESSO, lida do ``<span>`` da segunda coluna do ``div.row``.
 
     O ``<span>`` traz ``<código> - <classe>`` (``ApCiv - Apelação``, ``HC TR -
@@ -67,16 +74,16 @@ def _extract_class(value: Tag) -> str | None:
     o texto depois do primeiro `` - ``, como o portal a escreve, ou o texto
     inteiro sem `` - ``. Sem a segunda coluna ou sem o ``<span>``, não há classe.
     """
-    linha = value.find("div", class_="row")
-    colunas = linha.find_all("div", recursive=False) if linha else []
-    span = colunas[1].find("span") if len(colunas) > 1 else None
+    linha = css_first(value, "div.row")
+    colunas = [filho for filho in linha if filho.tag == "div"] if linha is not None else []
+    span = colunas[1].find(".//span") if len(colunas) > 1 else None
     if span is None:
         return None
-    texto = " ".join(span.get_text(" ").split())
+    texto = " ".join(element_text(span, " ").split())
     return texto.partition(" - ")[2] or texto or None
 
 
-def _raw_process_number(value: Tag) -> str | None:
+def _raw_process_number(value: HtmlElement) -> str | None:
     """Return the process number without the ``/TJSC`` or ``/SC`` suffix, or ``None``.
 
     O número costuma vir no link ``a.numero-processo``, com o sufixo ``/TJSC``
@@ -85,16 +92,17 @@ def _raw_process_number(value: Tag) -> str | None:
     foi observado no portal. Tirar o sufixo antes de formatar vale também para
     números antigos fora do padrão CNJ, que format_cnj devolve crus.
     """
-    link = value.find("a", class_="numero-processo")
-    if link:
-        return str(link.get_text(strip=True)).removesuffix("/TJSC").removesuffix("/SC")
-    for text in value.stripped_strings:
+    link = css_first(value, "a.numero-processo")
+    if link is not None:
+        return element_text(link, strip=True).removesuffix("/TJSC").removesuffix("/SC")
+    for raw in value.itertext():
+        text = raw.strip()
         if text.endswith("/TJSC"):
-            return str(text).removesuffix("/TJSC")
+            return text.removesuffix("/TJSC")
     return None
 
 
-def _extract_process_fields(value: Tag) -> dict[str, str]:
+def _extract_process_fields(value: HtmlElement) -> dict[str, str]:
     """Extract the linked process number and the adjacent class description."""
     fields = {}
     raw_process = _raw_process_number(value)
@@ -106,11 +114,11 @@ def _extract_process_fields(value: Tag) -> dict[str, str]:
     return fields
 
 
-def _parse_result_item(item: Tag) -> dict:
+def _parse_result_item(item: HtmlElement) -> dict:
     """Parse a single resultadoItem div from the TJSC search page."""
     result = {}
-    for label in item.find_all("div", class_="resLabel"):
-        key = _resolve_field(label.get_text(strip=True).upper())
+    for label in css_select(item, "div.resLabel"):
+        key = _resolve_field(element_text(label, strip=True).upper())
         value = _valor_do_rotulo(label)
         if not key or value is None:
             continue
@@ -119,9 +127,9 @@ def _parse_result_item(item: Tag) -> dict:
             result.update(_extract_process_fields(value))
             continue
         if key in _CAMPOS_TEXTO_LONGO:
-            result[key] = html_para_texto(value.decode_contents(), preservar_quebras=True) or ""
+            result[key] = html_para_texto(inner_html(value), preservar_quebras=True) or ""
         else:
-            result[key] = value.get_text(strip=True)
+            result[key] = element_text(value, strip=True)
 
     if "decisao" in result:
         result.setdefault("ementa", result["decisao"])
@@ -129,11 +137,11 @@ def _parse_result_item(item: Tag) -> dict:
     return result
 
 
-def _iter_result_items(resultados_brutos: list) -> Iterator[Tag]:
+def _iter_result_items(resultados_brutos: list) -> Iterator[HtmlElement]:
     """Yield result items from every downloaded page."""
     for html in resultados_brutos:
-        soup = BeautifulSoup(html, "html.parser")
-        yield from soup.find_all("div", class_="resultadoItem")
+        doc = parse_html(html)
+        yield from css_select(doc, "div.resultadoItem")
 
 
 def _avisar_campos_vazios(registros: list[dict]) -> None:

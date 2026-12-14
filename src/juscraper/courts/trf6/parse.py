@@ -10,15 +10,9 @@ source — they're disambiguated by the header row text.
 from __future__ import annotations
 
 import re
-import warnings
 from typing import Any
 
-from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
-
-# eproc serves XHTML with an ``<?xml?>`` prolog; BS4's HTML parser handles
-# it but emits a warning every parse. Filter once at module load.
-warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-
+from juscraper.core.html import HtmlElement, element_text, parse_html
 
 # ``<dd id="...">`` -> output key. We key off the ``dd`` ID rather than the
 # label text so the parser is encoding-agnostic (labels carry latin-1 bytes).
@@ -42,41 +36,53 @@ def _norm_ws(text: str | None) -> str | None:
     return s or None
 
 
-def _parse_capa(soup: BeautifulSoup) -> dict[str, str | None]:
+def _proximo_irmao(el: HtmlElement, tag: str) -> HtmlElement | None:
+    atual = el.getnext()
+    while atual is not None and atual.tag != tag:
+        atual = atual.getnext()
+    return atual
+
+
+def _fieldset_capa(doc: HtmlElement) -> HtmlElement | None:
+    for fs in doc.iter("fieldset"):
+        leg = next(fs.iter("legend"), None)
+        if leg is not None and "Capa" in element_text(leg):
+            return fs
+    return None
+
+
+def _parse_capa(doc: HtmlElement) -> dict[str, str | None]:
     """Pull dt/dd pairs from the ``Capa do Processo`` fieldset."""
     out: dict[str, str | None] = dict.fromkeys(_CAPA_FIELD_IDS.values())
     out["orgao_julgador"] = None
-    fieldset = None
-    for fs in soup.find_all("fieldset"):
-        leg = fs.find("legend")
-        if leg and "Capa" in leg.get_text():
-            fieldset = fs
-            break
-    if not fieldset:
+    fieldset = _fieldset_capa(doc)
+    if fieldset is None:
         return out
-    for dt in fieldset.find_all("dt"):
-        dd = dt.find_next_sibling("dd")
-        if not dd:
+    for dt in fieldset.iter("dt"):
+        dd = _proximo_irmao(dt, "dd")
+        if dd is None:
             continue
         dd_id = dd.get("id") or ""
         if dd_id in _CAPA_FIELD_IDS:
-            out[_CAPA_FIELD_IDS[dd_id]] = _norm_ws(dd.get_text(separator=" "))
+            out[_CAPA_FIELD_IDS[dd_id]] = _norm_ws(element_text(dd, " "))
             continue
         # Fall back to label text for fields without stable IDs (e.g.
         # órgão julgador renders as ``<dd>`` with no id in some samples).
-        label_text = dt.get_text(strip=True)
+        label_text = element_text(dt, strip=True)
         if _ORGAO_LABEL_PREFIX in label_text or "Julgador" in label_text:
-            out["orgao_julgador"] = _norm_ws(dd.get_text(separator=" "))
+            out["orgao_julgador"] = _norm_ws(element_text(dd, " "))
     return out
 
 
-def _parse_assuntos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
+def _parse_assuntos(doc: HtmlElement) -> list[dict[str, str | None]]:
     """Parse the assuntos table (``Código | Descrição | Principal``)."""
-    for tbl in soup.find_all("table", summary="Assuntos"):
-        rows = tbl.find_all("tr")
+    for tbl in doc.iter("table"):
+        if tbl.get("summary") != "Assuntos":
+            continue
+        rows = list(tbl.iter("tr"))
         if not rows:
             continue
-        header_cells = [c.get_text(strip=True) for c in rows[0].find_all(["th", "td"])]
+        header_cells = [element_text(c, strip=True) for c in rows[0].iter("th", "td")]
         # The eventos table also has summary="Assuntos" (same source bug);
         # disambiguate by header content.
         if not (
@@ -87,22 +93,33 @@ def _parse_assuntos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
             continue
         out: list[dict[str, str | None]] = []
         for tr in rows[1:]:
-            cells = tr.find_all(["td", "th"])
+            cells = list(tr.iter("td", "th"))
             if len(cells) < 3:
                 continue
             out.append(
                 {
-                    "codigo": _norm_ws(cells[0].get_text(separator=" ")),
-                    "descricao": _norm_ws(cells[1].get_text(separator=" ")),
-                    "principal": _norm_ws(cells[2].get_text(separator=" ")),
+                    "codigo": _norm_ws(element_text(cells[0], " ")),
+                    "descricao": _norm_ws(element_text(cells[1], " ")),
+                    "principal": _norm_ws(element_text(cells[2], " ")),
                 }
             )
         return out
     return []
 
 
+def _anexar_celulas_partes(
+    poles: dict[str, list[dict[str, str | None]]],
+    keys: list[str],
+    tds: list[HtmlElement],
+) -> None:
+    for key, td in zip(keys, tds, strict=False):
+        text = _norm_ws(element_text(td, " | "))
+        if text:
+            poles.setdefault(key, []).append({"descricao": text})
+
+
 def _parse_partes(
-    soup: BeautifulSoup,
+    doc: HtmlElement,
 ) -> dict[str, list[dict[str, str | None]]]:
     """Parse the ``Partes e Representantes`` table.
 
@@ -112,31 +129,26 @@ def _parse_partes(
     with two). Returns the parties by label.
     """
     poles: dict[str, list[dict[str, str | None]]] = {}
-    tbl = soup.find("table", summary="Partes e Representantes")
-    if not tbl:
+    tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
+    if tbl is None:
         return poles
-    rows = tbl.find_all("tr")
     current_keys: list[str] = []
-    for tr in rows:
-        ths = tr.find_all("th")
-        tds = tr.find_all("td")
+    for tr in tbl.iter("tr"):
+        ths = list(tr.iter("th"))
+        tds = list(tr.iter("td"))
         if ths and not tds:
-            current_keys = [_norm_ws(th.get_text(separator=" ")) or "" for th in ths]
+            current_keys = [_norm_ws(element_text(th, " ")) or "" for th in ths]
             for key in current_keys:
                 poles.setdefault(key, [])
-            continue
-        if tds and current_keys:
-            for key, td in zip(current_keys, tds, strict=False):
-                text = _norm_ws(td.get_text(separator=" | "))
-                if text:
-                    poles.setdefault(key, []).append({"descricao": text})
+        elif tds and current_keys:
+            _anexar_celulas_partes(poles, current_keys, tds)
     return poles
 
 
 _POLOS_DE_TERCEIROS = frozenset({"MPF", "PERITO"})
 
 
-def _par_de_polos(soup: BeautifulSoup) -> tuple[str, str] | None:
+def _par_de_polos(doc: HtmlElement) -> tuple[str, str] | None:
     """Rótulos do polo ativo e do polo passivo na tabela de partes.
 
     A faixa dos polos tem dois ``<th>`` lado a lado: o ativo à esquerda e o
@@ -146,17 +158,17 @@ def _par_de_polos(soup: BeautifulSoup) -> tuple[str, str] | None:
     duas colunas, e uma faixa dupla com eles não é a dos polos. ``None``
     quando não há a faixa.
     """
-    tbl = soup.find("table", summary="Partes e Representantes")
-    for tr in tbl.find_all("tr") if tbl else []:
-        ths = tr.find_all("th")
-        if len(ths) == 2 and not tr.find_all("td"):
-            ativo, passivo = (_norm_ws(th.get_text(separator=" ")) or "" for th in ths)
+    tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
+    for tr in tbl.iter("tr") if tbl is not None else ():
+        ths = list(tr.iter("th"))
+        if len(ths) == 2 and next(tr.iter("td"), None) is None:
+            ativo, passivo = (_norm_ws(element_text(th, " ")) or "" for th in ths)
             if not {ativo, passivo} & _POLOS_DE_TERCEIROS:
                 return ativo, passivo
     return None
 
 
-def _parse_eventos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
+def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
     """Parse the eventos (movements) table.
 
     Header row: ``Evento | Data/Hora | Descrição | Usuário | Documentos``.
@@ -165,25 +177,27 @@ def _parse_eventos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
     we keep the raw text either way so the caller can post-process if
     needed.
     """
-    for tbl in soup.find_all("table", summary="Assuntos"):
-        rows = tbl.find_all("tr")
+    for tbl in doc.iter("table"):
+        if tbl.get("summary") != "Assuntos":
+            continue
+        rows = list(tbl.iter("tr"))
         if not rows:
             continue
-        header_cells = [c.get_text(strip=True) for c in rows[0].find_all(["th", "td"])]
+        header_cells = [element_text(c, strip=True) for c in rows[0].iter("th", "td")]
         if not (header_cells and header_cells[0].startswith("Evento")):
             continue
         out: list[dict[str, str | None]] = []
         for tr in rows[1:]:
-            cells = tr.find_all(["td", "th"])
+            cells = list(tr.iter("td", "th"))
             if len(cells) < 5:
                 continue
             out.append(
                 {
-                    "evento": _norm_ws(cells[0].get_text(separator=" ")),
-                    "data_hora": _norm_ws(cells[1].get_text(separator=" ")),
-                    "descricao": _norm_ws(cells[2].get_text(separator=" ")),
-                    "usuario": _norm_ws(cells[3].get_text(separator=" ")),
-                    "documentos": _norm_ws(cells[4].get_text(separator=" ")),
+                    "evento": _norm_ws(element_text(cells[0], " ")),
+                    "data_hora": _norm_ws(element_text(cells[1], " ")),
+                    "descricao": _norm_ws(element_text(cells[2], " ")),
+                    "usuario": _norm_ws(element_text(cells[3], " ")),
+                    "documentos": _norm_ws(element_text(cells[4], " ")),
                 }
             )
         return out
@@ -220,16 +234,16 @@ def parse_detail(html: str) -> dict[str, Any]:
     :func:`_par_de_polos`). Sem essa faixa, valem os rótulos ``AUTOR`` e
     ``RÉU``.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    record: dict[str, Any] = _parse_capa(soup)
-    record["assuntos"] = _parse_assuntos(soup)
-    poles = _parse_partes(soup)
-    ativo, passivo = _par_de_polos(soup) or ("AUTOR", "RÉU")
+    doc = parse_html(html)
+    record: dict[str, Any] = _parse_capa(doc)
+    record["assuntos"] = _parse_assuntos(doc)
+    poles = _parse_partes(doc)
+    ativo, passivo = _par_de_polos(doc) or ("AUTOR", "RÉU")
     # Keys not present default to empty lists rather than omission so the
     # DataFrame schema is stable.
     record["polo_ativo"] = poles.get(ativo, [])
     record["polo_passivo"] = poles.get(passivo, [])
     record["mpf"] = poles.get("MPF", [])
     record["perito"] = poles.get("PERITO", [])
-    record["movimentacoes"] = _parse_eventos(soup)
+    record["movimentacoes"] = _parse_eventos(doc)
     return record

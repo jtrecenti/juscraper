@@ -19,7 +19,7 @@ class TJPIScraper(HTTPScraper):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
-    em HTML montado no servidor, lido com o BeautifulSoup.
+    em HTML montado no servidor, lido com ``lxml.html``.
     """
 
     BASE_URL = "https://jurisprudencia.tjpi.jus.br"

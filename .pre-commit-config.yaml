@@ -91,6 +91,9 @@ repos:
           - types-tqdm==4.70.0.20261122
           - responses==0.26.3
           - beautifulsoup4==4.15.0
+          - lxml==6.2.1
+          - cssselect==1.6.0
+          - types-lxml==2026.2.16
           - pydantic==2.14.1
           - pandas==3.0.6
           - pandas-stubs==3.0.5.260914

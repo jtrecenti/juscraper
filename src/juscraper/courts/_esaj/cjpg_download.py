@@ -13,12 +13,12 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
+from ...core.html import HtmlElement, css_first, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
@@ -57,7 +57,7 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
 
 
 def _extract_page_count(
-    response: requests.Response, download_path: str, tribunal: str, primeira: Tag | None = None
+    response: requests.Response, download_path: str, tribunal: str, primeira: HtmlElement | None = None
 ) -> int:
     """Total de páginas da busca, lido da página 1 (``primeira``, se já lida; senão, ``response.content``)."""
     try:
@@ -100,12 +100,12 @@ def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -
     destino da que falhou em todas as tentativas (:func:`_baixar_pagina`):
     gravada com a marca e o motivo, o parse a recusa, e as demais seguem.
     """
-    soup = BeautifulSoup(html_pagina, "html.parser")
-    if soup.find(id=MARCA_PAGINA_NAO_BAIXADA) is not None:
+    doc = parse_html(html_pagina)
+    if css_first(doc, f"#{MARCA_PAGINA_NAO_BAIXADA}") is not None:
         return html_pagina
     try:
-        _raise_page_error(soup)
-        conferencia.conferir(page, cjpg_n_itens(soup), chaves=cjpg_chaves(soup))
+        _raise_page_error(doc)
+        conferencia.conferir(page, cjpg_n_itens(doc), chaves=cjpg_chaves(doc))
     except ValueError as erro:  # inclui PaginaInesperadaError
         logger.warning("cjpg: página %s recusada: %s", page, erro)
         return _marca_nao_baixada(f"página {page} recusada: {descrever_erro(erro)}")
@@ -284,7 +284,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     sigla = _sigla(u_base, tribunal)
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da sopa.
-    primeira = BeautifulSoup(r0.content, "html.parser")
+    primeira = parse_html(r0.content)
     n_itens_1, chaves_1 = cjpg_n_itens(primeira), cjpg_chaves(primeira)
     n_pags = _extract_page_count(r0, download_path, sigla, primeira)
     if retomada is not None:

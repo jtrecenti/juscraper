@@ -241,7 +241,9 @@ def versao_travada(nome):
     como o Python do ``[tool.mypy]``, e vale a versão que o lock instala nele.
     """
     python = pyproject()["tool"]["mypy"]["python_version"]
-    ambiente = {"python_version": python, "python_full_version": f"{python}.0", "sys_platform": "linux"}
+    # Última correção da série, a que o CI instala: o lock só cobre 3.11.5+
+    # (``environments`` do ``[tool.uv]``), e ``3.11.0`` ficaria fora dele.
+    ambiente = {"python_version": python, "python_full_version": f"{python}.99", "sys_platform": "linux"}
     candidatos = pacotes_do_lock().get(canonicalize_name(nome), [])
     versoes = [
         pacote["version"]
@@ -347,7 +349,7 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
     instaladas = {canonicalize_name(dependencia.partition("==")[0])
                   for dependencia in hooks["pylint"]["additional_dependencies"]}
-    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    assert {"pandas", "pydantic", "requests", "tqdm", "lxml", "cssselect"} <= instaladas
     # As dependências do pylint (astroid, isort...) também: soltas, seguem a versão mais nova.
     (pylint,) = pacotes_do_lock()["pylint"]
     do_pylint = {dependencia["name"] for dependencia in pylint["dependencies"] if "marker" not in dependencia}

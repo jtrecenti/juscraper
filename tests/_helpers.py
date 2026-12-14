@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import lxml.html
 import pytest
 import requests
 import responses
 import yaml
-from bs4 import BeautifulSoup
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -154,22 +154,22 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
 
 
 def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
-    """Guarda cada ``BeautifulSoup`` criado com ``corpo``, em bytes ou no texto decodificado em ``encoding``.
+    """Guarda cada ``document_fromstring`` chamado com ``corpo`` (bytes ou texto em ``encoding``).
 
     Para conferir quantas vezes o raspador lê a mesma página. Vale para todo
-    módulo, que importa o nome ``BeautifulSoup``: o que muda é o ``__init__``
-    da classe.
+    módulo que passa por :func:`juscraper.core.html.parse_html`.
     """
-    original = BeautifulSoup.__init__
+    original = lxml.html.document_fromstring
     texto = corpo.decode(encoding)
+    alvo_utf8 = texto.replace("\x00", "").encode("utf-8")
     leituras: list[str | bytes] = []
 
-    def contar(self: BeautifulSoup, markup: Any = "", *args: Any, **kwargs: Any) -> None:
-        if isinstance(markup, (str, bytes)) and markup in (corpo, texto):
+    def contar(markup: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(markup, (str, bytes)) and markup in (corpo, texto, alvo_utf8):
             leituras.append(markup)
-        original(self, markup, *args, **kwargs)
+        return original(markup, *args, **kwargs)
 
-    mocker.patch.object(BeautifulSoup, "__init__", contar)
+    mocker.patch.object(lxml.html, "document_fromstring", contar)
     return leituras
 
 

@@ -45,7 +45,8 @@ from typing import TYPE_CHECKING, NamedTuple, TypeVar
 from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup
+
+from juscraper.core.html import css_first, element_text, parse_html
 
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
@@ -674,8 +675,11 @@ def linhas_da_tabela(html: str, tabela: TabelaPaginada) -> list[str] | None:
     linhas = _corpo(html, tabela.tbody)
     if linhas is None:
         return None
-    corpo = BeautifulSoup(linhas, "html.parser")
-    return [" ".join(tr.get_text(" ").split()) for tr in corpo.find_all("tr", recursive=False)]
+    corpo = parse_html(f'<table><tbody id="__juscraper_tb">{linhas}</tbody></table>')
+    tbody = css_first(corpo, "tbody#__juscraper_tb")
+    if tbody is None:
+        return []
+    return [" ".join(element_text(tr, " ").split()) for tr in tbody if tr.tag == "tr"]
 
 
 def _contagem_do_painel(regiao: str | None) -> int | None:

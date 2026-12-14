@@ -21,10 +21,10 @@ from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
-from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
@@ -408,9 +408,9 @@ def capture_cjsg_monocratica_sample(
     ou sem o input ``-D``, nada é gravado.
     """
     _, resps = fetch_cjsg_pages(session, base_url, pesquisa, tipo_decisao="monocratica", body_builder=body_builder)
-    soup = BeautifulSoup(resps[0].text, "html.parser")
+    doc = parse_html(resps[0].text)
     # Mesma leitura de ``cjsg_n_results``: só o input ``-D``, sem a cascata.
-    n_results = _total_declarado(soup) if soup.select_one("input#totalResultadoAbaRetornoFiltro-D") else None
+    n_results = _total_declarado(doc) if css_first(doc, "input#totalResultadoAbaRetornoFiltro-D") is not None else None
     if n_results is None or not 1 <= n_results <= 20:
         logger.warning(
             "[%s] cjsg monocratica_single_page (%r): sem o input -D com 1 a 20 resultados (lido: %s); nada gravado",

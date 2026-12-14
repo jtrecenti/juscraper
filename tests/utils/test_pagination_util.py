@@ -10,9 +10,9 @@ from typing import assert_type
 
 import pandas as pd
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import css_first, css_select, parse_html
 from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -80,13 +80,12 @@ def test_sem_seletores_html_bruto_so_com_fallback_html():
 
 def test_tag_restringe_a_cascata_ao_trecho():
     """Com uma ``Tag``, seletores, regex e marcadores de zero só veem o trecho."""
-    soup = BeautifulSoup(
+    doc = parse_html(
         "<div id='a'><span class='n'>45 resultados</span></div>"
         "<div id='b'>Nenhum documento encontrado; 99 resultados</div>",
-        "html.parser",
     )
     regex = (re.compile(r"(\d+)\s*resultados?"),)
-    trecho = soup.find(id="a")
+    trecho = css_first(doc, "#a")
     assert trecho is not None
 
     assert extract_count_with_cascade(trecho, css_selectors=("span.n",), regex_patterns=regex) == 45
@@ -96,8 +95,8 @@ def test_tag_restringe_a_cascata_ao_trecho():
     aviso = AvisoVazio(("div",), ("nenhum documento",))
     ausente = ("td.ausente",)
     assert extract_count_with_cascade(trecho, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) is None
-    assert extract_count_with_cascade(soup, css_selectors=("span.n",), regex_patterns=regex, aviso_vazio=aviso) == 45
-    assert extract_count_with_cascade(soup, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) == 0
+    assert extract_count_with_cascade(doc, css_selectors=("span.n",), regex_patterns=regex, aviso_vazio=aviso) == 45
+    assert extract_count_with_cascade(doc, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) == 0
 
 
 def test_contagem_achada_vence_o_marcador_de_zero():
@@ -700,8 +699,8 @@ def test_descrever_paginas_vale_como_paginas(paginas):
 
 
 def test_extract_count_with_cascade_so_regex_no_html_bruto_nao_parseia(mocker):
-    """Sem seletor nem aviso, a regex roda no HTML bruto, sem BeautifulSoup, com o mesmo resultado."""
-    parse = mocker.patch("juscraper.utils.pagination.contagem.BeautifulSoup")
+    """Sem seletor nem aviso, a regex roda no HTML bruto, sem parsear o HTML, com o mesmo resultado."""
+    parse = mocker.patch("juscraper.utils.pagination.contagem.parse_html")
     regex = (re.compile(r"\((\d[\d.]*) resultados\)"),)
     html = "<p>(1.234 resultados)</p>"
 
@@ -720,7 +719,7 @@ def test_aviso_vazio_presente_so_nos_seletores():
     </table></div>
     <p>nenhum documento encontrado nos autos</p>
     """
-    vazia, cheia = BeautifulSoup(html, "html.parser").select("tr")
+    vazia, cheia = css_select(parse_html(html), "tr")
 
     assert aviso.presente(html) is True
     assert aviso.presente(vazia) is True

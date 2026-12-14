@@ -3,9 +3,9 @@ import re
 from typing import Any
 
 import requests
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
+from juscraper.core.html import css_first, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.core.waf import eh_desafio_waf
@@ -75,7 +75,7 @@ def _get_total_results(html: str, type_minuta: str) -> int | None:
     traz o total da busca (``pagina_alem_do_total.html``); a busca sem
     resultados traz ``(0)`` na aba.
     """
-    aba = BeautifulSoup(html, "html.parser").select_one(f'li[type_minuta="{type_minuta}"] .num_minuta')
+    aba = css_first(parse_html(html), f'li[type_minuta="{type_minuta}"] .num_minuta')
     if aba is not None:
         return extract_count_with_cascade(aba, regex_patterns=(_NUM_ABA_RE,), fallback_html=True)
     return extract_count_with_cascade(html, regex_patterns=(_N_RESULTADOS_RE,), fallback_html=True)

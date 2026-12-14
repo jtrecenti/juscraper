@@ -4,9 +4,8 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
 
-from bs4 import BeautifulSoup, Tag
-
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
@@ -31,7 +30,7 @@ _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 _FORMULARIO = PaginaEsperada(
     "TJRR",
     "formulário de busca",
-    lambda soup: soup.find("form", {"id": "menuinicial"}),
+    lambda doc: css_first(doc, "form#menuinicial") is not None,
     "o formulário de busca (menuinicial)",
     # Com a sessão JSF de uma busca anterior, o portal devolve a página de
     # resultados no lugar do formulário, e o POST seguinte traria os
@@ -71,7 +70,22 @@ def _extract_cdata(xml_text: str, datatable_id: str, pagina: int | None = None) 
     return "".join(_CDATA_RE.findall("".join(updates)))
 
 
-def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") -> dict:
+def _valor_campo_form(tag: HtmlElement) -> str | None:
+    """Valor padrão de um campo de formulário, ou ``None`` para pular o campo."""
+    ttype = (tag.get("type") or "").lower()
+    if ttype in ("submit", "button", "image", "reset"):
+        return None
+    if ttype in ("checkbox", "radio"):
+        return tag.get("value", "on") if "checked" in tag.attrib else None
+    if tag.tag == "select":
+        opt = css_first(tag, "option[selected]")
+        if opt is None:
+            opt = next(tag.iter("option"), None)
+        return opt.get("value", "") if opt is not None else ""
+    return tag.get("value", "")
+
+
+def _collect_form_defaults(doc: HtmlElement, form_id: str = "menuinicial") -> dict:
     """Collect every default field on a JSF form (selected by ``form_id``).
 
     A browser submit includes every form input (with its default value),
@@ -87,24 +101,15 @@ def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") ->
     matched by name prefix, which equals ``form_id`` for both forms.
     """
     defaults: dict[str, list] = {}
-    form = soup.find("form", {"id": form_id}) or soup
-    for tag in form.find_all(["input", "select", "textarea"]):
+    form = css_first(doc, f"form#{form_id}")
+    raiz = doc if form is None else form
+    for tag in raiz.iter("input", "select", "textarea"):
         name = tag.get("name")
-        if not isinstance(name, str) or not name.startswith(form_id):
+        if not name or not name.startswith(form_id):
             continue
-        ttype = str(tag.get("type") or "").lower()
-        if ttype in ("submit", "button", "image", "reset"):
-            continue
-        if ttype in ("checkbox", "radio"):
-            if not tag.has_attr("checked"):
-                continue
-            value = tag.get("value", "on")
-        elif tag.name == "select":
-            opt = tag.find("option", selected=True) or tag.find("option")
-            value = opt.get("value", "") if opt else ""
-        else:
-            value = tag.get("value", "")
-        defaults.setdefault(name, []).append(value)
+        value = _valor_campo_form(tag)
+        if value is not None:
+            defaults.setdefault(name, []).append(value)
     # Collapse single-value lists to scalars so urlencode emits one
     # entry per field (matches what a browser POST produces).
     return {k: (v[0] if len(v) == 1 else v) for k, v in defaults.items()}
@@ -113,7 +118,7 @@ def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") ->
 _RELATOR_NOME_RE = re.compile(r"nomeRegimental:(.+?)\)\s*$")
 
 
-def _collect_relator_map(soup: BeautifulSoup) -> dict[str, str]:
+def _collect_relator_map(doc: HtmlElement) -> dict[str, str]:
     """Map each magistrado's ``nomeRegimental`` to its opaque form value.
 
     O backend TJRR expoe o filtro de relator como um PrimeFaces
@@ -128,8 +133,8 @@ def _collect_relator_map(soup: BeautifulSoup) -> dict[str, str]:
     ``form_fields["relator_map"]``.
     """
     mapping: dict[str, str] = {}
-    for tag in soup.find_all("input", {"name": "menuinicial:relatorList"}):
-        value = str(tag.get("value") or "")
+    for tag in css_select(doc, 'input[name="menuinicial:relatorList"]'):
+        value = tag.get("value") or ""
         match = _RELATOR_NOME_RE.search(value)
         if match:
             mapping[match.group(1).strip()] = value
@@ -146,25 +151,25 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
     default so the POST matches what a browser would send.
     """
     resp = request_fn("GET", BASE_URL, perfil="formulario")
-    soup = exigir_pagina(BeautifulSoup(resp.text, "html.parser"), _FORMULARIO, url=BASE_URL)
-    vs_input = soup.find("input", {"name": "javax.faces.ViewState"})
-    if not vs_input:
+    doc = exigir_pagina(parse_html(resp.text), _FORMULARIO, url=BASE_URL)
+    vs_input = css_first(doc, 'input[name="javax.faces.ViewState"]')
+    if vs_input is None:
         raise RuntimeError("Could not find ViewState on TJRR page.")
-    pesq = soup.find(id="consultaAtual")
-    if not pesq or not pesq.get("name"):
+    pesq = css_first(doc, "#consultaAtual")
+    if pesq is None or not pesq.get("name"):
         raise RuntimeError("Could not find TJRR pesquisa input (id=consultaAtual).")
     submit_name = None
-    for btn in soup.find_all("button"):
-        name = str(btn.get("name") or "")
+    for btn in doc.iter("button"):
+        name = btn.get("name") or ""
         if name.startswith("menuinicial:j_idt") and not name.startswith("menuinicial:btn_"):
             submit_name = name
             break
     return {
-        "viewstate": str(vs_input["value"]),
-        "pesquisa_name": pesq["name"],
+        "viewstate": str(vs_input.get("value") or ""),
+        "pesquisa_name": pesq.get("name"),
         "submit_name": submit_name,
-        "defaults": _collect_form_defaults(soup),
-        "relator_map": _collect_relator_map(soup),
+        "defaults": _collect_form_defaults(doc),
+        "relator_map": _collect_relator_map(doc),
     }
 
 
@@ -254,7 +259,7 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _get_total_pages(html: str | Tag) -> int:
+def _get_total_pages(html: str | HtmlElement) -> int:
     """Lê o total de páginas no paginador PrimeFaces da tabela.
 
     O paginador aparece também na busca vazia, com "(1 of 1)".
@@ -324,18 +329,18 @@ def _achar_datatable_id(html: str, nome: str) -> str | None:
     return None
 
 
-def _pagination_form(soup: BeautifulSoup) -> dict:
+def _pagination_form(doc: HtmlElement) -> dict:
     """Lê da página 1 o form de resultados que cada POST de paginação ecoa.
 
     Devolve os campos de ``formPesquisa`` com o ``javax.faces.ViewState``.
     O ViewState do TJRR é reaproveitável (veja :func:`_paginate`), então o
     form da página 1 é lido uma vez só para todas as requisições.
     """
-    vs_input = soup.find("input", {"name": "javax.faces.ViewState"})
-    if not vs_input:
+    vs_input = css_first(doc, 'input[name="javax.faces.ViewState"]')
+    if vs_input is None or vs_input.get("value") is None:
         raise RuntimeError("Could not find ViewState for pagination.")
-    form = _collect_form_defaults(soup, form_id="formPesquisa")
-    form["javax.faces.ViewState"] = vs_input["value"]
+    form = _collect_form_defaults(doc, form_id="formPesquisa")
+    form["javax.faces.ViewState"] = vs_input.get("value")
     return form
 
 
@@ -400,7 +405,7 @@ def _paginate(
     return _extract_cdata(resp.text, datatable_id, page)
 
 
-def _div_da_tabela(soup: BeautifulSoup, dtid: str, nome: str) -> Tag:
+def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
     """O ``div`` da tabela ``nome``, cujo id a cascata leu como ``dtid``.
 
     A cascata de :func:`_extract_datatable_id` também acha o id fora de um
@@ -414,10 +419,11 @@ def _div_da_tabela(soup: BeautifulSoup, dtid: str, nome: str) -> Tag:
             "(1 of 41)" das monocráticas no lugar de 65 acórdãos, as páginas
             42 a 65 se perdiam sem erro.
     """
-    div = soup.find(id=dtid)
-    if not isinstance(div, Tag):
-        div = soup.find(id=re.compile(rf"^formPesquisa:[\w-]+:{nome}$"))
-    if not isinstance(div, Tag):
+    div = css_first(doc, f'[id="{dtid}"]')
+    if div is None:
+        padrao = re.compile(rf"^formPesquisa:[\w-]+:{nome}$")
+        div = next((el for el in css_select(doc, "[id]") if padrao.match(el.get("id") or "")), None)
+    if div is None:
         raise PaginaInesperadaError(
             f"TJRR: a página de resultados cita a tabela {dtid}, mas não traz o elemento dela, "
             "onde fica o paginador; o total de páginas da tabela não pode ser lido.",
@@ -427,14 +433,14 @@ def _div_da_tabela(soup: BeautifulSoup, dtid: str, nome: str) -> Tag:
     return div
 
 
-def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, int]]:
+def _datatables_with_pages(html: str, doc: HtmlElement) -> list[tuple[str, int]]:
     """Lista as tabelas de resultados da página 1 com o número de páginas de cada.
 
     A de acórdãos (``dataTablePesquisa``) vem primeiro; a de decisões
     monocráticas (``dataTablePesquisa2``), quando a página a mostra. Cada
     tabela tem paginador próprio, lido dentro do elemento dela
     (:func:`_div_da_tabela`), e o id devolvido é o desse elemento. Página sem
-    tabela de resultados devolve ``[]``. ``soup`` é o próprio ``html`` já
+    tabela de resultados devolve ``[]``. ``doc`` é o próprio ``html`` já
     parseado.
 
     Raises:
@@ -448,8 +454,8 @@ def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, in
         dtid = _achar_datatable_id(html, nome)
         if dtid is None:
             continue
-        div = _div_da_tabela(soup, dtid, nome)
-        tables.append((str(div["id"]), _get_total_pages(div)))
+        div = _div_da_tabela(doc, dtid, nome)
+        tables.append((str(div.get("id") or ""), _get_total_pages(div)))
     return tables
 
 
@@ -541,8 +547,8 @@ def cjsg_download_manager(
 
     # A busca abre na página 1, e dela saem o total e o form das demais: um
     # parse só para os dois.
-    soup = BeautifulSoup(first_html, "html.parser")
-    tables = _datatables_with_pages(first_html, soup)
+    doc = parse_html(first_html)
+    tables = _datatables_with_pages(first_html, doc)
     if not tables:
         raise PaginaInesperadaError(
             "TJRR: a página de resultados não traz nenhuma tabela de resultados "
@@ -553,7 +559,7 @@ def cjsg_download_manager(
             url=BASE_URL,
         )
     n_pags = max([1, *(n for _, n in tables)])
-    form = _pagination_form(soup) if n_pags > 1 else {}
+    form = _pagination_form(doc) if n_pags > 1 else {}
 
     def buscar(pagina: int) -> str:
         return _download_page(request_fn, form, pagina, tables, partial(intervalo.pedido, sleep_time))

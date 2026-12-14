@@ -27,9 +27,9 @@ import re
 from functools import partial
 
 import requests
-from bs4 import BeautifulSoup, Tag
 
 from ...core.anti_bot import BROWSER_HEADERS
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.http import RequestFn
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
@@ -157,16 +157,16 @@ def _opcoes_orgao(html: str) -> list[tuple[str, str]]:
     de valor ``0``, fica de fora. Cada aba tem o seu dropdown: o das Turmas
     Recursais lista outros órgãos.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     opcoes: list[tuple[str, str]] = []
-    for opcao in soup.select("select#orgao option"):
-        if str(opcao.get("value") or "").strip() in {"", "0"}:
+    for opcao in css_select(doc, "select#orgao option"):
+        if (opcao.get("value") or "").strip() in {"", "0"}:
             continue
-        rotulo = opcao.get_text(" ", strip=True)
+        rotulo = element_text(opcao, " ", strip=True)
         # Todas as opções medidas têm ``data-val-jef``. Numa que não tenha, o
         # JavaScript do formulário quebraria ao montar ``hdnOrgaoJef``; o
         # rótulo nos dois campos é o que a busca mandava antes desta leitura.
-        opcoes.append((rotulo, str(opcao.get("data-val-jef") or rotulo).strip()))
+        opcoes.append((rotulo, (opcao.get("data-val-jef") or rotulo).strip()))
     return opcoes
 
 
@@ -257,12 +257,12 @@ def _opcoes_sistema_interamericano(html: str) -> list[tuple[str, str]]:
     A opção "Selecione:", de valor vazio, fica de fora. Só a aba de acórdãos
     tem esse dropdown.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     opcoes: list[tuple[str, str]] = []
-    for opcao in soup.select("select#tema option"):
-        valor = str(opcao.get("value") or "").strip()
+    for opcao in css_select(doc, "select#tema option"):
+        valor = (opcao.get("value") or "").strip()
         if valor:
-            opcoes.append((opcao.get_text(" ", strip=True), valor))
+            opcoes.append((element_text(opcao, " ", strip=True), valor))
     return opcoes
 
 
@@ -417,7 +417,7 @@ _LISTA_SEM_DOCUMENTOS = PaginaEsperada(
 )
 
 
-def _check_lista(html: str | Tag, url: str, *, pagina: int = 1) -> list[Tag]:
+def _check_lista(html: str | HtmlElement, url: str, *, pagina: int = 1) -> list[HtmlElement]:
     """Devolve os documentos da página; levanta se ela não for a lista de resultados.
 
     O portal responde 200 também quando devolve outra coisa no lugar da lista
@@ -432,7 +432,7 @@ def _check_lista(html: str | Tag, url: str, *, pagina: int = 1) -> list[Tag]:
     da busca, em :func:`cjsg_download_manager`.
 
     Args:
-        html: Corpo da resposta, ou a página já lida (``Tag``).
+        html: Corpo da resposta, ou a página já lida (``HtmlElement``).
         url: Endereço da resposta, citado na mensagem de erro.
         pagina: Número da página, para a mensagem.
 
@@ -443,14 +443,14 @@ def _check_lista(html: str | Tag, url: str, *, pagina: int = 1) -> list[Tag]:
         PaginaInesperadaError: A página não traz documentos nem o aviso de
             nenhum resultado. Herda de ``RuntimeError``.
     """
-    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
-    documentos: list[Tag] = soup.select(SELETOR_DOCUMENTO)
+    doc = parse_html(html)
+    documentos = css_select(doc, SELETOR_DOCUMENTO)
     if not documentos:
-        exigir_pagina(soup, _LISTA_SEM_DOCUMENTOS, pagina=pagina, url=url)
+        exigir_pagina(doc, _LISTA_SEM_DOCUMENTOS, pagina=pagina, url=url)
     return documentos
 
 
-def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
+def _chaves(documentos: list[HtmlElement]) -> list[tuple[str | None, str | None]]:
     """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
 
     O contador é a posição do documento na busca inteira, e o processo
@@ -459,30 +459,30 @@ def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
     passarem por repetidas.
     """
     chaves = [
-        (_texto(documento.select_one("div.processo > span.info")), _texto(documento.select_one(".contagem")))
+        (_texto(css_first(documento, "div.processo > span.info")), _texto(css_first(documento, ".contagem")))
         for documento in documentos
     ]
     return [chave for chave in chaves if chave != (None, None)]
 
 
-def cjsg_n_results(html: str | Tag) -> int | None:
+def cjsg_n_results(html: str | HtmlElement) -> int | None:
     """Extrai o total de documentos da busca a partir de uma página da lista.
 
     Lê o resumo ``N ~ TOTAL`` (``section.secao-total``) e, se ele faltar, o
     contador ``i/TOTAL)`` do primeiro item. Página com "Nenhum Resultado
     Encontrado" vale 0. Devolve ``None`` quando nenhum formato casa. Aceita a
-    página já lida (``Tag``), que não é alterada.
+    página já lida (``HtmlElement``), que não é alterada.
     """
-    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     total = extract_count_with_cascade(
-        soup,
+        doc,
         css_selectors=_TOTAL_SELECTORS,
         regex_patterns=_TOTAL_PATTERNS,
     )
     if total is not None:
         return total
     return extract_count_with_cascade(
-        soup,
+        doc,
         css_selectors=_CONTAGEM_SELECTORS,
         regex_patterns=_CONTAGEM_PATTERNS,
         aviso_vazio=_AVISO_VAZIO,
@@ -598,7 +598,7 @@ def cjsg_download_manager(
     _check_sessao(resp)
     primeira = resp.text
     # Uma leitura só da página 1, para a checagem da lista e o total.
-    sopa_1 = BeautifulSoup(primeira, "html.parser")
+    sopa_1 = parse_html(primeira)
     # Antes de ler o total: uma página que não é a lista também não tem total,
     # e o erro dela é mais específico que o de total ilegível.
     documentos = _check_lista(sopa_1, resp.url)

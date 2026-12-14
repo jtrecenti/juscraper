@@ -5,9 +5,9 @@ import contextlib
 import re
 
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts.tjrr import download
 from juscraper.courts.tjrr.download import (
     _datatables_with_pages,
@@ -27,8 +27,8 @@ def _sample(name: str) -> str:
     return load_sample("tjrr", f"cjsg/{name}")
 
 
-def _soup(html: str) -> BeautifulSoup:
-    return BeautifulSoup(html, "html.parser")
+def _soup(html: str) -> HtmlElement:
+    return parse_html(html)
 
 
 def test_get_total_pages_results_normal():
@@ -334,7 +334,7 @@ def test_manager_paginas_1_nao_conta_paginas(mocker, paginate_calls):
     mocker.patch.object(download, "_search", return_value=_P1)
     contagem = mocker.patch.object(download, "_datatables_with_pages")
     form = mocker.patch.object(download, "_pagination_form")
-    parse = mocker.spy(download, "BeautifulSoup")
+    parse = mocker.spy(download, "parse_html")
     assert _baixar([1]) == [_P1]
     parse.assert_not_called()
     contagem.assert_not_called()
@@ -377,7 +377,7 @@ def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
     mocker.patch.object(download, "_get_total_pages", return_value=3)
     mocker.patch("time.sleep")
     mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: _pagina_falsa(dtid, page))
-    parse = mocker.spy(download, "BeautifulSoup")
+    parse = mocker.spy(download, "parse_html")
     form = mocker.spy(download, "_pagination_form")
     out = _baixar(paginas)
     assert len(out) == 3
