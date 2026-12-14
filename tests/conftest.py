@@ -121,6 +121,28 @@ def pausas(mocker) -> list[float]:
 
 
 @pytest.fixture
+def copia_da_trava(monkeypatch):
+    """Cada ``flock`` exclusivo do teste deixa uma cópia do arquivo travado, aberta até o fim do teste.
+
+    É a cópia que um filho de ``fork`` (``os.fork``, ``multiprocessing`` no modo ``fork``)
+    herda: com ela aberta, fechar o arquivo da trava não solta o ``flock``.
+    """
+    fcntl = pytest.importorskip("fcntl", reason="o flock e a cópia herdada pelo fork são do Unix")
+    copias: list[int] = []
+    flock = fcntl.flock
+
+    def flock_e_copiar(arquivo, operacao):
+        flock(arquivo, operacao)
+        if operacao & fcntl.LOCK_EX:
+            copias.append(os.dup(arquivo.fileno()))
+
+    monkeypatch.setattr(fcntl, "flock", flock_e_copiar)
+    yield
+    for copia in copias:
+        os.close(copia)
+
+
+@pytest.fixture
 def tls_real():
     """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
 

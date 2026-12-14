@@ -212,6 +212,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- `retomada=` (todos os raspadores, também as pastas antigas do Falcão e do STF): a pasta fechada, ao fim da coleta, numa interrupção ou num erro, já não é recusada com `PastaRecusadaError` ("já está em uso por outra execução") na retomada no mesmo processo, como num notebook. Antes, se um processo filho criado por `fork` com a pasta aberta (`os.fork`, `multiprocessing` no modo `fork`) ainda tivesse a cópia herdada do arquivo da trava, a pasta continuava travada até esse filho fechar a cópia.
 - STF e TJPE: o Ctrl-C enquanto o Chromium headless obtém o cookie `aws-waf-token` devolve o controle na hora. Antes, o chamador esperava o navegador terminar, até o prazo de 60 s mais o carregamento da página. A thread do navegador também não segura mais a saída do interpretador.
 - JusBR e PDPJ `auth_govbr()`: o Ctrl-C durante a espera pelo login devolve o controle na hora também quando o sinal chega a outra thread do processo (o macOS entrega o SIGINT a qualquer uma) ou um instante antes de a espera começar. Antes, nesses casos, o chamador ficava preso, com o navegador aberto, até o login terminar ou o prazo acabar.
 - eSAJ `cjpg`: a página recusada cita o erro, na mensagem do `ColetaParcialError`, com o `repr` e as notas, como as demais coletas parciais, e não só pelo texto.
