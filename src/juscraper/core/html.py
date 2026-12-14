@@ -8,8 +8,8 @@ e conferência de páginas HTML, mantendo a tolerância a fragmentos legados
 from __future__ import annotations
 
 import functools
-from collections.abc import Iterator
-from typing import cast
+from collections.abc import Callable, Iterator
+from typing import TypeVar, cast
 
 import lxml.html
 from cssselect import HTMLTranslator
@@ -24,14 +24,14 @@ _CSS_TRANSLATOR = HTMLTranslator()
 _MB = 1024 * 1024
 
 LIMITE_DO_HTML = 50 * _MB
-"""Maior HTML, em bytes, que :func:`parse_html` lê.
+"""Maior HTML, em bytes, que :func:`parse_html` e :func:`fragmentos_html` leem.
 
-A árvore da ``libxml2`` ocupa de 8 a 10 vezes o tamanho do HTML (medido em
-14/12/2026: 20 MB de entrada, 210 MB a mais de memória), e nenhum limite da
-``libxml2`` cobre o tamanho do documento inteiro. A maior página real medida
-tem 1,6 MB (``cjsg`` do STM, ao vivo); 50 MB dão folga de 30 vezes e seguram o
-pico perto de 0,5 GB.
+Nenhum limite da ``libxml2`` cobre o documento inteiro, e a árvore ocupa
+várias vezes o HTML; o valor sai da maior página real medida, com folga
+(números em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Limites da leitura**).
 """
+
+_T = TypeVar("_T")
 
 
 def decodificar_html(conteudo: str | bytes) -> str:
@@ -49,26 +49,17 @@ def parse_html(origem: str | bytes | HtmlElement) -> HtmlElement:
 
     Lê com os limites padrão da ``libxml2`` (``huge_tree`` desligado) e
     recusa, em vez de cortar em silêncio, o HTML que passa deles ou de
-    :data:`LIMITE_DO_HTML` (números em ``CONTRIBUTING.md`` > **Leitura de
-    HTML**).
+    :data:`LIMITE_DO_HTML` (``CONTRIBUTING.md`` > **Leitura de HTML** >
+    **Limites da leitura**).
 
     Raises:
         HtmlForaDosLimitesError: ``origem`` passa de :data:`LIMITE_DO_HTML`,
-            ou a ``libxml2`` parou de ler num limite de recursos (aninhamento
-            além de 256 níveis, nó de texto ou atributo com mais de 10 MB).
+            ou a ``libxml2`` parou de ler antes do fim (aninhamento além de
+            256 níveis, nó de texto ou atributo com mais de 10 MB).
     """
     if isinstance(origem, lxml.html.HtmlElement):
         return origem
-    dados = _preparar(origem)
-    if dados is None:
-        return lxml.html.Element("html")
-    parser = _novo_parser()
-    try:
-        doc = lxml.html.document_fromstring(dados, parser=parser)
-    except etree.ParserError:
-        doc = lxml.html.Element("html")
-    _exigir_leitura_inteira(parser)
-    return doc
+    return _ler(origem, lxml.html.document_fromstring, lambda: lxml.html.Element("html"))
 
 
 def fragmentos_html(origem: str | bytes) -> list[str | HtmlElement]:
@@ -80,34 +71,41 @@ def fragmentos_html(origem: str | bytes) -> list[str | HtmlElement]:
     Raises:
         HtmlForaDosLimitesError: Nos mesmos casos de :func:`parse_html`.
     """
-    dados = _preparar(origem)
-    if dados is None:
-        return []
-    parser = _novo_parser()
-    try:
-        fragmentos = lxml.html.fragments_fromstring(dados, parser=parser)
-    except etree.ParserError:
-        fragmentos = []
-    _exigir_leitura_inteira(parser)
-    return fragmentos
+    return _ler(origem, lxml.html.fragments_fromstring, list)
 
 
-def _preparar(origem: str | bytes) -> bytes | None:
-    """Os bytes UTF-8 de ``origem``, sem bytes nulos; ``None`` se não houver conteúdo.
+def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -> _T:
+    """Prepara ``origem``, lê com ``ler`` e confere que a ``libxml2`` leu até o fim.
 
     O tamanho é conferido antes de decodificar, para não copiar o texto
     recusado, e de novo nos bytes UTF-8 que o parser recebe, que crescem com
-    acentos (``str``) e com a conversão de latin-1.
+    acentos (``str``) e com a conversão de latin-1. Com ``recover=True``, a
+    ``libxml2`` que para num limite não levanta: devolve o que leu até ali
+    (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
+    O tipo do erro muda com a versão da ``libxml2``, então a regra é o nível
+    ``FATAL`` ou o ``ERR_NO_MEMORY`` (por versão, em ``CONTRIBUTING.md``).
     """
     _exigir_tamanho(len(origem))
     texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
-    if not texto.strip():
-        return None
+    if not texto or texto.isspace():
+        return vazio()
     dados = texto.encode("utf-8")
     _exigir_tamanho(len(dados))
-    return dados
+    parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
+    try:
+        lido = ler(dados, parser=parser)
+    except etree.ParserError:
+        lido = vazio()
+    for erro in parser.error_log:
+        if erro.level == etree.ErrorLevels.FATAL or erro.type == etree.ErrorTypes.ERR_NO_MEMORY:
+            raise HtmlForaDosLimitesError(
+                f"A libxml2 parou de ler o HTML (linha {erro.line}, coluna {erro.column}): "
+                f"{erro.message.strip()}. A resposta foi recusada para não perder em silêncio "
+                "o conteúdo depois desse ponto."
+            )
+    return lido
 
 
 def _exigir_tamanho(n_bytes: int) -> None:
@@ -116,31 +114,6 @@ def _exigir_tamanho(n_bytes: int) -> None:
             f"O HTML tem {n_bytes / _MB:.1f} MB, acima do limite de {LIMITE_DO_HTML / _MB:.1f} MB "
             "que a leitura aceita; a resposta foi recusada antes do parse."
         )
-
-
-def _novo_parser() -> lxml.html.HTMLParser:
-    return lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
-
-
-def _exigir_leitura_inteira(parser: lxml.html.HTMLParser) -> None:
-    """Levanta se a ``libxml2`` parou de ler antes do fim do HTML.
-
-    Com ``recover=True``, a parada não levanta: a árvore volta com o que foi
-    lido até ali (ou vazia, com ``ParserError``, se a parada veio antes do
-    primeiro elemento), e só o ``error_log`` a registra. O tipo do erro muda
-    com a versão da ``libxml2`` (``ERR_RESOURCE_LIMIT`` na 2.13 e depois; na
-    2.12, ``ERR_INTERNAL_ERROR`` fatal na profundidade e ``ERR_NO_MEMORY``
-    não fatal no nó de texto), então a regra é o nível ``FATAL``, que nenhum
-    sample real registra em nenhuma versão (lxml 5.0 a 6.2), ou o
-    ``ERR_NO_MEMORY``.
-    """
-    for erro in parser.error_log:
-        if erro.level == etree.ErrorLevels.FATAL or erro.type == etree.ErrorTypes.ERR_NO_MEMORY:
-            raise HtmlForaDosLimitesError(
-                f"A libxml2 parou de ler o HTML (linha {erro.line}, coluna {erro.column}): "
-                f"{erro.message.strip()}. A resposta foi recusada para não perder em silêncio "
-                "o conteúdo depois desse ponto."
-            )
 
 
 @functools.cache
