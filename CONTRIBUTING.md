@@ -1207,6 +1207,24 @@ Regra: **`parse_html` (e `fragmentos_html`, para a resposta que não é página,
 - **Limites conhecidos.** O teto não fica na camada HTTP: o `requests` lê o corpo inteiro antes de qualquer conferência, então a resposta gigante ocupa memória uma vez (o tamanho do corpo) antes de ser recusada; o que `parse_html` evita é a árvore, de 8 a 10 vezes maior. Limitar no HTTP pediria `stream=True` em cada pedido e um teto por tipo de corpo (PDF de peças, JSON), sem ocorrência real que o justifique.
 - **Teste.** `tests/core/test_html.py`: a página real mais profunda, a maior e a de maior nó de texto são lidas iguais à árvore sem limites (`test_pagina_real_recordista_e_lida_inteira`), e o HTML hostil (300 e 100 mil níveis, texto, atributo e script de 11 MB, resposta acima do teto, também em bytes UTF-8) levanta `HtmlForaDosLimitesError`, com o contexto da página quando passa por `exigir_pagina`.
 
+### Guarda de desempenho
+
+Duas guardas impedem que o ganho do #1061 (parsers 5 a 19 vezes mais rápidos que com o `html.parser`) suma sem aviso:
+
+- **Estática** (`tests/test_html_pelo_core.py`): reprova, em `src/juscraper/`, o import do `bs4` e do `lxml.html.soupparser`, que o usa por baixo, o `node.cssselect(...)` e, fora de `core/html.py`, o import do `cssselect` ou do `lxml.cssselect`. Com o seletor recompilado a cada chamada, os parsers medidos ficam só 1,0 a 1,5 vez mais lentos, abaixo da margem da guarda de tempo, e por isso essa regra é estática.
+- **De tempo** (`tests/test_desempenho_dos_parsers.py`): mede cinco parsers pesados sobre os samples do repositório: o `cjsg` do TJMS e o do STM, a `parse_arvore` do eSAJ numa árvore de ~2.100 nós montada a partir do sample, o `cposg` do TJSP e o `cpopg` do TRF6. Em cada caso, mede alternadamente, na mesma rodada, o parser e o parse puro do mesmo HTML por `lxml.html.document_fromstring` (7 rodadas; vale o menor tempo de cada um), e compara a razão entre os dois com a razão-base do caso (`RAZAO_BASE`). O teste reprova quando a razão passa de 3 vezes a base (`MARGEM`). Se a medida passar do limite sem chegar ao dobro dele, o teste a refaz com 21 rodadas antes de reprovar. A guarda roda nas pernas `pytest` (Python 3.11 a 3.15, com `-n auto` e, na 3.13, com a cobertura, que sobe a razão 1,2 a 1,5 vez) e `pytest-piso-pandas` do CI.
+
+Por que a razão, e não o tempo: o parse puro roda na mesma máquina e na mesma carga que o parser, e a razão desconta as duas coisas. Em 14/12/2026, nos runners do GitHub (5 modelos de CPU, Python 3.11, 3.13 e 3.15, com e sem a suíte rodando junto), a razão de cada caso ficou no máximo 1,32 vez acima da mediana. Já o tempo absoluto, que o `pytest-benchmark` compararia com uma base gravada, variou até 3,2 vezes entre runners, o mesmo tamanho da regressão que se quer pegar. O código anterior ao #1061 sobe a razão 4,9 a 9,7 vezes (no Mac e nos runners), e desfazer o DFS da `parse_arvore` a sobe mais de 200 vezes.
+
+Rodar localmente (cerca de 1 s, sem precisar de máquina parada): `uv run pytest tests/test_desempenho_dos_parsers.py tests/test_html_pelo_core.py`. Para ver a razão de um caso: `uv run python -c "import tests.test_desempenho_dos_parsers as t; print(t._razao(t._caso('tjms_cjsg'), 21))"`.
+
+Quando a guarda de tempo reprova:
+
+1. Rodar o arquivo de novo, sozinho. A guarda já refaz a medida perto do limite; se reprovar de novo, é regressão, e não ruído.
+2. Achar o trecho lento com um perfil do caso (`uvx py-spy record -o perfil.svg -- uv run python -c "..."` com a linha acima, ou `cProfile`). As causas mais comuns são: o HTML lido fora do `parse_html` (bs4 ou outro parser), o seletor compilado por chamada, a mesma página parseada mais de uma vez e a busca, para cada nó, nos ancestrais ou no documento inteiro, que é quadrática.
+3. Se o parser ficou mais caro por um motivo legítimo (um campo novo que exige ler mais da página), medir a razão nova com a linha acima e atualizar o valor do caso em `RAZAO_BASE` no mesmo PR, com a medida na descrição. Não subir a `MARGEM`.
+4. Parser pesado novo (página grande, árvore, muitas linhas) entra como caso novo, com a razão-base medida no Mac e nos runners.
+
 ## Contagem de páginas e resultados em HTML
 
 Ao alterar contagens, usar seleção e extração em cascata para os formatos observados nos samples. Consultar `src/juscraper/courts/_esaj/parse.py::cjsg_n_results` para eSAJ e `src/juscraper/utils/pagination/contagem.py::extract_count_with_cascade` para o helper compartilhado. Cada formato suportado precisa de sample e teste.
