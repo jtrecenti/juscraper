@@ -223,7 +223,8 @@ def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     assert prazo > 0
     # O `thread` encerra o worker do xdist e a pilha que ele imprime se perde.
     assert opcoes.get("timeout_method", "signal") == "signal"
-    for nome, job in workflow("tests.yml")["jobs"].items():
+    jobs = [*workflow("tests.yml")["jobs"].items(), *workflow("tests-windows.yml")["jobs"].items()]
+    for nome, job in jobs:
         for passo in job["steps"]:
             # O `uv run` separa o pytest da suíte do `echo "pytest: ..."` do job `obrigatorios`.
             if re.search(r"\buv run\b.*\bpytest\b", passo.get("run", "")):
@@ -527,3 +528,12 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # A action de publicar renderiza de novo fora do uv run (run 48842070455).
     (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
     assert setup_uv["with"]["activate-environment"] is True
+
+
+def test_perna_do_windows_mostra_a_libxml2():
+    # Motivo no tests-windows.yml e em CONTRIBUTING.md > Tests.
+    (job,) = workflow("tests-windows.yml")["jobs"].values()
+    assert job["runs-on"] == "windows-latest"
+    runs = [passo.get("run", "") for passo in job["steps"]]
+    assert any("etree.LIBXML_VERSION" in run for run in runs)
+    assert runs[-1] == "uv run pytest -n auto"
