@@ -1,0 +1,59 @@
+---
+title: "Uso responsável e aspectos jurídicos"
+description: "Riscos jurídicos e técnicos da coleta de dados judiciais públicos, o que o juscraper faz por padrão e o que fica sob responsabilidade de quem coleta."
+---
+
+O `juscraper` foi criado para facilitar o acesso programático a dados judiciais públicos em pesquisa empírica, jurimetria, jornalismo de dados e análises de transparência. O fato de uma informação estar acessível em um portal público, porém, não elimina os cuidados jurídicos e técnicos envolvidos na sua coleta e reutilização.
+
+Esta página resume os principais pontos de atenção, explica o que o pacote faz por padrão e o que depende das escolhas de quem usa a biblioteca. Ela tem caráter informativo e não substitui orientação jurídica específica para o seu projeto.
+
+## 1. Dado público não é dado livre de regras (LGPD)
+
+Processos judiciais, acórdãos, sentenças e intimações em diários oficiais frequentemente contêm dados pessoais — e, em áreas como saúde, família, trabalho e penal, dados pessoais sensíveis (art. 5º, II, da Lei 13.709/2018).
+
+A LGPD trata expressamente de dados tornados manifestamente públicos (art. 7º, §§ 3º e 4º): o acesso público dispensa o consentimento, mas o tratamento posterior continua obrigado a respeitar a **boa-fé**, o **interesse público** e a **finalidade** que justificou a publicidade. Na prática, isso implica cuidados concretos:
+
+- **Base legal e finalidade:** defina a base legal do seu projeto (como realização de estudos por órgão de pesquisa, art. 7º, IV, ou legítimo interesse) e evite desvio de finalidade — por exemplo, usar bases judiciais para montar perfis comerciais, listas de abordagem ou decisões automatizadas sobre indivíduos.
+- **Minimização:** colete apenas as variáveis necessárias para a pergunta de pesquisa ou análise. Se nomes de partes, CPFs ou endereços não são necessários, descarte-os logo após o download.
+- **Anonimização antes de compartilhar:** não suba bases brutas com nomes de partes ou dados sensíveis para repositórios públicos (GitHub, Hugging Face, suplementos de artigos). Sempre que possível, anonimize ou agregue os dados antes de publicar.
+- **Armazenamento seguro:** mantenha arquivos brutos localmente ou em ambiente controlado, separados do código versionado (use `.gitignore`).
+
+No contexto acadêmico, pesquisa documental sobre bases judiciais de acesso público não se confunde com pesquisa com seres humanos sujeita ao sistema CEP/CONEP (Resolução CNS 510/2016, art. 1º, parágrafo único, II e III). Mesmo assim, os deveres de minimização, anonimização e proteção de dados pessoais da LGPD continuam aplicáveis — em especial quando o estudo cruza dados processuais com outras bases ou envolve temas sensíveis.
+
+## 2. Segredo de justiça e restrições de acesso
+
+Processos sob segredo de justiça, sigilo ou envolvendo crianças e adolescentes têm publicidade restrita por lei.
+
+**O que o `juscraper` faz por padrão:**
+
+- acessa apenas consultas públicas ou APIs oficiais que exigem credencial própria do usuário (como DataJud e PDPJ);
+- não tenta contornar autenticação, senhas de autos ou restrições de segredo de justiça.
+
+Se algum dado restrito aparecer incidentalmente em um texto público (por exemplo, nome completo citado em ementa ou certidão), trate o registro com o mesmo cuidado de anonimização e não o redistribua.
+
+## 3. Respeito à infraestrutura pública dos tribunais
+
+Os portais judiciais atendem partes, advogados e servidores em tempo real. Coletas agressivas (muitas requisições simultâneas, sem pausas ou em horário de pico) podem degradar o serviço, gerar bloqueios de IP (WAF/Cloudflare) e prejudicar outros usuários.
+
+**O que o `juscraper` faz por padrão:**
+
+- aplica intervalos entre requisições e mecanismos de espera quando o servidor retorna erro ou sinaliza limite de taxa;
+- identifica falhas de bloqueio em vez de insistir indefinidamente.
+
+**Boas práticas de quem coleta:**
+
+- evite paralelismo agressivo contra um mesmo tribunal;
+- em coletas grandes, prefira janelas de menor movimento (noite ou fins de semana) e salve resultados incrementalmente para não precisar baixar tudo de novo;
+- sempre que a pergunta puder ser respondida por uma API estruturada ou base agregada (como DataJud ou DJEN), prefira-a à raspagem de páginas HTML.
+
+## 4. Normas setoriais e escopo do projeto
+
+Além da LGPD, o uso dos dados pode estar sujeito a regras próprias de cada atividade ou profissão — por exemplo, vedações éticas aplicáveis à advocacia (Lei 8.906/1994 e Provimento CFOAB 205/2021) ou políticas institucionais de governança de dados.
+
+O `juscraper` mantém o foco em coleta para pesquisa, análise e transparência, e não inclui nem aceita funcionalidades voltadas a prospecção comercial, enriquecimento de contatos de partes ou automação de abordagem.
+
+## 5. Acurácia e limites dos dados coletados
+
+Os dados retornados pelo `juscraper` refletem exatamente o que os portais públicos exibem no momento da consulta — e esses sistemas frequentemente têm lacunas, atrasos ou inconsistências silenciosas (veja [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.qmd)).
+
+Por isso, as saídas do pacote **não substituem** a consulta direta aos autos, a conferência por profissional responsável nem as intimações oficiais para controle de prazos processuais.

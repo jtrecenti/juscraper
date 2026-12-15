@@ -26,9 +26,8 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
-from pathlib import Path
 
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._ast_do_pacote import arvore_do_teste, arvores_do_pacote, nome_chamado, nos_da_arvore, textos_dos_testes
 
 INTERVALO = "core/intervalo.py"
 
@@ -95,7 +94,6 @@ def test_o_gate_ve_o_sleep_do_laco():
 DONO_DO_INTERVALO = "core/http.py"
 MODULO_DO_INTERVALO = "juscraper.core.intervalo"
 NOMES_DO_MODULO = f"{MODULO_DO_INTERVALO}."  # o começo do alvo de um patch em core.intervalo
-RAIZ_TESTES = Path(__file__).resolve().parents[1]
 #: O único arquivo de teste que troca o relógio e a espera de ``core.intervalo``.
 HELPER_DO_RELOGIO = "_helpers.py"
 
@@ -198,12 +196,10 @@ def _trocas_do_relogio(arvore: ast.Module) -> list[str]:
 def test_so_o_helper_troca_o_relogio_do_intervalo():
     """Fora de ``tests/_helpers.py``, nenhum teste troca ``monotonic`` ou ``time.sleep`` de ``core.intervalo``."""
     achados = {}
-    for arquivo in sorted(RAIZ_TESTES.rglob("*.py")):
-        rel = arquivo.relative_to(RAIZ_TESTES).as_posix()
-        texto = arquivo.read_text(encoding="utf-8")
+    for rel, texto in textos_dos_testes().items():
         if rel == HELPER_DO_RELOGIO or "intervalo" not in texto:
             continue
-        if linhas := _trocas_do_relogio(ast.parse(texto, filename=str(arquivo))):
+        if linhas := _trocas_do_relogio(arvore_do_teste(rel)):
             achados[rel] = linhas
     assert not achados, (
         f"Relógio do intervalo trocado à mão: {achados}. Use tests._helpers.relogio_do_intervalo(mocker), que "

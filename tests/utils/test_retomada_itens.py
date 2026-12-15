@@ -135,7 +135,7 @@ def test_tabela_sem_motivo_nao_apaga_o_da_consulta(tmp_path):
 
 
 def test_itens_com_coluna_nula_e_com_texto_se_juntam(tmp_path):
-    """O item sem falha grava ``motivo_falha`` nula (tipo ``null`` no Arrow); o seguinte, texto."""
+    """O item sem falha grava ``motivo_falha`` nula; o seguinte, texto."""
     inp = _Lote(processos=["a", "b"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
         inp, tribunal="TESTE", metodo="cpopg", unidade="item",
@@ -166,7 +166,7 @@ def test_consultas_da_tabela_contam_as_pecas_encerradas_so_no_motivo_que_encerra
 
 
 def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
-    """O item sem código (``null`` no Arrow) não se junta ao de código inteiro: a coluna volta sem ``float``."""
+    """O item sem código não transforma em ``float`` o código inteiro dos outros."""
     codigos = [123, None, 456]
     inp = _Lote(processos=["a", "b", "c"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
@@ -249,7 +249,7 @@ def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_pat
 def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
     """A queda entre os arquivos de um item deixa a linha do índice sem a tabela, e o item volta a ser pedido."""
     pasta, _ = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))
+    partes = sorted((tmp_path / "r").rglob("*.partes.json.gz"))
     assert len(partes) == 2
     partes[1].unlink()
 
@@ -261,7 +261,7 @@ def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
 def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
     """O tamanho e o sha256 de cada tabela vão para a linha do item, e a abertura confere todas."""
     _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))[0]
+    partes = sorted((tmp_path / "r").rglob("*.partes.json.gz"))[0]
     conteudo = bytearray(partes.read_bytes())
     conteudo[len(conteudo) // 2] ^= 0xFF
     partes.write_bytes(bytes(conteudo))
@@ -289,7 +289,7 @@ def test_indice_vai_ao_disco_a_cada_item_e_o_fsync_so_no_fechamento(tmp_path, mo
     """Cada linha do ``indice.jsonl`` sai do processo na hora (``flush``); o ``fsync`` é um só, ao fechar a pasta.
 
     Antes, o índice era aberto, sincronizado e fechado a cada item, um
-    ``fsync`` por linha, e o Parquet do item nem passava por ``fsync``.
+    ``fsync`` por linha, e a tabela do item nem passava por ``fsync``.
     """
     pasta = tmp_path / "r"
     sincronizados: list[int] = []

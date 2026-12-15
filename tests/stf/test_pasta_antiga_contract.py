@@ -98,7 +98,7 @@ def test_resume_matches_uninterrupted_and_restarts_window(stf, tmp_path):
     assert len(finished["root"]["attempts"]) == 2
     assert finished["reference_time"] == original["reference_time"]
     assert (tmp_path / first["file"]).is_file()
-    assert "secret-test-token" not in "".join(path.read_text() for path in tmp_path.iterdir())
+    assert "secret-test-token" not in "".join(path.read_text(encoding="utf-8") for path in tmp_path.iterdir())
     origins = {
         body["query"]["function_score"]["functions"][0]["exp"]["julgamento_data"]["origin"] for body in source.payloads
     }
@@ -144,7 +144,9 @@ def test_resume_does_not_union_abandoned_attempt(stf, tmp_path):
     df = retomar(stf, tamanho_pagina=2, retomada=tmp_path)
     assert set(df.id) == {row["id"] for row in source.rows}
     assert old_id not in set(df.id)
-    assert any(old_id in path.read_text() for path in tmp_path.glob("*.json") if path.name != "manifest.json")
+    assert any(
+        old_id in path.read_text(encoding="utf-8") for path in tmp_path.glob("*.json") if path.name != "manifest.json"
+    )
 
 
 @pytest.mark.parametrize("change", [{"pesquisa": "different"}, {"tamanho_pagina": 1}, {"paginas": [1]}])
@@ -182,11 +184,11 @@ def test_corrupt_checkpoint_rejected_before_http(stf, tmp_path, corruption):
     attempt = state["root"]["attempts"][-1]
     page = attempt["pages"][0]
     if corruption == "json":
-        (tmp_path / "manifest.json").write_text("{")
+        (tmp_path / "manifest.json").write_text("{", encoding="utf-8")
     elif corruption == "page":
         (tmp_path / page["file"]).rename(tmp_path / "missing-page")
     elif corruption == "checksum":
-        (tmp_path / page["file"]).write_text("[]")
+        (tmp_path / page["file"]).write_text("[]", encoding="utf-8")
     else:
         if corruption == "version":
             state["version"] = 99
@@ -295,12 +297,22 @@ def test_checkpoint_lock_rejects_parallel_resume_before_http(stf, tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("copia_da_trava")
+def test_retomada_no_mesmo_processo_com_copia_da_trava_aberta(stf, tmp_path):
+    """A cópia da trava que um filho de ``fork`` herda não recusa a retomada no mesmo processo."""
+    Source(make_rows(2)).install()
+    coletar_no_formato_antigo(stf, retomada=tmp_path)
+
+    assert len(retomar(stf, retomada=tmp_path)) == 2
+
+
+@responses.activate
 def test_manifest_replace_failure_keeps_previous_progress(stf, tmp_path, monkeypatch):
     Source(make_rows(3)).install()
     replace = Path.replace
 
     def fail_after_page(path, target):
-        state = json.loads(path.read_text())
+        state = json.loads(path.read_text(encoding="utf-8"))
         if state["root"]["attempts"] and state["root"]["attempts"][-1]["pages"]:
             raise OSError("replace failed")
         return replace(path, target)

@@ -17,7 +17,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
-from juscraper.utils.pagination import _parquet
+from juscraper.utils.pagination import _tabelas
 from tests._helpers import chamadas_para, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cposg_contract import (
@@ -186,7 +186,7 @@ def test_pasta_de_outro_metodo_e_recusada_pelo_parse_sem_apagar(tjsp, tmp_path):
 def test_download_avisa_pelo_indice_sem_ler_a_tabela(tjsp, tmp_path, mocker):
     """O aviso do ``cposg_download`` com ``retomada`` sai do índice: nenhuma tabela da pasta é lida."""
     _registrar(CNJ_SEM_INFORMACOES)
-    juntar = mocker.spy(_parquet, "juntar")
+    juntar = mocker.spy(_tabelas, "juntar")
     with pytest.warns(UserWarning, match=f"{CNJ_SEM_INFORMACOES}: nao_encontrado.*{INVALIDO}: entrada_invalida"):
         pasta = tjsp.cposg_download([CNJ_SEM_INFORMACOES, INVALIDO], retomada=tmp_path / "retomada")
     assert juntar.call_count == 0

@@ -159,7 +159,7 @@ def _git(repo, *args):
             "git", "-c", "user.name=Teste", "-c", "user.email=teste@example.com",
             "-c", "commit.gpgsign=false", "-c", "tag.gpgSign=false", *args,
         ],
-        cwd=repo, check=True, capture_output=True, text=True,
+        cwd=repo, check=True, capture_output=True, encoding="utf-8",
     ).stdout
 
 

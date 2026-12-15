@@ -33,6 +33,7 @@ from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.core.html import css_select, parse_html
 from juscraper.courts._esaj.cpopg_parse import _split_party_cell
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
@@ -281,7 +282,7 @@ def capture_cpopg_html(cnj: str) -> None:
         f"{ESAJ_BASE}cpopg/search.do", params=params_inexistente, timeout=60
     )
     r_inexistente.raise_for_status()
-    if not busca_sem_informacoes(BeautifulSoup(r_inexistente.content, "html.parser")):
+    if not busca_sem_informacoes(parse_html(r_inexistente.content)):
         raise RuntimeError(
             f"[tjsp] {CPOPG_CNJ_INEXISTENTE}: esperava 'Não existem informações disponíveis'; "
             "search_sem_informacoes.html não foi regravado"
@@ -358,10 +359,10 @@ def pseudonimizar_cpopg(html: str) -> str:
     """
     partes: list[str] = []
     advogados: list[str] = []
-    soup = BeautifulSoup(html, "html.parser")
-    for tabela in soup.find_all("table", id=("tableTodasPartes", "tablePartesPrincipais")):
-        for linha in tabela.find_all("tr"):
-            celulas = linha.find_all("td")
+    doc = parse_html(html)
+    for tabela in css_select(doc, "table#tableTodasPartes, table#tablePartesPrincipais"):
+        for linha in tabela.iter("tr"):
+            celulas = list(linha.iter("td"))
             if len(celulas) >= 2:
                 nome, representantes = _split_party_cell(celulas[1])
                 partes.append(nome)

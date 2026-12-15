@@ -32,6 +32,7 @@ from urllib.parse import urlparse
 import jwt
 
 from ...core.exceptions import ExtraAusenteError, importando_extra
+from ...core.thread_interrompivel import rodar_em_thread_interrompivel
 from .credencial import CredencialPdpj, ler_exp
 
 if TYPE_CHECKING:  # pragma: no cover - so o verificador de tipos le este bloco
@@ -121,37 +122,18 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
             refresh token.
 
     Raises:
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[govbr]``).
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
         RuntimeError: Quando nao ha navegador, a janela e fechada ou o prazo
             acaba sem token.
     """
-    # O Playwright sincrono exige uma thread sem o loop ativo do Jupyter. A
-    # thread e daemon e o chamador so espera o resultado: no Ctrl-C, o controle
-    # volta na hora, o navegador e encerrado daqui mesmo (o worker pode estar
-    # preso num ``goto``) e o interpretador nao espera o worker para sair.
+    # O Playwright sincrono exige uma thread sem o loop ativo do Jupyter. No
+    # Ctrl-C, o navegador e encerrado daqui mesmo: o worker pode estar preso num ``goto``.
     sessao = _SessaoLogin()
-    resultado: dict[str, Any] = {}
-
-    def trabalhar() -> None:
-        try:
-            resultado["credencial"] = _obter_credencial(timeout, navegador, sessao)
-        # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread do chamador.
-        except BaseException as exc:  # noqa: BLE001
-            resultado["erro"] = exc
-
-    worker = threading.Thread(target=trabalhar, name="juscraper-govbr", daemon=True)
-    concluiu = False
-    try:
-        worker.start()
-        worker.join()
-        concluiu = True
-    finally:
-        if not concluiu:
-            sessao.cancelar_e_fechar()
-    if "erro" in resultado:
-        raise resultado["erro"]
-    credencial: CredencialPdpj = resultado["credencial"]
-    return credencial
+    return rodar_em_thread_interrompivel(
+        lambda: _obter_credencial(timeout, navegador, sessao),
+        nome="govbr",
+        ao_interromper=sessao.cancelar_e_fechar,
+    )
 
 
 class _SessaoLogin:
@@ -258,10 +240,10 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 
 
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
-    # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
+    # Import tardio: o Playwright e dependencia opcional, do extra ``navegador``.
     with importando_extra(ExtraAusenteError(
         "playwright",
-        "govbr",
+        "navegador",
         uso="o login pelo gov.br",
         complemento="Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT.",
     )):

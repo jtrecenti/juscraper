@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin
 
+import lxml.html
 import requests
-from bs4 import BeautifulSoup
 
 from ...core.avisos import avisar
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
@@ -30,6 +30,7 @@ from ...core.failures import (
     falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
+from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
@@ -191,7 +192,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     u_base: str,
     download_path: str,
     sleep_time: float = 0.5,
-    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
+    get_links_callback: Callable[[HtmlElement], list[str]] | None = None,
     *,
     tribunal: str,
     baixar_movimentacoes: bool = True,
@@ -282,7 +283,7 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
     u_base: str,
     download_path: str,
     sleep_time: float = 0.5,
-    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
+    get_links_callback: Callable[[HtmlElement], list[str]] | None = None,
     *,
     tribunal: str,
     baixar_movimentacoes: bool = True,
@@ -318,10 +319,11 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
-    path = f"{download_path}/cpopg/{id_clean}"
+    pasta = Path(download_path, "cpopg", id_clean)
+    path = str(pasta)
     logger.info("Salvando em %s", path)
     try:
-        Path(path).mkdir(parents=True, exist_ok=True)
+        pasta.mkdir(parents=True, exist_ok=True)
     except OSError as erro:
         raise erro_de_gravacao(erro) from erro
     if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
@@ -335,10 +337,10 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
 
     def baixar() -> dict[str, str]:
         busca = _buscar(session, u_base, id_clean)
-        soup = BeautifulSoup(busca.text, 'html.parser')
-        links, codigos_processo = _ler_busca(portal, soup, busca, id_clean, extrair_links)
+        doc = parse_html(busca.text)
+        links, codigos_processo = _ler_busca(portal, doc, busca, id_clean, extrair_links)
         return _baixar_documentos(
-            portal, busca, soup, links, codigos_processo, path, id_clean,
+            portal, busca, doc, links, codigos_processo, path, id_clean,
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos, pedem_senha=senha,
         )
 
@@ -348,12 +350,12 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
     return path
 
 
-def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
+def links_da_busca(bsoup: HtmlElement) -> list[str]:
     """Links de ``show.do`` da busca do cpopg já parseada: os da listagem ou o do processo aberto."""
     lista = listagem_de_processos(bsoup)
     links: list[str] = []
     if lista is None:
-        id_tag = bsoup.find('form', {'id': 'popupSenha'})
+        id_tag = css_first(bsoup, 'form#popupSenha')
         if id_tag is None:
             return links
         href = id_tag.get('action')
@@ -364,8 +366,8 @@ def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
         # "Incidentes e recursos" (href="#"); só os links para show.do
         # são processos.
         links.extend(
-            str(a['href']) for a in lista.find_all('a', href=True)
-            if 'show.do' in str(a['href'])
+            str(a.get('href')) for a in css_select(lista, 'a[href]')
+            if 'show.do' in str(a.get('href') or '')
         )
     return links
 
@@ -389,10 +391,10 @@ def _buscar(sessao: requests.Session, url_base: str, id_limpo: str) -> requests.
 
 def _ler_busca(
     portal: _Portal,
-    soup: BeautifulSoup,
+    soup: HtmlElement,
     busca: requests.Response,
     id_limpo: str,
-    get_links_callback: Callable[[BeautifulSoup], list[str]],
+    get_links_callback: Callable[[HtmlElement], list[str]],
 ) -> tuple[list[str], list[str]]:
     """Links e códigos dos processos que a busca devolveu.
 
@@ -434,7 +436,7 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
 def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o estado da tentativa
     portal: _Portal,
     resposta: requests.Response,
-    soup: BeautifulSoup,
+    soup: HtmlElement,
     links: list[str],
     codigos_processo: list[str],
     caminho: str,
@@ -582,20 +584,27 @@ def _incluir_movimentacoes(
     if not baixar_movimentacoes:
         return _BOTAO_EXIBIR.sub('', html, count=1)
     primeira = _pagina_movimentacoes(portal, codigo_processo, cursor=None)
-    bloco = BeautifulSoup(exigir_pagina(primeira, portal.primeira_pagina_de_movimentacoes), 'html.parser')
-    entrada_cursor = bloco.find('input', id='cursorMovimentacoesPaginado')
+    bloco = parse_html(exigir_pagina(primeira, portal.primeira_pagina_de_movimentacoes))
+    entrada_cursor = css_first(bloco, 'input#cursorMovimentacoesPaginado')
     if entrada_cursor is not None:
         _anexar_paginas_seguintes(portal, bloco, codigo_processo, str(entrada_cursor.get('value') or ''))
-    paginacao = bloco.find('div', id='divLinkMovimentacoesPaginado')
+    paginacao = css_first(bloco, 'div#divLinkMovimentacoesPaginado')
     if paginacao is not None:
-        paginacao.decompose()
+        paginacao.drop_tree()
     html = _BOTAO_EXIBIR.sub('', html, count=1)
+    corpo = bloco.find('body')
+    conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
     return _CONTAINER_VAZIO.sub(
-        lambda _: f'<div id="containerMovimentacoes">{bloco}</div>', html, count=1,
+        lambda _: f'<div id="containerMovimentacoes">{conteudo}</div>', html, count=1,
     )
 
 
-def _anexar_paginas_seguintes(portal: _Portal, bloco: BeautifulSoup, codigo_processo: str, cursor: str) -> None:
+def _proximo_cursor(pagina: HtmlElement) -> str:
+    linha_cursor = css_first(pagina, 'tr#trCursorMovimentacoes')
+    return str(linha_cursor.get('data-cursor') or '') if linha_cursor is not None else ''
+
+
+def _anexar_paginas_seguintes(portal: _Portal, bloco: HtmlElement, codigo_processo: str, cursor: str) -> None:
     """Segue o cursor e anexa as linhas de cada página em ``tabelaOutrasPaginasMovimentacoes``.
 
     Cursor repetido, página sem linhas ou página igual à anterior levantam
@@ -603,29 +612,29 @@ def _anexar_paginas_seguintes(portal: _Portal, bloco: BeautifulSoup, codigo_proc
     no cposg: o eSAJ já devolveu a mesma página com um cursor novo a cada
     chamada (#474), e seguir o cursor não terminaria.
     """
-    outras_paginas = bloco.find('tbody', id='tabelaOutrasPaginasMovimentacoes')
+    outras_paginas = css_first(bloco, 'tbody#tabelaOutrasPaginasMovimentacoes')
     vistos: set[str] = set()
-    anterior = [str(linha) for linha in bloco.find_all('tr', class_='containerMovimentacao')]
+    anterior = [
+        lxml.html.tostring(linha, encoding='unicode') for linha in css_select(bloco, 'tr.containerMovimentacao')
+    ]
     while cursor:
         if outras_paginas is None or cursor in vistos:
             raise _paginacao_parada(portal, codigo_processo, f"a paginação não avançaria (cursor {cursor!r})")
         vistos.add(cursor)
-        pagina = BeautifulSoup(
-            f"<table><tbody>{_pagina_movimentacoes(portal, codigo_processo, cursor)}</tbody></table>",
-            'html.parser',
+        pagina = parse_html(
+            f"<table><tbody>{_pagina_movimentacoes(portal, codigo_processo, cursor)}</tbody></table>"
         )
-        linhas = pagina.find_all('tr', class_='containerMovimentacao')
+        linhas = css_select(pagina, 'tr.containerMovimentacao')
         if not linhas:
             raise _paginacao_parada(portal, codigo_processo, f"página sem linhas no cursor {cursor!r}")
-        atual = [str(linha) for linha in linhas]
+        atual = [lxml.html.tostring(linha, encoding='unicode') for linha in linhas]
         if atual == anterior:
             raise _paginacao_parada(portal, codigo_processo, f"o cursor {cursor!r} repetiu a página anterior")
         anterior = atual
         outras_paginas.extend(linhas)
-        linha_cursor = pagina.find('tr', id='trCursorMovimentacoes')
-        cursor = str(linha_cursor.get('data-cursor') or '') if linha_cursor else ''
+        cursor = _proximo_cursor(pagina)
     if outras_paginas is not None:
-        del outras_paginas['style']
+        outras_paginas.attrib.pop('style', None)
 
 
 def _paginacao_parada(portal: _Portal, codigo_processo: str, problema: str) -> MarcacaoInesperadaError:

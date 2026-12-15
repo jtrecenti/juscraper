@@ -1,9 +1,9 @@
 """Captura os samples do ``cpopg`` do TJPE (PJe de 1º grau, atrás do AWS WAF).
 
-Rodar da raiz do repositório, com o extra ``waf`` (o Playwright resolve o
+Rodar da raiz do repositório, com o extra ``navegador`` (o Playwright resolve o
 desafio quando ele aparece)::
 
-    uv sync --extra dev --extra waf
+    uv sync --extra dev --extra navegador
     uv run playwright install chromium
     uv run python -m tests.fixtures.capture.tjpe_cpopg
 

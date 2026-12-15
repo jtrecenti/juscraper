@@ -47,7 +47,16 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
-from tests._ast_do_pacote import arvores_do_pacote, getattr_de, nome_chamado, nome_de, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import (
+    RAIZ_TESTES,
+    arvore_do_teste,
+    arvores_do_pacote,
+    getattr_de,
+    nome_chamado,
+    nome_de,
+    nos_com_escopo,
+    nos_da_arvore,
+)
 
 CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
 
@@ -71,9 +80,6 @@ que tem gate próprio (``tests/test_falhas_fonte_unica.py``).
 """
 
 EXCECOES_JUSTIFICADAS: dict[str, str] = {
-    "aggregators/_pdpj_sso/login.py:obter_credencial_govbr.trabalhar": (
-        "a thread do login guarda qualquer erro, que a thread de quem chamou relança como veio"
-    ),
     "aggregators/_pdpj_sso/login.py:_navegar": (
         "o erro do Playwright na abertura da consulta: sobe, salvo a classe tolerada passada por quem chama"
     ),
@@ -83,6 +89,9 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
     "core/exceptions.py:ColetaParcialError.__reduce__": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
+    ),
+    "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
+        "o worker guarda qualquer erro, que a thread de quem chamou relança como veio"
     ),
     "core/tls_navegador.py:tls_navegador_disponivel": (
         "só pergunta se o extra carrega, para seguir sem ele; não é falha de pedido"
@@ -571,7 +580,9 @@ def funcoes_que_so_levantam(arvores: Mapping[str, ast.Module]) -> set[str]:
 def test_harness_usa_levantar_em_vez_de_funcao_que_so_levanta():
     """O pedido ou o parse trocado que só levanta a amostra é ``levantar(exc)`` (``tests/_amostras_de_falha.py``)."""
     arvores = {
-        Path(modulo.__file__ or "").name: ast.parse(Path(modulo.__file__ or "").read_text(encoding="utf-8"))
+        Path(modulo.__file__ or "").name: arvore_do_teste(
+            Path(modulo.__file__ or "").resolve().relative_to(RAIZ_TESTES).as_posix()
+        )
         for modulo in HARNESSES
     }
     assert sorted(funcoes_que_so_levantam(arvores)) == []

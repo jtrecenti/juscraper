@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import requests
-from bs4 import BeautifulSoup, Tag
 
 from ...core.download import gravar_textos
+from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.falhas_processo import TabelaDoProcesso, baixar_processos
@@ -143,16 +143,19 @@ def _incluir_movimentacoes(
     paginas = paginas_movimentacoes(get, url_movimentacoes, cd_processo, "TJSP")
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
-    bloco = BeautifulSoup(next(paginas), 'html.parser')
+    bloco = parse_html(next(paginas))
     # A conferência da primeira página garante a tabela.
-    tabela = cast(Tag, bloco.find('tbody', id='tabelaMovimentacoesAjax'))
+    tabela = cast(HtmlElement, css_first(bloco, 'tbody#tabelaMovimentacoesAjax'))
     for pagina in paginas:
-        linhas = BeautifulSoup(f"<table><tbody>{pagina}</tbody></table>", 'html.parser')
-        tabela.extend(linhas.find_all('tr', class_='movimentacaoProcesso'))
-    links_paginacao = bloco.find('div', id='divLinksMovimentacoesPaginadas')
+        linhas = parse_html(f"<table><tbody>{pagina}</tbody></table>")
+        for linha in css_select(linhas, 'tr.movimentacaoProcesso'):
+            tabela.append(linha)
+    links_paginacao = css_first(bloco, 'div#divLinksMovimentacoesPaginadas')
     if links_paginacao is not None:
-        links_paginacao.decompose()
+        links_paginacao.drop_tree()
     html = _LINK_EXIBIR.sub('', html, count=1)
+    corpo = bloco.find('body')
+    conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
     return _CONTAINER_VAZIO.sub(
-        lambda _: f'<div id="containerMovimentacoesAjax">{bloco}</div>', html, count=1,
+        lambda _: f'<div id="containerMovimentacoesAjax">{conteudo}</div>', html, count=1,
     )

@@ -7,6 +7,7 @@ parse vira cada item numa linha. Os contratos por tribunal ficam em
 from __future__ import annotations
 
 import json
+import os
 import pickle
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -23,6 +24,7 @@ from juscraper.utils.pagination import (
     PastaDeRetomada,
     Retomada,
     _identidade,
+    _tabelas,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
@@ -30,9 +32,8 @@ from juscraper.utils.pagination import (
     selecao_de_paginas,
     tabela_da_retomada,
 )
-from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
-from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada
+from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
 
@@ -187,7 +188,7 @@ def test_total_que_muda_recomeca_com_aviso_sem_apagar_arquivos(tmp_path):
     """Com outro total, as páginas gravadas saem da leitura, e a busca é baixada de novo: a coleta é a de agora."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    arquivos = sorted(tmp_path.rglob("*.parquet"))
+    arquivos = sorted(tmp_path.rglob("*.json.gz"))
     portal = _Portal(total=7)
 
     with pytest.warns(UserWarning, match=r"mudou de 5 para 7 .*As 2 página\(s\) gravadas .*saem do resultado"):
@@ -365,7 +366,7 @@ def test_identidade_normaliza_so_o_campo_de_caminho():
 
 
 def test_pasta_com_outros_arquivos_levanta(tmp_path):
-    (tmp_path / "outro.txt").write_text("x")
+    (tmp_path / "outro.txt").write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="não é de uma retomada"):
         _baixar(tmp_path, _Portal())
     assert [p.name for p in tmp_path.iterdir()] == ["outro.txt"]  # nem a trava fica
@@ -375,6 +376,31 @@ def test_pasta_em_uso_levanta(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"), pytest.raises(ValueError, match="em uso"):
         Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cjsg"))
+
+
+@pytest.mark.usefixtures("copia_da_trava")
+def test_pasta_fechada_reabre_no_mesmo_processo_com_copia_da_trava_aberta(tmp_path):
+    """Interrompida ou recusada, a pasta fechada reabre, mesmo com a cópia da trava que um filho de ``fork`` herda."""
+    _baixar(tmp_path, _Portal(), paginas=[1])
+    inp = _Entrada(paginas=[1], retomada=tmp_path)
+    with pytest.raises(PastaRecusadaError, match="outra busca"):
+        Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cpopg"))
+    with pytest.raises(KeyboardInterrupt), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"):
+        raise KeyboardInterrupt
+
+    _baixar(tmp_path, _Portal(), paginas=[1])
+
+
+@pytest.mark.usefixtures("copia_da_trava")
+def test_filho_de_fork_que_fecha_a_trava_nao_solta_a_do_pai(tmp_path, monkeypatch):
+    """No filho de ``fork`` (outro processo), fechar a trava herdada só fecha a cópia dele; a do pai continua."""
+    trava = travar_pasta(tmp_path)
+    with monkeypatch.context() as filho:
+        filho.setattr(os, "getpid", lambda: -1)
+        trava.close()
+
+    with pytest.raises(PastaRecusadaError, match="em uso"):
+        travar_pasta(tmp_path)
 
 
 def test_versao_diferente_avisa(tmp_path):
@@ -477,8 +503,8 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     assert list(df["classe"]) == [198, "198", 198, "198", 198]
 
 
-def test_pagina_em_json_e_pagina_de_texto_nao_se_juntam_em_arrow(tmp_path):
-    """A página de tipos mistos vai em JSON, e a seguinte, só de texto, não: juntas, o texto viraria número."""
+def test_pagina_de_tipos_mistos_e_pagina_de_texto_se_juntam_sem_trocar_tipos(tmp_path):
+    """A página de tipos mistos e a seguinte, só de texto, juntam-se sem que o texto vire número."""
     def _parse_misto(paginas: list[dict]) -> pd.DataFrame:
         linhas = [{"id": item, "classe": 198 if item == "doc0" else "198"} for p in paginas for item in p["itens"]]
         return pd.DataFrame(linhas, columns=["id", "classe"])
@@ -569,7 +595,7 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
     """A falha da página sobe no erro; a da leitura da pasta, só no acesso a ``.resultado``, com uma nota."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    mocker.patch.object(parquet_mod, "juntar", side_effect=MemoryError("pasta grande"))
+    mocker.patch.object(_tabelas, "juntar", side_effect=MemoryError("pasta grande"))
 
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
@@ -583,7 +609,7 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
 
 def test_resultado_le_a_pasta_so_no_acesso(tmp_path, mocker):
     """O erro sobe sem ler as tabelas; o primeiro acesso a ``.resultado`` as lê, e os seguintes usam a leitura."""
-    juntar = mocker.spy(parquet_mod, "juntar")
+    juntar = mocker.spy(_tabelas, "juntar")
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
     juntar.assert_not_called()
@@ -619,7 +645,7 @@ def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
 
 def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, mocker):
     """A falha da leitura não derruba o pickle: a cópia leva a mensagem e a causa, e o acesso relança a leitura."""
-    mocker.patch.object(parquet_mod, "juntar", side_effect=OSError("parquet truncado"))
+    mocker.patch.object(_tabelas, "juntar", side_effect=OSError("arquivo truncado"))
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
 
@@ -627,7 +653,7 @@ def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, 
 
     assert str(clone) == str(erro.value)
     assert "página 3" in str(clone.__cause__)
-    with pytest.raises(OSError, match="parquet truncado"):
+    with pytest.raises(OSError, match="arquivo truncado"):
         _ = clone.resultado
 
 
@@ -709,7 +735,7 @@ def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
     assert fisicos.pedidas == [1, 3]
     esperado = pd.concat([_parse([_pagina(n, 3) for n in (1, 2)]), _parse([_pagina(n) for n in (1, 2, 3)])])
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, _parse), esperado.reset_index(drop=True))
-    assert {caminho.parent.name for caminho in tmp_path.rglob("*.parquet")} == {"Eletronicos", "Fisicos"}
+    assert {caminho.parent.name for caminho in tmp_path.rglob("*.json.gz")} == {"Eletronicos", "Fisicos"}
 
 
 def test_total_e_listas_da_janela_valem_pelo_ultimo_registro(tmp_path):
@@ -799,7 +825,7 @@ def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
 
 
 def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
-    """O Parquet não tem segundos: a coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) voltaria em ms."""
+    """A coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) volta em segundos, e não em ns ou ms."""
     def _parse_com_hora(paginas: list[dict]) -> pd.DataFrame:
         df = _parse(paginas)
         return df.assign(hora=pd.Series(pd.to_datetime(["2025-01-15"] * len(df)), dtype="datetime64[s]"))
@@ -813,7 +839,7 @@ def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
 
 
 def test_coluna_datetime_com_fuso_volta_como_era(tmp_path):
-    """A coluna com fuso não passa pela troca de unidade, que a recusaria (``astype`` sem fuso)."""
+    """A coluna com fuso volta com o fuso e a unidade dela."""
     def _parse_com_fuso(paginas: list[dict]) -> pd.DataFrame:
         df = _parse(paginas)
         return df.assign(hora=pd.to_datetime(["2025-01-15T10:00"] * len(df), utc=True))
@@ -893,8 +919,8 @@ def _tabela(*ids: str) -> pd.DataFrame:
     return pd.DataFrame({"id": list(ids)})
 
 
-def _parquets(pasta) -> list[str]:
-    return sorted(caminho.relative_to(pasta).as_posix() for caminho in pasta.rglob("*.parquet"))
+def _tabelas_gravadas(pasta) -> list[str]:
+    return sorted(caminho.relative_to(pasta).as_posix() for caminho in pasta.rglob("*.json.gz"))
 
 
 def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_path):
@@ -913,11 +939,11 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_
         assert janela.descartar() == 0  # sem unidade gravada, não grava nada
         assert janela.total_da_janela("") == 3
         assert janela.concluida  # o total e a conclusão ficam
-        arquivos = _parquets(tmp_path)
+        arquivos = _tabelas_gravadas(tmp_path)
         janela.gravar(1, _tabela("x"), (1, ["x"]))
 
-    assert _parquets(tmp_path) == arquivos  # nada apagado; a unidade nova grava por cima da de mesmo número
-    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text().splitlines()]
+    assert _tabelas_gravadas(tmp_path) == arquivos  # nada apagado; a unidade nova grava por cima da de mesmo número
+    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text(encoding="utf-8").splitlines()]
     assert linhas.count({"janela": "2024-01-01_2024-01-31", "descartar": True}) == 1
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None

@@ -134,12 +134,12 @@ def data_payloads(source):
 
 def manifest(directory):
     """O ``manifest.json`` da pasta de retomada."""
-    return json.loads((directory / "manifest.json").read_text())
+    return json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
 
 
 def write_manifest(directory, value):
     """Regrava o ``manifest.json`` da pasta de retomada."""
-    (directory / "manifest.json").write_text(json.dumps(value))
+    (directory / "manifest.json").write_text(json.dumps(value), encoding="utf-8")
 
 
 def add_sample(sample, integral=False, **kwargs):

@@ -152,7 +152,7 @@ def test_rejeita_marcadores_ambiguos(texto, mensagem):
 def executar_cli(raiz, *opcoes):
     return subprocess.run(
         [sys.executable, str(GERADOR), "--raiz", str(raiz), *opcoes],
-        capture_output=True, text=True, check=False,
+        capture_output=True, encoding="utf-8", check=False,
     )
 
 

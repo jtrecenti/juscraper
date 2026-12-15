@@ -317,7 +317,7 @@ class TRFConsultaScraper(HTTPScraper):
         pedidos; os anteriores ficam com detalhe e peças. Processo ausente da
         consulta pública sai com ``html`` ``None`` sem motivo. Uma peça que falha fora do
         bloqueio vai para a lista de peças que falharam, com o motivo, e as
-        demais seguem. ``ExtraAusenteError`` (extra ``juscraper[waf]`` ausente)
+        demais seguem. ``ExtraAusenteError`` (extra ``juscraper[navegador]`` ausente)
         propaga. O lote também é encerrado pelo teto de renovações da sessão
         (:meth:`_sessao_recusada_sempre`). Com ``retomada``, cada CNJ vai para
         a pasta como a linha que :meth:`_tabela` dá a ele (unidade ``item``),

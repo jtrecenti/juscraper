@@ -42,7 +42,7 @@ DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLog
 # ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
 # "Gerar PDF" e grava sem mudar um byte.
 DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
-SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).
 CNJ = "00147006920218172370"
@@ -315,7 +315,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     _desafio()
 
     # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -331,7 +331,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -486,7 +486,7 @@ def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     )
     _desafio()
 
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg_download(CNJ)
 
 

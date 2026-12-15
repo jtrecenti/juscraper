@@ -61,7 +61,6 @@ ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 AUXILIARES = frozenset(
     {
         "auth",
-        "auth_firefox",
         "auth_govbr",
         "set_download_path",
         "set_method",
@@ -278,13 +277,13 @@ def main(argumentos: list[str] | None = None) -> int:
         if divergentes:
             sys.stderr.write(
                 "Tabela de cobertura desatualizada em: "
-                + ", ".join(map(str, divergentes))
+                + ", ".join(caminho.as_posix() for caminho in divergentes)
                 + ". Rode `uv run python scripts/tabela_cobertura.py`.\n"
             )
         if notebooks:
             sys.stderr.write(
                 "Tabela manual de notebook divergente em: "
-                + ", ".join(str(caminho.relative_to(RAIZ)) for caminho in notebooks)
+                + ", ".join(caminho.relative_to(RAIZ).as_posix() for caminho in notebooks)
                 + ". Corrija só as linhas dos métodos afetados.\n"
             )
         if divergentes or notebooks:

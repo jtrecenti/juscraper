@@ -26,7 +26,7 @@ def stf():
 
 
 def indice(pasta):
-    return [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text().splitlines()]
+    return [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 def parar_em(condicao, mensagem="stop"):
@@ -72,10 +72,10 @@ def test_queda_entre_a_tabela_e_o_indice_pede_a_pagina_de_novo(stf, tmp_path):
         stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
     # A queda entre os dois passos: a tabela da página 1 fica na pasta, e a linha dela no índice, não.
     arquivo_do_indice = tmp_path / "indice.jsonl"
-    linhas = arquivo_do_indice.read_text().splitlines()
+    linhas = arquivo_do_indice.read_text(encoding="utf-8").splitlines()
     assert json.loads(linhas[-1])["pagina"] == 1
-    arquivo_do_indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]))
-    assert list(tmp_path.rglob("*.parquet"))
+    arquivo_do_indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]), encoding="utf-8")
+    assert list(tmp_path.rglob("*.json.gz"))
 
     source.before = None
     source.payloads.clear()
@@ -205,10 +205,10 @@ def test_a_mesma_busca_escrita_de_outro_jeito_retoma_a_pasta(stf, tmp_path):
 @responses.activate
 def test_pasta_com_outros_arquivos_levanta_antes_de_requisitar(stf, tmp_path):
     source = Source(make_rows(1)).install()
-    (tmp_path / "user-file").write_text("preserve")
+    (tmp_path / "user-file").write_text("preserve", encoding="utf-8")
     with pytest.raises(PastaRecusadaError, match="não é de uma retomada: tem user-file"):
         stf.listar_decisoes(retomada=tmp_path)
-    assert (tmp_path / "user-file").read_text() == "preserve"
+    assert (tmp_path / "user-file").read_text(encoding="utf-8") == "preserve"
     assert not source.payloads
 
 
@@ -216,7 +216,7 @@ def test_pasta_com_outros_arquivos_levanta_antes_de_requisitar(stf, tmp_path):
 def test_manifesto_corrompido_levanta_antes_de_requisitar(stf, tmp_path):
     source = Source(make_rows(3)).install()
     stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
-    (tmp_path / "manifest.json").write_text("{")
+    (tmp_path / "manifest.json").write_text("{", encoding="utf-8")
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="corrompido"):
         stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
@@ -233,7 +233,7 @@ def test_ids_duplicados_entre_janelas_levantam_e_a_retomada_recusa_a_pasta(stf, 
     with pytest.raises(ColetaParcialError) as erro:
         stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
     assert "duplicados entre janelas" in str(erro.value.__cause__)
-    assert "" not in json.loads((tmp_path / "manifest.json").read_text())["concluidas"]
+    assert "" not in json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))["concluidas"]
 
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="duplicados entre janelas"):
@@ -251,7 +251,7 @@ def test_janela_concluida_e_filhas_gravadas_nao_sao_pedidas_de_novo(stf, tmp_pat
     source.before = parar_em(lambda body: body["size"] and "02011988" in json.dumps(body["query"]))
     with pytest.raises(ColetaParcialError):
         stf.listar_decisoes(retomada=tmp_path)
-    concluidas = json.loads((tmp_path / "manifest.json").read_text())["concluidas"]
+    concluidas = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))["concluidas"]
     assert concluidas == ["1988-01-01_1988-01-01"]
 
     source.before = None
@@ -286,7 +286,7 @@ def test_residual_sem_data_e_janela_propria_na_pasta(stf, tmp_path, monkeypatch)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert [bool(sem_data(body)) for body in data_payloads(source)] == [True]
-    assert list((tmp_path / "partes" / "sem_data").glob("*.parquet"))
+    assert list((tmp_path / "partes" / "sem_data").glob("*.json.gz"))
 
 
 @responses.activate

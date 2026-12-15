@@ -9,14 +9,18 @@ from __future__ import annotations
 import functools
 import ipaddress
 import os
+import signal
 import socket
 import subprocess
+import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -35,9 +39,13 @@ PRAZO_INTEGRACAO = 600
 # gravariam nele commits, refs e core.hooksPath. Limpar ao importar o conftest
 # cobre fixtures de qualquer escopo e cada worker do xdist.
 for _variavel in subprocess.run(
-    ["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True,
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, encoding="utf-8", check=True,
 ).stdout.split():
     os.environ.pop(_variavel, None)
+
+# O Python que um teste abre num subprocesso escreve em UTF-8, como o teste o lê
+# (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
+os.environ["PYTHONIOENCODING"] = "utf-8"
 
 
 def pytest_collection_modifyitems(config, items):
@@ -85,17 +93,28 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
+@pytest.fixture(scope="session")
+def _pasta_dos_xdg_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Pasta da sessão que guarda o ``XDG_CONFIG_HOME`` vazio de cada teste."""
+    return tmp_path_factory.mktemp("xdg_config")
+
+
 @pytest.fixture(autouse=True)
-def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
+def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
     """Isola os testes do token do PDPJ que exista na maquina de quem roda.
 
     JusBR e PDPJ carregam sozinhos ``PDPJ_JWT``/``JUSBR_JWT`` e o cache em
     ``$XDG_CONFIG_HOME/juscraper/``. Sem este isolamento, um token real no
     ambiente mudaria o resultado dos contratos que esperam instancia sem auth.
+
+    Cada teste recebe uma pasta vazia própria, criada com ``tempfile.mkdtemp``.
+    O ``tmp_path_factory.mktemp`` por teste listava a pasta-base inteira para
+    numerar a pasta nova; com uma pasta a mais por teste, o custo crescia com o
+    quadrado do número de testes e tomava boa parte da suíte offline.
     """
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
+    monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_pasta_dos_xdg_config))
 
 
 @pytest.fixture
@@ -106,6 +125,55 @@ def pausas(mocker) -> list[float]:
     ``pytestmark = pytest.mark.usefixtures("pausas")``.
     """
     return relogio_do_intervalo(mocker)
+
+
+@pytest.fixture
+def copia_da_trava(monkeypatch):
+    """Cada ``flock`` exclusivo do teste deixa uma cópia do arquivo travado, aberta até o fim do teste.
+
+    É a cópia que um filho de ``fork`` (``os.fork``, ``multiprocessing`` no modo ``fork``)
+    herda: com ela aberta, fechar o arquivo da trava não solta o ``flock``.
+    """
+    fcntl = pytest.importorskip("fcntl", reason="o flock e a cópia herdada pelo fork são do Unix")
+    copias: list[int] = []
+    flock = fcntl.flock
+
+    def flock_e_copiar(arquivo, operacao):
+        flock(arquivo, operacao)
+        if operacao & fcntl.LOCK_EX:
+            copias.append(os.dup(arquivo.fileno()))
+
+    monkeypatch.setattr(fcntl, "flock", flock_e_copiar)
+    yield
+    for copia in copias:
+        os.close(copia)
+
+
+@pytest.fixture
+def ctrl_c_ativo():
+    """Garante o tratamento padrão do Ctrl-C durante o teste, e o restaura depois.
+
+    O pytest rodado em segundo plano (job com ``&`` num shell não interativo)
+    herda o SIGINT ignorado, e o Python não instala o ``default_int_handler``
+    nesse caso: o SIGINT que o teste manda se perderia, e ele falharia sem
+    relação com o código testado.
+    """
+    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, anterior)
+
+
+@pytest.fixture(autouse=True)
+def _sem_worker_vivo():
+    """Reprova o teste que deixa vivo um worker de ``rodar_em_thread_interrompivel``.
+
+    So detecta: sai depois do ``mocker``. Quem espera o worker antes dos patches
+    serem desfeitos e o bloco ``ctrl_c_na_espera``.
+    """
+    antes = set(threading.enumerate())
+    yield
+    vivas = esperar_que_terminem(antes)
+    assert not vivas, f"worker vivo depois do teste: {vivas}"
 
 
 @pytest.fixture

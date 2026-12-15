@@ -31,6 +31,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.core.html import css_select, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _split_party_cell
 from juscraper.courts._esaj.pasta import documentos_vinculados
@@ -76,10 +77,10 @@ def pseudonimizador_cpopg(html_do_processo: str) -> Callable[[str], str]:
     """
     partes: list[str] = []
     advogados: list[str] = []
-    soup = BeautifulSoup(html_do_processo, "html.parser")
-    for tabela in soup.find_all("table", id=("tableTodasPartes", "tablePartesPrincipais")):
-        for linha in tabela.find_all("tr"):
-            celulas = linha.find_all("td")
+    doc = parse_html(html_do_processo)
+    for tabela in css_select(doc, "table#tableTodasPartes, table#tablePartesPrincipais"):
+        for linha in tabela.iter("tr"):
+            celulas = list(linha.iter("td"))
             if len(celulas) >= 2:
                 nome, representantes = _split_party_cell(celulas[1])
                 partes.append(nome)
@@ -185,7 +186,7 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
     inexistente = _get(
         jus.scraper(tribunal).session, f"{base}cpopg/search.do", params=parametros_da_busca(cnj_inexistente),
     )
-    if not busca_sem_informacoes(BeautifulSoup(inexistente.text, "html.parser")):
+    if not busca_sem_informacoes(parse_html(inexistente.text)):
         raise RuntimeError(f"[{tribunal}] {cnj_inexistente}: esperava 'Não existem informações disponíveis'")
     dump(dest / "search_sem_informacoes.html", inexistente.content)
 

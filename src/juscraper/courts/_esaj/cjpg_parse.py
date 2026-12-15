@@ -4,15 +4,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-from bs4 import BeautifulSoup
-from bs4.element import AttributeValueList, Tag
 
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     _levantar_sem_contagem,
     _raise_page_error,
-    _sopa,
     contar_pelo_texto,
     ler_arquivo_ou_diretorio,
     paginas_da_busca,
@@ -41,7 +39,7 @@ _COLUNAS = [
 ]
 
 
-def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
+def cjpg_n_results(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ") -> int:
     """Total de resultados de uma busca do cjpg, lido da primeira página.
 
     Usado pelo ``count_only=True`` de
@@ -60,12 +58,12 @@ def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") ->
             vazia (formulário, página de erro, markup novo). Herda de
             ``ValueError``.
     """
-    soup = _sopa(page_source)  # a ``Tag`` recebida perde as linhas em ``contar_pelo_texto``
-    _raise_page_error(soup)
-    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
+    doc = parse_html(page_source)  # o ``HtmlElement`` recebido perde as linhas em ``contar_pelo_texto``
+    _raise_page_error(doc)
+    return contar_pelo_texto(doc, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
 
 
-def cjpg_n_pags(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
+def cjpg_n_pags(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ") -> int:
     """Extracts the number of pages from a CJPG first-page HTML.
 
     Divide :func:`cjpg_n_results` por 10, o tamanho de página do cjpg (o do
@@ -77,33 +75,33 @@ def cjpg_n_pags(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
         PaginaInesperadaError: Numa busca de várias páginas, quando a página
             lida não traz 10 linhas, ou quando traz mais linhas que a contagem.
     """
-    soup = _sopa(page_source)
-    n_linhas = cjpg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
-    n_results = cjpg_n_results(soup, tribunal=tribunal)
+    doc = parse_html(page_source)
+    n_linhas = cjpg_n_itens(doc)  # antes da contagem, que pode tirar as linhas da árvore
+    n_results = cjpg_n_results(doc, tribunal=tribunal)
     return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=_CJPG_PAGE_SIZE, tribunal=tribunal)
 
 
-def cjpg_n_itens(page_source: str | bytes | Tag) -> int | None:
+def cjpg_n_itens(page_source: str | bytes | HtmlElement) -> int | None:
     """Linhas de resultado de uma página do cjpg; ``None`` se ela não é página de resultados.
 
     A página com resultados os traz em ``#divDadosResultado``; a da busca
     vazia, o aviso no ``div.aviso`` (conta ``0``). O formulário, a página de
     erro e a sessão expirada não trazem nenhum dos dois.
     """
-    soup = _sopa(page_source)
-    if soup.select_one("#divDadosResultado") is not None:
-        return len(soup.select(SELETOR_LINHAS_CJPG))
-    return 0 if extract_count_with_cascade(soup, aviso_vazio=AVISO_VAZIO_CJPG) == 0 else None
+    doc = parse_html(page_source)
+    if css_first(doc, "#divDadosResultado") is not None:
+        return len(css_select(doc, SELETOR_LINHAS_CJPG))
+    return 0 if extract_count_with_cascade(doc, aviso_vazio=AVISO_VAZIO_CJPG) == 0 else None
 
 
-def cjpg_chaves(page_source: str | bytes | Tag) -> list[str]:
+def cjpg_chaves(page_source: str | bytes | HtmlElement) -> list[str]:
     """``name`` do link de inteiro teor de cada linha do cjpg, para conferir a repetição de páginas."""
-    linhas = _sopa(page_source).select(SELETOR_LINHAS_CJPG)
-    links = (linha.select_one("a[style='vertical-align: top'][name]") for linha in linhas)
-    return [str(link["name"]) for link in links if link is not None]
+    linhas = css_select(parse_html(page_source), SELETOR_LINHAS_CJPG)
+    links = (css_first(linha, "a[style='vertical-align: top'][name]") for linha in linhas)
+    return [str(link.get("name")) for link in links if link is not None]
 
 
-def _codigos_inteiro_teor(nome: str | AttributeValueList | None) -> dict:
+def _codigos_inteiro_teor(nome: str | None) -> dict:
     """Os códigos do ``name`` do link de inteiro teor, ``cdProcesso-cdForo-nmAlias-cdDocumento``.
 
     São as colunas que :meth:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper.baixar_sentencas`
@@ -122,26 +120,26 @@ def _codigos_inteiro_teor(nome: str | AttributeValueList | None) -> dict:
     }
 
 
-def _extrair_dados_processo(tabela_dados: Tag) -> dict:
+def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
     """Extrai identificadores, detalhes e decisão de uma tabela CJPG."""
     dados_processo: dict = {}
-    link_inteiro_teor = tabela_dados.find('a', {'style': 'vertical-align: top'})
-    if link_inteiro_teor:
+    link_inteiro_teor = css_first(tabela_dados, "a[style='vertical-align: top']")
+    if link_inteiro_teor is not None:
         dados_processo.update(_codigos_inteiro_teor(link_inteiro_teor.get('name')))
-        span_negrito = link_inteiro_teor.find('span', class_='fonteNegrito')
-        dados_processo['id_processo'] = span_negrito.text.strip() if span_negrito is not None else None
+        span_negrito = css_first(link_inteiro_teor, 'span.fonteNegrito')
+        dados_processo['id_processo'] = element_text(span_negrito).strip() if span_negrito is not None else None
 
-    for linha in tabela_dados.find_all('tr', class_='fonte'):
-        if linha.find('strong'):
-            chave, valor = linha.text.strip().split(':', 1)
+    for linha in css_select(tabela_dados, 'tr.fonte'):
+        if linha.find('.//strong') is not None:
+            chave, valor = element_text(linha).strip().split(':', 1)
             chave = chave.strip().lower().replace(' ', '_').replace('-', '')
             chave = _CHAVES_CANONICAS.get(chave, chave)
             dados_processo[chave] = valor.strip()
 
-    div_decisao = tabela_dados.find('div', {'align': 'justify', 'style': 'display: none;'})
-    if div_decisao:
-        spans = div_decisao.find_all('span')
-        dados_processo['decisao'] = normalizar_texto(spans[-1].get_text(separator=" ", strip=True)) if spans else ''
+    div_decisao = css_first(tabela_dados, "div[align='justify'][style='display: none;']")
+    if div_decisao is not None:
+        spans = list(div_decisao.iter('span'))
+        dados_processo['decisao'] = normalizar_texto(element_text(spans[-1], " ", strip=True)) if spans else ''
     return dados_processo
 
 
@@ -156,26 +154,26 @@ def cjpg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
 
 
 def _parse_html(texto: str) -> pd.DataFrame:
-    soup = BeautifulSoup(texto, 'html.parser')
+    doc = parse_html(texto)
     # Página de erro do eSAJ (captcha, por exemplo) não traz resultados, mas
     # não é página sem resultados: levanta, para não sair como página lida.
-    _raise_page_error(soup)
-    nao_baixada = soup.find(id=MARCA_PAGINA_NAO_BAIXADA)
+    _raise_page_error(doc)
+    nao_baixada = css_first(doc, f"#{MARCA_PAGINA_NAO_BAIXADA}")
     if nao_baixada is not None:
-        raise ValueError(f"o download falhou: {nao_baixada.get_text()}")
+        raise ValueError(f"o download falhou: {element_text(nao_baixada)}")
     processos = []
-    div_dados_resultado = soup.find('div', {'id': 'divDadosResultado'})
-    if div_dados_resultado:
-        for tr_processo in div_dados_resultado.find_all('tr', class_='fundocinza1'):
-            tabela_dados = tr_processo.find('table')
+    div_dados_resultado = css_first(doc, 'div#divDadosResultado')
+    if div_dados_resultado is not None:
+        for tr_processo in css_select(div_dados_resultado, 'tr.fundocinza1'):
+            tabela_dados = tr_processo.find('.//table')
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
     if not processos:
-        if cjpg_n_itens(soup) is None:
+        if cjpg_n_itens(doc) is None:
             # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
             # menos um campo de pesquisa."), o formulário ou outra página de
             # erro, que o download também levanta.
-            _levantar_sem_contagem(soup, tribunal="eSAJ")
+            _levantar_sem_contagem(doc, tribunal="eSAJ")
         return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
 

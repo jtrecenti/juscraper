@@ -11,23 +11,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal, TextIO
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...core.exceptions import PastaRecusadaError
-from ...utils.pagination.retomada import MANIFESTO, travar_pasta
+from ...utils.pagination.retomada import MANIFESTO, TravaDaPasta, travar_pasta
 from . import download
 from ._coleta import document_ids
 
 AVISO_PASTA_LEGADA = (
     "STF: a pasta de retomada {pasta} está no formato antigo do STF, que esta versão ainda lê e retoma, até a "
     "0.8.0, quando o suporte a ele sai. Conclua nela esta coleta; a próxima, em pasta nova ou vazia, usa o "
-    "formato comum da retomada (Parquet)."
+    "formato comum da retomada."
 )
 
 
@@ -107,7 +108,15 @@ class Manifest(Record):
     root: Window
 
 
+# O Windows não abre pasta com ``os.open`` (``PermissionError``) nem tem ``fsync``
+# de pasta; lá a renomeação já fica no diário do NTFS, e não há o que sincronizar.
+_PASTA_SINCRONIZA = sys.platform != "win32"
+
+
 def _sync_directory(path: Path) -> None:
+    """Leva ao disco a entrada da pasta (arquivo novo ou renomeado), onde o sistema deixa."""
+    if not _PASTA_SINCRONIZA:
+        return
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -122,7 +131,7 @@ class Checkpoint:
         self.directory = Path(directory) if directory is not None else None
         self.memory: dict[str, list[dict]] = {}
         self.manifest = Manifest(version=1, identity=identity, reference_time=utc_now(), root=Window())
-        self._lock: TextIO | None = None
+        self._lock: TravaDaPasta | None = None
         if self.directory is None:
             return
         try:

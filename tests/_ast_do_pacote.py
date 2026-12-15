@@ -7,6 +7,14 @@ os nós de cada módulo (:func:`nos_da_arvore` e :func:`nos_com_escopo`, caminha
 uma vez por processo), os nomes lidos de ``Name`` e ``Attribute`` (:func:`nome_de`
 e derivados), a busca de argumento nomeado (:func:`argumento_nomeado`) e a de
 import de um módulo (:func:`importa_modulo`) passam por aqui.
+
+Os gates que varrem a própria suíte leem ``tests/`` por :func:`textos_dos_testes`
+(o texto, para o filtro barato de substring) e :func:`arvore_do_teste` (a
+árvore), ambos guardados por processo: cada arquivo é analisado uma vez por
+worker do xdist, por mais gates que caiam nele. O gate de
+``tests/test_ast_do_pacote.py`` recusa, fora daqui, ``ast.parse`` sobre a
+leitura de um arquivo e ``ast.parse`` na mesma função que lê
+:func:`textos_dos_testes`; as exceções ficam nomeadas nele.
 """
 
 import ast
@@ -18,6 +26,7 @@ from typing import TypeGuard
 from juscraper.core.parse_utils import FORMATO_DATA_BR
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+RAIZ_TESTES = Path(__file__).resolve().parent
 
 Funcao = ast.FunctionDef | ast.AsyncFunctionDef
 MODULO = "<módulo>"
@@ -27,6 +36,26 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
     """``(arquivo, caminho relativo a src/juscraper)`` de cada ``.py`` do pacote, em ordem."""
     for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
         yield arquivo, arquivo.relative_to(RAIZ_PACOTE).as_posix()
+
+
+@functools.cache
+def textos_dos_testes() -> dict[str, str]:
+    """``{caminho relativo a tests/: texto}`` de cada ``.py`` da suíte, em ordem, lidos uma vez por processo."""
+    return {
+        arquivo.relative_to(RAIZ_TESTES).as_posix(): arquivo.read_text(encoding="utf-8")
+        for arquivo in sorted(RAIZ_TESTES.rglob("*.py"))
+    }
+
+
+@functools.cache
+def arvore_do_teste(rel: str) -> ast.Module:
+    """A árvore de ``tests/<rel>``, analisada uma vez por processo; só para leitura.
+
+    Lê o próprio arquivo, e não :func:`textos_dos_testes`: o gate de uma pasta
+    ou de poucos arquivos não paga a leitura da suíte inteira.
+    """
+    arquivo = RAIZ_TESTES / rel
+    return ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
 
 
 @functools.cache
@@ -117,12 +146,17 @@ def getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
 def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
     """``import modulo``, ``import modulo.x`` ou ``from modulo[.x] import ...``, com ou sem ``as``.
 
-    O import relativo (``from .modulo import ...``) não conta: ``modulo`` é o
-    nome absoluto.
+    ``modulo`` pode ter ponto (``lxml.cssselect``), e então conta também
+    ``from lxml import cssselect``. O import relativo (``from .modulo import ...``)
+    não conta: ``modulo`` é o nome absoluto.
     """
     if isinstance(no, ast.Import):
-        return any(alias.name.split(".")[0] == modulo for alias in no.names)
-    return isinstance(no, ast.ImportFrom) and no.level == 0 and (no.module or "").split(".")[0] == modulo
+        nomes = [alias.name for alias in no.names]
+    elif isinstance(no, ast.ImportFrom) and no.level == 0 and no.module:
+        nomes = [no.module, *(f"{no.module}.{alias.name}" for alias in no.names)]
+    else:
+        return False
+    return any(nome == modulo or nome.startswith(f"{modulo}.") for nome in nomes)
 
 
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:

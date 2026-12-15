@@ -2,8 +2,7 @@
 import re
 from urllib.parse import parse_qs, urlparse
 
-from bs4 import BeautifulSoup
-
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
@@ -106,7 +105,7 @@ def _jurisprudencias(html: str) -> tuple[int, list[str]] | None:
     return n_itens, _ITEM_ID.findall(html)
 
 
-def _last_page_links(soup: BeautifulSoup) -> set[int]:
+def _last_page_links(doc: HtmlElement) -> set[int]:
     """Lê os totais dos links ``»`` da página inteira.
 
     O link de última página não tem classe, ``rel`` nem ``aria-label``
@@ -115,11 +114,12 @@ def _last_page_links(soup: BeautifulSoup) -> set[int]:
     para que uma troca de tema do paginador não esconda o link da conferência.
     """
     totais = set()
-    for link in soup.select("a[href]"):
-        if link.get_text(strip=True) != _LAST_PAGE_TEXT:
+    for link in css_select(doc, "a[href]"):
+        if element_text(link, strip=True) != _LAST_PAGE_TEXT:
             continue
-        pagina = parse_qs(urlparse(str(link["href"])).query).get("page", [""])[0]
-        totais.add(parse_page_number(pagina, tribunal="TJPI", origem=f"link » {link['href']!r}"))
+        href = str(link.get("href") or "")
+        pagina = parse_qs(urlparse(href).query).get("page", [""])[0]
+        totais.add(parse_page_number(pagina, tribunal="TJPI", origem=f"link » {href!r}"))
     return totais
 
 
@@ -137,9 +137,9 @@ def _contagem(html: str) -> Contagem:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     n_jurisprudencias = extract_count_with_cascade(
-        soup,
+        doc,
         css_selectors=_COUNT_SELECTORS,
         regex_patterns=_COUNT_PATTERNS,
         aviso_vazio=_AVISO_VAZIO,
@@ -148,7 +148,7 @@ def _contagem(html: str) -> Contagem:
     return contagem_pelos_resultados(
         n_jurisprudencias,
         resultados_por_pagina=RESULTS_PER_PAGE,
-        totais_links=_last_page_links(soup),
+        totais_links=_last_page_links(doc),
         tribunal="TJPI",
     )
 

@@ -1,11 +1,13 @@
 """Integration tests for the TJMG jurisprudence scraper."""
+import importlib.util
+
 import pandas as pd
 import pytest
 
 import juscraper as jus
 
-pytest.importorskip(
-    "txtcaptcha",
+pytestmark = pytest.mark.skipif(
+    importlib.util.find_spec("txtcaptcha") is None,
     reason=(
         "TJMG hits a numeric image captcha solved via txtcaptcha "
         '(extra opcional `[captcha]`; instale com `uv pip install -e ".[captcha]"`).'

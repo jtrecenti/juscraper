@@ -46,7 +46,6 @@ from typing import ClassVar
 
 import pandas as pd
 import requests
-from bs4 import Tag
 
 from ...core.celula import celula_vazia, texto_da_celula
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
@@ -59,6 +58,7 @@ from ...core.failures import (
     falha_propaga,
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
+from ...core.html import HtmlElement, css_first, element_text
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
@@ -165,12 +165,12 @@ def _inesperada(tribunal: str, etapa: str, problema: str) -> PaginaInesperadaErr
     return PaginaInesperadaError(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa)
 
 
-def _data_da_linha(linha: Tag, tribunal: str, etapa: str) -> date:
+def _data_da_linha(linha: HtmlElement, tribunal: str, etapa: str) -> date:
     """Data de ``td.dataMovimentacaoProcesso``; célula ausente ou sem data ``DD/MM/AAAA`` válida é página inesperada."""
-    celula = linha.select_one("td.dataMovimentacaoProcesso")
+    celula = css_first(linha, "td.dataMovimentacaoProcesso")
     if celula is None:
         raise _inesperada(tribunal, etapa, "linha de movimentação sem célula de data")
-    texto = celula.get_text(strip=True)
+    texto = element_text(celula, strip=True)
     data = ler_data_br(texto)
     if data is None:
         raise _inesperada(tribunal, etapa, f"linha de movimentação com data fora de DD/MM/AAAA ({texto!r})")
@@ -197,7 +197,7 @@ def parse_movimentacoes(
         data = _data_da_linha(linha, tribunal, etapa)
         datas.append(data)
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
-        link = linha.select_one("td.descricaoMovimentacaoProcesso a.linkMovVincProc")
+        link = css_first(linha, "td.descricaoMovimentacaoProcesso a.linkMovVincProc")
         if link is None:
             continue
         cd_documento = link.get("cddocumento")
@@ -208,7 +208,7 @@ def parse_movimentacoes(
                 cd_processo=cd_processo,
                 data=data,
                 cd_documento=safe_path_component(cd_documento, field="cdDocumento"),
-                descricao=link.get_text(" ", strip=True),
+                descricao=element_text(link, " ", strip=True),
                 ordem=ordem,
             )
         )

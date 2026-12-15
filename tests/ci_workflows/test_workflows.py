@@ -13,15 +13,14 @@ from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
+from tests.test_docs_readme_index import EXTRAS_INTERNOS
+from tests.test_extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
-# A única instalação fora do lock: a perna do piso do pandas troca o pandas do
-# lock pela série do piso declarado no pyproject.toml.
-INSTALACAO_DO_PISO = 'uv pip install "pandas==2.0.*" "numpy<2" "pyarrow<26"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )
@@ -39,6 +38,21 @@ PRE_COMMIT_HOOKS = "https://github.com/pre-commit/pre-commit-hooks"
 @functools.cache
 def pyproject():
     return tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+def extras_de_usuario():
+    """Os extras do pyproject.toml fora os internos (``dev``, ``docs``)."""
+    return sorted(nome for nome in pyproject()["project"]["optional-dependencies"] if nome not in EXTRAS_INTERNOS)
+
+
+# A única instalação fora do lock: a perna dos pisos troca as dependências da
+# instalação padrão e dos extras de usuário pelo piso declarado no
+# pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
+INSTALACAO_DOS_PISOS = (
+    "uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "
+    + "".join(f"--extra {extra} " for extra in extras_de_usuario())
+    + '"numpy==1.24.4"'
+)
 
 
 def linhas(nome):
@@ -136,26 +150,52 @@ def test_uv_run_nao_refaz_a_resolucao():
 def test_nenhum_workflow_instala_fora_do_lock():
     proibidos = ("uv pip", "uv add", "pip install", "uv tool install")
     achados = [linha for linha in linhas_de_codigo() if any(comando in linha for comando in proibidos)]
-    assert achados == [f"tests.yml: run: {INSTALACAO_DO_PISO}"]
+    assert achados == [f"tests.yml: run: {INSTALACAO_DOS_PISOS}"]
 
 
-def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
+def test_toda_dependencia_de_usuario_declara_piso():
+    # Sem piso, o --resolution lowest-direct da perna dos pisos instalaria a
+    # primeira versão publicada do pacote (o numpy sem piso ia ao 1.3.0).
+    projeto = pyproject()["project"]
+    deps = projeto["dependencies"] + [
+        dep for extra in extras_de_usuario() for dep in projeto["optional-dependencies"][extra]
+    ]
+    sem_piso = [dep for dep in deps if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)]
+    assert sem_piso == []
+
+
+def test_extras_de_usuario_sao_distintos_e_sem_alias():
+    # Um extra por recurso (CONTRIBUTING.md > Extra opcional ausente): o alias
+    # (``juscraper[outro]``) e o par de extras que instalam a mesma coisa
+    # confundem quem escolhe o que instalar.
+    extras = pyproject()["project"]["optional-dependencies"]
+    pacotes = {nome: frozenset(Requirement(dep).name for dep in extras[nome]) for nome in extras_de_usuario()}
+    assert [nome for nome, nomes in pacotes.items() if "juscraper" in nomes] == []
+    assert len(set(pacotes.values())) == len(pacotes), pacotes
+
+
+def test_todo_extra_de_usuario_tem_teste_com_o_pacote_real():
+    # Sem o teste, a perna instalaria o extra no piso e a suíte, que o simula, passaria igual.
+    assert sorted(MODULO_DO_EXTRA) == extras_de_usuario()
+
+
+def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     projeto = pyproject()
-    (pandas,) = [dep for dep in projeto["project"]["dependencies"] if dep.startswith("pandas")]
-    piso = re.match(r"pandas\s*>=\s*(\d+\.\d+)", pandas)
-    assert piso, f"piso do pandas não reconhecido em {pandas!r}"
-    assert f'"pandas=={piso.group(1)}.*"' in INSTALACAO_DO_PISO, "a perna não instala a série do piso do pandas"
-    jobs = yaml.safe_load((RAIZ / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]
-    passos = jobs["pytest-piso-pandas"]["steps"]
+    jobs = workflow("tests.yml")["jobs"]
+    passos = jobs["pytest-pisos"]["steps"]
     # A perna roda no menor Python suportado (o motivo está no tests.yml).
     python_minimo = re.fullmatch(r">=\s*(\d+\.\d+)(?:\.\d+)?", projeto["project"]["requires-python"])
     assert python_minimo, projeto["project"]["requires-python"]
     pythons = [passo["with"]["python-version"] for passo in passos if "setup-uv" in passo.get("uses", "")]
     assert pythons == [python_minimo.group(1)]
     runs = [passo.get("run") for passo in passos]
-    # Sem --no-sync, o uv run devolveria o pandas do lock antes do pytest.
-    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DO_PISO, "uv run --no-sync pytest -n auto"]
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-piso-pandas", "pytest-quarto"}
+    # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
+    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
+    # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
+    assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
+    # A receita para rodar a perna localmente é o mesmo comando.
+    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
 
 def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
@@ -241,7 +281,9 @@ def versao_travada(nome):
     como o Python do ``[tool.mypy]``, e vale a versão que o lock instala nele.
     """
     python = pyproject()["tool"]["mypy"]["python_version"]
-    ambiente = {"python_version": python, "python_full_version": f"{python}.0", "sys_platform": "linux"}
+    # Última correção da série, a que o CI instala: o lock só cobre 3.11.5+
+    # (``environments`` do ``[tool.uv]``), e ``3.11.0`` ficaria fora dele.
+    ambiente = {"python_version": python, "python_full_version": f"{python}.99", "sys_platform": "linux"}
     candidatos = pacotes_do_lock().get(canonicalize_name(nome), [])
     versoes = [
         pacote["version"]
@@ -347,7 +389,7 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
     instaladas = {canonicalize_name(dependencia.partition("==")[0])
                   for dependencia in hooks["pylint"]["additional_dependencies"]}
-    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    assert {"pandas", "pydantic", "requests", "tqdm", "lxml", "cssselect"} <= instaladas
     # As dependências do pylint (astroid, isort...) também: soltas, seguem a versão mais nova.
     (pylint,) = pacotes_do_lock()["pylint"]
     do_pylint = {dependencia["name"] for dependencia in pylint["dependencies"] if "marker" not in dependencia}
@@ -485,3 +527,12 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # A action de publicar renderiza de novo fora do uv run (run 48842070455).
     (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
     assert setup_uv["with"]["activate-environment"] is True
+
+
+def test_perna_do_windows_mostra_a_libxml2():
+    # Motivo no tests.yml e em CONTRIBUTING.md > Tests.
+    job = workflow("tests.yml")["jobs"]["pytest-windows"]
+    assert job["runs-on"] == "windows-latest"
+    runs = [passo.get("run", "") for passo in job["steps"]]
+    assert any("etree.LIBXML_VERSION" in run for run in runs)
+    assert runs[-1] == "uv run pytest -n auto"

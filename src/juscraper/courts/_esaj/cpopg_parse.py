@@ -5,13 +5,12 @@ from pathlib import Path
 
 import pandas as pd
 import requests
-from bs4 import BeautifulSoup, NavigableString, Tag
-from bs4.element import PreformattedString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.download import pdf_ja_baixado
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
+from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
 from .cpopg_download import caminho_do_documento, links_da_busca
@@ -219,19 +218,19 @@ def cpopg_parse_single(path: str) -> dict[str, pd.DataFrame]:
     return cpopg_parse_single_html(path)
 
 
-def _extract_basic_data(soup: BeautifulSoup, path: str) -> dict:
+def _extract_basic_data(doc: HtmlElement, path: str) -> dict:
     """Extract stable identifiers from the standard process header."""
     data = dict.fromkeys(_BASIC_COLUMNS)
     data['file_path'] = path
     for field, tag_name, element_id in _BASIC_SELECTORS:
-        tag = soup.find(tag_name, id=element_id)
-        if tag:
-            data[field] = tag.get_text(strip=True)
-    data['situacao'] = _extract_status(soup)
+        tag = css_first(doc, f'{tag_name}#{element_id}')
+        if tag is not None:
+            data[field] = element_text(tag, strip=True)
+    data['situacao'] = _extract_status(doc)
     return data
 
 
-def _extract_status(soup: BeautifulSoup) -> str | None:
+def _extract_status(doc: HtmlElement) -> str | None:
     """Return the status tag of the process header ("Extinto", "Suspenso"...).
 
     The main-process header marks it as ``#labelSituacaoProcesso``; the
@@ -239,24 +238,25 @@ def _extract_status(soup: BeautifulSoup) -> str | None:
     ``unj-larger`` class and number. Other tags of the header, such as
     "Tramitação prioritária", sit outside both places.
     """
-    tag = soup.find('span', id='labelSituacaoProcesso')
+    tag = css_first(doc, 'span#labelSituacaoProcesso')
     if tag is None:
-        header = soup.find('div', id='containerDadosPrincipaisProcesso')
-        larger_tag = header.find('span', class_='unj-larger') if header else None
-        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag and larger_tag.parent else None
-    return tag.get_text(strip=True) if tag else None
+        header = css_first(doc, 'div#containerDadosPrincipaisProcesso')
+        larger_tag = css_first(header, 'span.unj-larger') if header is not None else None
+        parent = larger_tag.getparent() if larger_tag is not None else None
+        tag = css_first(parent, 'span.unj-tag') if parent is not None else None
+    return element_text(tag, strip=True) if tag is not None else None
 
 
-def _fill_incident_header(soup: BeautifulSoup, data: dict) -> None:
+def _fill_incident_header(doc: HtmlElement, data: dict) -> None:
     """Fill process number and class from the incident-page header."""
     if data['id_processo'] is not None:
         return
 
-    larger_tag = soup.find('span', class_='unj-larger')
-    if not larger_tag:
+    larger_tag = css_first(doc, 'span.unj-larger')
+    if larger_tag is None:
         return
 
-    cnj, classe = split_incident_header(larger_tag.get_text(strip=True))
+    cnj, classe = split_incident_header(element_text(larger_tag, strip=True))
     if cnj:
         data['id_processo'] = cnj
     if data['classe'] is None and classe:
@@ -275,32 +275,45 @@ def split_incident_header(text: str) -> tuple[str | None, str | None]:
     return (match.group(0) if match else None), (classe or None)
 
 
-def _extract_labeled_value(label_span: Tag) -> tuple[str, str] | None:
+def _find_parent_col(node: HtmlElement) -> HtmlElement | None:
+    """Primeiro ancestral ``div`` com classe começando por ``col-``."""
+    atual = node.getparent()
+    while atual is not None:
+        if atual.tag == 'div' and any(cls.startswith('col-') for cls in element_classes(atual)):
+            return atual
+        atual = atual.getparent()
+    return None
+
+
+def _extract_labeled_value(label_span: HtmlElement) -> tuple[str, str] | None:
     """Resolve one dynamic label and its sibling value."""
-    key = _normalize_field_name(label_span.get_text(strip=True))
+    key = _normalize_field_name(element_text(label_span, strip=True))
     if not key:
         return None
-    parent_col = label_span.find_parent('div', class_=re.compile(r'^col-'))
+    parent_col = _find_parent_col(label_span)
     if parent_col is None:
         return None
-    value_div = parent_col.find('div')
-    if value_div is None or value_div.find('span', class_='unj-larger'):
+    value_div = parent_col.find('.//div')
+    if value_div is None or css_first(value_div, 'span.unj-larger') is not None:
         return None
-    value = value_div.get_text(strip=True)
+    value = element_text(value_div, strip=True)
     if not value:
         return None
     return _CANONICAL_KEYS.get(key, key), value
 
 
-def _fill_extra_fields(soup: BeautifulSoup, data: dict) -> None:
+def _fill_extra_fields(doc: HtmlElement, data: dict) -> None:
     """Fill dynamic fields represented by visible unj-label spans."""
     sections = (
         section
-        for section in (soup.find('div', id='containerDadosPrincipaisProcesso'), soup.find('div', id='maisDetalhes'))
+        for section in (
+            css_first(doc, 'div#containerDadosPrincipaisProcesso'),
+            css_first(doc, 'div#maisDetalhes'),
+        )
         if section is not None
     )
     for section in sections:
-        for label_span in section.find_all('span', class_='unj-label'):
+        for label_span in css_select(section, 'span.unj-label'):
             extracted = _extract_labeled_value(label_span)
             if extracted is None:
                 continue
@@ -309,7 +322,7 @@ def _fill_extra_fields(soup: BeautifulSoup, data: dict) -> None:
                 data[canonical] = value
 
 
-def _split_party_cell(cell: Tag) -> tuple[str, list[str]]:
+def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
     """Split a party cell into the party name and its representatives.
 
     Each representative comes after a ``span.mensagemExibindo`` label, whose
@@ -319,34 +332,40 @@ def _split_party_cell(cell: Tag) -> tuple[str, list[str]]:
     pages without the span. Comments are skipped, as ``get_text`` does.
     """
     groups: list[list[str]] = [[]]
-    for node in cell.descendants:
-        # PreformattedString covers comments, CDATA and doctypes.
-        if not isinstance(node, NavigableString) or isinstance(node, PreformattedString):
-            continue
-        parent = node.parent
-        is_label_span = (
-            parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get_attribute_list('class')
-        )
-        if is_label_span or _BARE_LAWYER_LABEL.fullmatch(node.strip()):
+
+    def _add(raw: str, *, is_label: bool) -> None:
+        stripped = raw.strip()
+        if is_label or _BARE_LAWYER_LABEL.fullmatch(stripped):
             groups.append([])
-        elif node.strip():
-            groups[-1].append(node.strip())
+        elif stripped:
+            groups[-1].append(stripped)
+
+    def _walk(node: HtmlElement) -> None:
+        is_label = node.tag == 'span' and 'mensagemExibindo' in element_classes(node)
+        if node.text:
+            _add(node.text, is_label=is_label)
+        for child in node:
+            _walk(child)
+            if child.tail:
+                _add(child.tail, is_label=is_label)
+
+    _walk(cell)
     party_name, *lawyers = (' '.join(group) for group in groups)
     return party_name, [lawyer for lawyer in lawyers if lawyer]
 
 
-def _extract_parties(soup: BeautifulSoup, path: str) -> list[dict]:
+def _extract_parties(doc: HtmlElement, path: str) -> list[dict]:
     """Extract parties and lawyers in source order."""
-    table = soup.find('table', id='tablePartesPrincipais')
-    if not table:
+    table = css_first(doc, 'table#tablePartesPrincipais')
+    if table is None:
         return []
     parties = []
-    for row in table.find_all('tr'):
-        cells = row.find_all('td')
+    for row in table.iter('tr'):
+        cells = list(row.iter('td'))
         if len(cells) < 2:
             continue
-        type_tag = cells[0].find('span', class_='tipoDeParticipacao')
-        party_type = type_tag.get_text(strip=True) if type_tag else ''
+        type_tag = css_first(cells[0], 'span.tipoDeParticipacao')
+        party_type = element_text(type_tag, strip=True) if type_tag is not None else ''
         party_name, lawyers = _split_party_cell(cells[1])
         if not party_name:
             continue
@@ -359,7 +378,7 @@ def _extract_parties(soup: BeautifulSoup, path: str) -> list[dict]:
     return parties
 
 
-def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
+def _movement_rows(doc: HtmlElement, path: str) -> list[HtmlElement]:
     """Return the movement rows of the page, in the order the eSAJ lists them.
 
     Older pages carry the whole list in ``#tabelaTodasMovimentacoes``. Current
@@ -368,10 +387,10 @@ def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
     has the button was saved without the list, and an empty table there would
     read as a process without movements.
     """
-    table = soup.find('tbody', id='tabelaTodasMovimentacoes')
+    table = css_first(doc, 'tbody#tabelaTodasMovimentacoes')
     if table is not None:
-        return list(table.find_all('tr', class_='containerMovimentacao'))
-    if soup.find(id='btnExibirMovimentacoes') is not None:
+        return css_select(table, 'tr.containerMovimentacao')
+    if css_first(doc, '#btnExibirMovimentacoes') is not None:
         avisar(
             f"{path}: a página do processo não traz as movimentações, que o eSAJ "
             "carrega à parte; a tabela 'movimentacoes' sai vazia para ele. "
@@ -379,29 +398,31 @@ def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
             "salvo sem as movimentações."
         )
         return []
-    container = soup.find('div', id='containerMovimentacoes')
+    container = css_first(doc, 'div#containerMovimentacoes')
     if container is None:
         return []
-    return list(container.find_all('tr', class_='containerMovimentacao'))
+    return css_select(container, 'tr.containerMovimentacao')
 
 
-def _movement_description(cell: Tag) -> str:
+def _movement_description(cell: HtmlElement) -> str:
     """Movement name; rows with a linked document carry it inside the link."""
-    link = cell.find('a', class_='linkMovVincProc')
+    link = css_first(cell, 'a.linkMovVincProc')
     if link is not None:
-        return str(link.get_text(' ', strip=True))
-    return ' '.join(text.strip() for text in cell.find_all(string=True, recursive=False) if text.strip())
+        return element_text(link, ' ', strip=True)
+    partes: list[str] = [cell.text.strip()] if cell.text and cell.text.strip() else []
+    partes.extend(child.tail.strip() for child in cell if child.tail and child.tail.strip())
+    return ' '.join(partes)
 
 
-def _movement_document(row: Tag, path: str) -> dict:
+def _movement_document(row: HtmlElement, path: str) -> dict:
     """Document linked to the movement: code, whether it opens without password, and the PDF if downloaded.
 
     Rows without a document get ``None`` in the three columns. The PDF is the
     one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML; an
     empty file, or one that does not start with ``%PDF-``, counts as missing.
     """
-    link = row.find('a', class_='linkMovVincProc')
-    documento = documento_vinculado(link) if isinstance(link, Tag) else None
+    link = css_first(row, 'a.linkMovVincProc')
+    documento = documento_vinculado(link) if link is not None else None
     if documento is None:
         return dict.fromkeys(('cd_documento', 'documento_publico', 'caminho_documento'))
     pdf = caminho_do_documento(Path(path).parent, documento.cd_documento)
@@ -412,39 +433,40 @@ def _movement_document(row: Tag, path: str) -> dict:
     }
 
 
-def _extract_movements(soup: BeautifulSoup, path: str) -> list[dict]:
+def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
     """Extract all process movements."""
     movements = []
-    for row in _movement_rows(soup, path):
-        cells = row.find_all('td')
+    for row in _movement_rows(doc, path):
+        cells = list(row.iter('td'))
         if len(cells) < 3:
             continue
         description_cell = cells[2]
-        italic_span = description_cell.find('span', style='font-style: italic;')
+        italic_span = css_first(description_cell, "span[style='font-style: italic;']")
         movements.append({
             'file_path': path,
-            'data': cells[0].get_text(strip=True),
+            'data': element_text(cells[0], strip=True),
             'movimento': _movement_description(description_cell),
-            'observacao': italic_span.get_text(strip=True) if italic_span else '',
+            'observacao': element_text(italic_span, strip=True) if italic_span is not None else '',
             **_movement_document(row, path),
         })
     return movements
 
 
-def _extract_misc_petitions(soup: BeautifulSoup, path: str) -> list[dict]:
+def _extract_misc_petitions(doc: HtmlElement, path: str) -> list[dict]:
     """Extract the table following the miscellaneous-petitions heading."""
-    heading = soup.find(lambda tag: tag.name == 'h2' and tag.get_text(strip=True) == 'Petições diversas')
-    if not heading:
+    heading = next((h2 for h2 in doc.iter('h2') if element_text(h2, strip=True) == 'Petições diversas'), None)
+    if heading is None:
         return []
-    table = heading.find_next('table')
-    if not table:
+    following = heading.xpath('following::table[1]')
+    if not following:
         return []
+    table = following[0]
     petitions = []
-    for row in table.find_all('tr'):
-        cells = row.find_all('td')
+    for row in table.iter('tr'):
+        cells = list(row.iter('td'))
         if len(cells) != 2:
             continue
-        data, tipo = (cell.get_text(strip=True) for cell in cells)
+        data, tipo = (element_text(cell, strip=True) for cell in cells)
         # Linha sem conteúdo não é petição: o ``<thead>`` do eSAJ traz um separador com duas ``<td>`` vazias.
         if data or tipo:
             petitions.append({'file_path': path, 'data': data, 'tipo': tipo})
@@ -453,18 +475,17 @@ def _extract_misc_petitions(soup: BeautifulSoup, path: str) -> list[dict]:
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
-    with Path(path).open('r', encoding='utf-8') as file:
-        soup = BeautifulSoup(file.read(), 'html.parser')
+    doc = parse_html(Path(path).read_text(encoding='utf-8'))
 
-    basic_data = _extract_basic_data(soup, path)
-    _fill_incident_header(soup, basic_data)
-    _fill_extra_fields(soup, basic_data)
+    basic_data = _extract_basic_data(doc, path)
+    _fill_incident_header(doc, basic_data)
+    _fill_extra_fields(doc, basic_data)
 
     return {
         'basicos': pd.DataFrame([basic_data]),
-        'partes': pd.DataFrame(_extract_parties(soup, path), columns=_PARTY_COLUMNS),
-        'movimentacoes': pd.DataFrame(_extract_movements(soup, path), columns=_MOVEMENT_COLUMNS),
-        'peticoes_diversas': pd.DataFrame(_extract_misc_petitions(soup, path), columns=_MISC_PETITION_COLUMNS),
+        'partes': pd.DataFrame(_extract_parties(doc, path), columns=_PARTY_COLUMNS),
+        'movimentacoes': pd.DataFrame(_extract_movements(doc, path), columns=_MOVEMENT_COLUMNS),
+        'peticoes_diversas': pd.DataFrame(_extract_misc_petitions(doc, path), columns=_MISC_PETITION_COLUMNS),
     }
 
 
@@ -474,4 +495,4 @@ def get_cpopg_download_links(request: requests.Response) -> list[str]:
     Mantida para quem importa este módulo; o download usa :func:`links_da_busca`,
     que recebe a busca já parseada.
     """
-    return links_da_busca(BeautifulSoup(request.text, 'html.parser'))
+    return links_da_busca(parse_html(request.text))

@@ -31,7 +31,7 @@ def falha(mensagem="AssertionError: coluna ausente"):
 
 def executar(*argumentos):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *argumentos], check=False, capture_output=True, text=True,
+        [sys.executable, str(SCRIPT), *argumentos], check=False, capture_output=True, encoding="utf-8",
     )
 
 

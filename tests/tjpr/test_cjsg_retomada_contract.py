@@ -78,7 +78,8 @@ def test_retomada_grava_a_tabela_do_metodo_publico(mocker, tmp_path, incluir_cor
     _add_rede()
     df = tjpr.cjsg(PESQUISA, paginas=PAGINAS, incluir_corte_idh=incluir_corte_idh, retomada=tmp_path)
 
-    gravadas = [json.loads(linha)["pagina"] for linha in (tmp_path / "indice.jsonl").read_text().splitlines()]
+    indice = (tmp_path / "indice.jsonl").read_text(encoding="utf-8")
+    gravadas = [json.loads(linha)["pagina"] for linha in indice.splitlines()]
     assert gravadas == [1, 2]
     pd.testing.assert_frame_equal(df, sem_retomada)
 

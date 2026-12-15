@@ -46,6 +46,7 @@ website:
         - href: setup.qmd
         - href: stf.qmd
         - href: condutas-dos-sistemas.qmd
+        - href: uso-responsavel.qmd
         # Cada raspador de juscraper._SCRAPERS tem aqui um notebook, ou uma página
         # própria listada acima (PAGINA_PROPRIA); tests/test_docs_referencia.py confere.
         - section: "Exemplos"

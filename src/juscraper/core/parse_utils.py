@@ -97,7 +97,6 @@ _TAG_BLOCO_RE = re.compile(rf"</?(?:{_BLOCOS})\b[^>]*>", re.IGNORECASE)
 _TAG_CELULA_RE = re.compile(r"</?t[dh]\b[^>]*>", re.IGNORECASE)
 # Só ``<`` seguido de letra, ``/`` ou ``!`` abre tag: ``"(<18 anos)"`` fica.
 _TAG_ABERTA_RE = re.compile(r"<[a-zA-Z/!][^<>]*>")
-_FIM_DE_LINHA_RE = re.compile(r"\r\n?|\n")
 # Marca o fim de linha até o fim da limpeza, para que o ``\n`` do código-fonte
 # e o de ``&#10;`` contem como espaço.
 _SEPARADOR_DE_LINHA = "\x00"
@@ -173,7 +172,7 @@ def _linhas_do_html(
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
     text = _SEM_TEXTO_RE.sub("", text)
     if preservar_quebras:
-        text = _FIM_DE_LINHA_RE.sub(_SEPARADOR_DE_LINHA, text)
+        text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
     text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
     text = _TAG_ABERTA_RE.sub("", _TAG_CELULA_RE.sub(" ", text))
     if decode_entities:

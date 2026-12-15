@@ -12,20 +12,14 @@ ConsultaPública JSF deployments; the only known markup difference (number of
 from __future__ import annotations
 
 import re
-import warnings
 from collections.abc import Iterator
 from typing import Any
 
-from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
-
-# The detail HTML is XHTML with an ``<?xml?>`` prolog; BS4's HTML parser
-# handles it but emits a noisy warning every parse. Filter once at import.
-warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 
 _PROCESS_LABELS = {
     # Visible label -> output key. Labels carry HTML entities in raw bytes
-    # (``N&uacute;mero``); BS4 decodes them when ``get_text`` runs.
+    # (``N&uacute;mero``); lxml decodes them while parsing.
     "Número Processo": "processo",
     "Data da Distribuição": "data_distribuicao",
     "Classe Judicial": "classe",
@@ -43,7 +37,18 @@ def _norm_ws(text: str | None) -> str | None:
     return s or None
 
 
-def _pares_em_negrito(value_el: Tag) -> Iterator[tuple[str | None, str | None]]:
+def _iterar_textos_em_negrito(el: HtmlElement) -> Iterator[tuple[bool, str]]:
+    """Percorre os nós de texto de ``el`` dizendo se o pai direto é ``<b>``."""
+    em_negrito = el.tag == "b"
+    if el.text:
+        yield em_negrito, el.text
+    for filho in el:
+        yield from _iterar_textos_em_negrito(filho)
+        if filho.tail:
+            yield em_negrito, filho.tail
+
+
+def _pares_em_negrito(value_el: HtmlElement) -> Iterator[tuple[str | None, str | None]]:
     """Pares ``rótulo -> valor`` de um painel sem rótulo que os traz em negrito.
 
     O painel do órgão julgador tem o ``<label>`` vazio e o conteúdo
@@ -53,27 +58,27 @@ def _pares_em_negrito(value_el: Tag) -> Iterator[tuple[str | None, str | None]]:
     """
     rotulo: str | None = None
     textos: list[str] = []
-    for texto in value_el.find_all(string=True):
-        if texto.parent is not None and texto.parent.name == "b":
+    for em_negrito, texto in _iterar_textos_em_negrito(value_el):
+        if em_negrito:
             if rotulo is not None:
                 yield rotulo, _norm_ws(" ".join(textos))
             rotulo, textos = _norm_ws(texto), []
         elif rotulo is not None:
-            textos.append(str(texto))
+            textos.append(texto)
     if rotulo is not None:
         yield rotulo, _norm_ws(" ".join(textos))
 
 
-def _parse_property_views(soup: BeautifulSoup) -> dict[str, str | None]:
+def _parse_property_views(doc: HtmlElement) -> dict[str, str | None]:
     """Pull ``label -> value`` pairs out of the top ``propertyView`` panels."""
     out: dict[str, str | None] = dict.fromkeys(_PROCESS_LABELS.values())
-    for div in soup.select("div.propertyView"):
-        label_el = div.find(class_="name")
-        value_el = div.find(class_="value")
-        if not label_el or not value_el:
+    for div in css_select(doc, "div.propertyView"):
+        label_el = css_first(div, ".name")
+        value_el = css_first(div, ".value")
+        if label_el is None or value_el is None:
             continue
-        label = _norm_ws(label_el.get_text())
-        pares = [(label, _norm_ws(value_el.get_text(separator=" ")))] if label else _pares_em_negrito(value_el)
+        label = _norm_ws(element_text(label_el))
+        pares = [(label, _norm_ws(element_text(value_el, " ")))] if label else _pares_em_negrito(value_el)
         for rotulo, valor in pares:
             key = _chave_do_rotulo(rotulo)
             if key:
@@ -88,7 +93,12 @@ def _chave_do_rotulo(rotulo: str | None) -> str | None:
     return next((key for visible, key in _PROCESS_LABELS.items() if rotulo.startswith(visible)), None)
 
 
-def _parse_polo(soup: BeautifulSoup, suffix: str) -> list[dict[str, str | None]]:
+def _tabela_por_sufixo(doc: HtmlElement, suffix: str) -> HtmlElement | None:
+    sufixo = f":{suffix}"
+    return next((t for t in doc.iter("table") if (t.get("id") or "").endswith(sufixo)), None)
+
+
+def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
     """Parse a polo (ativo/passivo) participants table into a list of dicts.
 
     TRF1 renders 3 ``<td>`` cells per row (an empty leading cell, then
@@ -96,18 +106,16 @@ def _parse_polo(soup: BeautifulSoup, suffix: str) -> list[dict[str, str | None]]
     status). Reading the *last two* non-empty cells handles both shapes and
     stays forward-compatible if a leading cell is added or dropped.
     """
-    table = soup.find(
-        "table", id=lambda i: bool(i and i.endswith(f":{suffix}"))
-    )
-    if not table:
+    table = _tabela_por_sufixo(doc, suffix)
+    if table is None:
         return []
     out: list[dict[str, str | None]] = []
-    for tr in table.find_all("tr"):
-        cells = tr.find_all("td")
+    for tr in table.iter("tr"):
+        cells = list(tr.iter("td"))
         if len(cells) < 2:
             continue
-        participante = _norm_ws(cells[-2].get_text(separator=" "))
-        situacao = _norm_ws(cells[-1].get_text(separator=" "))
+        participante = _norm_ws(element_text(cells[-2], " "))
+        situacao = _norm_ws(element_text(cells[-1], " "))
         if participante:
             out.append({"participante": participante, "situacao": situacao})
     return out
@@ -119,21 +127,21 @@ _MOV_RE = re.compile(
 )
 
 
-def _parse_movimentacoes(soup: BeautifulSoup) -> list[dict[str, str | None]]:
+def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, str | None]]:
     """Parse the movimentações table into ``[{data, descricao, documento}, ...]``.
 
     Each row's first cell carries the timestamped movement; the second carries
     a related document descriptor when there is one (most rows leave it empty).
     """
-    table = soup.find("table", id=lambda i: bool(i and i.endswith(":processoEvento")))
-    if not table:
+    table = _tabela_por_sufixo(doc, "processoEvento")
+    if table is None:
         return []
     out: list[dict[str, str | None]] = []
-    for tr in table.find_all("tr"):
-        cells = tr.find_all("td")
+    for tr in table.iter("tr"):
+        cells = list(tr.iter("td"))
         if not cells:
             continue
-        mov_text = _norm_ws(cells[0].get_text(separator=" "))
+        mov_text = _norm_ws(element_text(cells[0], " "))
         if not mov_text:
             continue
         m = _MOV_RE.match(mov_text)
@@ -142,7 +150,7 @@ def _parse_movimentacoes(soup: BeautifulSoup) -> list[dict[str, str | None]]:
         else:
             data, descricao = None, mov_text
         documento = (
-            _norm_ws(cells[1].get_text(separator=" ")) if len(cells) > 1 else None
+            _norm_ws(element_text(cells[1], " ")) if len(cells) > 1 else None
         )
         out.append({"data": data, "descricao": descricao, "documento": documento})
     return out
@@ -156,7 +164,7 @@ _DOC_RE = re.compile(
 )
 
 
-def _parse_documentos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
+def _parse_documentos(doc: HtmlElement) -> list[dict[str, str | None]]:
     """Lê a tabela de documentos como ``[{id, data, descricao}, ...]``.
 
     O PJe escreve cada linha como
@@ -165,17 +173,15 @@ def _parse_documentos(soup: BeautifulSoup) -> list[dict[str, str | None]]:
     quando o formato muda. As páginas do TRF1 e do TRF5 dos samples listam os
     documentos sem o prefixo ``ID:`` e caem nesse caso.
     """
-    table = soup.find(
-        "table", id=lambda i: bool(i and i.endswith(":processoDocumentoGridTab"))
-    )
-    if not table:
+    table = _tabela_por_sufixo(doc, "processoDocumentoGridTab")
+    if table is None:
         return []
     out: list[dict[str, str | None]] = []
-    for tr in table.find_all("tr"):
-        cells = tr.find_all("td")
+    for tr in table.iter("tr"):
+        cells = list(tr.iter("td"))
         if not cells:
             continue
-        text = _norm_ws(cells[0].get_text(separator=" ")) or ""
+        text = _norm_ws(element_text(cells[0], " ")) or ""
         # Strip the "Visualizar documentos" link prefix when present.
         text = re.sub(r"^Visualizar documentos\s*", "", text, flags=re.IGNORECASE)
         text = text.strip(" |")
@@ -220,10 +226,10 @@ def parse_detail(html: str) -> dict[str, Any]:
     rather than raising — sigilo or partially-rendered pages still yield
     a row.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    record: dict[str, Any] = _parse_property_views(soup)
-    record["polo_ativo"] = _parse_polo(soup, "processoPartesPoloAtivoResumidoList")
-    record["polo_passivo"] = _parse_polo(soup, "processoPartesPoloPassivoResumidoList")
-    record["movimentacoes"] = _parse_movimentacoes(soup)
-    record["documentos"] = _parse_documentos(soup)
+    doc = parse_html(html)
+    record: dict[str, Any] = _parse_property_views(doc)
+    record["polo_ativo"] = _parse_polo(doc, "processoPartesPoloAtivoResumidoList")
+    record["polo_passivo"] = _parse_polo(doc, "processoPartesPoloPassivoResumidoList")
+    record["movimentacoes"] = _parse_movimentacoes(doc)
+    record["documentos"] = _parse_documentos(doc)
     return record

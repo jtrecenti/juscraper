@@ -41,11 +41,11 @@ from functools import partial
 from urllib.parse import unquote_plus
 
 import requests
-from bs4 import BeautifulSoup, Tag
 
 from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA, ErroComMotivo
+from ...core.html import HtmlElement, css_select, parse_html
 
 ROTA_DOCUMENTO_MOVIMENTACAO = "abrirDocumentoVinculadoMovimentacao.do"
 """Fim do ``href`` do link de documento público numa movimentação do 1º grau."""
@@ -120,7 +120,7 @@ def tipo_documento(parametros: str) -> str:
     return ""
 
 
-def documento_vinculado(link: Tag) -> DocumentoVinculado | None:
+def documento_vinculado(link: HtmlElement) -> DocumentoVinculado | None:
     """Documento do link ``a.linkMovVincProc``, ou ``None`` se o id não traz o código.
 
     O código vem do ``id`` do link, que só tem dígitos, e não do ``href``: o
@@ -143,8 +143,8 @@ def documentos_vinculados(html: str) -> list[DocumentoVinculado]:
     mesmo ``cdDocumento``; fica o primeiro.
     """
     vistos: dict[str, DocumentoVinculado] = {}
-    for link in BeautifulSoup(html, "html.parser").find_all("a", class_="linkMovVincProc"):
-        documento = documento_vinculado(link) if isinstance(link, Tag) else None
+    for link in css_select(parse_html(html), "a.linkMovVincProc"):
+        documento = documento_vinculado(link)
         if documento is not None:
             vistos.setdefault(documento.cd_documento, documento)
     return list(vistos.values())

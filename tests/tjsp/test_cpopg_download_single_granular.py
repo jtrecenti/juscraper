@@ -2,12 +2,13 @@
 from pathlib import Path
 from unittest.mock import Mock, call
 
+import lxml.html
 import pytest
 import requests
-from bs4 import BeautifulSoup
 
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts._esaj import falhas_processo as _falhas
 from juscraper.courts._esaj.falhas_processo import motivo_do_processo
 from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
@@ -35,7 +36,7 @@ URLS_DOCUMENTOS = [
 
 def _processo(texto: str) -> str:
     """Página mínima com o cabeçalho que a conferência do ``show.do`` exige (a página real fica no contrato)."""
-    return f'<html><div class="unj-entity-header"></div>{texto}</html>'
+    return f'<html><body><div class="unj-entity-header"></div>{texto}</body></html>'
 
 
 def _documento(texto: str) -> Mock:
@@ -46,8 +47,8 @@ def _sopa_recebida(extrair: Mock) -> str:
     """Texto da página que o callback de links recebeu, já parseada, na única chamada."""
     extrair.assert_called_once()
     (sopa,) = extrair.call_args.args
-    assert isinstance(sopa, BeautifulSoup)
-    return str(sopa)
+    assert isinstance(sopa, HtmlElement)
+    return lxml.html.tostring(sopa, encoding="unicode")
 
 
 @pytest.fixture
@@ -244,9 +245,9 @@ def test_busca_parseada_uma_vez(tmp_path, contexto, mocker):
     sessao, resposta, _, _, diretorio = contexto
     resposta.text = f'<div id="listagemDeProcessos"><a href="{LINKS[0]}">1000000-00.2024</a></div>'
     sessao.get.side_effect = [resposta, _documento("Processo")]
-    sopa = Mock(wraps=BeautifulSoup)
-    mocker.patch("juscraper.courts._esaj.cpopg_download.BeautifulSoup", sopa)
-    mocker.patch("juscraper.courts._esaj.cpopg_parse.BeautifulSoup", sopa)
+    sopa = Mock(wraps=parse_html)
+    mocker.patch("juscraper.courts._esaj.cpopg_download.parse_html", sopa)
+    mocker.patch("juscraper.courts._esaj.cpopg_parse.parse_html", sopa)
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, links_da_busca)
     assert [chamada.args[0] for chamada in sopa.call_args_list] == [resposta.text]
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Processo")
@@ -376,7 +377,9 @@ def test_arquivo_salvo_ilegivel_nao_sai_erro_de_gravacao(tmp_path, contexto, moc
     """O ``OSError`` ao ler o processo já salvo não é erro de gravação: sai ``resposta_inesperada``."""
     sessao, _, extrair, _, diretorio = contexto
     diretorio.mkdir(parents=True)
-    (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(_processo('<div id="containerMovimentacoes"></div>'))
+    (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(
+        _processo('<div id="containerMovimentacoes"></div>'), encoding="utf-8",
+    )
     mocker.patch.object(Path, "read_text", side_effect=PermissionError(13, "Permission denied"))
     falhas = cpopg_download_html([CNJ], sessao, BASE, str(tmp_path), 0, extrair)
     assert falhas == {CNJ: "resposta_inesperada"}

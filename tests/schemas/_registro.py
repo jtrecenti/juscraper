@@ -161,10 +161,6 @@ EXPECTED_AGGREGATOR_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "InputContarProcessosDataJud",
     ),
     ("jusbr", "auth"): ("juscraper.aggregators.jusbr.schemas", "InputAuthJusBR"),
-    ("jusbr", "auth_firefox"): (
-        "juscraper.aggregators.jusbr.schemas",
-        "InputAuthFirefoxJusBR",
-    ),
     ("jusbr", "auth_govbr"): ("juscraper.aggregators.jusbr.schemas", "InputAuthGovbrJusBR"),
     ("jusbr", "cpopg"): ("juscraper.aggregators.jusbr.schemas", "InputCPOPGJusBR"),
     ("jusbr", "download_documents"): (
