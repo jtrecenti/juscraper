@@ -183,7 +183,7 @@ def _alvos_pelo_filtro(textos: list[str], filtro: Path = FILTRO) -> list[list[st
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
+            encoding="utf-8",
             env=ambiente,
             start_new_session=True,
         ) as processo:

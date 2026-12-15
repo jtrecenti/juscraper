@@ -46,7 +46,7 @@ def rodar(script, pasta, **ambiente):
     env = {**os.environ, "GITHUB_OUTPUT": str(saida), **ambiente}
     resultado = subprocess.run(
         ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-        cwd=pasta, env=env, capture_output=True, text=True, check=False,
+        cwd=pasta, env=env, capture_output=True, encoding="utf-8", check=False,
     )
     gravadas = dict(linha.split("=", 1) for linha in saida.read_text(encoding="utf-8").splitlines() if "=" in linha)
     return resultado.returncode, gravadas, resultado.stdout + resultado.stderr

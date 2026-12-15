@@ -179,7 +179,10 @@ def gravar_textos(destinos: dict[Path, str]) -> None:
 def erro_de_gravacao(exc: OSError) -> ErroDeGravacaoError:
     """O :class:`ErroDeGravacaoError` com o ``errno``, a mensagem e o arquivo de ``exc``; levantar ``from exc``."""
     if exc.errno is None:
-        return ErroDeGravacaoError(*exc.args)
+        erro = ErroDeGravacaoError(*exc.args)
+        if exc.filename is not None:  # atribuir None mudaria a mensagem para "[Errno None] None: None"
+            erro.filename, erro.filename2 = exc.filename, exc.filename2
+        return erro
     # Os cinco campos do ``OSError``: ``args`` não traz o arquivo, que entra na
     # mensagem, e no Windows o ``winerror`` a faz sair como a do original
     # (``[WinError 5]``, e não ``[Errno 13]``).

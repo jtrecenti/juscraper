@@ -701,7 +701,7 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "login.obter_credencial_govbr(timeout=5)\n"
     )
     completado = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
+        [sys.executable, "-c", codigo], capture_output=True, encoding="utf-8", timeout=120, check=False,
     )
 
     assert "principal_fora_do_join" not in completado.stderr, completado.stderr

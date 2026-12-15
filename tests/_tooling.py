@@ -19,5 +19,5 @@ def carregar_script(nome: str, caminho: Path) -> ModuleType:
 def git_saida(raiz: Path, *argumentos: str) -> str:
     """Executa Git no repositório temporário e devolve stdout sem espaço externo."""
     return subprocess.run(
-        ["git", *argumentos], cwd=raiz, check=True, capture_output=True, text=True,
+        ["git", *argumentos], cwd=raiz, check=True, capture_output=True, encoding="utf-8",
     ).stdout.strip()

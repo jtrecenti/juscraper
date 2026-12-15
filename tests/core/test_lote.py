@@ -1,6 +1,7 @@
 """Contratos do laço comum dos downloads em lote (``juscraper.core.lote``)."""
 import dataclasses
 import logging
+import sys
 
 import pandas as pd
 import pytest
@@ -119,8 +120,8 @@ def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):
     with pytest.raises(ErroDeGravacaoError) as info:
         gravar_arquivo(b"%PDF", destino)
 
-    # A classe da causa muda com o sistema (IsADirectoryError no POSIX, PermissionError no Windows).
-    assert isinstance(info.value.__cause__, OSError)
+    # O Windows responde PermissionError a quem grava sobre uma pasta.
+    assert isinstance(info.value.__cause__, PermissionError if sys.platform == "win32" else IsADirectoryError)
     assert str(info.value) == str(info.value.__cause__)
     assert info.value.errno == info.value.__cause__.errno
     assert not (tmp_path / "a.tmp").exists()

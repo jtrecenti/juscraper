@@ -27,14 +27,14 @@ def gravar_excecoes(raiz, excecoes):
 def executar_gate(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, str(raiz / "scripts/check_lint_policy.py"), *argumentos],
-        cwd=raiz, check=False, capture_output=True, text=True,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
 
 def executar_ruff(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, "-m", "ruff", "check", *argumentos],
-        cwd=raiz, check=False, capture_output=True, text=True,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
 

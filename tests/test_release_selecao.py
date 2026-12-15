@@ -22,7 +22,7 @@ def _coletados(*selecao: str) -> list[str]:
     comando = [sys.executable, "-m", "pytest", ARQUIVO, "-o", "addopts=", "-m", "release", *selecao,
                "--collect-only", "-q", "-p", "no:cacheprovider"]
     resultado = subprocess.run(
-        comando, cwd=RAIZ, env=ambiente, capture_output=True, text=True, check=False,
+        comando, cwd=RAIZ, env=ambiente, capture_output=True, encoding="utf-8", check=False,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
     return [linha.split("::")[-1] for linha in resultado.stdout.splitlines() if "::" in linha]

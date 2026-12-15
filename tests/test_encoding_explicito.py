@@ -1,50 +1,77 @@
-"""Gate: leitura e escrita de texto em arquivo dizem o ``encoding``, em ``src/``, ``scripts/`` e ``tests/``.
+"""Gate: texto lido ou gravado em arquivo ou subprocesso diz o ``encoding``, em ``src/``, ``scripts/`` e ``tests/``.
 
 Sem ``encoding``, o Python usa a codificação do sistema, que no Windows é a
 página de código (cp1252): o UTF-8 dos samples e do código sai trocado ou
 derruba a leitura com ``UnicodeDecodeError`` (CONTRIBUTING.md > **Tests** >
 **CI da suíte offline**). A regra ``PLW1514`` do Ruff só vê a chamada cujo
 objeto ela sabe que é um ``Path``, e deixou passar o ``arquivo.read_text()`` de
-um ``rglob``; o gate confere pelo nome do método.
+um ``rglob``; o gate confere pelo nome do método. No ``subprocess`` com
+``text=True``, a saída do Git, do Ruff e do Quarto, em UTF-8, também seria
+lida como cp1252; o Python que os testes abrem escreve em UTF-8 pelo
+``PYTHONIOENCODING`` do ``tests/conftest.py``.
 """
 
 import ast
 from pathlib import Path
 
-from tests._ast_do_pacote import arquivos_dos_testes, arvores_do_pacote
+from tests._ast_do_pacote import argumento_nomeado, arquivos_dos_testes, arvores_do_pacote, nos_da_arvore
 
 RAIZ = Path(__file__).resolve().parents[1]
 
 
+# Posição do ``encoding`` e do modo em cada chamada, para o que vem posicional.
+POSICAO_DO_ENCODING = {"read_text": 0, "write_text": 1, "open": 3, "Path.open": 2}
+POSICAO_DO_MODO = {"open": 1, "Path.open": 0}
+# ``open`` destes módulos é de bytes por padrão ou não lê arquivo de texto.
+MODULOS_SEM_ENCODING = {"os", "gzip", "zipfile", "tarfile", "bz2", "lzma", "webbrowser"}
+SUBPROCESSO = {"run", "check_output", "Popen"}
+
+
 def _modo(chamada: ast.Call, posicao: int) -> object:
     """O modo de abertura passado à chamada, ``"r"`` quando omitido; ``None`` se não for literal."""
-    for argumento in chamada.keywords:
-        if argumento.arg == "mode":
-            return argumento.value.value if isinstance(argumento.value, ast.Constant) else None
-    if len(chamada.args) > posicao:
+    valor = argumento_nomeado(chamada, "mode")
+    if valor is None and len(chamada.args) > posicao:
         valor = chamada.args[posicao]
-        return valor.value if isinstance(valor, ast.Constant) else None
-    return "r"
+    if valor is None:
+        return "r"
+    return valor.value if isinstance(valor, ast.Constant) else None
+
+
+def _tipo(chamada: ast.Call) -> str | None:
+    """Que leitura ou escrita de texto a chamada é, pelo nome; ``None`` se não for uma."""
+    funcao = chamada.func
+    if isinstance(funcao, ast.Name) and funcao.id == "open":
+        return "open"
+    if not isinstance(funcao, ast.Attribute):
+        return None
+    if funcao.attr in {"read_text", "write_text"}:
+        return funcao.attr
+    if funcao.attr == "open" and ast.unparse(funcao.value) not in MODULOS_SEM_ENCODING:
+        return "Path.open"
+    if funcao.attr in SUBPROCESSO and ast.unparse(funcao.value) == "subprocess":
+        return "subprocess"
+    return None
 
 
 def _texto_sem_encoding(no: ast.Call) -> bool:
-    """``read_text``, ``write_text``, ``open`` e ``Path.open`` em modo texto, sem ``encoding``."""
-    if any(argumento.arg in {"encoding", None} for argumento in no.keywords):
+    """Leitura ou escrita de texto em arquivo ou subprocesso sem ``encoding``."""
+    tipo = _tipo(no)
+    nomeados = {argumento.arg for argumento in no.keywords}
+    if tipo is None or nomeados & {"encoding", None}:
         return False
-    funcao = no.func
-    if isinstance(funcao, ast.Attribute) and funcao.attr in {"read_text", "write_text"}:
-        return True
-    if isinstance(funcao, ast.Name) and funcao.id == "open":
-        modo = _modo(no, 1)
-    elif isinstance(funcao, ast.Attribute) and funcao.attr == "open" and ast.unparse(funcao.value) != "os":
-        modo = _modo(no, 0)
-    else:
+    if tipo == "subprocess":
+        # Sem ``text=True``, a saída vem em bytes.
+        return bool(nomeados & {"text", "universal_newlines"})
+    if len(no.args) > POSICAO_DO_ENCODING[tipo]:
         return False
-    return isinstance(modo, str) and "b" not in modo
+    if tipo in POSICAO_DO_MODO:
+        modo = _modo(no, POSICAO_DO_MODO[tipo])
+        return isinstance(modo, str) and "b" not in modo
+    return True
 
 
 def _violacoes(arvore: ast.Module) -> list[int]:
-    return [no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Call) and _texto_sem_encoding(no)]
+    return [no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Call) and _texto_sem_encoding(no)]
 
 
 def _arvores() -> dict[str, ast.Module]:
@@ -68,8 +95,9 @@ arquivo.write_text("x")
 open(caminho)
 open(caminho, "w")
 caminho.open(mode="a")
+subprocess.run(comando, capture_output=True, text=True)
 """
-    assert _violacoes(ast.parse(codigo)) == [2, 3, 4, 5, 6]
+    assert _violacoes(ast.parse(codigo)) == [2, 3, 4, 5, 6, 7]
 
 
 def test_gate_do_encoding_aceita_binario_e_encoding_dado():
@@ -80,5 +108,11 @@ caminho.open("wb")
 os.open(caminho, os.O_RDONLY)
 open(caminho, modo)
 open(caminho, **opcoes)
+open(caminho, "r", -1, "utf-8")
+arquivo.read_text("utf-8")
+gzip.open(caminho)
+zipfile.open(caminho)
+subprocess.run(comando, capture_output=True)
+subprocess.run(comando, text=True, encoding="utf-8")
 """
     assert _violacoes(ast.parse(codigo)) == []
