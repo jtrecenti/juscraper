@@ -1,5 +1,6 @@
 """Login gov.br com um Playwright falso (sem navegador nem rede)."""
 import asyncio
+import os
 import re
 import subprocess
 import sys
@@ -649,8 +650,10 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     # o import do juscraper, que sob carga passam do limite sozinhos. O
     # ``atexit`` serve de marca de saída porque o interpretador só o executa
     # depois de esperar as threads que não são daemon. O Ctrl-C sai pelo mesmo
-    # ``ctrl_c_na_espera`` dos outros testes; o Ctrl-C sai do bloco, que então
-    # não espera o worker preso de propósito. Até o Python 3.12, o
+    # ``ctrl_c_na_espera`` dos outros testes (o filho o acha pelo
+    # ``PYTHONPATH`` na raiz do repositório), que dispara o cronômetro logo
+    # antes do sinal. O Ctrl-C sai do bloco, que então não espera o worker
+    # preso de propósito. Até o Python 3.12, o
     # Ctrl-C que interrompe o ``join`` faz o ``threading`` liberar o lock do
     # worker vivo e dá-lo por encerrado (tratamento do bpo-45274). O
     # interpretador então sai sem esperar o worker, com ou sem daemon, e o
@@ -662,12 +665,12 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "import atexit, signal, sys, threading, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "from juscraper.aggregators._pdpj_sso import login\n"
-        "from tests._ctrl_c import ctrl_c_na_espera\n"
         "worker_preso = threading.Event()\n"
         "def credencial_presa(*_a):\n"
         "    print(f'worker_daemon={threading.current_thread().daemon}', file=sys.stderr)\n"
         "    worker_preso.set()\n"
         "    time.sleep(20)\n"
+        "from tests._ctrl_c import ctrl_c_na_espera\n"
         "login._obter_credencial = credencial_presa\n"
         "def marcar_inicio():\n"
         "    inicio = time.monotonic()\n"
@@ -680,7 +683,7 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     )
     completado = subprocess.run(
         [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
-        cwd=Path(__file__).resolve().parents[2],
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
     )
 
     assert "falhas_do_envio=[]" in completado.stderr, completado.stderr

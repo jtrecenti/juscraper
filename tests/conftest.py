@@ -161,14 +161,14 @@ def ctrl_c_ativo():
 
 @pytest.fixture(autouse=True)
 def _sem_worker_vivo():
-    """Reprova o teste que termina com um worker do helper de espera interrompivel vivo.
+    """Reprova o teste que deixa vivo um worker de ``rodar_em_thread_interrompivel``.
 
-    Os workers de ``rodar_em_thread_interrompivel`` se chamam ``juscraper-*``
-    (gate em ``tests/core/test_thread_interrompivel.py``). O worker vivo depois
-    do teste rodaria contra patches ja desfeitos, ou no teste seguinte.
+    So detecta: sai depois do ``mocker``. Quem espera o worker antes dos patches
+    serem desfeitos e o bloco ``ctrl_c_na_espera``.
     """
+    antes = set(threading.enumerate())
     yield
-    vivas = esperar_que_terminem({t for t in threading.enumerate() if t.name.startswith("juscraper-")})
+    vivas = esperar_que_terminem(antes)
     assert not vivas, f"worker vivo depois do teste: {vivas}"
 
 

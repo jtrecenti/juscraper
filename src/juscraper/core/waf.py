@@ -38,6 +38,8 @@ USER_AGENT = (
 # sem ele, como a que o TJPE devolveu no lugar do formulario da consulta publica.
 _MARCADORES_DESAFIO = (b"gokuProps", b"awsWafCookieDomainList")
 
+_CANCELADA = "A obtencao do cookie foi cancelada."
+
 
 def eh_desafio_waf(resp: requests.Response) -> bool:
     """Diz se ``resp`` e o desafio JavaScript do AWS WAF, e nao a pagina pedida.
@@ -162,7 +164,7 @@ def obter_waf_token(
     cancelar = threading.Event()
     return rodar_em_thread_interrompivel(
         lambda: _obtain_waf_token(pagina, timeout, tribunal, alternativa, cancelar),
-        nome="juscraper-waf",
+        nome="waf",
         ao_interromper=cancelar.set,
     )
 
@@ -184,7 +186,8 @@ def _obtain_waf_token(
             context = browser.new_context(user_agent=USER_AGENT, locale="pt-BR")
             page = context.new_page()
             # O Ctrl-C que chegou enquanto o navegador abria dispensa o carregamento.
-            _conferir_cancelamento(cancelar)
+            if cancelar.is_set():
+                raise RuntimeError(_CANCELADA)
             page.goto(pagina, wait_until="domcontentloaded", timeout=timeout * 1000)
             prazo = time.monotonic() + timeout
             while not cancelar.is_set() and time.monotonic() < prazo:
@@ -193,16 +196,12 @@ def _obtain_waf_token(
                         token: str = cookie["value"]
                         return token
                 page.wait_for_timeout(500)
-            # Cancelado na espera pelo cookie, o diagnostico de cookie nao emitido seria falso.
-            _conferir_cancelamento(cancelar)
         finally:
             browser.close()
+    # Cancelado na espera pelo cookie, o diagnostico de cookie nao emitido seria falso.
+    if cancelar.is_set():
+        raise RuntimeError(_CANCELADA)
     raise RuntimeError(
         f"O portal do {tribunal} nao emitiu o cookie {WAF_COOKIE} em {timeout:.0f}s. "
         "O desafio do WAF pode ter mudado ou exigido interacao."
     )
-
-
-def _conferir_cancelamento(cancelar: threading.Event) -> None:
-    if cancelar.is_set():
-        raise RuntimeError("A obtencao do cookie foi cancelada.")
