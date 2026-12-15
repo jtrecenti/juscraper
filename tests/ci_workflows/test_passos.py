@@ -10,6 +10,7 @@ checkout de PR.
 import os
 import shutil
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -17,6 +18,11 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = RAIZ / ".github" / "workflows"
+# Os blocos rodam só no runner Ubuntu; no runner Windows, o `bash` do PATH é o
+# stub do WSL, sem distribuição instalada.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="Os blocos run: dos workflows rodam com bash, só no runner Ubuntu."
+)
 
 
 def bloco_run(workflow, passo):

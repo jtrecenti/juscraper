@@ -119,7 +119,8 @@ def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):
     with pytest.raises(ErroDeGravacaoError) as info:
         gravar_arquivo(b"%PDF", destino)
 
-    assert isinstance(info.value.__cause__, IsADirectoryError)
+    # A classe da causa muda com o sistema (IsADirectoryError no POSIX, PermissionError no Windows).
+    assert isinstance(info.value.__cause__, OSError)
     assert str(info.value) == str(info.value.__cause__)
     assert info.value.errno == info.value.__cause__.errno
     assert not (tmp_path / "a.tmp").exists()

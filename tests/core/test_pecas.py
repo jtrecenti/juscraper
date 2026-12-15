@@ -119,7 +119,7 @@ def test_baixar_pecas_segue_depois_da_peca_que_falha(tmp_path, caplog):
 def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
     """O bloqueio ao pedir e o erro ao gravar encerram a peça da vez e as seguintes, sem pedi-las."""
     arquivo = tmp_path / "arquivo"
-    arquivo.write_text("")
+    arquivo.write_text("", encoding="utf-8")
     pedidas: list[str] = []
 
     pecas = [

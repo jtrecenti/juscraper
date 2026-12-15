@@ -319,7 +319,7 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
         Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
-    path = f"{download_path}/cpopg/{id_clean}"
+    path = str(Path(download_path, "cpopg", id_clean))
     logger.info("Salvando em %s", path)
     try:
         Path(path).mkdir(parents=True, exist_ok=True)

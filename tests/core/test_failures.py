@@ -220,6 +220,12 @@ def test_descrever_erro_traz_o_repr_e_as_notas():
     assert texto_do_erro(erro) == "x Primeira. Segunda."
 
 
+def test_descrever_erro_cita_o_caminho_do_windows_com_barra_simples():
+    """O ``repr`` dobra a barra invertida; o caminho citado no erro sai como o usuário o copia."""
+    erro = ValueError(r"Nenhum arquivo em C:\Users\ana\cjsg\janela_2 pôde ser lido")
+    assert descrever_erro(erro) == r"ValueError('Nenhum arquivo em C:\Users\ana\cjsg\janela_2 pôde ser lido')"
+
+
 def test_descrever_erro_aceita_nota_que_nao_e_texto():
     """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
     erro = ValueError("x")
