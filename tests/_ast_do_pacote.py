@@ -15,8 +15,9 @@ por worker do xdist, por mais gates que caiam nele. O gate de
 ``tests/test_ast_do_pacote.py`` recusa ``ast.parse`` na mesma função que lê
 :func:`textos_dos_testes`. Limite conhecido: ele não vê o gate que acha os
 arquivos por ``glob`` e analisa por conta própria. Dois fazem isso de
-propósito: ``tests/test_integracao_por_endpoint.py``, cujo metateste analisa
-uma pasta temporária, e ``tests/test_contrato_filtros_pina_corpo.py``, que
+propósito: ``tests/test_integracao_por_endpoint.py``, que analisa as pastas
+dos tribunais com a mesma função que o metateste aplica a uma pasta
+temporária, e ``tests/test_contrato_filtros_pina_corpo.py``, que
 analisa poucos arquivos já na coleta, onde ler a suíte inteira custaria em
 todo worker.
 """

@@ -13,9 +13,11 @@ ANDAIME = "_ast_do_pacote.py"
 
 
 def _parse_ao_lado_dos_textos(arvore: ast.Module) -> list[int]:
-    """Linhas das funções (ou comandos de módulo) que leem ``textos_dos_testes`` e chamam ``ast.parse``."""
+    """Linhas das funções (ou comandos de módulo e de classe) que leem ``textos_dos_testes`` e chamam ``ast.parse``."""
+    definicoes = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+    corpos = [arvore.body] + [no.body for no in ast.walk(arvore) if isinstance(no, ast.ClassDef)]
     trechos: list[ast.stmt] = [no for no in ast.walk(arvore) if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef)]
-    trechos += [no for no in arvore.body if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)]
+    trechos += [no for corpo in corpos for no in corpo if not isinstance(no, definicoes)]
     return sorted(
         trecho.lineno
         for trecho in trechos
@@ -46,6 +48,8 @@ async def outro():
         arvore = ast.parse(texto)
 
 class C:
+    ARVORES = {r: ast.parse(t) for r, t in textos_dos_testes().items()}
+
     def metodo(self):
         return {r: ast.parse(t) for r, t in _ast_do_pacote.textos_dos_testes().items()}
 
@@ -57,4 +61,4 @@ def certo():
 def outro_parse():
     return ast.parse("x = 1")
 '''
-    assert _parse_ao_lado_dos_textos(ast.parse(codigo)) == [2, 5, 10, 13]
+    assert _parse_ao_lado_dos_textos(ast.parse(codigo)) == [2, 5, 10, 12, 15]
