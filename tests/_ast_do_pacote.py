@@ -7,6 +7,9 @@ os nós de cada módulo (:func:`nos_da_arvore` e :func:`nos_com_escopo`, caminha
 uma vez por processo), os nomes lidos de ``Name`` e ``Attribute`` (:func:`nome_de`
 e derivados), a busca de argumento nomeado (:func:`argumento_nomeado`) e a de
 import de um módulo (:func:`importa_modulo`) passam por aqui.
+
+Os gates que varrem a própria suíte leem os arquivos de ``tests/`` por
+:func:`arquivos_dos_testes`.
 """
 
 import ast
@@ -18,6 +21,7 @@ from typing import TypeGuard
 from juscraper.core.parse_utils import FORMATO_DATA_BR
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+RAIZ_TESTES = Path(__file__).resolve().parent
 
 Funcao = ast.FunctionDef | ast.AsyncFunctionDef
 MODULO = "<módulo>"
@@ -27,6 +31,12 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
     """``(arquivo, caminho relativo a src/juscraper)`` de cada ``.py`` do pacote, em ordem."""
     for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
         yield arquivo, arquivo.relative_to(RAIZ_PACOTE).as_posix()
+
+
+def arquivos_dos_testes() -> Iterator[tuple[Path, str]]:
+    """``(arquivo, caminho relativo a tests/)`` de cada ``.py`` da suíte, em ordem; para os gates que leem os testes."""
+    for arquivo in sorted(RAIZ_TESTES.rglob("*.py")):
+        yield arquivo, arquivo.relative_to(RAIZ_TESTES).as_posix()
 
 
 @functools.cache
