@@ -675,28 +675,26 @@ class ConexaoLocal:
     """
 
     def __init__(self, sock: socket.socket, pedidos: list[bytes]) -> None:
-        self.sock = sock
+        self._sock = sock
         self._pedidos = pedidos
 
-    def receber(self) -> bytes:
-        pedido = self.sock.recv(65536)
-        if pedido:
+    def receber(self) -> None:
+        if pedido := self._sock.recv(65536):
             self._pedidos.append(pedido)
-        return pedido
 
     def enviar(self, dados: bytes) -> None:
-        self.sock.sendall(dados)
+        self._sock.sendall(dados)
 
     def fechar(self) -> None:
         """Fecha com FIN; o cliente que espera resposta vê a conexão fechada sem ela."""
-        self.sock.close()
+        self._sock.close()
 
     def resetar(self) -> None:
         """Fecha com RST, e não com FIN (``SO_LINGER`` ligado com prazo zero)."""
         # A ``struct linger`` é de dois ``int`` no POSIX e de dois ``u_short`` no Windows.
         linger = struct.pack("HH" if sys.platform == "win32" else "ii", 1, 0)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
-        self.sock.close()
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+        self._sock.close()
 
 
 class ServidorLocal(NamedTuple):
@@ -708,8 +706,8 @@ class ServidorLocal(NamedTuple):
 def servidor_local(*atendimentos: Callable[[ConexaoLocal], None]) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
-    É o servidor de socket local da suíte (CONTRIBUTING.md > **Tests**; gate em
-    ``tests/test_servidor_local.py``). Cada conexão aceita tem o primeiro pedido
+    É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
+    > **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
     lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura
