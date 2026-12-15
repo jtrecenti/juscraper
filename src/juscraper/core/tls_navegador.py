@@ -119,10 +119,12 @@ class TLSNavegadorAdapter(HTTPAdapter):
             requests.ReadTimeout: Timeout com a conexão aberta.
             requests.exceptions.ProxyError: Falha ao conectar ao proxy, inclusive por timeout.
             requests.exceptions.SSLError: Falha no TLS.
-            requests.exceptions.ChunkedEncodingError: Corpo incompleto.
+            requests.exceptions.ChunkedEncodingError: Corpo incompleto, inclusive o
+                stream HTTP/2 reiniciado depois dos cabeçalhos.
             requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
             requests.ConnectionError: Outro erro de transporte (conexão recusada,
-                servidor que fecha sem responder, stream HTTP/2 reiniciado). A
+                servidor que fecha sem responder, stream HTTP/2 reiniciado antes
+                dos cabeçalhos). A
                 conexão que o servidor fecha antes de responder leva a causa
                 em ``args[0]``, como no urllib3, e
                 :func:`~juscraper.core.http.conexao_fechada_pelo_servidor` a reconhece.

@@ -35,6 +35,7 @@ from types import ModuleType
 import h2.config
 import h2.connection
 import h2.events
+import h2.exceptions
 import pytest
 import requests
 
@@ -324,8 +325,9 @@ def _servidor_h2(*atendimentos: Callable[[_ConexaoH2], None]) -> Iterator[tuple[
     protocolos: list[str] = []
 
     def atender(conexao: socket.socket, atendimento: Callable[[_ConexaoH2], None]) -> None:
-        # ``ssl.SSLError`` e ``ConnectionError`` são ``OSError``: a falha que o atendimento provoca fica aqui.
-        with contextlib.suppress(OSError), conexao, contexto.wrap_socket(conexao, server_side=True) as tls:
+        # ``ssl.SSLError`` e ``ConnectionError`` são ``OSError``; o ``H2Error`` vem do frame que o
+        # curl manda num stream já reiniciado. A falha que o atendimento provoca fica aqui.
+        with contextlib.suppress(OSError, h2.exceptions.H2Error), conexao, contexto.wrap_socket(conexao, server_side=True) as tls:
             protocolos.append(tls.selected_alpn_protocol() or "")
             atendimento(_ConexaoH2(tls))
 
@@ -390,6 +392,12 @@ def _h2_reset_no_corpo(conexao: _ConexaoH2) -> None:
     _resetar(conexao.tls)
 
 
+def _h2_fechar_o_tls_no_corpo(conexao: _ConexaoH2) -> None:
+    """O ``close_notify`` depois dos cabeçalhos: o curl dá 18 (``IncompleteRead``), e não 16."""
+    conexao.cabecalhos_e_parte_do_corpo()
+    _h2_fechar_o_tls(conexao)
+
+
 @pytest.fixture
 def sessao_tls_h2(sessao_tls: requests.Session) -> requests.Session:
     """A sessão com o TLS de navegador, que confia no certificado de ``127.0.0.1``."""
@@ -431,7 +439,9 @@ def test_tls_navegador_em_http2_fechamento_sem_codigo_proprio_fica_sem_repeticao
 
 
 @pytest.mark.parametrize(
-    "cortar", [_h2_rst_stream_no_corpo, _h2_reset_no_corpo], ids=["rst-stream", "reset"]
+    "cortar",
+    [_h2_rst_stream_no_corpo, _h2_reset_no_corpo, _h2_fechar_o_tls_no_corpo],
+    ids=["rst-stream", "reset", "close-notify"],
 )
 def test_tls_navegador_em_http2_corte_depois_dos_cabecalhos_e_corpo_incompleto(cortar, sessao_tls_h2):
     with _servidor_h2(cortar) as (url, _), pytest.raises(requests.RequestException) as info:
