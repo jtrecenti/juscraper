@@ -90,13 +90,12 @@ def conferir_cognitiva(raiz: Path, base: str, excluidos: list[str]) -> list[str]
     comando = [
         executavel_complexipy(), ALVO, "-mx", str(TETO), "--diff", base, "--ratchet", "--no-ignore", *exclusoes,
     ]
-    resultado = executar_ferramenta(raiz, [*comando, "--quiet"])
+    resultado = executar_ferramenta(raiz, comando)
     if resultado.returncode == 0:
         return []
-    # Com --quiet o Complexipy não diz o que falhou. Sem ele, imprime a nota de
+    # Sem --quiet, que esconderia o que falhou, o Complexipy imprime a nota de
     # todas as funções antes do diff, e só o diff interessa a quem lê o erro.
-    detalhe = executar_ferramenta(raiz, comando)
-    saida = CORES_ANSI.sub("", detalhe.stdout + detalhe.stderr)
+    saida = CORES_ANSI.sub("", resultado.stdout + resultado.stderr)
     inicio = saida.find("Complexity diff")
     return [saida[inicio:].strip() if inicio >= 0 else saida.strip()]
 

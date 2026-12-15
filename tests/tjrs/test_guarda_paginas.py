@@ -6,10 +6,9 @@ página: o teste ficaria cerca de 30 horas emendando 99.595 requisições, o que
 parecia uma conexão presa.
 """
 import ast
-from pathlib import Path
 from typing import TypeGuard
 
-from tests._ast_do_pacote import argumento_nomeado
+from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, nos_da_arvore, textos_dos_testes
 
 METODOS = {"cjsg", "cjsg_download"}
 
@@ -30,9 +29,10 @@ def _baixa_tudo(no: ast.AST) -> TypeGuard[ast.Call]:
 
 def test_testes_tjrs_sempre_limitam_paginas():
     faltando = [
-        f"{arquivo.name}:{no.lineno}: {ast.unparse(no)}"
-        for arquivo in sorted(Path(__file__).parent.glob("test_*.py"))
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        f"{rel}:{no.lineno}: {ast.unparse(no)}"
+        for rel in textos_dos_testes()
+        if rel.startswith("tjrs/test_")
+        for no in nos_da_arvore(arvore_do_teste(rel))
         if _baixa_tudo(no)
     ]
     assert faltando == []

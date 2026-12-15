@@ -25,7 +25,7 @@ import ast
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, arquivos_dos_testes, nome_chamado, nome_de
+from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, nome_chamado, nome_de, textos_dos_testes
 
 _ERROS_DE_ENTRADA = frozenset({"TypeError", "ValueError", "ValidationError"})
 
@@ -75,10 +75,9 @@ def violacoes(arvore: ast.Module, caminho: str) -> list[str]:
 def test_nenhum_teste_alcanca_recusa_de_entrada_com_model_construct():
     achados = [
         achado
-        for caminho, rel in arquivos_dos_testes()
-        if caminho.name.startswith("test_")
-        and "model_construct" in (texto := caminho.read_text(encoding="utf-8"))
-        for achado in violacoes(ast.parse(texto), rel)
+        for rel, texto in textos_dos_testes().items()
+        if rel.rpartition("/")[2].startswith("test_") and "model_construct" in texto
+        for achado in violacoes(arvore_do_teste(rel), rel)
     ]
     assert not achados, (
         "Teste monta o inp com model_construct e espera erro de entrada; confira a recusa pelo "

@@ -27,7 +27,7 @@ from __future__ import annotations
 import ast
 from collections import Counter
 
-from tests._ast_do_pacote import arquivos_dos_testes, arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._ast_do_pacote import arvore_do_teste, arvores_do_pacote, nome_chamado, nos_da_arvore, textos_dos_testes
 
 INTERVALO = "core/intervalo.py"
 
@@ -196,11 +196,10 @@ def _trocas_do_relogio(arvore: ast.Module) -> list[str]:
 def test_so_o_helper_troca_o_relogio_do_intervalo():
     """Fora de ``tests/_helpers.py``, nenhum teste troca ``monotonic`` ou ``time.sleep`` de ``core.intervalo``."""
     achados = {}
-    for arquivo, rel in arquivos_dos_testes():
-        texto = arquivo.read_text(encoding="utf-8")
+    for rel, texto in textos_dos_testes().items():
         if rel == HELPER_DO_RELOGIO or "intervalo" not in texto:
             continue
-        if linhas := _trocas_do_relogio(ast.parse(texto, filename=str(arquivo))):
+        if linhas := _trocas_do_relogio(arvore_do_teste(rel)):
             achados[rel] = linhas
     assert not achados, (
         f"Relógio do intervalo trocado à mão: {achados}. Use tests._helpers.relogio_do_intervalo(mocker), que "
