@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
       # Com --frozen, o uv sync instala o lock como está; sem esta conferência,
@@ -46,19 +46,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
       # Caches do job: CONTRIBUTING.md > Política de lint e adoção gradual > CI.
       - id: cache-pre-commit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
           restore-keys: pre-commit-
       # O mypy refaz só o que mudou, então o cache de outro commit serve.
       - id: cache-mypy
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .mypy_cache
           key: mypy-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml') }}-${{ github.sha }}
@@ -84,7 +84,7 @@ jobs:
         run: uvx --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit gc
       # O cache de um PR não serve aos outros: só o push para a main o salva.
       - if: github.event_name == 'push'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .mypy_cache
           key: ${{ steps.cache-mypy.outputs.cache-primary-key }}
