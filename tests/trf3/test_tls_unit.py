@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 import types
+from http.client import RemoteDisconnected
 
 import pytest
 import requests
@@ -18,6 +19,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.failures import notas_do_erro
+from juscraper.core.http import conexao_fechada_pelo_servidor
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
@@ -29,12 +31,13 @@ URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4
 
 # Hierarquia do ``curl_cffi.requests.exceptions`` (0.7.3 a 0.17) usada pelo adapter. O
 # ``curl_cffi`` não levanta ``ConnectTimeout`` nem ``ReadTimeout``: o código 28 do curl sai
-# ``Timeout``, e a fase fica no ``primary_ip`` da resposta parcial presa ao erro.
+# ``Timeout``, e a fase fica no ``primary_ip`` da resposta parcial presa ao erro; o
+# ``status_code`` dela é ``0`` antes de chegarem os cabeçalhos.
 class _CurlErro(OSError):
-    def __init__(self, msg: str, *, conectou: bool = False, code: int = 0) -> None:
+    def __init__(self, msg: str, *, conectou: bool = False, code: int = 0, status: int = 0) -> None:
         super().__init__(msg)
         self.code = code
-        self.response = types.SimpleNamespace(primary_ip="127.0.0.1" if conectou else "")
+        self.response = types.SimpleNamespace(primary_ip="127.0.0.1" if conectou else "", status_code=status)
 
 
 class _CurlTimeout(_CurlErro):
@@ -123,10 +126,13 @@ class _SessaoCurl:
         self.modulo = modulo
         self.impersonate = impersonate
         self.chamadas: list[tuple[str, str, dict]] = []
+        self.curl_options: dict[int, object] = {}
+        self.noproxy: list[object] = []  # o CURLOPT_NOPROXY (10177) de cada pedido
         self.fechada = False
 
     def request(self, method: str, url: str, **kwargs):
         self.chamadas.append((method, url, kwargs))
+        self.noproxy.append(self.curl_options.get(10177))
         if self.modulo.erro is not None:
             raise self.modulo.erro
         return _RespostaCurl()
@@ -205,14 +211,19 @@ def test_post_leva_o_corpo_do_formulario(curl_falso):
 
 
 def test_proxies_da_sessao_seguem_para_o_curl(curl_falso):
-    """``proxies`` da sessão ``requests`` vão ao ``curl_cffi``; sem eles, nenhum proxy."""
+    """O proxy que o ``requests`` escolhe em ``proxies`` vai ao ``curl_cffi``; sem ele, nenhum, nem o do ambiente."""
     session = _sessao_com_adapter()
     session.get(URL_BUSCA, proxies={"https": "http://proxy.local:3128"})
     session.get(URL_BUSCA)
+    # Proxy de outro esquema: o requests não o usa neste pedido.
+    session.get(URL_BUSCA, proxies={"http": "http://proxy.local:3128"})
 
-    com_proxy, sem_proxy = (kwargs["proxies"] for _, _, kwargs in curl_falso.sessoes[0].chamadas)
-    assert com_proxy == {"https": "http://proxy.local:3128"}
-    assert sem_proxy is None
+    sessao_curl = curl_falso.sessoes[0]
+    com_proxy, sem_proxy, outro_esquema = (kwargs["proxies"] for _, _, kwargs in sessao_curl.chamadas)
+    assert com_proxy == {"all": "http://proxy.local:3128"}
+    assert (sem_proxy, outro_esquema) == (None, None)
+    # O no_proxy do ambiente não pula o proxy escolhido, e sem proxy escolhido o do ambiente fica de fora.
+    assert sessao_curl.noproxy == ["", "*", "*"]
 
 
 @pytest.mark.usefixtures("curl_falso")
@@ -256,6 +267,10 @@ PROXY = {"https": "http://127.0.0.1:3128"}
         (_CurlConexao("CONNECT tunnel failed, response 407", conectou=True, code=7), PROXY,
          requests.exceptions.ProxyError),
         (_CurlConexao("empty reply from server", conectou=True, code=52), PROXY, requests.ConnectionError),
+        (_CurlConexao("Recv failure: Connection reset by peer", conectou=True, code=56, status=200), None,
+         requests.exceptions.ChunkedEncodingError),
+        (_CurlProxy("Proxy CONNECT aborted", conectou=True, code=56, status=200), PROXY,
+         requests.exceptions.ProxyError),
         (_CurlConexao("connection refused"), {"https": "socks5://127.0.0.1:1080"}, requests.ConnectionError),
         (_CurlProxy("could not resolve proxy"), PROXY, requests.exceptions.ProxyError),
         (_CurlSSL("TLS connect error", conectou=True), None, requests.exceptions.SSLError),
@@ -276,6 +291,35 @@ def test_erros_de_transporte_do_curl_viram_os_do_adapter_padrao_do_requests(curl
 
     assert type(info.value) is esperada
     assert info.value.__cause__ is erro
+
+
+@pytest.mark.parametrize(
+    ("erro", "causa"),
+    [
+        (_CurlConexao("Empty reply from server", conectou=True, code=52), RemoteDisconnected),
+        (_CurlConexao("Send failure: Broken pipe", conectou=True, code=55), BrokenPipeError),
+        (_CurlConexao("Recv failure: Connection reset by peer", conectou=True, code=56), ConnectionResetError),
+    ],
+)
+def test_conexao_fechada_antes_da_resposta_leva_a_causa_do_urllib3(curl_falso, erro, causa):
+    curl_falso.erro = erro
+
+    with pytest.raises(requests.ConnectionError) as info:
+        _sessao_com_adapter().get(URL_BUSCA)
+
+    assert type(info.value) is requests.ConnectionError
+    assert type(info.value.args[0]) is causa
+    assert str(info.value) == str(erro)
+    assert conexao_fechada_pelo_servidor(info.value)
+
+
+def test_outra_queda_de_conexao_nao_e_a_conexao_fechada_pelo_servidor(curl_falso):
+    curl_falso.erro = _CurlConexao("connection refused", code=7)
+
+    with pytest.raises(requests.ConnectionError) as info:
+        _sessao_com_adapter().get(URL_BUSCA)
+
+    assert not conexao_fechada_pelo_servidor(info.value)
 
 
 def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):

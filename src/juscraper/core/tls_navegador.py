@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import importlib
 import io
+from http.client import RemoteDisconnected
 from types import ModuleType
 from typing import TYPE_CHECKING, cast
 
@@ -38,6 +39,7 @@ from .avisos import avisar
 from .exceptions import ExtraAusenteError, falta_o_pacote, importando_extra
 
 if TYPE_CHECKING:
+    from curl_cffi import CurlOpt
     from curl_cffi.requests import HttpMethod, ProxySpec
     from curl_cffi.requests import Response as CurlResponse
     from curl_cffi.requests import Session as CurlSession
@@ -52,7 +54,23 @@ _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-lengt
 
 # Códigos do curl (``CurlECode``) que a tradução lê sem importar o ``curl_cffi``.
 _CURLE_COULDNT_CONNECT = 7
+_CURLE_GOT_NOTHING = 52
+_CURLE_SEND_ERROR = 55
+_CURLE_RECV_ERROR = 56
 _CURLE_BAD_CONTENT_ENCODING = 61
+
+# A causa que o urllib3 dá à conexão fechada antes da resposta, por código do curl.
+_CAUSA_DA_QUEDA: dict[int, type[OSError]] = {
+    _CURLE_GOT_NOTHING: RemoteDisconnected,
+    _CURLE_SEND_ERROR: BrokenPipeError,
+    _CURLE_RECV_ERROR: ConnectionResetError,
+}
+
+# ``CURLOPT_NOPROXY`` (``CurlOpt.NOPROXY``). A libcurl lê ``http_proxy``, ``https_proxy``,
+# ``all_proxy`` e ``no_proxy`` do ambiente por conta própria, e o ``trust_env=False`` do
+# ``curl_cffi`` 0.7.3 não a impede. ``"*"`` desliga o proxy do ambiente quando o ``requests``
+# não escolheu proxy; ``""`` impede o ``no_proxy`` do ambiente de pular o proxy que ele escolheu.
+_CURLOPT_NOPROXY = 10177
 
 
 class TLSNavegadorAdapter(HTTPAdapter):
@@ -88,7 +106,9 @@ class TLSNavegadorAdapter(HTTPAdapter):
 
         ``requests.Session`` chama ``send`` com ``stream``, ``timeout``,
         ``verify``, ``cert`` e ``proxies`` por nome; só ``timeout``, ``verify``
-        e ``proxies`` seguem para o ``curl_cffi``.
+        e ``proxies`` seguem para o ``curl_cffi``. O proxy é o que o
+        ``requests`` escolheu: o do ambiente só entra quando a sessão tem
+        ``trust_env``, e ele já vem em ``proxies``.
 
         Raises:
             ExtraAusenteError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
@@ -99,34 +119,40 @@ class TLSNavegadorAdapter(HTTPAdapter):
             requests.exceptions.ChunkedEncodingError: Corpo incompleto.
             requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
             requests.ConnectionError: Outro erro de transporte (conexão recusada,
-                servidor que fecha sem responder, stream HTTP/2 reiniciado).
+                servidor que fecha sem responder, stream HTTP/2 reiniciado). A
+                conexão que o servidor fecha antes de responder leva a causa
+                em ``args[0]``, como no urllib3, e
+                :func:`~juscraper.core.http.conexao_fechada_pelo_servidor` a reconhece.
         """
         curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
             self._sessao_curl = curl.Session(impersonate=IMPERSONATE)
-        pedidos = kwargs.get("proxies")
-        proxies: dict[str, str] = pedidos if isinstance(pedidos, dict) else {}
+        url = request.url or ""
+        proxy = select_proxy(url, cast("dict[str, str]", kwargs.get("proxies") or {}))
+        # Opção da sessão, aplicada a cada pedido: o 0.7.3 não aceita ``curl_options`` por pedido.
+        self._sessao_curl.curl_options[cast("CurlOpt", _CURLOPT_NOPROXY)] = "" if proxy else "*"
         try:
             resposta = self._sessao_curl.request(
                 cast("HttpMethod", request.method or "GET"),
-                request.url or "",
+                url,
                 headers={k: v for k, v in request.headers.items() if k.lower() not in _CABECALHOS_DO_CURL},
                 data=request.body,
                 timeout=kwargs.get("timeout"),
                 # O requests pode mandar o caminho de um bundle de CA (str), que o curl_cffi aceita
                 # em execução, mas os tipos dele declaram só bool.
                 verify=kwargs.get("verify", True),  # type: ignore[arg-type]
-                proxies=cast("ProxySpec", proxies) if proxies else None,
+                # Só o proxy que o requests escolheu: o curl_cffi tem outra ordem de escolha no dicionário.
+                proxies=cast("ProxySpec", {"all": proxy}) if proxy else None,
                 allow_redirects=False,
             )
         except curl.exceptions.RequestException as exc:
             # Como no ``requests``: proxy sem esquema é HTTP, e o SOCKS é conexão comum, sem ``ProxyError``.
-            proxy = select_proxy(request.url or "", proxies)
             via_proxy = proxy is not None and not proxy.lower().startswith("socks")
             equivalente = _erro_do_requests(exc, curl.exceptions, via_proxy=via_proxy)
             if equivalente is None:
                 raise
-            raise equivalente(str(exc), request=request) from exc
+            queda = _queda_antes_da_resposta(exc) if equivalente is requests.ConnectionError else None
+            raise equivalente(queda or str(exc), request=request) from exc
         return self.build_response(request, _como_urllib3(resposta))
 
     def close(self) -> None:
@@ -152,7 +178,9 @@ def _erro_do_requests(
     ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
     proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
     ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
-    ``ReadTimeout``. Devolve ``None`` para erro de configuração (URL inválida,
+    ``ReadTimeout``. O reset depois dos cabeçalhos (código 56 com status
+    recebido) é ``ChunkedEncodingError``, como a queda no meio do corpo no
+    urllib3. Devolve ``None`` para erro de configuração (URL inválida,
     navegador a imitar desconhecido), que sobe como veio.
     """
     conectou = bool(getattr(getattr(exc, "response", None), "primary_ip", ""))
@@ -164,6 +192,10 @@ def _erro_do_requests(
         return requests.ReadTimeout if conectou else requests.ConnectTimeout
     if codigo == _CURLE_BAD_CONTENT_ENCODING:
         return requests.exceptions.ContentDecodingError
+    status = getattr(getattr(exc, "response", None), "status_code", 0)
+    if codigo == _CURLE_RECV_ERROR and status and not isinstance(exc, erros.ProxyError):
+        # Reset depois dos cabeçalhos: o urllib3 o entrega como corpo incompleto.
+        return requests.exceptions.ChunkedEncodingError
     # Na ordem: ``SSLError`` é subclasse de ``ConnectionError``.
     equivalentes: tuple[tuple[type | tuple[type, ...], type[requests.RequestException]], ...] = (
         (erros.ProxyError, requests.exceptions.ProxyError),
@@ -178,6 +210,26 @@ def _erro_do_requests(
     # Código do curl sem classe própria chega como RequestException puro; as subclasses
     # restantes são de configuração.
     return requests.ConnectionError if exc.__class__ is erros.RequestException else None
+
+
+def _queda_antes_da_resposta(exc: Exception) -> OSError | None:
+    """A causa que o urllib3 daria à conexão que o servidor fechou antes de responder, ou ``None``.
+
+    É o ``args[0]`` que :func:`~juscraper.core.http.conexao_fechada_pelo_servidor`
+    lê para repetir o GET uma vez. O servidor que aceita e fecha sem responder
+    sai do curl como 52 e, no urllib3, ``RemoteDisconnected``; o reset antes
+    dos cabeçalhos, 56 e ``ConnectionResetError``; o reset que pega o pedido
+    ainda saindo, 55 e ``ConnectionResetError`` ou ``BrokenPipeError`` (medido
+    em 15/12/2026 em HTTP/1.1, com o ``curl_cffi`` 0.7.3 e 0.17 contra
+    ``127.0.0.1``). O 56 também cobre outra falha de leitura antes do status
+    (erro de TLS, linha de status cortada), que o urllib3 não repete; aqui ela
+    ganha a mesma repetição única do GET. Em HTTP/2, a queda chega como
+    ``HTTPError`` do ``curl_cffi`` e fica sem causa. Só recebe o que
+    :func:`_erro_do_requests` traduziu em ``requests.ConnectionError``: o 56
+    depois dos cabeçalhos já saiu ``ChunkedEncodingError``.
+    """
+    causa = _CAUSA_DA_QUEDA.get(getattr(exc, "code", 0))
+    return causa(str(exc)) if causa else None
 
 
 def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
