@@ -590,7 +590,7 @@ Run juscraper from a residential connection in Brazil
 </tr>
 <tr class="odd">
 <td>TJAL</td>
-<td>cpopg, cjsg</td>
+<td>cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</td>
 </tr>
 <tr class="even">
 <td>TJAM</td>
@@ -897,9 +897,23 @@ Run juscraper from a residential connection in Brazil
 <tr class="even">
 <td>TJAL</td>
 <td><code>cjsg</code></td>
-<td>Não verificado (último: Funcionando)</td>
-<td>2026-10-03</td>
-<td>2026-11-02</td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
+</tr>
+<tr class="odd">
+<td>TJAL</td>
+<td><code>baixar_acordao_por_processo</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
+</tr>
+<tr class="even">
+<td>TJAL</td>
+<td><code>baixar_acordaos_por_processo</code></td>
+<td>Funcionando</td>
+<td>2026-12-11</td>
+<td>2027-01-10</td>
 </tr>
 <tr class="odd">
 <td>TJAM</td>
@@ -1423,9 +1437,21 @@ Run juscraper from a residential connection in Brazil
 </section>
 <section id="tjal-cjsg" class="level4">
 <h4 class="anchored" data-anchor-id="tjal-cjsg">TJAL: <code>cjsg</code></h4>
-<p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
-<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjal’).cjsg(pesquisa=‘direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
-<p><a href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586">Evidência 1</a></p>
+<p>Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).cjsg(pesquisa=‘dano moral’, paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L20">Evidência 1</a></p>
+</section>
+<section id="tjal-baixar_acordao_por_processo" class="level4">
+<h4 class="anchored" data-anchor-id="tjal-baixar_acordao_por_processo">TJAL: <code>baixar_acordao_por_processo</code></h4>
+<p>Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).baixar_acordao_por_processo(‘0724125-83.2025.8.02.0001’, ‘23/09/2026’, diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103">Evidência 1</a></p>
+</section>
+<section id="tjal-baixar_acordaos_por_processo" class="level4">
+<h4 class="anchored" data-anchor-id="tjal-baixar_acordaos_por_processo">TJAL: <code>baixar_acordaos_por_processo</code></h4>
+<p>Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).baixar_acordaos_por_processo(&lt;tabela com 0724125-83.2025.8.02.0001 e 0741201-23.2025.8.02.0001, julgados em 23/09/2026&gt;, diretorio=&lt;pasta temporária&gt;). Sem retomada. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L174">Evidência 1</a></p>
 </section>
 <section id="tjam-cpopg" class="level4">
 <h4 class="anchored" data-anchor-id="tjam-cpopg">TJAM: <code>cpopg</code></h4>
