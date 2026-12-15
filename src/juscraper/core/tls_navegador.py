@@ -58,6 +58,11 @@ _CURLE_GOT_NOTHING = 52
 _CURLE_SEND_ERROR = 55
 _CURLE_RECV_ERROR = 56
 _CURLE_BAD_CONTENT_ENCODING = 61
+_CURLE_HTTP2_STREAM = 92
+
+# Códigos em que a resposta parcial com status quer dizer corpo cortado depois dos cabeçalhos:
+# o reset (56) e, em HTTP/2, o ``RST_STREAM`` (92).
+_CORTE_DEPOIS_DOS_CABECALHOS = frozenset({_CURLE_RECV_ERROR, _CURLE_HTTP2_STREAM})
 
 # A causa que o urllib3 dá à conexão fechada antes da resposta, por código do curl.
 _CAUSA_DA_QUEDA: dict[int, type[OSError]] = {
@@ -83,11 +88,9 @@ class TLSNavegadorAdapter(HTTPAdapter):
     a imitar desconhecido) sobem como vieram. ``stream`` e ``cert`` são
     ignorados.
 
-    O ``timeout`` ``(conexão, leitura)`` não tem o mesmo sentido do
-    ``requests``: no ``curl_cffi``, a soma dos dois limita a transferência
-    inteira, e não o intervalo entre leituras. Uma peça grande que demore mais
-    que essa soma sai ``timeout``; ``politica={"documento": {"timeout": ...}}``
-    aumenta o limite.
+    O que o adapter garante, com o teste que confere cada item, e os limites
+    conhecidos (timeout da transferência inteira, proxy, HTTP/2, sessão entre
+    threads) estão em ``CONTRIBUTING.md`` > **TLS de navegador**.
     """
 
     def __init__(self, tribunal: str | None = None) -> None:
@@ -116,13 +119,16 @@ class TLSNavegadorAdapter(HTTPAdapter):
             requests.ReadTimeout: Timeout com a conexão aberta.
             requests.exceptions.ProxyError: Falha ao conectar ao proxy, inclusive por timeout.
             requests.exceptions.SSLError: Falha no TLS.
-            requests.exceptions.ChunkedEncodingError: Corpo incompleto.
+            requests.exceptions.ChunkedEncodingError: Corpo incompleto, inclusive o
+                stream HTTP/2 reiniciado depois dos cabeçalhos.
             requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
             requests.ConnectionError: Outro erro de transporte (conexão recusada,
-                servidor que fecha sem responder, stream HTTP/2 reiniciado). A
+                servidor que fecha sem responder, stream HTTP/2 reiniciado antes
+                dos cabeçalhos). A
                 conexão que o servidor fecha antes de responder leva a causa
                 em ``args[0]``, como no urllib3, e
                 :func:`~juscraper.core.http.conexao_fechada_pelo_servidor` a reconhece.
+                Os casos e os limites estão em ``CONTRIBUTING.md`` > **TLS de navegador**.
         """
         curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
@@ -178,15 +184,18 @@ def _erro_do_requests(
     ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
     proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
     ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
-    ``ReadTimeout``. O reset depois dos cabeçalhos (código 56 com status
-    recebido) é ``ChunkedEncodingError``, como a queda no meio do corpo no
-    urllib3. Devolve ``None`` para erro de configuração (URL inválida,
-    navegador a imitar desconhecido), que sobe como veio.
+    ``ReadTimeout`` (limites em ``CONTRIBUTING.md`` > **TLS de navegador**).
+    O reset depois dos cabeçalhos (código 56 com status recebido) e, em
+    HTTP/2, o stream reiniciado depois deles (92 com status) são
+    ``ChunkedEncodingError``, como a queda no meio do corpo no urllib3.
+    Devolve ``None`` para erro de configuração (URL inválida, navegador a
+    imitar desconhecido), que sobe como veio.
     """
     # A resposta parcial presa ao erro: ``primary_ip`` diz se a conexão se abriu, e
     # ``status_code``, ``0`` antes dos cabeçalhos, se eles chegaram.
     parcial = getattr(exc, "response", None)
     conectou = bool(getattr(parcial, "primary_ip", ""))
+    recebeu_status = bool(getattr(parcial, "status_code", 0))
     codigo = getattr(exc, "code", 0)
     falhou_no_proxy = not conectou or codigo == _CURLE_COULDNT_CONNECT
     if via_proxy and falhou_no_proxy and isinstance(exc, (erros.Timeout, erros.ConnectionError)):
@@ -195,15 +204,15 @@ def _erro_do_requests(
         return requests.ReadTimeout if conectou else requests.ConnectTimeout
     if codigo == _CURLE_BAD_CONTENT_ENCODING:
         return requests.exceptions.ContentDecodingError
-    if codigo == _CURLE_RECV_ERROR and getattr(parcial, "status_code", 0) and not isinstance(exc, erros.ProxyError):
-        # Reset depois dos cabeçalhos: o urllib3 o entrega como corpo incompleto.
+    if codigo in _CORTE_DEPOIS_DOS_CABECALHOS and recebeu_status and not isinstance(exc, erros.ProxyError):
+        # Corte depois dos cabeçalhos: o urllib3 o entrega como corpo incompleto.
         return requests.exceptions.ChunkedEncodingError
     # Na ordem: ``SSLError`` é subclasse de ``ConnectionError``.
     equivalentes: tuple[tuple[type | tuple[type, ...], type[requests.RequestException]], ...] = (
         (erros.ProxyError, requests.exceptions.ProxyError),
         (erros.SSLError, requests.exceptions.SSLError),
         ((erros.IncompleteRead, erros.ChunkedEncodingError), requests.exceptions.ChunkedEncodingError),
-        # No curl_cffi, HTTPError é transporte (stream HTTP/2 reiniciado), não status.
+        # No curl_cffi, HTTPError é transporte (erro de HTTP/2, 16 ou 92), não status.
         ((erros.ConnectionError, erros.HTTPError), requests.ConnectionError),
     )
     for tipos, equivalente in equivalentes:
@@ -223,10 +232,10 @@ def _queda_antes_da_resposta(exc: Exception) -> OSError | None:
     dos cabeçalhos, 56 e ``ConnectionResetError``; o reset que pega o pedido
     ainda saindo, 55 e ``ConnectionResetError`` ou ``BrokenPipeError`` (medido
     em 15/12/2026 em HTTP/1.1, com o ``curl_cffi`` 0.7.3 e 0.17 contra
-    ``127.0.0.1``). O 56 também cobre outra falha de leitura antes do status
-    (erro de TLS, linha de status cortada), que o urllib3 não repete; aqui ela
-    ganha a mesma repetição única do GET. Em HTTP/2, a queda chega como
-    ``HTTPError`` do ``curl_cffi`` e fica sem causa. Só recebe o que
+    ``127.0.0.1``; em HTTP/2, o reset TCP antes da resposta também sai 56).
+    O 56 também cobre outra falha de leitura antes do status, que ganha a
+    mesma repetição, e o fechamento de HTTP/2 que sai 16 ou 92 fica sem causa:
+    ver os limites em ``CONTRIBUTING.md`` > **TLS de navegador**. Só recebe o que
     :func:`_erro_do_requests` traduziu em ``requests.ConnectionError``: o 56
     depois dos cabeçalhos já saiu ``ChunkedEncodingError``.
     """

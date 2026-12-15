@@ -95,6 +95,8 @@ dev = [
     "hypothesis>=6.100",
     # Apenas para testes-oráculo (test_ementa_paragrafos) e scripts de captura.
     "beautifulsoup4>=4.13.4",
+    # Servidor HTTP/2 em 127.0.0.1 para os testes do TLS de navegador (tests/test_extras_reais.py).
+    "h2>=4.1",
 ]
 navegador = [
     # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF

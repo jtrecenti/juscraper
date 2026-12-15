@@ -14,6 +14,7 @@ import functools
 import json
 import re
 import socket
+import ssl
 import struct
 import sys
 import threading
@@ -677,10 +678,14 @@ class ConexaoLocal:
     def __init__(self, sock: socket.socket, pedidos: list[bytes]) -> None:
         self._sock = sock
         self._pedidos = pedidos
+        self.pedido = b""
 
-    def receber(self) -> None:
-        if pedido := self._sock.recv(65536):
-            self._pedidos.append(pedido)
+    def receber(self) -> bytes:
+        """Lê o pedido seguinte, que fica também em ``pedido``; ``b""`` quando o cliente fechou."""
+        self.pedido = self._sock.recv(65536)
+        if self.pedido:
+            self._pedidos.append(self.pedido)
+        return self.pedido
 
     def enviar(self, dados: bytes) -> None:
         self._sock.sendall(dados)
@@ -696,6 +701,22 @@ class ConexaoLocal:
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
         self._sock.close()
 
+    def fechar_o_tls(self) -> None:
+        """Manda o ``close_notify`` do TLS (só na conexão de ``servidor_local(tls=...)``)."""
+        # O ``unwrap`` manda o ``close_notify`` e espera o do cliente; o dado que o cliente
+        # ainda manda (o ACK do HTTP/2) o faz levantar, com o ``close_notify`` já enviado.
+        with contextlib.suppress(ssl.SSLError):
+            cast(ssl.SSLSocket, self._sock).unwrap()
+
+    def esperar_o_cliente_fechar(self) -> None:
+        """Lê até o cliente fechar: fechar com dados por ler mandaria RST no lugar de FIN.
+
+        O cliente que fecha com RST, ou que não fecha no prazo de leitura, também encerra a espera.
+        """
+        with contextlib.suppress(OSError):
+            while self._sock.recv(65536):
+                pass
+
 
 class ServidorLocal(NamedTuple):
     url: str
@@ -703,7 +724,9 @@ class ServidorLocal(NamedTuple):
 
 
 @contextlib.contextmanager
-def servidor_local(*atendimentos: Callable[[ConexaoLocal], None]) -> Iterator[ServidorLocal]:
+def servidor_local(
+    *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
+) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
     É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
@@ -715,6 +738,8 @@ def servidor_local(*atendimentos: Callable[[ConexaoLocal], None]) -> Iterator[Se
     vem. Depois do último atendimento o servidor deixa de aceitar, e a conexão
     a mais que uma regressão abrir é recusada na hora. Erro de socket dentro do
     atendimento sobe na thread e reprova o teste (``filterwarnings = ["error"]``).
+    Com ``tls``, a conexão aceita passa pelo handshake desse contexto antes da
+    leitura, e a URL é ``https``.
     """
     servidor = socket.create_server(("127.0.0.1", 0))
     servidor.settimeout(5)
@@ -727,15 +752,18 @@ def servidor_local(*atendimentos: Callable[[ConexaoLocal], None]) -> Iterator[Se
                     sock, _ = servidor.accept()
                 except OSError:  # o cliente não veio ou o bloco já saiu
                     return
+                sock.settimeout(5)
+                if tls is not None:
+                    sock = tls.wrap_socket(sock, server_side=True)
                 with sock:
-                    sock.settimeout(5)
                     conexao = ConexaoLocal(sock, pedidos)
                     conexao.receber()
                     atendimento(conexao)
 
     threading.Thread(target=atender, daemon=True).start()
     try:
-        yield ServidorLocal(f"http://127.0.0.1:{servidor.getsockname()[1]}/", pedidos)
+        esquema = "http" if tls is None else "https"
+        yield ServidorLocal(f"{esquema}://127.0.0.1:{servidor.getsockname()[1]}/", pedidos)
     finally:
         servidor.close()
 

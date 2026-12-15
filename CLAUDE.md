@@ -7,7 +7,7 @@ juscraper é uma biblioteca Python para coletar dados de tribunais e agregadores
 ```bash
 uv sync --extra dev                         # ambiente + instalação editável
 uv run pre-commit install                   # hooks de lint e typecheck
-uv run pytest tests/<área afetada>          # só os testes afetados; a suíte inteira roda no CI
+uv run pytest -n 4 tests/<área afetada> tests/test_*.py  # afetados + gates da raiz; a suíte inteira roda no CI
 uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 ```
 
@@ -51,6 +51,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Samples, integração, CI, rodar testes localmente | `CONTRIBUTING.md` > **Tests** (com **Rodar os testes localmente** e **Integração local**) |
 | `cjsg` do TJPE (área fechada) | `CONTRIBUTING.md` > **`cjsg` do TJPE** |
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) | `CONTRIBUTING.md` > **Peças baixadas com a consulta** > **Estado-alvo das peças do `_trf`** |
+| TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | `CONTRIBUTING.md` > **TLS de navegador (`core/tls_navegador.py`)** (estado-alvo, definição de pronto e limites conhecidos) |
 | STM (qualquer método de `courts/stm/`) | `CONTRIBUTING.md` > **Área STM** (estado-alvo, definição de pronto e limites conhecidos) |
 | Lint, tipos e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** (com **Gate de tipos**) e **Complexidade de código (lizard + complexipy)** |
 
