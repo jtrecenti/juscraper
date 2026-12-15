@@ -500,7 +500,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="optional-extras">Optional extras</h2>
 <p>Some portals answer only to a real browser, a browser-like TLS handshake or a solved image CAPTCHA. The packages for that are heavy, so they come as extras:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">'juscraper[tls]'</span>     <span class="co"># or: uv add 'juscraper[tls]'</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">'juscraper[waf,captcha]'</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">'juscraper[navegador,captcha]'</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -516,9 +516,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>waf</code></td>
+<td><code>navegador</code></td>
 <td>Playwright</td>
-<td>STF (every method, unless the scraper gets a <code>waf_token</code>) and TJPE <code>cpopg</code> (only when the portal shows its AWS WAF challenge). Run <code>playwright install chromium</code> after installing.</td>
+<td>STF (every method, unless the scraper gets a <code>waf_token</code>) and TJPE <code>cpopg</code> (only when the portal shows its AWS WAF challenge); run <code>playwright install chromium</code> after installing. Also <code>auth_govbr()</code> of JusBR and PDPJ (see below), which uses the browser already installed on the machine.</td>
 </tr>
 <tr class="even">
 <td><code>tls</code></td>
@@ -530,30 +530,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>txtcaptcha</td>
 <td>TJMG <code>cjsg</code> and <code>cposg</code> (when the portal asks for its numeric CAPTCHA) and TRF6 <code>cpopg</code>. It does not install on Python 3.15 yet, because txtcaptcha depends on PyTorch.</td>
 </tr>
-<tr class="even">
-<td><code>govbr</code></td>
-<td>Playwright</td>
-<td><code>auth_govbr()</code> of JusBR and PDPJ (see below).</td>
-</tr>
-<tr class="odd">
-<td><code>firefox</code></td>
-<td>browser-cookie3</td>
-<td><code>auth_firefox()</code> of JusBR (see below).</td>
-</tr>
 </tbody>
 </table>
-<p><code>stf</code> is an alias of <code>waf</code> and <code>tjmg</code> is an alias of <code>captcha</code>, kept for older installs. When a method needs an extra that is not installed, it raises <code>ExtraAusenteError</code> (a subclass of <code>ImportError</code>) naming the extra to install.</p>
+<p>When a method needs an extra that is not installed, it raises <code>ExtraAusenteError</code> (a subclass of <code>ImportError</code>) naming the extra to install. Release 0.7.0 renamed some extras; see the <a href="./api-conventions.html#extras-opcionais-renomeados-na-0.7.0">migration guide</a>.</p>
 </section>
 <section id="jusbr-and-pdpj-authentication" class="level2">
 <h2 class="anchored" data-anchor-id="jusbr-and-pdpj-authentication">JusBR and PDPJ authentication</h2>
-<p>JusBR and PDPJ share the same JWT from the PJe SSO. With the <code>govbr</code> extra, <code>auth_govbr()</code> opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">'juscraper[govbr]'</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>JusBR and PDPJ share the same JWT from the PJe SSO. With the <code>navegador</code> extra, <code>auth_govbr()</code> opens the locally installed Google Chrome, Chromium or Microsoft Edge, with a temporary profile, on the PDPJ services portal; the user logs in through gov.br, the token is captured and the window closes on its own:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">'juscraper[navegador]'</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>jusbr.auth_govbr()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>If no browser is found, pass its executable to <code>auth_govbr(navegador=...)</code>. The token is cached in <code>~/.config/juscraper/pdpj_token.json</code> (or under <code>$XDG_CONFIG_HOME/juscraper/</code>), readable only by its owner, and later JusBR and PDPJ instances load it without a new login. When the portal issues a refresh token, the access token is renewed automatically before it expires. The login needs a windowed browser, so it does not run on Google Colab or CI; there, pass the token to <code>auth(token)</code> or set the <code>PDPJ_JWT</code> environment variable (JusBR also accepts <code>JUSBR_JWT</code>).</p>
-<p>On JusBR, <code>auth_firefox()</code> reuses the SSO session already open in Firefox and requires the <code>firefox</code> extra (<code>pip install 'juscraper[firefox]'</code>). It is deprecated since 0.7.0 and will be removed in 0.8.0; use <code>auth_govbr()</code> instead (<a href="./api-conventions.html#jusbrscraper.auth_firefox-deprecated-use-auth_govbr">migration</a>).</p>
 </section>
 <section id="blocked-portals" class="level2">
 <h2 class="anchored" data-anchor-id="blocked-portals">Blocked portals</h2>
