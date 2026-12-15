@@ -2,8 +2,7 @@
 
 Wired em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
 ``cpopg`` e ``download_documents`` validam a entrada pelo schema (atributos
-``INPUT_*`` de :class:`JusbrScraper`). ``auth_firefox`` não recebe
-argumentos, e :class:`InputAuthFirefoxJusBR` só documenta a assinatura.
+``INPUT_*`` de :class:`JusbrScraper`).
 """
 from __future__ import annotations
 
@@ -23,24 +22,6 @@ class InputAuthJusBR(BaseModel):
     """
 
     token: str
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
-
-class InputAuthFirefoxJusBR(BaseModel):
-    """Accepted input for :meth:`JusbrScraper.auth_firefox`.
-
-    O metodo ``auth_firefox()`` esta deprecado a partir da 0.7.0, com
-    remocao prevista na 0.8.0, em favor de ``auth_govbr()``.
-    Nao aceita parametros: usa
-    ``browser_cookie3`` (extra ``juscraper[firefox]``) para extrair os
-    cookies da sessao do Firefox e completa o fluxo OAuth sozinho. Este
-    schema existe so para manter a simetria com os demais endpoints
-    (documentacao + ``extra='forbid'``).
-    """
 
     model_config = ConfigDict(
         extra="forbid",

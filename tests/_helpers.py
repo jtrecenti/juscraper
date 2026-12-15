@@ -9,16 +9,23 @@ Examples
 >>> from tests._helpers import load_sample
 >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
+import contextlib
 import functools
 import json
 import re
+import socket
+import ssl
+import struct
+import sys
+import threading
+import time
 import warnings
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
 from pathlib import Path
-from typing import Any, Literal, TypeVar, cast
+from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import lxml.html
@@ -659,3 +666,119 @@ def relogio_do_intervalo(mocker: Any, *instantes: float, relogio: Iterable[float
     else:
         mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: dormido[0])
     return pausas
+
+
+class ConexaoLocal:
+    """Uma conexão aceita por :func:`servidor_local`; cada pedido lido por ``receber`` fica em ``pedidos``.
+
+    O fim da conexão (``recv`` vazio) não entra em ``pedidos``: a contagem é a
+    dos pedidos que chegaram.
+    """
+
+    def __init__(self, sock: socket.socket, pedidos: list[bytes]) -> None:
+        self._sock = sock
+        self._pedidos = pedidos
+        self.pedido = b""
+
+    def receber(self) -> bytes:
+        """Lê o pedido seguinte, que fica também em ``pedido``; ``b""`` quando o cliente fechou."""
+        self.pedido = self._sock.recv(65536)
+        if self.pedido:
+            self._pedidos.append(self.pedido)
+        return self.pedido
+
+    def enviar(self, dados: bytes) -> None:
+        self._sock.sendall(dados)
+
+    def fechar(self) -> None:
+        """Fecha com FIN; o cliente que espera resposta vê a conexão fechada sem ela."""
+        self._sock.close()
+
+    def resetar(self) -> None:
+        """Fecha com RST, e não com FIN (``SO_LINGER`` ligado com prazo zero)."""
+        # A ``struct linger`` é de dois ``int`` no POSIX e de dois ``u_short`` no Windows.
+        linger = struct.pack("HH" if sys.platform == "win32" else "ii", 1, 0)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+        self._sock.close()
+
+    def fechar_o_tls(self) -> None:
+        """Manda o ``close_notify`` do TLS (só na conexão de ``servidor_local(tls=...)``)."""
+        # O ``unwrap`` manda o ``close_notify`` e espera o do cliente; o dado que o cliente
+        # ainda manda (o ACK do HTTP/2) o faz levantar, com o ``close_notify`` já enviado.
+        with contextlib.suppress(ssl.SSLError):
+            cast(ssl.SSLSocket, self._sock).unwrap()
+
+    def esperar_o_cliente_fechar(self) -> None:
+        """Lê até o cliente fechar: fechar com dados por ler mandaria RST no lugar de FIN.
+
+        O cliente que fecha com RST, ou que não fecha no prazo de leitura, também encerra a espera.
+        """
+        with contextlib.suppress(OSError):
+            while self._sock.recv(65536):
+                pass
+
+
+class ServidorLocal(NamedTuple):
+    url: str
+    pedidos: list[bytes]
+
+
+@contextlib.contextmanager
+def servidor_local(
+    *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
+) -> Iterator[ServidorLocal]:
+    """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
+
+    É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
+    > **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
+    lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
+    ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
+    conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura
+    esperam no máximo 5 s, para a thread não ficar presa quando o cliente não
+    vem. Depois do último atendimento o servidor deixa de aceitar, e a conexão
+    a mais que uma regressão abrir é recusada na hora. Erro de socket dentro do
+    atendimento sobe na thread e reprova o teste (``filterwarnings = ["error"]``).
+    Com ``tls``, a conexão aceita passa pelo handshake desse contexto antes da
+    leitura, e a URL é ``https``.
+    """
+    servidor = socket.create_server(("127.0.0.1", 0))
+    servidor.settimeout(5)
+    pedidos: list[bytes] = []
+
+    def atender() -> None:
+        with servidor:
+            for atendimento in atendimentos:
+                try:
+                    sock, _ = servidor.accept()
+                except OSError:  # o cliente não veio ou o bloco já saiu
+                    return
+                sock.settimeout(5)
+                if tls is not None:
+                    sock = tls.wrap_socket(sock, server_side=True)
+                with sock:
+                    conexao = ConexaoLocal(sock, pedidos)
+                    conexao.receber()
+                    atendimento(conexao)
+
+    threading.Thread(target=atender, daemon=True).start()
+    try:
+        esquema = "http" if tls is None else "https"
+        yield ServidorLocal(f"{esquema}://127.0.0.1:{servidor.getsockname()[1]}/", pedidos)
+    finally:
+        servidor.close()
+
+
+def responder_com(resposta: bytes) -> Callable[[ConexaoLocal], None]:
+    """Atendimento de :func:`servidor_local` que manda ``resposta`` (status, cabeçalhos e corpo) e fecha."""
+    return lambda conexao: conexao.enviar(resposta)
+
+
+#: Responde ``200`` com o JSON ``{}`` e ``Connection: close``.
+responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+
+
+def cortar_o_corpo(conexao: ConexaoLocal) -> None:
+    """Manda os cabeçalhos e 10 dos 1000 bytes anunciados do corpo, e fecha com RST."""
+    conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")
+    time.sleep(0.1)
+    conexao.resetar()

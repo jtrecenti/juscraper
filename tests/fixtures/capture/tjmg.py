@@ -43,7 +43,7 @@ The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
 is mocked out — the pytest contracts use the ``txtcaptcha_falso`` fixture.
 Capture, however, runs against the real backend and needs the real
-``txtcaptcha`` installed locally (the optional ``[captcha]`` extra, also installed by its ``[tjmg]`` alias).
+``txtcaptcha`` installed locally (the optional ``[captcha]`` extra).
 """
 from __future__ import annotations
 

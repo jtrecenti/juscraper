@@ -37,5 +37,5 @@ def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
 
 def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
     extra_ausente("playwright.sync_api")
-    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[navegador\]"):
         obter_waf_token()

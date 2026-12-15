@@ -11,6 +11,9 @@ from typing import TypeVar
 
 T = TypeVar("T")
 
+# Prefixo do nome de toda thread criada aqui; os testes acham os workers por ele.
+PREFIXO_WORKER = "juscraper-"
+
 # Intervalo, em segundos, entre as conferencias do Ctrl-C enquanto quem chama espera o worker.
 _INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
@@ -27,7 +30,7 @@ def rodar_em_thread_interrompivel(
 
     Args:
         funcao: O trabalho do worker, sem argumentos.
-        nome: Nome da thread do worker.
+        nome: Nome da thread do worker, depois de :data:`PREFIXO_WORKER`.
         ao_interromper: Chamado quando a espera sai sem o worker ter terminado
             (Ctrl-C, ou outra excecao na thread de quem chama). Pede ao worker
             que pare; nao espera por ele, para devolver o controle na hora.
@@ -50,7 +53,7 @@ def rodar_em_thread_interrompivel(
         except BaseException as exc:  # noqa: BLE001
             erro.append(exc)
 
-    worker = threading.Thread(target=trabalhar, name=nome, daemon=True)
+    worker = threading.Thread(target=trabalhar, name=PREFIXO_WORKER + nome, daemon=True)
     try:
         worker.start()
         while worker.is_alive():
