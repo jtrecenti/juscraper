@@ -25,7 +25,7 @@ from pathlib import Path
 import griffe
 import pytest
 
-from tests._ast_do_pacote import RAIZ_PACOTE
+from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 
 _FALHA_DE_PAR = "Failed to get '"
 # Um tipo (``pd.DataFrame``, ``dict[str, Any]``, ``str | None``) seguido de dois-pontos.
@@ -216,7 +216,7 @@ def problemas_do_codigo(codigo: str, modulo: str = "modulo", caminho: Path | Non
 def _problemas_do_pacote() -> list[str]:
     raiz_src = RAIZ_PACOTE.parent
     problemas = []
-    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
+    for arquivo, _ in arquivos_do_pacote():
         modulo = ".".join(arquivo.relative_to(raiz_src).with_suffix("").parts)
         caminho = arquivo.relative_to(RAIZ_PACOTE.parents[1])
         problemas.extend(problemas_do_codigo(arquivo.read_text(encoding="utf-8"), modulo, caminho))
