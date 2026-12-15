@@ -39,9 +39,13 @@ PRAZO_INTEGRACAO = 600
 # gravariam nele commits, refs e core.hooksPath. Limpar ao importar o conftest
 # cobre fixtures de qualquer escopo e cada worker do xdist.
 for _variavel in subprocess.run(
-    ["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True,
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, encoding="utf-8", check=True,
 ).stdout.split():
     os.environ.pop(_variavel, None)
+
+# O Python que um teste abre num subprocesso escreve em UTF-8, como o teste o lê
+# (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
+os.environ["PYTHONIOENCODING"] = "utf-8"
 
 
 def pytest_collection_modifyitems(config, items):

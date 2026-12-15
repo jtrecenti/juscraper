@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -107,7 +108,15 @@ class Manifest(Record):
     root: Window
 
 
+# O Windows não abre pasta com ``os.open`` (``PermissionError``) nem tem ``fsync``
+# de pasta; lá a renomeação já fica no diário do NTFS, e não há o que sincronizar.
+_PASTA_SINCRONIZA = sys.platform != "win32"
+
+
 def _sync_directory(path: Path) -> None:
+    """Leva ao disco a entrada da pasta (arquivo novo ou renomeado), onde o sistema deixa."""
+    if not _PASTA_SINCRONIZA:
+        return
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)

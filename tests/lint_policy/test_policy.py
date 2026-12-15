@@ -27,14 +27,14 @@ def gravar_excecoes(raiz, excecoes):
 def executar_gate(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, str(raiz / "scripts/check_lint_policy.py"), *argumentos],
-        cwd=raiz, check=False, capture_output=True, text=True,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
 
 def executar_ruff(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, "-m", "ruff", "check", *argumentos],
-        cwd=raiz, check=False, capture_output=True, text=True,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
 
@@ -90,7 +90,7 @@ def test_arquivo_excluido_exige_retirar_dispensa(repositorio):
 
 def test_nova_ocorrencia_da_regra_dispensada_no_mesmo_arquivo_passa(repositorio):
     caminho = repositorio / "tests/antigo.py"
-    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero(extra):\n    return 2\n')
+    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero(extra):\n    return 2\n', encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
@@ -313,7 +313,9 @@ def test_politica_de_src_continua_exigindo_anotacao_docstring_e_seguranca(reposi
 
 
 def test_docstring_existente_em_teste_continua_sujeita_ao_formato(repositorio):
-    (repositorio / "tests/test_novo.py").write_text('def test_numero():\n    """Sem ponto"""\n    assert True\n')
+    (repositorio / "tests/test_novo.py").write_text(
+        'def test_numero():\n    """Sem ponto"""\n    assert True\n', encoding="utf-8",
+    )
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "D415" in resultado.stderr

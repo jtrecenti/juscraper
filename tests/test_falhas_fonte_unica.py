@@ -9,12 +9,12 @@ import ast
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
 from tests._ast_do_pacote import (
     Funcao,
     argumento_nomeado,
+    arquivos_dos_testes,
     arvores_do_pacote,
     getattr_de,
     nome_chamado,
@@ -735,10 +735,9 @@ def test_testes_leem_as_notas_por_notas_do_erro():
     O ``getattr(erro, "__notes__", [])`` refaz o helper e não converte a nota
     que não é ``str``, que o traceback aceita.
     """
-    raiz = Path(__file__).parent
-    textos = {arquivo: arquivo.read_text(encoding="utf-8") for arquivo in sorted(raiz.rglob("*.py"))}
     fora = [
-        f"{arquivo.relative_to(raiz)}:{linha}" for arquivo, texto in textos.items() if "__notes__" in texto
+        f"{rel}:{linha}" for arquivo, rel in arquivos_dos_testes()
+        if "__notes__" in (texto := arquivo.read_text(encoding="utf-8"))
         for linha in _notas_lidas_a_mao(ast.parse(texto))
     ]
     assert fora == []

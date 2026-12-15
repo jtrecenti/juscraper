@@ -316,7 +316,7 @@ def test_localizar_navegador_sem_nenhum_instalado_levanta(mocker):
 
 def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mocker, tmp_path):
     instalado = tmp_path / "chrome.exe"
-    instalado.write_text("")
+    instalado.write_text("", encoding="utf-8")
     mocker.patch.object(login.shutil, "which", return_value=None)
     mocker.patch.object(login, "caminhos_navegador", return_value=[str(tmp_path / "ausente.exe"), str(instalado)])
     assert login.localizar_navegador() == str(instalado)
@@ -682,7 +682,7 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "        print(f'falhas_do_envio={falhas}', file=sys.stderr)\n"
     )
     completado = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
+        [sys.executable, "-c", codigo], capture_output=True, encoding="utf-8", timeout=120, check=False,
         env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
     )
 
@@ -785,7 +785,7 @@ def test_localizar_navegador_informado_no_path_usa_o_encontrado(mocker):
 
 def test_localizar_navegador_informado_fora_do_path_usa_o_arquivo(mocker, tmp_path):
     executavel = tmp_path / "chrome"
-    executavel.write_text("")
+    executavel.write_text("", encoding="utf-8")
     mocker.patch.object(login.shutil, "which", return_value=None)
     assert login.localizar_navegador(str(executavel)) == str(executavel)
 

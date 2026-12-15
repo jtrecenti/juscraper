@@ -186,7 +186,7 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
     # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
@@ -520,3 +520,12 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # A action de publicar renderiza de novo fora do uv run (run 48842070455).
     (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
     assert setup_uv["with"]["activate-environment"] is True
+
+
+def test_perna_do_windows_mostra_a_libxml2():
+    # Motivo no tests.yml e em CONTRIBUTING.md > Tests.
+    job = workflow("tests.yml")["jobs"]["pytest-windows"]
+    assert job["runs-on"] == "windows-latest"
+    runs = [passo.get("run", "") for passo in job["steps"]]
+    assert any("etree.LIBXML_VERSION" in run for run in runs)
+    assert runs[-1] == "uv run pytest -n auto"

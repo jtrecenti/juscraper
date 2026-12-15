@@ -78,7 +78,7 @@ def _raspadores_chamados(tree: ast.Module) -> set[str]:
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.stem)
 def test_capture_usa_o_codigo_do_raspador(path: Path) -> None:
     sigla = _sigla(path)
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     pacotes = _pacotes_aceitos(sigla)
 
     importa_raspador = any(

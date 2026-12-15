@@ -44,7 +44,7 @@ def registrar_base(raiz):
 def executar_gate(raiz, *argumentos, python=sys.executable, ambiente=None):
     return subprocess.run(
         [python, str(raiz / "scripts/check_complexity.py"), *argumentos],
-        cwd=raiz, check=False, capture_output=True, text=True, env=ambiente,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8", env=ambiente,
     )
 
 
@@ -166,7 +166,9 @@ def test_lista_branca_do_lizard_nao_vale(repositorio):
 
 
 def test_arquivo_nao_rastreado_fica_fora(repositorio):
-    (repositorio / "src/rascunho.py").write_text(aninhada("rascunho", 6) + "\n\n" + em_cadeia("plana", 16))
+    (repositorio / "src/rascunho.py").write_text(
+        aninhada("rascunho", 6) + "\n\n" + em_cadeia("plana", 16), encoding="utf-8",
+    )
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
@@ -179,6 +181,10 @@ def test_arquivo_novo_no_indice_entra(repositorio):
     assert re.search(r"NEW\s+src/rascunho\.py::rascunho\s+21", resultado.stderr)
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="No Windows, o python do venv ligado por symlink não acha o pyvenv.cfg e sai com 106 antes do gate.",
+)
 def test_complexipy_ausente_falha(repositorio, tmp_path_factory):
     # Um python acessado por outro caminho não acha o complexipy vizinho, e o PATH
     # restrito não o oferece; o Lizard falso deixa a falha vir só da ausência.
