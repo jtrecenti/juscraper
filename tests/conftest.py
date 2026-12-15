@@ -13,12 +13,14 @@ import signal
 import socket
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -155,6 +157,19 @@ def ctrl_c_ativo():
     anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
     yield
     signal.signal(signal.SIGINT, anterior)
+
+
+@pytest.fixture(autouse=True)
+def _sem_worker_vivo():
+    """Reprova o teste que termina com um worker do helper de espera interrompivel vivo.
+
+    Os workers de ``rodar_em_thread_interrompivel`` se chamam ``juscraper-*``
+    (gate em ``tests/core/test_thread_interrompivel.py``). O worker vivo depois
+    do teste rodaria contra patches ja desfeitos, ou no teste seguinte.
+    """
+    yield
+    vivas = esperar_que_terminem({t for t in threading.enumerate() if t.name.startswith("juscraper-")})
+    assert not vivas, f"worker vivo depois do teste: {vivas}"
 
 
 @pytest.fixture

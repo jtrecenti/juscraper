@@ -1,7 +1,6 @@
 """Login gov.br com um Playwright falso (sem navegador nem rede)."""
 import asyncio
 import re
-import signal
 import subprocess
 import sys
 import threading
@@ -27,6 +26,7 @@ from juscraper.aggregators._pdpj_sso.login import (
     obter_credencial_govbr,
 )
 from juscraper.core.exceptions import ExtraAusenteError
+from tests._ctrl_c import ctrl_c_na_espera
 from tests.pdpj_sso._jwt import token
 
 _SSO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth?client_id=x"
@@ -491,38 +491,13 @@ def test_cancelamento_encerra_a_espera(mocker):
         _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)  # type: ignore[arg-type]  # dublê da Page
 
 
-@pytest.fixture
-def ctrl_c_no_join(mocker):
-    """Manda um SIGINT do Ctrl-C 0,2 s depois que o chamador entra no ``join`` do worker.
-
-    O prazo conta a partir do primeiro ``join``, dentro do ``obter_credencial_govbr``:
-    o ``KeyboardInterrupt`` nao tem como sair do ``pytest.raises`` do teste. O chamador
-    repete o ``join`` com prazo curto; um sinal a cada volta sobraria para os testes seguintes.
-    O ``Timer`` que nao disparou ate o fim do teste (um teste que falhou antes do prazo) e
-    cancelado, para o sinal nao cair no teste seguinte.
-    """
-    join_original = threading.Thread.join
-    # SIGINT real, como o do Ctrl-C (``interrupt_main`` so marca o sinal, sem interromper a
-    # espera), entregue a thread do ``Timer`` e nao a principal: o pior caso do Ctrl-C do
-    # terminal, que o ``join`` sem prazo so veria quando o worker terminasse.
-    timer = threading.Timer(0.2, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGINT))
-
-    def join(self, *args, **kwargs):
-        if threading.current_thread() is threading.main_thread() and timer.ident is None:  # ainda nao iniciado
-            timer.start()
-        return join_original(self, *args, **kwargs)
-
-    mocker.patch.object(threading.Thread, "join", join)
-    yield
-    timer.cancel()
-
-
-@pytest.mark.usefixtures("ctrl_c_ativo", "ctrl_c_no_join")
-@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT enviado ao proprio processo")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 def test_ctrl_c_chega_ao_chamador_sem_esperar_o_worker(mocker):
-    cancelado = threading.Event()
+    preso, cancelado = threading.Event(), threading.Event()
 
     def worker(_timeout, _navegador, sessao):
+        preso.set()
         sessao.cancelar.wait(10)
         cancelado.set()
         raise RuntimeError("Login no gov.br cancelado.")
@@ -530,11 +505,14 @@ def test_ctrl_c_chega_ao_chamador_sem_esperar_o_worker(mocker):
     mocker.patch.object(login, "_obter_credencial", side_effect=worker)
     inicio = time.monotonic()
 
-    with pytest.raises(KeyboardInterrupt):
-        obter_credencial_govbr(timeout=5)
+    with ctrl_c_na_espera(preso, login.obter_credencial_govbr) as falha_do_envio:
+        with pytest.raises(KeyboardInterrupt):
+            obter_credencial_govbr(timeout=5)
+        decorrido = time.monotonic() - inicio
 
-    assert time.monotonic() - inicio < 5
-    assert cancelado.wait(5)
+    assert not falha_do_envio, falha_do_envio
+    assert decorrido < 5
+    assert cancelado.is_set()
 
 
 def test_ctrl_c_logo_depois_de_iniciar_o_worker_cancela_o_login(mocker):
@@ -576,17 +554,29 @@ def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path)
     assert processo.encerrado
 
 
-@pytest.mark.usefixtures("ctrl_c_ativo", "ctrl_c_no_join")
-@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT enviado ao proprio processo")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 def test_ctrl_c_nao_espera_worker_preso(mocker):
     """Worker preso num passo que nao confere o cancelamento (``goto`` longo, por exemplo)."""
-    mocker.patch.object(login, "_obter_credencial", side_effect=lambda *_a: time.sleep(3))
+    preso, liberar = threading.Event(), threading.Event()
+
+    def worker(*_args):
+        preso.set()
+        liberar.wait(10)
+
+    mocker.patch.object(login, "_obter_credencial", side_effect=worker)
     inicio = time.monotonic()
 
-    with pytest.raises(KeyboardInterrupt):
-        obter_credencial_govbr(timeout=5)
+    with ctrl_c_na_espera(preso, login.obter_credencial_govbr) as falha_do_envio:
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                obter_credencial_govbr(timeout=5)
+            decorrido = time.monotonic() - inicio
+        finally:
+            liberar.set()
 
-    assert time.monotonic() - inicio < 2
+    assert not falha_do_envio, falha_do_envio
+    assert decorrido < 5
 
 
 def test_timeout_de_navegacao_tem_teto_e_respeita_o_prazo():
@@ -658,12 +648,11 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     # interpretador. Medido do pai, o intervalo incluiria a partida do Python e
     # o import do juscraper, que sob carga passam do limite sozinhos. O
     # ``atexit`` serve de marca de saída porque o interpretador só o executa
-    # depois de esperar as threads que não são daemon. O Ctrl-C só sai com o
-    # worker falso preso e a thread principal no ``join`` (conferido na pilha
-    # dela, não por prazo fixo, que sob carga chegaria cedo demais), e vai a
-    # outra thread, como o SIGINT do terminal pode ir no macOS. Até o Python
-    # 3.12, o Ctrl-C que interrompe o ``join`` faz o ``threading`` liberar o
-    # lock do worker vivo e dá-lo por encerrado (tratamento do bpo-45274). O
+    # depois de esperar as threads que não são daemon. O Ctrl-C sai pelo mesmo
+    # ``ctrl_c_na_espera`` dos outros testes; o Ctrl-C sai do bloco, que então
+    # não espera o worker preso de propósito. Até o Python 3.12, o
+    # Ctrl-C que interrompe o ``join`` faz o ``threading`` liberar o lock do
+    # worker vivo e dá-lo por encerrado (tratamento do bpo-45274). O
     # interpretador então sai sem esperar o worker, com ou sem daemon, e o
     # tempo não denuncia um worker não daemon. Por isso o worker falso também
     # informa se a própria thread é daemon, o que vale em toda versão. O filho
@@ -673,38 +662,28 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "import atexit, signal, sys, threading, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "from juscraper.aggregators._pdpj_sso import login\n"
+        "from tests._ctrl_c import ctrl_c_na_espera\n"
         "worker_preso = threading.Event()\n"
         "def credencial_presa(*_a):\n"
         "    print(f'worker_daemon={threading.current_thread().daemon}', file=sys.stderr)\n"
         "    worker_preso.set()\n"
         "    time.sleep(20)\n"
         "login._obter_credencial = credencial_presa\n"
-        "def principal_no_join():\n"
-        "    frame = sys._current_frames().get(threading.main_thread().ident)\n"
-        "    while frame is not None:\n"
-        "        if frame.f_code.co_name == 'join' and frame.f_code.co_filename == threading.__file__:\n"
-        "            return True\n"
-        "        frame = frame.f_back\n"
-        "    return False\n"
-        "def ctrl_c():\n"
-        "    worker_preso.wait()\n"
-        "    limite = time.monotonic() + 10\n"
-        "    while not principal_no_join():\n"
-        "        if time.monotonic() > limite:\n"
-        "            print('principal_fora_do_join', file=sys.stderr)\n"
-        "            return\n"
-        "        time.sleep(0.01)\n"
+        "def marcar_inicio():\n"
         "    inicio = time.monotonic()\n"
         "    atexit.register(lambda: print(f'saida_em={time.monotonic() - inicio:.3f}', file=sys.stderr))\n"
-        "    signal.pthread_kill(threading.get_ident(), signal.SIGINT)\n"
-        "threading.Thread(target=ctrl_c, daemon=True).start()\n"
-        "login.obter_credencial_govbr(timeout=5)\n"
+        "with ctrl_c_na_espera(worker_preso, login.obter_credencial_govbr, ao_enviar=marcar_inicio) as falhas:\n"
+        "    try:\n"
+        "        login.obter_credencial_govbr(timeout=5)\n"
+        "    finally:\n"
+        "        print(f'falhas_do_envio={falhas}', file=sys.stderr)\n"
     )
     completado = subprocess.run(
         [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
+        cwd=Path(__file__).resolve().parents[2],
     )
 
-    assert "principal_fora_do_join" not in completado.stderr, completado.stderr
+    assert "falhas_do_envio=[]" in completado.stderr, completado.stderr
     assert "KeyboardInterrupt" in completado.stderr
     assert "worker_daemon=True" in completado.stderr, completado.stderr
     saida = re.search(r"saida_em=([\d.]+)", completado.stderr)

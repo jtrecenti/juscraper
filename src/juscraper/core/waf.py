@@ -153,7 +153,9 @@ def obter_waf_token(
     No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
     carregamento da pagina em que estiver (ate ``timeout``): o Playwright sincrono
     nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
-    Chromium headless pode durar esse tempo depois da interrupcao.
+    Chromium headless pode durar esse tempo depois da interrupcao. Num script, a
+    saida do interpretador fecha o navegador na hora: o driver do Playwright o
+    encerra quando perde o pipe com o Python.
     """
     # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter. No Ctrl-C, o
     # ``cancelar`` pede que o worker feche o navegador.
@@ -182,8 +184,7 @@ def _obtain_waf_token(
             context = browser.new_context(user_agent=USER_AGENT, locale="pt-BR")
             page = context.new_page()
             # O Ctrl-C que chegou enquanto o navegador abria dispensa o carregamento.
-            if cancelar.is_set():
-                raise RuntimeError("A obtencao do cookie foi cancelada.")
+            _conferir_cancelamento(cancelar)
             page.goto(pagina, wait_until="domcontentloaded", timeout=timeout * 1000)
             prazo = time.monotonic() + timeout
             while not cancelar.is_set() and time.monotonic() < prazo:
@@ -192,9 +193,16 @@ def _obtain_waf_token(
                         token: str = cookie["value"]
                         return token
                 page.wait_for_timeout(500)
+            # Cancelado na espera pelo cookie, o diagnostico de cookie nao emitido seria falso.
+            _conferir_cancelamento(cancelar)
         finally:
             browser.close()
     raise RuntimeError(
         f"O portal do {tribunal} nao emitiu o cookie {WAF_COOKIE} em {timeout:.0f}s. "
         "O desafio do WAF pode ter mudado ou exigido interacao."
     )
+
+
+def _conferir_cancelamento(cancelar: threading.Event) -> None:
+    if cancelar.is_set():
+        raise RuntimeError("A obtencao do cookie foi cancelada.")
