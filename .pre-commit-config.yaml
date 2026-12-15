@@ -108,6 +108,7 @@ repos:
           - urllib3==2.8.0
           - certifi==2026.10.23
           - hypothesis==6.170.26
+          - h2==4.4.1
 
   - repo: https://github.com/pycqa/pylint
     rev: v4.1.3

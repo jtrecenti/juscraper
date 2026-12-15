@@ -4,7 +4,8 @@ A suíte offline simula cada extra (``extra_ausente``, ``txtcaptcha_falso``, o
 ``curl_cffi`` falso dos testes ``tls_real``), então passaria igual com qualquer
 versão deles instalada. Estes testes usam o pacote instalado na parte da API
 que ``src/`` chama, sem rede: o ``curl_cffi`` conversa com um servidor em
-``127.0.0.1``, o Playwright sobe o driver sem abrir navegador, o
+``127.0.0.1``, em HTTP/1.1 e em HTTP/2 sobre TLS (o ``h2`` do extra ``dev``,
+com o certificado de ``tests/fixtures/tls/``), o Playwright sobe o driver sem abrir navegador, o
 ``browser_cookie3`` lê um ``cookies.sqlite`` montado aqui e o ``txtcaptcha``
 recebe a chamada de ``decifrar_captcha`` conferida contra a assinatura de
 ``decrypt`` (ler a imagem baixaria o modelo).
@@ -22,18 +23,23 @@ import inspect
 import os
 import socket
 import sqlite3
+import ssl
 import struct
 import threading
 import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import ModuleType
 
+import h2.config
+import h2.connection
+import h2.events
 import pytest
 import requests
 
 from juscraper.core.captcha import decifrar_captcha
-from juscraper.core.http import HTTPScraper
+from juscraper.core.http import HTTPScraper, conexao_fechada_pelo_servidor
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 
 EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
@@ -75,6 +81,7 @@ class _Portal(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Set-Cookie", "sessao=abc; Path=/")
         self.send_header("X-Portal", "1")
+        self.send_header("X-Eco", str(self.headers.get("X-Origem")))
         try:
             self.end_headers()
             self.wfile.write(corpo)
@@ -111,8 +118,10 @@ def sessao_tls() -> Iterator[requests.Session]:
 
 
 def test_tls_navegador_com_o_curl_cffi_instalado(portal, sessao_tls):
-    primeira = sessao_tls.get(f"{portal}/", timeout=(5, 5))
+    # O cabeçalho do pedido chega ao portal, e o corpo em gzip sai descomprimido.
+    primeira = sessao_tls.get(f"{portal}/", timeout=(5, 5), headers={"X-Origem": "juscraper"})
     assert (primeira.status_code, primeira.text, primeira.headers["X-Portal"]) == (200, "cookie=None", "1")
+    assert primeira.headers["X-Eco"] == "juscraper"
     # O cookie fica na sessão do curl_cffi e volta no pedido seguinte.
     assert sessao_tls.get(f"{portal}/", timeout=(5, 5)).text == "cookie=sessao=abc"
 
@@ -257,6 +266,176 @@ def test_tls_navegador_reset_no_meio_do_corpo_e_corpo_incompleto(sessao_tls):
     # Como no urllib3: os cabeçalhos chegaram, então não é a conexão fechada antes da resposta.
     with _servidor(_cortar_o_corpo) as url, pytest.raises(requests.RequestException) as info:
         sessao_tls.get(url, timeout=(5, 5))
+    assert type(info.value) is requests.exceptions.ChunkedEncodingError
+
+
+# HTTP/2, como o ``curl_cffi`` negocia com os portais HTTPS reais (TRF1, TRF3).
+# O certificado autoassinado vale para ``127.0.0.1`` até 2126 e serve também de CA.
+CERTIFICADO = Path(__file__).parent / "fixtures" / "tls" / "loopback.pem"
+_CHAVE = CERTIFICADO.with_suffix(".key")
+
+
+class _ConexaoH2:
+    """Uma conexão HTTP/2 aceita pelo servidor de teste, já com o pedido do cliente lido."""
+
+    def __init__(self, tls: ssl.SSLSocket) -> None:
+        self.tls = tls
+        self.h2 = h2.connection.H2Connection(h2.config.H2Configuration(client_side=False))
+        self.h2.initiate_connection()
+        self.enviar()
+        self.stream = 0
+        while not self.stream:
+            dados = tls.recv(65536)
+            if not dados:
+                raise ConnectionError("o cliente fechou antes de pedir")
+            for evento in self.h2.receive_data(dados):
+                if isinstance(evento, h2.events.RequestReceived):
+                    self.stream = evento.stream_id
+            self.enviar()
+
+    def enviar(self) -> None:
+        self.tls.sendall(self.h2.data_to_send())
+
+    def cabecalhos_e_parte_do_corpo(self) -> None:
+        self.h2.send_headers(self.stream, [(":status", "200"), ("content-length", "1000")])
+        self.h2.send_data(self.stream, b"0123456789")
+        self.enviar()
+        time.sleep(0.1)
+
+    def esperar_o_cliente_fechar(self) -> None:
+        """Lê até o cliente fechar (ou 2 s): fechar com dados por ler mandaria RST no lugar de FIN."""
+        self.tls.settimeout(2)
+        with contextlib.suppress(OSError):
+            while self.tls.recv(65536):
+                pass
+
+
+@contextlib.contextmanager
+def _servidor_h2(*atendimentos: Callable[[_ConexaoH2], None]) -> Iterator[tuple[str, list[str]]]:
+    """URL de um servidor HTTPS em ``127.0.0.1`` que só fala HTTP/2, e a lista do ALPN de cada conexão.
+
+    Cada conexão, na ordem, é atendida numa thread por um item de ``atendimentos``.
+    """
+    contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    contexto.load_cert_chain(CERTIFICADO, _CHAVE)
+    contexto.set_alpn_protocols(["h2"])
+    servidor = socket.create_server(("127.0.0.1", 0))
+    servidor.settimeout(5)
+    protocolos: list[str] = []
+
+    def atender(conexao: socket.socket, atendimento: Callable[[_ConexaoH2], None]) -> None:
+        # ``ssl.SSLError`` e ``ConnectionError`` são ``OSError``: a falha que o atendimento provoca fica aqui.
+        with contextlib.suppress(OSError), conexao, contexto.wrap_socket(conexao, server_side=True) as tls:
+            protocolos.append(tls.selected_alpn_protocol() or "")
+            atendimento(_ConexaoH2(tls))
+
+    def aceitar() -> None:
+        for atendimento in atendimentos:
+            try:
+                conexao, _ = servidor.accept()
+            except OSError:
+                return
+            threading.Thread(target=atender, args=(conexao, atendimento), daemon=True).start()
+
+    threading.Thread(target=aceitar, daemon=True).start()
+    try:
+        yield f"https://127.0.0.1:{servidor.getsockname()[1]}/", protocolos
+    finally:
+        servidor.close()
+
+
+def _h2_responder(conexao: _ConexaoH2) -> None:
+    conexao.h2.send_headers(conexao.stream, [(":status", "200"), ("content-length", "2")])
+    conexao.h2.send_data(conexao.stream, b"{}", end_stream=True)
+    conexao.enviar()
+    conexao.esperar_o_cliente_fechar()
+
+
+def _h2_resetar(conexao: _ConexaoH2) -> None:
+    _resetar(conexao.tls)
+
+
+def _h2_fechar_o_tls(conexao: _ConexaoH2) -> None:
+    """Fecha sem responder, com o ``close_notify`` do TLS: o curl dá 16, erro de enquadramento do HTTP/2."""
+    conexao.tls.unwrap()
+    conexao.esperar_o_cliente_fechar()
+
+
+def _h2_goaway(conexao: _ConexaoH2) -> None:
+    """GOAWAY sem erro que deixa o pedido sem processar (``last_stream_id=0``)."""
+    conexao.h2.close_connection(error_code=0, last_stream_id=0)
+    conexao.enviar()
+    conexao.esperar_o_cliente_fechar()
+
+
+def _rst_stream(codigo: int) -> Callable[[_ConexaoH2], None]:
+    def atender(conexao: _ConexaoH2) -> None:
+        conexao.h2.reset_stream(conexao.stream, error_code=codigo)
+        conexao.enviar()
+        conexao.esperar_o_cliente_fechar()
+
+    return atender
+
+
+_REFUSED_STREAM, _INTERNAL_ERROR = 0x7, 0x2
+
+
+def _h2_rst_stream_no_corpo(conexao: _ConexaoH2) -> None:
+    conexao.cabecalhos_e_parte_do_corpo()
+    _rst_stream(_INTERNAL_ERROR)(conexao)
+
+
+def _h2_reset_no_corpo(conexao: _ConexaoH2) -> None:
+    conexao.cabecalhos_e_parte_do_corpo()
+    _resetar(conexao.tls)
+
+
+@pytest.fixture
+def sessao_tls_h2(sessao_tls: requests.Session) -> requests.Session:
+    """A sessão com o TLS de navegador, que confia no certificado de ``127.0.0.1``."""
+    sessao_tls.verify = str(CERTIFICADO)
+    return sessao_tls
+
+
+def test_tls_navegador_em_http2_reset_antes_da_resposta_repete_o_get_uma_vez(sessao_tls_h2):
+    # O reset TCP antes dos cabeçalhos sai 56 também em HTTP/2 e leva a causa do urllib3.
+    raspador = _Raspador()
+    raspador.session = sessao_tls_h2
+    with _servidor_h2(_h2_resetar, _h2_responder) as (url, protocolos):
+        assert raspador.baixar(url).json() == {}
+    assert protocolos == ["h2", "h2"]
+
+
+@pytest.mark.parametrize(
+    "recusar", [_h2_goaway, _rst_stream(_REFUSED_STREAM)], ids=["goaway", "rst-stream-refused"]
+)
+def test_tls_navegador_em_http2_o_curl_repete_sozinho_o_pedido_que_o_servidor_nao_processou(
+    recusar, sessao_tls_h2
+):
+    # O GOAWAY sem erro e o REFUSED_STREAM dizem que o pedido não foi processado: o curl abre outra conexão.
+    with _servidor_h2(recusar, _h2_responder) as (url, protocolos):
+        assert sessao_tls_h2.get(url, timeout=(5, 5)).json() == {}
+    assert protocolos == ["h2", "h2"]
+
+
+@pytest.mark.parametrize(
+    "fechar", [_h2_fechar_o_tls, _rst_stream(_INTERNAL_ERROR)], ids=["close-notify", "rst-stream-internal"]
+)
+def test_tls_navegador_em_http2_fechamento_sem_codigo_proprio_fica_sem_repeticao(fechar, sessao_tls_h2):
+    # Limite conhecido (CONTRIBUTING.md > TLS de navegador): o 16 e o 92 antes dos cabeçalhos
+    # também cobrem outros erros de HTTP/2, e só a mensagem os separaria.
+    with _servidor_h2(fechar) as (url, _), pytest.raises(requests.RequestException) as info:
+        sessao_tls_h2.get(url, timeout=(5, 5))
+    assert type(info.value) is requests.ConnectionError
+    assert not conexao_fechada_pelo_servidor(info.value)
+
+
+@pytest.mark.parametrize(
+    "cortar", [_h2_rst_stream_no_corpo, _h2_reset_no_corpo], ids=["rst-stream", "reset"]
+)
+def test_tls_navegador_em_http2_corte_depois_dos_cabecalhos_e_corpo_incompleto(cortar, sessao_tls_h2):
+    with _servidor_h2(cortar) as (url, _), pytest.raises(requests.RequestException) as info:
+        sessao_tls_h2.get(url, timeout=(5, 5))
     assert type(info.value) is requests.exceptions.ChunkedEncodingError
 
 

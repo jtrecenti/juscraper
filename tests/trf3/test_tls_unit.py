@@ -276,7 +276,10 @@ PROXY = {"https": "http://127.0.0.1:3128"}
         (_CurlSSL("TLS connect error", conectou=True), None, requests.exceptions.SSLError),
         (_CurlIncompleta("97 bytes missing", conectou=True), None, requests.exceptions.ChunkedEncodingError),
         (_CurlChunked("chunked", conectou=True), None, requests.exceptions.ChunkedEncodingError),
-        (_CurlHTTPError("HTTP/2 stream 3 reset by server", conectou=True), None, requests.ConnectionError),
+        (_CurlHTTPError("HTTP/2 stream 3 reset by server", conectou=True, code=92), None, requests.ConnectionError),
+        (_CurlHTTPError("HTTP/2 stream 1 reset by server", conectou=True, code=92, status=200), None,
+         requests.exceptions.ChunkedEncodingError),
+        (_CurlHTTPError("Error in the HTTP2 framing layer", conectou=True, code=16), None, requests.ConnectionError),
         (_CurlHTTPError("unrecognized content encoding", conectou=True, code=61), None,
          requests.exceptions.ContentDecodingError),
         (_CurlErro("código do curl sem classe própria"), None, requests.ConnectionError),
@@ -313,8 +316,17 @@ def test_conexao_fechada_antes_da_resposta_leva_a_causa_do_urllib3(curl_falso, e
     assert conexao_fechada_pelo_servidor(info.value)
 
 
-def test_outra_queda_de_conexao_nao_e_a_conexao_fechada_pelo_servidor(curl_falso):
-    curl_falso.erro = _CurlConexao("connection refused", code=7)
+@pytest.mark.parametrize(
+    "erro",
+    [
+        _CurlConexao("connection refused", code=7),
+        # HTTP/2: o 16 e o 92 antes dos cabeçalhos também cobrem outros erros do protocolo.
+        _CurlHTTPError("Error in the HTTP2 framing layer", conectou=True, code=16),
+        _CurlHTTPError("HTTP/2 stream 1 reset by server", conectou=True, code=92),
+    ],
+)
+def test_outra_queda_de_conexao_nao_e_a_conexao_fechada_pelo_servidor(curl_falso, erro):
+    curl_falso.erro = erro
 
     with pytest.raises(requests.ConnectionError) as info:
         _sessao_com_adapter().get(URL_BUSCA)
