@@ -14,13 +14,14 @@ from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
 from tests._ast_do_pacote import (
     Funcao,
     argumento_nomeado,
-    arquivos_dos_testes,
+    arvore_do_teste,
     arvores_do_pacote,
     getattr_de,
     nome_chamado,
     nome_de,
     nomes_em,
     nos_da_arvore,
+    textos_dos_testes,
 )
 from tests._helpers import excecoes_do_pacote
 
@@ -725,7 +726,9 @@ def criada_aqui():
 def _notas_lidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas com ``getattr(<erro>, "__notes__", ...)``, que refaz ``notas_do_erro``."""
     return sorted(
-        no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Call) and getattr_de(no, "__notes__") is not None
+        no.lineno
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Call) and getattr_de(no, "__notes__") is not None
     )
 
 
@@ -736,9 +739,9 @@ def test_testes_leem_as_notas_por_notas_do_erro():
     que não é ``str``, que o traceback aceita.
     """
     fora = [
-        f"{rel}:{linha}" for arquivo, rel in arquivos_dos_testes()
-        if "__notes__" in (texto := arquivo.read_text(encoding="utf-8"))
-        for linha in _notas_lidas_a_mao(ast.parse(texto))
+        f"{rel}:{linha}" for rel, texto in textos_dos_testes().items()
+        if "__notes__" in texto
+        for linha in _notas_lidas_a_mao(arvore_do_teste(rel))
     ]
     assert fora == []
 

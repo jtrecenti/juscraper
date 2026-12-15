@@ -14,7 +14,7 @@ lida como cp1252; o Python que os testes abrem escreve em UTF-8 pelo
 import ast
 from pathlib import Path
 
-from tests._ast_do_pacote import argumento_nomeado, arquivos_dos_testes, arvores_do_pacote, nos_da_arvore
+from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, arvores_do_pacote, nos_da_arvore, textos_dos_testes
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -77,9 +77,13 @@ def _violacoes(arvore: ast.Module) -> list[int]:
 def _arvores() -> dict[str, ast.Module]:
     """``{caminho relativo à raiz: árvore}`` de ``src/juscraper``, ``scripts/`` e ``tests/``."""
     arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote().items()}
-    arquivos = [(arquivo, f"tests/{rel}") for arquivo, rel in arquivos_dos_testes()]
-    arquivos += [(arquivo, f"scripts/{arquivo.name}") for arquivo in sorted((RAIZ / "scripts").glob("*.py"))]
-    arvores.update({rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos})
+    arvores.update({f"tests/{rel}": arvore_do_teste(rel) for rel in textos_dos_testes()})
+    arvores.update(
+        {
+            f"scripts/{arquivo.name}": ast.parse(arquivo.read_text(encoding="utf-8"))
+            for arquivo in sorted((RAIZ / "scripts").glob("*.py"))
+        }
+    )
     return arvores
 
 
