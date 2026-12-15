@@ -210,3 +210,23 @@ def test_violacoes_simultaneas_seguem_a_ordem_das_conferencias(checkpoint, par):
         janela = Window(attempts=[incoerente])
     with pytest.raises(ValueError, match=mensagens[par]):
         validar_na_retomada(checkpoint, janela)
+
+
+def test_pasta_abre_no_windows_sem_abrir_pasta_com_os_open(tmp_path, monkeypatch):
+    # O Windows responde PermissionError a `os.open` numa pasta; o checkpoint não pode depender disso.
+    import juscraper.courts.stf._checkpoint as modulo  # noqa: PLC0415 - monkeypatch do módulo
+
+    abrir = modulo.os.open
+
+    def abrir_como_no_windows(caminho, flags, *args, **kwargs):
+        if modulo.os.path.isdir(caminho):
+            raise PermissionError(13, "Permission denied", str(caminho))
+        return abrir(caminho, flags, *args, **kwargs)
+
+    monkeypatch.setattr(modulo, "_PASTA_SINCRONIZA", False)
+    monkeypatch.setattr(modulo.os, "open", abrir_como_no_windows)
+    identidade = {"base": "acordaos", "pages": None, "page_size": 1}
+    aberto = Checkpoint(tmp_path / "checkpoint", identity=identidade)
+    aberto.save()
+    aberto.close()
+    Checkpoint(tmp_path / "checkpoint", identity=identidade).close()

@@ -265,9 +265,9 @@ def test_queda_no_meio_da_gravacao_nao_deixa_pagina_cortada(busca, monkeypatch):
 
 def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
     """O temporário (``cjsg_00002.html.tmp``) que uma queda deixa não é lido como página."""
-    (tmp_path / "cjsg_00001.html").write_text("<html></html>")
-    temporario(tmp_path / "cjsg_00002.html").write_text("<html><body>cort")
-    (tmp_path / "cjsg_00003.htm").write_text("<html></html>")
+    (tmp_path / "cjsg_00001.html").write_text("<html></html>", encoding="utf-8")
+    temporario(tmp_path / "cjsg_00002.html").write_text("<html><body>cort", encoding="utf-8")
+    (tmp_path / "cjsg_00003.htm").write_text("<html></html>", encoding="utf-8")
     lidos: list[str] = []
 
     def ler(arquivo: Path) -> pd.DataFrame:
@@ -281,7 +281,7 @@ def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
 
 def _interromper_depois_da_pagina_1(download_path: Path) -> None:
     with pasta_da_chamada(str(download_path), "cjsg") as pasta:
-        (pasta / "cjsg_00001.html").write_text("x")
+        (pasta / "cjsg_00001.html").write_text("x", encoding="utf-8")
         raise KeyboardInterrupt
 
 

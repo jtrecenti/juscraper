@@ -13,7 +13,7 @@ SCRIPT = RAIZ / "scripts" / "integration_report.py"
 def executar_alvo(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, str(SCRIPT), "alvo-pr", *argumentos, "--raiz", str(raiz)],
-        check=False, capture_output=True, text=True,
+        check=False, capture_output=True, encoding="utf-8",
     )
 
 

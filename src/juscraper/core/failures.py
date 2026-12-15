@@ -495,9 +495,11 @@ def descrever_erro(exc: BaseException) -> str:
     trazem o que o usuário precisa saber, como a pasta que ficou com os
     arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
     a exceção de uma janela, página ou busca a descreve por aqui. Sai sem o
-    ponto final da última nota, que a frase de quem chama fecha.
+    ponto final da última nota, que a frase de quem chama fecha. A barra
+    invertida que o ``repr`` dobra volta a ser uma só, para o caminho do
+    Windows citado no erro sair como o usuário o copia.
     """
-    return " ".join([repr(exc), *notas_do_erro(exc)]).rstrip(".")
+    return " ".join([repr(exc).replace("\\\\", "\\"), *notas_do_erro(exc)]).rstrip(".")
 
 
 def texto_do_erro(exc: BaseException) -> str:
