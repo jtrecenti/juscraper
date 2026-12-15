@@ -1675,7 +1675,7 @@ O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar 
 
 ### Limpeza da 0.7.0
 
-Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Deprecações novas seguem o fluxo acima.
+Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Pela mesma decisão, saíram nela, sem versão publicada com aviso, o `JusbrScraper.auth_firefox()`, deprecado na própria 0.7.0, com o extra `firefox`, e os extras `waf`, `govbr`, `stf` e `tjmg`, trocados por um extra por recurso (`navegador` e `captcha`): um extra não tem como emitir `DeprecationWarning`, e esperar uma versão não avisaria ninguém. Deprecações novas seguem o fluxo acima.
 
 ## Changelog
 

@@ -233,33 +233,34 @@ Until then it still returns the same file name and emits a
 `DeprecationWarning`. If your code needs it, copy the function into your own
 project.
 
-### Optional extras renamed in 0.7.0
+### Extras opcionais renomeados na 0.7.0
 
-Release 0.7.0 keeps one extra per feature, with no aliases. The two extras
-that installed Playwright became one, `navegador`, and the extras named after
-a court were removed:
+A 0.7.0 tem um extra por recurso, sem alias. Os dois extras que instalavam o
+Playwright viraram um só, `navegador`, e saíram os extras com nome de
+tribunal:
 
-| Old extra | Install instead |
-|-----------|-----------------|
+| Extra antigo | Instale |
+|--------------|---------|
 | `waf`, `stf`, `govbr` | `navegador` |
 | `tjmg` | `captcha` |
-| `firefox` | removed with `auth_firefox()`; use `auth_govbr()` with `navegador` |
+| `firefox` | removido com o `auth_firefox()`; use `auth_govbr()`, com `navegador` |
 
-pip does not fail on an extra that no longer exists: `pip install
-'juscraper[stf]'` installs juscraper with a warning and without Playwright.
-The first call that needs the package then raises `ExtraAusenteError` naming
-the extra to install (`pip install 'juscraper[navegador]'`).
+O pip não falha com um extra que não existe mais: `pip install
+'juscraper[stf]'` instala o juscraper sem o Playwright, só com um aviso
+(`WARNING: juscraper 0.7.0 does not provide the extra 'stf'`). A primeira
+chamada que precisa do pacote levanta então `ExtraAusenteError`, com o extra a
+instalar (`pip install 'juscraper[navegador]'`).
 
-### `JusbrScraper.auth_firefox()`: removed, use `auth_govbr()`
+### `JusbrScraper.auth_firefox()`: removido, use `auth_govbr()`
 
-`JusbrScraper.auth_firefox()` and its `firefox` extra were removed in 0.7.0;
-calling it raises `AttributeError`. It read the PDPJ SSO session from the
-Firefox profile and did not keep the refresh token, so collection stopped when
-the access token expired. Use `auth_govbr()`, with the `navegador` extra
-(`pip install 'juscraper[navegador]'`): it logs in through gov.br in Chrome,
-Chromium or Edge, caches the token and renews it on its own (see
-[Setup and access](setup.qmd#jusbr-and-pdpj-authentication)). Where no
-windowed browser is available, pass a token you already have to `auth(token)`.
+O `JusbrScraper.auth_firefox()` e o extra `firefox` saíram na 0.7.0; chamar o
+método levanta `AttributeError`. Ele lia a sessão do SSO da PDPJ no perfil do
+Firefox e não aproveitava o refresh token, então a coleta parava quando o
+token vencia. Use `auth_govbr()`, com o extra `navegador`
+(`pip install 'juscraper[navegador]'`): ele faz o login no gov.br no Chrome,
+no Chromium ou no Edge, guarda o token em cache e o renova sozinho (ver
+[Setup and access](setup.qmd#jusbr-and-pdpj-authentication)). Sem navegador
+com janela, passe a `auth(token)` um token já obtido.
 
 ### Deprecated names and values removed in 0.7.0
 

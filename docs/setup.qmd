@@ -44,7 +44,7 @@ pip install 'juscraper[navegador,captcha]'
 When a method needs an extra that is not installed, it raises
 `ExtraAusenteError` (a subclass of `ImportError`) naming the extra to install.
 Release 0.7.0 renamed some extras; see the
-[migration guide](api-conventions.qmd#optional-extras-renamed-in-0.7.0).
+[migration guide](api-conventions.qmd#extras-opcionais-renomeados-na-0.7.0).
 
 ## JusBR and PDPJ authentication
 
