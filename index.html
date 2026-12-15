@@ -197,6 +197,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">O que os sistemas dos tribunais fazem sem avisar</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./uso-responsavel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Uso responsável e aspectos jurídicos</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
@@ -463,6 +469,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#evidências-e-limitações" id="toc-evidências-e-limitações" class="nav-link" data-scroll-target="#evidências-e-limitações">Evidências e limitações</a></li>
   </ul></li>
   <li><a href="#documentation" id="toc-documentation" class="nav-link" data-scroll-target="#documentation">Documentation</a></li>
+  <li><a href="#responsible-use" id="toc-responsible-use" class="nav-link" data-scroll-target="#responsible-use">Responsible use</a></li>
   <li><a href="#contributing" id="toc-contributing" class="nav-link" data-scroll-target="#contributing">Contributing</a></li>
   <li><a href="#license" id="toc-license" class="nav-link" data-scroll-target="#license">License</a></li>
   <li><a href="#about" id="toc-about" class="nav-link" data-scroll-target="#about">About</a>
@@ -1663,6 +1670,7 @@ Run juscraper from a residential connection in Brazil
 <li><a href="./setup.html">Setup and access</a>: optional dependencies, gov.br login and blocked portals;</li>
 <li><a href="./stf.html">STF collection and checkpoints</a>: full collection of the STF;</li>
 <li><a href="./condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a> (in Portuguese): incomplete, swapped or off-filter data that the portals serve without an error;</li>
+<li><a href="./uso-responsavel.html">Uso responsável e aspectos jurídicos</a> (in Portuguese): LGPD, court secrecy, portal load, and limits of scraped data;</li>
 <li>example notebooks for each court and aggregator, in the “Exemplos” section of the sidebar.</li>
 </ul>
 <div class="callout callout-style-default callout-warning callout-titled" title="Notebook runtime and Google Colab">
@@ -1678,6 +1686,10 @@ Notebook runtime and Google Colab
 <p>These notebooks send live requests to external services and are not guaranteed to work on Google Colab. Courts may block or throttle shared cloud and datacenter IP addresses even when the same request works from a local connection. Some examples also require CAPTCHA handling, access tokens, or optional dependencies. Local Jupyter execution is the project’s reference environment; a connection failure on Colab does not, by itself, indicate a <code>juscraper</code> regression.</p>
 </div>
 </div>
+</section>
+<section id="responsible-use" class="level2">
+<h2 class="anchored" data-anchor-id="responsible-use">Responsible use</h2>
+<p><code>juscraper</code> only accesses public court interfaces and official aggregators, using request pacing to avoid overloading portals. Public court records remain subject to Brazil’s LGPD (Law 13,709/2018), court secrecy rules, and applicable sector regulations; the responsibility for processing, storing, anonymizing, and defining the purpose of collected data lies with whoever runs the collection. See <a href="./uso-responsavel.html">Uso responsável e aspectos jurídicos</a> (in Portuguese) for details.</p>
 </section>
 <section id="contributing" class="level2">
 <h2 class="anchored" data-anchor-id="contributing">Contributing</h2>
