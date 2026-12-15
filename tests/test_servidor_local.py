@@ -12,7 +12,7 @@ dentro da biblioteca padrão e fica de fora).
 
 import ast
 
-from tests._ast_do_pacote import arquivos_dos_testes
+from tests._ast_do_pacote import arvore_do_teste, textos_dos_testes
 
 HELPER = "_helpers.py"
 
@@ -32,11 +32,10 @@ def _violacoes(arvore: ast.AST) -> list[int]:
 
 def test_servidor_de_socket_local_so_pelo_helper():
     violacoes = []
-    for arquivo, rel in arquivos_dos_testes():
-        texto = arquivo.read_text(encoding="utf-8")
+    for rel, texto in textos_dos_testes().items():
         # Só a árvore do arquivo que cita a chamada: ler a suíte toda pela AST custaria ~2 s.
         if rel != HELPER and ("create_server" in texto or ".accept(" in texto):
-            violacoes += [f"tests/{rel}:{linha}" for linha in _violacoes(ast.parse(texto))]
+            violacoes += [f"tests/{rel}:{linha}" for linha in _violacoes(arvore_do_teste(rel))]
     assert not violacoes, "Servidor de socket fora de tests/_helpers.py (use servidor_local): " + ", ".join(violacoes)
 
 

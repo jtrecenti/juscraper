@@ -20,10 +20,10 @@ from pathlib import Path
 import pytest
 
 from juscraper import _SCRAPERS
-from tests._ast_do_pacote import nome_chamado
+from tests._ast_do_pacote import RAIZ_TESTES, arvore_do_teste, nome_chamado
 from tests._helpers import classe_da_sigla
 
-CAPTURE_DIR = Path(__file__).parent / "fixtures" / "capture"
+CAPTURE_DIR = RAIZ_TESTES / "fixtures" / "capture"
 SCRIPTS = sorted(p for p in CAPTURE_DIR.glob("*.py") if not p.name.startswith("_"))
 #: Prefixos dos helpers de ``_util`` que montam o pedido com o codigo da familia.
 _HELPERS_DE_CAPTURA = ("capture_", "make_", "fetch_")
@@ -78,7 +78,7 @@ def _raspadores_chamados(tree: ast.Module) -> set[str]:
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.stem)
 def test_capture_usa_o_codigo_do_raspador(path: Path) -> None:
     sigla = _sigla(path)
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = arvore_do_teste(path.relative_to(RAIZ_TESTES).as_posix())
     pacotes = _pacotes_aceitos(sigla)
 
     importa_raspador = any(

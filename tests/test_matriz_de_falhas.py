@@ -47,7 +47,16 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
-from tests._ast_do_pacote import arvores_do_pacote, getattr_de, nome_chamado, nome_de, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import (
+    RAIZ_TESTES,
+    arvore_do_teste,
+    arvores_do_pacote,
+    getattr_de,
+    nome_chamado,
+    nome_de,
+    nos_com_escopo,
+    nos_da_arvore,
+)
 
 CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
 
@@ -571,7 +580,9 @@ def funcoes_que_so_levantam(arvores: Mapping[str, ast.Module]) -> set[str]:
 def test_harness_usa_levantar_em_vez_de_funcao_que_so_levanta():
     """O pedido ou o parse trocado que só levanta a amostra é ``levantar(exc)`` (``tests/_amostras_de_falha.py``)."""
     arvores = {
-        Path(modulo.__file__ or "").name: ast.parse(Path(modulo.__file__ or "").read_text(encoding="utf-8"))
+        Path(modulo.__file__ or "").name: arvore_do_teste(
+            Path(modulo.__file__ or "").resolve().relative_to(RAIZ_TESTES).as_posix()
+        )
         for modulo in HARNESSES
     }
     assert sorted(funcoes_que_so_levantam(arvores)) == []
