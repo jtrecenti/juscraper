@@ -668,7 +668,11 @@ def relogio_do_intervalo(mocker: Any, *instantes: float, relogio: Iterable[float
 
 
 class ConexaoLocal:
-    """Uma conexão aceita por :func:`servidor_local`; cada pedido lido por ``receber`` fica em ``pedidos``."""
+    """Uma conexão aceita por :func:`servidor_local`; cada pedido lido por ``receber`` fica em ``pedidos``.
+
+    O fim da conexão (``recv`` vazio) não entra em ``pedidos``: a contagem é a
+    dos pedidos que chegaram.
+    """
 
     def __init__(self, sock: socket.socket, pedidos: list[bytes]) -> None:
         self.sock = sock
@@ -676,7 +680,8 @@ class ConexaoLocal:
 
     def receber(self) -> bytes:
         pedido = self.sock.recv(65536)
-        self._pedidos.append(pedido)
+        if pedido:
+            self._pedidos.append(pedido)
         return pedido
 
     def enviar(self, dados: bytes) -> None:
@@ -709,23 +714,26 @@ def servidor_local(*atendimentos: Callable[[ConexaoLocal], None]) -> Iterator[Se
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura
     esperam no máximo 5 s, para a thread não ficar presa quando o cliente não
-    vem, e o servidor se fecha ao sair do bloco.
+    vem. Depois do último atendimento o servidor deixa de aceitar, e a conexão
+    a mais que uma regressão abrir é recusada na hora. Erro de socket dentro do
+    atendimento sobe na thread e reprova o teste (``filterwarnings = ["error"]``).
     """
     servidor = socket.create_server(("127.0.0.1", 0))
     servidor.settimeout(5)
     pedidos: list[bytes] = []
 
     def atender() -> None:
-        for atendimento in atendimentos:
-            try:
-                sock, _ = servidor.accept()
+        with servidor:
+            for atendimento in atendimentos:
+                try:
+                    sock, _ = servidor.accept()
+                except OSError:  # o cliente não veio ou o bloco já saiu
+                    return
                 with sock:
                     sock.settimeout(5)
                     conexao = ConexaoLocal(sock, pedidos)
                     conexao.receber()
                     atendimento(conexao)
-            except OSError:
-                return
 
     threading.Thread(target=atender, daemon=True).start()
     try:
@@ -740,7 +748,7 @@ def responder_com(resposta: bytes) -> Callable[[ConexaoLocal], None]:
 
 
 #: Responde ``200`` com o JSON ``{}`` e ``Connection: close``.
-responder = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
 
 
 def cortar_o_corpo(conexao: ConexaoLocal) -> None:

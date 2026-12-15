@@ -31,7 +31,7 @@ import requests
 from juscraper.core.captcha import decifrar_captcha
 from juscraper.core.http import HTTPScraper
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
-from tests._helpers import ConexaoLocal, cortar_o_corpo, responder, servidor_local
+from tests._helpers import ConexaoLocal, cortar_o_corpo, responder_ok, servidor_local
 
 EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
 
@@ -205,7 +205,7 @@ class _Raspador(HTTPScraper):
 def test_tls_navegador_conexao_fechada_pelo_servidor_repete_o_get_uma_vez(fechar, sessao_tls):
     raspador = _Raspador()
     raspador.session = sessao_tls
-    with servidor_local(fechar, responder) as servidor:
+    with servidor_local(fechar, responder_ok) as servidor:
         assert raspador.baixar(servidor.url).json() == {}
 
 
