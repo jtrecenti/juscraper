@@ -13,12 +13,14 @@ import signal
 import socket
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -159,6 +161,19 @@ def ctrl_c_ativo():
     anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
     yield
     signal.signal(signal.SIGINT, anterior)
+
+
+@pytest.fixture(autouse=True)
+def _sem_worker_vivo():
+    """Reprova o teste que deixa vivo um worker de ``rodar_em_thread_interrompivel``.
+
+    So detecta: sai depois do ``mocker``. Quem espera o worker antes dos patches
+    serem desfeitos e o bloco ``ctrl_c_na_espera``.
+    """
+    antes = set(threading.enumerate())
+    yield
+    vivas = esperar_que_terminem(antes)
+    assert not vivas, f"worker vivo depois do teste: {vivas}"
 
 
 @pytest.fixture

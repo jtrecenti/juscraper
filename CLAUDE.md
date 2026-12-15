@@ -39,6 +39,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | HTTP, retry, falhas por linha, coleta parcial | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Pausa entre pedidos** |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes) | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Extra opcional ausente** |
+| Thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Espera interrompível pelo navegador** |
 | Busca que o portal recusa (sem termo ou campo) ou página de bloqueio | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Recusa e bloqueio do portal** |
 | Laço de páginas, `paginas` explícito | `CONTRIBUTING.md` > **Seleção de páginas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | `CONTRIBUTING.md` > **Intervalo de datas enviado ao backend** |

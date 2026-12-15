@@ -131,7 +131,7 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
     sessao = _SessaoLogin()
     return rodar_em_thread_interrompivel(
         lambda: _obter_credencial(timeout, navegador, sessao),
-        nome="juscraper-govbr",
+        nome="govbr",
         ao_interromper=sessao.cancelar_e_fechar,
     )
 
