@@ -10,16 +10,11 @@ import de um módulo (:func:`importa_modulo`) passam por aqui.
 
 Os gates que varrem a própria suíte leem ``tests/`` por :func:`textos_dos_testes`
 (o texto, para o filtro barato de substring) e :func:`arvore_do_teste` (a
-árvore), ambos guardados por processo: cada arquivo é lido e analisado uma vez
-por worker do xdist, por mais gates que caiam nele. O gate de
-``tests/test_ast_do_pacote.py`` recusa ``ast.parse`` na mesma função que lê
-:func:`textos_dos_testes`. Limite conhecido: ele não vê o gate que acha os
-arquivos por ``glob`` e analisa por conta própria. Dois fazem isso de
-propósito: ``tests/test_integracao_por_endpoint.py``, que analisa as pastas
-dos tribunais com a mesma função que o metateste aplica a uma pasta
-temporária, e ``tests/test_contrato_filtros_pina_corpo.py``, que
-analisa poucos arquivos já na coleta, onde ler a suíte inteira custaria em
-todo worker.
+árvore), ambos guardados por processo: cada arquivo é analisado uma vez por
+worker do xdist, por mais gates que caiam nele. O gate de
+``tests/test_ast_do_pacote.py`` recusa, fora daqui, ``ast.parse`` sobre a
+leitura de um arquivo e ``ast.parse`` na mesma função que lê
+:func:`textos_dos_testes`; as exceções ficam nomeadas nele.
 """
 
 import ast
@@ -54,8 +49,13 @@ def textos_dos_testes() -> dict[str, str]:
 
 @functools.cache
 def arvore_do_teste(rel: str) -> ast.Module:
-    """A árvore de ``tests/<rel>``, analisada uma vez por processo; só para leitura."""
-    return ast.parse(textos_dos_testes()[rel], filename=str(RAIZ_TESTES / rel))
+    """A árvore de ``tests/<rel>``, analisada uma vez por processo; só para leitura.
+
+    Lê o próprio arquivo, e não :func:`textos_dos_testes`: o gate de uma pasta
+    ou de poucos arquivos não paga a leitura da suíte inteira.
+    """
+    arquivo = RAIZ_TESTES / rel
+    return ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
 
 
 @functools.cache

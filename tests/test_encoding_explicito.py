@@ -74,18 +74,16 @@ def _violacoes(arvore: ast.Module) -> list[int]:
     return [no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Call) and _texto_sem_encoding(no)]
 
 
-def _arvores_dos_scripts() -> dict[str, ast.Module]:
-    return {
-        f"scripts/{arquivo.name}": ast.parse(arquivo.read_text(encoding="utf-8"))
-        for arquivo in sorted((RAIZ / "scripts").glob("*.py"))
-    }
-
-
 def _arvores() -> dict[str, ast.Module]:
     """``{caminho relativo à raiz: árvore}`` de ``src/juscraper``, ``scripts/`` e ``tests/``."""
     arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote().items()}
     arvores.update({f"tests/{rel}": arvore_do_teste(rel) for rel in textos_dos_testes()})
-    arvores.update(_arvores_dos_scripts())
+    arvores.update(
+        {
+            f"scripts/{arquivo.name}": ast.parse(arquivo.read_text(encoding="utf-8"))
+            for arquivo in sorted((RAIZ / "scripts").glob("*.py"))
+        }
+    )
     return arvores
 
 

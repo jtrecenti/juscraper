@@ -22,6 +22,7 @@ também escapa.
 from __future__ import annotations
 
 import ast
+from pathlib import PurePosixPath
 
 import pytest
 
@@ -76,7 +77,7 @@ def test_nenhum_teste_alcanca_recusa_de_entrada_com_model_construct():
     achados = [
         achado
         for rel, texto in textos_dos_testes().items()
-        if rel.rpartition("/")[2].startswith("test_") and "model_construct" in texto
+        if PurePosixPath(rel).name.startswith("test_") and "model_construct" in texto
         for achado in violacoes(arvore_do_teste(rel), rel)
     ]
     assert not achados, (
