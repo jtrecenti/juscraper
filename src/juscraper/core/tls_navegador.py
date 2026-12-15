@@ -183,7 +183,10 @@ def _erro_do_requests(
     urllib3. Devolve ``None`` para erro de configuração (URL inválida,
     navegador a imitar desconhecido), que sobe como veio.
     """
-    conectou = bool(getattr(getattr(exc, "response", None), "primary_ip", ""))
+    # A resposta parcial presa ao erro: ``primary_ip`` diz se a conexão se abriu, e
+    # ``status_code``, ``0`` antes dos cabeçalhos, se eles chegaram.
+    parcial = getattr(exc, "response", None)
+    conectou = bool(getattr(parcial, "primary_ip", ""))
     codigo = getattr(exc, "code", 0)
     falhou_no_proxy = not conectou or codigo == _CURLE_COULDNT_CONNECT
     if via_proxy and falhou_no_proxy and isinstance(exc, (erros.Timeout, erros.ConnectionError)):
@@ -192,8 +195,7 @@ def _erro_do_requests(
         return requests.ReadTimeout if conectou else requests.ConnectTimeout
     if codigo == _CURLE_BAD_CONTENT_ENCODING:
         return requests.exceptions.ContentDecodingError
-    status = getattr(getattr(exc, "response", None), "status_code", 0)
-    if codigo == _CURLE_RECV_ERROR and status and not isinstance(exc, erros.ProxyError):
+    if codigo == _CURLE_RECV_ERROR and getattr(parcial, "status_code", 0) and not isinstance(exc, erros.ProxyError):
         # Reset depois dos cabeçalhos: o urllib3 o entrega como corpo incompleto.
         return requests.exceptions.ChunkedEncodingError
     # Na ordem: ``SSLError`` é subclasse de ``ConnectionError``.
