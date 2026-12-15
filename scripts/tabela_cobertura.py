@@ -61,7 +61,6 @@ ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 AUXILIARES = frozenset(
     {
         "auth",
-        "auth_firefox",
         "auth_govbr",
         "set_download_path",
         "set_method",

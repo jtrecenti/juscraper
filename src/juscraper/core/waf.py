@@ -2,7 +2,7 @@
 
 O AWS WAF responde a requisicoes sem o cookie ``aws-waf-token`` com HTTP 202 e
 um desafio JavaScript. O desafio so se resolve executando JavaScript, entao o
-token sai de um Chromium controlado pelo Playwright (extra ``juscraper[waf]``);
+token sai de um Chromium controlado pelo Playwright (extra ``juscraper[navegador]``);
 depois disso as requisicoes seguem em ``requests`` com o cookie.
 
 O user agent precisa ser o de um Chrome comum: o WAF responde 403, antes mesmo de
@@ -94,7 +94,7 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
             ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra
-            ``juscraper[waf]``); a mensagem ja ensina a instalar.
+            ``juscraper[navegador]``); a mensagem ja ensina a instalar.
         ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
             com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
         Exception: A outra falha de ``renovar`` que a matriz de falhas manda
@@ -147,7 +147,7 @@ def obter_waf_token(
         Valor do cookie ``aws-waf-token``.
 
     Raises:
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
 
     No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
@@ -170,9 +170,9 @@ def _obtain_waf_token(
 ) -> str:
     complemento = f"Depois, rode `playwright install chromium`. {alternativa}".rstrip()
     with importando_extra(ExtraAusenteError(
-        "playwright", "waf", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
+        "playwright", "navegador", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
     )):
-        from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [waf]
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [navegador]
 
     with sync_playwright() as pw:
         # channel="chromium" usa o headless novo do Chromium, que resolve o desafio;

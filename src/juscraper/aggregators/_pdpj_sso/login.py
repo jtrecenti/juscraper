@@ -122,7 +122,7 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
             refresh token.
 
     Raises:
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[govbr]``).
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
         RuntimeError: Quando nao ha navegador, a janela e fechada ou o prazo
             acaba sem token.
     """
@@ -240,10 +240,10 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 
 
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
-    # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
+    # Import tardio: o Playwright e dependencia opcional, do extra ``navegador``.
     with importando_extra(ExtraAusenteError(
         "playwright",
-        "govbr",
+        "navegador",
         uso="o login pelo gov.br",
         complemento="Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT.",
     )):

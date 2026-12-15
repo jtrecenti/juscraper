@@ -4,9 +4,8 @@ A suíte offline simula cada extra (``extra_ausente``, ``txtcaptcha_falso``, o
 ``curl_cffi`` falso dos testes ``tls_real``), então passaria igual com qualquer
 versão deles instalada. Estes testes usam o pacote instalado na parte da API
 que ``src/`` chama, sem rede: o ``curl_cffi`` conversa com um servidor em
-``127.0.0.1``, o Playwright sobe o driver sem abrir navegador, o
-``browser_cookie3`` lê um ``cookies.sqlite`` montado aqui e o ``txtcaptcha``
-recebe a chamada de ``decifrar_captcha`` conferida contra a assinatura de
+``127.0.0.1``, o Playwright sobe o driver sem abrir navegador e o
+``txtcaptcha`` recebe a chamada de ``decifrar_captcha`` conferida contra a assinatura de
 ``decrypt`` (ler a imagem baixaria o modelo).
 
 Sem o extra, o teste pula; com ``JUSCRAPER_EXIGE_EXTRAS=1``, como na perna
@@ -21,7 +20,6 @@ import importlib
 import inspect
 import os
 import socket
-import sqlite3
 import struct
 import threading
 import time
@@ -39,12 +37,10 @@ from juscraper.core.tls_navegador import TLSNavegadorAdapter
 EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
 
 #: Módulo que cada extra de usuário traz; ``tests/ci_workflows/`` confere que
-#: a lista é a dos extras do ``pyproject.toml``, fora as ferramentas e os aliases.
+#: a lista é a dos extras do ``pyproject.toml``, fora as ferramentas.
 MODULO_DO_EXTRA = {
     "tls": "curl_cffi.requests",
-    "waf": "playwright.sync_api",
-    "govbr": "playwright.sync_api",
-    "firefox": "browser_cookie3",
+    "navegador": "playwright.sync_api",
     "captcha": "txtcaptcha",
 }
 
@@ -265,8 +261,7 @@ def _parametros(funcao: Callable[..., object]) -> set[str]:
 
 
 def test_playwright_instalado_tem_o_que_o_waf_e_o_login_govbr_usam():
-    api = _extra("waf")
-    assert _extra("govbr") is api
+    api = _extra("navegador")
     # core/waf.py e aggregators/_pdpj_sso/login.py; o navegador só existe na execução real.
     assert {"headless", "channel"} <= _parametros(api.BrowserType.launch)
     assert "endpoint_url" in _parametros(api.BrowserType.connect_over_cdp)
@@ -284,27 +279,6 @@ def test_playwright_instalado_tem_o_que_o_waf_e_o_login_govbr_usam():
     # O driver sobe sem navegador: confere que o pacote roda nesta plataforma.
     with api.sync_playwright() as pw:
         assert pw.chromium.name == "chromium"
-
-
-def test_browser_cookie3_instalado_le_o_perfil_do_firefox(tmp_path):
-    browser_cookie3 = _extra("firefox")
-    banco = tmp_path / "cookies.sqlite"
-    with sqlite3.connect(banco) as con:
-        con.execute(
-            "create table moz_cookies (host text, path text, isSecure integer, expiry integer,"
-            " name text, value text, isHttpOnly integer)"
-        )
-        linhas = [("sso.cloud.pje.jus.br", "KEYCLOAK_IDENTITY", "sso"), ("outro.jus.br", "x", "outro")]
-        con.executemany(
-            "insert into moz_cookies values (?, '/', 1, 4102444800, ?, ?, 1)", linhas
-        )
-    con.close()
-    # A mesma chamada do JusbrScraper.auth_firefox(), com o arquivo no lugar do perfil.
-    cookies = browser_cookie3.firefox(cookie_file=str(banco), domain_name="sso.cloud.pje.jus.br")
-    sessao = requests.Session()
-    sessao.cookies.update(cookies)
-    assert sessao.cookies.get_dict() == {"KEYCLOAK_IDENTITY": "sso"}
-    assert issubclass(browser_cookie3.BrowserCookieError, Exception)
 
 
 def test_txtcaptcha_instalado_aceita_o_que_decifrar_captcha_passa(monkeypatch):

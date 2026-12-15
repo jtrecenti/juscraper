@@ -70,7 +70,7 @@ jobs:
   # Roda a suíte offline com cada dependência de [project].dependencies e de
   # cada extra de usuário no piso do pyproject.toml, que as pernas acima, presas
   # ao lock e sem extras, nunca rodam. O porquê do Python 3.11, do --upgrade, do
-  # numpy fixado e dos extras de fora (dev, docs e os aliases): CONTRIBUTING.md >
+  # numpy fixado e dos extras de fora (dev e docs): CONTRIBUTING.md >
   # Pisos das dependências.
   pytest-pisos:
     name: pytest (py3.11, pisos das dependências)
@@ -85,7 +85,7 @@ jobs:
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
       - name: Trocar as dependências e os extras de usuário pelos pisos
-        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra firefox --extra govbr --extra tls --extra waf "numpy==1.24.4"
+        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra navegador --extra tls "numpy==1.24.4"
       # --no-sync: sem ele, o uv run reinstalaria as versões do lock.
       # JUSCRAPER_EXIGE_EXTRAS: os testes de tests/test_extras_reais.py, que
       # pulam sem o extra, aqui reprovam.

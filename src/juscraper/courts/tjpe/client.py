@@ -195,7 +195,7 @@ class TJPEScraper(HTTPScraper):
 
         O site fica atrás de um AWS WAF que desafia de forma intermitente.
         Quando o desafio aparece, o cookie ``aws-waf-token`` é obtido com o
-        Playwright (extra ``juscraper[waf]``, seguido de
+        Playwright (extra ``juscraper[navegador]``, seguido de
         ``playwright install chromium``); sem desafio, nada disso é preciso.
 
         Args:
