@@ -23,6 +23,7 @@ from juscraper.core.tls_navegador import _importar_curl_cffi
 from juscraper.core.waf import obter_waf_token, requisitar_com_renovacao
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nome_levantado, nos_com_escopo
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
+from tests.test_extras_reais import MODULO_DO_EXTRA
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
@@ -215,3 +216,6 @@ def test_pacote_ausente_vira_extra_ausente(monkeypatch, ponto):
         chamar()
 
     assert info.value.pacote == pacote
+    # O extra da mensagem existe e traz o pacote: um extra renomeado sem trocar o nome aqui reprova.
+    # MODULO_DO_EXTRA é a lista dos extras do pyproject.toml (gate em tests/ci_workflows/).
+    assert MODULO_DO_EXTRA[info.value.extra].split(".")[0] == pacote
