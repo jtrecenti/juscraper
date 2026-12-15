@@ -97,8 +97,8 @@ samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 ## TJPE cpopg
 
 `python -m tests.fixtures.capture.tjpe_cpopg` recaptura os samples da
-consulta pública do PJe de 1º grau. Precisa do extra `waf` (`uv sync --extra
-dev --extra waf` e `uv run playwright install chromium`): quando o AWS WAF
+consulta pública do PJe de 1º grau. Precisa do extra `navegador` (`uv sync --extra
+dev --extra navegador` e `uv run playwright install chromium`): quando o AWS WAF
 desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
 Às vezes o WAF não desafia nem o cliente de linha de comando e responde o
 formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
@@ -180,8 +180,6 @@ ado e inofensivo.
   PDF/opaco (nao-sanitizavel como texto) faz o script pular `documents/` com
   aviso, para nao vazar PII. Lista exata dos campos tocados vive no script.
 
-`auth_firefox()` esta **fora do escopo** dos contratos offline (depende de
-cookies reais do Firefox); candidato a cassette VCR na Fase 4 da #113.
 ### DataJud (CNJ)
 
 `tests/fixtures/capture/datajud.py` captura samples para o contrato de

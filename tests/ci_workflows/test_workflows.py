@@ -41,11 +41,8 @@ def pyproject():
 
 
 def extras_de_usuario():
-    """Os extras do pyproject.toml fora os internos (``dev``, ``docs``) e os aliases, que só repetem outro extra."""
-    return sorted(
-        nome for nome, deps in pyproject()["project"]["optional-dependencies"].items()
-        if nome not in EXTRAS_INTERNOS and any(Requirement(dep).name != "juscraper" for dep in deps)
-    )
+    """Os extras do pyproject.toml fora os internos (``dev``, ``docs``)."""
+    return sorted(nome for nome in pyproject()["project"]["optional-dependencies"] if nome not in EXTRAS_INTERNOS)
 
 
 # A única instalação fora do lock: a perna dos pisos troca as dependências da
@@ -165,6 +162,16 @@ def test_toda_dependencia_de_usuario_declara_piso():
     ]
     sem_piso = [dep for dep in deps if not any(spec.operator == ">=" for spec in Requirement(dep).specifier)]
     assert sem_piso == []
+
+
+def test_extras_de_usuario_sao_distintos_e_sem_alias():
+    # Um extra por recurso (CONTRIBUTING.md > Extra opcional ausente): o alias
+    # (``juscraper[outro]``) e o par de extras que instalam a mesma coisa
+    # confundem quem escolhe o que instalar.
+    extras = pyproject()["project"]["optional-dependencies"]
+    pacotes = {nome: frozenset(Requirement(dep).name for dep in extras[nome]) for nome in extras_de_usuario()}
+    assert [nome for nome, nomes in pacotes.items() if "juscraper" in nomes] == []
+    assert len(set(pacotes.values())) == len(pacotes), pacotes
 
 
 def test_todo_extra_de_usuario_tem_teste_com_o_pacote_real():

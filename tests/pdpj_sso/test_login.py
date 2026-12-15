@@ -295,7 +295,7 @@ def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
 
     assert str(erro.value) == (
         "O login pelo gov.br precisa do pacote opcional `playwright`. "
-        "Instale o extra que o traz: `pip install 'juscraper[govbr]'`. "
+        "Instale o extra que o traz: `pip install 'juscraper[navegador]'`. "
         "Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT."
     )
     assert erro.value.tribunal is None

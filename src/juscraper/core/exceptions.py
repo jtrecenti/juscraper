@@ -254,7 +254,7 @@ class ExtraAusenteError(_RecriaSemInit, ImportError):
 
     Attributes:
         pacote: Módulo que não pôde ser importado (``"playwright"``).
-        extra: Extra do juscraper que o traz (``"waf"``).
+        extra: Extra do juscraper que o traz (``"navegador"``).
         tribunal: Sigla do tribunal que precisou do pacote, ou ``None``
             quando o uso não é de um tribunal só (o login pelo gov.br).
     """

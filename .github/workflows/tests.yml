@@ -85,7 +85,7 @@ jobs:
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
       - name: Trocar as dependências e os extras de usuário pelos pisos
-        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra firefox --extra govbr --extra tls --extra waf "numpy==1.24.4"
+        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra navegador --extra tls "numpy==1.24.4"
       # --no-sync: sem ele, o uv run reinstalaria as versões do lock.
       # JUSCRAPER_EXIGE_EXTRAS: os testes de tests/test_extras_reais.py, que
       # pulam sem o extra, aqui reprovam.

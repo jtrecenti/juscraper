@@ -76,7 +76,7 @@ class STFScraper(HTTPScraper):
         Args:
             waf_token: Cookie ``aws-waf-token`` ja obtido. Sem ele, as
                 buscas vao sem cookie; se o WAF desafiar, o scraper obtem um com o
-                Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
+                Playwright (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
             verbose: Nivel de log.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de uma busca
                 e o começo da seguinte. Default ``1.0``.

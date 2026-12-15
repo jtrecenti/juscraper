@@ -96,8 +96,9 @@ dev = [
     # Apenas para testes-oráculo (test_ementa_paragrafos) e scripts de captura.
     "beautifulsoup4>=4.13.4",
 ]
-waf = [
-    # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).
+navegador = [
+    # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF
+    # (STF, TJPE) e conecta por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
     "playwright>=1.49",
 ]
 tls = [
@@ -105,18 +106,6 @@ tls = [
     # que não respondem ao `requests`. Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das
     # dependências.
     "curl_cffi>=0.7.3",
-]
-stf = [
-    # Alias de `waf`, mantido para quem ja instala `juscraper[stf]` desde a 0.4.0.
-    "juscraper[waf]",
-]
-firefox = [
-    # Lê os cookies do SSO da PDPJ no perfil do Firefox (`auth_firefox()` do JusBR).
-    "browser-cookie3>=0.20.1",
-]
-govbr = [
-    # Conexão por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
-    "playwright>=1.49",
 ]
 docs = [
     "quartodoc>=0.11.1",
@@ -128,11 +117,6 @@ captcha = [
     # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
     "txtcaptcha>=0.1.0",
 ]
-tjmg = [
-    # Alias de `captcha`, mantido para quem ja instala `juscraper[tjmg]`.
-    "juscraper[captcha]",
-]
-
 [project.urls]
 Homepage = "https://github.com/jtrecenti/juscraper"
 Documentation = "https://jtrecenti.github.io/juscraper/"
@@ -370,7 +354,7 @@ enable_error_code = ["ignore-without-code"]
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
 # instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
+module = ["nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

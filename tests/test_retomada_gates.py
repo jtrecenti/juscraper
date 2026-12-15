@@ -87,7 +87,6 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("pdpj", "contar"): _UMA_REQUISICAO,
     ("datajud", "contar_processos"): _CONTAGEM,
     ("jusbr", "auth"): _LOGIN,
-    ("jusbr", "auth_firefox"): _LOGIN,
     ("jusbr", "auth_govbr"): _LOGIN,
     ("pdpj", "auth"): _LOGIN,
     ("pdpj", "auth_govbr"): _LOGIN,
