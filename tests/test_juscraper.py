@@ -46,7 +46,7 @@ def test_import_juscraper_nao_carrega_os_raspadores():
         "print(sorted(m for m in sys.modules if m.startswith(('juscraper.courts', 'juscraper.aggregators'))))"
     )
     saida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, check=True
+        [sys.executable, "-c", codigo], capture_output=True, encoding="utf-8", check=True
     ).stdout
     assert saida.strip() == "[]"
 

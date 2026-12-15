@@ -366,7 +366,7 @@ def test_identidade_normaliza_so_o_campo_de_caminho():
 
 
 def test_pasta_com_outros_arquivos_levanta(tmp_path):
-    (tmp_path / "outro.txt").write_text("x")
+    (tmp_path / "outro.txt").write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="não é de uma retomada"):
         _baixar(tmp_path, _Portal())
     assert [p.name for p in tmp_path.iterdir()] == ["outro.txt"]  # nem a trava fica
@@ -943,7 +943,7 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_
         janela.gravar(1, _tabela("x"), (1, ["x"]))
 
     assert _tabelas_gravadas(tmp_path) == arquivos  # nada apagado; a unidade nova grava por cima da de mesmo número
-    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text().splitlines()]
+    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text(encoding="utf-8").splitlines()]
     assert linhas.count({"janela": "2024-01-01_2024-01-31", "descartar": True}) == 1
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None

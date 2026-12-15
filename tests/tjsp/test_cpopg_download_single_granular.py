@@ -377,7 +377,9 @@ def test_arquivo_salvo_ilegivel_nao_sai_erro_de_gravacao(tmp_path, contexto, moc
     """O ``OSError`` ao ler o processo já salvo não é erro de gravação: sai ``resposta_inesperada``."""
     sessao, _, extrair, _, diretorio = contexto
     diretorio.mkdir(parents=True)
-    (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(_processo('<div id="containerMovimentacoes"></div>'))
+    (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(
+        _processo('<div id="containerMovimentacoes"></div>'), encoding="utf-8",
+    )
     mocker.patch.object(Path, "read_text", side_effect=PermissionError(13, "Permission denied"))
     falhas = cpopg_download_html([CNJ], sessao, BASE, str(tmp_path), 0, extrair)
     assert falhas == {CNJ: "resposta_inesperada"}

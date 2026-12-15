@@ -193,7 +193,7 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
     # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
@@ -223,8 +223,7 @@ def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     assert prazo > 0
     # O `thread` encerra o worker do xdist e a pilha que ele imprime se perde.
     assert opcoes.get("timeout_method", "signal") == "signal"
-    jobs = [*workflow("tests.yml")["jobs"].items(), *workflow("tests-windows.yml")["jobs"].items()]
-    for nome, job in jobs:
+    for nome, job in workflow("tests.yml")["jobs"].items():
         for passo in job["steps"]:
             # O `uv run` separa o pytest da suíte do `echo "pytest: ..."` do job `obrigatorios`.
             if re.search(r"\buv run\b.*\bpytest\b", passo.get("run", "")):
@@ -531,8 +530,8 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
 
 
 def test_perna_do_windows_mostra_a_libxml2():
-    # Motivo no tests-windows.yml e em CONTRIBUTING.md > Tests.
-    (job,) = workflow("tests-windows.yml")["jobs"].values()
+    # Motivo no tests.yml e em CONTRIBUTING.md > Tests.
+    job = workflow("tests.yml")["jobs"]["pytest-windows"]
     assert job["runs-on"] == "windows-latest"
     runs = [passo.get("run", "") for passo in job["steps"]]
     assert any("etree.LIBXML_VERSION" in run for run in runs)

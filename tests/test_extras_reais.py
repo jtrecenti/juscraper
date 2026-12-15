@@ -14,11 +14,13 @@ Ver ``CONTRIBUTING.md`` > **Pisos das dependências**.
 """
 from __future__ import annotations
 
+import contextlib
 import gzip
 import importlib
 import inspect
 import os
 import socket
+import struct
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -29,6 +31,7 @@ import pytest
 import requests
 
 from juscraper.core.captcha import decifrar_captcha
+from juscraper.core.http import HTTPScraper
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 
 EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
@@ -170,6 +173,87 @@ def test_tls_navegador_traduz_os_erros_do_curl_cffi_instalado(portal, porta_muda
         with pytest.raises(requests.RequestException) as info:
             sessao_tls.get(url, timeout=prazo, proxies=proxies)
         assert type(info.value) is esperada, url
+
+
+def test_tls_navegador_usa_o_proxy_do_ambiente_so_quando_o_requests_usaria(portal, sessao_tls, monkeypatch):
+    for variavel in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+        monkeypatch.delenv(variavel, raising=False)
+        monkeypatch.delenv(variavel.upper(), raising=False)
+    # A libcurl lê ``http_proxy`` e ``ALL_PROXY`` (não ``HTTP_PROXY``) e ``no_proxy`` por conta própria.
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+    monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:1")
+    sessao_tls.trust_env = False
+    assert sessao_tls.get(f"{portal}/", timeout=(5, 5)).status_code == 200
+    # Com trust_env, o requests passa o proxy do ambiente, e o pedido sai por ele.
+    sessao_tls.trust_env = True
+    with pytest.raises(requests.exceptions.ProxyError):
+        sessao_tls.get(f"{portal}/", timeout=(5, 5))
+    # O no_proxy do ambiente pula o proxy do ambiente, mas não o que o pedido escolheu.
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    assert sessao_tls.get(f"{portal}/", timeout=(5, 5)).status_code == 200
+    with pytest.raises(requests.exceptions.ProxyError):
+        sessao_tls.get(f"{portal}/", timeout=(5, 5), proxies={"http": "http://127.0.0.1:1"})
+
+
+def _resetar(conexao: socket.socket) -> None:
+    """Fecha ``conexao`` com RST, e não com FIN."""
+    conexao.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    conexao.close()
+
+
+@contextlib.contextmanager
+def _servidor(*atendimentos: Callable[[socket.socket], None]) -> Iterator[str]:
+    """URL de um servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``."""
+    servidor = socket.create_server(("127.0.0.1", 0))
+    servidor.settimeout(5)
+
+    def atender() -> None:
+        for atendimento in atendimentos:
+            try:
+                conexao, _ = servidor.accept()
+            except OSError:
+                return
+            conexao.recv(65536)
+            atendimento(conexao)
+
+    threading.Thread(target=atender, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{servidor.getsockname()[1]}/"
+    finally:
+        servidor.close()
+
+
+def _responder(conexao: socket.socket) -> None:
+    conexao.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+    conexao.close()
+
+
+def _cortar_o_corpo(conexao: socket.socket) -> None:
+    conexao.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")
+    time.sleep(0.1)
+    _resetar(conexao)
+
+
+class _Raspador(HTTPScraper):
+    """``HTTPScraper`` mínimo, no perfil padrão, sem ``retry_on_connection_error``."""
+
+    def baixar(self, url: str) -> requests.Response:
+        return self._request_with_retry("GET", url, timeout=(5, 5))
+
+
+@pytest.mark.parametrize("fechar", [socket.socket.close, _resetar], ids=["sem-resposta", "reset"])
+def test_tls_navegador_conexao_fechada_pelo_servidor_repete_o_get_uma_vez(fechar, sessao_tls):
+    raspador = _Raspador()
+    raspador.session = sessao_tls
+    with _servidor(fechar, _responder) as url:
+        assert raspador.baixar(url).json() == {}
+
+
+def test_tls_navegador_reset_no_meio_do_corpo_e_corpo_incompleto(sessao_tls):
+    # Como no urllib3: os cabeçalhos chegaram, então não é a conexão fechada antes da resposta.
+    with _servidor(_cortar_o_corpo) as url, pytest.raises(requests.RequestException) as info:
+        sessao_tls.get(url, timeout=(5, 5))
+    assert type(info.value) is requests.exceptions.ChunkedEncodingError
 
 
 def _parametros(funcao: Callable[..., object]) -> set[str]:

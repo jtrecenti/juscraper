@@ -217,7 +217,7 @@ def test_listar_decisoes_preserva_paginas_se_parser_falha(temporarios, monkeypat
     with pytest.raises(ValueError, match="Falha de parsing") as captura:
         falcao.listar_decisoes("dano moral", paginas=1)
     arquivo, = temporarios.rglob("*.json")
-    assert json.loads(arquivo.read_text())["documentos"] == _sample("acordaos")["documentos"]
+    assert json.loads(arquivo.read_text(encoding="utf-8"))["documentos"] == _sample("acordaos")["documentos"]
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
 
 
@@ -254,7 +254,7 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
     arquivo, = tmp_path.rglob("*.json")
     assert arquivo.name == "acordaos_0001.json"
     pagina_1 = _documentos_da_pagina(_sample("acordaos")["documentos"], 1, TAMANHO_PADRAO)
-    assert json.loads(arquivo.read_text())["documentos"] == pagina_1
+    assert json.loads(arquivo.read_text(encoding="utf-8"))["documentos"] == pagina_1
 
 
 @responses.activate

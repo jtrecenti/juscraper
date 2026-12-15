@@ -1,6 +1,8 @@
 """Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca."""
 
 import argparse
+import io
+import os
 import re
 import shutil
 import subprocess
@@ -14,6 +16,19 @@ CORES_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # O Lizard aceita dispensa no fonte (#lizard forgives, forgive global) e não
 # tem opção que a desligue; o gate reprova a diretiva antes de medir.
 DISPENSA_LIZARD = re.compile(r"#\s*lizard\s*forgive", re.IGNORECASE)
+
+
+def executar_ferramenta(raiz: Path, comando: list[str]) -> subprocess.CompletedProcess[str]:
+    """Roda o Lizard ou o Complexipy em UTF-8, também no Windows.
+
+    No Windows, a saída para um pipe usa a página de código (cp1252), que não
+    tem o ✅ nem a seta do diff do Complexipy, e a ferramenta cai com
+    ``UnicodeEncodeError``.
+    """
+    return subprocess.run(
+        comando, cwd=raiz, check=False, capture_output=True, encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
 
 
 def executar_git(raiz: Path, *argumentos: str) -> str:
@@ -54,11 +69,14 @@ def conferir_dispensas(raiz: Path) -> list[str]:
 def conferir_ciclomatica(raiz: Path, excluidos: list[str]) -> list[str]:
     """Nenhuma função de src/ passa do teto, sem lista de exceções."""
     # Sem -W, o Lizard lê whitelizard.txt da raiz; a lista vazia desliga essa exceção.
-    with tempfile.NamedTemporaryFile("w", suffix=".txt") as lista_vazia:
+    # Pasta temporária, e não NamedTemporaryFile: o Windows não deixa o Lizard
+    # abrir o arquivo que o gate ainda mantém aberto.
+    with tempfile.TemporaryDirectory() as pasta:
+        lista_vazia = Path(pasta, "whitelizard.txt")
+        lista_vazia.touch()
         exclusoes = [argumento for caminho in excluidos for argumento in ("-x", f"{ALVO}/{caminho}")]
-        resultado = subprocess.run(
-            [sys.executable, "-m", "lizard", "-C", str(TETO), "-W", lista_vazia.name, *exclusoes, "-w", ALVO],
-            cwd=raiz, check=False, capture_output=True, text=True,
+        resultado = executar_ferramenta(
+            raiz, [sys.executable, "-m", "lizard", "-C", str(TETO), "-W", str(lista_vazia), *exclusoes, "-w", ALVO],
         )
     if resultado.returncode == 0:
         return []
@@ -72,12 +90,12 @@ def conferir_cognitiva(raiz: Path, base: str, excluidos: list[str]) -> list[str]
     comando = [
         executavel_complexipy(), ALVO, "-mx", str(TETO), "--diff", base, "--ratchet", "--no-ignore", *exclusoes,
     ]
-    resultado = subprocess.run([*comando, "--quiet"], cwd=raiz, check=False, capture_output=True, text=True)
+    resultado = executar_ferramenta(raiz, [*comando, "--quiet"])
     if resultado.returncode == 0:
         return []
     # Com --quiet o Complexipy não diz o que falhou. Sem ele, imprime a nota de
     # todas as funções antes do diff, e só o diff interessa a quem lê o erro.
-    detalhe = subprocess.run(comando, cwd=raiz, check=False, capture_output=True, text=True)
+    detalhe = executar_ferramenta(raiz, comando)
     saida = CORES_ANSI.sub("", detalhe.stdout + detalhe.stderr)
     inicio = saida.find("Complexity diff")
     return [saida[inicio:].strip() if inicio >= 0 else saida.strip()]
@@ -94,6 +112,10 @@ def conferir(raiz: Path, referencia: str) -> list[str]:
 
 def main() -> int:
     """Executa o mesmo controle no pre-commit e no CI."""
+    # A mensagem repete a saída das ferramentas (✅, seta), que a página de código do Windows não tem.
+    for saida in (sys.stdout, sys.stderr):
+        if isinstance(saida, io.TextIOWrapper):
+            saida.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-ref", default="origin/main", help="Base do PR disponível no Git local.")
     argumentos = parser.parse_args()

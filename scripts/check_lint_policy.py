@@ -69,7 +69,7 @@ def medir_regras(raiz: Path) -> list[dict]:
     resultado = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--config", "pyproject.toml",
          "--no-cache", "--output-format", "json", "src", "tests"],
-        cwd=raiz, check=False, capture_output=True, text=True,
+        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
     if resultado.returncode not in {0, 1}:
         raise ValueError(f"Ruff não conseguiu medir o código: {resultado.stderr.strip()}")
