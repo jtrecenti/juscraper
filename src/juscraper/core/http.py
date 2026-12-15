@@ -125,8 +125,10 @@ def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
     que o pedido sai por ela, reaproveitada do pool. O urllib3 a entrega como
     ``ProtocolError("Connection aborted.", RemoteDisconnected(...))`` (ou com
     ``ConnectionResetError``/``BrokenPipeError``), e o ``requests``, como
-    ``requests.ConnectionError``. Host fora do ar, conexão recusada e prazo de
-    conexão chegam como ``MaxRetryError`` e ficam de fora, assim como a queda
+    ``requests.ConnectionError``. O ``TLSNavegadorAdapter`` (``curl_cffi``)
+    põe a mesma causa, sem o ``ProtocolError``, em ``args[0]``. Host fora do
+    ar, conexão recusada e prazo de conexão chegam como ``MaxRetryError`` e
+    ficam de fora, assim como a queda
     no meio do corpo (``ChunkedEncodingError``). A exceção não diz se a
     conexão veio do pool: o reset numa conexão nova também conta, e ganha a
     mesma repetição única.
