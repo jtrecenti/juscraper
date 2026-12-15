@@ -607,7 +607,12 @@ A documentação completa está em <https://jtrecenti.github.io/juscraper/>:
 - [Setup and access](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
 - [STF collection and checkpoints](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
 - [O que os sistemas dos tribunais fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
+- [Uso responsável e aspectos jurídicos](https://jtrecenti.github.io/juscraper/uso-responsavel.html): LGPD, segredo de justiça, carga nos portais e limites dos dados coletados;
 - notebooks de exemplo por tribunal e agregador, na seção "Exemplos" da barra lateral do site.
+
+## Uso responsável
+
+O `juscraper` acessa apenas interfaces públicas dos tribunais e agregadores oficiais, com pausas entre requisições para evitar sobrecarga nos portais. Dados judiciais públicos continuam sujeitos à LGPD (Lei 13.709/2018), às regras de segredo de justiça e às normas setoriais aplicáveis a cada atividade; a responsabilidade pelo tratamento, armazenamento, anonimização e finalidade de uso dos dados coletados é de quem executa a coleta. Mais detalhes em [Uso responsável e aspectos jurídicos](https://jtrecenti.github.io/juscraper/uso-responsavel.html).
 
 ## Contribuição
 
