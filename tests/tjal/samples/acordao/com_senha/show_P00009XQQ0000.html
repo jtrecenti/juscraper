@@ -1,0 +1,3693 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+	
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+	
+
+
+
+
+
+
+
+
+    <script language="javascript" type="text/JavaScript"
+            src="https://www2.tjal.jus.br/sajcas/verificarLogin.js?script=1797033855244"></script>
+
+    <script language="javascript">
+        if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
+            var GATEWAY_TRUE = 'gateway=true', GATEWAY_FALSE = 'gateway=false';
+            var urlRetornoSistema = '';
+            if (urlRetornoSistema === '') {
+                urlRetornoSistema = window.location.href;
+            }
+
+            if (urlRetornoSistema.indexOf(GATEWAY_FALSE) !== -1) {
+                urlRetornoSistema = urlRetornoSistema.replace(GATEWAY_FALSE, GATEWAY_TRUE);
+            } else {
+                urlRetornoSistema.lastIndexOf('?') !== -1 ? urlRetornoSistema += '&' : urlRetornoSistema += '?';
+                urlRetornoSistema += GATEWAY_TRUE;
+            }
+
+            window.location.href = urlRetornoSistema;
+        }
+    </script>
+
+
+	<title>Portal de Serviços e-SAJ</title>
+	<!-- Adicionado aqui para não impactar mobile -->
+	<link rel="stylesheet" href="/cposg5/softheme/src/css/app.css">
+	<link rel="stylesheet" href="/cposg5/softheme/src/fonts/saj/styles.css">
+	<link rel="stylesheet" href="/cposg5/css/formulario.css" type="text/css"/>
+	<link rel="stylesheet" href="/cposg5/css/modal.css" type="text/css"/>
+
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2.css" type="text/css" >
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2-bootstrap.css" type="text/css">
+	<link rel="stylesheet" href="/cposg5/css/saj/select2/saj-select2.css">
+
+	
+ 
+<script>
+	window.saj = window.saj || {};
+	window.saj.env = window.saj.env || {};
+	window.saj.env.root = '/cposg5';
+	window.saj.env.css = '/cposg5/css';
+	window.saj.env.js = '/cposg5/js';
+	window.saj.env.imagens = '/cposg5/imagens';
+
+	window.saj.cpo = window.saj.cpo || {};
+	// transfere variavel se cpo esta rodando para totem
+	window.saj.cpo.totem = 'false' == 'true';
+
+	window.saj.cpo.instanciaConsulta = {
+		SG5: 'true' == 'true',
+		SG5TJ: 'false' == 'true',
+		SG5CR: 'true' == 'true',
+		value: 'SG5CR'
+	}; 
+</script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.min.js?n=1620728708"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.func_toggle.js?n=17c60944-6bf2-4cb6-a5b0-ee5dc673fd4e"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.blockUI.min.js?n=35bfb486-2bd6-459f-b6d7-afffb938afa2"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.browser.min.js?n=6bb85501-3d25-479e-b10e-e5969d9121a4"></script>
+
+	<script language="javascript" type="text/javascript" src="/cposg5/webjars/lodash/4.17.21/lodash.js?n=8f2ea1b4-61dc-41ef-8051-8ec8a26113a9"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/select2/select2.js?n=1e3efd51-c0e7-411b-aa14-03d04ce02864"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/webjars/select2/3.5.4/select2_locale_pt-BR.js?n=ac99162f-0af9-4398-a0d4-c0bd13d07181"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-select2.js?n=8321edb0-255e-4770-93a3-14a063869ad2"></script>
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-web-2.2.41-4.js?n=d2f3f322-c16c-4d72-8650-fb62ea38382d"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-tooltip.js?n=093fe000-821d-403b-99db-3e31eddd154b"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-popup-modal-1.0.0-1.js?n=3ade4679-eeba-4a43-8fda-3df292a54e34"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-browser.js?n=f5063850-7e13-4e8b-af31-4a73a23a3505"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-mascara-input.js?n=a80d9e25-d3ba-4b78-a31c-57d851c7b487"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-numeroProcesso.js?n=449f3c9b-cfe4-47b9-8ee0-61378e4531cb"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj-cpo-cbpesquisa.js?n=3374557194"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/acessibilidade/acessibilidade.js?n=d70ec104-c715-4390-a68c-779089e198e8"></script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/softheme/src/js/app.js?n=16289891"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.3/umd/popper.min.js?n=7abe36ea-960f-46ef-ab16-fbd4ec76d9f4" integrity="sha384-vFJXuSJphROIrBnz7yo7oB41mKfc8JzQZiCq4NCceLEaO4IHwicKwpJf9c9IpFgh" crossorigin="anonymous"></script>
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-beta.2/js/bootstrap.min.js?n=1791337263" integrity="sha384-alpBpkh1PFOepccYVYDB4do5UnbKysX5WZXm3XxPqe5iKTfUKjNkCk9SaVuEZflJ" crossorigin="anonymous"></script>
+
+	
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 115000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+	
+  	
+ 
+ 
+ 
+ 
+
+<input type="hidden" name="" value="" />
+
+ 
+
+
+
+
+
+
+
+
+<script>
+	window.saj.cpo = window.saj.cpo || {};
+	window.saj.cpo.urlBaseAcessoRecursoProcessoParaUsuario = '/cposg5/autorizarAcessoRecursoProcessoParaUsuario.do?processoPK.cdProcesso=P00009XQQ0000&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0001339-08.2008.8.02.0058&cdVara=13';
+	window.saj.cpo.urlBaseAcessoRecursoMidiaAudienciaProcessoParaUsuario= '/cposg5/autorizarAcessoRecursoAudienciaGravada.do?processoPK.cdProcesso=P00009XQQ0000&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0001339-08.2008.8.02.0058&cdVara=13';
+	window.saj.cpo.urlBaseAcessoRecursoProcessoComSenha = '/cposg5/autorizarAcessoRecursoProcessoPorSenha.do?processoPK.cdProcesso=P00009XQQ0000&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0001339-08.2008.8.02.0058';
+	window.saj.cpo.abrirAutorizarAcessoRecursoProcessoPorSenha = '/cposg5/abrirAutorizarAcessoRecursoProcessoPorSenha.do?processoPK.cdProcesso=P00009XQQ0000&processoPK.cdForo=900&processoPK.tpOrigemProcesso=2&processoPK.flOrigem=S&processoPK.aliasDaBase=SG5TJ&numeroProcesso=0001339-08.2008.8.02.0058';
+</script>
+
+		<script language="javascript" type="text/JavaScript" src="/cposg5/js/acessoRecurso-2.10.2-0.js?n=1201333206"></script>
+		<script language="javascript" type="text/JavaScript" src="/cposg5/js/acessoProcesso-2.10.2-0.js?n=1088446236"></script>
+	
+
+
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 50000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+
+  
+	<!-- Correção temporária do alinhamento do divisor de seção de formulário do SPW -->
+	<script type="text/javascript">
+		$(function(){$('td[background$="spw/fundo_subtitulo2.gif"]').attr('valign', 'top')});
+	</script>
+</head>
+
+
+  <script language="javascript" type="text/JavaScript">
+	  $.saj.acessoRecurso = {
+		  popupMensagem: {
+			  limitePastaDigital: 'false',
+			  titulo: 'Aviso:',
+			  texto: "Você atingiu o limite diário de acessos à pasta digital em processos que não está vinculado.",
+		  }
+	  };
+	  $.saj.acessoRecurso.tituloPopupRecebimentoIntimacao = 'Aviso de intimação';
+	  $.saj.getUrlParameter = function getUrlParameter(sParam) {
+		var sPageURL = decodeURIComponent(window.location.search.substring(1)), sURLVariables = sPageURL.split('&'), sParameterName, i;
+		for (i = 0; i < sURLVariables.length; i++) {
+			sParameterName = sURLVariables[i].split('=');
+				if (sParameterName[0] === sParam) {
+					return sParameterName[1] === undefined ? true : sParameterName[1];
+				}
+		}
+	  };
+  </script>
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="text/javascript">
+	(function($) {
+		$(function(){
+			var captcha = $.saj.getUrlParameter('uuidCaptcha');
+
+			if (!captcha) {
+				return;
+			}
+
+			var url = $('.processoPrinc').attr('href');
+			$('.processoPrinc').attr('href', url+'&uuidCaptcha='+captcha);
+
+			var $processoPaiApenso = $('.processoPaiApenso');
+            $processoPaiApenso.attr('href', $processoPaiApenso.attr('href') + '&uuidCaptcha=' + captcha);
+
+            var $incidente = $('.incidente');
+            $incidente.attr('href', $incidente.attr('href') + '&uuidCaptcha=' + captcha);
+		})
+	})(jQuery);
+</script>
+
+	
+		<input type="hidden" name="cdProcesso" value="P00009XQQ0000"/>
+	
+	
+
+
+
+
+<!-- HEADER-->
+<div class="unj-entity-header">
+
+	
+
+
+
+
+<div class="unj-entity-header__actions">
+    <div class="container">
+        <div class="row">
+            <div class="col-3 col-md-4">
+                <a href="javascript:history.back();" class="unj-link-back">
+                    <i class="icon-back"></i>
+                </a>
+            </div>
+            <div class="col-13 col-md-12 unj-ta-r">
+                <!-- Pasta digital -->
+                
+                	
+		       		<a class="linkPasta btn btn-secondary btn-space" id="pbVisualizarAutos" title="Pasta Digital" href="#" name="">
+				        Visualizar autos
+	      			</a>
+                
+                <!-- Peticionar -->
+                
+            </div>
+        </div>
+    </div>
+</div>
+
+	
+
+
+
+
+
+
+<div class="unj-entity-header__summary">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-13">
+                <!--principal -->
+                
+                    <span class="unj-larger-1 " id="numeroProcesso">
+                        0001339-08.2008.8.02.0058
+                    </span>
+                    
+                    
+                        <span class="unj-tag" id="situacaoProcesso">Baixado</span>
+                    
+                    
+                    
+                
+                <!-- incidente -->
+                
+                
+            </div>
+        </div>
+        <div class="row">
+            
+                <div class="col-md-3">
+                    <span class="unj-label">Classe</span>
+                    <div class="lh-1-1 line-clamp__2" id="classeProcesso"> <span title="Apelação Cível">Apelação Cível</span></div>
+                </div>
+            
+            
+                <div class="col-md-4">
+                    <span class="unj-label">
+                        Assunto
+                    </span>
+                    <div class="lh-1-1 line-clamp__2" id="assuntoProcesso"><span title="Perdas e Danos">Perdas e Danos</span></div>
+                </div>
+            
+            
+                <div class="col-md-3">
+                    <span class="unj-label">Seção</span>
+                    <div class="lh-1-1 line-clamp__2" id="secaoProcesso"> <span title="Tribunal de Justiça">Tribunal de Justiça</span></div>
+                </div>
+            
+            
+                <div class="col-md-3">
+                    <span class="unj-label">Órgão Julgador</span>
+                    <div class="lh-1-1 line-clamp__2" id="orgaoJulgadorProcesso"> <span title="3ª Câmara Cível">3ª Câmara Cível</span></div>
+                </div>
+            
+            
+                <div class="col-md-2">
+                    <span class="unj-label">Área</span>
+                    <div class="lh-1-1 line-clamp__2" id="areaProcesso"><span title="Cível">Cível</span></div>
+                </div>
+            
+            <!-- Processo principal -->
+            
+        </div>
+    </div>
+</div>
+
+	
+
+
+
+
+
+<div class="unj-entity-header__details">
+    <div class="container">
+        <div class="unj-ta-r">
+            <a href="#maisDetalhes" class="unj-link-collapse" data-toggle="collapse" aria-expanded="false" aria-controls="maisDetalhes">
+                <span class="unj-link-collapse__show">
+                    <i class="unj-link-collapse__icon glyph glyph-chevron-down"></i>
+                    Mais
+                </span>
+                <span class="unj-link-collapse__hide">
+                    <i class="unj-link-collapse__icon glyph glyph-chevron-up"></i>
+                    Recolher
+                </span>
+            </a>
+        </div>
+        <div id="maisDetalhes" class="collapse" aria-expanded="false">
+            <div class="row unj-row--border-top">
+                
+                
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Relator</span>
+                        <div class="line-clamp__2" id="relatorProcesso"><span title="DES. PAULO ZACARIAS DA SILVA">DES. PAULO ZACARIAS DA SILVA</span></div>
+                    </div>
+                
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Valor da ação</span>
+                        <div class="line-clamp__2" id="valorAcaoProcesso"><span title="52.341,00">52.341,00</span></div>
+                    </div>
+                
+                
+                
+                
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Origem</span>
+                        <div class="line-clamp__2"><span title="Comarca de Arapiraca / Foro de Arapiraca / 6ª Vara de Arapiraca / Cível Residual">Comarca de Arapiraca / Foro de Arapiraca / 6ª Vara de Arapiraca / Cível Residual</span></div>
+                    </div>
+                
+                
+                    <div class="col-lg-3 mb-2">
+                        <span class="unj-label">Volume / Apenso</span>
+                        <div class="line-clamp__2" id="volumeApensoProcesso"><span title="1 / 0">1 / 0</span></div>
+                    </div>
+                
+                
+                
+                
+                
+
+            </div>
+        </div>
+    </div>
+</div>
+
+</div>
+
+
+  <body>
+  <div class="div-conteudo container unj-mb-40">
+  	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+
+    
+
+
+
+<aside class="aside-nav aside-nav--left ">
+    <div class="aside-nav__inner">
+        <header class="aside-nav__main-menu__header"><span
+                class="aside-nav__main-menu__header__text">  Menu e-SAJ</span>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--light.png" alt="">
+            </a>
+        </header>
+        <nav class="aside-nav__main-menu">
+            <ul class="aside-nav__main-menu__list" id="conteudoMenuEsaj">
+            </ul>
+        </nav>
+        <div id="esaj-beta-switcher-placeholder"></div>
+    </div>
+</aside>
+<aside class="aside-nav aside-nav--right aside-nav__user ">
+    <div class="aside-nav__inner">
+        <div class="aside-nav__user__sign">
+            <div class="aside-nav__user__sign__brand">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/aside/brasoes/br-tjal.jpg" alt="">
+            </div>
+            <ul class="aside-nav__user__sign__list">
+                <li><span class="aside-nav__user__sign__place">Tribunal de Justiça do Estado de Alagoas</span></li>
+            </ul>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--dark.png" alt="">
+            </a>
+        </div>
+        <hr>
+        <div class="aside-nav__user__info">
+            <h4 class="aside-nav__user__title">Minha conta</h4>
+            <ul class="aside-nav__user__info__list">
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__name" id="menuNmUsuarioLogado"></span></li>
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__oab" id="menuUsuarioOabs">OAB: </span></li>
+            </ul>
+            <ul class="aside-nav__user__info__list-access">
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/esaj/cadastro.do">Meu perfil</a></li>
+                
+                    <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/caixapostal">Caixa Postal</a></li>
+                
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" id="logoutLink" href="#">Sair</a></li>
+            </ul>
+        </div>
+    </div>
+</aside>
+<header>
+    <link rel="shortcut icon" href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/clientes/AL/imagens/favicon.ico" type="image/x-icon"/>
+    <link href="https://www2.tjal.jus.br/esaj-layout/app.css" rel="stylesheet" type="text/css"/>
+    <nav class="header__navbar--normal">
+        
+        <a class="header__navbar__menu-hamburger open__aside-nav--left navbar-menu-hamburger__item__link">
+            <span class="menu-hamburger__alert" style="display:none;"></span>
+            <span class="glyph glyph-hamburger"></span>
+        </a>
+
+        <h1 class="header__navbar__title" href=""><a class="linkLogo" href="https://www2.tjal.jus.br/esaj-layout/redirecionarNovoEsaj.do"><strong>e-SAJ</strong></a> | Consulta de Processos de 2º Grau</h1>
+
+        <ul class="header__navbar__menu header__navbar__menu--right">
+            <li class="header__navbar__menu__item header__navbar__menu__item--initials">
+                <a class="header__navbar__brand__initials" href="http://www.tjal.jus.br"> TJAL </a>
+            </li>
+            <li class="header__navbar__menu__item header__navbar__menu__item--user">
+               <span class="header__navbar__name open__aside-nav--right">
+                     <span id="headerNmUsuarioLogado" class="header__navbar__name__text"></span>
+                     <span class="glyph glyph-contact header__navbar__name__icon"></span>
+               </span>
+            </li>
+        </ul>
+    </nav>
+</header>
+<div class="offcanvas-backdrop"></div>
+
+
+<script>
+    var dict = {
+        'certificado.tituloCertificadoDigital': 'Certificado digital',
+        'certificado.msgCarregandoCertificado': 'Carregando certificados...',
+        'certificado.msgNenhumCertificadoEncontrado': 'Nenhum certificado encontrado',
+        'certificado.msgErroCarregarCertificado': 'Erro ao carregar certificados',
+        'certificado.msgCertificadoExpirado': '[Expirado]',
+        'certificado.msgCertificadoNaoValido': '[Ainda não válido]',
+        'certificado.msgCertificadoNaoIcpBrasil': '[Não ICP-Brasil]',
+        'certificado.tituloProblemasAoAssinar': 'Falha de comunicação com o dispositivo de assinatura digital',
+
+        'label.contato': 'Contato',
+        'label.identificarSe': 'Identificar-se ',
+
+        'mensagem.aguarde': 'Por favor, aguarde.',
+        'mensagem.paginaNaoCarregada': 'Não foi possível carregar a página.',
+        'mensagem.marcarLido': 'Marcar como lido',
+        'mensagem.registrosSelecionados': 'Registros selecionados',
+        'mensagem.registroJaSelecionado': 'Este registro já está selecionado',
+
+        'mensagem.data.invalida': 'A data digitada é inválida.',
+        'mensagem.data.anoInvalido': 'O ano informado deve ser maior que',
+        'mensagem.data.mesInvalido': 'O mês não pode ser maior que 12.',
+        'mensagem.data.mes': 'O mês',
+        'mensagem.data.mesMaior29dias': 'não pode ter mais que 29 dias.',
+        'mensagem.data.mesMaior28dias': 'não pode ter mais que 28 dias.',
+        'mensagem.data.mesMaior31dias': 'não pode ter mais que 31 dias.',
+        'mensagem.data.mesMaior30dias': 'não pode ter mais que 30 dias.',
+
+        'mensagem.email.invalido': 'O formato do endereço de e-mail não é válido. Verifique se ele tem o formato "usuario@dominio".',
+        'mensagem.email.caracteresInvalidos': 'O endereço de e-mail possui caracteres inválidos',
+        'mensagem.email.usuarioInvalido': 'O formato do usuário informado no endereço de e-mail não é válido.',
+        'mensagem.email.ipInvalido': 'O endereço IP informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioInvalido': 'O formato do domínio informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioIncompleto': 'O domínio informado no endereço de e-mail deve possuir pelo menos duas partes. Por exemplo: "usuario@empresa.com.br".',
+
+        'mensagem.texto.tamanhoInvalido': 'O tamanho do texto digitado é maior do que o tamanho permitido. Tamanho permitido:',
+        'mensagem.texto.caracter': 'O caracter',
+        'mensagem.texto.caracterPosicaoInvalida': 'não está permitido na posição',
+
+        'mensagem.numero.numeroInvalido': 'O valor digitado não é um número válido.',
+        'mensagem.numero.numeroNaoPodeCasasDecimais': 'O número não pode conter casas decimais',
+        'mensagem.numero.numeroCasaDecimaisInvalidas': 'O número de casas decimais é inválido. O número pode conter apenas',
+        'mensagem.numero.casaDecimais': 'casas decimais',
+        'mensagem.numero.numeroInteiroInvalido': 'O número de dígitos inteiros é inválido. O número pode conter apenas',
+        'mensagem.numero.digitosInteiros': 'dígitos inteiros',
+        'mensagem.numero.numeroTamanhoInvalido': 'O número digitado não pode ser maior que',
+        'mensagem.numero.numeroZeroInvalido': 'O número digitado deve ser diferente de zero.'
+    }
+</script>
+
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.urlNovoMenuHtml = 'https://www2.tjal.jus.br/esaj-layout/menuPortalV2Html.do?servico=190301';
+
+    var appEsajCas = appEsajCas || {};
+    appEsajCas.urlServicoConteudoIdentificacao = 'https://www2.tjal.jus.br/sajcas/conteudoIdentificacaoJson?script=1796972556066&retorno=' + encodeURIComponent(location.href);
+</script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/portalV2-bundle.js?n=806192629"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/softplan-websigner-2.5.1.js?n=736057767"></script>
+
+<script src="https://www2.tjal.jus.br/sajcas/seletorVersaoBeta.js?n=25a70215-13f6-40eb-82b2-85620e647f9e&versao=2"></script>
+<script>
+    function exibirLibras() {
+        document.getElementById("gifLibras").style.display = 'block';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'static');
+        mudarPosicao(cel2, 'static');
+    }
+    function ocultarLibras() {
+        document.getElementById("gifLibras").style.display = 'none';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'relative');
+        mudarPosicao(cel2, 'relative');
+    }
+
+    function mudarPosicao(coll, posicao) {
+        if (!coll) {
+            return;
+        }
+        for (var i = 0, len = coll.length; i < len; i++) {
+            coll[i].style["position"] = posicao;
+        }
+    }
+</script>
+
+	
+
+
+
+
+		
+			
+				
+					
+			  	
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Apensos / Vinculados</h2>
+		
+	
+</div>
+	<!--  Tabela de (apensos) -->
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+		
+			
+			
+				<tr>
+					 <td colspan="3" align="left" id="dadosApensosNaoDisponiveis">Não há processos apensos ou vinculados para este processo.</td>
+				</tr>
+			
+		
+	</table>
+	<!-- Tabela de (apensos) -->
+	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Números de 1ª Instância</h2>
+		
+	
+</div>
+
+
+<table  style="margin-left:15px; margin-top:1px;"  align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+  
+  	
+	  <tr class="label"> 
+	    <td align="left" valign="top" width="200" >Nº de 1ª instância</td>
+		<td align="left" valign="top" width="250" >Foro</td>
+		<td align="left" valign="top" width="200" >Vara</td>
+		<td align="left" valign="top" width="250" >Juiz</td>
+		<td align="left" valign="top" width="*" >Obs.</td>
+	  </tr>
+	  <tr class="fundoEscuro" height="2" >
+		<td></td>
+		<td></td>
+		<td></td>
+		<td></td>
+		<td></td>
+	  </tr>
+  	
+  	
+  
+</table>
+
+
+
+<table style="margin-left:15px; margin-top:1px;"  align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+	  <tr class="fundoClaro"> 
+	    <td align="left" valign="top" width="200">
+			
+				
+					<a href="https://www2.tjal.jus.br/cpopg/show.do?processo.codigo=1M0000HSM0000" target="_blank">0001339-08.2008.8.02.0058</a> (Principal)
+				
+				
+			
+	    </td>
+		<td align="left" valign="top" width="250">
+	      Foro de Arapiraca
+	    </td>
+		<td align="left" valign="top" width="200">
+	      6ª Vara de Arapiraca / Cível Residual
+	    </td>
+	    <td align="left" valign="top" width="250">
+	      -
+		</td>
+		<td align="left" valign="top">
+	      -
+		</td>
+	  </tr>
+			
+</table>
+
+			  	
+			  	
+			
+	  	
+			
+				
+				
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+		
+		
+	
+
+	
+		
+		
+			<h2 class="subtitle">Partes do Processo</h2>
+		
+	
+</div>
+
+<!--  cabecalho da tabela de lista (partes) -->
+
+
+<!--  dados da lista partes principais (partes) -->
+<table id="tablePartesPrincipais" style="margin-left:15px; margin-top:1px;" align="center" border="0" cellPadding="0" cellSpacing="0" width="98%">
+	
+			
+
+
+
+
+
+
+
+	
+		
+	
+	
+	
+	
+
+
+<tr class="fundoClaro poloAtivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Apelante:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Severino Ribeiro da Silva
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Eliane Pereira de Lazari
+			  
+		  
+		  <input type="hidden" value="8341AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Cláudio José Ferreira de Lima Canuto
+			  
+		  
+		  <input type="hidden" value="5128AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Cláudio José Ferreira de Lima Canuto
+			  
+		  
+		  <input type="hidden" value="5821AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Ely Karine Oliveira Félix Simões
+			  
+		  
+		  <input type="hidden" value="8048AL">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+	
+			
+
+
+
+
+
+
+
+	
+	
+		
+	
+	
+	
+
+
+<tr class="fundoClaro poloPassivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Apelada:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Expresso Figueiredo Ltda
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Genilson José Amorim de Carvalho
+			  
+		  
+		  <input type="hidden" value="5423AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Filipe Tiago Canuto Francisco
+			  
+		  
+		  <input type="hidden" value="8554AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Hérica das Graças Martins
+			  
+		  
+		  <input type="hidden" value="75318MG">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Antônio  Elias Nahas
+			  
+		  
+		  <input type="hidden" value="75360MG">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Marcus Fabrício Matos Barboza
+			  
+		  
+		  <input type="hidden" value="8039AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Herica das Gracas Martins
+			  
+		  
+		  <input type="hidden" value="183287RJ">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+	
+			
+
+
+
+
+
+
+
+	
+	
+	
+	
+		
+	
+
+
+<tr class="fundoClaro poloTestemunha">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Testemunha:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Ronaldo Ângelo de Souza
+			  
+		  
+	     
+      
+ 	  
+	  
+      
+  	 </td>
+</tr>
+
+	
+</table>	
+
+
+	<!--  dados da lista todas as partes (partes) -->
+	<table id="tableTodasPartes" style="margin-left:15px; margin-top:1px; display: none; " align="center" width="98%" border="0" cellspacing="0" cellpadding="0"  >
+		
+			
+
+
+
+
+
+
+
+	
+		
+	
+	
+	
+	
+
+
+<tr class="fundoClaro poloAtivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Apelante:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Severino Ribeiro da Silva
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Eliane Pereira de Lazari
+			  
+		  
+		  <input type="hidden" value="8341AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Cláudio José Ferreira de Lima Canuto
+			  
+		  
+		  <input type="hidden" value="5128AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Cláudio José Ferreira de Lima Canuto
+			  
+		  
+		  <input type="hidden" value="5821AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Ely Karine Oliveira Félix Simões
+			  
+		  
+		  <input type="hidden" value="8048AL">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+		
+			
+
+
+
+
+
+
+
+	
+	
+		
+	
+	
+	
+
+
+<tr class="fundoClaro poloPassivo">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Apelada:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Expresso Figueiredo Ltda
+			  
+		  
+	     
+      
+ 	  
+	  
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Genilson José Amorim de Carvalho
+			  
+		  
+		  <input type="hidden" value="5423AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Filipe Tiago Canuto Francisco
+			  
+		  
+		  <input type="hidden" value="8554AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Hérica das Graças Martins
+			  
+		  
+		  <input type="hidden" value="75318MG">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Antônio  Elias Nahas
+			  
+		  
+		  <input type="hidden" value="75360MG">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogado:&nbsp</span>
+		  
+			  
+			  
+				  Marcus Fabrício Matos Barboza
+			  
+		  
+		  <input type="hidden" value="8039AL">&nbsp;
+   	 	 
+      
+   	 	 <br/><span class="mensagemExibindo">Advogada:&nbsp</span>
+		  
+			  
+			  
+				  Herica das Gracas Martins
+			  
+		  
+		  <input type="hidden" value="183287RJ">&nbsp;
+   	 	 
+      
+      
+  	 </td>
+</tr>
+
+		
+			
+
+
+
+
+
+
+
+	
+	
+	
+	
+		
+	
+
+
+<tr class="fundoClaro poloTestemunha">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Testemunha:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Ronaldo Ângelo de Souza
+			  
+		  
+	     
+      
+ 	  
+	  
+      
+  	 </td>
+</tr>
+
+		
+			
+
+
+
+
+
+
+
+	
+	
+	
+	
+		
+	
+
+
+<tr class="fundoClaro poloTestemunha">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Testemunha:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Joaquim Pereira de Figueiredo
+			  
+		  
+	     
+      
+ 	  
+	  
+      
+  	 </td>
+</tr>
+
+		
+			
+
+
+
+
+
+
+
+	
+	
+	
+	
+		
+	
+
+
+<tr class="fundoClaro poloTestemunha">
+    <td valign="top" width="141" style="padding-bottom: 5px" class="label">
+      <span class="mensagemExibindo tipoDeParticipacao">Testemunha:&nbsp;</span>
+    </td>
+    <td width="*" align="left" style="padding-bottom: 5px" class="nomeParteEAdvogado">
+	  
+		  
+			  
+			  
+				  Gustavo Julio Soares Teixeira
+			  
+		  
+	     
+      
+ 	  
+	  
+      
+  	 </td>
+</tr>
+
+		
+	</table>
+	<div id="divLinksTituloBlocoPartes" style="text-align:right">
+        
+
+
+
+
+
+
+
+<input id="mensagemNaoExibidapartes" type="hidden" value=""/>
+<input id="linkNaoExibidopartes" type="hidden" value="Recolher"/>
+
+<span id="mensagensExibindopartes" class="mensagemExibindo">
+
+</span> &nbsp;
+<a id="linkpartes" href="javascript:" class="linkNaoSelecionado unj-link-collapse">
+    <span id="setasDireitapartes" class="setasDireita">
+        <i class="unj-link-collapse__icon glyph glyph-chevron-down"></i>
+    </span>
+    Mais</a>
+
+<script>
+	$(function() {
+		var controlarLink = function() {
+			var $linkNaoExibido = $('input#linkNaoExibidopartes');
+			var conteudoLinkNaoApresentado = $linkNaoExibido.val();
+			var $link = $('a#linkpartes');
+
+			$linkNaoExibido.val($link.html());
+			$link.html(conteudoLinkNaoApresentado);
+		};
+
+		var controlarMensagem = function() {
+			var $mensagemNaoExibida = $('input#mensagemNaoExibidapartes');
+			var $spanMensagem = $('span#mensagensExibindopartes');
+			var mensagemExibida = $spanMensagem.html();
+			var mensagemNaoExibida = $mensagemNaoExibida.val();
+
+			$spanMensagem.html(mensagemNaoExibida);
+			$mensagemNaoExibida.val(mensagemExibida);
+		};
+
+		var controlarMensagemLink = function() {
+			controlarMensagem();
+			controlarLink();
+		};
+
+		var esconderElementosExtrasMostrarDefault = function() {
+			$('#tableTodasPartes').hide();
+			$('#tablePartesPrincipais').show();
+		};
+
+		var mostrarElementosExtrasEsconderDefault = function() {
+			$('#tablePartesPrincipais').hide();
+			$('#tableTodasPartes').show();
+		};
+
+		var initPagina = function() {
+            var setasDireita = '<span id="setasDireitapartes" class="setasDireita"><i class="unj-link-collapse__icon glyph glyph-chevron-up"></i></span>';
+			var $linkEscondido = $('input#linkNaoExibidopartes');
+			$linkEscondido.val(setasDireita+$linkEscondido.val());
+		};
+
+		var bindLink = function() {
+			var $link = $('a#linkpartes');
+			$link.funcToggle('click', mostrarElementosExtrasEsconderDefault, esconderElementosExtrasMostrarDefault);
+			$link.bind('click', controlarMensagemLink);
+		};
+
+		initPagina();
+		bindLink();
+		esconderElementosExtrasMostrarDefault();
+	});
+</script>
+
+    </div>
+
+
+			  	
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+		  			
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+		
+		
+	
+
+	
+		
+		
+			<h2 class="subtitle">Movimentações</h2>
+		
+	
+</div>
+
+ 
+	
+
+<table  style="margin-left:15px; margin-top:1px;" align="center" border="0" cellPadding="0" cellSpacing="0" width="98%">
+	
+		
+			<thead>
+				<tr> 
+				  <th width="120" class="label" style="vertical-align: bottom">Data</th>
+				  <th vAlign="middle" width="20" aria-hidden="true">&nbsp;</th>
+				  <th vAlign="middle"  class="label">Movimento</th>
+				</tr>
+				<tr class="fundoEscuro" height="2" aria-hidden="true">
+					<td></td>
+					<td></td>
+					<td></td>
+				</tr>
+			</thead>
+
+			
+			<tbody id="tabelaUltimasMovimentacoes">
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=25"
+               name="M" cdDocumento="25"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 25)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=25"
+                   name="M"
+                   cdDocumento="25"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 25)">
+                    Certidão de Envio ao 1º Grau
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Fa&ccedil;o remessa dos presentes autos &agrave; Origem.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Baixa Definitiva
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=23"
+               name="M" cdDocumento="23"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 23)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=23"
+                   name="M"
+                   cdDocumento="23"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 23)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Certifico para os devidos fins, que decorreu o prazo legal sem que fossem interpostos recursos ao v. Ac&oacute;rd&atilde;o/Decis&atilde;o Monocr&aacute;tica, e fa&ccedil;o baixar estes autos ao Exmo(a). Juiz(a). da 6&ordf; Vara de Arapiraca / C&iacute;vel Residual.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        31/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 30/10/2025
+Tipo de publica&ccedil;&atilde;o: Intima&ccedil;&atilde;o de Ac&oacute;rd&atilde;o
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 3892'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        30/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=20"
+               name="M" cdDocumento="20"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 20)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=20"
+                   name="M"
+                   cdDocumento="20"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 20)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Poder Judici&aacute;rio Tribunal de Justi&ccedil;a do Estado de Alagoas Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico Nacional Certid&atilde;o de Publica&ccedil;&atilde;o Intima&ccedil;&atilde;o N&uacute;mero do Processo: 0001339-08.2008.8.02.0058 Classe: Apela&ccedil;&atilde;o C&iacute;vel &Oacute;rg&atilde;o: 3&ordf; C&acirc;mara C&iacute;vel Tipo de documento: Intima&ccedil;&atilde;o Publicado em: 31/10/2025 Disponibilizado no DJEN: no dia &uacute;til anterior a data da publica&ccedil;&atilde;o Teor da Comunica&ccedil;&atilde;o N&ordm; 0001339-08.2008.8.02.0058 - Apela&ccedil;&atilde;o C&iacute;vel - Foro de Arapiraca - Apelante: Severino Ribeiro da Silva. Advogados: Eliane Pereira de Lazari (OAB: 8341/AL) e outros. Apelada: Expresso Figueiredo Ltda. Advogados: Genilson Jos&eacute; Amorim de Carvalho (OAB: 5423/AL) e outros. - Des. Des. Paulo Zacarias da Silva - ''Nos autos de n. 0001339-08.2008.8.02.0058 em que figuram como parte recorrente Severino Ribeiro da Silva e como parte recorrida Expresso Figueiredo Ltda, ACORDAM os membros da 3&ordf; C&acirc;mara C&iacute;vel do Tribunal de Justi&ccedil;a de Alagoas, em CONHECER do recurso para, no m&eacute;rito, DAR-LHE PROVIMENTO, nos termos do voto do relator.'' De acordo com as disposi&ccedil;&otilde;es dos artigos 4&ordm;, &sect;3&ordm;, da Lei 11.419, de 19 de dezembro de 2006, 224 do C&oacute;digo de Processo Civil e das Resolu&ccedil;&otilde;es 455/2022 c/c 569/2024, ambas do CNJ, a contagem do prazo ter&aacute; in&iacute;cio no primeiro dia &uacute;til que seguir ao da publica&ccedil;&atilde;o.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+			</tbody>
+			
+			
+			<tbody style="display: none;" id="tabelaTodasMovimentacoes">
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=25"
+               name="M" cdDocumento="25"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 25)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=25"
+                   name="M"
+                   cdDocumento="25"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 25)">
+                    Certidão de Envio ao 1º Grau
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Fa&ccedil;o remessa dos presentes autos &agrave; Origem.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Baixa Definitiva
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        02/12/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=23"
+               name="M" cdDocumento="23"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 23)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=23"
+                   name="M"
+                   cdDocumento="23"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 23)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Certifico para os devidos fins, que decorreu o prazo legal sem que fossem interpostos recursos ao v. Ac&oacute;rd&atilde;o/Decis&atilde;o Monocr&aacute;tica, e fa&ccedil;o baixar estes autos ao Exmo(a). Juiz(a). da 6&ordf; Vara de Arapiraca / C&iacute;vel Residual.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        31/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 30/10/2025
+Tipo de publica&ccedil;&atilde;o: Intima&ccedil;&atilde;o de Ac&oacute;rd&atilde;o
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 3892'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        30/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=20"
+               name="M" cdDocumento="20"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 20)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=20"
+                   name="M"
+                   cdDocumento="20"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 20)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Poder Judici&aacute;rio Tribunal de Justi&ccedil;a do Estado de Alagoas Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico Nacional Certid&atilde;o de Publica&ccedil;&atilde;o Intima&ccedil;&atilde;o N&uacute;mero do Processo: 0001339-08.2008.8.02.0058 Classe: Apela&ccedil;&atilde;o C&iacute;vel &Oacute;rg&atilde;o: 3&ordf; C&acirc;mara C&iacute;vel Tipo de documento: Intima&ccedil;&atilde;o Publicado em: 31/10/2025 Disponibilizado no DJEN: no dia &uacute;til anterior a data da publica&ccedil;&atilde;o Teor da Comunica&ccedil;&atilde;o N&ordm; 0001339-08.2008.8.02.0058 - Apela&ccedil;&atilde;o C&iacute;vel - Foro de Arapiraca - Apelante: Severino Ribeiro da Silva. Advogados: Eliane Pereira de Lazari (OAB: 8341/AL) e outros. Apelada: Expresso Figueiredo Ltda. Advogados: Genilson Jos&eacute; Amorim de Carvalho (OAB: 5423/AL) e outros. - Des. Des. Paulo Zacarias da Silva - ''Nos autos de n. 0001339-08.2008.8.02.0058 em que figuram como parte recorrente Severino Ribeiro da Silva e como parte recorrida Expresso Figueiredo Ltda, ACORDAM os membros da 3&ordf; C&acirc;mara C&iacute;vel do Tribunal de Justi&ccedil;a de Alagoas, em CONHECER do recurso para, no m&eacute;rito, DAR-LHE PROVIMENTO, nos termos do voto do relator.'' De acordo com as disposi&ccedil;&otilde;es dos artigos 4&ordm;, &sect;3&ordm;, da Lei 11.419, de 19 de dezembro de 2006, 224 do C&oacute;digo de Processo Civil e das Resolu&ccedil;&otilde;es 455/2022 c/c 569/2024, ambas do CNJ, a contagem do prazo ter&aacute; in&iacute;cio no primeiro dia &uacute;til que seguir ao da publica&ccedil;&atilde;o.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Julgado Sessão Presencial
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        29/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=18"
+               name="M" cdDocumento="18"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 18)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=18"
+                   name="M"
+                   cdDocumento="18"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 18)">
+                    Conhecido o recurso de
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Nos autos de n. 0001339-08.2008.8.02.0058 em que figuram como parte recorrente Severino Ribeiro da Silva e como parte recorrida Expresso Figueiredo Ltda, ACORDAM os membros da 3&ordf; C&acirc;mara C&iacute;vel do Tribunal de Justi&ccedil;a de Alagoas, em CONHECER do recurso para, no m&eacute;rito, DAR-LHE PROVIMENTO, nos termos do voto do relator.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        24/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=17"
+               name="M" cdDocumento="17"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 17)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=17"
+                   name="M"
+                   cdDocumento="17"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 17)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Certifico que a 3&ordf; C&acirc;mara C&iacute;vel, em Sess&atilde;o Ordin&aacute;ria hoje realizada, assim decidiu: sustenta&ccedil;&atilde;o oral da advogada Herica das Gra&ccedil;as Martins, pela parte apelada. &Agrave; unanimidade de votos, em CONHECER do recurso para, no m&eacute;rito, por id&ecirc;ntica vota&ccedil;&atilde;o, DAR-LHE PROVIMENTO, nos termos do voto do relator. Participaram da sess&atilde;o de julgamento: Des. Paulo Zacarias da Silva, Des. Alcides Gusm&atilde;o da Silva e Ju&iacute;za Conv. Adriana Carla Feitosa Martins. Presidiu a sess&atilde;o o Exmo. Senhor Des. Alcides Gusm&atilde;o da Silva. Para constar lavro a presente certid&atilde;o, do que dou f&eacute;. Macei&oacute;, 23 de outubro de 2025. Giulliane Ferreira Rodrigues Silva Secret&aacute;ria da 3&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        23/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Julgado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">sustenta&ccedil;&atilde;o oral da advogada Herica das Gra&ccedil;as Martins, pela parte apelada. &Agrave; unanimidade de votos, em CONHECER do recurso para, no m&eacute;rito, por id&ecirc;ntica vota&ccedil;&atilde;o, DAR-LHE PROVIMENTO, nos termos do voto do relator </span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        14/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 13/10/2025
+Tipo de publica&ccedil;&atilde;o: Despacho
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 3881'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        13/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=15"
+               name="M" cdDocumento="15"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 15)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=15"
+                   name="M"
+                   cdDocumento="15"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 15)">
+                    Certidão Emitida
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Apela&ccedil;&atilde;o C&iacute;vel n&ordm; 0001339-08.2008.8.02.0058 Relator: Des. Paulo Zacarias da Silva Apelante: Severino Ribeiro da Silva. Advogada: Eliane Pereira de Lazari (OAB: 8341/AL). Advogada: Ely Karine Oliveira F&eacute;lix Sim&otilde;es (OAB: 8048/AL). Advogado: Cl&aacute;udio Jos&eacute; Ferreira de Lima Canuto (OAB: 5821/AL). Apelada: Expresso Figueiredo Ltda. Advogado: Genilson Jos&eacute; Amorim de Carvalho (OAB: 5423/AL). Advogado: Filipe Tiago Canuto Francisco (OAB: 8554/AL). Advogado: H&eacute;rica das Gra&ccedil;as Martins (OAB: 75318/MG). Advogado: Ant&ocirc;nio Elias Nahas (OAB: 75360/MG). Advogado: Marcus Fabr&iacute;cio Matos Barboza (OAB: 8039/AL). Advogada: Herica das Gracas Martins (OAB: 183287/RJ). Testemunha: Ronaldo &Acirc;ngelo de Souza. Testemunha: Gustavo Julio Soares Teixeira. Testemunha: Joaquim Pereira de Figueiredo. CERTID&Atilde;O Certifico que o presente processo foi inclu&iacute;do na pauta de julgamento do dia 23 (vinte e tr&ecirc;s) de outubro de 2025 (dois mil e vinte e cinco), disponibilizada no Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico no dia 13 (treze) de outubro de 2025 (dois mil e vinte e cinco). Certifico, ainda, que o Sistema de inscri&ccedil;&atilde;o de sustenta&ccedil;&atilde;o oral est&aacute; dispon&iacute;vel no endere&ccedil;o http://sadv.tjal.jus.br/login nos moldes do Regimento Interno e do Ato Normativo n.&ordm; 24/ 2024. Certifico, ademais, que, em caso de adiamento do julgamento, o interessado ter&aacute; que realizar nova inscri&ccedil;&atilde;o. Certifico, por fim, que a Defensoria P&uacute;blica do Estado de Alagoas, a Procuradoria Geral do Estado de Alagoas, a Procuradoria Geral de Justi&ccedil;a do Estado de Alagoas, a Procuradoria Geral do Munic&iacute;pio de Macei&oacute;, e as Procuradorias dos Munic&iacute;pios de Rio Largo, Pilar, Atalaia e Maribondo, bem como a Procuradoria da Uni&atilde;o em Alagoas, foram intimados(as) eletronicamente por meio de seus e-mails institucionais da pauta de julgamento da 25&ordf; Sess&atilde;o Ordin&aacute;ria da 3&ordf; C&acirc;mara C&iacute;vel do Tribunal de Justi&ccedil;a do Estado de Alagoas, a realizar-se no dia 23 de outubro de 2025, &agrave;s 9h30 (nove horas e trinta minutos), nos termos do Ato Normativo n.&ordm; 11/2023, conforme e-mail anexo ao processo n.&ordm; 0802865-58.2025.8.02.0000, &agrave;(s) p&aacute;gina(s) 126. Macei&oacute;, 13 de outubro de 2025. Giulliane Ferreira Rodrigues Silva Secret&aacute;ria da 3&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        13/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=13"
+               name="M" cdDocumento="13"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 13)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=13"
+                   name="M"
+                   cdDocumento="13"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 13)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Poder Judici&aacute;rio Tribunal de Justi&ccedil;a do Estado de Alagoas Di&aacute;rio de Justi&ccedil;a Eletr&ocirc;nico Nacional Certid&atilde;o de Publica&ccedil;&atilde;o Intima&ccedil;&atilde;o N&uacute;mero do Processo: 0001339-08.2008.8.02.0058 Classe: Apela&ccedil;&atilde;o C&iacute;vel &Oacute;rg&atilde;o: 3&ordf; C&acirc;mara C&iacute;vel Tipo de documento: Intima&ccedil;&atilde;o Publicado em: 14/10/2025 Disponibilizado no DJEN: no dia &uacute;til anterior a data da publica&ccedil;&atilde;o Teor da Comunica&ccedil;&atilde;o N&ordm; 0001339-08.2008.8.02.0058 - Apela&ccedil;&atilde;o C&iacute;vel - Foro de Arapiraca - Apelante: Severino Ribeiro da Silva. Advogados: Eliane Pereira de Lazari (OAB: 8341/AL) e outros. Apelada: Expresso Figueiredo Ltda. Advogados: Genilson Jos&eacute; Amorim de Carvalho (OAB: 5423/AL) e outros. - Des. Des. Paulo Zacarias da Silva - ''Torno p&uacute;blico, para ci&ecirc;ncia das partes e dos interessados, a teor do art. 383 e 394 do Provimento n.&ordm; 13/2023, que: 1) o presente processo foi inclu&iacute;do na pauta de julgamento do dia 23/10/2025 &agrave;s 09:30. 2) o edital da referida pauta de julgamento estar&aacute; disponibilizado no Di&aacute;rio da Justi&ccedil;a Eletr&ocirc;nico e poder&aacute; ser consultado no link: https://www2.tjal.jus.br/pauta-julgamento/consulta 3) os entes p&uacute;blicos ser&atilde;o intimados(as) eletronicamente, por meio de seus e-mails institucionais, de todo o teor do edital da pauta de julgamento supracitado, quando interessados. 4)O sistema de inscri&ccedil;&atilde;o de sustenta&ccedil;&atilde;o oral por meio de videoconfer&ecirc;ncia est&aacute; dispon&iacute;vel no endere&ccedil;ohttp://sadv.tjal.jus.br/login, at&eacute; 48h (quarenta e oito horas) &uacute;teis anteriores ao in&iacute;cio da sess&atilde;o, nos moldes do Regimento Interno e do Ato Normativo n.&ordm; 24/2024. 5) em caso de adiamento do julgamento do processo, o mesmo entrar&aacute; na pauta em mesa da sess&atilde;o subsequente e o interessado ter&aacute; que realizar nova inscri&ccedil;&atilde;o para sustenta&ccedil;&atilde;o oral. Publique-se. Intimem-se. Macei&oacute;, 10 de outubro de 2025. Giulliane Ferreira Rodrigues Silva Secret&aacute;rio(a) do(a) 3&ordf; C&acirc;mara C&iacute;vel'' De acordo com as disposi&ccedil;&otilde;es dos artigos 4&ordm;, &sect;3&ordm;, da Lei 11.419, de 19 de dezembro de 2006, 224 do C&oacute;digo de Processo Civil e das Resolu&ccedil;&otilde;es 455/2022 c/c 569/2024, ambas do CNJ, a contagem do prazo ter&aacute; in&iacute;cio no primeiro dia &uacute;til que seguir ao da publica&ccedil;&atilde;o.'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        10/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=12"
+               name="M" cdDocumento="12"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 12)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=12"
+                   name="M"
+                   cdDocumento="12"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 12)">
+                    Ato Publicado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        10/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=11"
+               name="M" cdDocumento="11"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 11)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=11"
+                   name="M"
+                   cdDocumento="11"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 11)">
+                    Ato ordinatório praticado
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Torno p&uacute;blico, para ci&ecirc;ncia das partes e dos interessados, a teor do art. 383 e 394 do Provimento n.&ordm; 13/2023, que: 1) o presente processo foi inclu&iacute;do na pauta de julgamento do dia 23/10/2025 &agrave;s 09:30. 2) o edital da referida pauta de julgamento estar&aacute; disponibilizado no Di&aacute;rio da Justi&ccedil;a Eletr&ocirc;nico e poder&aacute; ser consultado no link: https://www2.tjal.jus.br/pauta-julgamento/consulta 3) os entes p&uacute;blicos ser&atilde;o intimados(as) eletronicamente, por meio de seus e-mails institucionais, de todo o teor do edital da pauta de julgamento supracitado, quando interessados. 4)O sistema de inscri&ccedil;&atilde;o de sustenta&ccedil;&atilde;o oral por meio de videoconfer&ecirc;ncia est&aacute; dispon&iacute;vel no endere&ccedil;ohttp://sadv.tjal.jus.br/login, at&eacute; 48h (quarenta e oito horas) &uacute;teis anteriores ao in&iacute;cio da sess&atilde;o, nos moldes do Regimento Interno e do Ato Normativo n.&ordm; 24/2024. 5) em caso de adiamento do julgamento do processo, o mesmo entrar&aacute; na pauta em mesa da sess&atilde;o subsequente e o interessado ter&aacute; que realizar nova inscri&ccedil;&atilde;o para sustenta&ccedil;&atilde;o oral. Publique-se. Intimem-se. Macei&oacute;, 10 de outubro de 2025. Giulliane Ferreira Rodrigues Silva Secret&aacute;rio(a) do(a) 3&ordf; C&acirc;mara C&iacute;vel'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        10/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Inclusão em pauta
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Para 23/10/2025'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        10/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Publicado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Disponibilizado em 09/10/2025
+Tipo de publica&ccedil;&atilde;o: Despacho
+N&uacute;mero do Di&aacute;rio Eletr&ocirc;nico: 3879'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        08/10/2025
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=6"
+               name="M" cdDocumento="6"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 6)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=6"
+                   name="M"
+                   cdDocumento="6"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 6)">
+                    Solicitação de dia para Julgamento - Relator
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'DESPACHO Trata-se de recurso de Apela&ccedil;&atilde;o interposto por Severino Ribeiro da Silva em face da senten&ccedil;a prolatada em 10 de janeiro de 2024 pelo Ju&iacute;zo da 6&ordf; Vara de Arapiraca/ C&iacute;vel Residual, na pessoa do Juiz de Direito Jos&eacute; Miranda Santos J&uacute;nior, nos autos da a&ccedil;&atilde;o ordin&aacute;ria por si ajuizada, tendo assim restado o dispositivo da senten&ccedil;a, que julgou improcedente os pedidos da a&ccedil;&atilde;o (fls. 929/935): Assim, concluo que a parte autora n&atilde;o se desincumbiu a contento do &ocirc;nus de produzir prova de alega&ccedil;&atilde;o de fato constitutivo de seu direito, conforme art. 373, inc. I, CPC e diante das provas colacionadas aos autos, a improced&ecirc;ncia o pedido &eacute; medida que se imp&otilde;e. Ante o exposto, com fulcro no art. 487, inc. I, do CPC, julgo improcedentes os pedidos autorais. Condeno o Autor ao pagamento das custas e despesas processuais e honor&aacute;rios advocat&iacute;cios que arbitro em 10% do valor atualizado da causa, cuja exigibilidade ficar&aacute; suspensa em raz&atilde;o de ser benefici&aacute;rio da justi&ccedil;a gratuita, nos termos do art. 98, &sect;3&ordm;, do CPC fls. 813. Em suas raz&otilde;es recursais (fls. 959/969), a parte apelante insiste que o ju&iacute;zo a quo teria incorrido em error in procedendo, sob o fundamento da ocorr&ecirc;ncia de cerceamento do defesa, uma vez que o perito se limitou a responder os quesitos formulados pela parte r&eacute; nas fls. 797/800, deixando de valorar os quesitos apresentados pelo autor nas fls. 867/868. Nesse ponto, frisa que apresentou pedido de provid&ecirc;ncias nos autos assim que teve ci&ecirc;ncia da omiss&atilde;o do perito, conforme manifesta&ccedil;&atilde;o de fls. 920/921, contudo o ju&iacute;zo competente proferiu a senten&ccedil;a de improced&ecirc;ncia. E, embora o ju&iacute;zo a quo tenha conclu&iacute;do que os quesitos foram respondidos nos itens 8.5 e 8.6.1.2, defendeu que o perito n&atilde;o se pronunciou, de forma precisa e inequ&iacute;voca quanto aos quesitos apresentados nas fls. 867/868. Diante disso, pleiteia a anula&ccedil;&atilde;o da senten&ccedil;a e que os autos sejam devolvidos ao perito para que sejam esclarecidos os questionamentos ora apresentados. Subsidiariamente, defendeu a aplica&ccedil;&atilde;o de interpreta&ccedil;&atilde;o mais favor&aacute;vel ao consumidor, destacando que o perito afirmou categoricamente que n&atilde;o haveria como dizer quando o problema na bomba de &oacute;leo teve in&iacute;cio, se quando o ve&iacute;culo encontrava-se de posse do autor-recorrente ou de posse da r&eacute;-recorrida, de maneira que deve ser aplicada a interpreta&ccedil;&atilde;o mais favor&aacute;vel ao consumidor, reconhecendo assim que o consumidor adquiriu o ve&iacute;culo com defeito, de modo que deve ser indenizado a t&iacute;tulo de danos materiais e morais. Forte nesses fundamentos, pugnou pelo provimento do recurso para anular a senten&ccedil;a exarada ante o cerceamento de defesa e, consequentemente, que seja reaberta a instru&ccedil;&atilde;o do feito com a devolu&ccedil;&atilde;o dos autos ao perito e a realiza&ccedil;&atilde;o dos esclarecimentos ora solicitados, proferindo assim nova decis&atilde;o. Subsidiariamente, pleiteou pelo provimento do recurso para reformar a senten&ccedil;a no sentido de julgar procedente os pleitos contidos na inicial em virtude da d&uacute;vida na conclus&atilde;o da per&iacute;cia, aplicando assim interpreta&ccedil;&atilde;o mais favor&aacute;vel ao consumidor. Devidamente intimada, a parte apelada apresentou contrarraz&otilde;es nas fls. 973/987, aduzindo a necessidade de manuten&ccedil;&atilde;o da senten&ccedil;a, sob o fundamento da aus&ecirc;ncia de cerceamento de defesa e que a senten&ccedil;a revela-se devidamente fundamentada e n&atilde;o violou qualquer direito do autor/apelante e, com base nesses argumentos, pugnou pelo afastamento da preliminar de cerceamento de defesa e, no m&eacute;rito, requereu o improvimento do recurso, com a manuten&ccedil;&atilde;o da senten&ccedil;a em todos os termos. Termo (fls. 993/994) informa o alcance dos autos &agrave; minha relatoria em 11 de dezembro de 2024. &Eacute; o relat&oacute;rio. Estando o processo em ordem, pe&ccedil;o inclus&atilde;o na pauta de julgamento subsequente. Macei&oacute;, 6 de outubro de 2025 Des. Paulo Zacarias da Silva Relator'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/12/2024
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Concluso ao Relator
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/12/2024
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+            <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+               href="#?cdDocumento=4"
+               name="M" cdDocumento="4"
+               onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 4)">
+                <img src="/cposg5/imagens/doc2.gif" width="16" height="16" border="0"/>
+            </a>
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+                <a class="linkMovVincProc" title="Visualizar documento em inteiro teor"
+                   href="#?cdDocumento=4"
+                   name="M"
+                   cdDocumento="4"
+                   onclick="javascript:jQuery.saj.validarAberturaIntimacaoNaoRecebida(event, this, 'P00009XQQ0000', 4)">
+                    Termo de Distribuição Emitido
+                </a>
+            
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/12/2024
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Distribuído por Sorteio
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'&Oacute;rg&atilde;o Julgador: 13 - 3&ordf; C&acirc;mara C&iacute;vel
+Relator: 11430 - Des. Paulo Zacarias da Silva'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoClaro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/12/2024
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Processo Cadastrado
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;"></span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+					
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+
+    
+    
+        
+    
+
+
+<tr class="fundoEscuro movimentacaoProcesso" style="">
+    <td width="120" style="vertical-align: top" class="dataMovimentacaoProcesso">
+        11/12/2024
+    </td>
+    <td width="20" valign="top" aria-hidden="true">
+        
+    </td>
+    <td style="vertical-align: top; padding-bottom: 5px" class="descricaoMovimentacaoProcesso">
+        
+
+        
+            
+            
+                Recebidos os Autos pela Entrada de Recursos
+            
+        
+
+        
+
+        <br/>
+        <span style="font-style: italic;">'Foro de origem: Foro de Arapiraca
+Vara de origem: 6&ordf; Vara de Arapiraca / C&iacute;vel Residual'</span>
+
+        
+    </td>
+</tr>
+
+
+
+				
+			</tbody>
+
+		
+		
+	
+</table>
+
+
+	<div id="divLinksTituloBlocoMovimentacoes" style="text-align:right">
+		
+
+
+
+
+
+
+
+<input id="mensagemNaoExibidamovimentacoes" type="hidden" value=""/>
+<input id="linkNaoExibidomovimentacoes" type="hidden" value="Recolher"/>
+
+<span id="mensagensExibindomovimentacoes" class="mensagemExibindo">
+
+</span> &nbsp;
+<a id="linkmovimentacoes" href="javascript:" class="linkNaoSelecionado unj-link-collapse">
+    <span id="setasDireitamovimentacoes" class="setasDireita">
+        <i class="unj-link-collapse__icon glyph glyph-chevron-down"></i>
+    </span>
+    Mais</a>
+
+<script>
+	$(function() {
+		var controlarLink = function() {
+			var $linkNaoExibido = $('input#linkNaoExibidomovimentacoes');
+			var conteudoLinkNaoApresentado = $linkNaoExibido.val();
+			var $link = $('a#linkmovimentacoes');
+
+			$linkNaoExibido.val($link.html());
+			$link.html(conteudoLinkNaoApresentado);
+		};
+
+		var controlarMensagem = function() {
+			var $mensagemNaoExibida = $('input#mensagemNaoExibidamovimentacoes');
+			var $spanMensagem = $('span#mensagensExibindomovimentacoes');
+			var mensagemExibida = $spanMensagem.html();
+			var mensagemNaoExibida = $mensagemNaoExibida.val();
+
+			$spanMensagem.html(mensagemNaoExibida);
+			$mensagemNaoExibida.val(mensagemExibida);
+		};
+
+		var controlarMensagemLink = function() {
+			controlarMensagem();
+			controlarLink();
+		};
+
+		var esconderElementosExtrasMostrarDefault = function() {
+			$('#tabelaTodasMovimentacoes').hide();
+			$('#tabelaUltimasMovimentacoes').show();
+		};
+
+		var mostrarElementosExtrasEsconderDefault = function() {
+			$('#tabelaUltimasMovimentacoes').hide();
+			$('#tabelaTodasMovimentacoes').show();
+		};
+
+		var initPagina = function() {
+            var setasDireita = '<span id="setasDireitamovimentacoes" class="setasDireita"><i class="unj-link-collapse__icon glyph glyph-chevron-up"></i></span>';
+			var $linkEscondido = $('input#linkNaoExibidomovimentacoes');
+			$linkEscondido.val(setasDireita+$linkEscondido.val());
+		};
+
+		var bindLink = function() {
+			var $link = $('a#linkmovimentacoes');
+			$link.funcToggle('click', mostrarElementosExtrasEsconderDefault, esconderElementosExtrasMostrarDefault);
+			$link.bind('click', controlarMensagemLink);
+		};
+
+		initPagina();
+		bindLink();
+		esconderElementosExtrasMostrarDefault();
+	});
+</script>
+
+	</div>
+
+			  	
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+		  			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Incidentes, ações incidentais, recursos e execuções de sentenças</h2>
+		
+	
+</div>
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+		
+		
+			<tr>
+			  <td colspan="3" align="left" id="processoSemIncidentes">
+			 	
+			 		
+			 		
+			 			Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo.
+			 		
+			 	
+			  </td> 
+		    </tr>
+		
+	
+</table>
+<!--  incidentes -->
+
+
+			  	
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+		  			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Petições diversas</h2>
+		
+	
+</div>
+<!--  Tabela de petições diversas -->
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+	
+		
+		
+			<tr> 
+				<td colspan="2" align="left" id="processoSemDiversas" >
+					
+						
+						
+							Não há petições diversas vinculadas a este processo.
+						
+					
+				</td> 
+			</tr>
+		
+	
+</table>
+<!--  Tabela de petições diversas -->
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Composição do Julgamento</h2>
+		
+	
+</div>
+	
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		<tr class="label"> 
+		  <td width="140">Participação</td>
+		  <td >Magistrado</td>
+		</tr>
+		<tr class="fundoEscuro" height="2">
+			<td></td>
+			<td></td>
+		</tr>
+	</table>
+	
+	
+	
+	<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		
+		  <tr class="fundoClaro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      Relator
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Des. Paulo Zacarias da Silva&nbsp;
+		    </td>
+		  </tr>
+		
+		  <tr class="fundoEscuro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      2º Julgador
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Des. Alcides Gusmão da Silva&nbsp;
+		    </td>
+		  </tr>
+		
+		  <tr class="fundoClaro itemComposicaoJulgamento"> 
+		    <td valign="top" width="140" class="label" style="padding-bottom: 5px">
+		      3º Julgador
+			</td>
+			<td valign="top" style="padding-bottom: 5px">
+		      Juíza Conv. Adriana Carla Feitosa Martins&nbsp;
+		    </td>
+		  </tr>
+		
+	</table>
+	
+
+
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+			
+				
+				
+			  	
+
+				
+
+			  	
+
+				
+
+			  	
+	  				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div style="padding-top: 10px;">
+	
+	
+		
+		
+			<h2 class="subtitle">Julgamentos</h2>
+		
+	
+</div>
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1">
+  
+  	
+	  <tr class="label"> 
+	    <td align="left" valign="top" width="150" >Data</td>
+		<td align="left" valign="top" width="220" >Situação do julgamento</td>
+		<td align="left" valign="top" width="*" >Decisão</td>
+	  </tr>
+	  <tr class="fundoEscuro" height="2">
+		<td></td>
+		<td></td>
+		<td></td>
+	  </tr>
+  	
+  	
+  
+</table>
+
+
+<table style="margin-left:15px; margin-top:1px;" align="center" width="98%" border="0" cellspacing="0" cellpadding="1"  >
+		
+		  <tr class="fundoClaro"> 
+		    <td valign="top" align="left" valign="top" width="150">
+		      23/10/2025
+			</td>
+			<td align="left" valign="top" width="220"">
+		      Julgado
+		    </td>
+			<td align="left" valign="top" width="*">
+		      sustentação oral da advogada Herica das Graças Martins, pela parte apelada. À unanimidade de votos, em CONHECER do recurso para, no mérito, por idêntica votação, DAR-LHE PROVIMENTO, nos termos do voto do relator
+		    </td>
+		  </tr>
+		
+</table>
+
+			  	
+
+			  	
+			  	
+			  	
+			
+	  	
+	  	<br/>
+	  	<br/>
+
+
+	
+		
+	
+	  
+
+
+
+
+
+
+
+
+      <div style="display:none;">
+          
+
+
+
+
+
+
+
+
+	
+		
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+</td>
+</tr>
+</table>
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="esajTabelaRodape" summary=" " role="presentation">
+    <tr>
+        <td class="esajCelulaRodapeCentro">
+            Desenvolvido pela Softplan em parceria com o Tribunal de Justiça de Alagoas
+            
+        </td>
+    </tr>
+</table>
+<link href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/css/saj-popup-modal.css" rel="stylesheet" type="text/css">
+<link href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/css/popup-beta.css" rel="stylesheet" type="text/css">
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.tituloCertificadoDigital = 'Certificado digital';
+    appEsajLayout.cliente = 'AL';
+    appEsajLayout.emailParaContato = '';
+    appEsajLayout.utilizarBotaoContato = 'true';
+    appEsajLayout.contexto = 'https://www2.tjal.jus.br/esaj-layout';
+    appEsajLayout.webSignerParametro = '';
+
+    if(window.jQuery) {
+        jQuery.saj = jQuery.saj || {};
+        jQuery.saj.certificado = jQuery.saj.certificado || {};
+        jQuery.saj.certificado.cliente = 'AL';
+        jQuery.saj.certificado.urlConteudoAjudaWebSigner = appEsajLayout.contexto + '/ajudaWebSigner.do';
+        jQuery.saj.certificado.licenca = 'AqYAKi5zYWphZG0udGpzcC5qdXMuYnIsKi5zZWEuc2MuZ292LmJyLCouc29mdHBsYW4uY29tLmJyLCoudGphYy5qdXMuYnIsKi50amFsLmp1cy5iciwqLnRqYW0uanVzLmJyLCoudGpjZS5qdXMuYnIsKi50am1zLmp1cy5iciwqLnRqcHIuanVzLmJyLCoudGpzYy5qdXMuYnIsKi50anNwLmp1cy5ickMAaXA0OjEwLjAuMC4wLzgsaXA0OjEyNy4wLjAuMC84LGlwNDoxNzIuMTYuMC4wLzEyLGlwNDoxOTIuMTY4LjAuMC8xNggAU3RhbmRhcmQAAAABcfpZUu/QD3s2bqedB8v9T7MiMQxcHNu0pUzGzO+7Ta++o+BbAVgPau7lzj6IUFI7RPFkPSnm0ZbCFAVBnKrqinyvE8MwEvmQhFcjlhGK+FfVV5mhVkkxSC3khDEUR8gsAPVvFncyyW2vTU2ODkyGdU0S/g62wHFtSwfGP6OFqlWpZTqbxbEGd1vfe9yHHulTYI7RcsGxaTMD6XgtPlStbOn9DxSYhN3S+4oTtIq7pUR6ETavPqYlXh5hwkxIpTe3Sf4awQucSigQ95sS9g7QpcGyVUVscm0J/rah9YwPCnHShzsttWA9aCmKrNdgFSTTo8TUOmESEP93TH6Z3dss+A==';
+        jQuery.saj.certificado.webSignerParametro = '';
+        jQuery.saj.certificado.cofreDigital = jQuery.saj.certificado.cofreDigital || {};
+        jQuery.saj.certificado.cofreDigital.habilitado = 'true' === 'true';
+        jQuery.saj.certificado.cofreDigital.enderecoBase = 'https://www2.tjal.jus.br/esaj-layout';
+    }
+
+</script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/app-bundle.js?n=2978165087"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/seletorVersaoBeta.js?n=32db3647-04d8-4058-8c7b-79513d6c2143&versao=1"></script>
+<script language="javascript" type="text/JavaScript" src="https://www2.tjal.jus.br/esaj-layout/js/softplan-websigner-2.5.1.js?n=736057767"></script>
+<script language="javascript" type="text/JavaScript" src=""></script>
+
+<script language="javascript" type="text/JavaScript" src="https://www2.tjal.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
+
+
+
+<div id="webSignerNaoInstalado" style="display: none;">
+    <p>Para utilização do certificado digital no Portal e-SAJ é necessário a instalação do plug-in Web Signer. Por favor, realize a instalação antes de continuar.</p>
+    <div class="footer_certificado">
+        <button id="redirecionarParaPaginaInstalacao" class="actionPrincipal spwBotaoDefault">Instalar</button>
+        <button class="fecharModalInstalacao spwBotao">Cancelar</button>
+        <button class="spwBotao" onclick="window.open('https://www2.tjal.jus.br/WebHelp//#id_instalacao_lacuna.htm','_blank')">Ajuda</button>
+    </div>
+</div>
+
+<div id="webSignerNaoSuportado" style="display: none;">
+    <p>O navegador utilizado não é compatível com a tecnologia (Web Signer) necessária para utilização do certificado digital. Por favor, utilize um dos navegadores homologados. Em caso de dúvidas, efetue a validação de requisitos <a href="https://www2.tjal.jus.br/petpg/abrirVerificacaoRequisitosPet.do" target="_blank">aqui</a>.</p>
+    <div class="footer_certificado">
+        <button class="fecharModalInstalacao spwBotaoDefault actionPrincipal">OK</button>
+    </div>
+</div>
+
+
+	
+
+
+
+	
+	
+
+
+      </div>
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+<footer>
+    <nav class="navbar__footer">
+        <div class="navbar__footer__container">
+
+            <ul class="navbar__footer__list-brand">
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/solucoes/saj-tribunais/" class="navbar__footer__list-brand__item__link link_softplan_tribunais">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-saj.png" alt="SAJ">
+                    </a>
+                </li>
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/" class="navbar__footer__list-brand__item__link link_softplan">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-softplan.png" alt="Softplan">
+                    </a>
+                </li>
+            </ul>
+
+            <ul class="navbar__footer__list-actions">
+            </ul>
+        </div>
+    </nav>
+</footer>
+
+	
+
+
+
+
+
+	
+
+	</div>
+	</body>
+
+</html>
+
+

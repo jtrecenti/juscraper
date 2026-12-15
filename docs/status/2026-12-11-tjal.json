@@ -1,0 +1,327 @@
+{
+  "data": "2026-12-11",
+  "codigo_testado": "9e09cdad46bbfcfd189cd625c51ff2e5ade1881d",
+  "versao_juscraper": "0.6.0",
+  "complementa": "2026-12-11.json",
+  "ambiente": {
+    "sistema": "Windows",
+    "python": "3.13.3",
+    "rede": "Wi-Fi residencial; VPN não inspecionada"
+  },
+  "metodo": "Verificação do acórdão pela movimentação que o PR da issue #467 dá ao TJAL, e reverificação do cjsg. Consultas pela API pública do pacote, importado do código testado (o ramo do PR), com os processos dos samples de tests/tjal/test_acordao_contract.py. Em sequência, sem repetição, com 2 s entre os endpoints. Nenhum token ou credencial usado.",
+  "validacao": "cjsg: linhas não vazias, com processo, cd_acordao, data_julgamento e ementa preenchidos. Acórdão: arquivo gravado que começa com %PDF- e, no lote, motivo_falha vazio em todas as linhas. Essa checagem não prova que o PDF é o acórdão da data em todo processo, nem o funcionamento da retomada.",
+  "evidencia": "Inclui parâmetros, horários UTC, formato dos retornos, contagens de preenchimento, status HTTP e hashes SHA-256 das respostas. Corpos de respostas, textos judiciais, nomes de partes, credenciais, IPs, caminhos locais e nomes de redes locais não são republicados.",
+  "resumo": {
+    "funcionando": 3
+  },
+  "endpoints_publicos_consultados": 3,
+  "resultados": [
+    {
+      "fonte": "tjal",
+      "endpoint": "cjsg",
+      "estado": "funcionando",
+      "motivo": "Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "Windows local, Wi-Fi residencial; jus.scraper('tjal').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros",
+      "tentativas": [
+        {
+          "fonte": "tjal",
+          "endpoint": "cjsg",
+          "parametros": {
+            "pesquisa": "dano moral",
+            "paginas": "range(1, 3)"
+          },
+          "colunas_exigidas": [
+            "processo",
+            "cd_acordao",
+            "data_julgamento",
+            "ementa"
+          ],
+          "preenchimento_exigido": [
+            "processo",
+            "cd_acordao",
+            "data_julgamento",
+            "ementa"
+          ],
+          "inicio_utc": "2026-12-12T00:38:23.207956+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "POST",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cjsg/resultadoCompleta.do",
+              "status": 200,
+              "bytes": 356898,
+              "sha256": "abc2abeb198fd3c9f4279a131f045f203af153248edb23d8ec2153d37cf97e65"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cjsg/trocaDePagina.do",
+              "status": 200,
+              "bytes": 286351,
+              "sha256": "064d5ec845b1b9b31902097c2ccde175ebc1e9bf50a4dbc41a0adfbc1164f4c8"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cjsg/trocaDePagina.do",
+              "status": 200,
+              "bytes": 259156,
+              "sha256": "b876ad1e58fa9143bc0673b24710479a9e853e4cc6c14756957a3c7819e2e0ff"
+            }
+          ],
+          "tabelas": {
+            "cjsg": {
+              "linhas": 40,
+              "colunas": [
+                "processo",
+                "cd_acordao",
+                "cd_foro",
+                "classe_assunto",
+                "relator",
+                "comarca",
+                "orgao_julgador",
+                "data_julgamento",
+                "data_publicacao",
+                "ementa"
+              ],
+              "preenchidos": {
+                "processo": 40,
+                "cd_acordao": 40,
+                "data_julgamento": 40,
+                "ementa": 40
+              }
+            }
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 5.88,
+          "fim_utc": "2026-12-12T00:38:29.086419+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjal",
+      "endpoint": "baixar_acordao_por_processo",
+      "estado": "funcionando",
+      "motivo": "Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha.",
+      "cenario": "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordao_por_processo('0724125-83.2025.8.02.0001', '23/09/2026', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha",
+      "tentativas": [
+        {
+          "fonte": "tjal",
+          "endpoint": "baixar_acordao_por_processo",
+          "parametros": {
+            "processo": "0724125-83.2025.8.02.0001",
+            "data_julgamento": "23/09/2026",
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [],
+          "preenchimento_exigido": [],
+          "inicio_utc": "2026-12-12T00:38:31.087860+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/search.do",
+              "status": 200,
+              "bytes": 86181,
+              "sha256": "8a8b5e2ef0144f67b2a2d6d7feb4b7a5c2aa0b96817bf3b197bbb23040483caa"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 403,
+              "bytes": 3185,
+              "sha256": "42bb07b9a497bfa1dc45e8b6544c77842352a00c55f8a558de2022e47816782d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 200,
+              "bytes": 701,
+              "sha256": "91fbd087016fc4a5d889a2d73630de232ba456756cbfeaf6c3ccb09c6dd19c35"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32633,
+              "sha256": "aea33556d87657d6b689f77cff53dbe92b140ee1181aa06a11938e98313c237a"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 328866,
+              "sha256": "c850472b3d52157fc7bc2e55349cd5481334ab02f1f0ed9e2dfe907cd8ca4dfc"
+            }
+          ],
+          "documento": {
+            "pdf_gravado": true,
+            "bytes": 328866
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 9.15,
+          "fim_utc": "2026-12-12T00:38:40.236502+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjal",
+      "endpoint": "baixar_acordaos_por_processo",
+      "estado": "funcionando",
+      "motivo": "Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas.",
+      "cenario": "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordaos_por_processo(<tabela com 0724125-83.2025.8.02.0001 e 0741201-23.2025.8.02.0001, julgados em 23/09/2026>, diretorio=<pasta temporária>). Sem retomada",
+      "tentativas": [
+        {
+          "fonte": "tjal",
+          "endpoint": "baixar_acordaos_por_processo",
+          "parametros": {
+            "processo": [
+              "0724125-83.2025.8.02.0001",
+              "0741201-23.2025.8.02.0001"
+            ],
+            "data_julgamento": [
+              "23/09/2026",
+              "23/09/2026"
+            ],
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [
+            "caminho_acordao",
+            "motivo_falha"
+          ],
+          "preenchimento_exigido": [
+            "caminho_acordao",
+            "motivo_falha"
+          ],
+          "inicio_utc": "2026-12-12T00:38:42.237913+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/search.do",
+              "status": 200,
+              "bytes": 86181,
+              "sha256": "d42bd5c00ffabfd89857d22a734a134c207a5ea727d12313810843aced9ec13d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 403,
+              "bytes": 3185,
+              "sha256": "42bb07b9a497bfa1dc45e8b6544c77842352a00c55f8a558de2022e47816782d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 200,
+              "bytes": 697,
+              "sha256": "38db5054978acefde7c3966b9bd8d889920a0f72c9f96a73fe23dfdeefd688c4"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32633,
+              "sha256": "aea33556d87657d6b689f77cff53dbe92b140ee1181aa06a11938e98313c237a"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 328866,
+              "sha256": "c850472b3d52157fc7bc2e55349cd5481334ab02f1f0ed9e2dfe907cd8ca4dfc"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/search.do",
+              "status": 200,
+              "bytes": 37041,
+              "sha256": "1719ed602c0f838bb97fa05fc778305830d8a31434d0f09e8ddac1409b2f18d8"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/show.do",
+              "status": 200,
+              "bytes": 85327,
+              "sha256": "3e79250c564d6ae5dae347752323ecadc7b80ca64cdcff9bab19b1cd7c582bee"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/show.do",
+              "status": 200,
+              "bytes": 83847,
+              "sha256": "593f3d96fcf61f90c94e3c98c094ef8ffcc63accf3c99024e060868da8dfeddf"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 403,
+              "bytes": 3185,
+              "sha256": "42bb07b9a497bfa1dc45e8b6544c77842352a00c55f8a558de2022e47816782d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cposg5/verificarAcessoMovimentacao.do",
+              "status": 200,
+              "bytes": 703,
+              "sha256": "9deb016498a4fe78579a06526715b6354a59585c9e66efdcba6d943c69a0f61d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32619,
+              "sha256": "b4abc40404ca775e23f3cf84196dacdde0a9bd79c9c7b7e7cdd81549571e4154"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 329410,
+              "sha256": "bcc20dc3bd82411840ce731dc16b5c30c4d3d77d1c5a984c4ef8b2f06b9eea27"
+            }
+          ],
+          "tabelas": {
+            "saida": {
+              "linhas": 2,
+              "colunas": [
+                "processo",
+                "data_julgamento",
+                "caminho_acordao",
+                "motivo_falha"
+              ],
+              "preenchidos": {
+                "caminho_acordao": 2,
+                "motivo_falha": 0
+              }
+            }
+          },
+          "documentos": {
+            "pdf_gravado": 2
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 22.13,
+          "fim_utc": "2026-12-12T00:39:04.365899+00:00"
+        }
+      ]
+    }
+  ]
+}

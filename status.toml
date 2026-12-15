@@ -118,7 +118,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='
 sigla = "tjal"
 nome = "TJAL"
 tipo = "tribunal"
-endpoints = ["cpopg", "cjsg"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -130,11 +130,27 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cpopg(id_cnj='0
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586"]
-motivo = "Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L20"]
+motivo = "Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
+
+[fontes.observacoes.baixar_acordao_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103"]
+motivo = "Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordao_por_processo('0724125-83.2025.8.02.0001', '23/09/2026', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha"
+
+[fontes.observacoes.baixar_acordaos_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L174"]
+motivo = "Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordaos_por_processo(<tabela com 0724125-83.2025.8.02.0001 e 0741201-23.2025.8.02.0001, julgados em 23/09/2026>, diretorio=<pasta temporária>). Sem retomada"
 
 [[fontes]]
 sigla = "tjam"
