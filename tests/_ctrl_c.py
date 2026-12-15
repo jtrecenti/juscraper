@@ -3,7 +3,8 @@
 O sinal so sai com o worker preso e a thread de quem chama dentro da funcao
 testada, ja depois do ``start`` do worker (conferido na pilha, e nao por prazo fixo, que sob
 carga chegaria cedo demais). Vai a outra thread, como o SIGINT do terminal pode
-ir no macOS. Usar com a fixture ``ctrl_c_ativo``.
+ir no macOS. Usar com a fixture ``ctrl_c_ativo``. Regras em ``CONTRIBUTING.md`` >
+**Espera interrompivel pelo navegador**.
 """
 from __future__ import annotations
 
@@ -16,6 +17,11 @@ from contextlib import contextmanager
 from types import CodeType
 from typing import Any
 
+from juscraper.core.thread_interrompivel import PREFIXO_WORKER
+
+# Prazo, em segundos, de cada passo que o teste espera; so limita a falha.
+_PRAZO = 10.0
+
 
 def _espera_o_worker(thread: int, codigo: CodeType) -> bool:
     """Diz se ``thread`` esta em ``codigo`` e ja passou do ``start`` do worker."""
@@ -27,19 +33,37 @@ def _espera_o_worker(thread: int, codigo: CodeType) -> bool:
     return codigo in codigos and threading.Thread.start.__code__ not in codigos
 
 
+def esperar_que_terminem(antes: set[threading.Thread], *outras: threading.Thread) -> list[str]:
+    """Espera terminarem os workers novos desde ``antes`` e as ``outras``; devolve o nome das que ficaram.
+
+    Pela lista de threads, e nao por ``is_alive``, que depois do ``join``
+    interrompido nao vale ate o Python 3.12 (bpo-45274).
+    """
+    workers = {t for t in set(threading.enumerate()) - antes if t.name.startswith(PREFIXO_WORKER)}
+    threads = workers | set(outras)
+    limite = time.monotonic() + _PRAZO
+    while (vivas := threads & set(threading.enumerate())) and time.monotonic() < limite:
+        time.sleep(0.01)
+    return sorted(thread.name for thread in vivas)
+
+
 @contextmanager
-def ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any]) -> Iterator[list[str]]:
+def ctrl_c_na_espera(
+    preso: threading.Event, dentro_de: Callable[..., Any], *, ao_enviar: Callable[[], None] = lambda: None
+) -> Iterator[list[str]]:
     """Manda o SIGINT quando ``preso`` estiver marcado e a thread atual esperar o worker.
 
-    Entrar no bloco da thread que vai esperar, logo antes da chamada testada. Ao
-    sair do bloco, o sinal que ainda nao saiu (teste que falhou antes) nao sai mais,
-    para nao cair no teste seguinte.
+    Entrar no bloco da thread que vai esperar, logo antes da chamada testada, e
+    liberar dentro dele o worker preso. Ao sair, o sinal que ainda nao saiu nao
+    sai mais; sem erro, o bloco reprova se o worker ou o envio seguirem vivos.
 
     Args:
         preso: Marcado pelo worker falso quando fica preso.
         dentro_de: A funcao testada, que deve estar na pilha da thread que espera.
             Nao o helper de ``core``: contra o codigo de antes dele, o sinal nao
             sairia, e o teste falharia sem provar nada sobre o Ctrl-C.
+        ao_enviar: Chamado na thread do envio logo antes do sinal; o subprocesso
+            do PDPJ marca nele o inicio da medicao, que cobre tambem o atraso da entrega.
 
     Yields:
         Lista, vazia se o sinal saiu, onde a thread do envio anota por que nao o mandou.
@@ -47,22 +71,27 @@ def ctrl_c_na_espera(preso: threading.Event, dentro_de: Callable[..., Any]) -> I
     principal = threading.get_ident()
     encerrado = threading.Event()
     falhas: list[str] = []
+    antes = set(threading.enumerate())
 
     def ctrl_c() -> None:
-        if not preso.wait(10):
-            falhas.append("o worker nao chegou ao ponto em que fica preso")
-            return
-        limite = time.monotonic() + 10
-        while not _espera_o_worker(principal, dentro_de.__code__):
+        limite = time.monotonic() + _PRAZO
+        while not (preso.is_set() and _espera_o_worker(principal, dentro_de.__code__)):
             if encerrado.is_set() or time.monotonic() > limite:
-                falhas.append("a thread principal nao chegou a esperar o worker")
+                if preso.is_set():
+                    falhas.append("a thread principal nao chegou a esperar o worker")
+                else:
+                    falhas.append("o worker nao chegou ao ponto em que fica preso")
                 return
             time.sleep(0.01)
+        ao_enviar()
         if not encerrado.is_set():
             signal.pthread_kill(threading.get_ident(), signal.SIGINT)
 
-    threading.Thread(target=ctrl_c, daemon=True).start()
+    envio = threading.Thread(target=ctrl_c, name="ctrl-c-de-teste", daemon=True)
+    envio.start()
     try:
         yield falhas
     finally:
         encerrado.set()
+    vivas = esperar_que_terminem(antes, envio)
+    assert not vivas, f"threads vivas depois do teste: {vivas}"

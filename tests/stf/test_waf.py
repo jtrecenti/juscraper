@@ -171,9 +171,8 @@ def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocke
     assert not falha_do_envio, falha_do_envio
     assert decorrido < 5
     assert worker_daemon == [True]
-    # O evento, e nao o ``join`` do worker: ate o Python 3.12, o ``join`` interrompido pelo
-    # Ctrl-C marca o worker como encerrado com ele ainda rodando (bpo-45274).
-    assert fechou.wait(5)
+    # O bloco so termina com o worker encerrado, conferido pela lista de threads.
+    assert fechou.is_set()
     # Cancelado, o worker nao espera o cookie depois do ``goto``.
     assert browser.context.esperas == 0
 
@@ -187,4 +186,17 @@ def test_cancelado_enquanto_o_navegador_abre_nao_carrega_a_pagina(mocker):
         waf._obtain_waf_token(PAGINA_BUSCA, 60, "STF", "", cancelar)  # noqa: SLF001 - o worker, sem o chamador
 
     assert browser.context.page.gotos == []
+    assert browser.fechado
+
+
+def test_cancelado_na_espera_pelo_cookie_diz_que_foi_cancelado(mocker):
+    """O cancelamento no meio da espera pelo cookie nao vira "cookie nao emitido"."""
+    _, browser = _instalar_playwright_falso(mocker, [[]])
+    cancelar = threading.Event()
+    mocker.patch.object(_Page, "wait_for_timeout", side_effect=lambda _ms: cancelar.set())
+
+    with pytest.raises(RuntimeError, match="cancelada"):
+        waf._obtain_waf_token(PAGINA_BUSCA, 60, "STF", "", cancelar)  # noqa: SLF001 - o worker, sem o chamador
+
+    assert len(browser.context.page.gotos) == 1
     assert browser.fechado
