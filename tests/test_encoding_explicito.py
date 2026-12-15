@@ -11,8 +11,9 @@ um ``rglob``; o gate confere pelo nome do método.
 import ast
 from pathlib import Path
 
+from tests._ast_do_pacote import arquivos_dos_testes, arvores_do_pacote
+
 RAIZ = Path(__file__).resolve().parents[1]
-PASTAS = ("src", "scripts", "tests")
 
 
 def _modo(chamada: ast.Call, posicao: int) -> object:
@@ -42,18 +43,21 @@ def _texto_sem_encoding(no: ast.Call) -> bool:
     return isinstance(modo, str) and "b" not in modo
 
 
-def _violacoes(codigo: str) -> list[int]:
-    return [no.lineno for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.Call) and _texto_sem_encoding(no)]
+def _violacoes(arvore: ast.Module) -> list[int]:
+    return [no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Call) and _texto_sem_encoding(no)]
+
+
+def _arvores() -> dict[str, ast.Module]:
+    """``{caminho relativo à raiz: árvore}`` de ``src/juscraper``, ``scripts/`` e ``tests/``."""
+    arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote().items()}
+    arquivos = [(arquivo, f"tests/{rel}") for arquivo, rel in arquivos_dos_testes()]
+    arquivos += [(arquivo, f"scripts/{arquivo.name}") for arquivo in sorted((RAIZ / "scripts").glob("*.py"))]
+    arvores.update({rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos})
+    return arvores
 
 
 def test_texto_em_arquivo_sempre_com_encoding():
-    violacoes = [
-        f"{arquivo.relative_to(RAIZ).as_posix()}:{linha}"
-        for pasta in PASTAS
-        for arquivo in sorted((RAIZ / pasta).rglob("*.py"))
-        if "samples" not in arquivo.parts
-        for linha in _violacoes(arquivo.read_text(encoding="utf-8"))
-    ]
+    violacoes = [f"{rel}:{linha}" for rel, arvore in _arvores().items() for linha in _violacoes(arvore)]
     assert not violacoes, "Leitura ou escrita de texto sem encoding= (use encoding=\"utf-8\"): " + ", ".join(violacoes)
 
 
@@ -65,7 +69,7 @@ open(caminho)
 open(caminho, "w")
 caminho.open(mode="a")
 """
-    assert _violacoes(codigo) == [2, 3, 4, 5, 6]
+    assert _violacoes(ast.parse(codigo)) == [2, 3, 4, 5, 6]
 
 
 def test_gate_do_encoding_aceita_binario_e_encoding_dado():
@@ -77,4 +81,4 @@ os.open(caminho, os.O_RDONLY)
 open(caminho, modo)
 open(caminho, **opcoes)
 """
-    assert _violacoes(codigo) == []
+    assert _violacoes(ast.parse(codigo)) == []
