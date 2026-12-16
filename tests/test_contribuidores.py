@@ -17,14 +17,9 @@ RAIZ = Path(__file__).resolve().parents[1]
 GERADOR = RAIZ / "scripts" / "gerar_contribuidores.py"
 contribuidores = carregar_script("gerar_contribuidores", GERADOR)
 release = carregar_script("release", RAIZ / "scripts" / "release.py")
-ISSUES = "https://github.com/jtrecenti/juscraper/issues"
 
 DADOS = """mantenedores = ["mant"]
 excluidos = ['\\[bot\\]', '<noreply@anthropic\\.com>']
-
-[[contribuicoes]]
-login = "antiga"
-prs = [3]
 
 [[relatos]]
 login = "relatora"
@@ -61,7 +56,7 @@ def _commit(raiz: Path, autor: str, arquivo: str, mensagem: str = "mudança") ->
 
 @pytest.fixture
 def repo(tmp_path):
-    """Repositório com mantenedor, código, outras contribuições, coautor, bot e agente de IA."""
+    """Repositório com mantenedor, contribuidores (autor, coautor), bot e agente de IA."""
     git_saida(tmp_path, "init", "-q")
     git_saida(tmp_path, "config", "user.name", "Mant")
     git_saida(tmp_path, "config", "user.email", "1+mant@users.noreply.github.com")
@@ -73,7 +68,7 @@ def repo(tmp_path):
     )
     git_saida(tmp_path, "add", ".")
     _commit(tmp_path, "Mant <1+mant@users.noreply.github.com>", "src/pacote.py")
-    # Mesmo login em dois e-mails, um deles juntado pelo .mailmap: aparece uma vez, no nível Código.
+    # Mesmo login em dois e-mails, um deles juntado pelo .mailmap: aparece uma vez.
     _commit(tmp_path, "Dois <dois@exemplo.org>", "docs/guia.md")
     _commit(tmp_path, "Dois <22+dois@users.noreply.github.com>", "src/outro.py")
     _commit(tmp_path, "Doc <33+doc@users.noreply.github.com>", "docs/outro.md")
@@ -83,14 +78,9 @@ def repo(tmp_path):
         "com coautores\n\nCo-authored-by: Coautora <55+coautora@users.noreply.github.com>\n"
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
     )
-    # A relatora também tem commit fora de src/: fica em Outras contribuições, com o relato.
+    # A relatora também tem commit: fica em Contribuidores, não em Relatos e ideias.
     _commit(tmp_path, "Relatora <66+relatora@users.noreply.github.com>", "notebooks/n.ipynb")
     return tmp_path
-
-
-def _niveis(raiz: Path) -> dict[str, str]:
-    _, pessoas = contribuidores.levantar(raiz)
-    return {p.login: p.nivel for p in pessoas.values()}
 
 
 def test_readme_do_repositorio_em_dia():
@@ -101,41 +91,28 @@ def test_readme_do_repositorio_em_dia():
     ).stdout.strip()
     assert raso == "false", "histórico raso: o checkout do CI precisa de fetch-depth: 0 (CONTRIBUTING.md)"
     atual = (RAIZ / "README.md").read_text(encoding="utf-8")
-    esperado = contribuidores.substituir_bloco(atual, contribuidores.renderizar(*contribuidores.levantar(RAIZ)))
+    esperado = contribuidores.substituir_bloco(atual, contribuidores.renderizar(contribuidores.levantar(RAIZ)))
     assert atual == esperado, "README.md desatualizado: rode uv run python scripts/gerar_contribuidores.py"
 
 
 def test_niveis_pelo_historico_changelog_e_dados(repo):
-    assert _niveis(repo) == {
-        "dois": "codigo",
-        "coautora": "codigo",
-        "doc": "outras",
-        "relatora": "outras",
-        "externa": "outras",
-        "antiga": "outras",
-        "vihumelo": "outras",
-        "quem-relatou": "relatos",
+    """Mantenedor só no primeiro nível; quem tem commit ou "Contribuição de" no segundo; quem só relatou no terceiro."""
+    assert contribuidores.levantar(repo) == {
+        "Mantenedores": ["mant"],
+        "Contribuidores": ["coautora", "doc", "dois", "externa", "relatora", "vihumelo"],
+        "Relatos e ideias": ["quem-relatou"],
     }
 
 
-def test_renderiza_cada_pessoa_uma_vez_com_o_que_fez(repo):
-    bloco = contribuidores.renderizar(*contribuidores.levantar(repo))
+def test_renderiza_so_os_logins_de_cada_nivel():
+    niveis = {"Mantenedores": ["mant"], "Contribuidores": ["b", "A-1"], "Relatos e ideias": []}
 
-    assert bloco.startswith(contribuidores.INICIO)
-    assert bloco.endswith(contribuidores.FIM)
-    assert "**Mantenedores**: [`mant`](https://github.com/mant)." in bloco
-    assert bloco.count("[`dois`]") == 1
-    assert f"- [`relatora`](https://github.com/relatora): relato [#7]({ISSUES}/7)" in bloco
-    assert (
-        "- [`quem-relatou`](https://github.com/quem-relatou): relatos "
-        f"[#41]({ISSUES}/41), [#42]({ISSUES}/42)"
-    ) in bloco
-    assert "- [`externa`](https://github.com/externa): PR [#40](https://github.com/jtrecenti/juscraper/pull/40)" in (
-        bloco
+    assert contribuidores.renderizar(niveis) == (
+        f"{contribuidores.INICIO}\n### Contribuidores\n\n"
+        "**Mantenedores**: [`mant`](https://github.com/mant).\n\n"
+        "**Contribuidores**: [`b`](https://github.com/b), [`A-1`](https://github.com/A-1).\n\n"
+        f"{contribuidores.FIM}"
     )
-    assert "dependabot" not in bloco
-    assert "Claude" not in bloco
-    assert bloco.index("**Código**") < bloco.index("**Outras contribuições**") < bloco.index("**Relatos e ideias**")
 
 
 def test_email_sem_login_pede_linha_no_mailmap(repo):

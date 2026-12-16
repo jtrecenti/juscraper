@@ -4,8 +4,7 @@ Cada pessoa aparece uma vez, no nível mais alto que alcança (critérios em
 CONTRIBUTING.md > Contribuidores):
 
 - Mantenedores: os logins de ``mantenedores`` em ``contribuidores.toml``;
-- Código: autor ou coautor (trailer ``Co-authored-by``) de commit que muda ``src/``;
-- Outras contribuições: autor ou coautor de commit que não muda ``src/``, ou
+- Contribuidores: autor ou coautor (trailer ``Co-authored-by``) de commit, ou
   creditado por "Contribuição de @x (#PR)" no CHANGELOG;
 - Relatos e ideias: "Relato de @x (#issue)" no CHANGELOG ou relato anterior à
   regra em ``contribuidores.toml``.
@@ -22,7 +21,6 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -30,17 +28,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 RAIZ = Path(__file__).resolve().parents[1]
 INICIO = "<!-- contribuidores:inicio -->"
 FIM = "<!-- contribuidores:fim -->"
-REPOSITORIO = "https://github.com/jtrecenti/juscraper"
 LOGIN = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
 NOREPLY = re.compile(rf"^(?:\d+\+)?({LOGIN})@users\.noreply\.github\.com$", re.IGNORECASE)
 IDENTIDADE = re.compile(r"^\s*(.*?)\s*<([^<>\s]+)>\s*$")
 # "Contribuição de @x (#517)" e "Relato de @x (#713, #714)"; o @ é opcional (entradas antigas não o têm).
 MENCAO = re.compile(rf"\b(Contribuição|Relato) de @?({LOGIN}) \((#\d+(?:, #\d+)*)\)")
-NIVEIS = {
-    "codigo": ("Código", "commits na `main` que mudam `src/`"),
-    "outras": ("Outras contribuições", "documentação, notebooks, testes, build e CI"),
-    "relatos": ("Relatos e ideias", "issues que levaram a uma mudança no pacote ou na documentação"),
-}
 
 
 class Modelo(BaseModel):
@@ -49,15 +41,8 @@ class Modelo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ContribuicaoAntiga(Modelo):
-    """PRs de uma pessoa anteriores à regra do CHANGELOG."""
-
-    login: str = Field(pattern=f"^{LOGIN}$")
-    prs: list[int] = Field(min_length=1)
-
-
 class RelatoAntigo(Modelo):
-    """Issue anterior à regra do CHANGELOG e o PR que a resolveu."""
+    """Issue anterior à regra do CHANGELOG e o PR que a resolveu, a evidência do relato."""
 
     login: str = Field(pattern=f"^{LOGIN}$")
     issue: int
@@ -69,35 +54,13 @@ class Dados(Modelo):
 
     mantenedores: list[str] = Field(min_length=1)
     excluidos: list[str] = Field(default_factory=list)
-    contribuicoes: list[ContribuicaoAntiga] = Field(default_factory=list)
     relatos: list[RelatoAntigo] = Field(default_factory=list)
-
-
-@dataclass
-class Pessoa:
-    """O que uma pessoa fez, para escolher o nível e montar a linha."""
-
-    login: str
-    codigo: bool = False
-    commits: bool = False
-    prs: set[int] = field(default_factory=set)
-    issues: set[int] = field(default_factory=set)
-
-    @property
-    def nivel(self) -> str:
-        """Nível mais alto que a pessoa alcança."""
-        if self.codigo:
-            return "codigo"
-        if self.commits or self.prs:
-            return "outras"
-        return "relatos"
 
 
 def _git(raiz: Path, *argumentos: str) -> str:
     """Saída do git no repositório ``raiz``."""
     resultado = subprocess.run(
-        ["git", "-C", str(raiz), "-c", "core.quotePath=false", *argumentos],
-        capture_output=True, encoding="utf-8", check=False,
+        ["git", "-C", str(raiz), *argumentos], capture_output=True, encoding="utf-8", check=False,
     )
     if resultado.returncode != 0:
         raise ValueError(f"git {' '.join(argumentos)} falhou: {resultado.stderr.strip()}")
@@ -110,8 +73,8 @@ def ler_dados(raiz: Path) -> Dados:
         return Dados.model_validate(tomllib.load(arquivo))
 
 
-def commits(raiz: Path) -> list[tuple[list[str], bool]]:
-    """Cada commit do ``HEAD`` sem os de merge: as identidades (autor e coautores) e se muda ``src/``.
+def identidades(raiz: Path) -> set[str]:
+    """"Nome <e-mail>" de autores e coautores dos commits do ``HEAD``, sem os de merge.
 
     Levanta ``ValueError`` com histórico raso, em que faltariam autores.
     """
@@ -121,25 +84,16 @@ def commits(raiz: Path) -> list[tuple[list[str], bool]]:
             "actions/checkout; localmente, git fetch --unshallow."
         )
     saida = _git(
-        raiz, "log", "--no-merges", "--name-only",
-        "--format=%x1e%an <%ae>%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1f)", "HEAD",
+        raiz, "log", "--no-merges", "--format=%an <%ae>%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1f)",
+        "HEAD",
     )
-    resultado = []
-    for registro in saida.split("\x1e")[1:]:
-        cabecalho, _, arquivos = registro.partition("\n")
-        identidades = [parte for parte in cabecalho.split("\x1f") if parte.strip()]
-        muda_src = any(linha.startswith("src/") for linha in arquivos.splitlines())
-        resultado.append((identidades, muda_src))
-    return resultado
+    return {parte.strip() for linha in saida.splitlines() for parte in linha.split("\x1f") if parte.strip()}
 
 
-def canonicas(raiz: Path, identidades: Iterable[str]) -> dict[str, str]:
+def canonicas(raiz: Path, brutas: Iterable[str]) -> list[str]:
     """"Nome <e-mail>" de cada identidade com o ``.mailmap`` aplicado, pelo próprio git."""
-    unicas = sorted({i for i in identidades if IDENTIDADE.match(i)})
-    if not unicas:
-        return {}
-    mapeadas = _git(raiz, "check-mailmap", *unicas).splitlines()
-    return dict(zip(unicas, mapeadas, strict=True))
+    validas = sorted(i for i in brutas if IDENTIDADE.match(i))
+    return _git(raiz, "check-mailmap", *validas).splitlines() if validas else []
 
 
 def mencoes(texto: str) -> list[tuple[str, str, list[int]]]:
@@ -150,80 +104,50 @@ def mencoes(texto: str) -> list[tuple[str, str, list[int]]]:
     ]
 
 
-def levantar(raiz: Path) -> tuple[Dados, dict[str, Pessoa]]:
-    """Junta git, CHANGELOG e dados numa pessoa por login (chave em minúsculas), sem mantenedores."""
+def _ordenados(logins: dict[str, str], fora: set[str]) -> list[str]:
+    return sorted((login for chave, login in logins.items() if chave not in fora), key=str.casefold)
+
+
+def levantar(raiz: Path) -> dict[str, list[str]]:
+    """Logins de cada nível, na ordem da seção: ``Mantenedores``, ``Contribuidores`` e ``Relatos e ideias``."""
     dados = ler_dados(raiz)
     excluidos = [re.compile(padrao, re.IGNORECASE) for padrao in dados.excluidos]
-    mantenedores = {login.casefold() for login in dados.mantenedores}
-    pessoas: dict[str, Pessoa] = {}
-
-    def pessoa(login: str) -> Pessoa | None:
-        if login.casefold() in mantenedores:
-            return None
-        return pessoas.setdefault(login.casefold(), Pessoa(login))
-
-    historico = commits(raiz)
-    mapa = canonicas(raiz, (i for identidades, _ in historico for i in identidades))
+    # Chave em minúsculas (o GitHub não diferencia), valor com a grafia da primeira ocorrência.
+    contribuidores: dict[str, str] = {}
+    relatores: dict[str, str] = {}
     sem_login = set()
-    for identidades, muda_src in historico:
-        for identidade in identidades:
-            canonica = mapa.get(identidade)
-            if canonica is None or any(padrao.search(canonica) for padrao in excluidos):
-                continue
-            email = IDENTIDADE.match(canonica).group(2)  # type: ignore[union-attr]
-            achado = NOREPLY.match(email)
-            if achado is None:
-                sem_login.add(canonica)
-                continue
-            if (alvo := pessoa(achado.group(1))) is not None:
-                alvo.commits = True
-                alvo.codigo = alvo.codigo or muda_src
+    for canonica in canonicas(raiz, identidades(raiz)):
+        if any(padrao.search(canonica) for padrao in excluidos):
+            continue
+        achado = NOREPLY.match(IDENTIDADE.match(canonica).group(2))  # type: ignore[union-attr]
+        if achado is None:
+            sem_login.add(canonica)
+        else:
+            contribuidores.setdefault(achado.group(1).casefold(), achado.group(1))
     if sem_login:
         raise ValueError(
             "Sem login do GitHub para " + ", ".join(sorted(sem_login)) + ". Acrescente ao .mailmap a linha "
             "'Nome <ID+login@users.noreply.github.com> <e-mail do commit>' (CONTRIBUTING.md > Contribuidores)."
         )
-    for tipo, login, numeros in mencoes((raiz / "CHANGELOG.md").read_text(encoding="utf-8")):
-        if (alvo := pessoa(login)) is not None:
-            (alvo.prs if tipo == "Contribuição" else alvo.issues).update(numeros)
-    for contribuicao in dados.contribuicoes:
-        if (alvo := pessoa(contribuicao.login)) is not None:
-            alvo.prs.update(contribuicao.prs)
+    for tipo, login, _ in mencoes((raiz / "CHANGELOG.md").read_text(encoding="utf-8")):
+        (contribuidores if tipo == "Contribuição" else relatores).setdefault(login.casefold(), login)
     for relato in dados.relatos:
-        if (alvo := pessoa(relato.login)) is not None:
-            alvo.issues.add(relato.issue)
-    return dados, pessoas
+        relatores.setdefault(relato.login.casefold(), relato.login)
+    mantenedores = {login.casefold() for login in dados.mantenedores}
+    return {
+        "Mantenedores": list(dados.mantenedores),
+        "Contribuidores": _ordenados(contribuidores, mantenedores),
+        "Relatos e ideias": _ordenados(relatores, mantenedores | contribuidores.keys()),
+    }
 
 
-def _perfil(login: str) -> str:
-    return f"[`{login}`](https://github.com/{login})"
-
-
-def _numeros(rotulo: str, caminho: str, numeros: set[int]) -> str:
-    links = ", ".join(f"[#{n}]({REPOSITORIO}/{caminho}/{n})" for n in sorted(numeros))
-    return f"{rotulo}{'s' if len(numeros) > 1 else ''} {links}"
-
-
-def renderizar(dados: Dados, pessoas: dict[str, Pessoa]) -> str:
-    """O bloco do README entre os marcadores, com os marcadores."""
-    linhas = [
-        INICIO, "### Contribuidores", "",
-        "Lista gerada por `scripts/gerar_contribuidores.py` a partir do histórico da `main`, do CHANGELOG e de "
-        "`contribuidores.toml` ([critérios](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md"
-        "#contribuidores)). Cada pessoa aparece uma vez, no nível mais alto que alcança.", "",
-        "**Mantenedores**: " + ", ".join(_perfil(login) for login in dados.mantenedores) + ".", "",
-    ]
-    for chave, (titulo, descricao) in NIVEIS.items():
-        nivel = sorted((p for p in pessoas.values() if p.nivel == chave), key=lambda p: p.login.casefold())
-        if not nivel:
-            continue
-        linhas.extend([f"**{titulo}** ({descricao}):", ""])
-        for p in nivel:
-            feitos = [_numeros("PR", "pull", p.prs)] if p.prs else []
-            if p.issues:
-                feitos.append(_numeros("relato", "issues", p.issues))
-            linhas.append(f"- {_perfil(p.login)}" + (f": {'; '.join(feitos)}" if feitos else ""))
-        linhas.append("")
+def renderizar(niveis: dict[str, list[str]]) -> str:
+    """O bloco do README entre os marcadores, com os marcadores: uma linha de logins por nível."""
+    linhas = [INICIO, "### Contribuidores", ""]
+    for titulo, logins in niveis.items():
+        if logins:
+            perfis = ", ".join(f"[`{login}`](https://github.com/{login})" for login in logins)
+            linhas.extend([f"**{titulo}**: {perfis}.", ""])
     linhas.append(FIM)
     return "\n".join(linhas)
 
@@ -281,7 +205,7 @@ def main() -> int:
             return 0
         readme = raiz / "README.md"
         atual = readme.read_text(encoding="utf-8")
-        novo = substituir_bloco(atual, renderizar(*levantar(raiz)))
+        novo = substituir_bloco(atual, renderizar(levantar(raiz)))
     except (OSError, ValueError, ValidationError) as erro:
         print(f"Contribuidores: {erro}", file=sys.stderr)
         return 1

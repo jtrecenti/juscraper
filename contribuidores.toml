@@ -14,27 +14,10 @@ excluidos = [
     '<\d+\+Copilot@users\.noreply\.github\.com>',
 ]
 
-# PRs anteriores à regra "Contribuição de @x (#PR)" do CHANGELOG, conferidos
-# pelo autor do PR no GitHub (gh pr list --state merged).
-[[contribuicoes]]
-login = "tiagoft"
-prs = [16]
-
-[[contribuicoes]]
-login = "biabrajal"
-prs = [325]
-
-[[contribuicoes]]
-login = "VitorCabralll"
-prs = [343]
-
-[[contribuicoes]]
-login = "vihumelo"
-prs = [451, 452, 456, 457, 488, 512, 515, 516, 517, 518, 519, 520, 521, 715, 1056]
-
 # Relatos anteriores à regra "Relato de @x (#issue)" do CHANGELOG: a issue de
-# quem não é mantenedor e o PR que a resolveu (closedByPullRequestsReferences,
-# referência no PR ou comentário de quem fechou a issue).
+# quem não é mantenedor e o PR que a resolveu, a evidência de que ela levou a
+# uma mudança (closedByPullRequestsReferences, referência no PR ou no commit,
+# ou comentário de quem fechou a issue).
 [[relatos]]
 login = "tiagoft"
 issue = 9
