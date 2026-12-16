@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 import requests
 from tqdm import tqdm
 
+from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
@@ -47,6 +48,16 @@ logger = logging.getLogger("juscraper.cjpg_download")
 
 PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
 """Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero, como no tjsp-criminal (#1089)."""
+
+ZERO_DEMORADO = 25.0
+"""Segundos a partir dos quais a resposta sem resultados tem a marca do tempo estourado do portal (#1089).
+
+Numa rajada de zeros falsos em 16/12/2026, as 16 respostas "nenhum
+resultado" a buscas com resultados levaram de 31 a 34 s, como registra o
+pacote ``tjsp``, de José de Jesus Filho (cerca de 30 s). Naquela tarde, com
+o portal lento, a única resposta certa levou 31 s, e a busca vazia de
+verdade, 33 s: o tempo não prova o zero falso, só o torna possível.
+"""
 
 
 def _save_debug_html(response: requests.Response, download_path: str, error: Exception) -> Path:
@@ -215,20 +226,44 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     nenhum resultado" a uma busca com centenas de sentenças, com os filtros
     preenchidos no formulário; repetida, a busca traz o total (#1089). A
     página não traz nenhum sinal que a distinga da busca vazia de verdade.
+    Quando as duas respostas sem resultados demoram :data:`ZERO_DEMORADO`
+    segundos ou mais, a marca do tempo estourado do portal, um
+    ``UserWarning`` diz que o zero pode ser falso.
     """
     query = _query_da_busca(
         pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
         data_inicio=data_inicio, data_fim=data_fim,
     )
     resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
-    # A página com resultados não é lida aqui (o download a lê uma vez só): só a sem o bloco deles.
-    if resposta.ok and b"divDadosResultado" not in resposta.content and AVISO_VAZIO_CJPG.presente(resposta.text):
+    if _sem_resultados(resposta):
         logger.info("cjpg: a busca voltou sem resultados; confirmando o zero com uma segunda consulta")
+        primeira = _segundos(resposta)
         intervalo = IntervaloEntrePedidos()
         intervalo.marcar_pedido()
         with intervalo.pedido(PAUSA_ANTES_DE_CONFIRMAR_ZERO):
             resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+        if _sem_resultados(resposta) and min(primeira, _segundos(resposta)) >= ZERO_DEMORADO:
+            _avisar_zero_demorado(primeira, _segundos(resposta))
     return resposta
+
+
+def _sem_resultados(resposta: requests.Response) -> bool:
+    """A resposta com o aviso de nenhum resultado; a página com resultados não é lida (o download a lê uma vez só)."""
+    return resposta.ok and b"divDadosResultado" not in resposta.content and AVISO_VAZIO_CJPG.presente(resposta.text)
+
+
+def _segundos(resposta: requests.Response) -> float:
+    return resposta.elapsed.total_seconds()
+
+
+def _avisar_zero_demorado(primeira: float, segunda: float) -> None:
+    avisar(
+        f"cjpg: a busca voltou sem resultados duas vezes, depois de {primeira:.0f} s e {segunda:.0f} s. "
+        "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
+        "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
+        "(docs/condutas-dos-sistemas.qmd, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",
+        UserWarning,
+    )
 
 
 def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
