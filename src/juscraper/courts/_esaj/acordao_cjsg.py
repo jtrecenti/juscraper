@@ -13,8 +13,8 @@ e, sem login no CAS, redireciona por JavaScript para ela mesma com
 2026-11-19, 315 de 315 acórdãos; sessão nova, sem login).
 
 No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
-``casChecked`` (sonda de 2026-11-28); o TJAC baixa o acórdão pela movimentação
-do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
+``casChecked`` (sonda de 2026-11-28); os três baixam o acórdão pela
+movimentação do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
 por ``%PDF-``.
 """
 

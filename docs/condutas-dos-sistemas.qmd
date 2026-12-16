@@ -72,13 +72,14 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
   - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
   - Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).
+  - Na busca de jurisprudência do TJAM, dois agravos internos de processos de 2024 aparecem julgados em 01/06/2004: 2 dos 40 resultados conferidos em 15/12/2026. Quem baixa o acórdão pelo número do processo e pela data de julgamento recebe o primeiro acórdão do processo a partir de 2004, que pode não ser o daquele julgamento quando o processo tem mais de um.
 - **Janela máxima.** Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.
 
 **Por que passa despercebido.** "Nenhum resultado" ou "resultados fora do período" parecem respostas legítimas. A data impossível vem num campo preenchido.
 
 **O efeito na pesquisa.** Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.
 
-*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ); TJPA em `src/juscraper/courts/tjpa/client.py`.
+*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ), [#468](https://github.com/jtrecenti/juscraper/issues/468) (TJAM); TJPA em `src/juscraper/courts/tjpa/client.py`.
 
 ### Quantos resultados cabem numa página, e qual é a primeira
 
