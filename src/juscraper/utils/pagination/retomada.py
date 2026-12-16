@@ -23,7 +23,7 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
   do raspador, em JSON com gzip (:mod:`._tabelas`); ``partes/`` guarda as das
   janelas, das listas e das partes (:meth:`Retomada.parte`). A unidade que
-  dá várias tabelas (as quatro do ``cpopg`` do TJSP) grava cada uma no seu
+  dá várias tabelas (as do ``cpopg`` do TJSP) grava cada uma no seu
   arquivo (:func:`arquivo_da_tabela`);
 - ``.lock``: a trava contra duas execuções na mesma pasta (:func:`travar_pasta`).
 

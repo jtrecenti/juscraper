@@ -2,8 +2,10 @@
 
 E o ``tipo_distribuicao`` de ``basicos``. Os samples ``show_criminal.html`` (ação
 penal com flagrante) e ``show_execucao.html`` (execução da pena) do TJSP trazem
-os blocos com linhas; os do TJAC, TJAL, TJAM e TJCE, os de audiências e de
-incidentes com a frase "Não há ...". Adaptado do tjsp-criminal, de Thaís Lima
+os blocos com linhas. No TJAC, TJAL, TJAM e TJCE, os ``search.html`` trazem
+as audiências e os incidentes com a frase "Não há ...", e os samples das partes
+(``search_todas_as_partes.html``, ``search_reu_preso.html``) trazem linhas de
+audiências, de histórico de classes e, no TJCE, um incidente. Adaptado do tjsp-criminal, de Thaís Lima
 (``etapa3_ler.py``, ``tabela_da_secao`` e ``ler_processo``).
 """
 from pathlib import Path
@@ -12,7 +14,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.html import parse_html
-from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
+from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 
 _TESTS = Path(__file__).resolve().parents[1]
@@ -203,3 +205,97 @@ def test_bloco_sem_tabela_nao_toma_a_do_bloco_seguinte():
     assert tabela_da_secao(doc, 'Audiências') is None
     assert tabela_da_secao(doc, 'Histórico') is not None
     assert tabela_da_secao(doc, 'Dados da delegacia') is None
+
+
+@pytest.mark.parametrize(
+    ('sigla', 'nome', 'audiencias', 'historico', 'incidentes'),
+    [
+        (
+            'tjac', 'search_todas_as_partes.html',
+            [('18/03/2025', 'de Instrução e Julgamento', 'Realizada', '2')],
+            [],
+            [],
+        ),
+        (
+            'tjal', 'search_reu_preso.html',
+            [('29/11/2025', 'Custódia', 'Realizada', '7'), ('30/04/2026', 'Instrução', 'Realizada', '1')],
+            [
+                ('23/02/2026', 'Evolução', 'Procedimento Especial da Lei Antitóxicos', 'Criminal', '-'),
+                ('28/11/2025', 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
+            ],
+            [],
+        ),
+        (
+            'tjam', 'search_todas_as_partes.html',
+            [
+                ('26/03/2018', 'Conciliação - CEJUSC - Cível', 'Não Realizada', '2'),
+                ('24/04/2023', 'Instrução e Julgamento', 'Pendente', '2'),
+            ],
+            [
+                ('12/03/2021', 'Evolução', 'Procedimento Comum Cível', 'Cível', '-'),
+                ('20/10/2015', 'Inicial', 'Procedimento Sumário', 'Cível', '-'),
+            ],
+            [],
+        ),
+        (
+            'tjce', 'search_todas_as_partes.html',
+            [('18/08/2023', 'Custódia', 'Realizada', '4'), ('16/07/2024', 'Instrução e Julgamento', 'Realizada', '4')],
+            [
+                ('29/08/2023', 'Evolução', 'Ação Penal - Procedimento Ordinário', 'Criminal', '-'),
+                ('18/08/2023', 'Evolução', 'Inquérito Policial', 'Criminal', '-'),
+                ('17/08/2023', 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
+            ],
+            [('31/10/2023', 'Relaxamento de Prisão', '0011914-03.2023.8.06.0167', '4N0002C6C0000')],
+        ),
+    ],
+)
+@pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
+def test_blocos_com_linhas_na_familia(sigla, nome, audiencias, historico, incidentes):
+    """Audiências, histórico de classes e incidentes com linhas fora do TJSP, com os mesmos rótulos de coluna."""
+    resultado = _ler(sigla, nome)
+
+    assert [tuple(linha.values()) for linha in _linhas(resultado['audiencias'])] == audiencias
+    assert [tuple(linha.values()) for linha in _linhas(resultado['historico_classes'])] == historico
+    assert [tuple(linha.values()) for linha in _linhas(resultado['incidentes'])] == incidentes
+
+
+def test_ancora_sem_tabela_nao_toma_a_do_bloco_seguinte():
+    """A âncora das audiências sem tabela antes do título seguinte não lê o histórico de classes como audiência."""
+    doc = parse_html(
+        '<html><body>'
+        '<h2>Audiências</h2><a name="audienciasPlaceHolder"></a><p>sem tabela</p>'
+        '<h2>Histórico de classes</h2><table><tr><td>01/01/2020</td><td>Inicial</td></tr></table>'
+        '</body></html>'
+    )
+
+    assert tabela_das_audiencias(doc) is None
+
+
+def test_coluna_desconhecida_sai_num_aviso(tmp_path):
+    """O rótulo de coluna que o juscraper não conhece sai num ``UserWarning``, e as outras colunas ficam."""
+    pagina = tmp_path / 'audiencia.html'
+    pagina.write_text(
+        '<html><body><h2>Audiências</h2><table>'
+        '<tr><th>Data</th><th>Audiência</th><th>Situação</th><th>Sala</th></tr>'
+        '<tr><td>01/02/2026</td><td>Instrução</td><td>Realizada</td><td>3</td></tr>'
+        '</table></body></html>',
+        encoding='utf-8',
+    )
+
+    with pytest.warns(UserWarning, match=r'audiencias trouxe colunas .*\(sala\)'):
+        audiencias = cpopg_parse_single_html(str(pagina))['audiencias']
+
+    assert _linhas(audiencias) == [
+        {'data': '01/02/2026', 'audiencia': 'Instrução', 'situacao': 'Realizada', 'qt_pessoas': None},
+    ]
+
+
+def test_basicos_de_pasta_antiga_traz_as_colunas_fixas():
+    """``basicos`` lido de uma pasta gravada antes de ``tipo_distribuicao`` sai com a coluna, vazia."""
+    antigo = pd.DataFrame([{'file_path': 'a.html', 'id_processo': '1', 'situacao': 'Extinto'}])
+
+    basicos = ordenar_basicos(antigo)
+
+    assert 'tipo_distribuicao' in basicos.columns
+    assert basicos['tipo_distribuicao'].isna().all()
+    assert basicos['situacao'].tolist() == ['Extinto']

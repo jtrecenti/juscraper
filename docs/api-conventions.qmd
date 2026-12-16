@@ -988,8 +988,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `falhas_download.json`. The tables of `cpopg` (`basicos`, `partes`,
   `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes`,
   `incidentes` and `delegacia`) are stored apart for each case, and
-  `cpopg_parse` on the folder returns all of them; a folder written before a
-  table existed returns it empty, with its columns; `ColetaParcialError.resultado`
+  `cpopg_parse` on the folder returns all of them. A folder written by an
+  older version returns a newer table with no rows for the cases it already
+  holds, and `basicos` with the newer columns empty (resuming such a folder
+  warns about the version change): to fill them, collect into a new folder; `ColetaParcialError.resultado`
   holds only `basicos`, because it is always a DataFrame. With
   `download_pecas=True`, the PDFs go straight to `diretorio` (in
   `cpopg_download`, to `diretorio` or `download_path`). The `diretorio` you

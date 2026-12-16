@@ -22,7 +22,6 @@ from .secoes import (
     tabela_da_delegacia,
     tabela_da_secao,
     tabela_das_audiencias,
-    tabela_do_historico_de_classes,
 )
 
 # Mapping from normalized dt/dd labels to canonical dados keys
@@ -201,17 +200,17 @@ def arquivos_candidatos(root: Path) -> list[Path]:
 def ordenar_basicos(basicos: pd.DataFrame) -> pd.DataFrame:
     """``basicos`` com as colunas numa ordem que não depende da ordem dos processos lidos.
 
-    Primeiro as fixas (:data:`_BASIC_COLUMNS`), depois os campos de rótulo da
+    Primeiro as fixas (:data:`_BASIC_COLUMNS`), todas, vazias na pasta de
+    ``retomada`` gravada antes de uma delas existir; depois os campos de rótulo da
     página (``_fill_extra_fields``), que variam entre processos, em ordem
     alfabética, e ``motivo_falha`` por último. Sem isso, a junção das tabelas
     dos processos poria as colunas na ordem em que aparecem, que muda com a
     ordem dos arquivos (sem ``retomada``) ou com a de ``id_cnj`` (com ela).
     """
     colunas = set(basicos.columns)
-    fixas = [coluna for coluna in _BASIC_COLUMNS if coluna in colunas]
     finais = [COLUNA_MOTIVO_FALHA] if COLUNA_MOTIVO_FALHA in colunas else []
-    extras = sorted(colunas.difference(fixas, finais))
-    return basicos[[*fixas, *extras, *finais]]
+    extras = sorted(colunas.difference(_BASIC_COLUMNS, finais))
+    return basicos.reindex(columns=[*_BASIC_COLUMNS, *extras, *finais])
 
 
 def tabelas_vazias() -> dict[str, pd.DataFrame]:
@@ -532,11 +531,15 @@ def _distribution_type(data_distribuicao: str | None) -> str | None:
     return data_distribuicao.split(' - ', 1)[1].strip() or None
 
 
-def _table_records(table: HtmlElement | None, path: str) -> list[tuple[dict, HtmlElement]]:
+def _table_records(
+    table: HtmlElement | None, path: str, nome: str, esperadas: tuple[str, ...],
+) -> list[tuple[dict, HtmlElement]]:
     """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
 
     A linha com outro número de células, como a "Não há ... vinculados a este
-    processo" (uma célula só, com ``colspan``), fica de fora.
+    processo" (uma célula só, com ``colspan``), fica de fora. O rótulo que não
+    é uma das colunas ``esperadas`` da tabela ``nome`` sai num ``UserWarning``:
+    sem ele, a coluna viria vazia sem aviso.
     """
     if table is None:
         return []
@@ -544,6 +547,11 @@ def _table_records(table: HtmlElement | None, path: str) -> list[tuple[dict, Htm
         _COLUNA_DO_ROTULO.get(name, name)
         for name in map(_normalize_field_name, cabecalho_da_tabela(table))
     ]
+    if desconhecidas := [column for column in columns if column not in esperadas]:
+        avisar(
+            f"cpopg: a tabela {nome} trouxe colunas que o juscraper não conhece ({', '.join(desconhecidas)}), "
+            f"que ficam de fora; as esperadas são {', '.join(esperadas[1:])}."
+        )
     return [
         ({'file_path': path, **dict(zip(columns, cells, strict=True))}, row)
         for cells, row in linhas_da_tabela(table)
@@ -558,7 +566,8 @@ def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
     ``cd_incidente`` é o ``processo.codigo`` desse link.
     """
     incidents = []
-    for record, row in _table_records(tabela_da_secao(doc, 'Incidentes'), path):
+    tabela = tabela_da_secao(doc, 'Incidentes')
+    for record, row in _table_records(tabela, path, 'incidentes', _INCIDENT_COLUMNS):
         record['id_incidente'], classe = split_incident_header(record.get('classe') or '')
         record['classe'] = classe
         link = css_first(row, "a[href*='processo.codigo=']")
@@ -568,13 +577,18 @@ def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
     return incidents
 
 
+def _records(table: HtmlElement | None, path: str, nome: str) -> list[dict]:
+    """As linhas de ``table`` lidas pelo cabeçalho, com as colunas da tabela ``nome`` do ``cpopg``."""
+    return [record for record, _ in _table_records(table, path, nome, _TABELAS_DO_PROCESSO[nome])]
+
+
 def _section_records(doc: HtmlElement, path: str) -> dict[str, list[dict]]:
     """As linhas dos blocos lidos pelo cabeçalho, por nome de tabela."""
     return {
-        'audiencias': [record for record, _ in _table_records(tabela_das_audiencias(doc), path)],
-        'historico_classes': [record for record, _ in _table_records(tabela_do_historico_de_classes(doc), path)],
+        'audiencias': _records(tabela_das_audiencias(doc), path, 'audiencias'),
+        'historico_classes': _records(tabela_da_secao(doc, 'Histórico de classes'), path, 'historico_classes'),
         'incidentes': _extract_incidents(doc, path),
-        'delegacia': [record for record, _ in _table_records(tabela_da_delegacia(doc), path)],
+        'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
 
 

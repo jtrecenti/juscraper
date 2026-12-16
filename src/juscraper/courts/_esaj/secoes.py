@@ -18,10 +18,14 @@ def tabela_da_secao(doc: HtmlElement, titulo: str) -> HtmlElement | None:
     bloco sem tabela não toma a do bloco de baixo.
     """
     titulo_do_bloco = next((h2 for h2 in doc.iter('h2') if element_text(h2, strip=True).startswith(titulo)), None)
-    if titulo_do_bloco is None:
-        return None
-    seguintes: list[HtmlElement] = titulo_do_bloco.xpath('following::table[1]')
-    if not seguintes or seguintes[0].xpath('preceding::h2[1]')[0] is not titulo_do_bloco:
+    return None if titulo_do_bloco is None else _tabela_do_bloco(titulo_do_bloco)
+
+
+def _tabela_do_bloco(marco: HtmlElement) -> HtmlElement | None:
+    """A primeira tabela depois de ``marco`` (o título ``<h2>`` ou uma âncora do bloco), sem ``<h2>`` no meio."""
+    titulo: list[HtmlElement] = [marco] if marco.tag == 'h2' else marco.xpath('preceding::h2[1]')
+    seguintes: list[HtmlElement] = marco.xpath('following::table[1]')
+    if not seguintes or seguintes[0].xpath('preceding::h2[1]') != titulo:
         return None
     return seguintes[0]
 
@@ -65,10 +69,13 @@ def linhas_do_historico_de_classes(doc: HtmlElement) -> list[list[str]]:
 
 
 def tabela_das_audiencias(doc: HtmlElement) -> HtmlElement | None:
-    """A tabela das audiências: a primeira depois da âncora ``audienciasPlaceHolder``, ou a do título."""
+    """A tabela das audiências: a primeira depois da âncora ``audienciasPlaceHolder``, ou a do título.
+
+    Como em :func:`tabela_da_secao`, a tabela vem antes do título seguinte.
+    """
     ancora = css_first(doc, 'a[name="audienciasPlaceHolder"]')
-    seguintes: list[HtmlElement] = ancora.xpath('following::table[1]') if ancora is not None else []
-    return seguintes[0] if seguintes else tabela_da_secao(doc, 'Audiências')
+    tabela = _tabela_do_bloco(ancora) if ancora is not None else None
+    return tabela if tabela is not None else tabela_da_secao(doc, 'Audiências')
 
 
 def tabela_da_delegacia(doc: HtmlElement) -> HtmlElement | None:
