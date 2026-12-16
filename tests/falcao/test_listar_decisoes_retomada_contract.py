@@ -103,7 +103,7 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(falcao,
     """A página 1 decide: com ``auto_chunk``, a busca que cabe nos 200 faz os pedidos e grava a pasta de ``False``.
 
     Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
-    da divisão no manifesto (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    da divisão no manifesto (docs/_dev/paginacao.md > Definição de pronto da paginação, item 8).
     """
     _register("acordaos", total=40)
     falcao.listar_decisoes_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")

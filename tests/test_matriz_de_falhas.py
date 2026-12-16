@@ -1,9 +1,8 @@
 """Matriz de falhas: a decisão pelo tipo da exceção sai só de ``core/failures.py``, e cada ponto a segue.
 
-Regra e tabela em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e
-coleta parcial** > **Matriz de falhas**. As guardas:
+Regra e tabela em ``docs/_dev/falhas.md`` > **Matriz de falhas**. As guardas:
 
-- a tabela do ``CONTRIBUTING.md`` é lida e conferida contra
+- a tabela de ``docs/_dev/falhas.md`` é lida e conferida contra
   :func:`~juscraper.core.failures.destino_da_falha` e
   :func:`~juscraper.core.failures.repetir_resolve`, com uma amostra de cada
   classe (``tests/_amostras_de_falha.py``);
@@ -58,7 +57,7 @@ from tests._ast_do_pacote import (
     nos_da_arvore,
 )
 
-CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
+GUIA_DE_FALHAS = Path(__file__).resolve().parents[1] / "docs" / "_dev" / "falhas.md"
 
 PONTOS: dict[str, Ponto] = {
     **_pontos_de_falha_core.PONTOS,
@@ -101,7 +100,7 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# A tabela do CONTRIBUTING
+# A tabela de docs/_dev/falhas.md
 # ---------------------------------------------------------------------------
 
 _DESTINOS = {"propaga": Destino.PROPAGA, "encerra": Destino.ENCERRA, "linha": Destino.LINHA}
@@ -110,8 +109,8 @@ _REPETIR = {"sim": True, "não": False}
 
 def _linhas_da_matriz() -> list[tuple[list[str], str, str]]:
     """``(classes, destino, repetir)`` de cada linha da tabela de **Matriz de falhas**, como escritas."""
-    texto = CONTRIBUTING.read_text(encoding="utf-8")
-    secao = texto.split("### Matriz de falhas", 1)[1]
+    texto = GUIA_DE_FALHAS.read_text(encoding="utf-8")
+    secao = texto.split("## Matriz de falhas", 1)[1]
     linhas: list[tuple[list[str], str, str]] = []
     for linha in secao.splitlines():
         if not linha.startswith("|"):

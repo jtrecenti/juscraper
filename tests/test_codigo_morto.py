@@ -7,9 +7,10 @@ cita é código morto.
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
 ``src/juscraper`` fora da própria definição; import e reexportação não contam
 sozinhos, e uso só em testes também não. Documentação é um trecho de código
-inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` ou no
-``CONTRIBUTING.md``, onde ficam as ferramentas para mudanças futuras (os helpers
-de ``utils/deprecacao.py``) e o guia de migração dos nomes deprecados: o nome
+inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/``
+(inclusive o guia de desenvolvimento, em ``docs/_dev/``) ou no ``CONTRIBUTING.md``,
+onde ficam as ferramentas para mudanças futuras (os helpers de
+``utils/deprecacao.py``) e o guia de migração dos nomes deprecados: o nome
 deprecado fica vivo por essa citação até o PR que o remove.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
@@ -35,8 +36,9 @@ def usados_no_pacote() -> set[str]:
 
 
 def citados_na_documentacao() -> set[str]:
-    """Nomes citados como trecho de código em ``docs/*.qmd`` e no ``CONTRIBUTING.md``."""
-    arquivos = [*sorted((RAIZ_REPO / "docs").rglob("*.qmd")), RAIZ_REPO / "CONTRIBUTING.md"]
+    """Nomes citados como trecho de código em ``docs/*.qmd``, ``docs/_dev/*.md`` e no ``CONTRIBUTING.md``."""
+    docs = RAIZ_REPO / "docs"
+    arquivos = [*sorted(docs.rglob("*.qmd")), *sorted((docs / "_dev").glob("*.md")), RAIZ_REPO / "CONTRIBUTING.md"]
     return {nome for arquivo in arquivos for nome in _TRECHO_NOME.findall(arquivo.read_text(encoding="utf-8"))}
 
 
@@ -49,7 +51,7 @@ def test_nome_publico_de_utils_e_core_tem_uso_ou_documentacao():
         for nome in nomes_publicos(arvore) - vivos
     )
     assert not mortos, (
-        "Nome público sem uso em src/juscraper nem citação em docs/ ou no CONTRIBUTING.md. "
+        "Nome público sem uso em src/juscraper nem citação em docs/, docs/_dev/ ou no CONTRIBUTING.md. "
         "Remova ou deprecie pela Política de deprecação do CONTRIBUTING.md, com a entrada no "
         f"guia de migração de docs/api-conventions.qmd: {mortos}"
     )

@@ -1,6 +1,6 @@
 """Gate da retomada: todo método público que faz mais de uma requisição aceita ``retomada=``.
 
-Regra (CONTRIBUTING > **Retomada (``retomada=``)**): uma regra para todos os
+Regra (docs/_dev/retomada.md): uma regra para todos os
 métodos que fazem mais de uma requisição, e um motor só
 (``utils/pagination/retomada.py``). Cada regra tem o seu teste, e a
 mensagem do ``assert`` diz o que fazer; as exceções ficam com o motivo em
@@ -121,7 +121,7 @@ def test_todo_laco_comum_recebe_retomada():
     chamadas = {caminho: len(linhas) for caminho, linhas in _achados(_sem_retomada).items()}
     esperadas = {caminho: n for caminho, (n, _) in EXCECOES.items()}
     assert chamadas == esperadas, (
-        "Laço comum sem retomada=: ligue a retomada no raspador (CONTRIBUTING > Retomada) "
+        "Laço comum sem retomada=: ligue a retomada no raspador (docs/_dev/retomada.md) "
         f"ou registre o motivo em EXCECOES. Chamadas sem retomada=: {chamadas}; em EXCECOES: {esperadas}"
     )
 
@@ -140,7 +140,7 @@ def test_a_pasta_se_abre_pelo_helper():
     achados = _achados(_abre_a_pasta_a_mao)
     assert not achados, (
         "Raspador abre a pasta de retomada à mão: use baixar_com_retomada(inp, tribunal=..., metodo=..., "
-        f"baixar=lambda retomada: ...), que devolve as páginas ou a pasta (CONTRIBUTING > Retomada). {achados}"
+        f"baixar=lambda retomada: ...), que devolve as páginas ou a pasta (docs/_dev/retomada.md). {achados}"
     )
 
 
@@ -165,7 +165,7 @@ def test_parcial_se_ajusta_sem_ler():
     achados.pop("core/exceptions.py", None)  # o próprio ajustar_resultado, com o valor já lido
     assert not achados, (
         "Ajuste do parcial que lê .resultado antes do acesso: use erro.ajustar_resultado(f), que espera a "
-        f"leitura da pasta de retomada (CONTRIBUTING > Retomada > Coleta parcial). {achados}"
+        f"leitura da pasta de retomada (docs/_dev/retomada.md > Coleta parcial). {achados}"
     )
 
 
@@ -182,7 +182,7 @@ def test_todo_endpoint_que_faz_mais_de_uma_requisicao_aceita_retomada():
     )
     assert not sem, (
         "Endpoint sem retomada=: herde RetomadaMixin no schema e ligue o download por baixar_com_retomada "
-        f"(CONTRIBUTING > Retomada), ou registre o motivo em SEM_RETOMADA. {sem}"
+        f"(docs/_dev/retomada.md), ou registre o motivo em SEM_RETOMADA. {sem}"
     )
     ligados = sorted(
         f"{sigla}.{endpoint}"
@@ -220,7 +220,7 @@ def test_nenhum_raspador_tem_pasta_propria():
     """Trava e manifesto só no motor (``utils/pagination/retomada.py``): raspador com pasta própria reprova."""
     achados = sorted(_achados(_pasta_a_mao))
     assert achados == sorted(PASTA_PROPRIA), (
-        "Pasta de retomada fora do motor comum: use baixar_com_retomada (CONTRIBUTING > Retomada); "
+        "Pasta de retomada fora do motor comum: use baixar_com_retomada (docs/_dev/retomada.md); "
         f"a migração de uma pasta antiga tira o arquivo de PASTA_PROPRIA. Achados: {achados}"
     )
 
@@ -327,8 +327,8 @@ def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, tmp_path):
 
 
 #: Arquivos em que o total que muda só avisa (``Retomada.mudanca_de_total`` e o aviso por conta própria), com o
-#: motivo. No resto, a parte com outro total recomeça (``Retomada.observar``, ``trocar_total``; CONTRIBUTING >
-#: Retomada > **Total que muda**).
+#: motivo. No resto, a parte com outro total recomeça (``Retomada.observar``, ``trocar_total``; docs/_dev/retomada.md >
+#: **Total que muda**).
 SO_AVISA: dict[str, str] = {
     "utils/pagination/cursor.py": (
         "busca por cursor (DataJud, PDPJ): o cursor gravado é uma posição na ordem do índice, e não um número de "
@@ -353,7 +353,7 @@ def test_o_total_que_muda_recomeca_a_parte():
     assert achados == sorted([*SO_AVISA, "utils/pagination/retomada.py"]), (
         "mudanca_de_total fora do motor deixa as páginas gravadas com outro total, e a página vazia ou repetida "
         "além do total novo prende a retomada: use Retomada.observar (que recomeça), ou registre o motivo em "
-        f"SO_AVISA (CONTRIBUTING > Retomada > Total que muda). Achados: {achados}"
+        f"SO_AVISA (docs/_dev/retomada.md > Total que muda). Achados: {achados}"
     )
 
 

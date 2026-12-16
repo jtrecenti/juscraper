@@ -1,6 +1,6 @@
 """Paridade entre filtros listados na docstring e campos do schema pydantic.
 
-O padrão de ``CONTRIBUTING.md > Docstrings de métodos públicos com kwargs``
+O padrão de ``docs/_dev/docstrings.md > Docstrings de métodos públicos com kwargs``
 exige correspondência entre filtros documentados e campos do schema.
 ``CASES`` sai dos mapas ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro`` (um
 caso por método com ``**kwargs``), e
@@ -153,7 +153,7 @@ def test_docstring_lists_schema_fields(
         f"{sorted(sem_args) or '-'}\n"
         f"  schema = {schema_module}:{schema_class}\n"
         f"  metodo = {scraper_class}.{endpoint}\n"
-        "Atualize uma das duas pontas (ver CONTRIBUTING.md > "
+        "Atualize uma das duas pontas (ver docs/_dev/docstrings.md > "
         "Docstrings de métodos públicos com kwargs > Filtros e aliases)."
     )
 
@@ -317,12 +317,12 @@ def _casos_irmaos(sufixo: str, irmao: str, condicao) -> list:
 
 
 # Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``, achados no pacote.
-# CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download define o contrato.
+# docs/_dev/docstrings.md > Métodos de download define o contrato.
 DOWNLOAD_REFERENCE_CASES = _casos_irmaos(
     "_download", "", lambda principal: principal is not None and aceita_kwargs(principal)
 )
 
-#: Remissão do download ao principal, numa redação só (CONTRIBUTING > Métodos de download).
+#: Remissão do download ao principal, numa redação só (docs/_dev/docstrings.md > Métodos de download).
 FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros de :meth:`{principal}`; veja lá a lista completa."
 
 #: Download que cita o principal só com ``:meth:``, sem a frase, com o motivo.
@@ -363,7 +363,7 @@ def test_download_docstring_references_toplevel(
     assert esperado in _texto_corrido(method), (
         f"{class_name}.{download_method} deve remeter ao principal com\n  {esperado}\n"
         "em vez de duplicar bullets ou usar outra redação.\n"
-        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download."
+        "  Ver docs/_dev/docstrings.md > Métodos de download."
     )
 
 

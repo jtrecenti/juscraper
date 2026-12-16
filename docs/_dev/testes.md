@@ -5,8 +5,9 @@ Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md
 ## Estrutura e samples
 
 - Organizar testes em `tests/<tribunal>/`, com `__init__.py` para manter os módulos de tribunais distintos como pacotes.
-- Guardar respostas reais em `tests/<tribunal>/samples/<endpoint>/<cenario>.<ext>`. Toda mudança no parser exige sample e teste do formato afetado; o procedimento de captura está em **Adding a new tribunal**.
+- Guardar respostas reais em `tests/<tribunal>/samples/<endpoint>/<cenario>.<ext>`. Toda mudança no parser exige sample e teste do formato afetado; o procedimento de captura está em `novo-raspador.md`.
 - Formato que o parser trata e que aparece em mais de um tribunal de uma família precisa de sample de cada um deles. Antes de capturar, procurar nos samples existentes pelos marcadores do formato, que variam entre tribunais (no eSAJ, o texto sem formatação traz `N/A` no TJSP e `Ementa: N/A` no TJAM). O que faltar, gravar pelo script de `tests/fixtures/capture/<sigla>.py`, com o cenário no script, em vez de deixar a resposta só na sondagem.
+- Testes importam o pacote instalado (`uv sync --extra dev` faz a instalação editável), sem alterar `sys.path`.
 - Carregar samples com `tests/_helpers.py::load_sample`; usar `load_sample_bytes` quando o parser deve tratar o encoding, como no eSAJ em latin-1.
 - Servidor de socket local em teste (resposta cortada, conexão fechada ou resetada, keep-alive) usa `tests/_helpers.py::servidor_local`, com um atendimento por conexão, que tem prazo no `accept` e em cada leitura e fecha o socket ao sair (com `tls=`, um `ssl.SSLContext`, o servidor fala HTTPS, como o de HTTP/2 de `tests/test_extras_reais.py`); `socket.create_server` ou laço de `.accept()` fora dele reprova em `tests/test_servidor_local.py`.
 - Contratos verificam colunas obrigatórias do DataFrame por subset e o payload enviado por matchers. Marcar testes que acessam rede com `integration`; registrar novos markers em `pyproject.toml`, pois `--strict-markers` está ativo.
@@ -23,7 +24,7 @@ Para achar processo do PJe que sirva de sample, tentar o DataJud uma vez só. Se
 | **Contrato** — API publica via `responses` + samples | `test_*_contract.py` | nenhum | Antes da refatoracao #84 |
 | **Granular** — funcao pura testada direto | `test_*_granular.py` | nenhum | Apos cada fase da #84 |
 | **Cassete** — fluxo multi-step com `pytest-recording` | `test_*_cassette.py` | `vcr` | Caso a caso (TJPE, TJRR, JusBR) |
-| **Integracao** — scraper contra tribunal real | `test_*_integration.py` | `integration` | Todo endpoint público (ver **Estado-alvo da integração e definição de pronto**) |
+| **Integracao** — scraper contra tribunal real | `test_*_integration.py` | `integration` | Todo endpoint público (ver `integracao.md` > **Estado-alvo da integração e definição de pronto**) |
 
 ## Ferramentas
 

@@ -224,7 +224,7 @@ def download_cjsg_pages(
         logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(validas))
 
         # Cada página gravada tem de ser de resultados, com linhas dentro do total
-        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        # e sem repetir outra (``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**).
         # Conferida antes de gravada: a pasta do download que falha fica, e o
         # parse dela não pode ler a página recusada.
         conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")

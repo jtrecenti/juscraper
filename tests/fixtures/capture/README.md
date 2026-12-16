@@ -216,5 +216,5 @@ O body Elasticsearch e construido por
 a mesma funcao usada pelo client em producao. O capture e os contratos
 em `tests/datajud/test_listar_processos_*_contract.py` importam dessa
 funcao, atendendo ao item 13 ("Payload builders públicos") de
-`CONTRIBUTING.md` > **Adding a new tribunal** (capture e producao falham
+`docs/_dev/novo-raspador.md` (capture e producao falham
 juntos quando o body real do scraper muda).

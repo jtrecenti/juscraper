@@ -90,7 +90,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
 
     O que o adapter garante, com o teste que confere cada item, e os limites
     conhecidos (timeout da transferência inteira, proxy, HTTP/2, sessão entre
-    threads) estão em ``CONTRIBUTING.md`` > **TLS de navegador**.
+    threads) estão em ``docs/_dev/tls-navegador.md``.
     """
 
     def __init__(self, tribunal: str | None = None) -> None:
@@ -128,7 +128,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
                 conexão que o servidor fecha antes de responder leva a causa
                 em ``args[0]``, como no urllib3, e
                 :func:`~juscraper.core.http.conexao_fechada_pelo_servidor` a reconhece.
-                Os casos e os limites estão em ``CONTRIBUTING.md`` > **TLS de navegador**.
+                Os casos e os limites estão em ``docs/_dev/tls-navegador.md``.
         """
         curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
@@ -184,7 +184,7 @@ def _erro_do_requests(
     ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
     proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
     ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
-    ``ReadTimeout`` (limites em ``CONTRIBUTING.md`` > **TLS de navegador**).
+    ``ReadTimeout`` (limites em ``docs/_dev/tls-navegador.md``).
     O reset depois dos cabeçalhos (código 56 com status recebido) e, em
     HTTP/2, o stream reiniciado depois deles (92 com status) são
     ``ChunkedEncodingError``, como a queda no meio do corpo no urllib3.
@@ -235,7 +235,7 @@ def _queda_antes_da_resposta(exc: Exception) -> OSError | None:
     ``127.0.0.1``; em HTTP/2, o reset TCP antes da resposta também sai 56).
     O 56 também cobre outra falha de leitura antes do status, que ganha a
     mesma repetição, e o fechamento de HTTP/2 que sai 16 ou 92 fica sem causa:
-    ver os limites em ``CONTRIBUTING.md`` > **TLS de navegador**. Só recebe o que
+    ver os limites em ``docs/_dev/tls-navegador.md``. Só recebe o que
     :func:`_erro_do_requests` traduziu em ``requests.ConnectionError``: o 56
     depois dos cabeçalhos já saiu ``ChunkedEncodingError``.
     """

@@ -84,7 +84,7 @@ _TETO_DA_CONTAGEM = 10000
 
 # Documentos que o backend entrega de uma busca ao usuário não autenticado. Desde 05/12/2026, a página que
 # começa depois do 200º recebe HTTP 403 JSON (``tests/falcao/samples/pesquisa/erro_403_alem_de_200_documentos.json``):
-# com 10 por página, a 21ª; com 5, a 41ª. Ver CONTRIBUTING > Divisão por data e retomada do Falcão.
+# com 10 por página, a 21ª; com 5, a 41ª. Ver docs/_dev/falcao.md > Divisão por data e retomada do Falcão.
 _ALCANCE = 200
 
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.

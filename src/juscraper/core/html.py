@@ -30,12 +30,12 @@ LIMITE_DO_HTML = 50 * _MB
 
 Nenhum limite da ``libxml2`` cobre o documento inteiro, e a árvore ocupa
 várias vezes o HTML; o valor sai da maior página real medida, com folga
-(números em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Limites da leitura**).
+(números em ``docs/_dev/leitura-de-html.md`` > **Limites da leitura**).
 """
 
 # A mais antiga medida: a das wheels de Windows do lxml (2.11.9). As de Linux e
 # macOS trazem a 2.14, e o lxml compilado sobre a libxml2 do sistema (distribuição
-# Linux, conda) pode trazer outra (CONTRIBUTING.md > Leitura de HTML > Versão da libxml2).
+# Linux, conda) pode trazer outra (docs/_dev/leitura-de-html.md > Versão da libxml2).
 _LIBXML2_MINIMA = (2, 11, 0)
 
 # ``&nbsp`` sem ponto e vírgula (o TJSP o põe antes do nome do advogado): a
@@ -77,8 +77,7 @@ def parse_html(origem: str | bytes | HtmlElement) -> HtmlElement:
 
     Lê com os limites padrão da ``libxml2`` (``huge_tree`` desligado) e
     recusa, em vez de cortar em silêncio, o HTML que passa deles ou de
-    :data:`LIMITE_DO_HTML` (``CONTRIBUTING.md`` > **Leitura de HTML** >
-    **Limites da leitura**).
+    :data:`LIMITE_DO_HTML` (``docs/_dev/leitura-de-html.md`` > **Limites da leitura**).
 
     Raises:
         HtmlForaDosLimitesError: ``origem`` passa de :data:`LIMITE_DO_HTML`,
@@ -112,7 +111,7 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
     A parada é um erro ``FATAL`` ou ``ERR_NO_MEMORY``, e o ``&nbsp`` sem ponto e
     vírgula o ganha antes do parse; o motivo de cada um, por versão da
-    ``libxml2``, está em ``CONTRIBUTING.md`` > **Leitura de HTML** > **Versão da libxml2**.
+    ``libxml2``, está em ``docs/_dev/leitura-de-html.md`` > **Versão da libxml2**.
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))

@@ -305,7 +305,7 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
 
     Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
     da divisão no manifesto; só o portal com índice (TJMG, TJPE) decidia pela
-    página 1 (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    página 1 (docs/_dev/paginacao.md > Definição de pronto da paginação, item 8).
     """
     mocker.patch("time.sleep")
     PORTAIS[tribunal][0]()

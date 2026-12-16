@@ -558,7 +558,7 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]
 
 
-# Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
+# Conferência das páginas dos recursos (docs/_dev/contagem-e-conferencia.md > Conferência de cada
 # resposta). As páginas são as reais do cenário ``paginado`` (5 de
 # movimentações), com a mudança de cada teste feita em memória.
 

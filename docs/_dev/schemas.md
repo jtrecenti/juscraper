@@ -7,7 +7,7 @@ Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md
 - `src/juscraper/schemas/cjsg.py`: `SearchBase` para busca textual e `OutputCJSGBase` para o resultado. `SearchBase` herda paginação e não inclui filtros de data, pois nem todo tribunal os suporta.
 - `src/juscraper/schemas/mixins.py`: contratos compartilhados de paginação, datas e relatoria. Compor apenas os mixins aplicáveis ao endpoint; filtros não suportados devem ser rejeitados por `extra="forbid"`, e não por `NotImplementedError` no downloader, que `tests/test_notimplemented_so_em_stub.py` só aceita em stub.
 - `src/juscraper/schemas/consulta.py` — `CnjInputBase` (`id_cnj: str | list[str]`), `OutputCnjConsultaBase` para cpopg/cposg/JusBR.
-- `src/juscraper/courts/_<familia>/schemas.py`: schemas compartilhados pela família, sujeitos à **Regra de generalização** em `CLAUDE.md` > **Arquitetura**.
+- `src/juscraper/courts/_<familia>/schemas.py`: schemas compartilhados pela família, sujeitos à **Regra de generalização** de `CONTRIBUTING.md` > **Regras de todo PR**.
 - `src/juscraper/courts/<xx>/schemas.py` / `aggregators/<yy>/schemas.py` — um arquivo por tribunal/agregador com Input/Output de todos os endpoints.
 
 ## Campos comuns entre endpoints da mesma família
@@ -36,7 +36,7 @@ Os testes acima ficam em `tests/schemas/test_ids_do_lote.py` e percorrem todo ca
 - Os campos `str | list[str]` que conferem cada item (`CnjInputBase`, PDPJ, DataJud) não são lote neste sentido, porque o item inválido recusa a chamada inteira, e ficam fora do `IdsDoLote`.
 - `acordaos` do `baixar_modais` (STM) tem `recusa=None`: lê o DataFrame por `tabela` e levanta `ValidationError`, como a docstring do método promete, sem a dica da coluna. Passar a `TypeError` trocaria o tipo da exceção pública só por uniformidade.
 
-Para decidir quando conectar o schema ao método, seguir `CLAUDE.md` > **Testes**, que separa o PR de contratos da mudança de runtime.
+O wiring do schema (conectar o schema ao método) vai em PR separado do PR de contratos, que não muda o runtime; se a issue de contratos deixar o wiring em aberto, abrir um follow-up. Antes de refatorar um tribunal, seus contratos devem passar (`testes.md` > **Convergência com a refatoração #84**).
 
 ## Nomes e tipos canônicos
 
@@ -65,7 +65,7 @@ A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, 
 
 ## Modelos são irmãos de `SearchBase`
 
-Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de outro modelo concreto. Por exemplo, `InputCJSGEsajPuro` e `InputCJSGTJSP` são irmãos porque suas APIs divergem. Para extrair campos compartilhados, aplicar a **Regra de generalização** em `CLAUDE.md` > **Arquitetura**.
+Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de outro modelo concreto. Por exemplo, `InputCJSGEsajPuro` e `InputCJSGTJSP` são irmãos porque suas APIs divergem. Para extrair campos compartilhados, aplicar a **Regra de generalização** de `CONTRIBUTING.md` > **Regras de todo PR**.
 
 ## `paginas`: contrato único, redeclaração é drift
 
@@ -127,7 +127,7 @@ A data do usuário segue um caminho só, em `juscraper.utils.params`:
 - **Validador de schema:** o schema que recebe a data direto do usuário, sem o pipeline, a converte num `model_validator(mode="before")` que chama `converter_intervalo_usuario` com o `BACKEND_DATE_FORMAT` dele (DataJud, `data_ajuizamento_*`); o `ValueError` sai como `ValidationError`, subclasse dele.
 - **Guarda:** `tests/core/test_datas_usuario.py` reprova, em `courts/` e `aggregators/` (validadores de schema incluídos), `strftime("%d/%m/%Y")` e a reescrita de `AAAA-MM-DD` por fatias, toda leitura de data com `strptime` ou `fromisoformat`, o conversor aplicado a um campo de `inp` (a reconversão) e a função que chama `coerce_brazilian_date` e `validate_intervalo_datas` juntas. A data do usuário é lida por `ler_data_usuario` ou `converter_intervalo_usuario`, e a do portal, por `ler_data_br` (parágrafo abaixo). Ficam em `PERMITIDOS`, com a justificativa, só as leituras que não são da data do usuário: a data ISO de resposta (TRF3, ComunicaCNJ, a agregação do STF), o instante de referência da pasta antiga do STF e os limites das janelas que a coleta do STF gravou na pasta (`Janela.da_chave`). As janelas da divisão do STF guardam `date` (na pasta, pela chave `AAAA-MM-DD_AAAA-MM-DD`; na pasta antiga, o pydantic as grava e lê como `AAAA-MM-DD`), e o limite do usuário chega a elas em `date`, devolvido por `converter_intervalo_usuario`.
 - **Pronto:** a data nova do usuário entra pelo pipeline ou por `converter_intervalo_usuario`, e um teste de contrato confere que o limite sozinho ilegível levanta sem requisição.
-- **Limites conhecidos:** instantes com hora passados pelo usuário (PDPJ, `data_atualizacao_*`) não passam por esse caminho e vão à API como vieram (ver **Intervalo de datas enviado ao backend**). A guarda só vê a reconversão escrita sobre `inp.<campo>`; um conversor próprio do raspador sobre a data do schema escapa dela.
+- **Limites conhecidos:** instantes com hora passados pelo usuário (PDPJ, `data_atualizacao_*`) não passam por esse caminho e vão à API como vieram (ver `datas.md`). A guarda só vê a reconversão escrita sobre `inp.<campo>`; um conversor próprio do raspador sobre a data do schema escapa dela.
 
 Na **saída** (datas `DD/MM/AAAA` lidas do portal), a leitura é estrita e passa por `ler_data_br` (valor solto, com `com_hora=True` para aceitar `DD/MM/AAAA HH:MM[:SS]` e descartar a hora), `ler_data_hora_br` (a data com hora, que guarda a hora: a autuação e as movimentações do STM) ou `coerce_br_date_columns` (colunas do DataFrame), de `juscraper.core.parse_utils`: dia e mês com dois dígitos, ano com quatro e data possível. `strptime` ou `pd.to_datetime` com `"%d/%m/%Y"` escrito na chamada, tupla de formatos com ele e `dayfirst=True` fora deles reprovam (o formato passado por constante escapa da guarda, mas segue a mesma regra) em `tests/core/test_datas_br.py`; a coerção da entrada do usuário em `utils/params.py` é a exceção. A trava de documento fora da janela (`data_do_item` em `utils/divisao_por_data.py`) depende dessa leitura.
 

@@ -1,6 +1,6 @@
 """Gate da pausa entre pedidos: toda espera de ``sleep_time`` passa por ``IntervaloEntrePedidos``.
 
-Regra (``CONTRIBUTING.md`` > **Pausa entre pedidos**): ``sleep_time`` é o
+Regra (``docs/_dev/falhas.md`` > **Pausa entre pedidos**): ``sleep_time`` é o
 intervalo mínimo entre o fim de um pedido ao portal e o começo do seguinte,
 e o tempo gasto entre os dois (ler, conferir, gravar a página) abate da
 espera. Um ``time.sleep(sleep_time)`` no laço soma a pausa inteira a esse
@@ -70,7 +70,7 @@ def test_pausa_entre_pedidos_passa_pelo_intervalo():
     assert not novas, (
         f"time.sleep fora de core/intervalo.py: {novas}. A pausa de sleep_time entre dois pedidos ao portal "
         "passa por IntervaloEntrePedidos (with intervalo.pedido(sleep_time): ...), que desconta o tempo gasto "
-        "desde o fim do pedido anterior (CONTRIBUTING.md > Pausa entre pedidos). Espera que não separa dois "
+        "desde o fim do pedido anterior (docs/_dev/falhas.md > Pausa entre pedidos). Espera que não separa dois "
         "pedidos (backoff de nova tentativa, leitura local) entra em OUTRAS_ESPERAS, com o número e o motivo."
     )
     sumidas = {rel for rel in esperadas if rel not in achadas}
@@ -133,7 +133,7 @@ def test_intervalo_da_instancia_so_no_httpscraper():
     assert not achados, (
         f"Intervalo da instância fora do lugar: {achados}. O intervalo que separa os pedidos de um raspador é "
         "criado em HTTPScraper.__init__ e lido por scraper.intervalo_entre_pedidos, inclusive nos módulos de "
-        "download da família (CONTRIBUTING.md > Pausa entre pedidos); a subclasse não cria o seu. Um intervalo "
+        "download da família (docs/_dev/falhas.md > Pausa entre pedidos); a subclasse não cria o seu. Um intervalo "
         "com outro papel (as peças, um laço) tem nome próprio e só é lido pelo objeto que o guarda."
     )
 

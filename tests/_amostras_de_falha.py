@@ -1,7 +1,7 @@
-"""Uma amostra de cada classe da matriz de falhas (``CONTRIBUTING.md`` > **Matriz de falhas**).
+"""Uma amostra de cada classe da matriz de falhas (``docs/_dev/falhas.md`` > **Matriz de falhas**).
 
-As chaves de :data:`AMOSTRAS` são os nomes da coluna "Classe" da tabela do
-``CONTRIBUTING.md``, conferidos por ``tests/test_matriz_de_falhas.py``. Cada
+As chaves de :data:`AMOSTRAS` são os nomes da coluna "Classe" da tabela de
+``docs/_dev/falhas.md``, conferidos por ``tests/test_matriz_de_falhas.py``. Cada
 valor fabrica uma exceção nova, porque os pontos anotam a exceção que
 capturam (``add_note``) e a encadeiam.
 

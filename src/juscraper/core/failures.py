@@ -122,7 +122,7 @@ MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
 lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
 arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
 com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
-mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+mesmo motivo, mas segue o lote (``docs/_dev/esaj.md`` > **Limites conhecidos do
 download cpopg e cposg**).
 """
 
@@ -267,8 +267,7 @@ def destino_da_falha(exc: BaseException) -> Destino:
     """O destino da falha ``exc`` de um item num laço (lote, peças, páginas): a matriz de falhas do pacote.
 
     É a única regra que decide pelo tipo da exceção o que o laço faz com ela
-    (``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial**
-    > **Matriz de falhas**, conferida contra esta função por teste):
+    (``docs/_dev/falhas.md`` > **Matriz de falhas**, conferida contra esta função por teste):
 
     - propaga (:data:`Destino.PROPAGA`) o que todo item seguinte também
       encontraria: ``ImportError`` (o extra ausente,

@@ -396,7 +396,7 @@ def exigir_pagina_cheia(
     :class:`ConferenciaDePaginas` passa a ela ``resultados_por_pagina``, e ela
     chama esta função na página 1 (o laço comum o faz pela :class:`Contagem`);
     a chamada direta é para quem não confere a página 1 com ela (regra em
-    ``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+    ``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**).
 
     Args:
         n_pags: Total de páginas da busca.

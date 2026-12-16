@@ -3,7 +3,7 @@
 O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
 o repositório inteiro. Este script troca, na configuração carregada, os módulos
 mutados e os testes pelos da área pedida e repassa o resto da linha de comando
-ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
+ao mutmut. Como rodar e como ler: docs/_dev/mutacao.md.
 """
 
 import importlib
@@ -22,7 +22,7 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (CONTRIBUTING.md > Teste de mutação).
+# de qualquer mutante (docs/_dev/mutacao.md).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [

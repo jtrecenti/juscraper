@@ -1,5 +1,5 @@
 # Dispensas temporárias por arquivo e regra. Só podem diminuir (jtrecenti/juscraper#367).
-# Para retirar dispensas após uma correção, ver CONTRIBUTING.md.
+# Para retirar dispensas após uma correção, ver docs/_dev/lint-e-tipos.md > Retirada de dispensas.
 extend = "pyproject.toml"
 
 [lint.extend-per-file-ignores]

@@ -1,82 +1,120 @@
-# Contributing
+# Como contribuir
 
-Contributions are welcome, and they are greatly appreciated! Every little bit
-helps, and credit will always be given.
+Contribuições são bem-vindas e muito apreciadas! Toda ajuda conta, e o crédito é sempre dado (ver [Contribuidores](#contribuidores)).
 
-## Types of Contributions
+Este arquivo é o guia de quem contribui, humano ou agente de IA: como começar, as regras que valem para todo PR e um índice que aponta, para cada área do código, o documento com as regras dela, em `docs/_dev/`. Antes de mexer numa área, leia o documento dela. Os documentos de `docs/_dev/` ficam fora do site (o Quarto ignora pastas que começam com `_`); termos técnicos do projeto (`pesquisa`, `paginas`, `data_julgamento_*` etc.) ficam como no código.
 
-### Report Bugs
+## Tipos de contribuição
 
-If you are reporting a bug, please include:
+### Relatar bugs
 
-* Your operating system name and version.
-* Any details about your local setup that might be helpful in troubleshooting.
-* Detailed steps to reproduce the bug.
+Ao relatar um bug, inclua:
 
-### Fix Bugs
+* o nome e a versão do sistema operacional;
+* detalhes do ambiente local que ajudem a investigar;
+* os passos para reproduzir o bug.
 
-Look through the GitHub issues for bugs. Anything tagged with "bug" and "help
-wanted" is open to whoever wants to implement it.
+### Corrigir bugs
 
-### Implement Features
+Procure nas issues do GitHub as marcadas com "bug" e "help wanted": estão abertas a quem quiser corrigi-las.
 
-Look through the GitHub issues for features. Anything tagged with "enhancement"
-and "help wanted" is open to whoever wants to implement it.
+### Implementar funcionalidades
 
-### Write Documentation
+Procure nas issues do GitHub as marcadas com "enhancement" e "help wanted": estão abertas a quem quiser implementá-las.
 
-You can never have enough documentation! Please feel free to contribute to any
-part of the documentation, such as the official docs, docstrings, or even
-on the web in blog posts, articles, and such.
+### Escrever documentação
 
-The site (`docs/`) and the docstrings are written in Portuguese. The pages and
-notebooks of `docs/` still in English are being translated in batches (#415);
-a new or rewritten page is written in Portuguese.
+Documentação nunca é demais! Contribua com qualquer parte dela: o site, as docstrings ou mesmo textos na web, como posts e artigos.
 
-### Submit Feedback
+O site (`docs/`) e as docstrings são escritos em português. As páginas e os notebooks de `docs/` ainda em inglês estão sendo traduzidos em lotes (#415); página nova ou reescrita já sai em português.
 
-If you are proposing a feature:
+### Sugerir funcionalidades
 
-* Explain in detail how it would work.
-* Keep the scope as narrow as possible, to make it easier to implement.
-* Remember that this is a volunteer-driven project, and that contributions
-  are welcome :)
+Ao propor uma funcionalidade:
 
-## Get Started!
+* explique em detalhe como ela funcionaria;
+* mantenha o escopo o mais estreito possível, para facilitar a implementação;
+* lembre que este é um projeto voluntário, e que contribuições são bem-vindas :)
 
-Ready to contribute? Here's how to set up `juscraper` for local development.
+## Como começar
 
-1. Download a copy of `juscraper` locally.
-2. Install the editable package and development dependencies with `uv`:
+1. Baixe uma cópia do `juscraper`.
+2. Instale o pacote em modo editável e as dependências de desenvolvimento com o `uv`, e ligue os hooks:
 
     ```console
     $ uv sync --extra dev
+    $ uv run pre-commit install
     ```
 
-3. Work on a feature branch in a dedicated worktree, reusing it if the session already provides one. Follow `CLAUDE.md` > **Worktree e GitHub** for isolation and cleanup.
+   Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Rodar os testes localmente**).
 
-4. When you're done making changes, check that your changes conform to any code formatting requirements and pass any tests.
+3. Trabalhe numa branch de feature. Nunca envie commits para a `main`: faça push na branch e abra um pull request.
+4. Rode os testes afetados e os hooks antes de concluir:
 
-5. Commit your changes and open a pull request.
+    ```console
+    $ uv run pytest -n 4 tests/<área afetada> tests/test_*.py  # afetados + gates da raiz; a suíte inteira roda no CI
+    $ uv run pre-commit run --files <arquivos>                 # logo depois do primeiro rascunho e antes de concluir
+    ```
 
-## Pull Request Guidelines
+   Em mudança de API ou schema, inclua `tests/schemas/` nos testes afetados, além do `tests/<sigla>/` do tribunal (as regras de um tribunal só ficam em `tests/<sigla>/test_cjsg_schema.py`).
 
-Before you submit a pull request, check that it meets these guidelines:
+5. Faça o commit e abra o pull request.
 
-1. The pull request should include additional tests if appropriate.
-2. If the pull request adds functionality, the docs should be updated.
-3. The pull request should work for all currently supported operating systems and versions of Python.
-4. Se o pull request descobre, mede ou contorna um comportamento de portal ou API que entrega dado incompleto sem erro, ele atualiza `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
-5. Na primeira contribuição, quem abre o pull request roda nele `uv run python scripts/gerar_contribuidores.py`, que o acrescenta à seção Contribuidores do README; se o e-mail dos commits não for o noreply do GitHub, acrescenta antes a sua linha ao `.mailmap` (ver [Contribuidores](#contribuidores)).
+## Regras de todo PR
 
-Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
+Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam com a revisão.
 
-## Code of Conduct
+1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Estrutura e samples**).
+2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([docs/_dev/integracao.md](docs/_dev/integracao.md) > **Integração local**).
+3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up ([docs/_dev/schemas.md](docs/_dev/schemas.md) > **Registro, paridade e wiring**).
+4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
+5. **Lint e tipos.** `# noqa` só para exceção deliberada, com código completo e justificativa; dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate ([docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md)).
+6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Se ele descobre, mede ou contorna um comportamento de portal ou API que entrega dado incompleto sem erro, atualiza `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
+7. **Compatibilidade.** O pull request funciona em todos os sistemas operacionais e versões de Python suportados.
+8. **API pública.** Preservar nomes canônicos e aliases deprecados. Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
+9. **Changelog.** `CHANGELOG.md` registra só efeitos para quem usa a API pública, em `[Unreleased]`. PR que muda `src/juscraper/` sem efeito público leva a etiqueta `sem-changelog` (ver [Changelog](#changelog)).
+10. **Contribuidores.** Na primeira contribuição, quem abre o pull request roda nele `uv run python scripts/gerar_contribuidores.py`, que o acrescenta à seção Contribuidores do README; se o e-mail dos commits não for o noreply do GitHub, acrescenta antes a sua linha ao `.mailmap` (ver [Contribuidores](#contribuidores)).
+11. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
 
-Please note that the `juscraper` project is released with a
-Code of Conduct. By contributing to this project you agree to abide by its terms.
+## Antes de mexer em
 
----
+Cada linha aponta o documento com as regras, o estado-alvo, a definição de pronto e os limites conhecidos da área.
+
+| Área | Documento |
+| --- | --- |
+| Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
+| Família eSAJ: tribunal eSAJ novo, hooks, download do `cpopg` e do `cposg` (área fechada) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
+| Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
+| Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
+| Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
+| HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
+| Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
+| Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) e peças baixadas com a consulta | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Falha por linha** > **Peças baixadas com a consulta** |
+| Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
+| Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
+| TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
+| Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
+| Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
+| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) |
+| Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
+| Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
+| Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
+| `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
+| `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
+| STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
+| Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas): o caso entra em `docs/condutas-dos-sistemas.qmd` no mesmo PR |
+| Estrutura dos testes, samples, ferramentas, rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
+| Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
+| CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |
+| Teste de mutação (`mutmut`) | [docs/_dev/mutacao.md](docs/_dev/mutacao.md) |
+| Lint (Ruff, dispensas, `# noqa`), gate de tipos (mypy), pylint | [docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md) |
+| Complexidade (lizard + complexipy) e Semgrep | [docs/_dev/complexidade.md](docs/_dev/complexidade.md) |
+| Status dos raspadores (`status.toml`, tabelas do README e do site) | [docs/_dev/status-dos-raspadores.md](docs/_dev/status-dos-raspadores.md) |
+| Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
+
+## Código de conduta
+
+O `juscraper` segue um [Código de Conduta](CONDUCT.md). Ao contribuir com o projeto, você concorda com os termos dele.
 
 ## Condutas dos sistemas
 

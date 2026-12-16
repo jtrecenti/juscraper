@@ -304,7 +304,7 @@ def test_cjsg_paginas_explicitas_cortadas_ao_total(caplog):
     assert "TJPR: página 9000 fora do intervalo 1-8213" in caplog.text
 
 
-# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md > Conferência de cada resposta) ---
 
 
 @pytest.mark.parametrize(
