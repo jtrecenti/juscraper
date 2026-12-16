@@ -243,6 +243,7 @@ def capture_cjpg() -> None:
 
 # ---------- cpopg html ---------------------------------------------------
 
+@lote_pseudonimizado()
 def capture_cpopg_html(cnj: str) -> None:
     """Capture cpopg samples for ``method='html'``.
 
@@ -250,11 +251,6 @@ def capture_cpopg_html(cnj: str) -> None:
     returned (saved as ``show_real.html``, which no test reads). As duas
     páginas do processo saem pseudonimizadas juntas.
     """
-    with lote_pseudonimizado():
-        _capture_cpopg_html(cnj)
-
-
-def _capture_cpopg_html(cnj: str) -> None:
     dest = samples_dir_for("tjsp", "cpopg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
 
@@ -412,6 +408,7 @@ def capture_cpopg_partes_criminais() -> None:
 
 # ---------- cposg html ---------------------------------------------------
 
+@lote_pseudonimizado()
 def capture_cposg_html(cnj: str) -> None:
     """Capture cposg samples for ``method='html'``.
 
@@ -422,11 +419,6 @@ def capture_cposg_html(cnj: str) -> None:
     save as ``search_modal.html`` / ``search_simple.html`` if needed. As
     páginas do processo saem pseudonimizadas juntas.
     """
-    with lote_pseudonimizado():
-        _capture_cposg_html(cnj)
-
-
-def _capture_cposg_html(cnj: str) -> None:
     dest = samples_dir_for("tjsp", "cposg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
 

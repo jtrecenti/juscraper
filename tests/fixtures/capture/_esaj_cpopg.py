@@ -185,10 +185,7 @@ def capture_cpopg_partes(tribunal: str, cnj: str, sample: str, conferir: Callabl
     doc = parse_html(busca.text)
     try:
         conferir(doc)
-    except RuntimeError as erro:
-        raise RuntimeError(f"[{tribunal}] {cnj}: {erro}") from erro
-    html = _CORPO_DAS_MOVIMENTACOES.sub(r"\1\2", busca.text)
-    try:
+        html = _CORPO_DAS_MOVIMENTACOES.sub(r"\1\2", busca.text)
         dump(samples_dir_for(tribunal, "cpopg") / sample, html.encode("utf-8"))
     except RuntimeError as erro:
         raise RuntimeError(f"[{tribunal}] {cnj}: {erro}") from erro

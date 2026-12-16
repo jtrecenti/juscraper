@@ -35,8 +35,9 @@ import logging
 import re
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fnmatch import fnmatch
+from functools import cache
 from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
@@ -108,7 +109,7 @@ QUALIFICADOR = re.compile(r"\s*\([^)]*\)\s*$")
 # Nome social e civil do PJe: "FULANA registrado(a) civilmente como FULANO".
 NOME_CIVIL = re.compile(r"\s+registrad[oa](?:\(a\))? civilmente como\s+", re.I)
 # Lista de advogados das publicações do eSAJ: "Advogados(s): Nome (OAB 123/SP), Outro (OAB 456/SP)".
-ADVOGADO_PUBLICACAO = re.compile(r"([^,:()\n>]+?) \(OAB \d+/")
+ADVOGADO_PUBLICACAO = re.compile(r"(?:^|(?<=[,:()\n>]))([^,:()\n>]+?) \(OAB \d+/")
 # CPF inteiro ou mascarado ("***.190.031-**", "003.XXX.XXX-XX").
 CPF = re.compile(r"(?<![\w.])[\d*X]{3}\.[\d*X]{3}\.[\d*X]{3}-[\d*X]{2}(?![\w])")
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230".
@@ -248,10 +249,13 @@ class Pseudonimizador:
         antes da busca, e a mesma palavra fora deles conta. ``ignorar`` são
         palavras que não contam em ponto nenhum.
         """
+        palavras = self.palavras(ignorar)
+        if not palavras:
+            return []
         texto = _sem_trechos(texto, neutros)
         return sorted(
             palavra
-            for palavra in self.palavras(ignorar)
+            for palavra in palavras
             if re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", texto, re.I)
         )
 
@@ -440,6 +444,10 @@ def nomes_antes_da_oab(texto: str) -> list[str]:
     return _NOME_ANTES_DA_OAB.findall(html.unescape(texto))
 
 
+def _sem_nomes(_texto: str) -> Nomes:
+    return [], []
+
+
 def _sem_neutro(_texto: str) -> list[str]:
     return []
 
@@ -534,7 +542,8 @@ class Familia:
 
     nome: str
     padroes: tuple[str, ...]
-    extrator: Callable[[str], Nomes]
+    # Sem campo de nome, só os extratores genéricos (antes do CPF ou da OAB) valem.
+    extrator: Callable[[str], Nomes] = _sem_nomes
     # Trechos do arquivo em que palavra de nome não é nome (ver Pseudonimizador.sobras).
     neutro: Callable[[str], list[str]] = _sem_neutro
     # Tira o que identifica e o extrator não alcança: texto livre que cita pessoas,
@@ -576,8 +585,7 @@ FAMILIAS: tuple[Familia, ...] = (
     ),
     Familia("eproc", ("tests/trf6/samples/cpopg/*.html",), nomes_eproc, preparar=preparar_eproc),
     Familia("TJMG cposg", ("tests/tjmg/samples/cposg/*.html",), nomes_tjmg_cposg, preparar=preparar_tjmg_cposg),
-    # As movimentações do STM não têm campo de nome: só os genéricos (antes do CPF ou da OAB).
-    Familia("STM movimentações", ("tests/stm/samples/movimentacoes/*.html",), lambda _texto: ([], [])),
+    Familia("STM movimentações", ("tests/stm/samples/movimentacoes/*.html",)),
     Familia("STM processos", ("tests/stm/samples/processos/*.html",), nomes_stm_processos, neutro_stm, preparar_stm),
     Familia(
         "Comunica CNJ", ("tests/comunica_cnj/samples/*/*.json",), nomes_comunica_cnj, neutro_json, preparar_comunica_cnj
@@ -585,9 +593,10 @@ FAMILIAS: tuple[Familia, ...] = (
 )
 
 
-def familias_de(caminho: Path) -> list[Familia]:
+@cache
+def familias_de(caminho: Path) -> tuple[Familia, ...]:
     """As famílias que cobrem o sample em ``caminho`` (nenhuma fora da consulta processual)."""
-    return [familia for familia in FAMILIAS if familia.cobre(caminho)]
+    return tuple(familia for familia in FAMILIAS if familia.cobre(caminho))
 
 
 def ler(conteudo: bytes) -> tuple[str, str]:
@@ -600,10 +609,12 @@ def ler(conteudo: bytes) -> tuple[str, str]:
 
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
     """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo``."""
-    texto, _ = ler(conteudo)
     familias = familias_de(caminho)
-    partes: list[str] = nomes_antes_do_cpf(texto) if familias else []
-    representantes: list[str] = nomes_antes_da_oab(texto) if familias else []
+    if not familias:
+        return [], []
+    texto, _ = ler(conteudo)
+    partes = nomes_antes_do_cpf(texto)
+    representantes = nomes_antes_da_oab(texto)
     for familia in familias:
         achadas, reps = familia.extrator(texto)
         partes.extend(achadas)
@@ -652,7 +663,7 @@ def pseudonimizar_lote(
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
-        if _casa(caminho, PDFS_DE_PROCESSO):
+        if pdf_de_processo(caminho):
             saida[caminho] = conteudo if MARCA_DO_PDF_FICTICIO in conteudo else pdf_ficticio(conteudo)
             continue
         if not familias_de(caminho):
@@ -662,7 +673,11 @@ def pseudonimizar_lote(
         for familia in familias_de(caminho):
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
-        sobras = pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), ignorar)
+        sobras = (
+            pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), ignorar)
+            if pseudonimizar.trocas
+            else []
+        )
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
         novo = trocado.encode(encoding)
@@ -676,6 +691,11 @@ def pseudonimizar_lote(
 MARCA_DO_PDF_FICTICIO = b"Documento ficticio"
 # PDFs de peça e de sentença, gravados pelo pdf_ficticio.
 PDFS_DE_PROCESSO = ("tests/trf[0-9]/samples/cpopg_pecas/*.pdf", "tests/tjms/samples/sentenca/*.pdf")
+
+
+def pdf_de_processo(caminho: Path) -> bool:
+    """Se ``caminho`` é PDF de peça ou de sentença, que vira o :func:`pdf_ficticio`."""
+    return _casa(caminho, PDFS_DE_PROCESSO)
 
 
 def pdf_ficticio(original: bytes) -> bytes:
@@ -709,26 +729,51 @@ def pdf_ficticio(original: bytes) -> bytes:
     return bytes(pdf)
 
 
-_LOTE: list[dict[Path, bytes]] = []
+@dataclass
+class _Bloco:
+    """Arquivos guardados até o fim de um bloco; ``pseudonimiza`` diz se o bloco os troca ao sair."""
+
+    pseudonimiza: bool
+    arquivos: dict[Path, bytes] = field(default_factory=dict)
+
+
+_BLOCOS: list[_Bloco] = []
+
+
+@contextmanager
+def _bloco(*, pseudonimiza: bool, **opcoes: Iterable[str]) -> Iterator[None]:
+    bloco = _Bloco(pseudonimiza=pseudonimiza)
+    _BLOCOS.append(bloco)
+    try:
+        yield
+    finally:
+        _BLOCOS.pop()
+    _entregar(pseudonimizar_lote(bloco.arquivos, **opcoes) if pseudonimiza else bloco.arquivos)
 
 
 @contextmanager
 def lote_pseudonimizado(
     ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
-) -> Iterator[dict[Path, bytes]]:
+) -> Iterator[None]:
     """Junta o que ``dump`` gravaria no bloco e grava tudo pseudonimizado ao sair.
 
     Os arquivos de um processo citam os mesmos nomes, e só alguns trazem a
     tabela de partes; por isso a troca vale para o lote inteiro. Se o bloco ou
-    a conferência falham, nada é gravado.
+    a conferência falham, nada é gravado. Serve também de decorador.
     """
-    lote: dict[Path, bytes] = {}
-    _LOTE.append(lote)
-    try:
-        yield lote
-    finally:
-        _LOTE.pop()
-    _entregar(pseudonimizar_lote(lote, ignorar, partes, representantes))
+    with _bloco(pseudonimiza=True, ignorar=ignorar, partes=partes, representantes=representantes):
+        yield
+
+
+@contextmanager
+def gravacao_conjunta() -> Iterator[None]:
+    """Grava ao sair, e só se nada falhar, os arquivos já pseudonimizados no bloco.
+
+    Junta vários processos, cada um no seu :func:`lote_pseudonimizado` (ou
+    sozinho), sem trocar os nomes de um no outro.
+    """
+    with _bloco(pseudonimiza=False):
+        yield
 
 
 def escrever(caminho: Path, conteudo: bytes) -> None:
@@ -738,9 +783,9 @@ def escrever(caminho: Path, conteudo: bytes) -> None:
 
 
 def _entregar(prontos: dict[Path, bytes]) -> None:
-    """Passa os arquivos pseudonimizados ao lote de fora, se houver, ou os grava."""
-    if _LOTE:
-        _LOTE[-1].update(prontos)
+    """Passa os arquivos pseudonimizados ao bloco de fora, se houver, ou os grava."""
+    if _BLOCOS:
+        _BLOCOS[-1].arquivos.update(prontos)
         return
     for caminho, conteudo in prontos.items():
         escrever(caminho, conteudo)
@@ -756,8 +801,8 @@ def gravar(caminho: Path, conteudo: bytes) -> None:
     Raises:
         RuntimeError: Como em :func:`pseudonimizar_lote`; nada é gravado.
     """
-    if _LOTE:
-        _LOTE[-1][caminho] = conteudo
+    if _BLOCOS and _BLOCOS[-1].pseudonimiza:
+        _BLOCOS[-1].arquivos[caminho] = conteudo
         return
     _entregar(pseudonimizar_lote({caminho: conteudo}))
 

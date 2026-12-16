@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -50,11 +50,9 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
-from tests.fixtures.capture._pseudonimizar import gravar, lote_pseudonimizado
+from tests.fixtures.capture._pseudonimizar import REPO_ROOT, gravacao_conjunta, gravar, lote_pseudonimizado
 
 logger = logging.getLogger(__name__)
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
@@ -337,7 +335,7 @@ def dump(path: Path, data: bytes) -> None:
     gravar(path, data)
 
 
-def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterable[Iterable[str]]) -> None:
+def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterable[Sequence[str]]) -> None:
     """Grava ``arquivos`` em ``dest``, os de cada processo pseudonimizados juntos.
 
     Cada item de ``processos`` traz os nomes dos arquivos de um processo: eles
@@ -345,11 +343,11 @@ def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterabl
     busca, a peça). Os outros arquivos vão cada um num lote. Nada é gravado se
     algum lote é recusado.
     """
-    lotes = [list(processo) for processo in processos]
-    no_processo = {nome for processo in lotes for nome in processo}
-    lotes += [[nome] for nome in arquivos if nome not in no_processo]
-    with lote_pseudonimizado():
-        for lote in lotes:
+    processos = list(processos)
+    no_processo = {nome for processo in processos for nome in processo}
+    sozinhos = [(nome,) for nome in arquivos if nome not in no_processo]
+    with gravacao_conjunta():
+        for lote in [*processos, *sozinhos]:
             with lote_pseudonimizado():
                 for nome in lote:
                     dump(dest / nome, arquivos[nome])
@@ -465,9 +463,9 @@ def capture_acordao_samples(
     registered in the contracts next to the new capture.
     """
     casos = list(casos)
-    # O lote de fora recebe as páginas já pseudonimizadas de cada caso e só grava
-    # se todos passarem; até lá, os samples antigos ficam.
-    with lote_pseudonimizado():
+    # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
+    # até lá, os samples antigos ficam.
+    with gravacao_conjunta():
         for cenario, cnj, data_julgamento in casos:
             _capturar_caso_de_acordao(tribunal, cenario, cnj, data_julgamento)
         for cenario in dict.fromkeys(c for c, _, _ in casos):
@@ -481,14 +479,7 @@ def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgam
     paginas: dict[str, int] = {}
     ultimo_documento: list[str] = []
 
-    def _gravar(
-        resposta: requests.Response,
-        *_args: object,
-        _dest: Path = dest,
-        _paginas: dict[str, int] = paginas,
-        _ultimo: list[str] = ultimo_documento,
-        **_kwargs: object,
-    ) -> None:
+    def _gravar(resposta: requests.Response, *_args: object, **_kwargs: object) -> None:
         url = urlparse(resposta.request.url or "")
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         rota = url.path.rsplit("/", 1)[-1]
@@ -498,16 +489,16 @@ def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgam
             nome = f"show_{query['processo.codigo']}.html"
         elif rota == "carregarMovimentacoesAjax.do":
             cd = query["cdProcesso"]
-            indice = _paginas[cd] = _paginas.get(cd, -1) + 1
+            indice = paginas[cd] = paginas.get(cd, -1) + 1
             nome = f"movimentacoes_{cd}_{indice}.html"
         elif rota == "verificarAcessoMovimentacao.do":
-            _ultimo[:] = [query["cdDocumento"]]
+            ultimo_documento[:] = [query["cdDocumento"]]
             nome = f"verificar_acesso_{query['cdProcesso']}_{query['cdDocumento']}.html"
         elif rota == "abrirDocumentoEdt.do":
-            nome = f"pasta_{query['cdProcesso']}_{_ultimo[0]}.html"
+            nome = f"pasta_{query['cdProcesso']}_{ultimo_documento[0]}.html"
         else:
             return
-        dump(_dest / nome, resposta.content)
+        dump(dest / nome, resposta.content)
 
     scraper = jus.scraper(tribunal)
     scraper.session.hooks["response"].append(_gravar)

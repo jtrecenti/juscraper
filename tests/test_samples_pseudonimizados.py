@@ -17,13 +17,12 @@ from juscraper.core.download import tem_cabecalho_pdf
 from tests.fixtures.capture._pseudonimizar import (
     FAMILIAS,
     MARCA_DO_PDF_FICTICIO,
-    PDFS_DE_PROCESSO,
     Pseudonimizador,
-    _casa,
     familias_de,
     fica_no_sample,
     nomes_antes_da_oab,
     nomes_reais,
+    pdf_de_processo,
     pdf_ficticio,
     pseudonimizar_lote,
     zerar_documentos,
@@ -32,7 +31,7 @@ from tests.fixtures.capture._pseudonimizar import (
 TESTS = Path(__file__).parent
 SAMPLES = sorted(caminho for caminho in TESTS.glob("*/samples/**/*") if caminho.is_file())
 COBERTOS = [caminho for caminho in SAMPLES if familias_de(caminho)]
-PDFS = [caminho for caminho in SAMPLES if _casa(caminho, PDFS_DE_PROCESSO)]
+PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
 
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
@@ -72,7 +71,7 @@ def test_sample_de_consulta_processual_esta_pseudonimizado(caminho: Path) -> Non
 def test_nenhum_sample_traz_cpf_completo() -> None:
     com_cpf = set()
     for caminho in SAMPLES:
-        cpfs = {cpf for cpf in CPF_COMPLETO.findall(caminho.read_bytes()) if set(cpf) - set(b"0.-") - set(b"9")}
+        cpfs = {cpf for cpf in CPF_COMPLETO.findall(caminho.read_bytes()) if set(cpf) - set(b"09.-")}
         if cpfs:
             com_cpf.add(_id(caminho))
     assert com_cpf <= CPF_EM_JURISPRUDENCIA, sorted(com_cpf - CPF_EM_JURISPRUDENCIA)
