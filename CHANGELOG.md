@@ -826,6 +826,13 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - TJRR `cjsg` e `cjsg_download`: a tabela de resultados (acórdãos ou decisões monocráticas) sem o paginador ("(1 of N)") levanta `ValueError`, por exemplo depois de uma mudança de markup do portal. Antes, ela contava como uma página só, e o download parava na primeira sem aviso. A busca sem resultados mostra "(1 of 1)" e continua dando uma página; `paginas=1` continua sem ler o paginador.
 - TJTO `cjsg`, `cjpg` e `cjsg_ementa`: o portal passou a ficar atrás do AWS WAF, que responde 403 ao user agent `juscraper/...`, e toda chamada levantava `RetryExhaustedError`. O raspador passa a usar user agent de navegador, e as buscas voltam a passar, mas só as primeiras: depois de cerca de 7 buscas seguidas do mesmo IP, o WAF passa a pedir CAPTCHA, também de IP residencial. Nesse caso, a chamada levanta `BotChallengeBlockedError` explicando o bloqueio, em vez de `HTTPError` 405 ou de ler o desafio (HTTP 202 sem corpo) como busca sem resultados. O bloqueio passa em 10 minutos ou mais.
 
+### Agradecimentos
+
+- @DeLuca92: relato (#69)
+- @Drfabiano: relato (#428)
+- @LuizPF42: relato (#713, #714)
+- @vihumelo: contribuição (#451, #452, #456, #457, #488, #512, #515, #516, #517, #518, #519, #520, #521, #715); relato (#455, #489)
+
 ## [0.5.0] - 2026-10-21
 
 ### Added
@@ -882,6 +889,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - TJPI e TJPR `cjsg(paginas=None)` calculam o total de páginas pela contagem de resultados que a primeira página publica ("de um total de N jurisprudência(s)" no TJPI, "N registro(s) encontrado(s)" no TJPR) e conferem o link de última página contra ela. Antes, o TJPI usava o maior `page=N` do paginador e o TJPR o maior `pageNumber`, que sem o link de última página são o fim da janela de páginas (2 ou 3 na primeira página), e a coleta baixava menos páginas em silêncio. Agora levanta `ValueError` depois da primeira página quando ela não traz a contagem (página de erro, markup novo), quando um link de última página não traz número de página inteiro >= 1 ou quando algum link aponta para outro total. Refs #307.
 - TJPR `cjsg`: o payload passa a enviar `pageSize=50`, o tamanho que o portal sempre devolve. Com o `pageSize=10` anterior, o link "Última Página" apontava 5 vezes mais páginas do que existem, e `paginas=None` fazia cerca de 4 requisições vazias para cada página com resultados. O conteúdo de cada página não muda.
 - Construir um raspador sem `download_path` deixa de criar um diretório temporário. O diretório passa a ser criado na primeira leitura de `download_path`, e não na construção; quem informa o caminho não percebe diferença, e quem lê o atributo continua recebendo um diretório que existe. Antes, cada instância deixava um diretório vazio na pasta temporária do sistema, inclusive em raspadores que nunca gravam nele, como o DataJud. Vale para todos os raspadores. No TJSP, `set_download_path()` sem argumento segue trocando o diretório, agora também sob demanda. Refs #403.
+
+### Agradecimentos
+
+- @biabrajal: contribuição (#325)
 
 ## [0.4.0] - 2026-09-15
 
@@ -946,6 +957,12 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - Hardening de logging nos agregadores JusBR e PDPJ: logs em modo verbose/DEBUG deixam de emitir credenciais. O header `Authorization` (e demais headers sensíveis) passa a ser redigido como `[REDACTED]` antes de ir para o log no download do JusBR; o dump claim-a-claim do JWT (`verbose > 1`) vira apenas a contagem de claims; e o `sub` do JWT deixa de ser logado no `auth` do PDPJ. Redação centralizada no novo helper `juscraper.utils.logging_cfg.redact_headers`, também adotado pelo Datajud. Refs #270.
 - TJMG (`cjsg`): a imagem do CAPTCHA passa a ser gravada com `tempfile.NamedTemporaryFile` (criacao atomica, nome imprevisivel) em vez de um caminho previsivel em `/tmp` (`tjmg_captcha_<timestamp>.png`). O caminho previsivel num diretorio compartilhado permitia, em host multiusuario, que um atacante local pre-criasse um symlink no caminho esperado e causasse overwrite de arquivo via TOCTOU (CWE-377). Severidade baixa — exige atacante local no mesmo host; nulo no uso single-user tipico, plausivel em CI/containers multi-tenant. Refs #271.
 - Downloaders do TJSP (`cpopg` via API, `cposg` via HTML e `acordao`) passam a validar os identificadores vindos do tribunal (`cdProcesso`, `processo.codigo`, `cdAcordao`) antes de construir o caminho de escrita. Um identificador com separador de path (`/`, `\`) ou segmento `..` levanta `ValueError` em vez de gravar o arquivo fora do diretorio de download (path traversal / escrita arbitraria de arquivo). Em `cpopg`/`cposg` o processo afetado e logado e pulado (os callers ja capturam `ValueError`), e a coleta dos demais continua. Refs #269.
+
+### Agradecimentos
+
+- @DeLuca92: relato (#327)
+- @tiagoft: relato (#229, #233)
+- @VitorCabralll: contribuição (#343)
 
 ## [0.3.0] - 2026-05-03
 
@@ -1131,6 +1148,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - Melhorada a extração do número de páginas seguindo a mesma lógica do código R de referência
 - Removido parâmetro `headless` que não é mais necessário após remoção do Playwright
 
+### Agradecimentos
+
+- @jacqueleite: relato (#28)
+
 ## [0.1.4] - 2025-11-29
 
 ### Fixed
@@ -1161,6 +1182,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 - Reorganização das dependências em grupos opcionais
 - Melhoria na estrutura do projeto
+
+### Agradecimentos
+
+- @tiagoft: contribuição (#16)
 
 ## [0.0.1] - 2024-12-17
 
