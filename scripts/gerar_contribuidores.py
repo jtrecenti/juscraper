@@ -193,26 +193,15 @@ def agradecimentos(corpo: str, mantenedores: Iterable[str]) -> str:
 
 
 def main() -> int:
-    """Atualiza o README, confere a sincronia (``--check``) ou imprime os agradecimentos de ``[Unreleased]``."""
+    """Atualiza a seção do README, ou só confere a sincronia com ``--check``."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    modo = parser.add_mutually_exclusive_group()
-    modo.add_argument("--check", action="store_true", help="falha se a seção do README divergir, sem escrever")
-    modo.add_argument(
-        "--agradecimentos", action="store_true",
-        help="imprime a subseção Agradecimentos das entradas de [Unreleased] do CHANGELOG",
-    )
+    parser.add_argument("--check", action="store_true", help="falha se a seção do README divergir, sem escrever")
     parser.add_argument("--raiz", type=Path, default=RAIZ, help="raiz do repositório")
     argumentos = parser.parse_args()
-    raiz = argumentos.raiz
+    readme = argumentos.raiz / "README.md"
     try:
-        if argumentos.agradecimentos:
-            changelog = (raiz / "CHANGELOG.md").read_text(encoding="utf-8")
-            unreleased = re.split(r"^## ", changelog.partition("## [Unreleased]")[2], maxsplit=1, flags=re.M)[0]
-            print(agradecimentos(unreleased, ler_dados(raiz).mantenedores), end="")
-            return 0
-        readme = raiz / "README.md"
         atual = readme.read_text(encoding="utf-8")
-        novo = substituir_bloco(atual, renderizar(levantar(raiz)))
+        novo = substituir_bloco(atual, renderizar(levantar(argumentos.raiz)))
     except (OSError, ValueError, ValidationError) as erro:
         print(f"Contribuidores: {erro}", file=sys.stderr)
         return 1

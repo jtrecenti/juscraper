@@ -84,12 +84,10 @@ def repo(tmp_path):
 
 
 def test_readme_do_repositorio_em_dia():
-    """Gate: a seção do README é a que o script gera a partir do histórico e dos dados versionados."""
-    raso = subprocess.run(
-        ["git", "-C", str(RAIZ), "rev-parse", "--is-shallow-repository"],
-        capture_output=True, encoding="utf-8", check=True,
-    ).stdout.strip()
-    assert raso == "false", "histórico raso: o checkout do CI precisa de fetch-depth: 0 (CONTRIBUTING.md)"
+    """Gate: a seção do README é a que o script gera a partir do histórico e dos dados versionados.
+
+    Com histórico raso, ``levantar`` levanta ``ValueError`` pedindo ``fetch-depth: 0``.
+    """
     atual = (RAIZ / "README.md").read_text(encoding="utf-8")
     esperado = contribuidores.substituir_bloco(atual, contribuidores.renderizar(contribuidores.levantar(RAIZ)))
     assert atual == esperado, "README.md desatualizado: rode uv run python scripts/gerar_contribuidores.py"

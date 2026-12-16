@@ -52,7 +52,7 @@ git push origin v0.1.0
    version = "0.1.0"
    ```
 
-2. **Atualizar CHANGELOG.md**: renomear `[Unreleased]` para `[0.1.0] - AAAA-MM-DD`, abrir um `[Unreleased]` vazio acima dela e, nos links do fim do arquivo, apontar `[Unreleased]` para `compare/v0.1.0...HEAD` e acrescentar `[0.1.0]` (`compare/<tag anterior>...v0.1.0`). Antes de renomear, `uv run python scripts/gerar_contribuidores.py --agradecimentos` imprime a subseção `### Agradecimentos` das pessoas creditadas nas entradas ("Contribuição de @login (#PR)", "Relato de @login (#issue)"), que vai no fim da seção da versão (`CONTRIBUTING.md` > **Changelog**).
+2. **Atualizar CHANGELOG.md**: renomear `[Unreleased]` para `[0.1.0] - AAAA-MM-DD`, abrir um `[Unreleased]` vazio acima dela e, nos links do fim do arquivo, apontar `[Unreleased]` para `compare/v0.1.0...HEAD` e acrescentar `[0.1.0]` (`compare/<tag anterior>...v0.1.0`). A seção da versão termina com a subseção `### Agradecimentos`, uma linha por pessoa creditada nas entradas ("Contribuição de @login (#PR)", "Relato de @login (#issue)"), fora os mantenedores, no formato que o script do método 1 gera (`CONTRIBUTING.md` > **Changelog**).
 
 3. **Commit e tag**:
    ```bash
