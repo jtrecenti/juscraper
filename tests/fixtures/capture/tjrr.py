@@ -37,7 +37,7 @@ import re
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
 
-from ._util import samples_dir_for
+from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ def main() -> None:
             body_text = str(body)
         filename = _classify(method, body_text, scenario, counters)
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjrr/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp

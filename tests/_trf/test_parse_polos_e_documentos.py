@@ -32,9 +32,9 @@ def _parte(participante: str) -> Linha:
             "detail_normal.html",
             [
                 _parte("CONSELHO REGIONAL DE ODONTOLOGIA (RECLAMANTE)"),
-                _parte("DEBORA SERAFIM DA SILVA BARBOSA - OAB AL18880 - CPF: 124.519.994-38 (ADVOGADO)"),
+                _parte("Advogado Ficticio 1 - OAB AL00000 - CPF: 000.000.000-00 (ADVOGADO)"),
             ],
-            [_parte("NADIR BARBOSA DE ALMEIDA - CPF: 678.266.364-34 (RECLAMADO)")],
+            [_parte("Parte Ficticia 1 - CPF: 000.000.000-00 (RECLAMADO)")],
             id="trf5",
         ),
         pytest.param(
@@ -53,8 +53,8 @@ def _parte(participante: str) -> Linha:
             "_trf",
             "detail_paginated.html",
             [
-                _parte("C. D. S. N. - CPF: 587.XXX.XXX-XX (EXEQUENTE)"),
-                _parte("CAROLINA FUSSI - OAB SP238966 - CPF: 213.XXX.XXX-XX (ADVOGADO)"),
+                _parte("C. D. S. N. - CPF: 000.XXX.XXX-XX (EXEQUENTE)"),
+                _parte("Advogado Ficticio 1 - OAB SP000000 - CPF: 000.XXX.XXX-XX (ADVOGADO)"),
             ],
             [
                 _parte(
