@@ -277,6 +277,36 @@ O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`)
 
 *Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; [#1088](https://github.com/jtrecenti/juscraper/issues/1088) (dezembro de 2026).
 
+### Partes atrás do botão "Mais"
+
+**O que o sistema faz.** No primeiro grau do eSAJ, quando o processo tem muitas partes, a página mostra só as primeiras. As outras ficam escondidas até o clique em "Mais", numa segunda lista que repete as primeiras e traz o resto.
+
+**Por que passa despercebido.** A lista visível parece completa: traz autor e réu, cada um com os advogados.
+
+**O efeito na pesquisa.** Quem lê só a lista visível perde partes sem aviso. Num processo cível do TJSP, a lista visível tinha 2 das 10 partes (um dos 9 autores e a ré). Numa sondagem de 16/12/2026 com 20 processos criminais do TJSP com sentença de outubro ou novembro de 2026 (achados pela busca de julgados com "corréus réus presos", que puxa processos com mais de um réu), a lista escondida tinha mais partes que a visível em todos: até 20 partes, contra 8 visíveis. Num processo com vários réus, ficam réus de fora da base. A lista escondida aparece também no TJAC, no TJAL, no TJAM e no TJCE. O juscraper passou a ler a lista escondida quando ela existe.
+
+*Fontes:* [#1087](https://github.com/jtrecenti/juscraper/issues/1087) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L85-L117), de Thaís Lima.
+
+### "Réu Preso" que não quer dizer preso hoje
+
+**O que o sistema faz.** Na lista de partes do primeiro grau do eSAJ, o réu pode vir com a marca "Réu Preso", em vermelho, ao lado do nome. A marca continua em processos arquivados há anos.
+
+**Por que passa despercebido.** A marca parece descrever a situação atual do réu.
+
+**O efeito na pesquisa.** A marca indica que o réu esteve preso em algum momento do processo, e não que está preso hoje. Usada como situação atual, ela superestima quem está preso. Ela some junto com o nome quando o réu fica oculto (caso seguinte). O juscraper registra a marca na coluna `reu_preso` da tabela de partes, sem o texto da marca no nome. Nas sondagens de 16/12/2026, a marca apareceu no TJSP e no TJAL, e não apareceu nos processos criminais sondados do TJAC, do TJAM e do TJCE, nem em 12 apelações criminais do segundo grau do TJSP.
+
+*Fonte:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L194-L204), de Thaís Lima, e [#1087](https://github.com/jtrecenti/juscraper/issues/1087).
+
+### Réu que some da página do processo
+
+**O que o sistema faz.** Em processos criminais extintos, o TJSP tira da página do processo a linha do réu. Sobra a defesa, em linha própria ("Def. Púb", "Advogado"), ou só o autor, em geral o Ministério Público. O nome do réu continua no texto da sentença, na busca de julgados de primeiro grau.
+
+**Por que passa despercebido.** A página abre sem erro e com partes. A linha solta da defesa parece uma parte, com o nome do advogado no lugar do nome da parte e "Advogado" no lugar do tipo de parte.
+
+**O efeito na pesquisa.** O processo parece não ter réu, ou parece ter o advogado como parte. No tjsp-criminal, de Thaís Lima, 16 processos com o réu oculto foram abertos com login no portal, e nenhum mostrou o réu; sem login, nem o juscraper nem o pacote `tjsp` do R o mostraram (dezembro de 2026). Numa sondagem de 16/12/2026 com 10 processos criminais cuja sentença, de março de 2012, cita a extinção da punibilidade, 5 não mostravam o réu: 2 só com o autor e 3 com advogados em linhas soltas. O juscraper entrega a linha solta como vem, com o tipo "Advogado" e o nome do advogado na coluna `nome`. Para contar réus, o processo sem linha de réu deve ser tratado como réu oculto, e não como processo sem réu.
+
+*Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L194-L204) (CHANGELOG 0.2.0), de Thaís Lima, e [#1087](https://github.com/jtrecenti/juscraper/issues/1087).
+
 ### Registros que não são do tribunal
 
 **O que os sistemas fazem.**

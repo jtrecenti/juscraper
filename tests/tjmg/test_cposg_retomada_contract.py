@@ -145,4 +145,4 @@ def test_download_devolve_a_pasta_que_o_parse_le(tjmg, tmp_path):
         pd.testing.assert_frame_equal(tjmg.cposg(NUMEROS, retomada=pasta), lida)
     assert not responses.calls
     assert lida["id_cnj"].tolist() == [SINGLE, NAO_ENCONTRADO, MULTI, MULTI]
-    assert lida["partes"][0][0]["advogados"] == [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}]
+    assert lida["partes"][0][0]["advogados"] == [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}]

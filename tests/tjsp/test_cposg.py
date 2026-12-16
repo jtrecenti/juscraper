@@ -349,7 +349,7 @@ class TestCPOSGUnit:
             },
             {
                 'id_parte': 1,
-                'nome': 'Fabio Cabral Silva de Oliveira Monteiro',
+                'nome': 'Advogado Ficticio 1',
                 'parte': 'Apelante',
                 'papel': 'Advogado',
             },

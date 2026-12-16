@@ -141,11 +141,11 @@ class TestCPOPGUnit:
             <table id="tablePartesPrincipais">
                 <tr>
                     <td><span class="tipoDeParticipacao">Reqte</span></td>
-                    <td>Aparecida Stuani<br>Advogado:<br>Carina Akemi Rezende</td>
+                    <td>Parte Ficticia 1<br>Advogado:<br>Advogado Ficticio 1</td>
                 </tr>
                 <tr>
                     <td><span class="tipoDeParticipacao">Reqda</span></td>
-                    <td>BANCO BRADESCO S.A.<br>Advogado:<br>Fabio Cabral Silva</td>
+                    <td>BANCO BRADESCO S.A.<br>Advogado:<br>Advogado Ficticio 2</td>
                 </tr>
             </table>
 
@@ -310,7 +310,7 @@ class TestCPOPGUnit:
             # Should have empty DataFrames for other tables
             assert len(result['partes']) == 0
             assert len(result['movimentacoes']) == 0
-            assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados']
+            assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados', 'reu_preso']
             assert list(result['movimentacoes'].columns) == [
                 'file_path',
                 'data',
@@ -534,6 +534,7 @@ class TestCPOPGUnit:
                     'tipo': 'Reqte',
                     'nome': 'Parte Ficticia 1',
                     'advogados': ['Advogado Ficticio 1', 'Advogado Ficticio 2'],
+                    'reu_preso': False,
                 },
                 35,
                 {'data': '06/07/2017', 'tipo': 'Contestação'},
@@ -556,7 +557,12 @@ class TestCPOPGUnit:
                     'controle': '2023/002711',
                     'area': 'Cível',
                 },
-                {'tipo': 'Exeqte', 'nome': 'Exequente Ficticio', 'advogados': ['Advogado do Exequente']},
+                {
+                    'tipo': 'Exeqte',
+                    'nome': 'Exequente Ficticio',
+                    'advogados': ['Advogado do Exequente'],
+                    'reu_preso': False,
+                },
                 0,
                 {'data': '13/02/2025', 'tipo': 'Pedido de Expedição de Mandado de Levantamento'},
                 id='incidente',
@@ -584,7 +590,7 @@ class TestCPOPGUnit:
         assert list(result) == _TABELAS
         assert list(result['basicos'].columns) == ['file_path', *basic_values]
         assert result['basicos'].iloc[0].to_dict() == {'file_path': str(sample_path), **basic_values}
-        assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados']
+        assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados', 'reu_preso']
         assert result['partes'].iloc[0].to_dict() == {'file_path': str(sample_path), **party_values}
         movimentacoes = result['movimentacoes']
         assert list(movimentacoes.columns) == [
@@ -661,17 +667,23 @@ class TestCPOPGUnit:
 
     @pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
     def test_cpopg_parse_principal_situacao_e_advogada(self):
-        """Situação vem do labelSituacaoProcesso, não da etiqueta de prioridade; "Advogada:" separa como "Advogado:"."""
+        """Situação vem do labelSituacaoProcesso, não da etiqueta de prioridade; "Advogada:" separa como "Advogado:".
+
+        As partes vêm da lista completa (``tableTodasPartes``), com os 9 autores;
+        a tabela principal mostra só o primeiro e a ré.
+        """
         sample_path = _SAMPLES / 'show_principal.html'
 
         result = cpopg_parse_single_html(str(sample_path))
 
         assert result['basicos'].iloc[0]['situacao'] == 'Extinto'
         partes = result['partes']
+        assert len(partes) == 10
         assert partes.iloc[0][['tipo', 'nome']].tolist() == ['Reqte', 'Autor Um']
         assert partes.iloc[0]['advogados'] == ['Advogado Ficticio', 'Advogada Ficticia']
-        assert partes.iloc[1][['tipo', 'nome']].tolist() == ['Reqda', 'AZUL LINHAS AÉREAS BRASILEIRAS']
-        assert partes.iloc[1]['advogados'] == ['Advogado da Re']
+        assert partes.iloc[8]['nome'] == 'Autor Nove'
+        assert partes.iloc[9][['tipo', 'nome']].tolist() == ['Reqda', 'AZUL LINHAS AÉREAS BRASILEIRAS']
+        assert partes.iloc[9]['advogados'] == ['Advogado da Re']
         assert not partes['nome'].str.contains('Advogad').any()
 
     @pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')

@@ -371,6 +371,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``tipo_distribuicao`` ("Livre", "Prevenção", "Dependência
                 (<CNJ>)" etc.), o texto depois de " - " em
                 ``data_distribuicao``, que fica como o portal escreve.
+                ``partes`` traz todas as partes, também as que a página só
+                mostra depois do clique em "Mais", e ``reu_preso`` diz se a
+                parte vem com a marca "Réu Preso", que fica em processos
+                arquivados há anos e indica que o réu esteve preso em algum
+                momento do processo, e não que está preso hoje.
                 ``incidentes`` traz a classe, o CNJ (``id_incidente``, ``None``
                 no incidente numerado, como "Progressão de Regime - 00001") e o
                 ``processo.codigo`` do link (``cd_incidente``); ``delegacia``,
