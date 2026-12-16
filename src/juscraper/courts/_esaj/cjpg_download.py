@@ -23,6 +23,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
 from .cjpg_parse import (
+    AVISO_VAZIO_CJPG,
     MARCA_PAGINA_NAO_BAIXADA,
     cjpg_chaves,
     cjpg_ler_paginas,
@@ -43,6 +44,9 @@ if TYPE_CHECKING:
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
 logger = logging.getLogger("juscraper.cjpg_download")
+
+PAUSA_ANTES_DE_CONFIRMAR_ZERO = 5.0
+"""Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero (#1089)."""
 
 
 def _save_debug_html(response: requests.Response, download_path: str, error: Exception) -> Path:
@@ -194,13 +198,8 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     id_processo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
-    ordenacao: str = "DESC",
 ) -> requests.Response:
     """Run the CJPG initial GET and return the raw :class:`requests.Response`.
-
-    ``ordenacao`` é a ordem das decisões pela data: ``"DESC"`` (padrão, a do
-    portal) ou ``"ASC"``, com que :class:`~.cjpg_passadas.PassadasDoCjpg`
-    procura a página que falhou em todas as tentativas.
 
     Shared by :func:`cjpg_download` (continues into paginated download) and
     by the ``count_only=True`` short-circuit in :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg`
@@ -209,12 +208,27 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     Returns the response (not just ``.text``) so that the download path can
     persist it to disk and the count-only path can extract ``n_results``
     from ``.text`` without an extra request.
+
+    A busca que volta com o aviso de nenhum resultado é feita de novo, uma
+    vez, depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
+    segunda resposta. O CJPG do TJSP às vezes responde "Não foi encontrado
+    nenhum resultado" a uma busca com centenas de sentenças, com os filtros
+    preenchidos no formulário; repetida, a busca traz o total (#1089). A
+    página não traz nenhum sinal que a distinga da busca vazia de verdade.
     """
     query = _query_da_busca(
         pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
-        data_inicio=data_inicio, data_fim=data_fim, ordenacao=ordenacao,
+        data_inicio=data_inicio, data_fim=data_fim,
     )
-    return session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+    resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+    # A página com resultados não é lida aqui (o download a lê uma vez só): só a sem o bloco deles.
+    if resposta.ok and b"divDadosResultado" not in resposta.content and AVISO_VAZIO_CJPG.presente(resposta.text):
+        logger.info("cjpg: a busca voltou sem resultados; confirmando o zero com uma segunda consulta")
+        intervalo = IntervaloEntrePedidos()
+        intervalo.marcar_pedido()
+        with intervalo.pedido(PAUSA_ANTES_DE_CONFIRMAR_ZERO):
+            resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+    return resposta
 
 
 def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
@@ -226,7 +240,6 @@ def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     id_processo: str | None,
     data_inicio: str | None,
     data_fim: str | None,
-    ordenacao: str,
 ) -> dict[str, str | None]:
     """Os parâmetros do ``cjpg/pesquisar.do``, os da página 1 e os da nova consulta das passadas."""
     id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
@@ -242,7 +255,7 @@ def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         'dadosConsulta.dtInicio': data_inicio,
         'dadosConsulta.dtFim': data_fim,
         'varasTreeSelection.values': vara,
-        'dadosConsulta.ordenacao': ordenacao,
+        'dadosConsulta.ordenacao': 'DESC',
     }
 
 
@@ -282,8 +295,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     A página que vem sem sentenças ou fora da busca (a sessão perdeu a busca)
     é pedida de novo depois de uma nova consulta. Sem ``paginas`` (todas as
     páginas), as decisões distintas são comparadas com o total anunciado:
-    se faltam, novas passadas pela busca, e a página que falhou em todas as
-    tentativas é procurada na busca em ordem crescente
+    se faltam, novas passadas pela busca
     (:class:`~.cjpg_passadas.PassadasDoCjpg`); se ainda faltam, um
     ``UserWarning`` diz quantas.
 
@@ -334,11 +346,11 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         )
         return str(retomada.pasta)
 
-    def abrir_busca(ordenacao: str = "DESC") -> str:
+    def abrir_busca() -> str:
         """Abre a busca de novo na sessão (nova consulta) e devolve a página 1, ou a marca da não baixada."""
         url = requests.Request("GET", f"{u_base}cjpg/pesquisar.do", params=_query_da_busca(
             pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
-            data_inicio=data_inicio, data_fim=data_fim, ordenacao=ordenacao,
+            data_inicio=data_inicio, data_fim=data_fim,
         )).prepare().url
         return _baixar_pagina(session, str(url), 1, intervalo, sleep_time)
 

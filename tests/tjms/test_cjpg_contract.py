@@ -167,7 +167,7 @@ def test_cjpg_filtros_chegam_a_consulta_do_tjms(tmp_path, mocker):
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=1, **_FILTROS_CJPG)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2  # a busca vazia é confirmada com uma segunda consulta (#1089)
 
 
 @responses.activate
@@ -226,7 +226,7 @@ def test_cjpg_nao_aplica_ao_tjms_o_limite_de_120_caracteres_do_tjsp(tmp_path, mo
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg(pesquisa, paginas=1)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2  # a busca vazia é confirmada com uma segunda consulta (#1089)
 
 
 @responses.activate

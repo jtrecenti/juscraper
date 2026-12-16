@@ -22,7 +22,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts._esaj.cjpg_passadas import MAX_PASSADAS, paginas_espelhadas
+from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts._esaj.cjpg_passadas import MAX_PASSADAS
 from tests._helpers import load_sample_bytes, params_enviados
 
 TRIBUNAIS = {"tjsp": b"de 3565472", "tjms": b"de 230245"}
@@ -44,7 +45,7 @@ def _linhas(tribunal: str) -> list[lxml.html.HtmlElement]:
 class PortalFalso:
     """O ``pesquisar.do`` e o ``trocarDePagina.do`` do cjpg, com as buscas na ordem do ``roteiro``.
 
-    Cada busca é a ordem pedida (``"DESC"`` ou ``"ASC"``) e as páginas dela;
+    Cada busca é a ordem pedida (sempre ``"DESC"``) e as páginas dela;
     a página com uma lista de respostas devolve uma a cada pedido (a última
     se repete).
     """
@@ -205,20 +206,18 @@ def test_pagina_vazia_no_meio_abre_a_busca_de_novo(tmp_path):
 
 
 @responses.activate
-def test_pagina_com_erro_500_fixo_vem_pela_busca_em_ordem_crescente(tmp_path):
+def test_pagina_com_erro_500_fixo_fica_de_fora_das_passadas_e_a_coleta_e_parcial(tmp_path):
     """Página que responde 500 em toda tentativa (tjsp-criminal: 28/09/2012, classe 8657, página 12)."""
     com_erro = {**ESTAVEL, 2: "500"}
-    crescente = {1: list(range(20, 10, -1)), 2: list(range(10, 0, -1)), 3: [0]}
-    portal = PortalFalso("tjsp", [("DESC", com_erro), ("DESC", com_erro), ("ASC", crescente)])
+    portal = PortalFalso("tjsp", [("DESC", com_erro), ("DESC", com_erro)])
 
-    df = _sem_aviso("tjsp", tmp_path)
+    with pytest.warns(UserWarning, match="faltam 10"), pytest.raises(ColetaParcialError) as excecao:
+        _cjpg("tjsp", tmp_path)
 
-    # A segunda passada não traz nada novo e para; a página perdida vem da busca em ordem crescente.
-    assert portal.buscas == ["DESC", "DESC", "ASC"]
-    # As passadas seguintes não pedem de novo a página que falhou em todas as tentativas.
-    assert [p for b, p in portal.paginas_pedidas if b > 1 and p == 2] == [2]
-    assert len(df) == N
-    assert df["cd_documento"].is_unique
+    # A segunda passada não traz nada novo e para, sem pedir de novo a página que falhou em todas as tentativas.
+    assert portal.buscas == ["DESC", "DESC"]
+    assert [p for b, p in portal.paginas_pedidas if b == 2] == [3]
+    assert len(excecao.value.resultado) == N - 10
 
 
 @responses.activate
@@ -229,11 +228,3 @@ def test_paginas_pedidas_nao_abrem_nova_passada(tmp_path):
 
     assert portal.buscas == ["DESC"]
     assert len(df) == N - 1  # a repetida sai na leitura, e a de fora não é cobrada
-
-
-@pytest.mark.parametrize(
-    ("pagina", "n_resultados", "espelhadas"),
-    [(1, 21, [3, 2]), (2, 21, [1, 2]), (3, 21, [1]), (12, 531, [42, 43]), (1, 30, [3])],
-)
-def test_paginas_espelhadas(pagina, n_resultados, espelhadas):
-    assert sorted(paginas_espelhadas(pagina, n_resultados)) == sorted(espelhadas)

@@ -113,7 +113,8 @@ def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela,
             warnings.filterwarnings("error", message="auto_chunk")
             resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only)
 
-        assert _termos_enviados(mock_http) == [termo_busca] * n_janelas
+        # No cjpg, a busca vazia é confirmada com uma segunda consulta (#1089).
+        assert _termos_enviados(mock_http) == [termo_busca] * n_janelas * (2 if endpoint == "cjpg" else 1)
 
     if count_only:
         assert resultado == 0
