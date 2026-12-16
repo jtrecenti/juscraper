@@ -54,6 +54,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) | `CONTRIBUTING.md` > **Peças baixadas com a consulta** > **Estado-alvo das peças do `_trf`** |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | `CONTRIBUTING.md` > **TLS de navegador (`core/tls_navegador.py`)** (estado-alvo, definição de pronto e limites conhecidos) |
 | STM (qualquer método de `courts/stm/`) | `CONTRIBUTING.md` > **Área STM** (estado-alvo, definição de pronto e limites conhecidos) |
+| Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | `CONTRIBUTING.md` > **Contribuidores** e **Changelog** |
 | Lint, tipos e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** (com **Gate de tipos**) e **Complexidade de código (lizard + complexipy)** |
 
 ## API pública e changelog

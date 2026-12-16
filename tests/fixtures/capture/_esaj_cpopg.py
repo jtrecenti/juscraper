@@ -36,6 +36,7 @@ from bs4 import BeautifulSoup
 import juscraper as jus
 from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
+from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
 from juscraper.utils.cnj import clean_cnj, format_cnj, split_cnj
@@ -136,11 +137,8 @@ _CORPO_DAS_MOVIMENTACOES = re.compile(
 
 
 def linhas_de_partes(doc: HtmlElement, tabela: str) -> int:
-    """Quantas partes a ``table#<tabela>`` lista (0 sem a tabela)."""
-    elemento = css_first(doc, f"table#{tabela}")
-    if elemento is None:
-        return 0
-    return sum(1 for linha in elemento.iter("tr") if len(list(linha.iter("td"))) >= 2)
+    """Quantas partes a ``table#<tabela>`` lista (0 sem a tabela), contadas como o parser as lê."""
+    return len(_party_rows(css_first(doc, f"table#{tabela}")))
 
 
 def com_mais_partes(doc: HtmlElement) -> None:
@@ -184,8 +182,9 @@ def capture_cpopg_partes(tribunal: str, cnj: str, sample: str, conferir: Callabl
     busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/search.do", params=parametros_da_busca(cnj))
     if 'id="numeroProcesso"' not in busca.text:
         raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
+    doc = parse_html(busca.text)
     try:
-        conferir(parse_html(busca.text))
+        conferir(doc)
     except RuntimeError as erro:
         raise RuntimeError(f"[{tribunal}] {cnj}: {erro}") from erro
     html = _CORPO_DAS_MOVIMENTACOES.sub(r"\1\2", busca.text)

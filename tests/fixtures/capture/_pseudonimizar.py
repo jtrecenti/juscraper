@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from juscraper.core.html import css_select, element_text, parse_html
-from juscraper.courts._esaj.cpopg_parse import _split_party_cell
+from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
 from juscraper.courts.stm.listar_processos_parse import paineis, parse_painel
 from juscraper.courts.tjmg.cposg_parse import parse_partes
 
@@ -222,27 +222,45 @@ class Pseudonimizador:
             texto = re.sub(rf"{antes}{padrao_do_nome(real)}(?!\w)", self.trocas[real], texto, flags=re.I)
         return zerar_documentos(texto)
 
-    def palavras(self, neutro: str = "") -> set[str]:
-        """Palavras (4 letras ou mais) dos nomes trocados, menos as que aparecem em ``neutro`` e as comuns."""
+    def palavras(self, ignorar: Iterable[str] = ()) -> set[str]:
+        """Palavras (4 letras ou mais) dos nomes trocados, menos as de ``ignorar`` e as comuns."""
+        ignoradas = " ".join(ignorar)
         return {
             palavra
             for nome in self.trocas
             for palavra in re.findall(r"[^\W\d_]{4,}", nome)
             if palavra.lower() not in PALAVRAS_COMUNS
-            and not re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", neutro, re.I)
+            and not re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", ignoradas, re.I)
         }
 
-    def sobras(self, texto: str, neutro: str = "") -> list[str]:
+    def sobras(self, texto: str, neutros: Iterable[str] = (), ignorar: Iterable[str] = ()) -> list[str]:
         """Palavras dos nomes trocados que ainda aparecem em ``texto`` já pseudonimizado.
 
-        ``neutro`` é o texto em que essas palavras não são nome (a cidade da
-        comarca no nome da vara, o "dias" das mensagens de data).
+        ``neutros`` são trechos de ``texto`` em que palavra de nome não é nome
+        (o foro com a cidade da comarca, o ente que fica, os scripts): saem
+        antes da busca, e a mesma palavra fora deles conta. ``ignorar`` são
+        palavras que não contam em ponto nenhum.
         """
+        texto = _sem_trechos(texto, neutros)
         return sorted(
             palavra
-            for palavra in self.palavras(neutro)
+            for palavra in self.palavras(ignorar)
             if re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", texto, re.I)
         )
+
+
+# Trecho mais longo que isto (um script) só sai como está; o padrão de cada letra ficaria enorme.
+_TRECHO_MAXIMO = 300
+
+
+def _sem_trechos(texto: str, trechos: Iterable[str]) -> str:
+    """``texto`` sem os ``trechos``, com ou sem acento e em entidade HTML."""
+    for trecho in sorted({trecho.strip() for trecho in trechos} - {""}, key=len, reverse=True):
+        if trecho in texto:
+            texto = texto.replace(trecho, " ")
+        elif len(trecho) <= _TRECHO_MAXIMO:
+            texto = re.sub(padrao_do_nome(trecho), " ", texto, flags=re.I)
+    return texto
 
 
 # ---------- extratores: (partes, representantes) de cada família ----------
@@ -255,12 +273,10 @@ def nomes_esaj(texto: str) -> Nomes:
     partes: list[str] = []
     advogados: list[str] = []
     for tabela in css_select(parse_html(texto), "table#tableTodasPartes, table#tablePartesPrincipais"):
-        for linha in tabela.iter("tr"):
-            celulas = list(linha.iter("td"))
-            if len(celulas) >= 2:
-                nome, representantes = _split_party_cell(celulas[1])
-                partes.append(nome)
-                advogados.extend(representantes)
+        for celulas in _party_rows(tabela):
+            nome, representantes = _split_party_cell(celulas[1])
+            partes.append(nome)
+            advogados.extend(representantes)
     advogados.extend(html.unescape(nome).strip() for nome in ADVOGADO_PUBLICACAO.findall(texto))
     return partes, advogados
 
@@ -398,14 +414,15 @@ def nomes_antes_do_cpf(texto: str) -> list[str]:
     return [_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(html.unescape(texto))]
 
 
-def _sem_neutro(_texto: str) -> str:
-    return ""
+def _sem_neutro(_texto: str) -> list[str]:
+    return []
 
 
-def neutro_esaj(texto: str) -> str:
+def neutro_esaj(texto: str) -> list[str]:
     """Foro, vara, juiz, scripts e a ajuda da busca do eSAJ ("caio Silva"), onde nome de parte não entra."""
     seletores = "script, #foroProcesso, #varaProcesso, #juizProcesso, #relatorProcesso, .tooltip-campos"
-    return " ".join(" ".join(el.itertext()) for el in css_select(parse_html(texto), seletores))
+    # Cada pedaço de texto entre tags é contínuo no HTML cru, e sai dele inteiro.
+    return [pedaco for elemento in css_select(parse_html(texto), seletores) for pedaco in elemento.itertext()]
 
 
 _CAMPO_DE_AGENTE_STM = re.compile(
@@ -415,9 +432,9 @@ _CAMPO_DE_AGENTE_STM = re.compile(
 )
 
 
-def neutro_stm(texto: str) -> str:
+def neutro_stm(texto: str) -> list[str]:
     """Encarregado do inquérito, juiz, relator, órgão e cidade de origem, que ficam no sample do STM."""
-    return " ".join(_CAMPO_DE_AGENTE_STM.findall(texto))
+    return _CAMPO_DE_AGENTE_STM.findall(texto)
 
 
 # Decisão e observação da consulta do STM: texto livre que cita acusados e vítimas por
@@ -476,13 +493,13 @@ def preparar_eproc(texto: str) -> str:
     return _CPF_EPROC.sub(lambda m: f"({_zerar(m.group(1))}{m.group(2)})", texto)
 
 
-def neutro_json(texto: str) -> str:
+def neutro_json(texto: str) -> list[str]:
     """Órgão julgador, jurisdição, endereço do órgão e meio de publicação nos JSON (PJe, Comunica CNJ)."""
-    return " ".join(
-        str(valor)
+    return [
+        valor
         for chave, valor in _andar(_json(texto))
         if isinstance(valor, str) and re.search(r"orgao|jurisdicao|endereco|magistrad|relator|meio", chave, re.I)
-    )
+    ]
 
 
 @dataclass(frozen=True)
@@ -492,7 +509,8 @@ class Familia:
     nome: str
     padroes: tuple[str, ...]
     extrator: Callable[[str], Nomes]
-    neutro: Callable[[str], str] = _sem_neutro
+    # Trechos do arquivo em que palavra de nome não é nome (ver Pseudonimizador.sobras).
+    neutro: Callable[[str], list[str]] = _sem_neutro
     # Tira o que identifica e o extrator não alcança: texto livre que cita pessoas,
     # documento fora do formato de zerar_documentos.
     preparar: Callable[[str], str] = str
@@ -565,10 +583,9 @@ def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
     return partes, representantes
 
 
-def neutro_do_sample(caminho: Path, conteudo: bytes) -> str:
-    """O texto em que palavras de nome não contam como sobra (ver :attr:`Familia.neutro`)."""
-    texto, _ = ler(conteudo)
-    return " ".join(familia.neutro(texto) for familia in familias_de(caminho))
+def neutro_do_sample(caminho: Path, texto: str) -> list[str]:
+    """Os trechos de ``texto`` em que palavras de nome não contam como sobra (ver :attr:`Familia.neutro`)."""
+    return [trecho for familia in familias_de(caminho) for trecho in familia.neutro(texto)]
 
 
 def nomes_reais(caminho: Path, conteudo: bytes) -> list[str]:
@@ -613,7 +630,7 @@ def pseudonimizar_lote(
         for familia in familias_de(caminho):
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
-        sobras = pseudonimizar.sobras(trocado, " ".join((*ignorar, *mantidos, neutro_do_sample(caminho, conteudo))))
+        sobras = pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), ignorar)
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
         novo = trocado.encode(encoding)

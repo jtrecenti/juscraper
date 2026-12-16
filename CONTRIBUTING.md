@@ -67,6 +67,7 @@ Before you submit a pull request, check that it meets these guidelines:
 2. If the pull request adds functionality, the docs should be updated.
 3. The pull request should work for all currently supported operating systems and versions of Python.
 4. Se o pull request descobre, mede ou contorna um comportamento de portal ou API que entrega dado incompleto sem erro, ele atualiza `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
+5. Na primeira contribuição, quem abre o pull request roda nele `uv run python scripts/gerar_contribuidores.py`, que o acrescenta à seção Contribuidores do README; se o e-mail dos commits não for o noreply do GitHub, acrescenta antes a sua linha ao `.mailmap` (ver [Contribuidores](#contribuidores)).
 
 Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
 
@@ -1801,3 +1802,21 @@ Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então
 - Refatorações internas, testes, tooling e documentação sem efeito público não precisam de entrada. O workflow `Changelog` (`.github/workflows/changelog.yml`) reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`; quando a mudança não tem efeito público, a etiqueta `sem-changelog` dispensa a entrada.
 - Seguir as categorias de Keep a Changelog já usadas no arquivo. Novas entradas ficam em `[Unreleased]`, acima das versões publicadas, que são imutáveis.
 - Consolidar o mesmo efeito em uma entrada com a lista de tribunais afetados, inclusive em PRs com vários commits. Separar apenas quando o efeito divergir entre tribunais.
+- Crédito: a entrada termina com "Contribuição de @login (#PR)" quando o PR é de quem não é mantenedor, e com "Relato de @login (#issue)" quando a mudança partiu da issue de outra pessoa que não é mantenedora. Várias issues ou PRs da mesma pessoa vão nos mesmos parênteses ("Relato de @login (#713, #714)"); créditos a pessoas diferentes vão em frases separadas. O `scripts/gerar_contribuidores.py` lê essas menções, e o PR que acrescenta uma delas roda o script (ver [Contribuidores](#contribuidores)).
+- Agradecimentos: na publicação, a seção da versão termina com a subseção `### Agradecimentos`, uma linha por pessoa creditada nas entradas, fora os mantenedores. O `scripts/release.py` a acrescenta ao promover `[Unreleased]`, no formato `- @login: contribuição (#PR); relato (#issue)`. Como as versões publicadas são imutáveis, o relato de antes desta regra fica em `contribuidores.toml`, e não em edição de versão publicada; a contribuição antiga já aparece pelo `git log`.
+
+## Contribuidores
+
+A seção **Contribuidores** do README, entre os marcadores `<!-- contribuidores:inicio -->` e `<!-- contribuidores:fim -->`, é gerada por `scripts/gerar_contribuidores.py`, sem rede. São dois níveis, que listam só os logins, com link para o perfil; cada pessoa aparece uma vez:
+
+| Nível | Critério | Fonte |
+| --- | --- | --- |
+| Mantenedores | acesso de escrita ao repositório | `mantenedores` em `contribuidores.toml` |
+| Contribuidores | primeiro, em ordem alfabética, autor ou coautor (trailer `Co-authored-by`) de commit na `main`, em qualquer arquivo, ou quem tem "Contribuição de @login (#PR)" no CHANGELOG; no fim da mesma lista, em ordem alfabética, quem só relatou uma issue que levou a uma mudança no pacote ou na documentação | `git log`, CHANGELOG ("Contribuição de" e "Relato de"), `[[relatos]]` em `contribuidores.toml` |
+
+Os mantenedores ficam fora da lista de Contribuidores, também quando relatam: a seção valoriza quem apoia o projeto sem ser mantenedor.
+
+- **Histórico:** o script lê o `git log` do `HEAD`, sem os commits de merge. Num PR, é o da `main` com os commits do PR: quem contribui pela primeira vez roda o script no próprio PR. O gate `tests/test_contribuidores.py` reprova o README fora de sincronia e o histórico raso; os jobs do `tests.yml` que rodam a suíte inteira fazem checkout com `fetch-depth: 0` (trava em `tests/ci_workflows/test_workflows.py`). Localmente, num clone raso, `git fetch --unshallow`.
+- **Login:** vem do e-mail canônico do `.mailmap`, o noreply do GitHub (`ID+login@users.noreply.github.com`). Commit com outro e-mail precisa da linha `Nome <ID+login@users.noreply.github.com> <e-mail do commit>` no `.mailmap`; sem ela, o script para e diz qual identidade falta. O ID sai de `gh api users/<login> --jq .id`. A mesma linha junta os vários e-mails de uma pessoa e corrige o noreply de conta renomeada, que leva o login antigo.
+- **Exclusões:** bots e agentes de IA ficam fora pela lista `excluidos` de `contribuidores.toml` (expressões regulares sobre `Nome <e-mail>` de autor ou coautor). Agente novo com e-mail próprio entra nessa lista.
+- **Relatos anteriores à regra do CHANGELOG:** `[[relatos]]` em `contribuidores.toml`, com o login, a issue e o PR que a resolveu, conferidos no GitHub; o README mostra só o login, e o registro guarda a evidência que decide quem entra. Relato entra só com evidência de que a issue levou a uma mudança: o PR que a fecha (`closedByPullRequestsReferences`), a referência no commit ou no PR, ou o comentário de quem a fechou apontando a correção. Issue fechada como `NOT_PLANNED`, aberta, ou resolvida pelo PR da própria pessoa (que já aparece pelo commit) não entra como relato.

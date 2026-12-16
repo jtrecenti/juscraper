@@ -135,7 +135,17 @@ def test_sobra_do_nome_trocado_aparece_na_conferencia() -> None:
     trocado = trocar("Autor: Otavio Zanetti Quintela. Certidão: intimado o Sr. Quintela.")
 
     assert trocar.sobras(trocado) == ["Quintela"]
-    assert trocar.sobras(trocado, neutro="Comarca de Quintela") == []
+    assert trocar.sobras(trocado, ignorar=["Quintela"]) == []
+
+
+def test_palavra_do_nome_so_e_neutra_dentro_do_trecho_neutro() -> None:
+    """A cidade da comarca que repete o sobrenome passa no foro e conta fora dele."""
+    trocar = Pseudonimizador(["Rui Preto Moreira"])
+    foro = "Foro de São José do Rio Preto"
+
+    assert trocar.sobras(trocar(f"{foro}. Réu: Rui Preto Moreira."), neutros=[foro]) == []
+    assert trocar.sobras(trocar(f"{foro}. Intimado o Sr. Preto."), neutros=[foro]) == ["Preto"]
+    assert trocar.sobras(trocar("Foro de S&atilde;o Jos&eacute; do Rio Preto"), neutros=[foro]) == []
 
 
 def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:

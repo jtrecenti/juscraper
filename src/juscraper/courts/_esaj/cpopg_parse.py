@@ -339,13 +339,13 @@ def _party_cell_pieces(node: HtmlElement) -> Iterator[tuple[str, bool]]:
 
 
 def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
-    """Split a party cell into the party name and its representatives.
+    """Separa a célula da parte no nome da parte e nos representantes.
 
-    Each representative comes after a ``span.mensagemExibindo`` label, whose
-    text varies with the role and gender ("Advogado:", "Advogada:", "Soc.
-    Advogados:", "Def. Púb:", "Procurador:"); the split follows the span, not
-    the text. A bare "Advogado:"/"Advogada:" text node also splits, for
-    pages without the span. Comments are skipped, as ``get_text`` does.
+    Cada representante vem depois de um rótulo ``span.mensagemExibindo``, cujo
+    texto muda com o papel e o gênero ("Advogado:", "Advogada:", "Soc.
+    Advogados:", "Def. Púb:", "Procurador:"); a separação segue o rótulo, e
+    não o texto. O texto solto "Advogado:"/"Advogada:" também separa, nas
+    páginas sem o rótulo. Comentários ficam de fora, como no ``get_text``.
 
     A marca "Réu Preso" (``span.reuPreso``) fica fora do nome; quem a lê é
     :func:`_extract_parties`, na coluna ``reu_preso``.
@@ -361,29 +361,35 @@ def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
     return party_name, [lawyer for lawyer in lawyers if lawyer]
 
 
+def _party_rows(table: HtmlElement | None) -> list[list[HtmlElement]]:
+    """As células de cada linha de parte da tabela (nenhuma sem a tabela)."""
+    if table is None:
+        return []
+    rows = (list(row.iter('td')) for row in table.iter('tr'))
+    return [cells for cells in rows if len(cells) >= 2]
+
+
 def _extract_parties(doc: HtmlElement, path: str) -> list[dict]:
     """Partes e representantes, na ordem da página.
 
     Quando o processo tem mais partes do que a página mostra de início, o
     eSAJ põe a lista completa em ``table#tableTodasPartes``, escondida até o
     clique em "Mais", e a ``table#tablePartesPrincipais`` fica só com as
-    primeiras; a completa vale quando existe.
+    primeiras; a completa vale quando tem pelo menos tantas linhas quanto a
+    principal.
 
     ``reu_preso`` diz se a célula traz a marca "Réu Preso" (``span.reuPreso``).
     A marca não diz a situação de hoje: fica em processos arquivados há anos e
     indica que o réu esteve preso em algum momento do processo (observação do
     tjsp-criminal, de Thaís Lima).
     """
-    table = css_first(doc, 'table#tableTodasPartes')
-    if table is None:
-        table = css_first(doc, 'table#tablePartesPrincipais')
-    if table is None:
-        return []
+    rows = max(
+        _party_rows(css_first(doc, 'table#tableTodasPartes')),
+        _party_rows(css_first(doc, 'table#tablePartesPrincipais')),
+        key=len,
+    )
     parties = []
-    for row in table.iter('tr'):
-        cells = list(row.iter('td'))
-        if len(cells) < 2:
-            continue
+    for cells in rows:
         type_tag = css_first(cells[0], 'span.tipoDeParticipacao')
         party_type = element_text(type_tag, strip=True) if type_tag is not None else ''
         party_name, lawyers = _split_party_cell(cells[1])
