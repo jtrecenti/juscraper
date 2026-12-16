@@ -80,11 +80,9 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         data_juntada_fim: Limite superior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataFim``. Opcional; sem
             ``data_juntada_inicio``, ``dataInicio`` vai como ``1900-01-01``.
-        retomada: Pasta de paginas e manifesto da coleta retomavel
-            (:class:`RetomadaMixin`); a pasta com a coleta da mesma busca e
-            retomada sem requisitar as paginas ja gravadas. Nao vai ao
-            backend. Default ``None``. Os nomes antigos ``checkpoint_dir`` e
-            ``resume`` sao resolvidos no client, antes do schema.
+        retomada: Pasta da coleta retomável (:class:`RetomadaMixin`); a pasta
+            com a coleta da mesma busca é retomada sem requisitar as páginas já
+            gravadas. Não vai ao backend. Default ``None``.
         auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
             com mais de 200 documentos, que o backend não entrega inteira
             (:class:`AutoChunkMixin`).

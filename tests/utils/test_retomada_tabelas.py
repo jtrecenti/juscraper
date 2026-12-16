@@ -7,16 +7,11 @@ import pandas as pd
 from juscraper.utils.pagination import _tabelas
 
 
-def _ida_e_volta(tmp_path, *tabelas: pd.DataFrame) -> pd.DataFrame:
-    nomes = []
-    for i, tabela in enumerate(tabelas):
-        nome = f"{i:03d}{_tabelas.EXTENSAO}"
-        (tmp_path / nome).write_bytes(_tabelas.em_bytes(tabela))
-        nomes.append(nome)
-    return _tabelas.juntar(tmp_path, nomes, pd.DataFrame)
+def _ida_e_volta(*tabelas: pd.DataFrame) -> pd.DataFrame:
+    return _tabelas.juntar([_tabelas.em_bytes(tabela) for tabela in tabelas], pd.DataFrame)
 
 
-def test_cada_tipo_de_coluna_volta_como_era(tmp_path):
+def test_cada_tipo_de_coluna_volta_como_era():
     tabela = pd.DataFrame({
         "texto": ["a", None],
         "inteiro": [1, 2],
@@ -36,31 +31,29 @@ def test_cada_tipo_de_coluna_volta_como_era(tmp_path):
         "aninhada": [[{"nome": "a"}], {"chave": [1, 2]}],
     })
 
-    lida = _ida_e_volta(tmp_path, tabela)
+    lida = _ida_e_volta(tabela)
 
     pd.testing.assert_frame_equal(lida, tabela)
     assert [type(v) for v in lida["misturada"]] == [int, str]
-    assert [valor is None for valor in lida["nulos"]] == [False, True]  # o NaN e o None, cada um como era
+    assert [valor is None for valor in lida["nulos"]] == [False, True]
 
 
 def test_a_mesma_tabela_da_os_mesmos_bytes():
-    """O índice guarda o sha256 dos bytes: o gzip não pode gravar a hora."""
     tabela = pd.DataFrame({"id": ["a"], "data": [date(2025, 1, 15)]})
     assert _tabelas.em_bytes(tabela) == _tabelas.em_bytes(tabela.copy())
 
 
-def test_tabela_sem_linhas_volta_com_as_colunas(tmp_path):
+def test_tabela_sem_linhas_volta_com_as_colunas():
     vazia = pd.DataFrame({"id": pd.Series([], dtype=object), "n": pd.Series([], dtype="int64")})
-    pd.testing.assert_frame_equal(_ida_e_volta(tmp_path, vazia), vazia)
+    pd.testing.assert_frame_equal(_ida_e_volta(vazia), vazia)
 
 
-def test_sem_arquivo_devolve_a_vazia(tmp_path):
-    assert _tabelas.juntar(tmp_path, [], lambda: pd.DataFrame({"x": []})).columns.tolist() == ["x"]
+def test_sem_blocos_devolve_a_vazia():
+    assert _tabelas.juntar([], lambda: pd.DataFrame({"x": []})).columns.tolist() == ["x"]
 
 
-def test_paginas_de_tipos_diferentes_se_juntam_como_no_concat(tmp_path):
-    """As páginas seguidas de mesmo tipo viram uma tabela só; as de outro tipo, outra, e o ``concat`` as junta."""
+def test_paginas_de_tipos_diferentes_se_juntam_como_no_concat():
     paginas = [pd.DataFrame({"codigo": [1, 2]}), pd.DataFrame({"codigo": [3]}), pd.DataFrame({"codigo": [None]})]
-    lida = _ida_e_volta(tmp_path, *paginas)
+    lida = _ida_e_volta(*paginas)
     pd.testing.assert_frame_equal(lida, pd.concat(paginas, ignore_index=True))
     assert [type(v) for v in lida["codigo"]] == [int, int, int, type(None)]

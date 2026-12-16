@@ -11,7 +11,7 @@ from juscraper.courts.stf._coleta import bounds_payload, exact_total
 from juscraper.courts.stf.download import build_payload
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from tests._helpers import load_sample
-from tests.stf._collection_helpers import Source, data_payloads, filtros, make_rows, manifest
+from tests.stf._collection_helpers import Source, data_payloads, filtros, ler_meta, make_rows
 
 
 @pytest.fixture
@@ -151,7 +151,7 @@ def test_equal_counts_with_mutation_do_not_claim_snapshot(stf, tmp_path):
     df = stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
     assert len(df) == 4
     assert set(df.id) != {row["id"] for row in source.rows}
-    assert "snapshot" not in json.dumps(manifest(tmp_path)).lower()
+    assert "snapshot" not in json.dumps(ler_meta(tmp_path)).lower()
     assert "sem garantir snapshot" in stf.listar_decisoes.__doc__
 
 
@@ -197,16 +197,3 @@ def test_explicit_pages_keep_portal_order(stf):
     source = Source(make_rows(5)).install()
     stf.listar_decisoes(paginas=[1], tamanho_pagina=2)
     assert data_payloads(source)[0]["sort"] == [{"_score": "desc"}, {"id": "asc"}]
-
-
-@responses.activate
-def test_checkpoint_dir_e_resume_deprecados_seguem_como_retomada(stf, tmp_path):
-    """``checkpoint_dir`` é o nome antigo de ``retomada``; ``resume`` é ignorado, e a pasta da mesma busca retoma."""
-    Source(make_rows(2)).install()
-    with pytest.warns(DeprecationWarning, match="'checkpoint_dir' está deprecado. Use 'retomada'"):
-        esperado = stf.listar_decisoes(checkpoint_dir=tmp_path)
-    with pytest.warns(DeprecationWarning, match="'resume' está deprecado e é ignorado"):
-        df = stf.listar_decisoes(retomada=tmp_path, resume=False)  # antes, False na pasta ocupada levantava
-    assert set(df.id) == set(esperado.id)
-    with pytest.raises(ValueError, match="'retomada' e 'checkpoint_dir' ao mesmo tempo"):
-        stf.listar_decisoes(retomada=tmp_path, checkpoint_dir=tmp_path)

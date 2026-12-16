@@ -12,7 +12,6 @@ from juscraper.aggregators.falcao.download import (
     FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
-    identidade_da_busca,
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
@@ -67,19 +66,6 @@ def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
     p = _params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
     assert p["sessionId"] == "_abc1234"
     assert p["size"] == 10
-
-
-def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
-    """A mesma busca em outra sessão, em outra página ou com a lista em outra ordem tem a mesma identidade."""
-    params = _params(
-        pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=3,
-        tribunais=["TRT3", "TRT1", "TST"], relator="B,A",
-    )
-    assert identidade_da_busca(params) == {
-        "texto": "x", "colecao": "acordaos", "size": 10, "tribunais": "TRT1,TRT3,TST", "nomeRelator": "A,B",
-    }
-    # A requisição segue com a ordem pedida.
-    assert params["tribunais"] == "TRT3,TRT1,TST"
 
 
 def test_build_params_lista_vira_csv():

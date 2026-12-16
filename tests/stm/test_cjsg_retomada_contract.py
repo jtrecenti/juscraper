@@ -68,7 +68,7 @@ def test_coleta_completa_nao_requisita(mocker, tmp_path):
 
 
 def test_outra_busca_na_mesma_pasta_levanta_antes_de_requisitar(tmp_path):
-    (tmp_path / "manifest.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "retomada.sqlite").write_bytes(b"corrompido")
     with responses.RequestsMock() as rsps:
         with pytest.raises(ValueError, match="corrompido"):
             jus.scraper("stm").cjsg(PESQUISA, retomada=tmp_path)

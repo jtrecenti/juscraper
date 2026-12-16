@@ -841,7 +841,7 @@ class EsajSearchScraper(HTTPScraper):
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
                 percorrido de forma recursiva; ou a pasta de ``retomada``
-                (com o ``manifest.json``), lida na ordem da coleta
+                (com ``retomada.sqlite``), lida na ordem da coleta
                 (:func:`ler_pasta_do_esaj`). Os acórdãos repetidos entre
                 janelas saem no :meth:`cjsg`, e não aqui.
 
