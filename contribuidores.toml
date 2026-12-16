@@ -1,0 +1,74 @@
+# Dados da seção Contribuidores do README, que scripts/gerar_contribuidores.py gera.
+# Critérios e atualização: CONTRIBUTING.md, seção Contribuidores.
+# O resto vem do git log (autores e trailers Co-authored-by, com o .mailmap)
+# e das menções "Contribuição de @x (#PR)" e "Relato de @x (#issue)" do CHANGELOG.
+
+# Logins com acesso de escrita ao repositório, na ordem em que aparecem.
+mantenedores = ["jtrecenti", "bdcdo"]
+
+# Bots e agentes de IA: expressão regular sobre "Nome <e-mail>" de autor ou
+# coautor, já com o .mailmap aplicado, sem diferenciar maiúsculas.
+excluidos = [
+    '\[bot\]',
+    '<noreply@anthropic\.com>',
+    '<\d+\+Copilot@users\.noreply\.github\.com>',
+]
+
+# Relatos anteriores à regra "Relato de @x (#issue)" do CHANGELOG: a issue de
+# quem não é mantenedor e o PR que a resolveu, a evidência de que ela levou a
+# uma mudança (closedByPullRequestsReferences, referência no PR ou no commit,
+# ou comentário de quem fechou a issue).
+[[relatos]]
+login = "tiagoft"
+issue = 9
+pr = 961
+
+[[relatos]]
+login = "jacqueleite"
+issue = 28
+pr = 48  # o PR #48 corrige a contagem de páginas do cjsg; a issue foi fechada com ele
+
+[[relatos]]
+login = "DeLuca92"
+issue = 69
+pr = 777
+
+[[relatos]]
+login = "tiagoft"
+issue = 229
+pr = 230
+
+[[relatos]]
+login = "tiagoft"
+issue = 233
+pr = 255
+
+[[relatos]]
+login = "DeLuca92"
+issue = 327
+pr = 328
+
+[[relatos]]
+login = "Drfabiano"
+issue = 428
+pr = 476
+
+[[relatos]]
+login = "vihumelo"
+issue = 455
+pr = 479
+
+[[relatos]]
+login = "vihumelo"
+issue = 489
+pr = 566
+
+[[relatos]]
+login = "LuizPF42"
+issue = 713
+pr = 715
+
+[[relatos]]
+login = "LuizPF42"
+issue = 714
+pr = 825

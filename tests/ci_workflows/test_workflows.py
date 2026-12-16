@@ -536,3 +536,20 @@ def test_perna_do_windows_mostra_a_libxml2():
     runs = [passo.get("run", "") for passo in job["steps"]]
     assert any("etree.LIBXML_VERSION" in run for run in runs)
     assert runs[-1] == "uv run pytest -n auto"
+
+
+def test_suite_inteira_com_historico_completo():
+    """Perna que roda a suíte inteira faz checkout com ``fetch-depth: 0``.
+
+    O gate de ``tests/test_contribuidores.py`` lê o ``git log`` inteiro; com o
+    checkout raso padrão, faltariam os autores (CONTRIBUTING.md > Contribuidores).
+    """
+    pernas = []
+    for nome, job in workflow("tests.yml")["jobs"].items():
+        runs = [passo.get("run", "") for passo in job.get("steps", [])]
+        # A suíte inteira: pytest sem caminho de teste (a perna do Quarto roda um arquivo só).
+        if any(re.search(r"\buv run\b.*\bpytest -n auto\b(?!.*\btests/)", run) for run in runs):
+            (checkout,) = [passo for passo in job["steps"] if passo.get("uses", "").startswith("actions/checkout@")]
+            assert checkout.get("with", {}).get("fetch-depth") == 0, nome
+            pernas.append(nome)
+    assert sorted(pernas) == ["pytest", "pytest-pisos", "pytest-windows"]

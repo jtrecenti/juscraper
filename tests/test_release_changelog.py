@@ -73,6 +73,8 @@ Texto de abertura da versão, com crédito a José de Jesus Filho (jjesusfilho).
 """
 
 ORIGIN_INACESSIVEL = "/caminho/que/nao/existe"
+# Mantenedores, que a subseção Agradecimentos da versão nova deixa de fora.
+CONTRIBUIDORES = 'mantenedores = ["jtrecenti"]\n'
 
 SEM_ENTRADAS = ANTES[:ANTES.index("Texto de abertura")] + "### Added\n\n" + ANTES[ANTES.index("## [0.5.0]"):]
 
@@ -118,6 +120,7 @@ def test_dry_run_confere_o_changelog_sem_alterar(tmp_path, monkeypatch, capsys, 
     ``[Unreleased]`` vazio só gera aviso; a tag é conferida à parte, em ``repo_com_tag``.
     """
     (tmp_path / "pyproject.toml").write_text('version = "0.5.0"\n', encoding="utf-8")
+    (tmp_path / "contribuidores.toml").write_text(CONTRIBUIDORES, encoding="utf-8")
     if changelog is not None:
         (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
@@ -168,6 +171,7 @@ def repo_com_tag(tmp_path, monkeypatch):
     """Repositório git temporário, sem remotos, com o release 0.5.0 commitado e a tag v0.6.0."""
     (tmp_path / "pyproject.toml").write_text('version = "0.5.0"\n', encoding="utf-8")
     (tmp_path / "CHANGELOG.md").write_text(ANTES, encoding="utf-8")
+    (tmp_path / "contribuidores.toml").write_text(CONTRIBUIDORES, encoding="utf-8")
     _git(tmp_path, "init", "-q")
     _git(tmp_path, "add", ".")
     _git(tmp_path, "commit", "-q", "-m", "inicial")
