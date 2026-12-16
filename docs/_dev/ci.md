@@ -7,9 +7,9 @@ Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md
 Os workflows ficam em `.github/workflows/` e seus passos são testados em `tests/ci_workflows/`:
 
 - `Testes` (`tests.yml`): suíte offline em cada versão de Python da matriz, mais a perna dos pisos das dependências; a perna `cobertura` aplica o piso de cobertura. Ver **CI da suíte offline**.
-- `Lint` (`lint.yml`): `uv.lock`, Ruff, controle de dispensas e pre-commit. Ver **Política de lint e adoção gradual** > **CI**.
+- `Lint` (`lint.yml`): `uv.lock`, Ruff, controle de dispensas e pre-commit. Ver `lint-e-tipos.md` > **CI**.
 - `Qualidade` (`quality.yml`): gate de complexidade e Semgrep. Ver `complexidade.md`.
-- `Changelog` (`changelog.yml`): reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`. Ver **Changelog**.
+- `Changelog` (`changelog.yml`): reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`. Ver `CONTRIBUTING.md` > **Changelog**.
 - `Integração` (`integration.yml`): testes ao vivo e notebooks contra os tribunais, só por disparo manual. Ver `integracao.md` > **Workflow `Integração` (disparo manual)**.
 - `Docs - Publish` (`docs.yml`) publica o site em push para a `main` que muda `docs/`; `Publish to PyPI` (`publish.yml`) gera e publica o pacote na release.
 
