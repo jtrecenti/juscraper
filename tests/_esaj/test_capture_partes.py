@@ -111,3 +111,33 @@ def test_reu_oculto_recusa_pagina_que_mostra_o_reu(dump: MagicMock) -> None:
     with pytest.raises(RuntimeError, match="a página mostra o réu"):
         capture_cpopg_partes("tjsp", CNJ, "search_reu_oculto.html", tjsp.com_reu_oculto)
     dump.assert_not_called()
+
+
+@responses.activate
+def test_palavra_do_foro_fora_do_foro_interrompe(dump: MagicMock) -> None:
+    """A cidade do foro só é tolerada no foro e na vara: no nome de uma parte, citada em outro ponto, recusa."""
+    html = _pagina_com_nomes().replace("Rui Quaresma Moreira", "Rui Preto Moreira")
+    html = html.replace("</body>", "<p>Certidão: intimado o Sr. Preto.</p></body>")
+    responses.get(BUSCA, body=html)
+
+    with pytest.raises(RuntimeError, match=r"palavras dos nomes trocados: \['Preto'\]"):
+        capture_cpopg_partes("tjsp", CNJ, "search_reu_preso.html", com_reu_preso)
+    dump.assert_not_called()
+
+
+@responses.activate
+def test_palavra_do_foro_so_no_foro_grava(dump: MagicMock) -> None:
+    """A cidade do foro repetida no nome de uma parte passa quando só o foro a cita.
+
+    O sample também cita a cidade nos dados da delegacia; ali ela sai trocada,
+    para que só o foro a traga.
+    """
+    html = _pagina_com_nomes().replace("Rui Quaresma Moreira", "Rui Preto Moreira")
+    html = html.replace("Rio Preto-SP", "Cidade Ficticia-SP").replace("RIO PRETO", "CIDADE FICTICIA")
+    responses.get(BUSCA, body=html)
+
+    capture_cpopg_partes("tjsp", CNJ, "search_reu_preso.html", com_reu_preso)
+
+    gravado = dump.call_args.args[1].decode("utf-8")
+    assert "Rui Preto Moreira" not in gravado
+    assert "Foro de São José do Rio Preto" in gravado

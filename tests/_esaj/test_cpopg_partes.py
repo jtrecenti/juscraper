@@ -16,6 +16,7 @@ import pytest
 
 from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
+from tests._helpers import load_sample
 from tests.fixtures.capture._esaj_cpopg import linhas_de_partes
 
 _TESTS = Path(__file__).parents[1]
@@ -53,8 +54,7 @@ def _partes(sigla: str, sample: str):
 )
 def test_partes_vem_da_lista_completa(sigla, sample, principal, tipos):
     """Todas as partes da ``tableTodasPartes``, na ordem dela, e não só as da tabela principal."""
-    html = (_TESTS / sigla / "samples" / "cpopg" / sample).read_text(encoding="utf-8")
-    assert linhas_de_partes(parse_html(html), "tablePartesPrincipais") == principal
+    assert linhas_de_partes(parse_html(load_sample(sigla, f"cpopg/{sample}")), "tablePartesPrincipais") == principal
 
     partes = _partes(sigla, sample)
 
@@ -124,3 +124,19 @@ def test_tjsp_reu_oculto_deixa_a_defesa_em_linha_solta():
     ]
     assert partes["advogados"].tolist() == [[], [], []]
     assert not partes["reu_preso"].any()
+
+
+@_SEM_MOVIMENTACOES
+def test_lista_completa_vazia_cai_na_principal(tmp_path):
+    """Com a ``tableTodasPartes`` sem linhas de parte, valem as partes da tabela principal."""
+    html = load_sample("tjsp", "cpopg/show_principal.html")
+    inicio = html.index('<table id="tableTodasPartes"')
+    fim = html.index("</table>", inicio)
+    arquivo = tmp_path / "processo.html"
+    arquivo.write_text(html[:inicio] + '<table id="tableTodasPartes">' + html[fim:], encoding="utf-8")
+
+    partes = cpopg_parse_single_html(str(arquivo))["partes"]
+
+    assert partes[["tipo", "nome"]].values.tolist() == [
+        ["Reqte", "Autor Um"], ["Reqda", "AZUL LINHAS AÉREAS BRASILEIRAS"],
+    ]

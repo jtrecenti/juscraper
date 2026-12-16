@@ -41,7 +41,7 @@ def main() -> None:
 # Processo cível com poucas movimentações e documento público (10/12/2026).
 CPOPG_CNJ = "0724078-75.2026.8.02.0001"
 
-# Ação penal com 5 partes, 4 na tabela principal, e dois réus com a marca
+# Ação penal com 5 partes, 4 na tabela principal, e um indiciado com a marca
 # "Réu Preso" (16/12/2026).
 CPOPG_CNJ_REU_PRESO = "0700717-44.2025.8.02.0072"
 

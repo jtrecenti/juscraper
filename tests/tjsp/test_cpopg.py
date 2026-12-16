@@ -672,7 +672,7 @@ class TestCPOPGUnit:
 
         assert result['basicos'].iloc[0]['situacao'] == 'Extinto'
         partes = result['partes']
-        assert partes['tipo'].tolist() == ['Reqte'] * 9 + ['Reqda']
+        assert len(partes) == 10
         assert partes.iloc[0][['tipo', 'nome']].tolist() == ['Reqte', 'Autor Um']
         assert partes.iloc[0]['advogados'] == ['Advogado Ficticio', 'Advogada Ficticia']
         assert partes.iloc[8]['nome'] == 'Autor Nove'

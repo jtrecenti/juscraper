@@ -35,9 +35,9 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
-from juscraper.courts._esaj.cpopg_parse import _split_party_cell
+from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
 from juscraper.utils.cnj import clean_cnj, format_cnj, split_cnj
@@ -71,18 +71,18 @@ def _padrao_do_nome(nome: str) -> str:
     return "".join(pedacos)
 
 
-def _nomes_da_pagina(html_do_processo: str) -> tuple[list[str], list[str]]:
-    """Os nomes das partes e os dos representantes (tabelas de partes e publicações), na ordem da página."""
+def _nomes_da_pagina(doc: HtmlElement, html_do_processo: str) -> tuple[list[str], list[str]]:
+    """Os nomes das partes e os dos representantes (tabelas de partes e publicações), na ordem da página.
+
+    ``doc`` é ``html_do_processo`` já lido; as publicações saem do texto cru.
+    """
     partes: list[str] = []
     advogados: list[str] = []
-    doc = parse_html(html_do_processo)
     for tabela in css_select(doc, "table#tableTodasPartes, table#tablePartesPrincipais"):
-        for linha in tabela.iter("tr"):
-            celulas = list(linha.iter("td"))
-            if len(celulas) >= 2:
-                nome, representantes = _split_party_cell(celulas[1])
-                partes.append(nome)
-                advogados.extend(representantes)
+        for celulas in _party_rows(tabela):
+            nome, representantes = _split_party_cell(celulas[1])
+            partes.append(nome)
+            advogados.extend(representantes)
     advogados.extend(nome.strip() for nome in _ADVOGADO_PUBLICACAO.findall(html_do_processo))
     return partes, advogados
 
@@ -97,7 +97,7 @@ def pseudonimizador_cpopg(html_do_processo: str) -> Callable[[str], str]:
     A mesma troca vale para as páginas de movimentações e da pasta, que citam
     os mesmos nomes.
     """
-    partes, advogados = _nomes_da_pagina(html_do_processo)
+    partes, advogados = _nomes_da_pagina(parse_html(html_do_processo), html_do_processo)
     trocas: dict[str, str] = {}
     for nomes, rotulo in ((partes, "Parte Ficticia"), (advogados, "Advogado Ficticio")):
         for nome in dict.fromkeys(nomes):
@@ -213,12 +213,12 @@ _CORPO_DAS_MOVIMENTACOES = re.compile(
 )
 
 
+_SCRIPTS = re.compile(r"<script\b.*?</script>", re.S | re.I)
+
+
 def linhas_de_partes(doc: HtmlElement, tabela: str) -> int:
-    """Quantas partes a ``table#<tabela>`` lista (0 sem a tabela)."""
-    elemento = css_first(doc, f"table#{tabela}")
-    if elemento is None:
-        return 0
-    return sum(1 for linha in elemento.iter("tr") if len(list(linha.iter("td"))) >= 2)
+    """Quantas partes a ``table#<tabela>`` lista (0 sem a tabela), contadas como o parser as lê."""
+    return len(_party_rows(css_first(doc, f"table#{tabela}")))
 
 
 def com_mais_partes(doc: HtmlElement) -> None:
@@ -244,26 +244,29 @@ def com_reu_preso(doc: HtmlElement) -> None:
         raise RuntimeError("a lista completa de partes não traz a marca 'Réu Preso'")
 
 
-def _sobras_dos_nomes(original: str, pseudonimizado: str) -> list[str]:
+def _sobras_dos_nomes(doc: HtmlElement, original: str, pseudonimizado: str) -> list[str]:
     """Palavras dos nomes trocados (4 letras ou mais) que ainda aparecem no sample.
 
-    Fica de fora a palavra que a página usa no foro, na vara ou nos scripts,
-    como a cidade da comarca ("Rio Branco") e o "dias" das mensagens de data.
+    A busca não olha os trechos que repetem palavra de nome sem ser nome: os
+    scripts (o "dias" das mensagens de data), o texto do foro e da vara (a
+    cidade da comarca, "Rio Branco") e os nomes dos entes públicos
+    ("Município de Rio Branco"). Fora deles, a palavra que sobra recusa o sample.
+    ``doc`` é ``original`` já lido.
     """
-    doc = parse_html(original)
-    neutro = " ".join(
-        texto for elemento in css_select(doc, "#foroProcesso, #varaProcesso, script") for texto in elemento.itertext()
-    ).lower()
-    partes, advogados = _nomes_da_pagina(original)
+    partes, advogados = _nomes_da_pagina(doc, original)
+    nomes = [nome for nome in (*partes, *advogados) if nome]
+    neutros = [element_text(elemento, strip=True) for elemento in css_select(doc, "#foroProcesso, #varaProcesso")]
+    neutros.extend(nome for nome in nomes if _ENTE_PUBLICO.search(nome))
+    texto = _SCRIPTS.sub(" ", pseudonimizado)
+    for trecho in sorted(filter(None, neutros), key=len, reverse=True):
+        texto = re.sub(_padrao_do_nome(trecho), " ", texto, flags=re.I)
     palavras = {
         palavra
-        for nome in (*partes, *advogados) if nome and not _ENTE_PUBLICO.search(nome)
+        for nome in nomes if not _ENTE_PUBLICO.search(nome)
         for palavra in re.findall(r"\w{4,}", _QUALIFICADOR.sub("", nome))
-        if not re.search(rf"(?<!\w){re.escape(palavra.lower())}(?!\w)", neutro)
     }
     return sorted(
-        palavra for palavra in palavras
-        if re.search(rf"(?<!\w){_padrao_do_nome(palavra)}(?!\w)", pseudonimizado, re.I)
+        palavra for palavra in palavras if re.search(rf"(?<!\w){_padrao_do_nome(palavra)}(?!\w)", texto, re.I)
     )
 
 
@@ -285,12 +288,13 @@ def capture_cpopg_partes(tribunal: str, cnj: str, sample: str, conferir: Callabl
     busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/search.do", params=parametros_da_busca(cnj))
     if 'id="numeroProcesso"' not in busca.text:
         raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
+    doc = parse_html(busca.text)
     try:
-        conferir(parse_html(busca.text))
+        conferir(doc)
     except RuntimeError as erro:
         raise RuntimeError(f"[{tribunal}] {cnj}: {erro}") from erro
     html = pseudonimizar_cpopg(_CORPO_DAS_MOVIMENTACOES.sub(r"\1\2", busca.text))
-    sobras = _sobras_dos_nomes(busca.text, html)
+    sobras = _sobras_dos_nomes(doc, busca.text, html)
     if sobras:
         raise RuntimeError(f"[{tribunal}] {cnj}: o sample ainda traz palavras dos nomes trocados: {sobras}")
     dump(samples_dir_for(tribunal, "cpopg") / sample, html.encode("utf-8"))
