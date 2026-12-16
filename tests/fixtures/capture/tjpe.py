@@ -467,7 +467,7 @@ def main() -> None:
         url = resp.request.url or ""
         filename = _classify(method, url, scenario, counters)
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjpe/%s] -> %s (%s bytes)", scenario, filename, len(resp.content))
             seen_files.add(filename)
         return resp

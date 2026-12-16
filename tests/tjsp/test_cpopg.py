@@ -137,11 +137,11 @@ class TestCPOPGUnit:
             <table id="tablePartesPrincipais">
                 <tr>
                     <td><span class="tipoDeParticipacao">Reqte</span></td>
-                    <td>Aparecida Stuani<br>Advogado:<br>Carina Akemi Rezende</td>
+                    <td>Parte Ficticia 1<br>Advogado:<br>Advogado Ficticio 1</td>
                 </tr>
                 <tr>
                     <td><span class="tipoDeParticipacao">Reqda</span></td>
-                    <td>BANCO BRADESCO S.A.<br>Advogado:<br>Fabio Cabral Silva</td>
+                    <td>BANCO BRADESCO S.A.<br>Advogado:<br>Advogado Ficticio 2</td>
                 </tr>
             </table>
 

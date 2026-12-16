@@ -40,7 +40,7 @@ from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
 
-from ._util import samples_dir_for
+from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ def main() -> None:
         kind = resp.request.method or "GET"
         filename = _classify(resp.url, kind, scenario, page_counter)
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjpr/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp
