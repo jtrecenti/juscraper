@@ -636,6 +636,32 @@ O `juscraper` acessa apenas interfaces públicas dos tribunais e agregadores ofi
 
 Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de cada área, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
 
+<!-- contribuidores:inicio -->
+### Contribuidores
+
+Lista gerada por `scripts/gerar_contribuidores.py` a partir do histórico da `main`, do CHANGELOG e de `contribuidores.toml` ([critérios](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#contribuidores)). Cada pessoa aparece uma vez, no nível mais alto que alcança.
+
+**Mantenedores**: [`jtrecenti`](https://github.com/jtrecenti), [`bdcdo`](https://github.com/bdcdo).
+
+**Código** (commits na `main` que mudam `src/`):
+
+- [`biabrajal`](https://github.com/biabrajal): PR [#325](https://github.com/jtrecenti/juscraper/pull/325)
+- [`vihumelo`](https://github.com/vihumelo): PRs [#451](https://github.com/jtrecenti/juscraper/pull/451), [#452](https://github.com/jtrecenti/juscraper/pull/452), [#456](https://github.com/jtrecenti/juscraper/pull/456), [#457](https://github.com/jtrecenti/juscraper/pull/457), [#488](https://github.com/jtrecenti/juscraper/pull/488), [#512](https://github.com/jtrecenti/juscraper/pull/512), [#515](https://github.com/jtrecenti/juscraper/pull/515), [#516](https://github.com/jtrecenti/juscraper/pull/516), [#517](https://github.com/jtrecenti/juscraper/pull/517), [#518](https://github.com/jtrecenti/juscraper/pull/518), [#519](https://github.com/jtrecenti/juscraper/pull/519), [#520](https://github.com/jtrecenti/juscraper/pull/520), [#521](https://github.com/jtrecenti/juscraper/pull/521), [#715](https://github.com/jtrecenti/juscraper/pull/715), [#1056](https://github.com/jtrecenti/juscraper/pull/1056); relatos [#455](https://github.com/jtrecenti/juscraper/issues/455), [#489](https://github.com/jtrecenti/juscraper/issues/489)
+
+**Outras contribuições** (documentação, notebooks, testes, build e CI):
+
+- [`tiagoft`](https://github.com/tiagoft): PR [#16](https://github.com/jtrecenti/juscraper/pull/16); relatos [#9](https://github.com/jtrecenti/juscraper/issues/9), [#229](https://github.com/jtrecenti/juscraper/issues/229), [#233](https://github.com/jtrecenti/juscraper/issues/233)
+- [`VitorCabralll`](https://github.com/VitorCabralll): PR [#343](https://github.com/jtrecenti/juscraper/pull/343)
+
+**Relatos e ideias** (issues que levaram a uma mudança no pacote ou na documentação):
+
+- [`DeLuca92`](https://github.com/DeLuca92): relatos [#69](https://github.com/jtrecenti/juscraper/issues/69), [#327](https://github.com/jtrecenti/juscraper/issues/327)
+- [`Drfabiano`](https://github.com/Drfabiano): relato [#428](https://github.com/jtrecenti/juscraper/issues/428)
+- [`jacqueleite`](https://github.com/jacqueleite): relato [#28](https://github.com/jtrecenti/juscraper/issues/28)
+- [`LuizPF42`](https://github.com/LuizPF42): relatos [#713](https://github.com/jtrecenti/juscraper/issues/713), [#714](https://github.com/jtrecenti/juscraper/issues/714)
+
+<!-- contribuidores:fim -->
+
 ## Licença
 
 `juscraper` foi criado por Julio Trecenti. Está licenciado sob os termos da licença MIT.
