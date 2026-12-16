@@ -36,6 +36,10 @@ jobs:
             cobertura: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python }}
@@ -78,6 +82,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.11"
@@ -130,6 +138,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
