@@ -24,12 +24,14 @@ import logging
 import re
 import tempfile
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 from bs4 import BeautifulSoup, Comment
+from lxml.html import tostring
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
@@ -347,39 +349,27 @@ def capture_cpopg_busca_com_erro() -> None:
 CPOPG_CNJ_OUTROS_ASSUNTOS = "1009367-76.2017.8.26.0344"
 
 
-def _gravar_cpopg_baixado(
-    cnj: str, nome: str, marcadores: tuple[str, ...], codigo: str | None = None, *, baixar_movimentacoes: bool = True,
-) -> None:
-    """Grava ``cpopg/<nome>`` como o ``cpopg_download`` salva o processo ``cnj``, com os nomes trocados.
+def capture_cpopg_outros_assuntos() -> None:
+    """Grava ``cpopg/show_outros_assuntos.html`` como o ``cpopg_download`` o salva.
 
     O download junta à página as movimentações que o eSAJ carrega à parte
     (``carregarMovimentacoesAjax.do``); o arquivo é o que o parser lê na
-    pasta de download, e o :func:`~._util.dump` troca os nomes. No processo
-    criminal, o texto das movimentações cita acusados, vítimas e testemunhas,
-    e o sample sai com ``baixar_movimentacoes=False`` (a página vem com a
-    lista vazia). Quando a busca do número lista mais de um processo (a ação
-    penal e a execução, por exemplo), ``codigo`` (o ``processo.codigo``, que
-    vai no nome do arquivo) escolhe o da página. Sem algum dos ``marcadores``
-    na página, o sample deixaria de exercitar o caso e fica como está.
+    pasta de download; o :func:`~._util.dump` troca os nomes.
     """
     with tempfile.TemporaryDirectory() as pasta:
-        jus.scraper("tjsp", download_path=pasta).cpopg_download(cnj, baixar_movimentacoes=baixar_movimentacoes)
-        salvos = [arquivo for arquivo in Path(pasta).rglob("*.html") if codigo is None or codigo in arquivo.name]
+        scraper = jus.scraper("tjsp", download_path=pasta)
+        scraper.cpopg_download(CPOPG_CNJ_OUTROS_ASSUNTOS)
+        salvos = list(Path(pasta).rglob("*.html"))
         if len(salvos) != 1:
-            logger.info("[tjsp] cpopg %s: %s arquivos salvos; sample mantido", nome, len(salvos))
+            logger.info("[tjsp] cpopg outros_assuntos: %s arquivos salvos; sample mantido", len(salvos))
             return
-        html = salvos[0].read_bytes().decode("utf-8")
-    faltam = [marcador for marcador in marcadores if marcador not in html]
-    if faltam:
-        logger.warning("[tjsp] cpopg %s: a página não traz mais %s; sample mantido", nome, faltam)
+        html = salvos[0].read_bytes()
+    if b"Outros assuntos" not in html:
+        # Sem o campo, o sample deixaria de exercitar a coluna outros_assuntos.
+        logger.warning("[tjsp] cpopg outros_assuntos: a página não traz mais o campo; sample mantido")
         return
-    dump(samples_dir_for("tjsp", "cpopg") / nome, html.encode("utf-8"))
-    logger.info("[tjsp] cpopg %s (%s) → saved", nome, cnj)
-
-
-def capture_cpopg_outros_assuntos() -> None:
-    """Grava ``cpopg/show_outros_assuntos.html``, com "Outros assuntos" no bloco ``maisDetalhes``."""
-    _gravar_cpopg_baixado(CPOPG_CNJ_OUTROS_ASSUNTOS, "show_outros_assuntos.html", ("Outros assuntos",))
+    dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html)
+    logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
 
 
 # Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
@@ -389,8 +379,7 @@ def capture_cpopg_outros_assuntos() -> None:
 # (restituição de coisas apreendidas), com a distribuição "Direcionada". A
 # execução da pena trazia um incidente sem CNJ ("Progressão de Regime - 00001")
 # e um recurso (agravo de execução penal); a busca do número lista também a
-# ação penal, e o ``processo.codigo`` escolhe a execução. Os dois saem sem as
-# movimentações, cujo texto cita acusados, vítimas e testemunhas.
+# ação penal, e o ``processo.codigo`` escolhe a execução.
 CPOPG_SECOES = {
     "show_criminal.html": (
         "1500176-41.2026.8.26.0535",
@@ -405,10 +394,21 @@ CPOPG_SECOES = {
 }
 
 
+def com_marcadores(*marcadores: str) -> Callable[[HtmlElement], None]:
+    """O ``conferir`` de :func:`~._esaj_cpopg.capture_cpopg_partes` que recusa a página sem algum dos ``marcadores``."""
+
+    def conferir(doc: HtmlElement) -> None:
+        html = tostring(doc, encoding="unicode")
+        if faltam := [marcador for marcador in marcadores if marcador not in html]:
+            raise RuntimeError(f"a página não traz mais {faltam}")
+
+    return conferir
+
+
 def capture_cpopg_secoes() -> None:
     """Grava os samples de :data:`CPOPG_SECOES`: audiências, histórico de classes, incidentes e delegacia."""
     for nome, (cnj, codigo, marcadores) in CPOPG_SECOES.items():
-        _gravar_cpopg_baixado(cnj, nome, marcadores, codigo, baixar_movimentacoes=False)
+        capture_cpopg_partes("tjsp", cnj, nome, com_marcadores(*marcadores), codigo=codigo)
 
 
 # Ação penal com 6 partes, 3 na tabela principal, e três réus com a marca

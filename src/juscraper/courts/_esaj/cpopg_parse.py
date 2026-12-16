@@ -2,6 +2,7 @@
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import requests
@@ -22,6 +23,7 @@ from .secoes import (
     tabela_da_delegacia,
     tabela_da_secao,
     tabela_das_audiencias,
+    tabela_do_historico_de_classes,
 )
 
 # Mapping from normalized dt/dd labels to canonical dados keys
@@ -60,8 +62,6 @@ _CLASS_HISTORY_COLUMNS = ('file_path', 'data', 'tipo', 'classe', 'area', 'motivo
 _INCIDENT_COLUMNS = ('file_path', 'data', 'classe', 'id_incidente', 'cd_incidente')
 _POLICE_COLUMNS = ('file_path', 'documento', 'numero', 'distrito_policial', 'municipio')
 _COLUNA_DO_ROTULO = {'recebido_em': 'data'}
-# Código do processo no link do eSAJ (``show.do?processo.codigo=...``), o mesmo de ``cd_processo`` no ``cjpg``.
-_CODIGO_DO_PROCESSO = re.compile(r'processo\.codigo=([A-Za-z0-9]+)')
 # Tabelas do processo além de ``basicos``, com as colunas de cada uma, na ordem do dict do ``cpopg``.
 _TABELAS_DO_PROCESSO = {
     'partes': _PARTY_COLUMNS,
@@ -503,46 +503,26 @@ def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
     return movements
 
 
-def _extract_misc_petitions(doc: HtmlElement, path: str) -> list[dict]:
-    """Extract the table following the miscellaneous-petitions heading."""
-    table = tabela_da_secao(doc, 'Petições diversas')
-    if table is None:
-        return []
-    petitions = []
-    for row in table.iter('tr'):
-        cells = list(row.iter('td'))
-        if len(cells) != 2:
-            continue
-        data, tipo = (element_text(cell, strip=True) for cell in cells)
-        # Linha sem conteúdo não é petição: o ``<thead>`` do eSAJ traz um separador com duas ``<td>`` vazias.
-        if data or tipo:
-            petitions.append({'file_path': path, 'data': data, 'tipo': tipo})
-    return petitions
-
-
 def _distribution_type(data_distribuicao: str | None) -> str | None:
     """O tipo de distribuição, o texto depois de " - " em "dd/mm/aaaa às hh:mm - Livre"; ``None`` sem ele.
 
     O eSAJ escreve "Livre", "Sorteio", "Prevenção", "Encaminhamento",
     "Vinculada" ou "Dependência (<CNJ do processo principal>)", entre outros.
     """
-    if not data_distribuicao or ' - ' not in data_distribuicao:
-        return None
-    return data_distribuicao.split(' - ', 1)[1].strip() or None
+    return (data_distribuicao or '').partition(' - ')[2].strip() or None
 
 
-def _table_records(
-    table: HtmlElement | None, path: str, nome: str, esperadas: tuple[str, ...],
-) -> list[tuple[dict, HtmlElement]]:
+def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
     """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
 
     A linha com outro número de células, como a "Não há ... vinculados a este
     processo" (uma célula só, com ``colspan``), fica de fora. O rótulo que não
-    é uma das colunas ``esperadas`` da tabela ``nome`` sai num ``UserWarning``:
+    é uma das colunas da tabela ``nome`` do ``cpopg`` sai num ``UserWarning``:
     sem ele, a coluna viria vazia sem aviso.
     """
     if table is None:
         return []
+    esperadas = _TABELAS_DO_PROCESSO[nome]
     columns = [
         _COLUNA_DO_ROTULO.get(name, name)
         for name in map(_normalize_field_name, cabecalho_da_tabela(table))
@@ -566,30 +546,18 @@ def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
     ``cd_incidente`` é o ``processo.codigo`` desse link.
     """
     incidents = []
-    tabela = tabela_da_secao(doc, 'Incidentes')
-    for record, row in _table_records(tabela, path, 'incidentes', _INCIDENT_COLUMNS):
-        record['id_incidente'], classe = split_incident_header(record.get('classe') or '')
-        record['classe'] = classe
+    for record, row in _table_records(tabela_da_secao(doc, 'Incidentes'), path, 'incidentes'):
+        record['id_incidente'], record['classe'] = split_incident_header(record.get('classe') or '')
         link = css_first(row, "a[href*='processo.codigo=']")
-        codigo = _CODIGO_DO_PROCESSO.search(link.get('href', '')) if link is not None else None
-        record['cd_incidente'] = codigo.group(1) if codigo else None
+        href = link.get('href', '') if link is not None else ''
+        record['cd_incidente'] = (parse_qs(urlparse(href).query).get('processo.codigo') or [''])[0] or None
         incidents.append(record)
     return incidents
 
 
 def _records(table: HtmlElement | None, path: str, nome: str) -> list[dict]:
     """As linhas de ``table`` lidas pelo cabeçalho, com as colunas da tabela ``nome`` do ``cpopg``."""
-    return [record for record, _ in _table_records(table, path, nome, _TABELAS_DO_PROCESSO[nome])]
-
-
-def _section_records(doc: HtmlElement, path: str) -> dict[str, list[dict]]:
-    """As linhas dos blocos lidos pelo cabeçalho, por nome de tabela."""
-    return {
-        'audiencias': _records(tabela_das_audiencias(doc), path, 'audiencias'),
-        'historico_classes': _records(tabela_da_secao(doc, 'Histórico de classes'), path, 'historico_classes'),
-        'incidentes': _extract_incidents(doc, path),
-        'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
-    }
+    return [record for record, _ in _table_records(table, path, nome)]
 
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
@@ -604,8 +572,11 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     rows = {
         'partes': _extract_parties(doc, path),
         'movimentacoes': _extract_movements(doc, path),
-        'peticoes_diversas': _extract_misc_petitions(doc, path),
-        **_section_records(doc, path),
+        'peticoes_diversas': _records(tabela_da_secao(doc, 'Petições diversas'), path, 'peticoes_diversas'),
+        'audiencias': _records(tabela_das_audiencias(doc), path, 'audiencias'),
+        'historico_classes': _records(tabela_do_historico_de_classes(doc), path, 'historico_classes'),
+        'incidentes': _extract_incidents(doc, path),
+        'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
     return {
         'basicos': pd.DataFrame([basic_data]),

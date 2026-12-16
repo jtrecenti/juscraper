@@ -164,6 +164,7 @@ class TestCPOPGUnit:
 
             <h2 class="subtitle tituloDoBloco">Petições diversas</h2>
             <table>
+                <tr><th>Data</th><th>Tipo</th></tr>
                 <tr>
                     <td>14/02/2024</td>
                     <td>Emenda à Inicial</td>

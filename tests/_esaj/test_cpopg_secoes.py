@@ -17,6 +17,9 @@ from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 
+# Os samples do TJSP gravados sem as movimentações avisam disso na leitura.
+pytestmark = pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
+
 _TESTS = Path(__file__).resolve().parents[1]
 
 
@@ -104,7 +107,6 @@ def test_execucao_traz_incidente_sem_cnj_e_recurso():
         ]),
     ],
 )
-@pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
 def test_incidentes_dos_processos_civeis_do_tjsp(nome, incidentes):
     """Cumprimento de sentença listado como incidente, com o CNJ tirado da classe."""
     tabela = _ler('tjsp', nome)['incidentes']
@@ -140,7 +142,6 @@ _FAMILIA = pytest.mark.parametrize(
 
 
 @_FAMILIA
-@pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
 def test_audiencias_sem_linha_nao_viram_audiencia(sigla, nome):
     """"Não há Audiências futuras" (uma célula com ``colspan``) não vira linha, e a âncora acha a tabela."""
     doc = parse_html(_sample(sigla, nome).read_text(encoding='utf-8'))
@@ -184,7 +185,6 @@ def test_familia_sem_incidentes_nem_delegacia(sigla):
         ('tjsp', 'show_incidente.html', '27/11/2024 às 18:14', None),
     ],
 )
-@pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
 def test_tipo_de_distribuicao(sigla, nome, data_distribuicao, tipo):
     """O texto depois de " - "; ``data_distribuicao`` fica como o portal escreve."""
     basicos = _ler(sigla, nome)['basicos'].iloc[0]
@@ -249,7 +249,6 @@ def test_bloco_sem_tabela_nao_toma_a_do_bloco_seguinte():
         ),
     ],
 )
-@pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
 def test_blocos_com_linhas_na_familia(sigla, nome, audiencias, historico, incidentes):
     """Audiências, histórico de classes e incidentes com linhas fora do TJSP, com os mesmos rótulos de coluna."""
     resultado = _ler(sigla, nome)

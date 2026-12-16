@@ -73,7 +73,7 @@
 
 
     <script language="javascript" type="text/JavaScript"
-            src="https://esaj.tjsp.jus.br/sajcas/verificarLogin.js?script=1797431218742"></script>
+            src="https://esaj.tjsp.jus.br/sajcas/verificarLogin.js?script=1797465322152"></script>
 
     <script language="javascript">
         if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
@@ -117,7 +117,7 @@
 	window.saj.env.css = '/cpopg/css';
 	window.saj.env.js = '/cpopg/js';
 	window.saj.env.imagens = '/cpopg/imagens';
-	window.saj.env.queryString = 'processo.codigo=150001RIT0000&processo.foro=127&conversationId=&cbPesquisa=NUMPROC&numeroDigitoAnoUnificado=0001238-53.2018&foroNumeroUnificado=0542&dadosConsulta.valorConsultaNuUnificado=0001238-53.2018.8.26.0542&dadosConsulta.valorConsulta=&dadosConsulta.tipoNuProcesso=UNIFICADO&paginaConsulta=1';	
+	window.saj.env.queryString = 'processo.codigo=150001RIT0000';	
 
 	window.saj.cpo = window.saj.cpo || {};
 
@@ -343,7 +343,7 @@
                 </a>
             </div>
             <div class="col-13 col-md-12 unj-ta-r">
-                <input type="hidden" name="_csrf" value="6222a1d5-38d4-4b16-b1f9-ebdf66dabaae" />
+                <input type="hidden" name="_csrf" value="e4924867-fb33-4dcd-a9c4-62cb35a44b70" />
                 <!-- CDAS -->
                 
                 <!-- Custas -->
@@ -417,7 +417,7 @@
 
         </div>
         <div class="row">
-            <input type="hidden" name="_csrf" value="6222a1d5-38d4-4b16-b1f9-ebdf66dabaae" />
+            <input type="hidden" name="_csrf" value="e4924867-fb33-4dcd-a9c4-62cb35a44b70" />
             
                 <div class="col-lg-3 col-xl-3 mb-3">
                     <span id="labelClasseProcesso" class="unj-label">Classe</span>
@@ -700,7 +700,7 @@
     appEsajLayout.urlNovoMenuHtml = 'https://esaj.tjsp.jus.br/esaj-layout/menuPortalV2Html.do?servico=190101';
 
     var appEsajCas = appEsajCas || {};
-    appEsajCas.urlServicoConteudoIdentificacao = 'https://esaj.tjsp.jus.br/sajcas/conteudoIdentificacaoJson?script=1797404729772&retorno=' + encodeURIComponent(location.href);
+    appEsajCas.urlServicoConteudoIdentificacao = 'https://esaj.tjsp.jus.br/sajcas/conteudoIdentificacaoJson?script=1797404459641&retorno=' + encodeURIComponent(location.href);
 </script>
 <script src="https://esaj.tjsp.jus.br/esaj-layout/js/portalV2-bundle.js?n=806192629"></script>
 <script src="https://esaj.tjsp.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
@@ -1085,7 +1085,9 @@
 
 	
 	
-		
+		<div id="containerExibirMovimentacoes" style="padding: 8px 0;">
+			<a id="btnExibirMovimentacoes" href="javascript:" class="linkNaoSelecionado" style="font-weight: bold; text-decoration: none;">Exibir movimentações</a>
+		</div>
 		<div id="containerMovimentacoes"></div>
 	
 
@@ -2212,8 +2214,8 @@
 
 
 
-	<form action="/cpopg/show.do?processo.codigo=150001RIT0000&processo.foro=127&conversationId=&cbPesquisa=NUMPROC&numeroDigitoAnoUnificado=0001238-53.2018&foroNumeroUnificado=0542&dadosConsulta.valorConsultaNuUnificado=0001238-53.2018.8.26.0542&dadosConsulta.valorConsulta=&dadosConsulta.tipoNuProcesso=UNIFICADO&paginaConsulta=1" id="popupSenha" style="display: none;" method="POST">
-		<input type="hidden" name="_csrf" value="6222a1d5-38d4-4b16-b1f9-ebdf66dabaae" />
+	<form action="/cpopg/show.do?processo.codigo=150001RIT0000" id="popupSenha" style="display: none;" method="POST">
+		<input type="hidden" name="_csrf" value="e4924867-fb33-4dcd-a9c4-62cb35a44b70" />
 		
 		<table role="document">
 			<tr>
@@ -2225,7 +2227,7 @@
 					
 						
 						
-							<script language="javascript" type="text/JavaScript" src="https://esaj.tjsp.jus.br/sajcas/conteudoIdentificacao?script=1797431218746"></script>
+							<script language="javascript" type="text/JavaScript" src="https://esaj.tjsp.jus.br/sajcas/conteudoIdentificacao?script=1797465322158"></script>
 						
 					
 				</tr>
