@@ -1,0 +1,127 @@
+# Integração
+
+Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md` > **Antes de mexer em**.
+
+## Marker `anti_bot` — bloqueio anti-bot esperado (refs #292)
+
+A consulta pública PJe de TRF3 e TRF5 fica atrás do bot manager Akamai (a do TRF1 ficava até a troca para a API JSON, em novembro de 2026), e a de 2º grau do TRF1 fica atrás do Cloudflare, que responde 403 com o cabeçalho `cf-mitigated: challenge` a cliente sem TLS de navegador. De IPs de datacenter/CI o portal devolve `HTTP 403 Access Denied` (ou o desafio do Cloudflare), que o scraper detecta como `BotChallengeBlockedError` (bloqueio session-wide); o `cpopg` encerra o lote, registra as linhas com `motivo_falha` `bloqueio_anti_bot` e emite `BloqueioAntiBotWarning` (subclasse de `UserWarning`). Isso é **falha ambiental** — depende do IP do cliente, passa de IP residencial — e não regressão de código. O marker `anti_bot` distingue os dois casos sem esconder regressão real.
+
+O `tests/conftest.py` registra um hook (`pytest_runtest_makereport`, `wrapper=True`) que, **apenas** para testes marcados `anti_bot`, converte em `xfail` o `BotChallengeBlockedError` e o `BloqueioAntiBotWarning`, que o `filterwarnings = error` da suíte promove a exceção. O hook reconhece o aviso pela categoria, não pelo texto, que cita só as primeiras falhas. Qualquer outra exceção — parser quebrado, schema rejeitando input antes válido, coluna renomeada — continua falhando vermelho, e de IP residencial (sem bloqueio) o teste passa normal. Diferente de um `xfail(strict=False)` cego, que só serve a bloqueio *permanente*: o Akamai é *condicional ao IP*, então o teste só vira xfail quando o bloqueio de fato acontece.
+
+Aplicar com `pytestmark = pytest.mark.anti_bot` no topo do arquivo de integração (cobre todos os testes do arquivo, que batem no mesmo backend protegido). Comandos:
+
+```bash
+pytest -m "integration and anti_bot"        # IP residencial: cobertura real dos TRFs
+pytest -m "integration and not anti_bot"    # CI/datacenter: pula os anti-bot por completo
+pytest -m integration                        # roda tudo; bloqueio Akamai vira xfail, regressao real falha
+```
+
+O hook é coberto por `tests/test_anti_bot_marker.py` (offline, via `pytester`), que reusa a implementação real e afirma os três casos: bloqueio+marker → xfail; regressão real → fail; bloqueio sem marker → fail.
+
+Teste de integração que passa pelo TLS de navegador (`core/tls_navegador.py`: `cpopg`/`cposg` do TRF3, `cposg` do TRF1, `cjsg` do TRF3) leva também `requer_tls_navegador` (`tests/_helpers.py`), que o pula com o motivo quando o `curl_cffi` não está instalado. Sem ele, o `cpopg`/`cposg` levantam `ExtraAusenteError`, e o `cjsg` do TRF3, que segue com o `requests`, levou ~15 min em timeouts em 09/12/2026, de IP residencial. Para rodá-los: `uv sync --extra dev --extra tls` (o workflow `Integração` já instala o extra).
+
+## Notebooks como sanity check (`pytest --nbmake`)
+
+Os notebooks de exemplo em `docs/notebooks/<tribunal>.ipynb` exercitam o fluxo público de cada raspador (cjsg, cjpg, cpopg, cposg, listar_processos) com chamadas reais ao tribunal. Servem ao mesmo tempo como documentação executável (build do site Quarto) e como **canário de regressão pós-refactor** — pegam quebras visíveis ao usuário (parser quebrado, schema rejeitando input antes válido, coluna renomeada sem migração) que um teste granular pode mascarar. A execução local é o ambiente de referência; compatibilidade com o Google Colab ou outro provedor de notebooks em nuvem não integra os critérios de aceitação do projeto.
+
+Comando padrão (rodar localmente antes de release ou após refactor amplo):
+
+```bash
+pytest --nbmake docs/notebooks/ \
+  --ignore=docs/notebooks/jusbr.ipynb \
+  --ignore=docs/notebooks/pdpj.ipynb \
+  --ignore=docs/notebooks/tjmg.ipynb \
+  --nbmake-timeout=300 \
+  --timeout=0 \
+  -n auto
+```
+
+Notas:
+
+- **Não rodar em `pre-commit`.** São dezenas de notebooks contra rede real (~10-30 min com `pytest-xdist`). Rodam localmente, como os testes de integração (ver **Integração local**).
+- Falhas de conexão no Google Colab ou em outro ambiente de nuvem devem ser reproduzidas localmente antes de motivar mudanças em timeout, retry ou no scraper. Um `ConnectTimeout` sem resposta HTTP pode indicar bloqueio de IP compartilhado ou problema de rota; isoladamente, não demonstra regressão do `juscraper` nem bloqueio intencional pelo tribunal.
+- `jusbr.ipynb` e `pdpj.ipynb` são excluídos porque dependem de credencial do gov.br (`JUSBR_ACCESS_TOKEN` e `PDPJ_TOKEN`); `tjmg.ipynb` depende do extra `[captcha]` instalado (`txtcaptcha`). Os três rodam sob demanda quando as condições estão presentes. O workflow `Integração`, no disparo manual, instala o extra `[captcha]` e roda o `tjmg.ipynb`.
+- O extra `[captcha]` não instala no Python 3.15: o `txtcaptcha` depende do `torch`, que ainda não publica wheel para essa versão. Para rodar o TJMG ou o TRF6 localmente, recriar o `.venv` com o 3.14: `uv sync --python 3.14 --extra dev --extra docs --extra captcha`. Para voltar ao 3.15, `uv sync --python 3.15 --extra dev`. O workflow `Integração` fixa a própria versão do Python e não é afetado.
+- Falha 5xx em um único notebook normalmente é instabilidade do tribunal — re-rodar o notebook isolado antes de reportar regressão (`pytest --nbmake docs/notebooks/<tribunal>.ipynb`).
+- No DataJud, o mesmo vale para `ColetaParcialError` com HTTP 429 (`es_rejected_execution_exception`), timeout ou resposta parcial de shards: é a fila de busca do cluster cheia. Em 15/11/2026, a busca de um único CNJ levou de 30 a 60 s, o índice do TJSP respondeu 429 e o do TJRJ contou 1 processo e devolveu a página vazia, com um shard rejeitado.
+- Os notebooks ficam no repositório **com os outputs gravados**: são a documentação que o site Quarto mostra, e um notebook sem output mostra só o código. Quando o resultado real divergir do output gravado (ex.: coluna nova ou renomeada, ementa em formato diferente), reexecutar o notebook localmente, de IP residencial (ver **Integração local**), e fazer commit com os outputs novos. Antes do commit, tirar o ruído da execução com `scripts/limpar_notebooks.py`:
+
+  ```bash
+  uv sync --extra dev --extra docs
+  uv run jupyter nbconvert --to notebook --execute --inplace docs/notebooks/<tribunal>.ipynb
+  uv run python scripts/limpar_notebooks.py docs/notebooks/<tribunal>.ipynb
+  ```
+
+  O script tira os carimbos de horário das células e as atualizações intermediárias das barras do tqdm; o resto do notebook fica como está. Detalhes e a opção `--check` estão na docstring do script. O hook `limpar-notebooks` do pre-commit roda o script no notebook do commit, e o teste `test_notebooks_de_docs_sem_ruido_de_execucao`, de `tests/test_limpar_notebooks.py`, reprova no CI o notebook de `docs/notebooks/` que entrou sem a limpeza.
+- Se o portal bloquear a reexecução e a mudança for só de nome (ex.: coluna renomeada), é aceitável editar o nome nos outputs gravados sem reexecutar, desde que a descrição do PR diga que o notebook não foi reexecutado, como no #719. Mudança de conteúdo (linhas, valores, formato da ementa) exige reexecução.
+
+## Integração local
+
+Os testes marcados `integration` e os notebooks rodam localmente, de IP residencial no Brasil, que é o ambiente de referência. Os tribunais bloqueiam com frequência os IPs dos runners do GitHub: a conexão não se completa, a leitura não termina, o portal devolve uma página de desafio no lugar do JSON ou responde HTTP 403. No #519, por exemplo, os testes do TJMT deram `ConnectTimeout` no runner e passaram localmente. Por isso o workflow `Integração` não roda sozinho em PR nem por agendamento (ver **Workflow `Integração` (disparo manual)**), e a conferência de rotina é local.
+
+Ao mexer num tribunal ou agregador, rodar antes do PR os testes de integração, o notebook e o teste `release` dele:
+
+```bash
+uv sync --extra dev --extra docs --extra navegador --extra tls  # TJMG e TRF6: ver a nota do extra [captcha] em Notebooks; tls: TRF3 e cposg do TRF1
+uv run playwright install chromium               # Chromium do extra navegador (WAF do STF e do TJPE)
+uv run pytest tests/<nome> -m integration
+uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0
+uv run pytest tests/test_release_date_filter.py -m release -k <nome>
+```
+
+`<nome>` é o diretório do tribunal em `tests/`. Uma mudança no código de uma família (`_esaj`, `_trf`, `_pdpj_sso`) vale para todo tribunal que a importa, direta ou indiretamente (por outra família). Um módulo de `core/` ou de `utils/` vale para os tribunais que o importam, pelas famílias também, enquanto eles forem no máximo metade dos tribunais; acima disso (`core/http.py`), a verificação é a execução completa do workflow `Integração`. O subcomando `alvo-pr` do script do relatório lista os tribunais que os commits de uma branch tocam (o que ainda não foi commitado fica de fora):
+
+```bash
+git fetch origin
+uv run python scripts/integration_report.py alvo-pr --base-ref origin/main   # na raiz do repositório
+```
+
+No TJTO, esperar 15 minutos entre um comando e o seguinte. O AWS WAF do portal desafia quem volta a buscar logo depois de uma sequência de buscas: de IP residencial, em 16/11/2026, os três comandos passaram com 600 s e com 900 s entre eles, e com 300 s o primeiro POST do comando seguinte já recebeu o desafio (`BotChallengeBlockedError`). Os 900 s deixam folga sobre o menor valor que passou; de IP de datacenter o cooldown não foi medido. O workflow `Integração` faz a mesma espera (`PAUSA_TJTO`) antes dos notebooks e antes do teste `release` quando o TJTO está no alvo. O desafio vem depois de 6 ou 7 requisições (buscas ou GETs de ementa) em uns 10 minutos: em 27/11/2026, de IP residencial, com 90 s entre as buscas a 7ª recebeu o desafio, e com 120 s duas sequências de 14 buscas passaram. Por isso o script de captura (`tests/fixtures/capture/tjto.py`) espera 120 s entre uma requisição e a seguinte (`--pausa`).
+
+Antes de rodar vários tribunais, sondar cada portal com `curl -s -o /dev/null -w "%{http_code}" -m 15 <url>` e rodar só os que respondem, um tribunal por comando e em segundo plano. Com o portal fora do ar, cada teste espera o timeout em todas as tentativas: em 26/11/2026, com o TRF3 fora, uma rodada de 9 tribunais levou 12m45s. Exceções à sonda:
+
+- TRF3: o Akamai só responde a TLS de navegador, e o `curl` comum dá `HTTP/2 INTERNAL_ERROR` (código 000) mesmo com o portal no ar. O `cpopg` exige o extra `tls`; sem ele, `tests/trf3/test_cpopg_integration.py` falha na hora com `ExtraAusenteError`, de propósito. O `cjsg` usa o `curl_cffi` quando ele está instalado; sem ele, a integração do `cjsg` não falha na hora, e cada teste estoura em `ReadTimeout` depois de 60 s (em 02/12/2026, os 7 testes levaram 14 min para falhar; com o extra, 35 s para passar). Para não mexer no ambiente: `uv run --with curl_cffi pytest -m integration tests/trf3`.
+- TRF1 `cposg`: o 2º grau (`pje2g-consultapublica.trf1.jus.br`) fica atrás do Cloudflare, que responde ao `curl` comum com 403 e o desafio `cf-mitigated: challenge` mesmo com o portal no ar. Como no TRF3, o `cposg` exige o extra `tls` (sem ele, `ExtraAusenteError`; `uv run --with curl_cffi pytest -m integration tests/trf1/test_cposg_integration.py`). O 1º grau responde ao `curl` comum.
+- TJTO: o `curl` na raiz devolve 403 mesmo sem bloqueio. Disparar a integração em segundo plano logo que os testes offline passarem e fazer a revisão enquanto ela roda; se vier `BotChallengeBlockedError`, a espera de 15 minutos fica sobreposta a outro trabalho.
+- Falcão: o IP é bloqueado por horas depois de poucas chamadas, e o perfil `listagem` retenta. Sondar com `jus.scraper("falcao", politica={"listagem": {"max_retries": 1, "timeout": 20}})` ou com `curl -m 20` no `SEARCH_URL` de `falcao/download.py`. O HTTP 400 com `Request execution cancelled` no corpo é falha passageira do backend, que o raspador repete até 20 vezes por página, fora do `max_retries` do perfil, e não recusa da busca (**HTTP 400 passageiro do Falcão**); para um pedido só, sondar com `curl`.
+
+Medição ao vivo demorada roda em segundo plano desde o início, com `python -u` e a saída num arquivo, sem `| tail`, que segura a saída até o fim. Em 29/11/2026, uma requisição ao STM levou cerca de 3 minutos, mesmo com `rows=1`, e o DataJud recusou buscas por mais de 40 minutos (`es_rejected_execution_exception`, 429).
+
+Código comum, como `core/` e `utils/`, não aponta tribunal; nesse caso, e antes de versão ou depois de refatoração ampla, rodar a execução completa: `uv run pytest tests -m "integration and not release"` e os notebooks pelo comando de **Notebooks como sanity check**.
+
+De IP residencial os testes `anti_bot` também passam, então `-m integration` os inclui; um bloqueio Akamai ainda vira `xfail` (ver **Marker `anti_bot`**). Uma falha que já existia na `main` aparece também na branch: para saber se a quebra veio da mudança, rodar o mesmo comando na `main` e comparar. Rodar as duas ao mesmo tempo, uma vez cada (dois comandos em segundo plano, cada um na sua worktree), e não em sequência: com o Akamai do TRF3 segurando as requisições, cada rodada do `cpopg` leva minutos em timeouts e novas tentativas, e o resultado varia entre rodadas (em 01/12/2026, três rodadas seguidas da branch e da `main` levaram 15 min e deram `xfail` e `timeout` alternados nos dois lados).
+
+## Workflow `Integração` (disparo manual)
+
+O workflow `Integração` (`.github/workflows/integration.yml`) só roda por disparo manual. Sem `tribunal`, roda os testes marcados `integration`, sem os `anti_bot` e sem os `release`, e em seguida os notebooks de `docs/notebooks/`, exceto os que exigem credencial do gov.br. Os extras instalados e a lista de notebooks excluídos estão no próprio arquivo.
+
+```bash
+gh workflow run integration.yml --ref <branch> -f tribunal=tjsp
+```
+
+O valor de `tribunal` é o nome do diretório em `tests/`, ou vários separados por espaço. Com `tribunal`, a execução dirigida roda também o teste `release` dos tribunais escolhidos e fica vermelha quando um teste falha. Na execução completa, teste que falha não derruba o workflow, porque tribunal fora do ar é esperado; o workflow fica vermelho quando algo além de um teste quebra: o pytest sai com código 2 ou maior (erro de coleta, interrupção, nada coletado), um passo estoura o tempo, a instalação falha, o `tribunal` não existe ou uma chamada ao `gh` falha.
+
+Os tribunais que falharam no runner numa medição comparada com IP residencial estão na variável `FORA_DO_CI` do workflow, e a execução completa ignora os testes e os notebooks deles. A execução dirigida ignora a lista. Como os IPs dos runners mudam a cada execução, um tribunal fora da lista também pode falhar só no runner; antes de tratar a falha como regressão, reproduzi-la localmente.
+
+A execução completa disparada da `main` com `-f atualizar_issue=true` reescreve uma única issue, com a label `tribunal-quebrado`. Editar o corpo não notifica ninguém. O workflow comenta na issue, e portanto notifica, só quando a lista de testes que falham muda de uma execução para a outra. Essa lista fica gravada num comentário HTML no fim do corpo, e é contra ela que a execução seguinte compara; por isso o corpo não deve ser editado à mão. Quando o job dos testes não termina bem, a issue não é tocada, porque o retrato daquela execução está incompleto. A issue só muda nesse disparo: a data no corpo diz qual execução ela retrata, e uma falha ali pode já ter sido corrigida. As outras execuções deixam o resultado só no resumo da execução. A montagem do corpo e a comparação ficam em `scripts/integration_report.py`, coberto por `tests/integration_report/`.
+
+## Estado-alvo da integração e definição de pronto
+
+O estado-alvo é todo endpoint público com teste ao vivo. Endpoint público é o método que a tabela de cobertura lista para um raspador registrado em `jus.scraper()` (`scripts/tabela_cobertura.py`): método de consulta, sem os auxiliares (`auth`, `set_*`, `listar_classes` e os outros catálogos de filtros), sem as etapas `*_download`/`*_parse` e sem stub. A área está pronta quando:
+
+- cada endpoint público é chamado por um teste `integration` em `tests/<nome>/`, com poucas requisições: uma página, filtro estreito e `paginas` explícito, como em `tests/comunica_cnj/test_listar_comunicacoes_integration.py`;
+- o endpoint sem teste ao vivo está em `SEM_INTEGRACAO`, em `tests/test_integracao_por_endpoint.py`, com o motivo; a chave vale para um método (`"tjto.cjsg_ementa"`) ou para o raspador inteiro (`"jusbr"`);
+- `tests/test_integracao_por_endpoint.py` passa. Ele roda na suíte offline e reprova o endpoint novo sem teste ao vivo e fora da lista, e também a exceção de endpoint que saiu ou que ganhou teste ao vivo.
+
+O teste ao vivo conta quando chama o método por atributo (`scraper.cjsg(...)`) num teste marcado `integration` (no teste, na classe ou no `pytestmark` do módulo), numa fixture ou função auxiliar do diretório que esse teste usa, ou numa classe-base dos módulos auxiliares da raiz de `tests/`, como `CJSGComum`. A guarda lê a árvore sintática: não contam o nome numa docstring, a referência sem chamada, o teste offline e o teste desligado por `xfail` ou `skip`, que roda sem dar sinal de regressão; o endpoint cujo único teste ao vivo está desligado entra em `SEM_INTEGRACAO`. As etapas (`cjsg_download` + `cjsg_parse`) não contam pelo método público, que tem validação e embrulho próprios, e o método de uma linha e o de lote (`baixar_acordao` e `baixar_acordaos`) contam separados.
+
+Falha externa aparece como falha. A sobrecarga do DataJud (HTTP 429 com `es_rejected_execution_exception`, timeout ou shards rejeitados) reprova `tests/datajud/test_datajud_integration.py`, sem `xfail`, e a execução completa do workflow `Integração` a registra na issue `tribunal-quebrado`. O `xfail` condicional fica para o bloqueio que depende do IP do cliente (marker `anti_bot`). Antes de tratar a falha do DataJud como regressão, conferir o cluster com `curl` direto no `_search` do índice: em 01/12/2026, o `curl` nos índices do TJRR e do TJAC recebeu 429, e o teste rodado numa cópia da `main` falhou do mesmo jeito.
+
+### Limites conhecidos
+
+- Os endpoints sem teste ao vivo que conte, com o motivo de cada um, estão em `SEM_INTEGRACAO`: hoje o JusBR inteiro (o token sai do login no gov.br, com uma pessoa) e o `cjsg_ementa` do TJTO (o WAF do portal deixa passar só as 4 requisições que a integração do TJTO já faz).
+- DataJud: os testes ao vivo e a captura (`tests/fixtures/capture/datajud.py`) usam `JUSCRAPER_DATAJUD_API_KEY` no lugar da `DEFAULT_API_KEY` quando a variável existe, para rodar com a chave vigente da wiki do CNJ enquanto a padrão está recusada (HTTP 401). Sem ela, rodam com a padrão e falham no 401, sem pular.
+- PDPJ: os testes ao vivo pulam sem `JUSCRAPER_PDPJ_TOKEN`, que o workflow `Integração` não recebe; rodam só localmente, com o token de quem roda.
+- A guarda confere que o endpoint é chamado ao vivo, não o que o teste afirma sobre o resultado; a força da asserção fica com a revisão.
+- A guarda imita o pytest pela árvore sintática, sem coletar os testes. Ficam de fora a fixture do `tests/conftest.py` da raiz, a classe-base importada de módulo que não seja `tests/_*.py`, a marca dada por `pytest.param(..., marks=...)` e a marca acrescentada por hook; o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Coletar com o pytest cobriria esses casos, ao custo de um pytest dentro do teste.
+- O workflow `Integração` dirigido a `jusbr` sai com o código 5 (nada coletado).
