@@ -16,6 +16,14 @@ from ...utils.texto import sem_acento
 from .cpopg_download import caminho_do_documento, links_da_busca
 from .falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
 from .pasta import documento_vinculado
+from .secoes import (
+    cabecalho_da_tabela,
+    linhas_da_tabela,
+    tabela_da_delegacia,
+    tabela_da_secao,
+    tabela_das_audiencias,
+    tabela_do_historico_de_classes,
+)
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -40,12 +48,31 @@ _BASIC_SELECTORS = (
     ('data_distribuicao', 'div', 'dataHoraDistribuicaoProcesso'),
     ('valor_acao', 'div', 'valorAcaoProcesso'),
 )
-_BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao')
+_BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao', 'tipo_distribuicao')
 _PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados')
 _MOVEMENT_COLUMNS = (
     'file_path', 'data', 'movimento', 'observacao', 'cd_documento', 'documento_publico', 'caminho_documento',
 )
 _MISC_PETITION_COLUMNS = ('file_path', 'data', 'tipo')
+# Blocos lidos pelo cabeçalho da tabela: cada coluna é o rótulo do ``<th>``
+# normalizado (``_normalize_field_name``), salvo os de ``_COLUNA_DO_ROTULO``.
+_HEARING_COLUMNS = ('file_path', 'data', 'audiencia', 'situacao', 'qt_pessoas')
+_CLASS_HISTORY_COLUMNS = ('file_path', 'data', 'tipo', 'classe', 'area', 'motivo')
+_INCIDENT_COLUMNS = ('file_path', 'data', 'classe', 'id_incidente', 'cd_incidente')
+_POLICE_COLUMNS = ('file_path', 'documento', 'numero', 'distrito_policial', 'municipio')
+_COLUNA_DO_ROTULO = {'recebido_em': 'data'}
+# Código do processo no link do eSAJ (``show.do?processo.codigo=...``), o mesmo de ``cd_processo`` no ``cjpg``.
+_CODIGO_DO_PROCESSO = re.compile(r'processo\.codigo=([A-Za-z0-9]+)')
+# Tabelas do processo além de ``basicos``, com as colunas de cada uma, na ordem do dict do ``cpopg``.
+_TABELAS_DO_PROCESSO = {
+    'partes': _PARTY_COLUMNS,
+    'movimentacoes': _MOVEMENT_COLUMNS,
+    'peticoes_diversas': _MISC_PETITION_COLUMNS,
+    'audiencias': _HEARING_COLUMNS,
+    'historico_classes': _CLASS_HISTORY_COLUMNS,
+    'incidentes': _INCIDENT_COLUMNS,
+    'delegacia': _POLICE_COLUMNS,
+}
 # Label written as bare text, without the span the eSAJ uses (legacy samples).
 _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
 
@@ -115,7 +142,7 @@ def cpopg_parse_manager(
 
 
 def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
-    """As quatro tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
+    """As tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
 
     ``sem_arquivo`` é ``{CNJ: motivo}`` do processo que não foi baixado; o
     arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
@@ -188,12 +215,10 @@ def ordenar_basicos(basicos: pd.DataFrame) -> pd.DataFrame:
 
 
 def tabelas_vazias() -> dict[str, pd.DataFrame]:
-    """As quatro tabelas do ``cpopg`` sem linhas, para o lote em que nenhum processo foi baixado."""
+    """As tabelas do ``cpopg`` sem linhas, para o lote em que nenhum processo foi baixado."""
     return {
         'basicos': pd.DataFrame(columns=[*_BASIC_COLUMNS, COLUNA_MOTIVO_FALHA]),
-        'partes': pd.DataFrame(columns=list(_PARTY_COLUMNS)),
-        'movimentacoes': pd.DataFrame(columns=list(_MOVEMENT_COLUMNS)),
-        'peticoes_diversas': pd.DataFrame(columns=list(_MISC_PETITION_COLUMNS)),
+        **{nome: pd.DataFrame(columns=list(colunas)) for nome, colunas in _TABELAS_DO_PROCESSO.items()},
     }
 
 
@@ -454,13 +479,9 @@ def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
 
 def _extract_misc_petitions(doc: HtmlElement, path: str) -> list[dict]:
     """Extract the table following the miscellaneous-petitions heading."""
-    heading = next((h2 for h2 in doc.iter('h2') if element_text(h2, strip=True) == 'Petições diversas'), None)
-    if heading is None:
+    table = tabela_da_secao(doc, 'Petições diversas')
+    if table is None:
         return []
-    following = heading.xpath('following::table[1]')
-    if not following:
-        return []
-    table = following[0]
     petitions = []
     for row in table.iter('tr'):
         cells = list(row.iter('td'))
@@ -473,6 +494,63 @@ def _extract_misc_petitions(doc: HtmlElement, path: str) -> list[dict]:
     return petitions
 
 
+def _distribution_type(data_distribuicao: str | None) -> str | None:
+    """O tipo de distribuição, o texto depois de " - " em "dd/mm/aaaa às hh:mm - Livre"; ``None`` sem ele.
+
+    O eSAJ escreve "Livre", "Sorteio", "Prevenção", "Encaminhamento",
+    "Vinculada" ou "Dependência (<CNJ do processo principal>)", entre outros.
+    """
+    if not data_distribuicao or ' - ' not in data_distribuicao:
+        return None
+    return data_distribuicao.split(' - ', 1)[1].strip() or None
+
+
+def _table_records(table: HtmlElement | None, path: str) -> list[tuple[dict, HtmlElement]]:
+    """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
+
+    A linha com outro número de células, como a "Não há ... vinculados a este
+    processo" (uma célula só, com ``colspan``), fica de fora.
+    """
+    if table is None:
+        return []
+    columns = [
+        _COLUNA_DO_ROTULO.get(name, name)
+        for name in map(_normalize_field_name, cabecalho_da_tabela(table))
+    ]
+    return [
+        ({'file_path': path, **dict(zip(columns, cells, strict=True))}, row)
+        for cells, row in linhas_da_tabela(table)
+        if len(cells) == len(columns)
+    ]
+
+
+def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
+    """Incidentes, ações incidentais, recursos e execuções: classe, CNJ e código de cada um.
+
+    A célula da classe traz "Classe (CNJ)" num link para a página do incidente;
+    ``cd_incidente`` é o ``processo.codigo`` desse link.
+    """
+    incidents = []
+    for record, row in _table_records(tabela_da_secao(doc, 'Incidentes'), path):
+        record['id_incidente'], classe = split_incident_header(record.get('classe') or '')
+        record['classe'] = classe
+        link = css_first(row, "a[href*='processo.codigo=']")
+        codigo = _CODIGO_DO_PROCESSO.search(link.get('href', '')) if link is not None else None
+        record['cd_incidente'] = codigo.group(1) if codigo else None
+        incidents.append(record)
+    return incidents
+
+
+def _section_records(doc: HtmlElement, path: str) -> dict[str, list[dict]]:
+    """As linhas dos blocos lidos pelo cabeçalho, por nome de tabela."""
+    return {
+        'audiencias': [record for record, _ in _table_records(tabela_das_audiencias(doc), path)],
+        'historico_classes': [record for record, _ in _table_records(tabela_do_historico_de_classes(doc), path)],
+        'incidentes': _extract_incidents(doc, path),
+        'delegacia': [record for record, _ in _table_records(tabela_da_delegacia(doc), path)],
+    }
+
+
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
     doc = parse_html(Path(path).read_text(encoding='utf-8'))
@@ -480,12 +558,17 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     basic_data = _extract_basic_data(doc, path)
     _fill_incident_header(doc, basic_data)
     _fill_extra_fields(doc, basic_data)
+    basic_data['tipo_distribuicao'] = _distribution_type(basic_data['data_distribuicao'])
 
+    rows = {
+        'partes': _extract_parties(doc, path),
+        'movimentacoes': _extract_movements(doc, path),
+        'peticoes_diversas': _extract_misc_petitions(doc, path),
+        **_section_records(doc, path),
+    }
     return {
         'basicos': pd.DataFrame([basic_data]),
-        'partes': pd.DataFrame(_extract_parties(doc, path), columns=_PARTY_COLUMNS),
-        'movimentacoes': pd.DataFrame(_extract_movements(doc, path), columns=_MOVEMENT_COLUMNS),
-        'peticoes_diversas': pd.DataFrame(_extract_misc_petitions(doc, path), columns=_MISC_PETITION_COLUMNS),
+        **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
     }
 
 

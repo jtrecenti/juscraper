@@ -15,6 +15,10 @@ from tests._helpers import com_nota, load_sample
 from .test_utils import create_mock_response
 
 _SAMPLES = Path(__file__).parent / 'samples' / 'cpopg'
+_TABELAS = [
+    'basicos', 'partes', 'movimentacoes', 'peticoes_diversas',
+    'audiencias', 'historico_classes', 'incidentes', 'delegacia',
+]
 
 
 @pytest.fixture(scope="module")
@@ -279,7 +283,7 @@ class TestCPOPGUnit:
         with pytest.warns(UserWarning, match=r'cpopg_parse: 1 leitura\(s\) de arquivo falharam.*quebrado\.html'):
             result = cpopg_parse_manager(str(tmp_path))
 
-        assert list(result) == ['basicos', 'partes', 'movimentacoes', 'peticoes_diversas']
+        assert list(result) == _TABELAS
         basicos = result['basicos']
         assert basicos[['file_path', 'id_processo', 'motivo_falha']].to_dict('records') == [
             {'file_path': str(valido), 'id_processo': '1009367-76.2017.8.26.0344', 'motivo_falha': None},
@@ -521,6 +525,7 @@ class TestCPOPGUnit:
                     'data_distribuicao': '06/06/2017 às 09:08 - Livre',
                     'valor_acao': 'R$         10.000,00',
                     'situacao': 'Extinto',
+                    'tipo_distribuicao': 'Livre',
                     'controle': '2017/006364',
                     'area': 'Cível',
                     'outros_assuntos': 'ICMS/ Imposto sobre Circulação de Mercadorias',
@@ -546,6 +551,7 @@ class TestCPOPGUnit:
                     'data_distribuicao': '27/11/2024 às 18:14',
                     'valor_acao': None,
                     'situacao': 'Extinto',
+                    'tipo_distribuicao': None,
                     'processo_principal': '1013762-56.2023.8.26.0068',
                     'controle': '2023/002711',
                     'area': 'Cível',
@@ -575,7 +581,7 @@ class TestCPOPGUnit:
         sample_path = _SAMPLES / sample_name
         result = cpopg_parse_single_html(str(sample_path))
 
-        assert list(result) == ['basicos', 'partes', 'movimentacoes', 'peticoes_diversas']
+        assert list(result) == _TABELAS
         assert list(result['basicos'].columns) == ['file_path', *basic_values]
         assert result['basicos'].iloc[0].to_dict() == {'file_path': str(sample_path), **basic_values}
         assert list(result['partes'].columns) == ['file_path', 'tipo', 'nome', 'advogados']

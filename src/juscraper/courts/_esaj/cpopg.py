@@ -146,7 +146,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 Os PDFs vão para
                 ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
                 Default ``None``.
-            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas,
+            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as suas tabelas,
                 assim que consultado, e repetir a chamada com os mesmos
                 argumentos e a mesma pasta consulta só os que faltam ou que
                 falharam por motivo passageiro (``nao_encontrado`` e
@@ -168,12 +168,23 @@ class EsajCpopgScraper(EsajSearchScraper):
                 antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 processo gravado; ``.resultado`` traz a tabela ``basicos`` da
-                pasta (as quatro saem de :meth:`cpopg_parse` com a pasta).
+                pasta (todas saem de :meth:`cpopg_parse` com a pasta).
 
         Returns:
-            Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
-                ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
-                cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
+            Tabelas ``basicos``, ``partes``, ``movimentacoes``,
+                ``peticoes_diversas``, ``audiencias``, ``historico_classes``,
+                ``incidentes`` e ``delegacia``, todas com ``file_path`` para a
+                junção com ``basicos``. ``basicos`` traz a ``situacao`` do
+                cabeçalho ("Extinto", "Suspenso" etc.) e o
+                ``tipo_distribuicao`` ("Livre", "Prevenção", "Dependência
+                (<CNJ>)" etc.), o texto depois de " - " em
+                ``data_distribuicao``, que fica como o portal escreve.
+                ``incidentes`` traz a classe, o CNJ (``id_incidente``, ``None``
+                no incidente numerado, como "Progressão de Regime - 00001") e o
+                ``processo.codigo`` do link (``cd_incidente``); ``delegacia``,
+                os documentos da polícia (comunicação de prisão em flagrante,
+                inquérito, boletim de ocorrência). O bloco que a página não tem
+                sai como tabela vazia, com as colunas. ``movimentacoes`` traz
                 a lista completa, que o download busca página a página. Em
                 ``movimentacoes``, ``cd_documento`` e ``documento_publico``
                 dizem se a linha tem documento e se ele abre sem senha;
@@ -372,7 +383,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         return pasta
 
     def _cpopg_na_retomada(self, inp: InputCPOPGDownloadEsaj, base: str, diretorio: str | Path | None) -> str:
-        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as quatro tabelas de cada processo.
+        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as tabelas de cada processo.
 
         Com ``download_pecas``, os PDFs vão direto para ``diretorio`` (ou
         ``base``), onde o já baixado não é pedido de novo, e o processo cuja
@@ -415,7 +426,9 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Returns:
             Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
-                ``movimentacoes`` e ``peticoes_diversas``.
+                ``movimentacoes``, ``peticoes_diversas``, ``audiencias``,
+                ``historico_classes``, ``incidentes`` e ``delegacia``, como em
+                :meth:`cpopg`.
 
         Raises:
             ValueError: Quando ``path`` é um diretório sem falha de download

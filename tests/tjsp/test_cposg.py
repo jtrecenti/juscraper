@@ -236,7 +236,8 @@ class TestCPOSGUnit:
     def test_historico_de_classes(self, tmp_path):
         """``#tdHistoricoDeClasses`` vira uma lista por linha, com o texto de cada célula.
 
-        Nenhuma página capturada traz a tabela (ver ``_extract_history``); o HTML
+        Nenhuma página capturada traz a tabela (ver
+        ``juscraper.courts._esaj.secoes.tabela_do_historico_de_classes``); o HTML
         mínimo segue o seletor do parser.
         """
         sample = tmp_path / 'historico.html'
@@ -259,6 +260,34 @@ class TestCPOSGUnit:
             ['01/01/2025', 'Procedimento Comum Cível'],
             ['15/06/2025', 'Apelação Cível'],
         ]
+
+    def test_historico_de_classes_pelo_titulo_do_bloco(self, tmp_path):
+        """Sem ``#tdHistoricoDeClasses``, o bloco "Histórico de classes" da página do 1º grau, sem o cabeçalho.
+
+        A leitura é a do ``cpopg`` (``_esaj/secoes.py``); a linha separadora, de
+        células vazias, fica de fora.
+        """
+        sample = tmp_path / 'historico_titulo.html'
+        sample.write_text(
+            '''
+            <html><body>
+                <tbody id="tabelaTodasMovimentacoes"></tbody>
+                <h2 class="subtitle tituloDoBloco">Histórico de classes</h2>
+                <table>
+                    <thead>
+                        <tr class="label"><th>Data</th><th>Tipo</th><th>Classe</th></tr>
+                        <tr class="fundoEscuro"><td></td><td></td><td></td></tr>
+                    </thead>
+                    <tbody><tr><td>01/01/2025</td><td>Inicial</td><td>Procedimento Comum Cível</td></tr></tbody>
+                </table>
+            </body></html>
+            ''',
+            encoding='utf-8',
+        )
+
+        result = cposg_parse_single_html(sample)
+
+        assert result[0]['historico'] == [['01/01/2025', 'Inicial', 'Procedimento Comum Cível']]
 
     def test_cposg_parse_cabecalho_com_incidentes(self):
         """Com incidentes na página, ``id_original`` e ``processo`` vêm do cabeçalho, não do link do incidente.

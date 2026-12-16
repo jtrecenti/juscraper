@@ -344,7 +344,11 @@ def capture_cpopg_busca_com_erro() -> None:
 CPOPG_CNJ_OUTROS_ASSUNTOS = "1009367-76.2017.8.26.0344"
 
 # Nome de ente público, que fica no sample (como "Fazenda Pública do Estado de São Paulo").
-_ENTE_PUBLICO = re.compile(r"fazenda|minist[ée]rio p[úu]blico|procuradoria|prefeitura|munic[íi]pio|defensoria", re.I)
+_ENTE_PUBLICO = re.compile(
+    r"fazenda|minist[ée]rio p[úu]blico|justi[çc]a p[úu]blica|procuradoria|prefeitura|munic[íi]pio|defensoria", re.I
+)
+# Marca do réu preso, que ``_split_party_cell`` junta ao fim do nome da parte.
+_MARCA_REU_PRESO = re.compile(r"\s*Réu Preso$")
 # Lista de advogados das publicações: "Advogados(s): Nome (OAB 123/SP), Outro (OAB 456/SP)".
 _ADVOGADO_PUBLICACAO = re.compile(r"([^,:()\n]+?) \(OAB \d+/")
 
@@ -365,7 +369,8 @@ def pseudonimizar_cpopg(html: str) -> str:
             celulas = list(linha.iter("td"))
             if len(celulas) >= 2:
                 nome, representantes = _split_party_cell(celulas[1])
-                partes.append(nome)
+                # A marca "Réu Preso" (``span.reuPreso``) fica fora do nome no texto da página.
+                partes.append(_MARCA_REU_PRESO.sub("", nome))
                 advogados.extend(representantes)
     advogados.extend(nome.strip() for nome in _ADVOGADO_PUBLICACAO.findall(html))
     trocas: dict[str, str] = {}
@@ -379,27 +384,69 @@ def pseudonimizar_cpopg(html: str) -> str:
     return re.sub(r"\(OAB \d+/", "(OAB 000000/", html)
 
 
-def capture_cpopg_outros_assuntos() -> None:
-    """Grava ``cpopg/show_outros_assuntos.html`` como o ``cpopg_download`` o salva.
+def _gravar_cpopg_baixado(
+    cnj: str, nome: str, marcadores: tuple[str, ...], codigo: str | None = None, *, baixar_movimentacoes: bool = True,
+) -> None:
+    """Grava ``cpopg/<nome>`` como o ``cpopg_download`` salva o processo ``cnj``, com os nomes trocados.
 
     O download junta à página as movimentações que o eSAJ carrega à parte
     (``carregarMovimentacoesAjax.do``); o arquivo é o que o parser lê na
-    pasta de download. Os nomes saem trocados por :func:`pseudonimizar_cpopg`.
+    pasta de download. Os nomes saem trocados por :func:`pseudonimizar_cpopg`,
+    que só conhece os das partes e dos advogados: no processo criminal, o texto
+    das movimentações cita acusados, vítimas e testemunhas, e o sample sai com
+    ``baixar_movimentacoes=False`` (a página vem com a lista vazia).
+    Quando a busca do número lista mais de um processo (a ação penal e a
+    execução, por exemplo), ``codigo`` (o ``processo.codigo``, que vai no nome
+    do arquivo) escolhe o da página. Sem algum dos ``marcadores`` na página, o
+    sample deixaria de exercitar o caso e fica como está.
     """
     with tempfile.TemporaryDirectory() as pasta:
-        scraper = jus.scraper("tjsp", download_path=pasta)
-        scraper.cpopg_download(CPOPG_CNJ_OUTROS_ASSUNTOS)
-        salvos = list(Path(pasta).rglob("*.html"))
+        jus.scraper("tjsp", download_path=pasta).cpopg_download(cnj, baixar_movimentacoes=baixar_movimentacoes)
+        salvos = [arquivo for arquivo in Path(pasta).rglob("*.html") if codigo is None or codigo in arquivo.name]
         if len(salvos) != 1:
-            logger.info("[tjsp] cpopg outros_assuntos: %s arquivos salvos; sample mantido", len(salvos))
+            logger.info("[tjsp] cpopg %s: %s arquivos salvos; sample mantido", nome, len(salvos))
             return
         html = pseudonimizar_cpopg(salvos[0].read_bytes().decode("utf-8"))
-    if "Outros assuntos" not in html:
-        # Sem o campo, o sample deixaria de exercitar a coluna outros_assuntos.
-        logger.warning("[tjsp] cpopg outros_assuntos: a página não traz mais o campo; sample mantido")
+    faltam = [marcador for marcador in marcadores if marcador not in html]
+    if faltam:
+        logger.warning("[tjsp] cpopg %s: a página não traz mais %s; sample mantido", nome, faltam)
         return
-    dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html.encode("utf-8"))
-    logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
+    dump(samples_dir_for("tjsp", "cpopg") / nome, html.encode("utf-8"))
+    logger.info("[tjsp] cpopg %s (%s) → saved", nome, cnj)
+
+
+def capture_cpopg_outros_assuntos() -> None:
+    """Grava ``cpopg/show_outros_assuntos.html``, com "Outros assuntos" no bloco ``maisDetalhes``."""
+    _gravar_cpopg_baixado(CPOPG_CNJ_OUTROS_ASSUNTOS, "show_outros_assuntos.html", ("Outros assuntos",))
+
+
+# Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
+# Em 16/12/2026, a ação penal trazia os dados da delegacia (comunicação de
+# prisão em flagrante), duas audiências (uma redesignada), o histórico de
+# classes do auto de prisão em flagrante à ação penal e um incidente com CNJ
+# (restituição de coisas apreendidas), com a distribuição "Direcionada". A
+# execução da pena trazia um incidente sem CNJ ("Progressão de Regime - 00001")
+# e um recurso (agravo de execução penal); a busca do número lista também a
+# ação penal, e o ``processo.codigo`` escolhe a execução. Os dois saem sem as
+# movimentações, cujo texto cita acusados, vítimas e testemunhas.
+CPOPG_SECOES = {
+    "show_criminal.html": (
+        "1500176-41.2026.8.26.0535",
+        None,
+        ("Dados da delegacia", "Redesignada", "Auto de Prisão em Flagrante", "a class=\"incidente\""),
+    ),
+    "show_execucao.html": (
+        "0001238-53.2018.8.26.0542",
+        "150001RIT0000",
+        ("Dados da delegacia", "Progressão de Regime", "Agravo de Execução Penal"),
+    ),
+}
+
+
+def capture_cpopg_secoes() -> None:
+    """Grava os samples de :data:`CPOPG_SECOES`: audiências, histórico de classes, incidentes e delegacia."""
+    for nome, (cnj, codigo, marcadores) in CPOPG_SECOES.items():
+        _gravar_cpopg_baixado(cnj, nome, marcadores, codigo, baixar_movimentacoes=False)
 
 
 # ---------- cposg html ---------------------------------------------------
@@ -739,7 +786,7 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cpopg_secoes", "cposg_html",
             "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
@@ -752,6 +799,7 @@ def main() -> None:
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
+        ("cpopg_secoes", capture_cpopg_secoes),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),

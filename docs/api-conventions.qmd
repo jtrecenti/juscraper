@@ -985,9 +985,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   In TJSP `cpopg` and `cposg`, each case is downloaded to a temporary folder,
   read and stored in the `retomada` folder as tables, not HTML files, and the
   failure reason of each case goes to the folder index instead of
-  `falhas_download.json`. The four tables of `cpopg` (`basicos`, `partes`,
-  `movimentacoes` and `peticoes_diversas`) are stored apart for each case, and
-  `cpopg_parse` on the folder returns the four; `ColetaParcialError.resultado`
+  `falhas_download.json`. The tables of `cpopg` (`basicos`, `partes`,
+  `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes`,
+  `incidentes` and `delegacia`) are stored apart for each case, and
+  `cpopg_parse` on the folder returns all of them; a folder written before a
+  table existed returns it empty, with its columns; `ColetaParcialError.resultado`
   holds only `basicos`, because it is always a DataFrame. With
   `download_pecas=True`, the PDFs go straight to `diretorio` (in
   `cpopg_download`, to `diretorio` or `download_path`). The `diretorio` you
