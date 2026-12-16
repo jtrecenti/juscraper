@@ -6,7 +6,7 @@ Run from repo root::
 """
 import logging
 
-from ._esaj_cpopg import capture_cpopg_samples, cnj_ficticio
+from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_reu_preso
 from ._util import capture_acordao_samples, capture_cjsg_samples
 
 # Consulta de 2º grau em ``cposg5/``: ``cposg/open.do`` serve a casca Next.js
@@ -41,12 +41,20 @@ def main() -> None:
 # Processo cível com poucas movimentações e documento público (10/12/2026).
 CPOPG_CNJ = "0724078-75.2026.8.02.0001"
 
+# Ação penal com 5 partes, 4 na tabela principal, e dois réus com a marca
+# "Réu Preso" (16/12/2026).
+CPOPG_CNJ_REU_PRESO = "0700717-44.2025.8.02.0072"
+
 
 def capture_cpopg() -> None:
-    """Grava os samples do cpopg (:func:`~._esaj_cpopg.capture_cpopg_samples`)."""
+    """Grava os samples do cpopg.
+
+    Ver :func:`~._esaj_cpopg.capture_cpopg_samples` e :func:`~._esaj_cpopg.capture_cpopg_partes`.
+    """
     capture_cpopg_samples(
         "tjal", CPOPG_CNJ, cnj_ficticio(9999999, 2024, "02", "0001"),
     )
+    capture_cpopg_partes("tjal", CPOPG_CNJ_REU_PRESO, "search_reu_preso.html", com_reu_preso)
 
 
 if __name__ == "__main__":

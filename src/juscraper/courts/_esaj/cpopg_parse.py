@@ -1,6 +1,6 @@
 """Leitura dos arquivos baixados da consulta de primeiro grau (CPOPG) do eSAJ."""
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pandas as pd
@@ -41,7 +41,7 @@ _BASIC_SELECTORS = (
     ('valor_acao', 'div', 'valorAcaoProcesso'),
 )
 _BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao')
-_PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados')
+_PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados', 'reu_preso')
 _MOVEMENT_COLUMNS = (
     'file_path', 'data', 'movimento', 'observacao', 'cd_documento', 'documento_publico', 'caminho_documento',
 )
@@ -322,6 +322,22 @@ def _fill_extra_fields(doc: HtmlElement, data: dict) -> None:
                 data[canonical] = value
 
 
+def _party_cell_pieces(node: HtmlElement) -> Iterator[tuple[str, bool]]:
+    """Os textos da célula da parte, na ordem, cada um dizendo se está num rótulo ``span.mensagemExibindo``.
+
+    A marca "Réu Preso" (``span.reuPreso``) fica de fora, com o que estiver dentro dela.
+    """
+    if node.tag == 'span' and 'reuPreso' in element_classes(node):
+        return
+    is_label = node.tag == 'span' and 'mensagemExibindo' in element_classes(node)
+    if node.text:
+        yield node.text, is_label
+    for child in node:
+        yield from _party_cell_pieces(child)
+        if child.tail:
+            yield child.tail, is_label
+
+
 def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
     """Split a party cell into the party name and its representatives.
 
@@ -330,33 +346,37 @@ def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
     Advogados:", "Def. Púb:", "Procurador:"); the split follows the span, not
     the text. A bare "Advogado:"/"Advogada:" text node also splits, for
     pages without the span. Comments are skipped, as ``get_text`` does.
+
+    A marca "Réu Preso" (``span.reuPreso``) fica fora do nome; quem a lê é
+    :func:`_extract_parties`, na coluna ``reu_preso``.
     """
     groups: list[list[str]] = [[]]
-
-    def _add(raw: str, *, is_label: bool) -> None:
+    for raw, is_label in _party_cell_pieces(cell):
         stripped = raw.strip()
         if is_label or _BARE_LAWYER_LABEL.fullmatch(stripped):
             groups.append([])
         elif stripped:
             groups[-1].append(stripped)
-
-    def _walk(node: HtmlElement) -> None:
-        is_label = node.tag == 'span' and 'mensagemExibindo' in element_classes(node)
-        if node.text:
-            _add(node.text, is_label=is_label)
-        for child in node:
-            _walk(child)
-            if child.tail:
-                _add(child.tail, is_label=is_label)
-
-    _walk(cell)
     party_name, *lawyers = (' '.join(group) for group in groups)
     return party_name, [lawyer for lawyer in lawyers if lawyer]
 
 
 def _extract_parties(doc: HtmlElement, path: str) -> list[dict]:
-    """Extract parties and lawyers in source order."""
-    table = css_first(doc, 'table#tablePartesPrincipais')
+    """Partes e representantes, na ordem da página.
+
+    Quando o processo tem mais partes do que a página mostra de início, o
+    eSAJ põe a lista completa em ``table#tableTodasPartes``, escondida até o
+    clique em "Mais", e a ``table#tablePartesPrincipais`` fica só com as
+    primeiras; a completa vale quando existe.
+
+    ``reu_preso`` diz se a célula traz a marca "Réu Preso" (``span.reuPreso``).
+    A marca não diz a situação de hoje: fica em processos arquivados há anos e
+    indica que o réu esteve preso em algum momento do processo (observação do
+    tjsp-criminal, de Thaís Lima).
+    """
+    table = css_first(doc, 'table#tableTodasPartes')
+    if table is None:
+        table = css_first(doc, 'table#tablePartesPrincipais')
     if table is None:
         return []
     parties = []
@@ -374,6 +394,7 @@ def _extract_parties(doc: HtmlElement, path: str) -> list[dict]:
             'tipo': party_type,
             'nome': party_name,
             'advogados': lawyers,
+            'reu_preso': css_first(cells[1], 'span.reuPreso') is not None,
         })
     return parties
 

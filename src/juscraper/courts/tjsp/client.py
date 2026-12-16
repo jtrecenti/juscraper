@@ -366,7 +366,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
                 ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
                 cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
-                a lista completa, que o download busca página a página. Em
+                a lista completa, que o download busca página a página.
+                ``partes`` traz todas as partes, também as que a página só
+                mostra depois do clique em "Mais", e ``reu_preso`` diz se a
+                parte vem com a marca "Réu Preso", que fica em processos
+                arquivados há anos e indica que o réu esteve preso em algum
+                momento do processo, e não que está preso hoje. Em
                 ``movimentacoes``, ``cd_documento`` e ``documento_publico``
                 dizem se a linha tem documento e se ele abre sem senha;
                 ``caminho_documento`` traz o PDF baixado, ou ``None`` sem
