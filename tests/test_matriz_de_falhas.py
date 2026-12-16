@@ -128,13 +128,13 @@ def _primeira_palavra(celula: str) -> str:
     return celula.split(maxsplit=1)[0].strip(".,;:").lower()
 
 
-def test_tabela_do_contributing_cobre_cada_amostra_uma_vez():
+def test_tabela_da_matriz_cobre_cada_amostra_uma_vez():
     classes = [nome for nomes, _, _ in _linhas_da_matriz() for nome in nomes]
     assert sorted(classes) == sorted(AMOSTRAS)
 
 
 @pytest.mark.parametrize("linha", _linhas_da_matriz(), ids=lambda linha: ", ".join(linha[0]))
-def test_tabela_do_contributing_e_a_do_codigo(linha):
+def test_tabela_da_matriz_e_a_do_codigo(linha):
     """Cada linha da tabela vale para a amostra de cada classe dela: o destino e se repetir resolve."""
     nomes, destino, repetir = linha
     for nome in nomes:

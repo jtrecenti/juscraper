@@ -48,7 +48,7 @@ Ao propor uma funcionalidade:
 
    Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Rodar os testes localmente**).
 
-3. Trabalhe numa branch de feature. Nunca envie commits para a `main`: faça push na branch e abra um pull request.
+3. Trabalhe numa branch de feature. Nunca envie commits para a `main`: faça push na branch e abra um pull request depois do passo 4.
 4. Rode os testes afetados e os hooks antes de concluir:
 
     ```console
@@ -58,7 +58,6 @@ Ao propor uma funcionalidade:
 
    Em mudança de API ou schema, inclua `tests/schemas/` nos testes afetados, além do `tests/<sigla>/` do tribunal (as regras de um tribunal só ficam em `tests/<sigla>/test_cjsg_schema.py`).
 
-5. Faça o commit e abra o pull request.
 
 ## Regras de todo PR
 
@@ -69,10 +68,10 @@ Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam 
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up ([docs/_dev/schemas.md](docs/_dev/schemas.md) > **Registro, paridade e wiring**).
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
 5. **Lint e tipos.** `# noqa` só para exceção deliberada, com código completo e justificativa; dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate ([docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md)).
-6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Se ele descobre, mede ou contorna um comportamento de portal ou API que entrega dado incompleto sem erro, atualiza `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
+6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
 7. **Compatibilidade.** O pull request funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preservar nomes canônicos e aliases deprecados. Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
-9. **Changelog.** `CHANGELOG.md` registra só efeitos para quem usa a API pública, em `[Unreleased]`. PR que muda `src/juscraper/` sem efeito público leva a etiqueta `sem-changelog` (ver [Changelog](#changelog)).
+9. **Changelog.** Efeito para quem usa a API pública ganha entrada em `[Unreleased]`; PR que muda `src/juscraper/` sem efeito público leva a etiqueta `sem-changelog` ([Changelog](#changelog)).
 10. **Contribuidores.** Na primeira contribuição, quem abre o pull request roda nele `uv run python scripts/gerar_contribuidores.py`, que o acrescenta à seção Contribuidores do README; se o e-mail dos commits não for o noreply do GitHub, acrescenta antes a sua linha ao `.mailmap` (ver [Contribuidores](#contribuidores)).
 11. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
 
@@ -102,7 +101,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
-| Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas): o caso entra em `docs/condutas-dos-sistemas.qmd` no mesmo PR |
+| Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Estrutura dos testes, samples, ferramentas, rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
 | Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
 | CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |

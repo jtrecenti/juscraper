@@ -36,9 +36,9 @@ def usados_no_pacote() -> set[str]:
 
 
 def citados_na_documentacao() -> set[str]:
-    """Nomes citados como trecho de código em ``docs/*.qmd``, ``docs/_dev/*.md`` e no ``CONTRIBUTING.md``."""
+    """Nomes citados como trecho de código nos ``.qmd`` e ``.md`` de ``docs/`` e no ``CONTRIBUTING.md``."""
     docs = RAIZ_REPO / "docs"
-    arquivos = [*sorted(docs.rglob("*.qmd")), *sorted((docs / "_dev").glob("*.md")), RAIZ_REPO / "CONTRIBUTING.md"]
+    arquivos = [*sorted(docs.rglob("*.qmd")), *sorted(docs.rglob("*.md")), RAIZ_REPO / "CONTRIBUTING.md"]
     return {nome for arquivo in arquivos for nome in _TRECHO_NOME.findall(arquivo.read_text(encoding="utf-8"))}
 
 
@@ -51,7 +51,7 @@ def test_nome_publico_de_utils_e_core_tem_uso_ou_documentacao():
         for nome in nomes_publicos(arvore) - vivos
     )
     assert not mortos, (
-        "Nome público sem uso em src/juscraper nem citação em docs/, docs/_dev/ ou no CONTRIBUTING.md. "
+        "Nome público sem uso em src/juscraper nem citação em docs/ ou no CONTRIBUTING.md. "
         "Remova ou deprecie pela Política de deprecação do CONTRIBUTING.md, com a entrada no "
         f"guia de migração de docs/api-conventions.qmd: {mortos}"
     )
