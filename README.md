@@ -641,7 +641,7 @@ Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolv
 
 **Mantenedores**: [`jtrecenti`](https://github.com/jtrecenti), [`bdcdo`](https://github.com/bdcdo).
 
-**Contribuidores**: [`biabrajal`](https://github.com/biabrajal), [`tiagoft`](https://github.com/tiagoft), [`vihumelo`](https://github.com/vihumelo), [`VitorCabralll`](https://github.com/VitorCabralll), [`DeLuca92`](https://github.com/DeLuca92), [`Drfabiano`](https://github.com/Drfabiano), [`jacqueleite`](https://github.com/jacqueleite), [`LuizPF42`](https://github.com/LuizPF42).
+**Contribuidores**: [`biabrajal`](https://github.com/biabrajal), [`thaislimaf`](https://github.com/thaislimaf), [`tiagoft`](https://github.com/tiagoft), [`vihumelo`](https://github.com/vihumelo), [`VitorCabralll`](https://github.com/VitorCabralll), [`DeLuca92`](https://github.com/DeLuca92), [`Drfabiano`](https://github.com/Drfabiano), [`jacqueleite`](https://github.com/jacqueleite), [`LuizPF42`](https://github.com/LuizPF42).
 
 <!-- contribuidores:fim -->
 
