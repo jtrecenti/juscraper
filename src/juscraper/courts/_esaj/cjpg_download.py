@@ -31,7 +31,7 @@ from .cjpg_parse import (
     cjpg_n_pags,
     cjpg_n_results,
 )
-from .cjpg_passadas import PassadasDoCjpg, pedir_refazendo_a_busca
+from .cjpg_passadas import MAX_PASSADAS, PassadasDoCjpg, pedir_refazendo_a_busca
 from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
@@ -45,8 +45,8 @@ __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
 logger = logging.getLogger("juscraper.cjpg_download")
 
-PAUSA_ANTES_DE_CONFIRMAR_ZERO = 5.0
-"""Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero (#1089)."""
+PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
+"""Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero, como no tjsp-criminal (#1089)."""
 
 
 def _save_debug_html(response: requests.Response, download_path: str, error: Exception) -> Path:
@@ -274,6 +274,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     paginas: Paginas | None = None,
     tribunal: str | None = None,
     retomada: Retomada | None = None,
+    max_passadas: int = MAX_PASSADAS,
 ) -> str:
     """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
 
@@ -295,8 +296,8 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     A página que vem sem sentenças ou fora da busca (a sessão perdeu a busca)
     é pedida de novo depois de uma nova consulta. Sem ``paginas`` (todas as
     páginas), as decisões distintas são comparadas com o total anunciado:
-    se faltam, novas passadas pela busca
-    (:class:`~.cjpg_passadas.PassadasDoCjpg`); se ainda faltam, um
+    se faltam, novas passadas pela busca, até ``max_passadas`` contando a
+    primeira (:class:`~.cjpg_passadas.PassadasDoCjpg`); se ainda faltam, um
     ``UserWarning`` diz quantas.
 
     Com ``retomada``, as páginas vão para a pasta dela pelo laço comum
@@ -368,7 +369,10 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
         # Sem ``paginas``, a busca inteira: as decisões distintas contra o total anunciado (#1089).
         passadas = (
-            PassadasDoCjpg(path, sigla, cjpg_n_results(primeira, tribunal=sigla), abrir_busca, pedir)
+            PassadasDoCjpg(
+                path, sigla, cjpg_n_results(primeira, tribunal=sigla), abrir_busca, pedir,
+                max_passadas=max_passadas,
+            )
             if paginas is None and n_pags > 1
             else None
         )

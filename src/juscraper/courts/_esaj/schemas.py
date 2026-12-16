@@ -12,11 +12,13 @@ TJCE e TJSP); o TJSP acrescenta ``method``.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
+from ...core.avisos import avisar
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -38,6 +40,7 @@ from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
+from .cjpg_passadas import MAX_PASSADAS
 
 
 class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
@@ -118,6 +121,13 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
     seguem o singular do projeto; os plurais ``classes``/``assuntos``/``varas``
     falham por ``extra='forbid'``.
+
+    ``max_passadas`` limita as passadas pela busca inteira, contando a
+    primeira; a nova passada só sai quando faltam decisões distintas
+    (:class:`~juscraper.courts._esaj.cjpg_passadas.PassadasDoCjpg`, #1089).
+    Fica fora da busca guardada na pasta de ``retomada`` (``exclude``): não
+    muda o que a busca pede, e com ``retomada`` não há novas passadas. O
+    teto de 10 poupa o portal: cada passada pede a busca inteira de novo.
     """
 
     pesquisa: str = ""
@@ -125,6 +135,25 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
+    max_passadas: Annotated[int, Field(ge=1, le=10, exclude=True)] = MAX_PASSADAS
+
+    @model_validator(mode="after")
+    def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:
+        sem_efeito = [
+            nome for nome, ligado in (
+                ("paginas", self.paginas is not None),
+                ("retomada", self.retomada is not None),
+                ("count_only=True", self.count_only),
+            ) if ligado
+        ]
+        if "max_passadas" in self.model_fields_set and sem_efeito:
+            metodo = info.context.get("metodo") if isinstance(info.context, Mapping) else None
+            prefixo = f"{metodo}: " if metodo else ""
+            avisar(
+                f"{prefixo}max_passadas={self.max_passadas} não tem efeito com {' e '.join(sem_efeito)}: "
+                "as novas passadas só correm na busca inteira, sem paginas, retomada nem count_only."
+            )
+        return self
 
     @model_validator(mode="after")
     def _exige_campo(self) -> InputCJPGEsaj:

@@ -9,7 +9,7 @@ trouxe todas. Depois da primeira passada pelas páginas, :class:`PassadasDoCjpg`
 compara as decisões distintas, pela chave do link de inteiro teor
 (``cdProcesso-cdForo-nmAlias-cdDocumento``), com o total, abre a busca de novo
 e percorre as páginas outra vez, até chegar ao total, até uma passada inteira
-não trazer nada novo ou até :data:`MAX_PASSADAS`. A ideia e a parada vêm do
+não trazer nada novo ou até ``max_passadas`` (:data:`MAX_PASSADAS` por padrão). A ideia e a parada vêm do
 ``etapa1_cjpg.py`` do tjsp-criminal, de Thaís Lima (``impressao_digital`` e
 ``baixar_janela``).
 
@@ -42,7 +42,10 @@ from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjp
 logger = logging.getLogger("juscraper.cjpg_download")
 
 MAX_PASSADAS = 3
-"""Passadas pelas páginas da busca, contando a primeira. Na medição de #1089, uma de três perdeu decisões."""
+"""Passadas pela busca, contando a primeira, por padrão (``max_passadas``).
+
+Na medição de #1089, uma de três perdeu decisões.
+"""
 
 RESULTADOS_POR_PAGINA = 10
 
@@ -118,6 +121,8 @@ class PassadasDoCjpg:
         n_resultados: Total anunciado na página 1 da primeira passada.
         abrir_busca: Abre a busca de novo (:data:`AbrirBusca`).
         pedir_pagina: Baixa uma página da busca aberta (:data:`PedirPagina`).
+        max_passadas: Passadas pelas páginas, contando a primeira; a nova
+            passada só sai quando falta decisão.
     """
 
     pasta: Path
@@ -125,6 +130,7 @@ class PassadasDoCjpg:
     n_resultados: int
     abrir_busca: AbrirBusca
     pedir_pagina: PedirPagina
+    max_passadas: int = MAX_PASSADAS
     vistas: DecisoesVistas = field(default_factory=DecisoesVistas)
     nao_baixadas: list[int] = field(default_factory=list)
     passadas: int = 1
@@ -159,7 +165,7 @@ class PassadasDoCjpg:
         entre páginas, não falta nada, e nenhum pedido sai: a repetida dentro
         da página já sai de :attr:`esperadas`.
         """
-        while self._faltam() and self.passadas < MAX_PASSADAS:
+        while self._faltam() and self.passadas < self.max_passadas:
             self.passadas += 1
             novas, inteira = self._passada(self.passadas)
             logger.info(

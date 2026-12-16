@@ -20,10 +20,13 @@ import lxml.html
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts._esaj.cjpg_passadas import MAX_PASSADAS
+from juscraper.courts._esaj.schemas import InputCJPGEsaj
+from juscraper.utils.pagination import identidade_da_busca
 from tests._helpers import load_sample_bytes, params_enviados
 
 TRIBUNAIS = {"tjsp": b"de 3565472", "tjms": b"de 230245"}
@@ -191,6 +194,65 @@ def test_para_no_limite_de_passadas_e_avisa(tmp_path):
 
     assert len(portal.buscas) == MAX_PASSADAS
     assert len(df) == N - 1
+
+
+@pytest.mark.parametrize("max_passadas", [1, 2])
+@responses.activate
+def test_max_passadas_limita_as_novas_passadas(max_passadas, tmp_path):
+    portal = PortalFalso("tjsp", [("DESC", EMBARALHADA)] * max_passadas)
+
+    with pytest.warns(UserWarning, match=rf"depois de {max_passadas} passada"):
+        df = _cjpg("tjsp", tmp_path, max_passadas=max_passadas)
+
+    assert len(portal.buscas) == max_passadas
+    assert len(df) == N - 1
+
+
+@responses.activate
+def test_max_passadas_maior_vai_alem_do_padrao(tmp_path):
+    # Cada passada traz uma decisão nova; com o padrão, faltaria uma.
+    passadas = [
+        {1: list(range(10)), 2: [6, 7, 8, 9, *range(10, 16)], 3: [20]},  # faltam 16 a 19
+        {1: list(range(10)), 2: [7, 8, 9, *range(10, 17)], 3: [20]},  # + 16
+        {1: list(range(10)), 2: [8, 9, *range(10, 18)], 3: [20]},  # + 17
+        {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]},  # + 18
+        ESTAVEL,  # + 19
+    ]
+    portal = PortalFalso("tjsp", [("DESC", p) for p in passadas])
+
+    df = _sem_aviso("tjsp", tmp_path, max_passadas=5)
+
+    assert len(portal.buscas) == 5
+    assert len(df) == N
+
+
+@pytest.mark.parametrize("max_passadas", [0, 11])
+@responses.activate
+def test_max_passadas_fora_de_1_a_10_e_recusado_sem_pedido(max_passadas, tmp_path):
+    with pytest.raises(ValidationError, match="max_passadas"):
+        _cjpg("tjsp", tmp_path, max_passadas=max_passadas)
+
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.parametrize(
+    ("outros", "sem_efeito"),
+    [({"paginas": 1}, "paginas"), ({"count_only": True}, "count_only=True")],
+)
+def test_max_passadas_sem_efeito_avisa(outros, sem_efeito):
+    with pytest.warns(UserWarning, match=rf"max_passadas=2 não tem efeito com {sem_efeito}"):
+        InputCJPGEsaj(classe="8657", max_passadas=2, **outros)
+
+
+def test_max_passadas_fica_fora_da_busca_da_retomada():
+    """A pasta de ``retomada`` de antes desta opção continua valendo: ela não muda o que a busca pede."""
+    padrao = identidade_da_busca(InputCJPGEsaj(classe="8657"), tribunal="TJSP", metodo="cjpg")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        outra = identidade_da_busca(InputCJPGEsaj(classe="8657", max_passadas=5), tribunal="TJSP", metodo="cjpg")
+
+    assert outra == padrao
+    assert "max_passadas" not in padrao["busca"]
 
 
 @responses.activate

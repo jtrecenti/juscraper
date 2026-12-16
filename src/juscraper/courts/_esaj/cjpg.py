@@ -189,6 +189,15 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   janela > 1 ano, itera janelas disjuntas e soma —
                   soma bruta (sem dedup por ``cd_documento``). ``paginas``
                   e ignorado (emite ``UserWarning``).
+                * ``max_passadas`` (int): Default ``3``, de 1 a 10. Na busca
+                  inteira (sem ``paginas``, ``retomada`` nem ``count_only``),
+                  as decisões distintas (``cd_documento``) são comparadas com
+                  o total anunciado; se faltam, a busca é aberta e percorrida
+                  de novo, até chegar ao total, até uma passada inteira não
+                  trazer nada novo ou até ``max_passadas`` passadas, contando
+                  a primeira. Com a conta fechada na primeira, não há nova
+                  passada. ``1`` desliga as novas passadas. O portal embaralha
+                  a ordem das sentenças entre as páginas (#1089).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -398,6 +407,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             paginas=inp.paginas_normalizadas,
             tribunal=self.tribunal_name,
             retomada=retomada,
+            max_passadas=inp.max_passadas,
         )
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
