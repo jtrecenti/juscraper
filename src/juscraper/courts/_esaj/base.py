@@ -460,6 +460,9 @@ class EsajSearchScraper(HTTPScraper):
             ``pd.DataFrame`` com os resultados parseados, ou ``int`` quando
                 ``count_only=True``.
         """
+        # Uma vez por busca pública, antes da contagem e da divisão: as janelas voltam por aqui.
+        if not _DENTRO_DA_DIVISAO.get():
+            self._avisar_cobertura(endpoint, kwargs)
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
         if kwargs.get("count_only", False):
@@ -495,6 +498,14 @@ class EsajSearchScraper(HTTPScraper):
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
+
+    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
+        """Gancho: avisa quando parte das decisões pedidas não está no eSAJ; na família, não avisa.
+
+        Chamado por :meth:`_run_search` uma vez por busca, antes da contagem e da
+        divisão em janelas, com os filtros ainda sem validação. O TJSP o usa para
+        as decisões dadas no eproc.
+        """
 
     # --- cjsg -----------------------------------------------------------
 
