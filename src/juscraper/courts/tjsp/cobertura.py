@@ -16,7 +16,11 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, Literal
 
+from pydantic import TypeAdapter, ValidationError
+
 from ...utils.params import ler_data_usuario
+
+_BOOL = TypeAdapter(bool)
 
 # Primeiro dia de eproc de cada instância, pelas notícias do TJSP de 13/02/2025
 # (1º ciclo: JEC e turmas cíveis do Colégio Recursal) e de 11/06/2025 (2º ciclo:
@@ -45,7 +49,7 @@ def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, 
         endpoint: ``"cjpg"`` ou ``"cjsg"``.
         filtros: Os filtros da chamada, ainda sem validação. ``baixar_sg`` escolhe
             a instância do ``cjsg``; sem ``data_julgamento_fim``, a busca vai até
-            hoje. O fim ilegível fica para o schema recusar, sem aviso.
+            hoje. O fim ou o ``baixar_sg`` ilegível fica para o schema recusar, sem aviso.
 
     Returns:
         A mensagem do ``UserWarning``, ou ``None``.
@@ -53,7 +57,12 @@ def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, 
     if endpoint == "cjpg":
         instancia = "cjpg"
     else:
-        instancia = "segundo_grau" if filtros.get("baixar_sg", True) else "colegio_recursal"
+        # Lido como o schema lê (``"false"`` é ``False``); o valor que ele recusa fica sem aviso.
+        try:
+            segundo_grau = _BOOL.validate_python(filtros.get("baixar_sg", True))
+        except ValidationError:
+            return None
+        instancia = "segundo_grau" if segundo_grau else "colegio_recursal"
     inicio_do_eproc, no_eproc = _INSTANCIAS[instancia]
     # Sem fim, a busca vai até hoje, que já passou de todo início do eproc.
     fim_pedido = filtros.get("data_julgamento_fim")

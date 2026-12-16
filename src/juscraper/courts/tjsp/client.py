@@ -192,14 +192,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde
         24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o
         direito público desde 24/08/2026. O processo antigo levado ao eproc fica
-        no eSAJ só com os acórdãos de antes da migração. Em novembro de 2026,
-        foram 40.194 acórdãos de segundo grau no eproc, contra 63.197 no eSAJ.
-        A busca cujo intervalo de julgamento chega a 21/07/2025 (a 31/03/2025,
-        com ``baixar_sg=False``), ou que não tem fim, emite
+        no eSAJ só com os acórdãos de antes da migração. A busca cujo
+        intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com
+        ``baixar_sg=False``), ou que não tem fim, emite
         :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
         (subclasse de ``UserWarning``), uma vez por chamada. O juscraper ainda
-        não busca no eproc (issue #164); a medição está em "O que os sistemas
-        dos tribunais fazem sem avisar" (``docs/condutas-dos-sistemas.qmd``).
+        não busca no eproc (issue #164); a medição está em
+        ``docs/condutas-dos-sistemas.qmd``.
 
         Args:
             pesquisa: Termo livre buscado no acórdão/ementa. Default

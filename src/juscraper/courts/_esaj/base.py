@@ -460,8 +460,9 @@ class EsajSearchScraper(HTTPScraper):
             ``pd.DataFrame`` com os resultados parseados, ou ``int`` quando
                 ``count_only=True``.
         """
-        # Uma vez por busca pública, antes da contagem e da divisão: as janelas voltam por aqui.
-        if not _DENTRO_DA_DIVISAO.get():
+        # As janelas do auto-chunk voltam por aqui: o aviso e a conferência das datas valem para a busca pública.
+        busca_publica = not _DENTRO_DA_DIVISAO.get()
+        if busca_publica:
             self._avisar_cobertura(endpoint, kwargs)
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
@@ -472,7 +473,7 @@ class EsajSearchScraper(HTTPScraper):
         # Lido antes de ``run_auto_chunk``, que tira as datas de ``kwargs``.
         intervalo = (
             (ler_data_usuario(kwargs.get(f"{coluna_data}_inicio")), ler_data_usuario(kwargs.get(f"{coluna_data}_fim")))
-            if coluna_data and not _DENTRO_DA_DIVISAO.get()
+            if coluna_data and busca_publica
             else None
         )
         download: Callable[..., str] = getattr(self, f"{endpoint}_download")
@@ -503,8 +504,9 @@ class EsajSearchScraper(HTTPScraper):
         """Gancho: avisa quando parte das decisões pedidas não está no eSAJ; na família, não avisa.
 
         Chamado por :meth:`_run_search` uma vez por busca, antes da contagem e da
-        divisão em janelas, com os filtros ainda sem validação. O TJSP o usa para
-        as decisões dadas no eproc.
+        divisão em janelas, com os filtros ainda sem validação: o aviso sai no
+        começo da coleta longa, e também antes do erro da entrada que o schema
+        recusa. O TJSP o usa para as decisões dadas no eproc.
         """
 
     # --- cjsg -----------------------------------------------------------

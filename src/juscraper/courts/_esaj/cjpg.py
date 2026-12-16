@@ -131,17 +131,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
         filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
 
-        No TJSP, a busca traz só o que foi decidido no eSAJ. Parte do primeiro
-        grau já decide no eproc, e essas sentenças não aparecem aqui: o Juizado
-        Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda
-        Pública de 24/08 a 16/11/2026. O processo antigo levado ao eproc fica no
-        eSAJ só com as decisões de antes da migração. Em novembro de 2026, foram
-        204.614 decisões de primeiro grau no eproc, contra 399.306 no eSAJ. A
-        busca cujo intervalo de julgamento chega a 31/03/2025, ou que não tem
-        fim, emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
-        (subclasse de ``UserWarning``), uma vez por chamada. O juscraper ainda
-        não busca no eproc (issue #164); a medição está em "O que os sistemas
-        dos tribunais fazem sem avisar" (``docs/condutas-dos-sistemas.qmd``).
+        No TJSP, a busca traz só o que foi decidido no eSAJ, e não o que o
+        primeiro grau decide no eproc (o Juizado Especial Cível desde
+        31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a
+        16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite
+        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`, uma
+        vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``,
+        e o raspador do eproc, na issue #164.
 
         Args:
             pesquisa: Termo livre buscado na decisão. Default
