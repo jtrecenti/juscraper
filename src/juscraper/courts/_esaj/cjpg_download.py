@@ -30,6 +30,7 @@ from .cjpg_parse import (
     cjpg_n_pags,
     cjpg_n_results,
 )
+from .cjpg_passadas import PassadasDoCjpg, pedir_refazendo_a_busca
 from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
@@ -193,8 +194,13 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     id_processo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
+    ordenacao: str = "DESC",
 ) -> requests.Response:
     """Run the CJPG initial GET and return the raw :class:`requests.Response`.
+
+    ``ordenacao`` é a ordem das decisões pela data: ``"DESC"`` (padrão, a do
+    portal) ou ``"ASC"``, com que :class:`~.cjpg_passadas.PassadasDoCjpg`
+    procura a página que falhou em todas as tentativas.
 
     Shared by :func:`cjpg_download` (continues into paginated download) and
     by the ``count_only=True`` short-circuit in :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg`
@@ -204,9 +210,27 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     persist it to disk and the count-only path can extract ``n_results``
     from ``.text`` without an extra request.
     """
-    id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
+    query = _query_da_busca(
+        pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
+        data_inicio=data_inicio, data_fim=data_fim, ordenacao=ordenacao,
+    )
+    return session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
 
-    query = {
+
+def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
+    *,
+    pesquisa: str,
+    classe: str | None,
+    assunto: str | None,
+    vara: str | None,
+    id_processo: str | None,
+    data_inicio: str | None,
+    data_fim: str | None,
+    ordenacao: str,
+) -> dict[str, str | None]:
+    """Os parâmetros do ``cjpg/pesquisar.do``, os da página 1 e os da nova consulta das passadas."""
+    id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
+    return {
         'conversationId': '',
         'dadosConsulta.pesquisaLivre': pesquisa,
         'tipoNumero': 'UNIFICADO',
@@ -218,10 +242,8 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
         'dadosConsulta.dtInicio': data_inicio,
         'dadosConsulta.dtFim': data_fim,
         'varasTreeSelection.values': vara,
-        'dadosConsulta.ordenacao': 'DESC'
+        'dadosConsulta.ordenacao': ordenacao,
     }
-
-    return session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
 
 
 def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
@@ -256,6 +278,14 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     repetindo outra, é gravada com o motivo, e o parse a recusa
     (``cjpg_parse_manager``): o parse do diretório levanta
     ``ColetaParcialError`` com as demais.
+
+    A página que vem sem sentenças ou fora da busca (a sessão perdeu a busca)
+    é pedida de novo depois de uma nova consulta. Sem ``paginas`` (todas as
+    páginas), as decisões distintas são comparadas com o total anunciado:
+    se faltam, novas passadas pela busca, e a página que falhou em todas as
+    tentativas é procurada na busca em ordem crescente
+    (:class:`~.cjpg_passadas.PassadasDoCjpg`); se ainda faltam, um
+    ``UserWarning`` diz quantas.
 
     Com ``retomada``, as páginas vão para a pasta dela pelo laço comum
     (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), como a
@@ -303,6 +333,18 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             intervalo=intervalo,
         )
         return str(retomada.pasta)
+
+    def abrir_busca(ordenacao: str = "DESC") -> str:
+        """Abre a busca de novo na sessão (nova consulta) e devolve a página 1, ou a marca da não baixada."""
+        url = requests.Request("GET", f"{u_base}cjpg/pesquisar.do", params=_query_da_busca(
+            pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
+            data_inicio=data_inicio, data_fim=data_fim, ordenacao=ordenacao,
+        )).prepare().url
+        return _baixar_pagina(session, str(url), 1, intervalo, sleep_time)
+
+    def pedir(page: int) -> str:
+        return _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
+
     with pasta_da_chamada(download_path, "cjpg") as path:
         if n_pags == 0:
             _save_page(path, 1, r0.text)
@@ -312,19 +354,31 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         # Cada página gravada tem de ser de resultados, com linhas dentro do total
         # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
         conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
+        # Sem ``paginas``, a busca inteira: as decisões distintas contra o total anunciado (#1089).
+        passadas = (
+            PassadasDoCjpg(path, sigla, cjpg_n_results(primeira, tribunal=sigla), abrir_busca, pedir)
+            if paginas is None and n_pags > 1
+            else None
+        )
 
         first_page_in_range = 1 in paginas_list
         if first_page_in_range:
             conferencia.conferir(1, n_itens_1, chaves=chaves_1)
             _save_page(path, 1, r0.text)
+            if passadas is not None:
+                passadas.pagina_da_primeira_passada(1, r0.text)
 
         remaining = [p for p in paginas_list if p > 1]
         progresso = tqdm(
             remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
         )
         for page in progresso:
-            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
-            _save_page(path, page, _conferida(conferencia, page, pagina))
+            pagina = _conferida(conferencia, page, pedir_refazendo_a_busca(page, pedir, abrir_busca))
+            _save_page(path, page, pagina)
+            if passadas is not None:
+                passadas.pagina_da_primeira_passada(page, pagina)
+        if passadas is not None:
+            passadas.completar()
         return str(path)
 
 

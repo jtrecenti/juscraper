@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 
 from ...core.avisos import avisar
-from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
+from ...core.exceptions import ColetaParcialError
+from ...utils.params import apply_input_pipeline_search, sem_repetidos, validate_intervalo_datas
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
@@ -26,6 +27,20 @@ from .sentenca import EsajSentencaScraper
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+
+CHAVE_DA_DECISAO = "cd_documento"
+"""A coluna que identifica a decisão do cjpg: o código do documento, do link de inteiro teor (#1089).
+
+O processo (``id_processo``) não serve: um processo tem mais de uma decisão no
+cjpg (sentença e embargos de declaração, réus sentenciados em datas
+diferentes). Na medição de #1089, 530 decisões de 04/09/2023 eram de 523
+processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
+"""
+
+
+def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela do cjpg sem a linha que repete outra decisão (``cd_documento``); a linha sem ele fica."""
+    return sem_repetidos(tabela, CHAVE_DA_DECISAO)
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -124,7 +139,12 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar; se a leitura falha, ou o
+        o diretório temporário antes de retornar. Cada decisão
+        (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
+        de uma página. Sem ``paginas``, as decisões distintas são comparadas
+        com o total anunciado; se faltam, a busca é percorrida de novo (até
+        três passadas), e um ``UserWarning`` diz quantas ainda faltam depois
+        disso. Veja :meth:`cjpg_download`; se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele. Diferente do CJSG, aqui
         ``pesquisa`` aceita string vazia — o usuário pode buscar só por
@@ -384,6 +404,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o
         DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+        A decisão repetida (``cd_documento``), que a ordem instável do portal
+        põe em duas páginas e as novas passadas de :meth:`cjpg_download`
+        gravam de novo, sai, no resultado e no ``.resultado`` do erro.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
@@ -391,7 +414,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 que :meth:`cjpg_download` devolve.
 
         Returns:
-            Uma linha por processo; vazio quando o diretório não tem arquivo
+            Uma linha por decisão; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
 
         Raises:
@@ -399,7 +422,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 do portal; num diretório, a falha da página vai para o
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
+            ColetaParcialError: Parte das páginas de um diretório não pôde ser
+                lida; ``.resultado`` traz as demais, sem decisão repetida.
         """
-        return ler_pasta_do_esaj(
-            path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
-        )
+        try:
+            tabela = ler_pasta_do_esaj(
+                path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(sem_decisoes_repetidas)
+            raise
+        return sem_decisoes_repetidas(tabela)

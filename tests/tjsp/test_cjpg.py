@@ -320,7 +320,11 @@ class TestCJPGDownload1Based:
         )
         # Páginas falsas: a conferência de cada uma é testada com samples reais no contrato.
         mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_n_itens", return_value=10)
+        mocker.patch("juscraper.courts._esaj.cjpg_passadas.cjpg_n_itens", return_value=10)
         mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_chaves", return_value=[])
+        # As passadas contra o total anunciado têm contrato próprio (tests/_esaj/test_cjpg_passadas.py).
+        mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_n_results", return_value=n_pags * 10)
+        mocker.patch("juscraper.courts._esaj.cjpg_download.PassadasDoCjpg")
 
         path = cjpg_download(
             pesquisa="teste",

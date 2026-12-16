@@ -207,21 +207,25 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 **O que os sistemas fazem.** No TJRJ e no TJRR, o portal guarda a busca na sessão do navegador. Uma segunda busca, na mesma sessão, recebe o resultado da primeira.
 
+No CJPG do TJSP, o próprio total muda entre duas buscas iguais. Em 16/12/2026, a busca pelas ações penais ordinárias de 05/09/2023 anunciou 530 resultados numa sessão e 552 noutra, com a mesma primeira página; a de 04/09/2023 anunciou 521 e, depois, 531. Uma só busca de 05/09/2023 trouxe 539 sentenças diferentes, mais que os 530 anunciados antes. O mesmo portal lista uma sentença duas vezes na mesma página, e o total a conta duas vezes: em 04/09/2023, 531 resultados eram 530 sentenças.
+
 **Por que passa despercebido.** Os resultados são reais, só que de outra pergunta.
 
 **O efeito na pesquisa.** No TJRJ, 20 consultas com termos, anos e origens diferentes deram todas o mesmo total, **962**. No TJRR, uma busca filtrada para 2024 voltou com julgados de novembro de 2026.
 
-*Fontes:* [#475](https://github.com/jtrecenti/juscraper/pull/475) (TJRJ), [#611](https://github.com/jtrecenti/juscraper/pull/611) (TJRR).
+*Fontes:* [#475](https://github.com/jtrecenti/juscraper/pull/475) (TJRJ), [#611](https://github.com/jtrecenti/juscraper/pull/611) (TJRR), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) (TJSP). Por isso o juscraper não trata como erro a coleta do CJPG que fica abaixo do total: avisa quantas sentenças faltam.
 
 ### Ordem que se embaralha entre as páginas
 
 **O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos.
 
+Na consulta de sentenças de primeiro grau do TJSP (o CJPG), a lista vem em ordem de data, e as sentenças do mesmo dia não têm ordem fixa entre uma página e outra. Em 16/12/2026, a mesma busca pelas ações penais ordinárias de 04/09/2023 (531 resultados, 54 páginas) foi feita três vezes seguidas. A primeira e a terceira trouxeram 530 sentenças diferentes; a segunda, 517: 13 sentenças apareceram em duas páginas vizinhas, e outras 13 ficaram de fora. As três buscas juntas trouxeram as 530. Na busca pelas de 05/09/2023 (552 resultados), 13 sentenças das páginas 43 a 46 apareceram duas vezes, e outras 13 ficaram de fora.
+
 **Por que passa despercebido.** O total bate, e toda página vem cheia.
 
-**O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta.
+**O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta. Tirar as repetidas não basta: a planilha fica com menos linhas que o total, e quem confere só o total não vê a falta.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão). O juscraper ordena a coleta completa por um critério estável (número do documento ou data).
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam.
 
 ### Página que se repete
 
@@ -254,6 +258,16 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 **O efeito na pesquisa.** Numa coleta de 7.262 acórdãos criminais do TJSP, 52% vieram com o início repetido. Isso distorce a contagem de tamanho, a busca de duplicatas e a classificação automática de resultados.
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
+
+### Linha de sentença sem a sentença
+
+**O que o sistema faz.** Na consulta de sentenças de primeiro grau do TJSP (o CJPG), parte das linhas vem sem o texto da decisão. No piloto do tjsp-criminal (ações penais ordinárias de 04/09/2023, novembro de 2026), 28% das linhas vieram assim, e as que a pesquisadora abriu eram certidões de trânsito em julgado. Em 16/12/2026, foram 151 de 530 linhas (28,5%) nas ações penais ordinárias de 04/09/2023 e 180 de 539 (33,4%) nas de 05/09/2023.
+
+**Por que passa despercebido.** A linha traz processo, classe, assunto, juiz, vara e data, como as demais.
+
+**O efeito na pesquisa.** Quem conta sentenças pelo número de linhas conta também documentos que não são sentença. Quem classifica o resultado pelo texto perde perto de um terço das linhas sem saber o que elas são.
+
+*Fontes:* o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima (README, "O que os testes mostraram"), e [#1089](https://github.com/jtrecenti/juscraper/issues/1089). O juscraper entrega essas linhas como vieram, com o texto vazio; o código do documento (`cd_documento`) abre o arquivo com `baixar_sentenca`.
 
 ### Movimentações atrás de um botão
 
