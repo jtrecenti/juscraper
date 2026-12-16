@@ -639,11 +639,10 @@ def cjsg_download(
     escolha = _abrir_busca(request_fn, inp, sleep_time)
     no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
     com_documentos = escolha.com_documentos(rotulos)
-    # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto, pela mesma regra; com retomada,
-    # o caminho é o da sessão que começou a pasta, o mesmo que baixar_com_teto lê de novo.
+    # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto.
     dividida = busca.passa_do_alcance(escolha.soma) and paginas is None and inp.auto_chunk
-    if retomada is not None:
-        dividida = retomada.manter_divisao(dividir=dividida)
+    if retomada is not None and retomada.tem_divisao:
+        dividida = True
     if no_teto and not dividida:
         _avisar_tipo_zerado_no_teto(rotulos, com_documentos)
     baixadas = [

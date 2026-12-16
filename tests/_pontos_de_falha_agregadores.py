@@ -10,7 +10,6 @@ das derivadas abaixo, que só leem ``destino_da_falha`` e ``repetir_resolve``.
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import jwt
@@ -21,19 +20,11 @@ import requests
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.falcao._checkpoint import coletar_na_pasta_antiga
-from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.aggregators.pdpj.download import paginar_pesquisa, pesquisa_sem_registro
-from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import notas_do_erro
 from tests._amostras_de_falha import (
     ENCERRA,
-    JUNTA,
     LINHA,
-    NOTA,
-    SEM_NOTA,
     Ponto,
-    esperado_na_nota,
     esperado_na_pagina,
     esperado_no_lote,
     esperado_sem_encerramento,
@@ -42,13 +33,6 @@ from tests._amostras_de_falha import (
     sobe_ou,
 )
 from tests._helpers import load_sample
-
-
-def esperado_na_pasta_antiga(exc: BaseException) -> str:
-    """A pasta antiga do Falcão: o ``ColetaParcialError`` de dentro é juntado; as demais seguem a nota."""
-    if isinstance(exc, ColetaParcialError):
-        return JUNTA
-    return esperado_na_nota(exc)
 
 
 def _resposta(url: str, corpo: str | bytes, content_type: str = "application/json") -> requests.Response:
@@ -105,38 +89,6 @@ def _parse_pagina(exc: BaseException, _request: pytest.FixtureRequest, monkeypat
     parse_pagina = datajud_client._parse_pagina  # noqa: SLF001 - o ponto da matriz é a função interna
     subiu = sobe_ou(exc, lambda: parse_pagina({}, mostrar_movs=False, diagnostico="página 2"))
     return subiu or LINHA
-
-
-# ---------------------------------------------------------------------------
-# Falcão
-# ---------------------------------------------------------------------------
-
-
-def _coletar_na_pasta_antiga(
-    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> str:
-    """A coleta na pasta antiga levanta ``exc``: observa se sobe, com ou sem a nota que manda repetir."""
-    tmp_path: Path = request.getfixturevalue("tmp_path")
-    inp = InputListarDecisoesFalcao(pesquisa="dano", retomada=str(tmp_path / "pasta"), ordenacao="menos_recente")
-
-    try:
-        with sem_espera_nem_aviso(monkeypatch):
-            coletar_na_pasta_antiga(
-                inp,
-                {"colecao": "acordaos", "q": "dano"},
-                dividir=False,
-                coletar=levantar(exc),
-                coletar_dividindo=levantar(exc),
-            )
-    except BaseException as erro:
-        notas = " ".join(notas_do_erro(erro))
-        com_nota = "Repita a chamada com a mesma retomada=" in notas
-        if erro is exc:
-            return NOTA if com_nota else SEM_NOTA
-        if isinstance(erro, ColetaParcialError) and erro.falhas is getattr(exc, "falhas", None) and com_nota:
-            return JUNTA
-        raise
-    return LINHA
 
 
 # ---------------------------------------------------------------------------
@@ -248,9 +200,6 @@ PONTOS: dict[str, Ponto] = {
     "aggregators/datajud/client.py:DatajudScraper._contar_alias": Ponto(esperado_no_lote, _contar_processos),
     "aggregators/datajud/client.py:DatajudScraper._buscar_pedaco": Ponto(esperado_na_pagina, _buscar_pedaco),
     "aggregators/datajud/client.py:_parse_pagina": Ponto(esperado_na_pagina, _parse_pagina),
-    "aggregators/falcao/_checkpoint.py:coletar_na_pasta_antiga": Ponto(
-        esperado_na_pasta_antiga, _coletar_na_pasta_antiga
-    ),
     "aggregators/jusbr/client.py:_tentar": Ponto(esperado_no_lote, _jusbr_tentar),
     "aggregators/pdpj/client.py:PdpjScraper._consultar_processo": Ponto(esperado_no_lote, _pdpj_consultar_processo),
     "aggregators/pdpj/download.py:buscar_conteudo": Ponto(esperado_no_lote, _pdpj_buscar_conteudo),

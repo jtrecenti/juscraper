@@ -50,12 +50,6 @@ PERMITIDOS: dict[str, str] = {
         "aviso sobre a coleta, e não sobre a entrada: sai só nos caminhos que juntam páginas "
         "(o schema não sabe se a busca vai paginar)"
     ),
-    "aggregators/falcao/client.py::FalcaoScraper._baixar if _checkpoint.pasta_antiga(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
-    ),
-    "courts/stf/client.py::STFScraper.listar_decisoes if pasta_legada(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
-    ),
 }
 
 

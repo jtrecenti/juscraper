@@ -26,9 +26,9 @@ import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...utils.pagination.retomada import (
-    MANIFESTO,
     Retomada,
     baixar_com_retomada,
+    e_pasta_de_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -428,7 +428,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
                 :func:`~.cpopg_parse.cpopg_parse_manager`.
         """
-        if (Path(path) / MANIFESTO).is_file():
+        if e_pasta_de_retomada(path):
             vazias = {
                 nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in tabelas_vazias().items()
             }

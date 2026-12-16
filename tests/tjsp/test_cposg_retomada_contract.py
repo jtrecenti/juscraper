@@ -7,7 +7,8 @@ o motivo da falha fica no índice dela.
 """
 from __future__ import annotations
 
-import json
+import contextlib
+import sqlite3
 
 import pandas as pd
 import pytest
@@ -93,15 +94,17 @@ def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjsp, tmp_
 
 
 @responses.activate
-def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_indice(tjsp, tmp_path):
+def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_banco(tjsp, tmp_path):
     _registrar(CNJ_SEM_INFORMACOES)
     _registrar(CNJ, requests.ConnectionError("caiu"))
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match=f"{CNJ}: conexao"):
         primeira = tjsp.cposg([CNJ_SEM_INFORMACOES, CNJ], retomada=pasta)
     assert primeira["motivo_falha"].tolist() == ["nao_encontrado", "conexao"]
-    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [linha.get("motivo") for linha in indice] == ["nao_encontrado", "conexao"]
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        sql = "SELECT motivo FROM unidades WHERE ordem_tabela = 0 ORDER BY numero"
+        motivos = [linha[0] for linha in con.execute(sql)]
+    assert motivos == ["nao_encontrado", "conexao"]
     assert not list(pasta.rglob("falhas_download.json"))
 
     responses.reset()

@@ -41,8 +41,6 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 PERMITIDOS = {
     # Data do portal (ISO na resposta) escrita na tabela.
     ("courts/_pje_api/parse.py", "_data_iso_para_br"),
-    # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
-    ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_coleta.py", "_bound"),
     # Limites das janelas filhas que a própria coleta gravou na pasta da retomada (``AAAA-MM-DD``).
