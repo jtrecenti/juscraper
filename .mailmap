@@ -1,0 +1,14 @@
+# Junta os e-mails de cada pessoa num só e liga cada um ao login do GitHub,
+# que scripts/gerar_contribuidores.py tira do e-mail canônico (o noreply do
+# GitHub, ID+login@users.noreply.github.com). Com conta renomeada, o noreply
+# antigo leva o login antigo: a linha aqui aponta para o login de hoje.
+# Formato: Nome canônico <e-mail canônico> <e-mail do commit>.
+Julio Trecenti <1425970+jtrecenti@users.noreply.github.com> <julio.trecenti@gmail.com>
+Bruno da Cunha de Oliveira <11776829+bdcdo@users.noreply.github.com> <brunodcdo@pm.me>
+Bruno da Cunha de Oliveira <11776829+bdcdo@users.noreply.github.com> <bruno.dcdo@gmail.com>
+Bruno da Cunha de Oliveira <11776829+bdcdo@users.noreply.github.com> <bruno.oliveira.pgsp@gmail.com>
+Victor Melo <123128471+vihumelo@users.noreply.github.com> <victordimelo@gmail.com>
+Victor Melo <123128471+vihumelo@users.noreply.github.com> <123128471+vihumelo@users.noreply.github.com>
+biabrajal <150430761+biabrajal@users.noreply.github.com> <bia.brajal@gmail.com>
+Tiago Fernandes Tavares <3904558+tiagoft@users.noreply.github.com> <tiagoft@gmail.com>
+Thaís Lima <358466364+thaislimaf@users.noreply.github.com> <358466364+thaislimaf15-eng@users.noreply.github.com>
