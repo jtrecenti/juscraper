@@ -263,7 +263,7 @@ class CountOnlyMixin(BaseModel):
     Multi-janela: se ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
     excede o teto do tribunal (eSAJ: 1 ano), o metodo itera as janelas
     disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e **soma
-    as contagens**. Soma bruta — sem dedup por ``cd_acordao``/``id_processo``.
+    as contagens**. Soma bruta — sem dedup por ``cd_acordao``/``cd_documento``.
     Util para estimativa de wall-clock; pode divergir de ``len(cjsg(...))``
     no caminho normal quando ha documentos republicados (mesma chave em
     janelas distintas).

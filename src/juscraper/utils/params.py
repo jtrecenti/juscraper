@@ -481,11 +481,17 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
 
     A regra da divisão em janelas do eSAJ, com e sem ``retomada``
-    (:func:`run_chunked_search` e ``_esaj/retomada.py::JanelasNaRetomada``).
+    (:func:`run_chunked_search` e ``_esaj/retomada.py::JanelasNaRetomada``), e
+    das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
+    fica: sem o identificador, nada diz que ela repete outra, como na
+    conferência de páginas (``ConferenciaDePaginas``).
     """
     if chave not in tabela.columns:
         return tabela
-    return tabela.drop_duplicates(subset=[chave], keep="first").reset_index(drop=True)
+    valores = tabela[chave]
+    com_chave = valores.notna() & (valores.astype(str).str.strip() != "")
+    repetida = com_chave & valores.where(com_chave).duplicated(keep="first")
+    return tabela[~repetida].reset_index(drop=True)
 
 
 def _baixar_janelas(

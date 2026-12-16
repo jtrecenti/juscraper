@@ -179,7 +179,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 * ``auto_chunk`` (bool): Default ``True``. Quando o
                   intervalo ``data_julgamento_*`` excede 1 ano,
                   divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``id_processo``. Veja a seção
+                  concatena com dedup por ``cd_documento``. Veja a seção
                   "Auto-chunking" abaixo.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
                   faz só o GET inicial, extrai o total de resultados via
@@ -187,7 +187,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   ``pd.DataFrame``. Útil pra estimar wall-clock antes de
                   coleta longa (issue #92). Com ``auto_chunk=True`` +
                   janela > 1 ano, itera janelas disjuntas e soma —
-                  soma bruta (sem dedup por ``id_processo``). ``paginas``
+                  soma bruta (sem dedup por ``cd_documento``). ``paginas``
                   e ignorado (emite ``UserWarning``).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
@@ -241,7 +241,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
             :class:`~juscraper.schemas.AutoChunkMixin`) e o intervalo
             ``data_julgamento_*`` exceder 1 ano, a busca é dividida em
             janelas internas, baixadas e concatenadas com dedup por
-            ``id_processo``. Janela que falha levanta
+            ``cd_documento`` (antes, ``id_processo``, que deixava só a primeira
+            decisão do processo com decisões em janelas diferentes). Janela que falha levanta
             :class:`~juscraper.core.exceptions.ColetaParcialError`, com as
             janelas que passaram em ``.resultado``. ``auto_chunk=True`` + ``paginas != None``
             em janela > 1 ano e :class:`ValueError`.
@@ -251,7 +252,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         return self._run_search(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
-            dedup_key="id_processo",
+            dedup_key=CHAVE_DA_DECISAO,
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
