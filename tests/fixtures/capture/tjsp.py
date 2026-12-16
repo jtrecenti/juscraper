@@ -33,7 +33,7 @@ from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.core.html import css_select, parse_html
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.courts._esaj.cpopg_parse import _split_party_cell
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
@@ -44,6 +44,7 @@ from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_
 from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
+from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
 from ._util import (
     build_session,
     capture_acordao_samples,
@@ -402,6 +403,42 @@ def capture_cpopg_outros_assuntos() -> None:
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
 
 
+# Ação penal com 6 partes, 3 na tabela principal, e três réus com a marca
+# "Réu Preso" (16/12/2026).
+CPOPG_CNJ_REU_PRESO = "1505615-65.2026.8.26.0395"
+# Ação penal extinta (2006) cuja página não mostra o réu, só o Autor e dois
+# advogados em linhas soltas, com o rótulo "Advogado" (16/12/2026).
+CPOPG_CNJ_REU_OCULTO = "0013603-76.2006.8.26.0408"
+# Rótulos da parte acusada, como no ``RE_TIPO_REU`` do tjsp-criminal.
+_TIPO_REU = re.compile(
+    r"^(r[ée]us?|r[ée]s|acusad|averiguad|indiciad|denunciad|querelad|autora? do fato|investigad|flagrantead"
+    r"|conduzid|sentenciad|apenad|executad)",
+    re.I,
+)
+
+
+def com_reu_oculto(doc: HtmlElement) -> None:
+    """Recusa a página que mostra o réu ou que não traz a defesa em linha solta.
+
+    Raises:
+        RuntimeError: Alguma parte tem rótulo de réu, ou nenhuma linha tem o rótulo "Advogado".
+    """
+    tipos = [element_text(rotulo, strip=True) for rotulo in css_select(doc, "span.tipoDeParticipacao")]
+    if any(_TIPO_REU.match(tipo) for tipo in tipos):
+        raise RuntimeError(f"a página mostra o réu: {tipos}")
+    if not any(tipo.startswith("Advogad") for tipo in tipos):
+        raise RuntimeError(f"a página não traz a defesa em linha solta: {tipos}")
+
+
+def capture_cpopg_partes_criminais() -> None:
+    """Grava ``cpopg/search_reu_preso.html`` e ``cpopg/search_reu_oculto.html``.
+
+    Ver :func:`~._esaj_cpopg.capture_cpopg_partes`.
+    """
+    capture_cpopg_partes("tjsp", CPOPG_CNJ_REU_PRESO, "search_reu_preso.html", com_reu_preso)
+    capture_cpopg_partes("tjsp", CPOPG_CNJ_REU_OCULTO, "search_reu_oculto.html", com_reu_oculto)
+
+
 # ---------- cposg html ---------------------------------------------------
 
 def capture_cposg_html(cnj: str) -> None:
@@ -739,8 +776,8 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
-            "acordao", "documentos", "arvores",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
+            "cpopg_partes_criminais", "cposg_html", "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -752,6 +789,7 @@ def main() -> None:
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
+        ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),
