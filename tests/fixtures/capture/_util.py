@@ -337,6 +337,25 @@ def dump(path: Path, data: bytes) -> None:
     gravar(path, data)
 
 
+def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterable[Iterable[str]]) -> None:
+    """Grava ``arquivos`` em ``dest``, os de cada processo pseudonimizados juntos.
+
+    Cada item de ``processos`` traz os nomes dos arquivos de um processo: eles
+    citam as mesmas pessoas, e nem todos trazem a tabela de partes (a lista da
+    busca, a peça). Os outros arquivos vão cada um num lote. Nada é gravado se
+    algum lote é recusado.
+    """
+    lotes = [list(processo) for processo in processos]
+    no_processo = {nome for processo in lotes for nome in processo}
+    lotes += [[nome] for nome in arquivos if nome not in no_processo]
+    with lote_pseudonimizado():
+        for lote in lotes:
+            with lote_pseudonimizado():
+                for nome in lote:
+                    dump(dest / nome, arquivos[nome])
+                    logger.info("%s (%d bytes)", dest / nome, len(arquivos[nome]))
+
+
 def capture_cjsg_samples(
     tribunal: str,
     base_url: str,
@@ -441,58 +460,67 @@ def capture_acordao_samples(
     itself is not saved: the tests only need a body starting with ``%PDF``.
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
     cases exist to capture the error pages. Each scenario folder is emptied
-    before its first case: a document or page the portal renumbered would
-    otherwise stay registered in the contracts next to the new capture.
+    once every case is captured and pseudonymized, right before the new files
+    are written: a document or page the portal renumbered would otherwise stay
+    registered in the contracts next to the new capture.
     """
     casos = list(casos)
-    for cenario in dict.fromkeys(c for c, _, _ in casos):
-        for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
-            antigo.unlink()
-    for cenario, cnj, data_julgamento in casos:
-        dest = samples_dir_for(tribunal, f"acordao/{cenario}")
-        paginas: dict[str, int] = {}
-        ultimo_documento: list[str] = []
+    # O lote de fora recebe as páginas já pseudonimizadas de cada caso e só grava
+    # se todos passarem; até lá, os samples antigos ficam.
+    with lote_pseudonimizado():
+        for cenario, cnj, data_julgamento in casos:
+            _capturar_caso_de_acordao(tribunal, cenario, cnj, data_julgamento)
+        for cenario in dict.fromkeys(c for c, _, _ in casos):
+            for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
+                antigo.unlink()
 
-        def _gravar(
-            resposta: requests.Response,
-            *_args: object,
-            _dest: Path = dest,
-            _paginas: dict[str, int] = paginas,
-            _ultimo: list[str] = ultimo_documento,
-            **_kwargs: object,
-        ) -> None:
-            url = urlparse(resposta.request.url or "")
-            query = {k: v[0] for k, v in parse_qs(url.query).items()}
-            rota = url.path.rsplit("/", 1)[-1]
-            if rota == "search.do":
-                nome = "search.html"
-            elif rota == "show.do":
-                nome = f"show_{query['processo.codigo']}.html"
-            elif rota == "carregarMovimentacoesAjax.do":
-                cd = query["cdProcesso"]
-                indice = _paginas[cd] = _paginas.get(cd, -1) + 1
-                nome = f"movimentacoes_{cd}_{indice}.html"
-            elif rota == "verificarAcessoMovimentacao.do":
-                _ultimo[:] = [query["cdDocumento"]]
-                nome = f"verificar_acesso_{query['cdProcesso']}_{query['cdDocumento']}.html"
-            elif rota == "abrirDocumentoEdt.do":
-                nome = f"pasta_{query['cdProcesso']}_{_ultimo[0]}.html"
-            else:
-                return
-            dump(_dest / nome, resposta.content)
 
-        scraper = jus.scraper(tribunal)
-        scraper.session.hooks["response"].append(_gravar)
-        # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
-        with lote_pseudonimizado():
-            try:
-                caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
-                logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
-            except AcordaoIndisponivelError as erro:
-                logger.info(
-                    "[%s] acordao/%s: %s %s -> %s: %s",
-                    tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro,
-                )
+def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgamento: str) -> None:
+    """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
+    dest = samples_dir_for(tribunal, f"acordao/{cenario}")
+    paginas: dict[str, int] = {}
+    ultimo_documento: list[str] = []
+
+    def _gravar(
+        resposta: requests.Response,
+        *_args: object,
+        _dest: Path = dest,
+        _paginas: dict[str, int] = paginas,
+        _ultimo: list[str] = ultimo_documento,
+        **_kwargs: object,
+    ) -> None:
+        url = urlparse(resposta.request.url or "")
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        rota = url.path.rsplit("/", 1)[-1]
+        if rota == "search.do":
+            nome = "search.html"
+        elif rota == "show.do":
+            nome = f"show_{query['processo.codigo']}.html"
+        elif rota == "carregarMovimentacoesAjax.do":
+            cd = query["cdProcesso"]
+            indice = _paginas[cd] = _paginas.get(cd, -1) + 1
+            nome = f"movimentacoes_{cd}_{indice}.html"
+        elif rota == "verificarAcessoMovimentacao.do":
+            _ultimo[:] = [query["cdDocumento"]]
+            nome = f"verificar_acesso_{query['cdProcesso']}_{query['cdDocumento']}.html"
+        elif rota == "abrirDocumentoEdt.do":
+            nome = f"pasta_{query['cdProcesso']}_{_ultimo[0]}.html"
+        else:
+            return
+        dump(_dest / nome, resposta.content)
+
+    scraper = jus.scraper(tribunal)
+    scraper.session.hooks["response"].append(_gravar)
+    # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
+    with lote_pseudonimizado():
+        try:
+            caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
+            logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
+        except AcordaoIndisponivelError as erro:
+            logger.info(
+                "[%s] acordao/%s: %s %s -> %s: %s",
+                tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro,
+            )
 
 
 class _ComCpopg(Protocol):
@@ -680,6 +708,14 @@ def _primeira_peca(detalhe: str, rotulo: str) -> tuple[str, str]:
     if not pecas:
         raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
     return pecas[0]
+
+
+# Os arquivos de cada processo do cpopg do PJe (trf5.py e tjpe_cpopg.py): a busca e o
+# detalhe do processo encontrado; o detalhe, a página 2 das movimentações e a peça do paginado.
+PROCESSOS_DO_CPOPG_PJE = (
+    ("search_one_result.html", "detail_normal.html"),
+    ("detail_paginated.html", "movs_page_2.html", "peca.html"),
+)
 
 
 def capturar_pecas(

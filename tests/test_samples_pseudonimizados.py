@@ -22,6 +22,7 @@ from tests.fixtures.capture._pseudonimizar import (
     _casa,
     familias_de,
     fica_no_sample,
+    nomes_antes_da_oab,
     nomes_reais,
     pdf_ficticio,
     pseudonimizar_lote,
@@ -130,6 +131,25 @@ def test_troca_o_nome_em_toda_grafia() -> None:
     assert trocar(texto) == "Parte Ficticia 1; Parte Ficticia 1; Advogado Ficticio 1 (OAB 000000/SP)"
 
 
+def test_nome_nao_troca_o_fim_de_outro_nome() -> None:
+    assert Pseudonimizador(["Ana Silva"])("Joana Silva e Ana Silva") == "Joana Silva e Parte Ficticia 1"
+
+
+def test_numeracao_continua_depois_dos_ficticios_do_lote() -> None:
+    """No sample já pseudonimizado, o nome novo não repete um fictício que já está lá."""
+    trocar = Pseudonimizador()
+    trocar.continuar_depois_de("Parte Ficticia 2 e Advogado Ficticio 6")
+    trocar.adicionar(["Joana Exemplar Teixeira"], ["Otavio Zanetti Quintela"])
+
+    assert trocar("Joana Exemplar Teixeira; Otavio Zanetti Quintela") == "Parte Ficticia 3; Advogado Ficticio 7"
+
+
+def test_advogado_tratado_por_doutor_antes_da_oab() -> None:
+    texto = "nomeio o Dr. Otavio Z. Quintela, OAB/RJ 43.973, para a defesa dativa"
+
+    assert nomes_antes_da_oab(texto) == ["Otavio Z. Quintela"]
+
+
 def test_sobra_do_nome_trocado_aparece_na_conferencia() -> None:
     trocar = Pseudonimizador(["Otavio Zanetti Quintela"])
     trocado = trocar("Autor: Otavio Zanetti Quintela. Certidão: intimado o Sr. Quintela.")
@@ -148,12 +168,35 @@ def test_palavra_do_nome_so_e_neutra_dentro_do_trecho_neutro() -> None:
     assert trocar.sobras(trocar("Foro de S&atilde;o Jos&eacute; do Rio Preto"), neutros=[foro]) == []
 
 
+def test_trecho_neutro_curto_nao_apaga_pedaco_de_sobrenome() -> None:
+    """O " da " entre tags da ajuda do eSAJ não tira o "da" de "Almeida" da conferência."""
+    trocar = Pseudonimizador(["Otavio Almeida"])
+
+    assert trocar.sobras(trocar("Intimado o Sr. Almeida."), neutros=[" da ", "Almeida Junior Ltda"]) == ["Almeida"]
+
+
 def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
     texto = "CPF 123.456.789-09, CPF nº 12345678909, OAB/SP 123.456, máscara 999.999.999-99, OAB 000001"
 
     assert zerar_documentos(texto) == (
         "CPF 000.000.000-00, CPF nº 00000000000, OAB/SP 000.000, máscara 999.999.999-99, OAB 000001"
     )
+
+
+@pytest.mark.parametrize(
+    ("oab", "zerada"),
+    [
+        ("(OAB 123/SP)", "(OAB 000/SP)"),
+        ("OAB GO11125-A", "OAB GO00000-A"),
+        ("OAB/PE nº 43.210", "OAB/PE nº 00.000"),
+        ("OAB: MG 12.345", "OAB: MG 00.000"),
+        ("OAB-SP 123.456", "OAB-SP 000.000"),
+        ("OAB SP-123456", "OAB SP-000000"),
+        ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
+    ],
+)
+def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
+    assert zerar_documentos(oab) == zerada
 
 
 @pytest.mark.parametrize(
@@ -169,8 +212,9 @@ def test_ente_empresa_e_ficticio_ficam(nome: str) -> None:
     assert fica_no_sample(nome)
 
 
-# A firma individual leva o nome do dono e sai como a pessoa.
-@pytest.mark.parametrize("nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME"])
+# A firma individual leva o nome do dono e sai como a pessoa; "Sa" sem ponto é sobrenome,
+# e "Edes" não é uma sequência de papéis ("e", "des").
+@pytest.mark.parametrize("nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME", "JOAO DE SA", "Edes Prado"])
 def test_pessoa_fisica_e_firma_individual_saem(nome: str) -> None:
     assert not fica_no_sample(nome)
 
@@ -183,3 +227,8 @@ def test_pdf_ficticio_guarda_o_cabecalho_do_original() -> None:
     assert pdf.startswith(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
     assert MARCA_DO_PDF_FICTICIO in pdf
     assert b"Joana" not in pdf
+
+
+def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
+    assert pdf_ficticio(b"%PDF-1.4\r%\xe2\xe3\xcf\xd3\r1 0 obj").startswith(b"%PDF-1.4\r%\xe2\xe3\xcf\xd3\r1 0 obj\n<<")
+    assert pdf_ficticio(b"%PDF-1.4\n1 0 obj\n(Joana)").startswith(b"%PDF-1.4\n1 0 obj\n<<")

@@ -44,8 +44,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.captcha import exigir_captcha
 from juscraper.courts.tjmg.cposg_download import CAPTCHA_CPOSG
 
-from ._pseudonimizar import lote_pseudonimizado
-from ._util import dump, request_fn_da_sessao, samples_dir_for
+from ._util import dump_por_processo, request_fn_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -119,10 +118,11 @@ def capturar(dest: Path) -> None:
     faltantes = sorted(esperados - capturados.keys())
     if faltantes:
         raise SystemExit(f"TJMG cposg: samples nao gravados (falha na consulta?): {faltantes}")
-    # As páginas de resultado citam os nomes das páginas de partes.
-    with lote_pseudonimizado():
-        for nome, conteudo in capturados.items():
-            dump(dest / nome, conteudo)
+    # A página de resultado de cada caso cita os nomes das páginas de partes dele.
+    processos = [
+        [f"resultado_{cenario}.html", *(f"{nome}.html" for nome in partes.values())] for cenario, _, partes in CASOS
+    ]
+    dump_por_processo(dest, capturados, processos)
 
 
 def main() -> None:

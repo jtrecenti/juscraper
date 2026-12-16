@@ -60,7 +60,7 @@ ENTE_PUBLICO = re.compile(
 # Pessoa jurídica de direito privado, que também fica. A firma individual
 # (ME, EPP, EIRELI, MEI) não entra: o nome dela é o do dono.
 PESSOA_JURIDICA = re.compile(
-    r"\bltda\b|\bs[./]?a\.?$|\bs/a\b|\bs\.a\.|\bbanco\b|\bcompanhia\b|\bcia\b|\bcooperativa\b|\bassocia[çc][ãa]o\b"
+    r"\bltda\b|\bs[./]a\b\.?|\bbanco\b|\bcompanhia\b|\bcia\b|\bcooperativa\b|\bassocia[çc][ãa]o\b"
     r"|\bsindicato\b|\bfunda[çc][ãa]o\b|\bcondom[íi]nio\b|\bseguros?\b|\bsociedade\b|\bclube\b|\bhospital\b"
     r"|\bigreja\b|\bconstrutora\b|\badvogados\b|linhas a[ée]reas|\btransportes?\b|\bempreendimentos\b"
     r"|\bparticipa[çc][õo]es\b|\bimobili[áa]ria\b|\beditora\b|\bincorporadora\b|\bsupermercados?\b|\bdistribuidora\b|\bcom[ée]rcio\b|\bind[úu]stria\b|\bservi[çc]os\b|\bempresa\b",
@@ -81,7 +81,7 @@ _PAPEL = (
     r"|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|\d+"
 )
 JA_PROTEGIDO = re.compile(
-    rf"^(?:.*\b(?:{_FICTICIO})\b.*|(?:(?:{_PAPEL})\s*)+|\[?(?:redigido|redacted|pii_redacted)\]?|(?:[A-ZÀ-Ý]?\.\s*)+)$",
+    rf"^(?:.*\b(?:{_FICTICIO})\b.*|(?:(?:{_PAPEL})(?:\s+|$))+|\[?(?:redigido|redacted|pii_redacted)\]?|(?:[A-ZÀ-Ý]?\.\s*)+)$",
     re.I,
 )
 # Sobrenomes que também são palavras comuns das páginas ("danos morais", "prazo de 15 dias"),
@@ -113,8 +113,10 @@ ADVOGADO_PUBLICACAO = re.compile(r"([^,:()\n>]+?) \(OAB \d+/")
 CPF = re.compile(r"(?<![\w.])[\d*X]{3}\.[\d*X]{3}\.[\d*X]{3}-[\d*X]{2}(?![\w])")
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230".
 CPF_SOLTO = re.compile(r"(\bCPF\s*(?:n[º°o.]*)?\s*:?\s*)(\d{11})\b")
-# Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB: MG 12.345".
-OAB = re.compile(r"(\bOAB\s*[:/]?\s*(?:n[º°o.]*\s*)?(?:[A-Z]{2}\s*)?)(\d[\d.]*)")
+# Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB: MG 12.345", "OAB SP-123456".
+OAB = re.compile(r"(\bOAB\s*[:/-]?\s*(?:[A-Z]{2}\b\s*-?\s*)?(?:n[º°o.]*\s*)?(?:[A-Z]{2}\s*-?\s*)?)(\d[\d.]*)")
+# Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
+OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
 
 
 def fica_no_sample(nome: str) -> bool:
@@ -169,6 +171,7 @@ def zerar_documentos(texto: str) -> str:
     # A máscara de campo dos formulários ("999.999.999-99") não é CPF.
     texto = CPF.sub(lambda m: m.group(0) if set(re.sub(r"\D", "", m.group(0))) == {"9"} else _zerar(m.group(0)), texto)
     texto = CPF_SOLTO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+    texto = OAB_JSON.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
     # O número de uma só casa diferente de zero ("000001") já é fictício e fica.
     return OAB.sub(lambda m: m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2)), texto)
 
@@ -198,6 +201,12 @@ class Pseudonimizador:
         self._contagem = {"Parte Ficticia": 0, "Advogado Ficticio": 0}
         self.adicionar(partes, representantes)
 
+    def continuar_depois_de(self, texto: str) -> None:
+        """Numera os nomes novos depois dos fictícios que ``texto`` já traz (sample já pseudonimizado)."""
+        for rotulo in self._contagem:
+            numeros = [int(numero) for numero in re.findall(rf"{rotulo} (\d+)", texto)]
+            self._contagem[rotulo] = max([self._contagem[rotulo], *numeros])
+
     def adicionar(self, partes: Iterable[str] = (), representantes: Iterable[str] = ()) -> None:
         """Acrescenta nomes à troca (os já conhecidos mantêm o fictício)."""
         for nomes, rotulo in ((partes, "Parte Ficticia"), (representantes, "Advogado Ficticio")):
@@ -217,9 +226,7 @@ class Pseudonimizador:
     def __call__(self, texto: str) -> str:
         """``texto`` com os nomes trocados e os CPFs e OABs zerados."""
         for real in sorted(self.trocas, key=len, reverse=True):
-            # O nome de mais de uma palavra também vale colado à anterior ("CONTRAMARCOS DE SOUZA").
-            antes = "" if " " in real else r"(?<!\w)"
-            texto = re.sub(rf"{antes}{padrao_do_nome(real)}(?!\w)", self.trocas[real], texto, flags=re.I)
+            texto = re.sub(rf"(?<!\w){padrao_do_nome(real)}(?!\w)", self.trocas[real], texto, flags=re.I)
         return zerar_documentos(texto)
 
     def palavras(self, ignorar: Iterable[str] = ()) -> set[str]:
@@ -254,12 +261,21 @@ _TRECHO_MAXIMO = 300
 
 
 def _sem_trechos(texto: str, trechos: Iterable[str]) -> str:
-    """``texto`` sem os ``trechos``, com ou sem acento e em entidade HTML."""
-    for trecho in sorted({trecho.strip() for trecho in trechos} - {""}, key=len, reverse=True):
+    """``texto`` sem os ``trechos`` inteiros, com ou sem acento e em entidade HTML.
+
+    Trecho de menos de quatro letras (o " da " entre tags) não sai: tiraria o
+    pedaço de um sobrenome ("Almeida") da conferência.
+    """
+    for trecho in sorted({trecho.strip() for trecho in trechos}, key=len, reverse=True):
+        if len(trecho) < 4:
+            continue
         if trecho in texto:
-            texto = texto.replace(trecho, " ")
+            padrao = re.escape(trecho)
         elif len(trecho) <= _TRECHO_MAXIMO:
-            texto = re.sub(padrao_do_nome(trecho), " ", texto, flags=re.I)
+            padrao = padrao_do_nome(trecho)
+        else:
+            continue
+        texto = re.sub(rf"(?<!\w){padrao}(?!\w)", " ", texto, flags=re.I)
     return texto
 
 
@@ -407,11 +423,21 @@ _NOME_ANTES_DO_CPF = re.compile(
     rf"({_PALAVRA_DE_NOME}(?:\s+(?:d[aeo]s?\s+|e\s+)?{_PALAVRA_DE_NOME}){{1,8}})\s*,?\s*(?:-\s*)?(?:CPF|C\.P\.F\.|CNPJ)"
 )
 _PAPEL_NO_INICIO = re.compile(rf"^(?:(?:{_PAPEL})\s+)+", re.I)
+# Advogado citado em texto livre com a OAB logo depois: "nomeio o Dr. Fulano A. de Tal, OAB/RJ 43.973".
+_PALAVRA_OU_INICIAL = rf"(?:{_PALAVRA_DE_NOME}|[A-ZÀ-Ý]\.)"
+_NOME_ANTES_DA_OAB = re.compile(
+    rf"\bDra?\.?\s+({_PALAVRA_OU_INICIAL}(?:\s+(?:d[aeo]s?\s+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*,?\s*\(?OAB\b"
+)
 
 
 def nomes_antes_do_cpf(texto: str) -> list[str]:
     """Nomes seguidos do CPF (ou do CNPJ da firma individual) em qualquer ponto do texto."""
     return [_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(html.unescape(texto))]
+
+
+def nomes_antes_da_oab(texto: str) -> list[str]:
+    """Nomes de advogado tratados por "Dr."/"Dra." e seguidos da OAB, em qualquer ponto do texto."""
+    return _NOME_ANTES_DA_OAB.findall(html.unescape(texto))
 
 
 def _sem_neutro(_texto: str) -> list[str]:
@@ -550,6 +576,8 @@ FAMILIAS: tuple[Familia, ...] = (
     ),
     Familia("eproc", ("tests/trf6/samples/cpopg/*.html",), nomes_eproc, preparar=preparar_eproc),
     Familia("TJMG cposg", ("tests/tjmg/samples/cposg/*.html",), nomes_tjmg_cposg, preparar=preparar_tjmg_cposg),
+    # As movimentações do STM não têm campo de nome: só os genéricos (antes do CPF ou da OAB).
+    Familia("STM movimentações", ("tests/stm/samples/movimentacoes/*.html",), lambda _texto: ([], [])),
     Familia("STM processos", ("tests/stm/samples/processos/*.html",), nomes_stm_processos, neutro_stm, preparar_stm),
     Familia(
         "Comunica CNJ", ("tests/comunica_cnj/samples/*/*.json",), nomes_comunica_cnj, neutro_json, preparar_comunica_cnj
@@ -575,7 +603,7 @@ def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
     texto, _ = ler(conteudo)
     familias = familias_de(caminho)
     partes: list[str] = nomes_antes_do_cpf(texto) if familias else []
-    representantes: list[str] = []
+    representantes: list[str] = nomes_antes_da_oab(texto) if familias else []
     for familia in familias:
         achadas, reps = familia.extrator(texto)
         partes.extend(achadas)
@@ -611,13 +639,17 @@ def pseudonimizar_lote(
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
             um nome real que o extrator acha; nada é devolvido.
     """
-    pseudonimizar = Pseudonimizador(partes, representantes)
+    pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
     for caminho, conteudo in arquivos.items():
-        partes, representantes = nomes_do_sample(caminho, conteudo)
-        pseudonimizar.adicionar(partes, representantes)
-        mantidos.extend(nome for nome in (*partes, *representantes) if fica_no_sample(nome))
+        if familias_de(caminho):
+            pseudonimizar.continuar_depois_de(ler(conteudo)[0])
+    pseudonimizar.adicionar(partes, representantes)
+    for caminho, conteudo in arquivos.items():
+        achadas, reps = nomes_do_sample(caminho, conteudo)
+        pseudonimizar.adicionar(achadas, reps)
+        mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
         if _casa(caminho, PDFS_DE_PROCESSO):
@@ -653,7 +685,8 @@ def pdf_ficticio(original: bytes) -> bytes:
     imagem ou comprimido); os testes só leem o cabeçalho (``%PDF-1.4`` e a linha
     binária que cada servidor põe), que fica o do original.
     """
-    fim_do_cabecalho = original.index(b"\n", original.index(b"\n") + 1) + 1
+    cabecalho = re.match(rb"%PDF-[^\r\n]*[\r\n]+(?:%[^\r\n]*[\r\n]+)?", original)
+    fim_do_cabecalho = cabecalho.end() if cabecalho else 0
     texto = MARCA_DO_PDF_FICTICIO + b": o original cita as partes e saiu do sample."
     conteudo = b"BT /F1 12 Tf 72 720 Td (" + texto + b") Tj ET"
     objetos = [
