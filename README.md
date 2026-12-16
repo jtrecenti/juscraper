@@ -73,7 +73,7 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
 | TJAC     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
-| TJAM     | cpopg, cjsg |
+| TJAM     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJBA     | cjsg |
 | TJCE     | cpopg, cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
@@ -138,7 +138,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-11.
+Tabelas geradas em 2026-12-16.
 
 [Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
 
@@ -166,6 +166,8 @@ Tabelas geradas em 2026-12-11.
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAM | `baixar_acordao_por_processo` | Não verificado | - | - |
+| TJAM | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -182,7 +184,7 @@ Tabelas geradas em 2026-12-11.
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |
 | TJMS | `baixar_sentencas` | Não verificado | - | - |
-| TJMT | `cjsg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJMT | `cjsg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -196,7 +198,7 @@ Tabelas geradas em 2026-12-11.
 | TJRS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
 | TJSC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJSP | `cposg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJSP | `cposg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJSP | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `cjpg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `baixar_acordao` | Não verificado | - | - |

@@ -156,7 +156,7 @@ cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordaos
 sigla = "tjam"
 nome = "TJAM"
 tipo = "tribunal"
-endpoints = ["cpopg", "cjsg"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
