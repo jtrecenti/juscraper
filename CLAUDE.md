@@ -49,6 +49,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | `CONTRIBUTING.md` > **Condutas dos sistemas**: o caso entra em `docs/condutas-dos-sistemas.qmd` no mesmo PR |
 | Samples, integração, CI, rodar testes localmente | `CONTRIBUTING.md` > **Tests** (com **Rodar os testes localmente** e **Integração local**) |
+| Gravar, regravar ou editar sample; script de captura; nome em teste (pseudonimização, `tests/fixtures/capture/_pseudonimizar.py`) | `CONTRIBUTING.md` > **Tests** > **Dados pessoais nos samples** |
 | `cjsg` do TJPE (área fechada) | `CONTRIBUTING.md` > **`cjsg` do TJPE** |
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) | `CONTRIBUTING.md` > **Peças baixadas com a consulta** > **Estado-alvo das peças do `_trf`** |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | `CONTRIBUTING.md` > **TLS de navegador (`core/tls_navegador.py`)** (estado-alvo, definição de pronto e limites conhecidos) |

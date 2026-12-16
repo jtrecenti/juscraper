@@ -50,6 +50,7 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
+from tests.fixtures.capture._pseudonimizar import gravar, lote_pseudonimizado
 
 logger = logging.getLogger(__name__)
 
@@ -327,9 +328,13 @@ def fetch_cjsg_pages(
 
 
 def dump(path: Path, data: bytes) -> None:
-    """Write raw bytes to ``path``, creating parents."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    """Grava o sample em ``path``, com os nomes de pessoas físicas trocados por fictícios.
+
+    Passa por :func:`~tests.fixtures.capture._pseudonimizar.gravar`: o sample
+    de consulta processual sai pseudonimizado (ou recusado, se sobrar nome), e
+    dentro de ``lote_pseudonimizado`` espera os outros arquivos do processo.
+    """
+    gravar(path, data)
 
 
 def capture_cjsg_samples(
@@ -478,13 +483,16 @@ def capture_acordao_samples(
 
         scraper = jus.scraper(tribunal)
         scraper.session.hooks["response"].append(_gravar)
-        try:
-            caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
-            logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
-        except AcordaoIndisponivelError as erro:
-            logger.info(
-                "[%s] acordao/%s: %s %s -> %s: %s", tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro
-            )
+        # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
+        with lote_pseudonimizado():
+            try:
+                caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
+                logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
+            except AcordaoIndisponivelError as erro:
+                logger.info(
+                    "[%s] acordao/%s: %s %s -> %s: %s",
+                    tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro,
+                )
 
 
 class _ComCpopg(Protocol):

@@ -127,12 +127,12 @@ def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
     primeiro = df.iloc[0]
     assert primeiro["processo"] == "7000068-04.2026.7.04.0004"
     assert primeiro["data_autuacao"] == pd.Timestamp("2026-06-23 16:48:38")
-    investigado = {"tipo": "Investigado(a)", "nome": "OSWALDO BORGES DA COSTA NETTO", "qualificacao": None}
+    investigado = {"tipo": "Investigado(a)", "nome": "Parte Ficticia 2", "qualificacao": None}
     assert investigado in primeiro["partes"]
     assert {
         "tipo": "Advogado",
-        "nome": "BERNARDO ARGES RIEGERT",
-        "partes": ["OSWALDO BORGES DA COSTA NETTO"],
+        "nome": "Advogado Ficticio 1",
+        "partes": ["Parte Ficticia 2"],
     } in primeiro["representantes"]
 
 
@@ -186,7 +186,7 @@ def test_processo_do_stm_com_relator(mocker):
     assert linha["relator"] == "JOSÉ COÊLHO FERREIRA"
     assert linha["data_autuacao"] == pd.Timestamp("2020-06-08 15:09:43")
     assert linha["url_processo"].startswith("https://eproc2g.stm.jus.br/")
-    assert {"tipo": "Paciente", "nome": "JOÃO LUCAS MACIEL MAYO DUARTE", "qualificacao": "SOLDADO / EXÉRCITO"} in (
+    assert {"tipo": "Paciente", "nome": "Parte Ficticia 1", "qualificacao": "SOLDADO / EXÉRCITO"} in (
         linha["partes"]
     )
 
@@ -324,9 +324,9 @@ def test_mojibake_das_partes_e_desfeito(mocker):
         for parte in partes
     ]
 
-    assert "1º SGT. ROBSON ROGéRIO DA SILVA" in nomes
-    assert "CAP. FLáVIA CORREIA LIMA HUBER COSTA" in nomes
-    assert "MATHEUS GALVÃO DOS SANTOS" in nomes
+    assert "1º SGT. FULANO ROGéRIO DE TAL" in nomes
+    assert "CAP. FULANA FLáVIA DE TAL" in nomes
+    assert "BELTRANO GALVÃO DE TAL" in nomes
     assert not any("Ã©" in nome or "Âº" in nome or "Ã\x83" in nome for nome in nomes)
 
 

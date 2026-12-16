@@ -8,7 +8,7 @@ import responses
 
 from juscraper.courts._esaj.base import EsajSearchScraper
 from tests._helpers import classe_da_sigla, load_sample
-from tests.fixtures.capture import _esaj_cpopg, tjsp
+from tests.fixtures.capture import _esaj_cpopg, _pseudonimizar, tjsp
 from tests.fixtures.capture._esaj_cpopg import capture_cpopg_partes, com_mais_partes, com_reu_preso
 
 BUSCA = f"{tjsp.ESAJ_BASE}cpopg/search.do"
@@ -28,8 +28,9 @@ NOMES = {
 
 @pytest.fixture
 def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """A gravação do arquivo pronto, depois da pseudonimização do ``dump``."""
     mock = MagicMock()
-    monkeypatch.setattr(_esaj_cpopg, "dump", mock)
+    monkeypatch.setattr(_pseudonimizar, "escrever", mock)
     monkeypatch.setattr(_esaj_cpopg, "PAUSA", 0)
     return mock
 

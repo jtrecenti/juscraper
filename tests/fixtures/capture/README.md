@@ -7,6 +7,12 @@ contrato offline (`test_*_contract.py`) via `responses` + `load_sample` ou
 
 Estes scripts **não são rodados pelo pytest**. São ferramentas de manutenção.
 
+Todo script grava pelo `dump` de `_util.py`, que troca os nomes de pessoas
+físicas por fictícios e zera CPF e OAB antes de gravar (`_pseudonimizar.py`).
+Se sobrar palavra de um nome trocado, nada é gravado. A regra e o que fazer
+quando a captura recusa um sample estão em `CONTRIBUTING.md` > **Tests** >
+**Dados pessoais nos samples**.
+
 ## Quando rodar
 
 - Ao adicionar um scraper novo (gera a primeira leva de samples).

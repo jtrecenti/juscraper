@@ -29,6 +29,9 @@ from juscraper.courts._pje_api.download import (
     buscar_processo,
 )
 
+from ._pseudonimizar import lote_pseudonimizado
+from ._util import dump
+
 
 def nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
     """Deriva o nome do sample a partir da rota pedida."""
@@ -49,7 +52,7 @@ def gravador(scraper: Any, cenario: str, dest: Path, logger: logging.Logger) -> 
         resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001
         nome = nome_arquivo(cenario, url, kwargs.get("params"))
         corpo = json.dumps(resp.json(), ensure_ascii=False, indent=1) + "\n"
-        (dest / nome).write_text(corpo, encoding="utf-8")
+        dump(dest / nome, corpo.encode("utf-8"))
         logger.info("  %s", nome)
         time.sleep(0.5)
         return resp
@@ -86,7 +89,9 @@ def capturar_endpoint(
             if buscar_processo(request_fn, app, cnj)["result"]:
                 raise RuntimeError(f"{tag}: {cnj} deveria não ter resultado")
             continue
-        bruto = baixar_processo(request_fn, app, cnj)
+        # Os polos, a busca e as movimentações do cenário citam os mesmos nomes.
+        with lote_pseudonimizado():
+            bruto = baixar_processo(request_fn, app, cnj)
         if bruto is None:
             raise RuntimeError(f"{tag}: {cnj} sem resultado; escolha outro CNJ")
         brutos[cenario] = bruto
@@ -103,6 +108,5 @@ def capturar_peca(
     id_documento = bruto["documentos"][0]["result"][0]["id"]
     # Passa pelo retry do próprio raspador, que não é público.
     pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_bytes(pdf)
+    dump(destino, pdf)  # grava o PDF fictício, com o cabeçalho do original
     logger.info("[%s] %s (%d bytes)", app.tribunal.lower(), destino.relative_to(destino.parents[1]), len(pdf))
