@@ -9,18 +9,14 @@ import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
 from juscraper.core.waf import requisitar_com_renovacao
-from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
-from ._checkpoint import AVISO_PASTA_LEGADA, pasta_legada
 from ._coleta import COLUNAS_DE_DATA, Coleta
-from ._collection import Collection
 from ._input import search_input
 from ._tls import _STFTLSAdapter
 from ._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
@@ -165,17 +161,13 @@ class STFScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos.
                 * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
-                * ``retomada`` (str | Path | None): Pasta da coleta retomável,
-                  no formato comum (cada página já lida, cada janela de
-                  datas à parte). Sem ela, não grava arquivos. A pasta com a
-                  coleta da mesma busca é retomada; a vazia ou ausente começa
-                  uma coleta nova; a de outra busca, com o manifesto corrompido ou
-                  com outros arquivos levanta ``PastaRecusadaError`` antes de requisitar e
-                  nunca é sobrescrita. A pasta no formato antigo do STF
-                  (gravada até a 0.6.0) continua sendo lida e retomada, com
-                  ``DeprecationWarning``, até a 0.8.0. ``checkpoint_dir`` é o
-                  nome antigo, deprecado, e ``resume`` é deprecado e ignorado
-                  (os dois com ``DeprecationWarning``).
+                * ``retomada`` (str | Path | None): Pasta da coleta retomável
+                  (banco SQLite com cada página já lida e cada janela à parte).
+                  Sem ela, não grava arquivos. A pasta com a coleta da mesma
+                  busca é retomada; a vazia ou ausente começa uma coleta nova;
+                  a de outra busca, corrompida ou com outros arquivos levanta
+                  ``PastaRecusadaError`` antes de requisitar e nunca é
+                  sobrescrita.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -183,7 +175,7 @@ class STFScraper(HTTPScraper):
             ValueError: Página além do teto, dia saturado, contagem inexata ou
                 alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
                 quando a pasta de ``retomada`` é de outra busca, tem o
-                manifesto corrompido, tem outros arquivos ou guarda IDs duplicados entre
+                banco corrompido, tem outros arquivos ou guarda IDs duplicados entre
                 janelas concluídas.
             ColetaParcialError: Com ``retomada``, quando a coleta para (por
                 qualquer dos erros daqui) com alguma página gravada: o
@@ -223,17 +215,12 @@ class STFScraper(HTTPScraper):
             :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
-        resolver_checkpoint_deprecado(kwargs)
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             _pesquisa_ou_tudo(pesquisa), kwargs,
         )
-        if pasta_legada(inp.retomada):  # o formato antigo do STF, até a 0.8.0
-            avisar(AVISO_PASTA_LEGADA.format(pasta=inp.retomada), DeprecationWarning)
-            df = Collection(self._buscar, self.sleep_time, inp, limites).run()
-        else:
-            df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
+        df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, COLUNAS_DE_DATA)
         return df
 

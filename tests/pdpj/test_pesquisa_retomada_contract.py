@@ -16,9 +16,8 @@ import requests
 import responses
 
 from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import MANIFESTO
+from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import load_sample, params_enviados
 from tests.pdpj.test_pdpj_contract import _mk_scraper
 
@@ -115,7 +114,7 @@ def test_total_que_muda_avisa_e_segue(tmp_path):
     assert len(df) == 2 * N_PAGINAS
 
 
-def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
+def test_pasta_alheia_e_recusada_e_sobra_do_sqlite_nao(tmp_path):
     alheia = tmp_path / "alheia"
     alheia.mkdir()
     (alheia / "notas.txt").write_text("x", encoding="utf-8")
@@ -126,5 +125,5 @@ def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
 
     sobra = tmp_path / "sobra"
     sobra.mkdir()
-    temporario(sobra / MANIFESTO).write_text("{", encoding="utf-8")
+    (sobra / f"{BANCO}-wal").write_bytes(b"")
     assert len(_pesquisar(_Portal(), retomada=sobra)) == 2 * N_PAGINAS

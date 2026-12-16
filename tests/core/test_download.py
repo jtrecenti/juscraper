@@ -181,7 +181,6 @@ def test_gravar_textos_com_destinos_de_mesmo_radical(tmp_path):
 #: Temporários fora de ``core/download.py`` que não são o do destino renomeado, com o motivo.
 TEMPORARIOS_PROPRIOS = {
     "aggregators/_pdpj_sso/cache.py": "o token vai por mkstemp, que cria o temporário com permissão 0o600",
-    "courts/stf/_checkpoint.py": "pasta antiga do STF (sai na 0.8.0): nome único por uuid, com fsync",
 }
 
 
@@ -207,9 +206,7 @@ def test_temporario_so_pelo_helper():
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
-    "courts/stf/_checkpoint.py::Checkpoint._write": "pasta antiga do STF (sai na 0.8.0): nome único, com fsync",
     "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
-    "utils/pagination/retomada.py::_Pasta.acrescentar": "o indice.jsonl só cresce, e a leitura isola a linha cortada",
 }
 
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).

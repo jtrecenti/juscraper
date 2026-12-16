@@ -9,7 +9,9 @@ consome cada um ao responder): o pedido a mais, ou o que sobrar, reprova o teste
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import sqlite3
 import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,7 +24,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.pagination import chaves as chaves_mod
-from juscraper.utils.pagination.retomada import INDICE
+from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import load_sample
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
@@ -137,9 +139,10 @@ def test_divisao_interrompida_retoma_sem_abrir_a_janela_completa(tmp_path):
 
 
 def _chaves_da_pasta(pasta) -> list:
-    """As chaves de documento gravadas no ``indice.jsonl`` da pasta, de todas as partes."""
-    linhas = (pasta / INDICE).read_text(encoding="utf-8").splitlines()
-    return [chave for linha in linhas for chave in json.loads(linha).get("chaves", [])]
+    """As chaves de documento gravadas no banco da pasta, de todas as partes."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linhas = con.execute("SELECT chaves FROM unidades WHERE ordem_tabela = 0").fetchall()
+    return [chave for (chaves_json,) in linhas for chave in json.loads(chaves_json)]
 
 
 def test_pasta_guarda_o_resumo_do_documento_e_nao_o_texto(tmp_path):
@@ -183,7 +186,6 @@ def test_pasta_com_o_documento_inteiro_na_chave_segue_retomavel(tmp_path, monkey
             _cjsg("monocraticas", retomada=tmp_path)
     (chave,) = _chaves_da_pasta(tmp_path)
     assert len(chave) > 200
-    gravado = (tmp_path / INDICE).read_text(encoding="utf-8")
 
     with _sessao():
         _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
@@ -191,7 +193,6 @@ def test_pasta_com_o_documento_inteiro_na_chave_segue_retomavel(tmp_path, monkey
         df = _cjsg("monocraticas", retomada=tmp_path)
 
     assert len(df) == 1
-    assert (tmp_path / INDICE).read_text(encoding="utf-8").startswith(gravado)
 
 
 def _inventario(retomada=None) -> pd.DataFrame:
@@ -266,7 +267,6 @@ def test_busca_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
         _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
         _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
         assert len(_cjsg(retomada=tmp_path)) == 4
-    arquivos = sorted(tmp_path.rglob("*.json.gz"))
 
     with _sessao():
         _teto(_janela_12)
@@ -277,8 +277,6 @@ def test_busca_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
     pd.testing.assert_frame_equal(df, dividida)
     textos = [str(aviso.message) for aviso in avisos]
     assert any("passou do teto" in texto and "dividida por data" in texto for texto in textos)
-    assert arquivos
-    assert all(arquivo.exists() for arquivo in arquivos)
 
 
 def test_retomada_da_divisao_com_a_escolha_vazia_nao_avisa_de_busca_vazia(tmp_path):

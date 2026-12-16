@@ -12,7 +12,6 @@ from dataclasses import dataclass
 import pandas as pd
 import pytest
 
-from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
@@ -22,8 +21,8 @@ from juscraper.core.failures import (
     notas_do_erro,
 )
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import MANIFESTO, TRAVA, Retomada, abrir_retomada, arquivos_alheios
+from juscraper.utils.pagination import baixar_com_retomada, identidade_da_busca, tabela_da_retomada
+from juscraper.utils.pagination.retomada import BANCO, TRAVA, Retomada, abrir_retomada, arquivos_alheios
 
 
 class _Lote(RetomadaMixin):
@@ -200,15 +199,17 @@ def test_parte_divide_o_estado_e_so_a_pasta_aberta_libera_a_trava(tmp_path):
         assert retomada is not None
         parte = retomada.parte("x")
         parte.observar(3, 30)
-        assert retomada.manifesto["totais"]["x"] == {"n_pags": 3, "n_resultados": 30}
+        assert parte.totais == (3, 30)
+        assert retomada.totais is None
         parte.fechar()
         with pytest.raises(PastaRecusadaError, match="em uso"):
-            Retomada(tmp_path, retomada.manifesto["identidade"])
+            Retomada(tmp_path, identidade_da_busca(inp, tribunal="T", metodo="m"))
 
 
-def test_manifesto_temporario_que_sobrou_nao_prende_a_pasta(tmp_path):
-    """A primeira sessão caiu entre gravar o temporário do manifesto e renomeá-lo: a pasta segue livre."""
-    temporario(tmp_path / MANIFESTO).write_text("{", encoding="utf-8")
+def test_sobras_do_sqlite_e_trava_nao_prendem_a_pasta(tmp_path):
+    """Sobras de trava ou journal do SQLite de uma sessão interrompida deixam a pasta livre."""
+    (tmp_path / f"{BANCO}-wal").write_bytes(b"")
+    (tmp_path / f"{BANCO}-shm").write_bytes(b"")
     (tmp_path / TRAVA).write_text("", encoding="utf-8")
     assert arquivos_alheios(tmp_path) == []
 

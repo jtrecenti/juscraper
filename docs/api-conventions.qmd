@@ -757,8 +757,8 @@ What to expect from a split search:
   to request with `paginas=`, as with explicit `paginas`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
-- Falcão also splits with `retomada`, in the shared folder format (see
-  "Resumable collection" below). The first session stores in the folder the
+- Falcão also splits with `retomada`, in the shared SQLite format (see
+  "Resumable collection" below). The first session stores in the database the
   end of the windows (`data_juntada_fim`, or today), so a resume on another
   day rebuilds the same windows; documents filed after that end are left
   out. Repeating the call requests only the missing pages, without repeating
@@ -767,26 +767,11 @@ What to expect from a split search:
   resumes only with `paginas=None` and `auto_chunk=True`; another value
   raises `PastaRecusadaError`. With those defaults page 1 decides, as in the
   other capped portals: a search that fits in 200 documents goes to the
-  folder exactly as with `auto_chunk=False`, and a resume requests page 1
-  again, even on a complete folder, to see whether the search grew past
-  200 (if it did, it starts over split, with a `UserWarning`). In a split
-  search, a complete window keeps its stored count: a resume does not warn
-  when the total changed. An interrupted window is counted again: with
-  another total, its stored pages leave the result (the files stay), it is
-  downloaded again, and a `UserWarning` says so. A folder of a search that
-  fit in 200 documents, written through the split by an earlier `main`
-  install, still resumes through the split.
-- An old Falcão folder (written by juscraper 0.6.0 or earlier, one JSON file
-  per page) is still resumed with its own rules, with a `DeprecationWarning`,
-  until 0.8.0. It stores in `manifest.json` the end of the windows, and each
-  window keeps its pages under `janelas/`, read from disk on a resume.
-  Page 1 of the search is not requested again with the fixed end, even
-  without `data_juntada_fim`, except when `data_juntada_inicio` is today
-  or later, a one-day window that is not split. When the split ends, the pages, without the repetitions across windows,
-  move to the checkpoint root. A split checkpoint resumes only with
-  `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
-  pages of an unsplit collection (`auto_chunk=False`) is not split, so those
-  pages are kept.
+  folder exactly as with `auto_chunk=False`, and a completed folder returns
+  without making any requests. In a split search, a complete window keeps its
+  stored count, while an interrupted window is counted again: with another
+  total, its stored pages are discarded, it is downloaded again, and a
+  `UserWarning` says so.
 
 With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers
@@ -807,10 +792,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # interrupted at page 30,000...
 df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 ```
 
-- Each page is stored as the table the method returns, in gzip-compressed
-  JSON that keeps the column types (dates, timestamps with their unit and
-  time zone, mixed-type columns, lists and dictionaries); no extra package
-  is needed.
+- Each page (or batch item / cursor request) is stored atomically in a single
+  SQLite database (`retomada.sqlite`) inside the folder, with each table
+  serialized as gzip-compressed JSON that keeps column types (dates,
+  timestamps with their unit and time zone, mixed-type columns, lists and
+  dictionaries); no extra package is needed.
 - It works in every method whose pages go through the shared page loop or
   the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
@@ -825,25 +811,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   (without `retomada`, it moves on to the others), and decisions repeated
   across windows are dropped from the result and from the partial result
   (`cjsg_parse` on the folder returns every row).
-  STF `listar_decisoes` uses the same folder format, with each date window
+  STF `listar_decisoes` uses the same SQLite format, with each date window
   of its full collection stored apart (see "STF collection and checkpoints").
-  A folder written by juscraper 0.6.0 or earlier in the old STF format
-  (`manifest.json` with `version` 1 and a checksummed JSON file per page) is
-  still read and resumed, with a `DeprecationWarning`, until 0.8.0, when that
-  support is removed; finish that collection in it, and start new ones in a
-  new folder.
-  In Falcão, the pages go to the folder as tables instead of the
+  In Falcão, the pages go to the database as tables instead of the
   raw JSON of each page: read the folder with `listar_decisoes_parse`. A
   failure with a stored page raises `ColetaParcialError` (not the page's own
-  `requests.HTTPError`), and two runs on the same folder are refused. A
-  Falcão folder written by juscraper 0.6.0 or earlier, in the old format
-  (`manifest.json` with `version`, `identity` and `total`, and the JSON of
-  each page), is still read and resumed, with a `DeprecationWarning`, until
-  0.8.0, when that support is removed; finish that collection in it, and
-  start new ones in a new folder.
-  In STF and Falcão, the old `checkpoint_dir` is a deprecated alias of
-  `retomada`, and `resume` is deprecated and ignored: a folder holding the
-  same search always resumes.
+  `requests.HTTPError`), and two runs on the same folder are refused.
   STM `baixar_modais` stores one item per modal (a decision × modal pair, by
   its position in the input) instead of a page: a modal already stored is not
   requested again, unless it failed for a passing reason (network, status,
@@ -862,21 +835,21 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `tamanho_pagina`, and its first piece closes the page where the last one
   stopped.
 - An empty or missing folder starts a collection (so does one holding only
-  the lock and the temporary manifest a crashed first session leaves); a
+  the lock or SQLite journal files left by a crashed first session); a
   folder holding the same search resumes it; a folder holding another search
   (any other parameter, including `paginas`) raises `PastaRecusadaError`, a
   `ValueError`, before any request, listing the parameters that differ, and
   so does a folder holding other files, listing them. A path parameter
   (`diretorio`) is stored normalized, so `"pdfs/"`, `"./pdfs"` and
-  `Path("pdfs")` are the same search, also for a folder written before this
-  normalization; the path is not resolved against the current directory, so
-  `"pdfs"` and its absolute path are different searches. Nothing in the folder is deleted or overwritten. A
-  collection already complete returns what is in the folder without any
-  request. A `*_parse` given the folder of another court or another method
-  (the `cposg` folder passed to `cpopg_parse`, say) raises
-  `PastaRecusadaError` instead of returning empty tables, and so does a
-  folder whose `manifest.json` cannot be read.
-- A list of ids is stored in `manifest.json` as the sha256 of the list, not
+  `Path("pdfs")` are the same search; the path is not resolved against the
+  current directory, so `"pdfs"` and its absolute path are different
+  searches. Nothing in the folder is deleted or overwritten. A collection
+  already complete returns what is in the folder without any request. A
+  `*_parse` given the folder of another court or another method (the `cposg`
+  folder passed to `cpopg_parse`, say) raises `PastaRecusadaError` instead of
+  returning empty tables, and so does a folder whose `retomada.sqlite` cannot
+  be read.
+- A list of ids is stored in `retomada.sqlite` as the sha256 of the list, not
   the list itself, which can run to tens of thousands of ids: `id_cnj` in
   `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
   STM `id_processo` and `id_sessao`. Another list, or the same list in
@@ -943,12 +916,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   and electronic) has its own part of the folder. A resume still opens the
   search itself to read the current total: in TJMG, the captcha session and
   page 1; in TJPE, three requests for each search.
-- A folder keeps the path its first session took, even if the total crosses
-  the cap between sessions: a split search stays split, in the same windows,
-  and a search downloaded without the split that now passes the cap (TJMG,
-  TJPE) starts over split, even when complete: its stored pages leave the
-  result (the files stay), with a `UserWarning`, so the folder does not
-  hold the search twice.
+- A split search stays split in the same windows on resume, even if the total
+  later falls below the cap. An incomplete search downloaded without the
+  split that now passes the cap starts over split: its stored pages are
+  discarded with a `UserWarning`, so the folder does not hold the search
+  twice.
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
 - Lookups by case number and document downloads take `retomada` too, one

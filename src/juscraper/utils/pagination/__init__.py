@@ -37,6 +37,7 @@ from .retomada import (
     PastaDeRetomada,
     Retomada,
     baixar_com_retomada,
+    e_pasta_de_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -71,6 +72,7 @@ __all__ = [
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",
+    "e_pasta_de_retomada",
     "exigir_avanco_do_cursor",
     "exigir_pagina",
     "exigir_pagina_cheia",

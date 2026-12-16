@@ -14,6 +14,7 @@ import functools
 import json
 import re
 import socket
+import sqlite3
 import ssl
 import struct
 import sys
@@ -575,15 +576,19 @@ class PortalComTeto:
         self.pedidos.append(pedido)
 
 
-def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
-    """Os arquivos de página da pasta de ``retomada``, o fim da divisão e os caminhos gravados no manifesto.
+def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
+    """As unidades gravadas na pasta de ``retomada`` e o fim da divisão fixado no banco.
 
     A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
-    laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
+    laço comum, sem o fim da divisão (``fim_divisao``) que a divisão fixa.
     """
-    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
-    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.json.gz"))
-    return arquivos, manifesto["divisao"], manifesto["caminhos"]
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        unidades = con.execute(
+            "SELECT parte, numero FROM unidades WHERE ordem_tabela = 0 ORDER BY parte, numero"
+        ).fetchall()
+        linha = con.execute("SELECT valor FROM meta WHERE chave = 'fim_divisao'").fetchone()
+    fim_divisao = json.loads(linha[0]) if linha is not None else None
+    return [(str(parte), int(numero)) for parte, numero in unidades], fim_divisao
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:

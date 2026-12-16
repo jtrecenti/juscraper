@@ -73,10 +73,7 @@ _CHAVES_DE_CONTAGEM = re.compile(
 )
 
 # Caminho relativo a src/juscraper -> (achados, motivo).
-EXCECOES_DEFAULT = {
-    "courts/stf/_checkpoint.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-    "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-}
+EXCECOES_DEFAULT: dict[str, tuple[int, str]] = {}
 
 EXCECOES_ITENS_DA_PAGINA = {
     "courts/trf3/cjsg_download.py": (

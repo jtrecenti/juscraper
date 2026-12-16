@@ -5,7 +5,8 @@ parcial sem retomada as deixa truncadas em "Leia mais..") e as linhas da
 Corte IDH só quando ``incluir_corte_idh`` está ligado, que entra na
 identidade da pasta.
 """
-import json
+import contextlib
+import sqlite3
 
 import pandas as pd
 import pytest
@@ -78,8 +79,9 @@ def test_retomada_grava_a_tabela_do_metodo_publico(mocker, tmp_path, incluir_cor
     _add_rede()
     df = tjpr.cjsg(PESQUISA, paginas=PAGINAS, incluir_corte_idh=incluir_corte_idh, retomada=tmp_path)
 
-    indice = (tmp_path / "indice.jsonl").read_text(encoding="utf-8")
-    gravadas = [json.loads(linha)["pagina"] for linha in indice.splitlines()]
+    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+        sql = "SELECT numero FROM unidades WHERE ordem_tabela = 0 ORDER BY numero"
+        gravadas = [linha[0] for linha in con.execute(sql)]
     assert gravadas == [1, 2]
     pd.testing.assert_frame_equal(df, sem_retomada)
 
