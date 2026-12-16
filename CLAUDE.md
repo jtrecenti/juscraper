@@ -7,7 +7,7 @@ juscraper é uma biblioteca Python para coletar dados de tribunais e agregadores
 ```bash
 uv sync --extra dev                         # ambiente + instalação editável
 uv run pre-commit install                   # hooks de lint e typecheck
-uv run pytest -n 4 tests/<área afetada> tests/test_*.py  # afetados + gates da raiz; a suíte inteira roda no CI
+uv run pytest -n 4 tests/<área afetada> tests/test_*.py tests/core tests/utils  # afetados + gates que varrem o pacote; a suíte inteira roda no CI
 uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 ```
 
