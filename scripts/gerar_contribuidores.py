@@ -1,13 +1,14 @@
 """Gera a seção Contribuidores do README a partir do git log, do CHANGELOG e de contribuidores.toml, sem rede.
 
-Cada pessoa aparece uma vez, no nível mais alto que alcança (critérios em
-CONTRIBUTING.md > Contribuidores):
+Dois níveis, e cada pessoa aparece uma vez (critérios em CONTRIBUTING.md >
+Contribuidores):
 
 - Mantenedores: os logins de ``mantenedores`` em ``contribuidores.toml``;
-- Contribuidores: autor ou coautor (trailer ``Co-authored-by``) de commit, ou
-  creditado por "Contribuição de @x (#PR)" no CHANGELOG;
-- Relatos e ideias: "Relato de @x (#issue)" no CHANGELOG ou relato anterior à
-  regra em ``contribuidores.toml``.
+- Contribuidores: primeiro quem é autor ou coautor (trailer ``Co-authored-by``)
+  de commit ou foi creditado por "Contribuição de @x (#PR)" no CHANGELOG; no fim
+  da mesma lista, quem só relatou, por "Relato de @x (#issue)" no CHANGELOG ou
+  por relato anterior à regra em ``contribuidores.toml``. Mantenedores ficam
+  fora dessa lista.
 
 O histórico é o do ``HEAD``: na ``main``, o da ``main``; num PR, o da ``main``
 com os commits do PR, de modo que quem contribui pela primeira vez se inclui
@@ -109,7 +110,11 @@ def _ordenados(logins: dict[str, str], fora: set[str]) -> list[str]:
 
 
 def levantar(raiz: Path) -> dict[str, list[str]]:
-    """Logins de cada nível, na ordem da seção: ``Mantenedores``, ``Contribuidores`` e ``Relatos e ideias``."""
+    """Logins de cada nível, na ordem da seção: ``Mantenedores`` e ``Contribuidores``.
+
+    Em ``Contribuidores``, quem contribuiu vem primeiro, em ordem alfabética, e quem só relatou
+    vem no fim, também em ordem alfabética.
+    """
     dados = ler_dados(raiz)
     excluidos = [re.compile(padrao, re.IGNORECASE) for padrao in dados.excluidos]
     # Chave em minúsculas (o GitHub não diferencia), valor com a grafia da primeira ocorrência.
@@ -136,8 +141,10 @@ def levantar(raiz: Path) -> dict[str, list[str]]:
     mantenedores = {login.casefold() for login in dados.mantenedores}
     return {
         "Mantenedores": list(dados.mantenedores),
-        "Contribuidores": _ordenados(contribuidores, mantenedores),
-        "Relatos e ideias": _ordenados(relatores, mantenedores | contribuidores.keys()),
+        "Contribuidores": [
+            *_ordenados(contribuidores, mantenedores),
+            *_ordenados(relatores, mantenedores | contribuidores.keys()),
+        ],
     }
 
 

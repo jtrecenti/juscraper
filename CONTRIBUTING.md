@@ -1761,13 +1761,14 @@ Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então
 
 ## Contribuidores
 
-A seção **Contribuidores** do README, entre os marcadores `<!-- contribuidores:inicio -->` e `<!-- contribuidores:fim -->`, é gerada por `scripts/gerar_contribuidores.py`, sem rede. Cada nível lista só os logins, com link para o perfil; cada pessoa aparece uma vez, no nível mais alto que alcança:
+A seção **Contribuidores** do README, entre os marcadores `<!-- contribuidores:inicio -->` e `<!-- contribuidores:fim -->`, é gerada por `scripts/gerar_contribuidores.py`, sem rede. São dois níveis, que listam só os logins, com link para o perfil; cada pessoa aparece uma vez:
 
 | Nível | Critério | Fonte |
 | --- | --- | --- |
 | Mantenedores | acesso de escrita ao repositório | `mantenedores` em `contribuidores.toml` |
-| Contribuidores | autor ou coautor (trailer `Co-authored-by`) de commit na `main`, em qualquer arquivo, ou "Contribuição de @login (#PR)" no CHANGELOG | `git log`, CHANGELOG |
-| Relatos e ideias | só relatou: issue que levou a uma mudança no pacote ou na documentação | "Relato de @login (#issue)" no CHANGELOG; `[[relatos]]` em `contribuidores.toml` |
+| Contribuidores | primeiro, em ordem alfabética, autor ou coautor (trailer `Co-authored-by`) de commit na `main`, em qualquer arquivo, ou quem tem "Contribuição de @login (#PR)" no CHANGELOG; no fim da mesma lista, em ordem alfabética, quem só relatou uma issue que levou a uma mudança no pacote ou na documentação | `git log`, CHANGELOG ("Contribuição de" e "Relato de"), `[[relatos]]` em `contribuidores.toml` |
+
+Os mantenedores ficam fora da lista de Contribuidores, também quando relatam: a seção valoriza quem apoia o projeto sem ser mantenedor.
 
 - **Histórico:** o script lê o `git log` do `HEAD`, sem os commits de merge. Num PR, é o da `main` com os commits do PR: quem contribui pela primeira vez roda o script no próprio PR. O gate `tests/test_contribuidores.py` reprova o README fora de sincronia e o histórico raso; os jobs do `tests.yml` que rodam a suíte inteira fazem checkout com `fetch-depth: 0` (trava em `tests/ci_workflows/test_workflows.py`). Localmente, num clone raso, `git fetch --unshallow`.
 - **Login:** vem do e-mail canônico do `.mailmap`, o noreply do GitHub (`ID+login@users.noreply.github.com`). Commit com outro e-mail precisa da linha `Nome <ID+login@users.noreply.github.com> <e-mail do commit>` no `.mailmap`; sem ela, o script para e diz qual identidade falta. O ID sai de `gh api users/<login> --jq .id`. A mesma linha junta os vários e-mails de uma pessoa e corrige o noreply de conta renomeada, que leva o login antigo.

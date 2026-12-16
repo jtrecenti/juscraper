@@ -78,7 +78,7 @@ def repo(tmp_path):
         "com coautores\n\nCo-authored-by: Coautora <55+coautora@users.noreply.github.com>\n"
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
     )
-    # A relatora também tem commit: fica em Contribuidores, não em Relatos e ideias.
+    # A relatora também tem commit: fica entre quem contribuiu, não no fim entre quem só relatou.
     _commit(tmp_path, "Relatora <66+relatora@users.noreply.github.com>", "notebooks/n.ipynb")
     return tmp_path
 
@@ -96,16 +96,15 @@ def test_readme_do_repositorio_em_dia():
 
 
 def test_niveis_pelo_historico_changelog_e_dados(repo):
-    """Mantenedor só no primeiro nível; quem tem commit ou "Contribuição de" no segundo; quem só relatou no terceiro."""
+    """Mantenedor só no primeiro nível; no segundo, quem tem commit ou "Contribuição de", e no fim quem só relatou."""
     assert contribuidores.levantar(repo) == {
         "Mantenedores": ["mant"],
-        "Contribuidores": ["coautora", "doc", "dois", "externa", "relatora", "vihumelo"],
-        "Relatos e ideias": ["quem-relatou"],
+        "Contribuidores": ["coautora", "doc", "dois", "externa", "relatora", "vihumelo", "quem-relatou"],
     }
 
 
 def test_renderiza_so_os_logins_de_cada_nivel():
-    niveis = {"Mantenedores": ["mant"], "Contribuidores": ["b", "A-1"], "Relatos e ideias": []}
+    niveis = {"Mantenedores": ["mant"], "Contribuidores": ["b", "A-1"], "Vazio": []}
 
     assert contribuidores.renderizar(niveis) == (
         f"{contribuidores.INICIO}\n### Contribuidores\n\n"
