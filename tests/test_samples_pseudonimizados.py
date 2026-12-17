@@ -59,7 +59,6 @@ SEM_PESSOAS = {
     "tests/tj[a-z][a-z]/samples/documentos/redirecionamentos.json": "endereços da pasta digital",
     "tests/tjmg/samples/*/*.png": "imagem do captcha",
     "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
-    "tests/tjmt/samples/configuracao/*": "página e script do portal, de onde sai a configuração da API",
     "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",
     "tests/tse/samples/catalogos*/*.json": "catálogos de classes, normas e relatores",
     "tests/tse/samples/inteiro_teor/*.txt": "mensagens de erro do serviço",
