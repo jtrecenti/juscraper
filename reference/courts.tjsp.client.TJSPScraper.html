@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -920,6 +920,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cjpg(pesquisa<span class="op">=</span><span class="st">''</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).</p>
 <p>Delega para <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a> + <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse"><code>cjpg_parse</code></a> e remove o diretório temporário antes de retornar; se a leitura falha, ou o download depois de gravar alguma página, o diretório fica, e o erro diz o caminho dele. Diferente do CJSG, aqui <code>pesquisa</code> aceita string vazia — o usuário pode buscar só por filtros (ex.: todas as decisões de uma vara especifica num intervalo de datas).</p>
+<p>No TJSP, a busca traz só o que foi decidido no eSAJ, e não o que o primeiro grau decide no eproc (o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite <code>DecisoesNoEprocWarning</code>, uma vez por chamada. A medição está em <code>docs/condutas-dos-sistemas.qmd</code>, e o raspador do eproc, na issue #164.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
 <table class="caption-top table">
@@ -1040,7 +1041,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJPG (sem parsear).</p>
-<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Se o download falha depois de gravar alguma página, o diretório fica, e o erro leva o caminho dele numa nota.</p>
+<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Se o download falha depois de gravar alguma página, o diretório fica, e o erro leva o caminho dele numa nota. No TJSP, as páginas também não trazem o que foi decidido no eproc, mas o aviso disso sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-7">Parameters</h4>
 <table class="caption-top table">
@@ -1205,6 +1206,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Pesquisa jurisprudência de segundo grau do TJSP (CJSG).</p>
 <p>Override raso de <code>EsajSearchScraper.cjsg</code> só para ancorar a docstring TJSP-especifica: o schema validador e <code>InputCJSGTJSP</code>, que difere do schema default da família (sem <code>data_publicacao_*</code>/<code>origem</code>; com <code>baixar_sg</code>). A lógica de execução continua na base.</p>
 <p>Diferente da família eSAJ pura, <code>pesquisa</code> aceita string vazia — o usuário pode buscar só por filtros (ex.: <code>classe</code>, <code>assunto</code>, <code>data_julgamento_*</code>) sem termo textual. Mesmo comportamento de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a> (issue #229).</p>
+<p>A busca traz só o que foi decidido no eSAJ. Parte do TJSP já decide no eproc, e essas decisões não aparecem aqui: no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026. O processo antigo levado ao eproc fica no eSAJ só com os acórdãos de antes da migração. A busca cujo intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com <code>baixar_sg=False</code>), ou que não tem fim, emite <code>DecisoesNoEprocWarning</code> (subclasse de <code>UserWarning</code>), uma vez por chamada. O juscraper ainda não busca no eproc (issue #164); a medição está em <code>docs/condutas-dos-sistemas.qmd</code>.</p>
 <section id="parameters-9" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
 <table class="caption-top table">
@@ -1310,7 +1312,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa. As páginas também não trazem o que foi decidido no eproc, mas o aviso disso sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters-10" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
 <table class="caption-top table">

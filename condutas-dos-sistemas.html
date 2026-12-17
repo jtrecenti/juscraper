@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -461,6 +461,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#réu-preso-que-não-quer-dizer-preso-hoje" id="toc-réu-preso-que-não-quer-dizer-preso-hoje" class="nav-link" data-scroll-target="#réu-preso-que-não-quer-dizer-preso-hoje">“Réu Preso” que não quer dizer preso hoje</a></li>
   <li><a href="#réu-que-some-da-página-do-processo" id="toc-réu-que-some-da-página-do-processo" class="nav-link" data-scroll-target="#réu-que-some-da-página-do-processo">Réu que some da página do processo</a></li>
   <li><a href="#registros-que-não-são-do-tribunal" id="toc-registros-que-não-são-do-tribunal" class="nav-link" data-scroll-target="#registros-que-não-são-do-tribunal">Registros que não são do tribunal</a></li>
+  <li><a href="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-só-uma-parte-das-decisões" id="toc-tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-só-uma-parte-das-decisões" class="nav-link" data-scroll-target="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-só-uma-parte-das-decisões">Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões</a></li>
   <li><a href="#resposta-que-pesa-mais-que-o-conteúdo" id="toc-resposta-que-pesa-mais-que-o-conteúdo" class="nav-link" data-scroll-target="#resposta-que-pesa-mais-que-o-conteúdo">Resposta que pesa mais que o conteúdo</a></li>
   <li><a href="#identificador-que-não-identifica" id="toc-identificador-que-não-identifica" class="nav-link" data-scroll-target="#identificador-que-não-identifica">Identificador que não identifica</a></li>
   <li><a href="#o-que-é-público-no-processo-não-é-aleatório" id="toc-o-que-é-público-no-processo-não-é-aleatório" class="nav-link" data-scroll-target="#o-que-é-público-no-processo-não-é-aleatório">O que é público no processo não é aleatório</a></li>
@@ -662,7 +663,7 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Contagem travada.</strong> No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o “pelo menos”. Desde 05/12/2026, o Falcão só entrega a quem não faz login os 200 primeiros documentos de uma busca e recusa a página seguinte com erro.</li>
 <li><strong>Total certo, entrega parcial.</strong> No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.</li>
 </ul>
-<p>O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (<code>excedeuLimiteTecnico</code>) e na mensagem “Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros” (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.</p>
+<p>O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (<code>excedeuLimiteTecnico</code>) e na mensagem “Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros” (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc mostra só os 1.000 primeiros. Pedidas diretamente, as páginas seguintes vêm, mas a ordem muda de uma página para a outra: numa busca de 3.049 decisões, baixada em páginas de 100, só 2.351 eram distintas, e até nas dez primeiras páginas 94 de 1.000 se repetiam (16/12/2026).</p>
 <p><strong>Por que passa despercebido.</strong> A coleta para quando as páginas acabam, e acabar em 10.000 parece coincidência.</p>
 <p><strong>O efeito na pesquisa.</strong> No ComunicaCNJ, a busca “usucapião extraordinária” entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de “relevância”, um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.</p>
 <p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/845">#845</a> (ComunicaCNJ), <a href="https://github.com/jtrecenti/juscraper/pull/694">#694</a> (TJBA e TJRO), <a href="https://github.com/jtrecenti/juscraper/pull/858">#858</a> (TJMT e TJPB), <a href="https://github.com/jtrecenti/juscraper/issues/164">#164</a> (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.</p>
@@ -795,6 +796,69 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p><strong>O efeito na pesquisa.</strong> No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.</p>
 <p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/494">#494</a> (TJPR), <a href="https://github.com/jtrecenti/juscraper/issues/319">#319</a> e <a href="https://github.com/jtrecenti/juscraper/pull/826">#826</a> (TJRR), <a href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG).</p>
+</section>
+<section id="tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-só-uma-parte-das-decisões" class="level3">
+<h3 class="anchored" data-anchor-id="tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-só-uma-parte-das-decisões">Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões</h3>
+<p><strong>O que o sistema faz.</strong> O TJSP está trocando o eSAJ pelo eproc, uma área de cada vez. Entraram no eproc o Juizado Especial Cível e as turmas cíveis do Colégio Recursal (a partir de 31/03/2025), a área cível de primeiro e de segundo grau (a partir de 21/07/2025) e a Fazenda Pública (de 24/08 a 16/11/2026). Família, execução fiscal, criminal e infância estão previstas para 2027. O processo novo dessas áreas já nasce no eproc, e o antigo está sendo levado para lá aos poucos: os do Juizado desde outubro de 2025, os cíveis desde fevereiro de 2026, com término previsto para novembro de 2027. A busca de jurisprudência do eSAJ continua no ar e responde normalmente, mas só com o que foi decidido no eSAJ. O que é decidido no eproc fica num buscador à parte, o do eproc, que mostra só os 1.000 primeiros resultados de cada busca.</p>
+<p><strong>Por que passa despercebido.</strong> A busca antiga não avisa que deixou de cobrir parte do tribunal. O número de decisões cai aos poucos, uma área depois da outra, e a queda se confunde com recesso, greve ou mudança na distribuição de processos.</p>
+<p><strong>O efeito na pesquisa.</strong> Contagem de decisões por mês de julgamento nos dois buscadores, medida em 16/12/2026 (no eSAJ, pela classe do processo; no eproc, pela classe e pela instância):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Decisões por mês</th>
+<th style="text-align: right;">eSAJ, média de jan. a jul./2025</th>
+<th style="text-align: right;">eSAJ, nov./2026</th>
+<th style="text-align: right;">eproc, nov./2026</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1º grau, Procedimento do Juizado Especial Cível</td>
+<td style="text-align: right;">63.289</td>
+<td style="text-align: right;">2.915</td>
+<td style="text-align: right;">50.273</td>
+</tr>
+<tr class="even">
+<td>1º grau, Procedimento Comum Cível</td>
+<td style="text-align: right;">106.218</td>
+<td style="text-align: right;">32.360</td>
+<td style="text-align: right;">66.130</td>
+</tr>
+<tr class="odd">
+<td>1º grau, Ação Penal (procedimento ordinário)</td>
+<td style="text-align: right;">15.378</td>
+<td style="text-align: right;">16.657</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>1º grau, todas as classes</td>
+<td style="text-align: right;">637.137</td>
+<td style="text-align: right;">399.306</td>
+<td style="text-align: right;">204.614</td>
+</tr>
+<tr class="odd">
+<td>Colégio Recursal, acórdãos</td>
+<td style="text-align: right;">18.461</td>
+<td style="text-align: right;">26.509</td>
+<td style="text-align: right;">8.693</td>
+</tr>
+<tr class="even">
+<td>2º grau, acórdãos</td>
+<td style="text-align: right;">88.202</td>
+<td style="text-align: right;">63.197</td>
+<td style="text-align: right;">40.194</td>
+</tr>
+</tbody>
+</table>
+<p>A soma dos dois buscadores volta perto do nível de 2025: quem pesquisa só no eSAJ vê, em novembro de 2026, cerca de 5% das sentenças do Juizado Especial Cível, um terço das do procedimento comum cível e 61% dos acórdãos de segundo grau. O criminal, que ainda não migrou, segue inteiro no eSAJ. A queda no eSAJ começa em agosto de 2025, no Juizado e no cível, e se acentua a partir de novembro de 2025, depois que os processos antigos do Juizado começaram a ser levados, em outubro.</p>
+<p>As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc, de seis dias entre outubro e dezembro de 2026 (72 de primeiro grau, 36 do Colégio Recursal e 36 de segundo grau), nenhuma estava no eSAJ. Dos 25 processos antigos levados ao eproc (com número anterior a ele), 4 ainda tinham no eSAJ alguma decisão anterior à migração, de 2021 a 2025, e nenhuma posterior. Como controle, 45 decisões do eSAJ do mesmo período, buscadas do mesmo modo, foram todas encontradas. Os dois buscadores podem não contar do mesmo modo (o do eproc conta documentos), por isso a comparação de volumes é aproximada.</p>
+<p><em>Fontes:</em> cronograma e notícias do TJSP de <a href="https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145">13/02/2025</a>, <a href="https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392">11/06/2025</a>, <a href="https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889">31/03/2026</a>, <a href="https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957">09/04/2026</a> e <a href="https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287">10/12/2026</a>; medição em <a href="https://github.com/jtrecenti/juscraper/issues/164">#164</a>. O juscraper ainda não busca no eproc. O <code>cjpg</code> e o <code>cjsg</code> do TJSP avisam quando o período pedido chega à data em que parte da instância passou a decidir no eproc.</p>
 </section>
 <section id="resposta-que-pesa-mais-que-o-conteúdo" class="level3">
 <h3 class="anchored" data-anchor-id="resposta-que-pesa-mais-que-o-conteúdo">Resposta que pesa mais que o conteúdo</h3>
