@@ -139,6 +139,11 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     ``classe_judicial`` -> ``classe``, ``assunto_principal`` -> ``assunto``).
     ``dt_juntada`` (data da juntada do documento) e distinto de
     ``data_julgamento``; permanece como coluna propria.
+
+    O texto da decisao depende do core: ``ementa`` e ``acordao`` no
+    ``pje2g``; ``inteiro_teor`` no ``pje1g`` (sentencas do ``cjpg``) e no
+    ``pje2g_mono`` (decisoes monocraticas do ``cjsg``), que nao trazem os
+    outros dois.
     """
 
     classe: str | None = None
@@ -149,6 +154,7 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     dt_juntada: date | str | None = None
     id: str | int | None = None
     acordao: str | None = None
+    inteiro_teor: str | None = None
     lista_assunto: str | None = None
     localizacao: str | None = None
     cargo_julgador: str | None = None
@@ -160,7 +166,7 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
     Nos cores ``legado`` e ``turma_recursal_legado`` nao ha ``dt_juntada``:
     a data vem em ``data_julgamento``, e o ``legado`` traz tambem
     ``data_publicacao``. As demais colunas canonicas vem dos campos proprios
-    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE_LEGADO``).
+    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE``).
     """
 
 
@@ -177,4 +183,10 @@ class InputCJPGTJES(_InputFiltrosTJES):
 
 
 class OutputCJPGTJES(_OutputCJSGTJESBase):
-    """Output do cjpg (1o grau) do TJES. Mesmas colunas do cjsg — so muda o core."""
+    """Output do cjpg (1o grau) do TJES.
+
+    As colunas do cjsg mais ``comarca``, que so o core ``pje1g`` traz. O
+    codigo dela sai em ``id_comarca``, como os outros ``id_*`` do backend.
+    """
+
+    comarca: str | None = None

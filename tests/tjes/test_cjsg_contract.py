@@ -1,5 +1,6 @@
 """Offline contract tests for TJES cjsg."""
 import datetime
+import json
 
 import pandas as pd
 import pytest
@@ -8,6 +9,7 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
 
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
@@ -155,3 +157,52 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     assert primeira["classe"] == "Recurso Inominado"
     assert "ACÓRDÃO" in primeira["ementa"]
     assert primeira["data_julgamento"] == datetime.date(2017, 2, 16)
+
+
+@responses.activate
+def test_cjsg_core_pje2g_mono_traz_o_inteiro_teor(mocker):
+    """As decisões monocráticas vêm em ``inteiro_teor``, sem ementa nem acórdão (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_pje2g_mono_page_01.json", core="pje2g_mono")
+    documentos = json.loads(load_sample("tjes", "cjsg/results_pje2g_mono_page_01.json"))["docs"]
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="pje2g_mono")
+
+    assert len(df) == 20
+    assert df["inteiro_teor"].tolist() == [normalizar_texto(doc["inteiro_teor"]) for doc in documentos]
+    assert df["inteiro_teor"].notna().all()
+    assert df["ementa"].isna().all()
+    assert df["acordao"].isna().all()
+
+
+@responses.activate
+def test_cjsg_core_pje2g_traz_inteiro_teor_vazio(mocker):
+    """No ``pje2g`` o texto vem em ``ementa`` e ``acordao``; ``inteiro_teor`` existe e fica vazio (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1)
+
+    assert df["inteiro_teor"].isna().all()
+    assert df["ementa"].notna().all()
+
+
+@pytest.mark.parametrize(
+    ("core", "sample_path"),
+    [
+        ("pje2g", "cjsg/results_normal_page_01.json"),
+        ("pje2g", "cjsg/no_results.json"),
+        ("pje2g_mono", "cjsg/results_pje2g_mono_page_01.json"),
+        ("legado", "cjsg/results_legado_page_01.json"),
+        ("turma_recursal_legado", "cjsg/results_turma_recursal_legado_page_01.json"),
+    ],
+)
+@responses.activate
+def test_cjsg_nao_traz_comarca(mocker, core, sample_path):
+    """``comarca`` e ``id_comarca`` são só do ``pje1g`` (``cjpg``); o ``cjsg`` não as ganha vazias (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, sample_path, core=core)
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core)
+
+    assert not {"comarca", "id_comarca"} & set(df.columns)
