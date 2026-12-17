@@ -226,7 +226,7 @@ No TJBA, acontece também na ordem por data de publicação, que é a padrão. A
 
 No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#PR](https://github.com/jtrecenti/juscraper/pull/PR) (TJBA). O juscraper ordena a coleta completa do STF e do Falcão por um critério estável (número do documento ou data). No TJBA, avisa quando a coleta traz decisão repetida.
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1116](https://github.com/jtrecenti/juscraper/pull/1116) (TJBA). O juscraper ordena a coleta completa do STF e do Falcão por um critério estável (número do documento ou data). No TJBA, avisa quando a coleta traz decisão repetida.
 
 ### Página que se repete
 
