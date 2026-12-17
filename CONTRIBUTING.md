@@ -1389,6 +1389,7 @@ O gate de comportamento (`tests/test_conferencia_de_paginas_comportamento.py`) p
 - Fica de fora o defeito que é só do juscraper (parser, heurística, regressão). O documento descreve o sistema, e não o histórico do pacote.
 - O leitor não programa: termo técnico só com explicação, e código só em nome de campo ou valor que o leitor precise reconhecer.
 - O documento é escrito para o leitor brasileiro sem formação técnica.
+- O aviso de uma conduta que aparece em dado comum, sem depender de parâmetro nem de falha, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning` do TJSP, `EmentaPendenteWarning` do TJPR), e o `pyproject.toml` a ignora em `filterwarnings`: sem isso, o `"error"` da suíte reprova qualquer teste ao vivo que pegue o dado do dia. Um teste offline, com sample real, captura o aviso com `pytest.warns(<classe>)`. Fica como `UserWarning` comum o aviso que denuncia leitura quebrada (campo que o parser não reconhece, como o `tipo_decisao` do TJRR, o processo do TJSC ou os polos do TRF6) ou que depende do que foi pedido (teto, divisão por data, data fora do intervalo): nos testes, ele continua virando erro.
 
 ## Schemas pydantic
 

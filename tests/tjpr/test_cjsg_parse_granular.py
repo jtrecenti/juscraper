@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL
+from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
 
@@ -259,7 +260,8 @@ def test_decisao_sem_ementa_sai_ausente():
 
     Sample real da busca sem termo: 33 das 40 linhas do TJ vêm sem ementa, e
     uma traz o aviso do portal de ementa ainda não liberada, que também sai
-    ausente, com ``UserWarning``.
+    ausente, com ``EmentaPendenteWarning``. O ``pyproject.toml`` ignora esse
+    aviso na suíte, por causa dos testes ao vivo; aqui ele é conferido.
     """
     html = load_sample("tjpr", "cjsg/results_sem_termo.html")
     tabela = BeautifulSoup(html, "html.parser").select_one("table.resultTable.jurisprudencia")
@@ -270,7 +272,7 @@ def test_decisao_sem_ementa_sai_ausente():
         if not linha.find("input", {"name": "idsSelecionadosCidh"})
     ]
 
-    with pytest.warns(UserWarning, match=r"1 de 40 decisão\(ões\) sem ementa liberada"):
+    with pytest.warns(EmentaPendenteWarning, match=r"1 de 40 decisão\(ões\) sem ementa liberada"):
         df = cjsg_parse([html])
 
     assert len(df) == len(celulas)
