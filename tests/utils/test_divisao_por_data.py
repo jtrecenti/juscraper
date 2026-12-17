@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-import json
 import re
 import warnings
 from dataclasses import replace
@@ -12,7 +11,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
@@ -966,18 +965,16 @@ def _so_para_contar(portal: _Portal) -> int:
     return sum(pagina == 1 and total(inicio, fim) > portal.teto for inicio, fim, pagina in portal.pedidos)
 
 
-def test_corte_proporcional_gasta_menos_pedidos_que_o_corte_ao_meio():
-    """Com o total real, a janela é cortada de uma vez, sem os níveis intermediários do corte ao meio."""
-    ao_meio, proporcional = _Portal(_a_cada(3, 120), teto=6), _Portal(_a_cada(3, 120), teto=6)
+def test_corte_proporcional_gasta_poucos_pedidos_para_contar():
+    """Com o total real, a janela é cortada de uma vez (2 a 8 partes), sem os níveis intermediários do corte ao meio."""
+    proporcional = _Portal(_a_cada(3, 120), teto=6)
 
-    paginas_ao_meio = baixar_dividindo_por_data(replace(_busca(ao_meio), corte_proporcional=False), None, None)
     paginas = _baixar(proporcional)
 
-    assert sorted(_ids(paginas)) == sorted(_ids(paginas_ao_meio)) == list(range(120))
+    assert sorted(_ids(paginas)) == list(range(120))
     # A busca é cortada em 8 partes (o máximo; ceil(120 / 4,8) daria 25), de uns 15 itens cada, e cada uma é
-    # cortada de novo: 9 pedidos só para contar, contra 30 do corte ao meio.
-    assert (_so_para_contar(proporcional), _so_para_contar(ao_meio)) == (9, 30)
-    assert len(proporcional.pedidos) < len(ao_meio.pedidos)
+    # cortada de novo: apenas 9 pedidos só para contar.
+    assert _so_para_contar(proporcional) == 9
 
 
 @pytest.mark.parametrize(("total", "partes"), [(7, 2), (25, 6), (38, 8), (10_000, 8)])
@@ -1016,11 +1013,9 @@ def test_contagem_da_busca_confere_os_itens_da_pagina():
 
 # ---------------------------------------------------------------- retomada
 
-def _baixar_na_pasta(
-    portal: _Portal, pasta, inicio: date | None = None, *, corte_proporcional: bool = True
-) -> pd.DataFrame:
+def _baixar_na_pasta(portal: _Portal, pasta, inicio: date | None = None) -> pd.DataFrame:
     """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
-    busca = replace(_busca(portal), corte_proporcional=corte_proporcional)
+    busca = _busca(portal)
     retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
     try:
         inicio_iso = inicio.isoformat() if inicio else None
@@ -1094,55 +1089,11 @@ def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     assert all(fim is not None for _, fim, _ in filhas)
 
 
-def _trocar_corte(pasta, corte: str | None) -> None:
-    """Troca a regra de corte do manifesto; ``None`` a tira, como o gravava a versão de antes do corte proporcional."""
-    arquivo = pasta / "manifest.json"
-    manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
-    manifesto["divisao"].pop("corte")
-    if corte is not None:
-        manifesto["divisao"]["corte"] = corte
-    arquivo.write_text(json.dumps(manifesto), encoding="utf-8")
-
-
-def test_pasta_dividida_grava_a_regra_de_corte(tmp_path):
+def test_pasta_dividida_grava_o_fim_da_divisao(tmp_path):
     _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
 
-    manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["divisao"] == {"fim": HOJE.isoformat(), "corte": "proporcional"}
-
-
-def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas_janelas(tmp_path):
-    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio, nas mesmas janelas.
-
-    Só a página 1 da janela interrompida, que a conta de novo, é pedida outra vez.
-    """
-    completo = _PortalQueRepete(_um_por_dia(25), teto=6)
-    esperado = _baixar_na_pasta(completo, tmp_path / "completo", corte_proporcional=False)["id"].tolist()
-    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
-    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
-    portal.falhar_em = falha
-    with pytest.raises(ColetaParcialError, match="Parou na janela"):
-        _baixar_na_pasta(portal, tmp_path / "pasta", corte_proporcional=False)
-    antes = list(portal.pedidos[:-1])
-    _trocar_corte(tmp_path / "pasta", None)
-
-    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
-    df = _baixar_na_pasta(portal, tmp_path / "pasta")
-
-    assert df["id"].tolist() == esperado
-    contagem = (*falha[:2], 1)
-    assert portal.pedidos[:2] == [contagem, falha]
-    assert set(portal.pedidos) & set(antes) == {contagem}
-    assert set(portal.pedidos) <= set(completo.pedidos)  # as mesmas janelas do corte ao meio
-
-
-def test_pasta_com_regra_de_corte_desconhecida_e_recusada_antes_de_requisitar(tmp_path):
-    portal = _Portal(_um_por_dia(25), teto=6)
-    _baixar_na_pasta(portal, tmp_path)
-    _trocar_corte(tmp_path, "outra")
-
-    with pytest.raises(PastaRecusadaError, match="regra de corte 'outra'"):
-        Retomada(tmp_path, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+    _, fim_divisao = pasta_da_retomada(tmp_path)
+    assert fim_divisao == HOJE.isoformat()
 
 
 class _PortalComIndice(_Portal):
@@ -1375,11 +1326,7 @@ def _com_teto_na_pasta(portal: _Portal, pasta, paginas=None, *, auto_chunk: bool
 
 
 def test_busca_abaixo_do_teto_com_auto_chunk_vai_ao_laco_comum(tmp_path):
-    """A página 1 decide também sem índice: a busca que cabe no teto faz os pedidos e grava a pasta do laço comum.
-
-    Antes, com ``paginas=None`` e ``auto_chunk``, ela ia inteira à divisão, que a gravava por janela e fixava o
-    fim da divisão no manifesto, e só o portal com índice decidia pela página 1.
-    """
+    """A página 1 decide também sem índice: a busca que cabe no teto faz os pedidos e grava a pasta do laço comum."""
     com, sem = _Portal(_um_por_dia(5), teto=6), _Portal(_um_por_dia(5), teto=6)
 
     pd.testing.assert_frame_equal(
@@ -1388,30 +1335,8 @@ def test_busca_abaixo_do_teto_com_auto_chunk_vai_ao_laco_comum(tmp_path):
     )
 
     assert com.pedidos == sem.pedidos == [(None, None, 1), (None, None, 2), (None, None, 3)]
-    arquivos, divisao, _ = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == (pasta_da_retomada(tmp_path / "sem")[0], None)  # sem o fim da divisão
-
-
-def test_pasta_abaixo_do_teto_gravada_pela_divisao_segue_retomavel(tmp_path):
-    """A pasta que a divisão gravou antes de a página 1 decidir (a busca que cabia no teto) termina pela divisão.
-
-    Ela não tem caminho gravado, só o fim da divisão; a retomada pede a página 1, que conta a janela, como na
-    divisão de antes, e as que faltam.
-    """
-    esperado = _ids(_baixar(_Portal(_um_por_dia(5), teto=6)))
-    antigo = _Portal(_um_por_dia(5), teto=6)
-    antigo.falhar_em = (None, None, 3)
-    with pytest.raises(ColetaParcialError):
-        _baixar_na_pasta(antigo, tmp_path)  # como gravava baixar_com_teto antes do fechamento da divisão
-    _, divisao, caminhos = pasta_da_retomada(tmp_path)
-    assert divisao is not None
-    assert not caminhos
-
-    portal = _Portal(_um_por_dia(5), teto=6)
-    df = _com_teto_na_pasta(portal, tmp_path, auto_chunk=True)
-
-    assert df["id"].tolist() == esperado
-    assert portal.pedidos == [(None, None, 1), (None, None, 3)]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == (pasta_da_retomada(tmp_path / "sem")[0], None)  # sem o fim da divisão
 
 
 def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
@@ -1442,7 +1367,7 @@ def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
         retomada.fechar()
 
     assert portal.pedidos == [(None, None, 1)]
-    assert list(tmp_path.rglob("*.json.gz"))
+    assert pasta_da_retomada(tmp_path)[0] == [("", 1)]
 
 
 # ------------------------------------------------- retomada com índice de listas
@@ -1479,14 +1404,14 @@ def test_laco_comum_com_indice_retoma_sem_repetir_pagina_nem_lista(tmp_path, fal
     assert set(portal.pedidos_de_lista) & set(antes) == ({("b", 1)} if falha == ("b", 2) else set())
 
 
-def test_laco_comum_com_indice_completo_so_pede_o_indice(tmp_path):
+def test_laco_comum_com_indice_completo_nao_faz_requisicao(tmp_path):
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
     primeira = _com_teto_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
 
     segunda = _com_teto_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
 
-    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos == []
     assert portal.pedidos_de_lista == []
     pd.testing.assert_frame_equal(primeira, segunda)
 
@@ -1573,16 +1498,11 @@ def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_ent
 
 
 def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):
-    """A busca que coube no teto e agora passa dele mudou de total: recomeça dividida, como a janela que passa do teto.
-
-    As páginas do laço comum saem da leitura (os arquivos ficam): sem isso, a divisão as baixaria de novo,
-    em outras partes, e a pasta juntaria as duas.
-    """
+    """A busca que coube no teto e agora passa dele mudou de total: recomeça dividida."""
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
     portal.falhar_na_lista = ("b", 2)
     with pytest.raises(ColetaParcialError):
         _com_teto_na_pasta(portal, tmp_path)
-    arquivos = sorted(tmp_path.rglob("*.json.gz"))
     esperado = _ids(baixar_com_teto(_PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc")).busca(),
                                     None, None, None, auto_chunk=True))
 
@@ -1592,31 +1512,11 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_recomeca_dividida(t
     passou = r"passou do teto .*As \d+ página\(s\) gravadas .*dividida por data"
     assert any(re.search(passou, aviso) for aviso in avisos)
     assert df["id"].tolist() == esperado
-    assert arquivos
-    assert all(arquivo.exists() for arquivo in arquivos)
     assert any(pedido[:2] != (None, None) for pedido in portal.pedidos_nas_janelas)  # dividida
 
     portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
     pd.testing.assert_frame_equal(_com_teto_na_pasta(portal, tmp_path), df)
     assert portal.pedidos_de_lista == []  # completa: a terceira sessão segue dividida, sem baixar
-
-
-def test_so_a_raiz_sem_caminho_com_o_fim_da_divisao_e_a_pasta_antiga(tmp_path):
-    """O fim da divisão é um só na pasta: a parte de outra busca (o meio do TJPE) sem caminho não foi começada.
-
-    Sem a restrição à raiz, o meio que cabe no teto ia à divisão só porque o outro meio tinha sido dividido.
-    """
-    retomada = _na_pasta(tmp_path)
-    try:
-        fisico, eletronico = retomada.parte("FISICO"), retomada.parte("ELETRONICO")
-        assert fisico.manter_divisao(dividir=True)
-        fisico.fixar_fim(HOJE.isoformat())
-
-        assert eletronico.caminho is None
-        assert not eletronico.manter_divisao(dividir=False)
-        assert retomada.caminho == "divisao"  # a raiz sem caminho, com o fim fixado: a pasta antiga
-    finally:
-        retomada.fechar()
 
 
 def test_laco_comum_sem_indice_que_passa_do_teto_na_retomada_recomeca_dividida(tmp_path):

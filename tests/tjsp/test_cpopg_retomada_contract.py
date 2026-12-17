@@ -10,7 +10,8 @@ temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes``,
 """
 from __future__ import annotations
 
-import json
+import contextlib
+import sqlite3
 from pathlib import Path
 
 import pandas as pd
@@ -127,17 +128,24 @@ def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjsp, tmp_
         pd.testing.assert_frame_equal(_sem_caminhos(retomado)[nome], tabela, check_dtype=False, obj=nome)
 
 
+def _motivos_do_banco(pasta: Path) -> list[str | None]:
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        return [
+            linha[0]
+            for linha in con.execute("SELECT motivo FROM unidades WHERE ordem_tabela = 0 ORDER BY numero").fetchall()
+        ]
+
+
 @responses.activate
-def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_indice(tjsp, tmp_path):
-    """O motivo de cada processo vai para o índice da pasta, sem o registro de falhas do download."""
+def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_banco(tjsp, tmp_path):
+    """O motivo de cada processo vai para o banco da pasta, sem o registro de falhas do download."""
     _registrar(CNJ_INEXISTENTE)
     _registrar(CNJ, requests.ConnectionError("caiu"))
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match=f"{CNJ}: conexao"):
         primeira = tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=pasta)
     assert primeira["basicos"]["motivo_falha"].tolist() == ["nao_encontrado", "conexao"]
-    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [linha.get("motivo") for linha in indice] == ["nao_encontrado", "conexao"]
+    assert _motivos_do_banco(pasta) == ["nao_encontrado", "conexao"]
     assert not list(pasta.rglob("falhas_download.json"))
 
     responses.reset()
@@ -221,12 +229,12 @@ def test_erro_do_raspador_vira_linha_e_a_retomada_pede_o_processo_de_novo(tjsp, 
     assert segunda["basicos"]["motivo_falha"].tolist() == MOTIVOS
 
 
-@pytest.mark.parametrize("estrago", ["alheio", "manifesto"])
+@pytest.mark.parametrize("estrago", ["alheio", "banco"])
 @responses.activate
 def test_pasta_alheia_ou_corrompida_e_recusada_antes_de_pedir_sem_apagar(tjsp, tmp_path, estrago):
     pasta = tmp_path / "retomada"
     pasta.mkdir()
-    arquivo = pasta / ("planilha.csv" if estrago == "alheio" else "manifest.json")
+    arquivo = pasta / ("planilha.csv" if estrago == "alheio" else "retomada.sqlite")
     arquivo.write_text("{quebrado", encoding="utf-8")
 
     with pytest.raises(PastaRecusadaError):
@@ -313,8 +321,7 @@ def test_pdf_que_falhou_por_motivo_passageiro_pede_o_processo_de_novo_e_so_o_pdf
         primeira = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
     assert primeira["basicos"]["motivo_falha"].isna().all()
     assert sorted(Path(c).stem for c in primeira["movimentacoes"]["caminho_documento"].dropna()) == [PUBLICOS[0]]
-    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [linha.get("motivo") for linha in indice] == ["http_500"]
+    assert _motivos_do_banco(pasta) == ["http_500"]
 
     responses.reset()
     _registrar_processo()
@@ -371,11 +378,11 @@ def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:
 
 
 @responses.activate
-def test_cpopg_parse_le_o_indice_da_pasta_uma_vez(tjsp, tmp_path, mocker):
-    """As tabelas saem de uma leitura do índice (``tabelas_da_retomada``), e não de uma por tabela."""
+def test_cpopg_parse_abre_o_banco_da_pasta_uma_vez(tjsp, tmp_path, mocker):
+    """As tabelas saem de uma leitura do banco (``tabelas_da_retomada``), e não de uma por tabela."""
     _registrar(CNJ)
     pasta = tjsp.cpopg_download([CNJ], retomada=tmp_path / "retomada")
-    indice = mocker.spy(retomada, "Indice")
+    validar = mocker.spy(retomada, "_banco_para_ler")
     tabelas = tjsp.cpopg_parse(pasta)
-    assert indice.call_count == 1
+    assert validar.call_count == 1
     assert list(tabelas) == TABELAS

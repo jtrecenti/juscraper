@@ -390,7 +390,6 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
     "courts/_esaj/cjpg_download.py:_conferida": (
         "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
     ),
-    "courts/stf/_checkpoint.py:Checkpoint._open": "lê o manifesto da pasta; não pede página",
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
 }
 """``except`` estreitos que capturam uma base de :data:`ENGOLIDOS` em volta de código do pacote, com o motivo."""

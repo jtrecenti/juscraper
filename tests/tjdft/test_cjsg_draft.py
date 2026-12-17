@@ -1,4 +1,5 @@
-import json
+import contextlib
+import sqlite3
 from typing import Any
 
 import pandas as pd
@@ -7,7 +8,7 @@ import requests
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjdft.client import TJDFTScraper
-from juscraper.utils.pagination.retomada import MANIFESTO
+from juscraper.utils.pagination.retomada import BANCO
 
 
 @pytest.mark.integration
@@ -50,10 +51,8 @@ def test_cjsg_retomada_com_total_que_mudou_recomeca_e_da_a_coleta_de_agora(tmp_p
     with pytest.raises(ColetaParcialError, match="mesma retomada="):
         scraper.cjsg(retomada=tmp_path, **busca)
     assert pedidas == [1, 2, 3]
-    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
-    (totais,) = manifesto["totais"].values()
-    totais["n_resultados"] += 1  # a sessão anterior viu um processo a mais
-    (tmp_path / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con, con:
+        con.execute("UPDATE partes SET n_resultados = n_resultados + 1 WHERE n_resultados IS NOT NULL")
     pedidas.clear()
     cair.clear()
 

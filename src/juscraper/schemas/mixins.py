@@ -185,9 +185,8 @@ class RetomadaMixin(BaseModel):
     download passa pelo laço de páginas comum ou pela divisão por data, o
     ``cjsg`` e o ``cjpg`` do eSAJ, que gravam pelo mesmo motor, as buscas
     por cursor (o ``listar_processos`` do DataJud e a ``pesquisa`` do
-    PDPJ), o ``listar_decisoes`` do Falcão, que também grava pelo motor (a
-    pasta antiga dele segue no formato próprio até a 0.8.0), e o do STF,
-    que guarda a coleta na pasta em formato próprio.
+    PDPJ), o ``listar_decisoes`` do Falcão e o do STF — todos gravando no
+    mesmo banco SQLite (``retomada.sqlite``).
     """
 
     retomada: str | Path | None = None
@@ -197,7 +196,7 @@ class RetomadaMixin(BaseModel):
     def fins_abertos(self) -> dict[str, str]:
         """Os ``*_fim`` que o pipeline preencheu (a busca só com início), com o valor posto.
 
-        A primeira sessão os grava no manifesto, e o pipeline das sessões
+        A primeira sessão os grava no banco da pasta, e o pipeline das sessões
         seguintes os repõe no lugar de hoje: a retomada em outro dia repete
         a mesma busca.
         """

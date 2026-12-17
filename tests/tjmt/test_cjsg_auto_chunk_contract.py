@@ -156,7 +156,6 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(portal,
 
     assert portal.pedidos == sem_auto_chunk
     assert len(sem_auto_chunk) == 2
-    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == pasta_da_retomada(tmp_path / "sem")
     assert divisao is None
-    assert caminhos == {"": "laco"}

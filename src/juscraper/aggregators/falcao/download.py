@@ -234,27 +234,12 @@ def _csv_ordenado(valor: str) -> str:
     return ",".join(sorted(valor.split(",")))
 
 
-def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
-    """Parametros que definem a busca de um checkpoint, sem pagina nem sessao.
-
-    Os filtros multivalorados entram com os valores ordenados: a mesma lista
-    em outra ordem e a mesma busca, como no checkpoint do STF. A requisicao
-    segue com a ordem que o usuario passou.
-    """
-    identidade = {k: v for k, v in params.items() if k not in ("sessionId", "page")}
-    for chave in _FILTROS_CSV.values():
-        if chave in identidade:
-            identidade[chave] = _csv_ordenado(identidade[chave])
-    return identidade
-
-
 def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     """Os filtros multivalorados como a pasta de ``retomada`` os identifica: CSV com os valores ordenados.
 
     A mesma lista em outra ordem, ou o valor único em texto e em lista, é a
-    mesma busca, como em :func:`identidade_da_busca`; a requisição segue a
-    ordem passada. Vai como ``identidade=`` de
-    :func:`~juscraper.utils.pagination.baixar_com_retomada`, no lugar dos
+    mesma busca; a requisição segue a ordem passada. Vai como ``identidade=``
+    de :func:`~juscraper.utils.pagination.baixar_com_retomada`, no lugar dos
     campos do schema de mesmo nome.
     """
     return {
