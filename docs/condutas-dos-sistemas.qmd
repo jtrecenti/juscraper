@@ -263,7 +263,7 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 **O efeito na pesquisa.** Em 30/11/2026, 79 das 100 primeiras decisões da busca "apostas online" vinham com a frase. Em 16/12/2026, 11 das 80 primeiras decisões julgadas de 10 a 13/03/2025 vinham assim, e nenhuma das 80 primeiras julgadas de 1º a 5/12/2026. Quem conta, classifica ou lê as ementas sem separar essas linhas trata a frase do portal como decisão, e a mesma busca, repetida meses depois, traz ementas que antes não vinham.
 
-*Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) (TJPR). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
+*Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) e [#1112](https://github.com/jtrecenti/juscraper/pull/1112) (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
 
 ### Movimentações atrás de um botão
 
