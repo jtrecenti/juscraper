@@ -3,9 +3,8 @@
 Cada caso mede, alternando na mesma rodada, o tempo de CPU do parser e o do
 parse puro do mesmo HTML por ``lxml.html.document_fromstring``, e reprova
 quando a razão entre os dois passa de ``MARGEM`` vezes a razão-base do caso
-(``RAZAO_BASE``). O que a
-guarda mede, os números e o que fazer quando ela reprova estão em
-``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
+(``RAZAO_BASE``). O que a guarda mede, os números e o que fazer quando ela
+reprova estão em ``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
 """
 
 import gc
@@ -47,7 +46,8 @@ RAZAO_BASE: dict[str, float] = {
 
 # O tempo de CPU da thread não conta a espera fora da CPU, que com a máquina carregada estica o relógio
 # de parede do parser mais que o do lxml (17/12/2026: até 4,6 vezes a base, contra 1,4 com a CPU). No
-# Windows, o ``thread_time`` anda em passos de ~15,6 ms, maiores que as medidas, e fica o de parede.
+# Windows, o ``thread_time`` (``GetThreadTimes``) anda em passos de ~15,6 ms, maiores que as medidas, e fica
+# o de parede.
 _RELOGIO = time.perf_counter if sys.platform == "win32" else time.thread_time
 
 
