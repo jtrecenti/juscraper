@@ -1,6 +1,6 @@
 """Detalhes do ComunicaCNJ que os contratos de ``listar_comunicacoes`` não conferiam.
 
-Vieram do teste de mutação (CONTRIBUTING.md > Teste de mutação): a leitura do
+Vieram do teste de mutação (docs/_dev/mutacao.md): a leitura do
 ``items`` com o ``itens`` antigo, a normalização do ``texto``, o repasse de
 ``verbose``, ``sleep_time`` e ``politica`` e o início da divisão por data sem
 data inicial.

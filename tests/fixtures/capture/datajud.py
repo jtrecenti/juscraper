@@ -26,7 +26,7 @@ O body Elasticsearch e construido por
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
 producao. ``build_payload`` aqui so monta o schema de entrada a partir
 dos filtros; capture e contrato compartilham a mesma fonte de verdade
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
+(``docs/_dev/novo-raspador.md``, item 13, "Payload
 builders públicos").
 """
 from __future__ import annotations

@@ -4,7 +4,7 @@ Cada caso mede, alternando na mesma rodada, o parser e o parse puro do mesmo
 HTML por ``lxml.html.document_fromstring``, e reprova quando a razão entre os
 dois passa de ``MARGEM`` vezes a razão-base do caso (``RAZAO_BASE``). O que a
 guarda mede, os números e o que fazer quando ela reprova estão em
-``CONTRIBUTING.md`` > **Leitura de HTML** > **Guarda de desempenho**.
+``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
 """
 
 import gc
@@ -121,6 +121,6 @@ def test_parser_nao_volta_a_ficar_lento(nome):
 
     assert razao <= limite, (
         f"{nome}: o parser levou {razao:.1f} vezes o parse puro do mesmo HTML pelo lxml; a base é "
-        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Veja CONTRIBUTING.md > Leitura de HTML "
+        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Veja docs/_dev/leitura-de-html.md "
         "> Guarda de desempenho."
     )

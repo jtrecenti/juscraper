@@ -24,15 +24,16 @@ import logging
 import re
 import tempfile
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 from bs4 import BeautifulSoup, Comment
+from lxml.html import tostring
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
@@ -50,6 +51,7 @@ from ._util import (
     capture_acordao_samples,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
+    capture_getarquivo_sem_caschecked,
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
@@ -60,6 +62,8 @@ from ._util import (
 logger = logging.getLogger(__name__)
 
 ESAJ_BASE = "https://esaj.tjsp.jus.br/"
+# O ``cd_acordao`` da primeira linha de cjsg/single_page.html, para a página do CAS de getArquivo.do.
+ACORDAO_SEM_CASCHECKED = "20401626"
 # Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
 OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
@@ -370,6 +374,45 @@ def capture_cpopg_outros_assuntos() -> None:
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
 
 
+# Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
+# Em 16/12/2026, a ação penal trazia os dados da delegacia (comunicação de
+# prisão em flagrante), duas audiências (uma redesignada), o histórico de
+# classes do auto de prisão em flagrante à ação penal e um incidente com CNJ
+# (restituição de coisas apreendidas), com a distribuição "Direcionada". A
+# execução da pena trazia um incidente sem CNJ ("Progressão de Regime - 00001")
+# e um recurso (agravo de execução penal); a busca do número lista também a
+# ação penal, e o ``processo.codigo`` escolhe a execução.
+CPOPG_SECOES = {
+    "show_criminal.html": (
+        "1500176-41.2026.8.26.0535",
+        None,
+        ("Dados da delegacia", "Redesignada", "Auto de Prisão em Flagrante", "a class=\"incidente\""),
+    ),
+    "show_execucao.html": (
+        "0001238-53.2018.8.26.0542",
+        "150001RIT0000",
+        ("Dados da delegacia", "Progressão de Regime", "Agravo de Execução Penal"),
+    ),
+}
+
+
+def com_marcadores(*marcadores: str) -> Callable[[HtmlElement], None]:
+    """O ``conferir`` de :func:`~._esaj_cpopg.capture_cpopg_partes` que recusa a página sem algum dos ``marcadores``."""
+
+    def conferir(doc: HtmlElement) -> None:
+        html = tostring(doc, encoding="unicode")
+        if faltam := [marcador for marcador in marcadores if marcador not in html]:
+            raise RuntimeError(f"a página não traz mais {faltam}")
+
+    return conferir
+
+
+def capture_cpopg_secoes() -> None:
+    """Grava os samples de :data:`CPOPG_SECOES`: audiências, histórico de classes, incidentes e delegacia."""
+    for nome, (cnj, codigo, marcadores) in CPOPG_SECOES.items():
+        capture_cpopg_partes("tjsp", cnj, nome, com_marcadores(*marcadores), codigo=codigo)
+
+
 # Ação penal com 6 partes, 3 na tabela principal, e três réus com a marca
 # "Réu Preso" (16/12/2026).
 CPOPG_CNJ_REU_PRESO = "1505615-65.2026.8.26.0395"
@@ -501,7 +544,9 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked()
+    capture_getarquivo_sem_caschecked(
+        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED
+    )
 
 
 def capture_verificar_acesso_nao_listado() -> None:
@@ -537,36 +582,6 @@ def capture_verificar_acesso_nao_listado() -> None:
         )
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
-
-
-def capture_getarquivo_sem_caschecked() -> None:
-    """Capture the CAS redirect page ``cjsg/getArquivo.do`` serves without ``casChecked``.
-
-    With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
-    without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
-    JavaScript. The code is the first row of ``cjsg/single_page.html``. Se
-    vier o PDF, avisa e o sample gravado fica como está.
-
-    Raises:
-        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
-    """
-    session = build_session(headers=TJSP_CHROME_HEADERS)
-    r = session.get(
-        f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
-    )
-    if tem_cabecalho_pdf(r.content):
-        logger.warning(
-            "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
-        )
-        return
-    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
-    if b"casChecked=true" not in r.content:
-        raise RuntimeError(
-            f"[tjsp] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
-            "sem ela; nada foi gravado"
-        )
-    dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
-    logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
 
 # ---------- documentos públicos (peças do cpopg e sentença do cjpg) -------
@@ -668,7 +683,7 @@ def capture_documentos() -> None:
 
 # Nós que o recorte mantém além dos primeiros de cada lista: o nó que
 # tests/tjsp/test_arvore_contract.py confere em cada árvore e, em classes_2, a
-# folha selecionável na raiz de test_arvore_granular.py. O eSAJ muda a ordem
+# folha selecionável na raiz de test_arvore_contract.py. O eSAJ muda a ordem
 # dos nós entre respostas, então os primeiros de cada lista não são estáveis.
 ARVORE_NOS_EXTRAS: dict[str, tuple[str, ...]] = {arvore: (no,) for arvore, (no, _) in NO_ESPERADO.items()}
 ARVORE_NOS_EXTRAS["classes_2"] += ("12227",)
@@ -746,7 +761,7 @@ def main() -> None:
         default=[],
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
-            "cpopg_partes_criminais", "cposg_html", "acordao", "documentos", "arvores",
+            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -758,6 +773,7 @@ def main() -> None:
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
+        ("cpopg_secoes", capture_cpopg_secoes),
         ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),

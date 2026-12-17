@@ -140,7 +140,7 @@ Status observado no cenário informado, sem garantia de disponibilidade atual. S
 
 Tabelas geradas em 2026-12-16.
 
-[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
+[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/docs/_dev/status-dos-raspadores.md)
 
 ### Tribunais
 

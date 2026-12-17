@@ -48,16 +48,7 @@ def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) 
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
     assert resultado["processo"].tolist()[1] == "1005229-55.2023.4.06.3801"
 
-
-@responses.activate
-def test_outra_lista_e_recusada_antes_de_pedir(tmp_path) -> None:
-    trf6 = jus.scraper("trf6", sleep_time=0)
-    _consulta("detail_cumprimento_sentenca.html")
-    _consulta("detail_normal.html")
-    pasta = tmp_path / "retomada"
-    trf6.cpopg(CNJS, retomada=pasta)
     responses.reset()
-
     with pytest.raises(PastaRecusadaError, match="id_cnj"):
         trf6.cpopg(CNJS[::-1], retomada=pasta)
     assert not responses.calls

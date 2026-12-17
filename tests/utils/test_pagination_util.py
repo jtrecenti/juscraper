@@ -27,6 +27,7 @@ from juscraper.utils.pagination import (
     menor_pagina,
     pagina_pedida,
     paginas_no_intervalo,
+    paginas_restantes,
     paginas_unicas,
     parse_page_number,
     recusar_alem_do_teto,
@@ -36,6 +37,17 @@ from juscraper.utils.pagination import (
 from tests._helpers import com_nota, relogio_do_intervalo
 
 P = selecao_de_paginas
+
+
+@pytest.mark.parametrize(("validas", "inicial", "esperadas"), [
+    ([3, 1, 2], 1, [3, 2]),
+    ([4, 2], 1, [4, 2]),
+    ([4, 2], 2, [4]),
+    ([1], 1, []),
+    ([], 1, []),
+])
+def test_download_em_arquivos_preserva_ordem_sem_repetir_a_inicial(validas, inicial, esperadas):
+    assert list(paginas_restantes(validas, inicial, descricao=None)) == esperadas
 
 
 def test_selector_and_regex_match():

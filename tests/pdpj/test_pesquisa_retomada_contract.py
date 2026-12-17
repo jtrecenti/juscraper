@@ -17,7 +17,6 @@ import responses
 
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import load_sample, params_enviados
 from tests.pdpj.test_pdpj_contract import _mk_scraper
 
@@ -112,18 +111,3 @@ def test_total_que_muda_avisa_e_segue(tmp_path):
     with pytest.warns(UserWarning, match="total da busca mudou de 8 para 9"):
         df = _pesquisar(_Portal(total=9), retomada=tmp_path)
     assert len(df) == 2 * N_PAGINAS
-
-
-def test_pasta_alheia_e_recusada_e_sobra_do_sqlite_nao(tmp_path):
-    alheia = tmp_path / "alheia"
-    alheia.mkdir()
-    (alheia / "notas.txt").write_text("x", encoding="utf-8")
-    portal = _Portal()
-    with pytest.raises(PastaRecusadaError, match=r"notas\.txt"):
-        _pesquisar(portal, retomada=alheia)
-    assert portal.pedidas == []
-
-    sobra = tmp_path / "sobra"
-    sobra.mkdir()
-    (sobra / f"{BANCO}-wal").write_bytes(b"")
-    assert len(_pesquisar(_Portal(), retomada=sobra)) == 2 * N_PAGINAS

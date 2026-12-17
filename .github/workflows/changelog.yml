@@ -2,7 +2,7 @@ name: Changelog
 
 # PR que muda o código publicado em src/juscraper/ precisa de entrada no
 # CHANGELOG.md. Refatoração interna, teste e tooling sem efeito público, que o
-# CLAUDE.md dispensa de entrada, passam com a etiqueta `sem-changelog`. Os
+# CONTRIBUTING.md dispensa de entrada, passam com a etiqueta `sem-changelog`. Os
 # eventos `labeled` e `unlabeled` refazem a conferência quando a etiqueta
 # entra ou sai, sem novo push.
 on:

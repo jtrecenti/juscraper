@@ -7,15 +7,6 @@ from juscraper.core.html import HtmlElement, css_first, css_select, element_text
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
-def _extract_field(text: str, field: str) -> str | None:
-    """Extract a named field from the full-text decision block."""
-    pattern = rf"{field}\s*[:\s]*\s*(.+?)(?=\n[A-Z\(\[]|$)"
-    match = re.search(pattern, text, re.IGNORECASE)
-    if match:
-        return match.group(1).strip()
-    return None
-
-
 def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None) -> dict:
     campos: dict = {"inteiro_teor": full_text}
     if processo := re.search(r"PROCESSO\s*(?:N[oº°]?\s*:?\s*)?(\d[\d.-]+)", full_text, re.IGNORECASE):

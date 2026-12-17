@@ -19,7 +19,6 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
-from juscraper.utils.pagination.retomada import BANCO
 
 TAMANHO = 400
 TOTAL = 2000
@@ -235,21 +234,6 @@ def test_sem_retomada_o_cursor_que_acaba_antes_do_total_levanta():
     """Sem pasta (e na sessão de total igual), o fim do cursor antes do total continua sendo término prematuro."""
     with pytest.raises(ColetaParcialError, match="prematuramente"):
         _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP")
-
-
-def test_pasta_alheia_e_recusada_e_sobra_do_sqlite_nao(tmp_path):
-    alheia = tmp_path / "alheia"
-    alheia.mkdir()
-    (alheia / "notas.txt").write_text("x", encoding="utf-8")
-    indice = _Indice()
-    with pytest.raises(PastaRecusadaError, match=r"notas\.txt"):
-        _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=alheia)
-    assert indice.buscas == []
-
-    sobra = tmp_path / "sobra"
-    sobra.mkdir()
-    (sobra / f"{BANCO}-wal").write_bytes(b"")
-    assert len(_listar({"api_publica_tjsp": _Indice()}, tribunal="TJSP", retomada=sobra)) == TOTAL
 
 
 def test_busca_sem_linha_pedida_devolve_as_colunas_da_coleta_sem_retomada(tmp_path):

@@ -29,15 +29,15 @@ from __future__ import annotations
 import contextlib
 import enum
 import logging
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeGuard, TypeVar
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard, TypeVar
 
 import requests
 
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
+    from juscraper.utils.pagination.retomada import Retomada
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import (
@@ -122,7 +122,7 @@ MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
 lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
 arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
 com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
-mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+mesmo motivo, mas segue o lote (``docs/_dev/esaj.md`` > **Limites conhecidos do
 download cpopg e cposg**).
 """
 
@@ -256,40 +256,17 @@ class Destino(enum.Enum):
     """A falha sobe como veio, sem virar linha nem ``ColetaParcialError``: todo item seguinte a encontraria."""
 
 
-def _propaga(exc: BaseException) -> bool:
-    """Ambiente, configuração, autenticação ou interrupção: o que todo item seguinte também encontraria."""
-    return not isinstance(exc, Exception) or isinstance(
-        exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError)
-    )
-
-
 def destino_da_falha(exc: BaseException) -> Destino:
     """O destino da falha ``exc`` de um item num laço (lote, peças, páginas): a matriz de falhas do pacote.
 
-    É a única regra que decide pelo tipo da exceção o que o laço faz com ela
-    (``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial**
-    > **Matriz de falhas**, conferida contra esta função por teste):
-
-    - propaga (:data:`Destino.PROPAGA`) o que todo item seguinte também
-      encontraria: ``ImportError`` (o extra ausente,
-      :class:`~juscraper.core.exceptions.ExtraAusenteError`, e a instalação
-      quebrada), a :class:`~juscraper.core.exceptions.FalhaDeAutenticacaoError`
-      (o 401 da credencial de quem usa, o SSO do PJe), a pasta
-      recusada (:class:`~juscraper.core.exceptions.PastaRecusadaError`), o
-      ``ColetaParcialError`` de um laço interno (o laço de cima pode juntá-lo
-      ao dele) e a ``BaseException`` que não é ``Exception``
-      (``KeyboardInterrupt``);
-    - encerra o laço (:data:`Destino.ENCERRA`) o bloqueio anti-bot
-      (:class:`~juscraper.core.exceptions.BotChallengeBlockedError`) e a
-      :class:`ErroQueEncerra` (erro de disco, peças encerradas);
-    - vira linha (:data:`Destino.LINHA`) todo o resto: falha HTTP (também o
-      401 da sessão que o portal abre), de rede, página fora do formato, erro
-      de parse e erro do raspador, com o motivo de :func:`motivo_falha_ou_inesperada`.
-
-    No laço de páginas, sem linha, a falha que :func:`repetir_resolve` aceita
-    vira ``ColetaParcialError`` com o parcial, e a outra sobe como veio.
+    Ambiente, autenticação, pasta recusada, coleta parcial e interrupção propagam. Bloqueio
+    anti-bot e :class:`ErroQueEncerra` encerram o laço. As demais viram linha.
+    Em laços de páginas, :func:`repetir_resolve` decide se cabe coleta parcial.
+    A tabela de casos está em **Matriz de falhas** em ``docs/_dev/falhas.md``.
     """
-    if _propaga(exc):
+    if not isinstance(exc, Exception) or isinstance(
+        exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError)
+    ):
         return Destino.PROPAGA
     if isinstance(exc, (BotChallengeBlockedError, ErroQueEncerra)):
         return Destino.ENCERRA
@@ -297,8 +274,8 @@ def destino_da_falha(exc: BaseException) -> Destino:
 
 
 def falha_propaga(exc: BaseException) -> bool:
-    """Diz se :func:`destino_da_falha` manda ``exc`` subir como veio (:data:`Destino.PROPAGA`)."""
-    return _propaga(exc)
+    """Diz se a falha deve subir como veio."""
+    return destino_da_falha(exc) is Destino.PROPAGA
 
 
 def falha_vira_linha(exc: BaseException) -> bool:
@@ -373,8 +350,7 @@ _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((BotChallengeBlockedError,), MOTIVO_BLOQUEIO_ANTI_BOT),
     # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
     # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
-    ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
-    ((PaginaInesperadaError,), MOTIVO_RESPOSTA_INESPERADA),
+    ((requests.exceptions.ContentDecodingError, PaginaInesperadaError), MOTIVO_RESPOSTA_INESPERADA),
 )
 """Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
 
@@ -678,24 +654,37 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     """
     if retomada is not None and tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
-    gravados = {} if retomada is None else retomada.gravadas()
-    proxima = _ProximaConsulta(consultar, falha, sleep_time, encerrar)
+    pendentes = _itens_pendentes(cnjs, retomada)
+    intervalo = IntervaloEntrePedidos()
     consultas: list[_Consulta] = []
-    sem_consulta = 0
-    for posicao, cnj in enumerate(cnjs, start=1):
-        if _concluido(gravados.get(posicao)):
-            continue
-        consulta_de_verdade = proxima.encerramento is None
-        consulta = proxima(cnj, consultas)
-        sem_consulta += not consulta_de_verdade
-        # O item que o encerramento deixou sem consulta fica fora da pasta: a retomada o pede.
-        if consulta_de_verdade and retomada is not None and tabela_do_item is not None:
+    for posicao, cnj in pendentes:
+        with intervalo.pedido(sleep_time) if sleep_time else contextlib.nullcontext():
+            consulta = consultar(cnj)
+        consultas.append(consulta)
+        parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (encerrar is not None and encerrar(consultas))
+        if retomada is not None and tabela_do_item is not None:
             tabela = tabela_do_item(cnj, consulta)
             motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
             retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
-    if retomada is not None and sem_consulta and proxima.encerramento is not None:
-        retomada.levantar_parcial(LoteEncerradoError(proxima.encerramento[0], sem_consulta))
+        if parar:
+            _completar_lote(consultas, pendentes, falha, consulta.motivo, retomada)
+            break
     return consultas
+
+
+def _completar_lote(
+    consultas: list[_Consulta],
+    pendentes: Iterator[tuple[int, _Item]],
+    falha: Callable[[str | None], _Consulta],
+    motivo: str | None,
+    retomada: Retomada | None,
+) -> None:
+    """Preenche só os itens pendentes, sem pedido nem gravação na pasta."""
+    logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", motivo)
+    feitas = len(consultas)
+    consultas.extend(falha(motivo) for _ in pendentes)
+    if retomada is not None and len(consultas) > feitas:
+        retomada.levantar_parcial(LoteEncerradoError(motivo, len(consultas) - feitas))
 
 
 class LoteEncerradoError(RuntimeError):
@@ -728,38 +717,13 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
     return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
-class _ProximaConsulta(Generic[_Item, _Consulta]):
-    """A consulta de um item no lote, com a pausa entre consultas e o encerramento do lote."""
-
-    def __init__(
-        self,
-        consultar: Callable[[_Item], _Consulta],
-        falha: Callable[[str | None], _Consulta],
-        sleep_time: float,
-        encerrar: Callable[[list[_Consulta]], bool] | None,
-    ) -> None:
-        self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
-        self.encerramento: tuple[str | None] | None = None
-        # Sem pausa (quem chama pausa por conta própria), o laço não lê o relógio.
-        self.intervalo = IntervaloEntrePedidos() if sleep_time else None
-
-    def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
-        """A consulta de ``cnj`` (ou a falha do encerramento), acrescentada a ``consultas``, as desta sessão."""
-        if self.encerramento is not None:
-            consultas.append(self.falha(self.encerramento[0]))
-            return consultas[-1]
-        with self.intervalo.pedido(self.sleep_time) if self.intervalo else contextlib.nullcontext():
-            consulta = self.consultar(cnj)
-        consultas.append(consulta)
-        if consulta.motivo in MOTIVOS_QUE_ENCERRAM or (self.encerrar is not None and self.encerrar(consultas)):
-            self.encerramento = (consulta.motivo,)
-            logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", consulta.motivo)
-        return consulta
-
-
-def _concluido(gravado: PaginaGravada | None) -> bool:
-    """Se o item gravado na pasta da retomada dispensa nova consulta: sem falha, ou com falha definitiva."""
-    return gravado is not None and (gravado.motivo is None or gravado.motivo in MOTIVOS_DEFINITIVOS)
+def _itens_pendentes(cnjs: Iterable[_Item], retomada: Retomada | None) -> Iterator[tuple[int, _Item]]:
+    """Itens ainda sem consulta ou com falha passageira, na posição original."""
+    gravados = {} if retomada is None else retomada.gravadas()
+    for posicao, cnj in enumerate(cnjs, start=1):
+        gravado = gravados.get(posicao)
+        if gravado is None or (gravado.motivo is not None and gravado.motivo not in MOTIVOS_DEFINITIVOS):
+            yield posicao, cnj
 
 
 def linhas_de_processos(

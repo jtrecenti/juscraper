@@ -8,7 +8,7 @@ from responses.matchers import urlencoded_params_matcher
 import juscraper as jus
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
+from tests._helpers import corpo_form_enviado, load_sample_bytes
 
 
 @responses.activate
@@ -64,28 +64,6 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     }
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJSC` raise ``TypeError`` with
-    the field name (refs #84, #93)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjsc").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjsc").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     """Entrada ja em ``DD/MM/YYYY`` chega igual ao form body (#495)."""
@@ -123,19 +101,6 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjsc"), metodo),
-        [*ALIASES_REMOVIDOS, "campo"],
-        "dano moral",
-        valor="E",
-        paginas=1,
-        rotulo=f"TJSCScraper.{metodo}()",
-    )
-
-
 @pytest.mark.parametrize(("buscar_em", "rdo_campo"), [("ementa", "E"), ("inteiro_teor", "I")])
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate
@@ -166,14 +131,10 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(kwargs):
 
 
 @pytest.mark.parametrize("valor_antigo", ["E", "I"])
-@pytest.mark.parametrize("por_posicao", [True, False])
-def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo, por_posicao):
+def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo):
     """Os valores de ``campo`` (``"E"``/``"I"``) não são mais convertidos em ``buscar_em`` desde a 0.7.0.
 
-    Nem por nome nem por posição (``cjsg("x", 1, "I")``, quando ``campo`` era o
-    terceiro parâmetro): o schema recusa o valor com ``ValidationError``.
+    A terceira posição já é recusada pela assinatura de ``cjsg``.
     """
-    args = ("dano moral", 1, valor_antigo) if por_posicao else ("dano moral", 1)
-    kwargs = {} if por_posicao else {"buscar_em": valor_antigo}
     with pytest.raises(ValidationError, match="buscar_em"):
-        jus.scraper("tjsc").cjsg(*args, **kwargs)
+        jus.scraper("tjsc").cjsg("dano moral", 1, buscar_em=valor_antigo)

@@ -118,20 +118,6 @@ def test_falha_passageira_e_pedida_de_novo(tjmg, tmp_path):
 
 
 @responses.activate
-def test_outra_lista_e_recusada_antes_de_pedir(tjmg, tmp_path):
-    for numero in NUMEROS:
-        _registrar(numero)
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        tjmg.cposg(NUMEROS, retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        tjmg.cposg(NUMEROS[::-1], retomada=pasta)
-    assert not responses.calls
-
-
-@responses.activate
 def test_download_devolve_a_pasta_que_o_parse_le(tjmg, tmp_path):
     for numero in NUMEROS:
         _registrar(numero)
@@ -146,3 +132,7 @@ def test_download_devolve_a_pasta_que_o_parse_le(tjmg, tmp_path):
     assert not responses.calls
     assert lida["id_cnj"].tolist() == [SINGLE, NAO_ENCONTRADO, MULTI, MULTI]
     assert lida["partes"][0][0]["advogados"] == [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}]
+
+    with pytest.raises(PastaRecusadaError, match="id_cnj"):
+        tjmg.cposg(NUMEROS[::-1], retomada=pasta)
+    assert not responses.calls
