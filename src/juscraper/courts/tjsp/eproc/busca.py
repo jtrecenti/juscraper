@@ -14,16 +14,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from .... import __version__
 from ....utils.params import to_br_date
 
 URL = (
     "https://eproc-consulta.tjsp.jus.br/consulta_1g/externo_controlador.php"
     "?acao=jurisprudencia@jurisprudencia/listar_resultados"
 )
-
-USER_AGENT = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
-"""O ``User-Agent`` da sessão do eproc: o portal fecha a conexão do de navegador sem responder."""
 
 RESULTADOS_POR_PAGINA = 100
 """Decisões por resposta: o maior ``selTamanhoPagina`` do formulário, e o que a coleta pede."""

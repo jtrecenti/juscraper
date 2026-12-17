@@ -43,7 +43,6 @@ from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
 from juscraper.courts.tjsp.eproc import coleta as eproc_coleta
-from juscraper.courts.tjsp.eproc import raspador as eproc_raspador
 from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
 from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEproc
@@ -364,7 +363,7 @@ def _coleta_do_eproc(exc: BaseException, _request: pytest.FixtureRequest, monkey
         ("01/12/2026", "01/12/2026"): _pagina_do_eproc(90, [f"a{n}" for n in range(90)]),
     }
 
-    def pedir(corpo: list[tuple[str, str]], _pagina: int) -> bytes:
+    def pedir(corpo: list[tuple[str, str]]) -> bytes:
         campos = dict(corpo)
         chave = (campos["dtDecisaoInicio"], campos["dtDecisaoFim"])
         if chave not in paginas:
@@ -385,30 +384,6 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
     return sobe_ou(exc, lambda: scraper.cjsg(
         "dano moral", fonte="ambos", data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026",
     )) or LINHA
-
-
-def _pasta_do_eproc(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Duas respostas baixadas; a leitura da 1ª levanta ``exc``. A perdida vai para o ``ColetaParcialError``."""
-    tmp_path: Path = request.getfixturevalue("tmp_path")
-    (tmp_path / "eproc").mkdir()
-    for nome in ("a.html", "b.html"):
-        (tmp_path / "eproc" / nome).write_bytes(b"<html></html>")
-
-    def ler(_conteudo: bytes, *, url: str) -> PaginaDoEproc:
-        if url.endswith("a.html"):
-            raise exc
-        return _pagina_do_eproc(1, ["b"])
-
-    monkeypatch.setattr(eproc_raspador, "ler_pagina", ler)
-    try:
-        jus.scraper("tjsp", download_path=str(tmp_path)).cjsg_parse(tmp_path)
-    except BaseException as erro:
-        if erro is exc:
-            return SOBE
-        if isinstance(erro, ColetaParcialError) and erro.falhas and erro.falhas[0][2] is exc:
-            return LINHA
-        raise
-    return "voltou sem erro"
 
 
 PONTOS: dict[str, Ponto] = {
@@ -434,7 +409,4 @@ PONTOS: dict[str, Ponto] = {
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
     "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),
-    "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._ler_pasta_do_eproc": Ponto(
-        esperado_sem_encerramento, _pasta_do_eproc
-    ),
 }

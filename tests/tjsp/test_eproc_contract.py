@@ -380,9 +380,11 @@ def test_parse_da_subpasta_do_eproc_passada_direto(tjsp, tmp_path):
     _responder("cjsg/eproc_colegio_recursal.html")
     pasta = Path(tjsp.cjsg_download(fonte="eproc", diretorio=tmp_path, **COLEGIO))
     assert len(tjsp.cjsg_parse(pasta / "eproc")) == 38
+    renomeada = (pasta / "eproc").rename(tmp_path / "respostas")
+    assert len(tjsp.cjsg_parse(renomeada)) == 38
     retomada = tmp_path / "coleta"
     tjsp.cjsg(fonte="eproc", retomada=str(retomada), **COLEGIO)
-    assert len(tjsp.cjsg_parse(retomada / "eproc")) == 38
+    assert len(tjsp.cjsg_parse((retomada / "eproc").rename(tmp_path / "outra"))) == 38
 
 
 def test_parse_da_pasta_do_esaj_continua_como_antes(tjsp, mocker, tmp_path):

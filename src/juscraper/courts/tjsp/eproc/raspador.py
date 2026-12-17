@@ -23,17 +23,20 @@ import requests
 
 from ....core.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
-from ....core.failures import descrever_erro, falha_vira_linha, repetir_resolve
-from ....core.http import HTTPScraper
+from ....core.failures import descrever_erro
+from ....core.http import USER_AGENT_DO_JUSCRAPER, HTTPScraper
 from ....utils.divisao_por_data import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
     e_pasta_de_retomada,
+    levantar_coleta_parcial,
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
+from ....utils.pagination.retomada import metodo_da_pasta
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.download import pasta_da_chamada
+from ..._esaj.parse import ler_arquivo_ou_diretorio
 from .busca import (
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -42,12 +45,11 @@ from .busca import (
     TIPO_ACORDAO,
     TIPO_MONOCRATICA,
     URL,
-    USER_AGENT,
     BuscaNoEproc,
     corpo_da_busca,
 )
 from .coleta import ColetaNoEproc, baixar_paginas_do_eproc, dia_da_pasta
-from .parse import TRIBUNAL, Endpoint, com_fonte, ler_pagina, tabela_do_eproc
+from .parse import COLUNAS, TRIBUNAL, Endpoint, com_fonte, ler_pagina, tabela_do_eproc
 from .parse import ler_tabela as _ler_tabela
 from .schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP
 
@@ -66,7 +68,7 @@ _SO_O_ESAJ: ContextVar[bool] = ContextVar("_SO_O_ESAJ", default=False)
 
 @contextlib.contextmanager
 def so_o_esaj() -> Iterator[None]:
-    """A parte do eSAJ de ``fonte="ambos"``: as janelas da divisão do eSAJ ficam no eSAJ, e o aviso do eproc não sai."""
+    """A parte do eSAJ de ``fonte="ambos"``, em que o aviso das decisões no eproc não sai (a busca já vai a ele)."""
     marca = _SO_O_ESAJ.set(True)
     try:
         yield
@@ -111,10 +113,10 @@ class EprocTJSPMixin(HTTPScraper):
         (conferido em 16 e 17/12/2026).
         """
         sessao = requests.Session()
-        sessao.headers["User-Agent"] = USER_AGENT
+        sessao.headers["User-Agent"] = USER_AGENT_DO_JUSCRAPER
         return sessao
 
-    def _pedir_ao_eproc(self, corpo: list[tuple[str, str]], pagina: int) -> bytes:  # noqa: ARG002 - pagina é do contrato de Pedir
+    def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, na sessão do eproc, espaçado do pedido anterior por ``sleep_time``."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._request_with_retry(
@@ -126,9 +128,7 @@ class EprocTJSPMixin(HTTPScraper):
         """Os campos que o eproc entende, com a ``retomada`` na subpasta ``eproc``."""
         modelo = InputCJPGEprocTJSP if endpoint == "cjpg" else InputCJSGEprocTJSP
         dados = inp.model_dump(include=set(modelo.model_fields))
-        retomada = getattr(inp, "retomada", None)
-        if retomada is not None:
-            dados["retomada"] = Path(retomada) / "eproc"
+        dados["retomada"] = subpasta(getattr(inp, "retomada", None), "eproc")
         entrada = modelo.model_validate(dados)
         entrada.registrar_fins_abertos(getattr(inp, "fins_abertos", {}))
         return entrada
@@ -157,7 +157,7 @@ class EprocTJSPMixin(HTTPScraper):
         if inicio is not None and fim is not None and fim < inicio:
             return 0
         corpo = corpo_da_busca(self._busca_no_eproc(entrada), inicio, fim, tamanho=10)
-        return ler_pagina(self._pedir_ao_eproc(corpo, 1), url=URL).total
+        return ler_pagina(self._pedir_ao_eproc(corpo), url=URL).total
 
     def _baixar_no_eproc(
         self, endpoint: Endpoint, inp: BaseModel, pasta_bruta: Path | None = None
@@ -176,9 +176,9 @@ class EprocTJSPMixin(HTTPScraper):
         integral = entrada.paginas_normalizadas is None and entrada.auto_chunk
 
         def baixar(retomada: Retomada | None) -> list[dict]:
-            if inicio is not None and fim is not None and fim < inicio:
-                return []  # o fim antes do piso: o eproc não tem decisão no intervalo
             if not integral:
+                if inicio is not None and fim is not None and fim < inicio:
+                    return []  # o fim antes do piso: o eproc não tem decisão no intervalo
                 return baixar_paginas_do_eproc(
                     self._pedir_ao_eproc, busca, inicio, fim, entrada.paginas_normalizadas,
                     ler=_ler_tabela, retomada=retomada, pasta_bruta=pasta_bruta,
@@ -209,9 +209,7 @@ class EprocTJSPMixin(HTTPScraper):
     def _ler_pasta_do_eproc(endpoint: Endpoint, pasta: Path) -> pd.DataFrame:
         """A subpasta ``eproc`` (ou um arquivo dela): a da ``retomada`` ou a das respostas baixadas.
 
-        Como no ``ler_diretorio`` do eSAJ, a resposta que não se lê com erro
-        que vira linha (:func:`~juscraper.core.failures.falha_vira_linha`)
-        perde só ela, e o resto propaga.
+        As respostas baixadas são lidas como as do eSAJ (:func:`~juscraper.courts._esaj.parse.ler_diretorio`).
 
         Raises:
             ColetaParcialError: Quando parte das respostas não pode ser lida;
@@ -220,49 +218,39 @@ class EprocTJSPMixin(HTTPScraper):
         if e_pasta_de_retomada(pasta):
             linhas = tabela_da_retomada(str(pasta), _ler_tabela, tribunal=TRIBUNAL, metodo=f"{endpoint}_eproc")
             return tabela_do_eproc(endpoint, linhas)
-        arquivos = [pasta] if pasta.is_file() else sorted(pasta.glob("*.html"))
-        lidas: list[dict] = []
-        falhas: list[tuple[str | None, str | None, Exception]] = []
-        for arquivo in arquivos:
-            try:
-                lidas += ler_pagina(arquivo.read_bytes(), url=str(arquivo)).linhas
-            except Exception as exc:
-                if not falha_vira_linha(exc) or len(arquivos) == 1:
-                    raise
-                falhas.append((str(arquivo), None, exc))
-        resultado = tabela_do_eproc(endpoint, _ler_tabela(lidas))
-        if not falhas:
-            return resultado
-        primeira = falhas[0][2]
-        if len(falhas) == len(arquivos):
-            raise primeira
-        raise ColetaParcialError(
-            f"{TRIBUNAL} eproc: {len(falhas)} de {len(arquivos)} respostas em {pasta} não puderam ser lidas "
-            f"({', '.join(str(nome) for nome, _, _ in falhas)}). Primeiro erro: {descrever_erro(primeira)}. As "
-            "demais vão no atributo .resultado.",
-            resultado=resultado,
-            falhas=falhas,
-        ) from primeira
+        try:
+            lidas = ler_arquivo_ou_diretorio(
+                pasta, _ler_resposta, list(COLUNAS), endpoint=f"{TRIBUNAL} eproc {endpoint}_parse",
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(lambda linhas: tabela_do_eproc(endpoint, linhas))
+            raise
+        return tabela_do_eproc(endpoint, lidas)
 
     def _ler_por_fonte(
         self, endpoint: Endpoint, path: str | Path, ler_do_esaj: Callable[[str | Path], pd.DataFrame]
     ) -> pd.DataFrame:
-        """O ``*_parse``: as subpastas de cada fonte, ou a pasta (ou arquivo) do eSAJ, como antes."""
+        """O ``*_parse``: o arquivo ou a pasta do eproc, as subpastas de cada fonte, ou o eSAJ, como antes."""
         caminho = Path(path)
-        if caminho.is_file() and _MARCA_DO_EPROC in caminho.read_bytes():
+        if _e_do_eproc(caminho, endpoint):
             return self._ler_pasta_do_eproc(endpoint, caminho)
-        if caminho.is_dir() and caminho.name == "eproc":
-            return self._ler_pasta_do_eproc(endpoint, caminho)  # a subpasta do eproc, passada direto
         subpastas = [nome for nome in SUBPASTAS if (caminho / nome).is_dir()] if caminho.is_dir() else []
         if not subpastas:
             return com_fonte(ler_do_esaj(path), "esaj")
         recusar_pasta_do_esaj(caminho)
-        partes = []
-        if "esaj" in subpastas:
-            partes.append(com_fonte(ler_do_esaj(caminho / "esaj"), "esaj"))
-        if "eproc" in subpastas:
-            partes.append(self._ler_pasta_do_eproc(endpoint, caminho / "eproc"))
-        return juntar_fontes(partes)
+        leitores = {"esaj": lambda pasta: com_fonte(ler_do_esaj(pasta), "esaj"),
+                    "eproc": lambda pasta: self._ler_pasta_do_eproc(endpoint, pasta)}
+        return juntar_fontes([leitores[nome](caminho / nome) for nome in subpastas])
+
+    @staticmethod
+    def _do_esaj(chamar: Callable[[], pd.DataFrame | int]) -> pd.DataFrame | int:
+        """O resultado do eSAJ com a coluna ``fonte``, também no ``.resultado`` da coleta parcial."""
+        try:
+            resultado = chamar()
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(lambda linhas: com_fonte(linhas, "esaj"))
+            raise
+        return resultado if isinstance(resultado, int) else com_fonte(resultado, "esaj")
 
     def _juntar_com_o_esaj(
         self, endpoint: Endpoint, inp: BaseModel, do_esaj: Callable[[], pd.DataFrame | int]
@@ -273,28 +261,21 @@ class EprocTJSPMixin(HTTPScraper):
         linhas do eSAJ (e as do eproc já baixadas) em ``.resultado``.
         """
         with so_o_esaj():
-            try:
-                esaj = do_esaj()
-            except ColetaParcialError as erro:
-                erro.ajustar_resultado(lambda linhas: com_fonte(linhas, "esaj"))
-                raise
+            esaj = self._do_esaj(do_esaj)
         if isinstance(esaj, int):
             return esaj + self._contar_no_eproc(endpoint, inp)
-        esaj = com_fonte(esaj, "esaj")
         try:
             eproc = self._buscar_no_eproc(endpoint, inp)
         except ColetaParcialError as erro:
             erro.ajustar_resultado(lambda linhas: juntar_fontes([esaj, linhas]))
             raise
         except Exception as exc:
-            if not repetir_resolve(exc):
-                raise
-            raise ColetaParcialError(
+            mensagem = (
                 f"{TRIBUNAL}: a busca no eSAJ terminou, e a do eproc parou ({descrever_erro(exc)}). As linhas do "
-                "eSAJ vão no atributo .resultado; com retomada=, a repetição baixa só o que falta.",
-                resultado=esaj,
-                falhas=[(None, None, exc)],
-            ) from exc
+                "eSAJ vão no atributo .resultado; com retomada=, a repetição baixa só o que falta."
+            )
+            levantar_coleta_parcial(lambda _: esaj, [esaj], exc, lambda: mensagem)
+            raise
         return juntar_fontes([esaj, eproc])
 
     def _schema_da_busca(self, endpoint: Endpoint) -> type[InputCJPGTJSP | InputCJSGTJSP]:
@@ -313,16 +294,14 @@ class EprocTJSPMixin(HTTPScraper):
         ``"ambos"``.
         """
         retomada = kwargs.get("retomada")
-        no_eproc = dict(kwargs)
         if retomada is not None:
             recusar_pasta_do_esaj(Path(retomada))
-            no_eproc["retomada"] = Path(retomada) / "eproc"
         inp = apply_input_pipeline_search(
             self._schema_da_busca(endpoint),
             f"{type(self).__name__}.{endpoint}()",
             pesquisa=pesquisa,
             paginas=paginas,
-            kwargs=no_eproc,
+            kwargs={**kwargs, "retomada": subpasta(retomada, "eproc")},
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
@@ -330,6 +309,14 @@ class EprocTJSPMixin(HTTPScraper):
         if not inp.count_only:
             recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{TRIBUNAL} eproc")
         return inp
+
+    @staticmethod
+    def _no_esaj(kwargs: dict, retomada: str | Path | None) -> dict:
+        """Os ``kwargs`` da parte do eSAJ de ``"ambos"``: sem ``fonte``, e a ``retomada`` na subpasta ``esaj``."""
+        no_esaj = {nome: valor for nome, valor in kwargs.items() if nome != "fonte"}
+        if retomada is not None:
+            no_esaj["retomada"] = str(subpasta(retomada, "esaj"))
+        return no_esaj
 
     def _buscar_por_fonte(
         self,
@@ -340,25 +327,16 @@ class EprocTJSPMixin(HTTPScraper):
         do_esaj: Callable[..., pd.DataFrame | int],
     ) -> pd.DataFrame | int:
         """O ``cjpg``/``cjsg`` público: o eSAJ como antes, o eproc ou os dois, pelo ``fonte``."""
-        if kwargs.get("fonte", "esaj") == "esaj" or dentro_do_esaj():
-            try:
-                resultado = do_esaj(self, pesquisa=pesquisa, paginas=paginas, **kwargs)
-            except ColetaParcialError as erro:
-                erro.ajustar_resultado(lambda linhas: com_fonte(linhas, "esaj"))
-                raise
-            return resultado if isinstance(resultado, int) else com_fonte(resultado, "esaj")
+        if kwargs.get("fonte", "esaj") == "esaj":
+            return self._do_esaj(lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, **kwargs))
         inp = self._entrada_por_fonte(endpoint, pesquisa, paginas, kwargs)
         if inp.fonte == "eproc":
             if inp.count_only:
-                self._avisar_paginas_na_contagem(inp)
+                _avisar_paginas_na_contagem(inp)
                 return self._contar_no_eproc(endpoint, inp)
             return self._buscar_no_eproc(endpoint, inp)
-        no_esaj = dict(kwargs)
-        if inp.retomada is not None:
-            no_esaj["retomada"] = str(Path(inp.retomada) / "esaj")
-        return self._juntar_com_o_esaj(
-            endpoint, inp, lambda: do_esaj(self, pesquisa=pesquisa, paginas=paginas, **no_esaj),
-        )
+        no_esaj = self._no_esaj(kwargs, inp.retomada)
+        return self._juntar_com_o_esaj(endpoint, inp, lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, **no_esaj))
 
     def _baixar_por_fonte(  # noqa: PLR0913 - a chamada pública e o download do eSAJ
         self,
@@ -369,29 +347,47 @@ class EprocTJSPMixin(HTTPScraper):
         kwargs: dict,
         do_esaj: Callable[..., str],
     ) -> str:
-        """O ``*_download`` público: com ``fonte="eproc"`` ou ``"ambos"``, cada fonte na sua subpasta.
-
-        Na parte do eSAJ de ``fonte="ambos"`` (o ``cjpg``/``cjsg`` baixa por aqui), só o eSAJ.
-        """
-        if kwargs.get("fonte", "esaj") == "esaj" or dentro_do_esaj():
-            return do_esaj(self, pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
+        """O ``*_download`` público: com ``fonte="eproc"`` ou ``"ambos"``, cada fonte na sua subpasta."""
+        if kwargs.get("fonte", "esaj") == "esaj":
+            return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
         inp = self._entrada_por_fonte(endpoint, pesquisa, paginas, kwargs)
-        ambos = inp.fonte == "ambos"
-        if inp.retomada is not None:
-            base = Path(inp.retomada)
-            if ambos:
+        no_esaj = self._no_esaj(kwargs, inp.retomada)
+        with contextlib.ExitStack() as pilha:
+            if inp.retomada is not None:
+                pasta, pasta_bruta = Path(inp.retomada), None
+            else:
+                pasta = pilha.enter_context(pasta_da_chamada(str(diretorio or self.download_path), endpoint))
+                pasta_bruta = pasta / "eproc"
+                no_esaj["diretorio"] = pasta / "esaj"
+            if inp.fonte == "ambos":
                 with so_o_esaj():
-                    do_esaj(self, pesquisa=pesquisa, paginas=paginas, diretorio=diretorio,
-                            **{**kwargs, "retomada": str(base / "esaj")})
-            self._baixar_no_eproc(endpoint, inp)
-            return str(base)
-        with pasta_da_chamada(str(diretorio or self.download_path), endpoint) as pasta:
-            if ambos:
-                with so_o_esaj():
-                    do_esaj(self, pesquisa=pesquisa, paginas=paginas, diretorio=pasta / "esaj", **kwargs)
-            self._baixar_no_eproc(endpoint, inp, pasta_bruta=pasta / "eproc")
+                    do_esaj(pesquisa=pesquisa, paginas=paginas, **{"diretorio": diretorio, **no_esaj})
+            self._baixar_no_eproc(endpoint, inp, pasta_bruta=pasta_bruta)
         return str(pasta)
 
-    def _avisar_paginas_na_contagem(self, inp: BaseModel) -> None:
-        if getattr(inp, "paginas", None) is not None:
-            avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
+
+def subpasta(retomada: str | Path | None, fonte: str) -> Path | None:
+    """A subpasta de ``fonte`` (``"eproc"`` ou ``"esaj"``) na pasta de ``retomada``; ``None`` sem ela."""
+    return None if retomada is None else Path(retomada) / fonte
+
+
+def _ler_resposta(arquivo: Path) -> pd.DataFrame:
+    """Uma resposta do eproc baixada pelo ``*_download``."""
+    return _ler_tabela(ler_pagina(arquivo.read_bytes(), url=str(arquivo)).linhas)
+
+
+def _e_do_eproc(caminho: Path, endpoint: Endpoint) -> bool:
+    """O arquivo ou a pasta do eproc passado direto ao ``*_parse``, pelo conteúdo, e não pelo nome."""
+    if caminho.is_file():
+        return _MARCA_DO_EPROC in caminho.read_bytes()
+    if not caminho.is_dir():
+        return False
+    if e_pasta_de_retomada(caminho):
+        return metodo_da_pasta(caminho) == f"{endpoint}_eproc"
+    primeira = min(caminho.glob("*.html"), default=None)
+    return primeira is not None and _MARCA_DO_EPROC in primeira.read_bytes()
+
+
+def _avisar_paginas_na_contagem(inp: BaseModel) -> None:
+    if getattr(inp, "paginas", None) is not None:
+        avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)

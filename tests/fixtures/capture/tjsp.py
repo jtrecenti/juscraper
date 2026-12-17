@@ -35,6 +35,7 @@ from lxml.html import tostring
 
 import juscraper as jus
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
 # (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
@@ -51,7 +52,6 @@ from juscraper.courts.tjsp.eproc.busca import (
     corpo_da_busca,
 )
 from juscraper.courts.tjsp.eproc.busca import URL as EPROC_URL
-from juscraper.courts.tjsp.eproc.busca import USER_AGENT as EPROC_USER_AGENT
 from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
 from juscraper.courts.tjsp.eproc.parse import ler_pagina as ler_pagina_do_eproc
 from juscraper.courts.tjsp.eproc.parse import ler_tabela as ler_tabela_do_eproc
@@ -825,10 +825,10 @@ def _encurtar_eproc(conteudo: bytes) -> bytes:
     return encurtado
 
 
-def _pedir_ao_eproc(sessao: requests.Session, respostas: list[bytes]) -> Callable[[list[tuple[str, str]], int], bytes]:
+def _pedir_ao_eproc(sessao: requests.Session, respostas: list[bytes]) -> Callable[[list[tuple[str, str]]], bytes]:
     """O ``POST`` da busca, como o raspador o faz, guardando cada resposta em ``respostas``, na ordem."""
 
-    def pedir(corpo: list[tuple[str, str]], _pagina: int) -> bytes:
+    def pedir(corpo: list[tuple[str, str]]) -> bytes:
         time.sleep(1)
         resposta = sessao.post(EPROC_URL, data=corpo, timeout=180)
         resposta.raise_for_status()
@@ -848,7 +848,7 @@ def capture_eproc() -> None:
     busca, o dia de até 100, o dia acima de 100 e os lotes do órgão julgador dele.
     """
     respostas: list[bytes] = []
-    pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": EPROC_USER_AGENT}), respostas)
+    pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER}), respostas)
     dia = date(2026, 12, 1)
     cenarios = {
         ("cjpg", "eproc_resultados.html"): (BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião"), dia, dia),
@@ -867,7 +867,7 @@ def capture_eproc() -> None:
         ),
     }
     for (endpoint, nome), (busca, inicio, fim) in cenarios.items():
-        bruto = pedir(corpo_da_busca(busca, inicio, fim), 1)
+        bruto = pedir(corpo_da_busca(busca, inicio, fim))
         dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
         logger.info("[tjsp] eproc %s %s salvo", endpoint, nome)
 

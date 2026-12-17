@@ -324,7 +324,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, EsajSearchScraper.cjsg)
+        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, super().cjsg)
 
     def cjsg_download(
         self,
@@ -360,7 +360,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, EsajSearchScraper.cjsg_download)
+        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, super().cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -375,7 +375,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, lambda pasta: EsajSearchScraper.cjsg_parse(self, pasta))
+        return self._ler_por_fonte("cjsg", path, super().cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
@@ -544,7 +544,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             schema pydantic e a fonte da verdade dos filtros aceitos.
             :meth:`EsajCjpgScraper.cjpg` — o auto-chunking do eSAJ.
         """
-        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, EsajCjpgScraper.cjpg)
+        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, super().cjpg)
 
     def cjpg_download(
         self,
@@ -581,7 +581,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, EsajCjpgScraper.cjpg_download)
+        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, super().cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -597,7 +597,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjpg", path, lambda pasta: EsajCjpgScraper.cjpg_parse(self, pasta))
+        return self._ler_por_fonte("cjpg", path, super().cjpg_parse)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);

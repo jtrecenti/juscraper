@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -37,8 +36,9 @@ from ....core.download import gravar_arquivo
 from ....core.exceptions import PaginaInesperadaError, PastaRecusadaError
 from ....core.failures import descrever_erro
 from ....core.parse_utils import tabela
+from ....utils.busca_com_teto import partes_do_corte
 from ....utils.janelas_de_data import partir_em
-from ....utils.pagination import Contagem, baixar_paginas_pedidas, levantar_coleta_parcial
+from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela
 from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, corpo_da_busca
 from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
@@ -46,10 +46,10 @@ from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDo
 if TYPE_CHECKING:
     import pandas as pd
 
-    from ....utils.pagination import Paginas, Retomada
+    from ....utils.pagination import Contagem, Paginas, Retomada
 
-Pedir = Callable[[list[tuple[str, str]], int], bytes]
-"""Faz o ``POST`` do corpo (a página vai para o erro) e devolve a resposta em bytes, já espaçada da anterior."""
+Pedir = Callable[[list[tuple[str, str]]], bytes]
+"""Faz o ``POST`` do corpo e devolve a resposta em bytes, já espaçada da anterior."""
 
 _ROTULO_DO_CAMPO = {
     "des_orgao": "órgão julgador",
@@ -57,7 +57,6 @@ _ROTULO_DO_CAMPO = {
     "assunto_principal": "assunto",
     "relator": "relator",
 }
-_MAXIMO_DE_JANELAS = 8
 
 
 class FacetaQueNaoFechaError(PaginaInesperadaError):
@@ -93,20 +92,21 @@ def agrupar(contagens: dict[str, int], capacidade: int = RESULTADOS_POR_PAGINA) 
         ``(valores, total)`` de cada lote, os grandes primeiro.
     """
     ordenados = sorted(((valor, n) for valor, n in contagens.items() if n > 0), key=lambda item: (-item[1], item[0]))
-    lotes: list[tuple[list[str], list[int]]] = []
+    lotes: list[list[str]] = []
+    somas: list[int] = []
     grandes: list[tuple[tuple[str, ...], int]] = []
     for valor, n in ordenados:
         if n > capacidade:
             grandes.append(((valor,), n))
             continue
-        for valores, soma in lotes:
-            if soma[0] + n <= capacidade:
-                valores.append(valor)
-                soma[0] += n
-                break
+        lote = next((i for i, soma in enumerate(somas) if soma + n <= capacidade), None)
+        if lote is None:
+            lotes.append([valor])
+            somas.append(n)
         else:
-            lotes.append(([valor], [n]))
-    return grandes + [(tuple(valores), soma[0]) for valores, soma in lotes]
+            lotes[lote].append(valor)
+            somas[lote] += n
+    return grandes + [(tuple(valores), soma) for valores, soma in zip(lotes, somas, strict=True)]
 
 
 @dataclass(frozen=True)
@@ -202,11 +202,10 @@ class ColetaNoEproc:
     inicio: date
     fim: date
     pasta_bruta: Path | None = None
-    linhas: list[dict[str, str | None]] = field(default_factory=list)
-    _retomada: Retomada | None = None
-    _cortados: list[str] = field(default_factory=list)
-    _divergentes: list[str] = field(default_factory=list)
-    _n_folhas: int = 0
+    linhas: list[dict[str, str | None]] = field(default_factory=list, init=False)
+    _cortados: list[str] = field(default_factory=list, init=False)
+    _divergentes: list[str] = field(default_factory=list, init=False)
+    _n_folhas: int = field(default=0, init=False)
 
     def coletar(self, retomada: Retomada | None, ler: Callable[[list[dict]], pd.DataFrame]) -> list[dict]:
         """Coleta a busca inteira; sem ``retomada``, devolve as linhas (vazio com :attr:`pasta_bruta`).
@@ -214,10 +213,8 @@ class ColetaNoEproc:
         Sem ``retomada``, a falha depois de alguma folha levanta
         ``ColetaParcialError`` com ``ler(linhas)`` das folhas já baixadas.
         """
-        self._retomada = retomada
-        raiz = Pedaco(self.inicio, self.fim)
         try:
-            self._coletar(raiz, contado_agora=False, raiz=True)
+            self._coletar(Pedaco(self.inicio, self.fim), retomada, contado_agora=False)
         except Exception as exc:
             if retomada is None and self.pasta_bruta is None:
                 mensagem = (
@@ -232,18 +229,12 @@ class ColetaNoEproc:
 
     # ------------------------------------------------------------------ árvore
 
-    def _parte(self, pedaco: Pedaco, *, raiz: bool) -> Retomada | None:
-        if self._retomada is None or raiz:
-            return self._retomada
-        return self._retomada.parte(pedaco.chave)
-
-    def _coletar(self, pedaco: Pedaco, *, contado_agora: bool, raiz: bool = False) -> int:
-        """Coleta o pedaço, ou o lê da pasta se concluído; devolve o total dele.
+    def _coletar(self, pedaco: Pedaco, parte: Retomada | None, *, contado_agora: bool) -> int:
+        """Coleta o pedaço, ou o lê da ``parte`` da pasta se concluído; devolve o total dele.
 
         ``contado_agora`` diz se o :attr:`Pedaco.esperado` foi contado nesta
         sessão: aí o total diferente levanta; o da sessão anterior só avisa.
         """
-        parte = self._parte(pedaco, raiz=raiz)
         if parte is not None and parte.concluida:
             return _total_gravado(pedaco, parte)
         if parte is not None and (filhas := parte.filhas()) is not None:
@@ -251,7 +242,7 @@ class ColetaNoEproc:
                 pedaco, parte, _total_gravado(pedaco, parte), [Pedaco.ler(filha) for filha in filhas],
                 dividido_agora=False,
             )
-        bruto = self.pedir(corpo_da_busca(self.busca, pedaco.inicio, pedaco.fim, dict(pedaco.filtros)), 1)
+        bruto = self.pedir(corpo_da_busca(self.busca, pedaco.inicio, pedaco.fim, dict(pedaco.filtros)))
         pagina = ler_pagina(bruto, url=URL)
         self._conferir_esperado(pedaco, pagina.total, contado_agora=contado_agora)
         if parte is not None:
@@ -267,9 +258,11 @@ class ColetaNoEproc:
         if not filhos:
             self._cortados.append(f"{pedaco.rotulo} ({pagina.total} decisões)")
             return self._folha(pedaco, parte, pagina, bruto)
+        total = pagina.total
+        del bruto, pagina  # a resposta (até 3 MB) não fica viva durante a coleta dos filhos
         if parte is not None:
             parte.registrar_filhas([filho.descrever() for filho in filhos])
-        return self._coletar_filhos(pedaco, parte, pagina.total, filhos, dividido_agora=True)
+        return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
         if pedaco.esperado is None or total == pedaco.esperado:
@@ -285,7 +278,10 @@ class ColetaNoEproc:
     def _coletar_filhos(
         self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, dividido_agora: bool
     ) -> int:
-        soma = sum(self._coletar(filho, contado_agora=dividido_agora) for filho in filhos)
+        soma = sum(
+            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=dividido_agora)
+            for filho in filhos
+        )
         if soma != total:
             self._divergentes.append(f"{pedaco.rotulo}: {total} decisões, e as partes somam {soma}")
         if parte is not None:
@@ -295,8 +291,8 @@ class ColetaNoEproc:
     def _dividir(self, pedaco: Pedaco, pagina: PaginaDoEproc) -> list[Pedaco]:
         """Os filhos do pedaço acima de 100: por data, ou pela primeira faceta que soma o total; vazio sem divisão."""
         if not pedaco.filtros and pedaco.inicio < pedaco.fim:
-            partes = min(_MAXIMO_DE_JANELAS, max(2, math.ceil(pagina.total / (0.8 * RESULTADOS_POR_PAGINA))))
-            return [Pedaco(inicio, fim) for inicio, fim in partir_em(pedaco.inicio, pedaco.fim, partes)]
+            partes = partir_em(pedaco.inicio, pedaco.fim, partes_do_corte(pagina.total, RESULTADOS_POR_PAGINA))
+            return [Pedaco(inicio, fim) for inicio, fim in partes]
         usados = {campo for campo, _ in pedaco.filtros}
         for campo in CAMPOS_DA_DIVISAO:
             contagens = pagina.facetas.get(campo, {})
@@ -325,7 +321,7 @@ class ColetaNoEproc:
             parte.gravar(1, tabela(pagina.linhas, COLUNAS), (len(ids), ids))
             parte.concluir()
         elif self.pasta_bruta is not None:
-            gravar_arquivo(bruto, self.pasta_bruta / f"{pedaco.chave or 'busca'}.html")
+            gravar_arquivo(bruto, self.pasta_bruta / f"{pedaco.chave}.html")
         else:
             self.linhas += pagina.linhas
         return pagina.total
@@ -372,13 +368,16 @@ def baixar_paginas_do_eproc(  # noqa: PLR0913 - a busca, a seleção e os gancho
     """
 
     def buscar(numero: int) -> PaginaDoEproc:
-        bruto = pedir(corpo_da_busca(busca, inicio, fim, pagina=numero), numero)
+        bruto = pedir(corpo_da_busca(busca, inicio, fim, pagina=numero))
         if pasta_bruta is not None:
             gravar_arquivo(bruto, pasta_bruta / f"pagina_{numero}.html")
         return ler_pagina(bruto, pagina=numero, url=URL)
 
     def contagem(pagina: PaginaDoEproc) -> Contagem:
-        return Contagem(n_pags=math.ceil(pagina.total / RESULTADOS_POR_PAGINA), n_resultados=pagina.total)
+        return contagem_pelos_resultados(
+            pagina.total, resultados_por_pagina=RESULTADOS_POR_PAGINA, tribunal=f"{TRIBUNAL} eproc",
+            n_linhas=len(pagina.linhas),
+        )
 
     paginas_lidas = baixar_paginas_pedidas(
         paginas,

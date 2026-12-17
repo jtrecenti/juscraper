@@ -51,7 +51,7 @@ class PortalFalso:
     repetir_id: bool = False
     pedidos: list[dict[str, list[str]]] = field(default_factory=list)
 
-    def pedir(self, corpo: list[tuple[str, str]], _pagina: int) -> bytes:
+    def pedir(self, corpo: list[tuple[str, str]]) -> bytes:
         campos: dict[str, list[str]] = {}
         for nome, valor in corpo:
             campos.setdefault(nome, []).append(valor)
