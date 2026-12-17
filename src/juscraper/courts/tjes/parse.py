@@ -1,7 +1,12 @@
 """Parse raw results from the TJES jurisprudence search."""
+from typing import Final
+
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
+
+DEFAULT_CORE: Final = "pje2g"
+CJPG_CORE: Final = "pje1g"
 
 # Source field name in the Solr response -> canonical output column name.
 _FIELD_RENAMES = {
@@ -9,36 +14,6 @@ _FIELD_RENAMES = {
     "magistrado": "relator",
     "classe_judicial": "classe",
     "assunto_principal": "assunto",
-}
-
-# Os cores legados guardam os mesmos dados sob outros nomes. Campo de origem ->
-# coluna canonica, por core (``core_used`` da resposta).
-_CAMPOS_POR_CORE_LEGADO = {
-    "legado": {
-        "numero_processo_legado": "processo",
-        "conteudo_decisao_html": "ementa",
-        "nome_desembargador": "relator",
-        "orgao_julgador": "orgao_julgador",
-        "data_julgamento": "data_julgamento",
-        "data_publicacao": "data_publicacao",
-        "id": "id",
-        "conteudo_decisao_completa_html": "acordao",
-    },
-    "turma_recursal_legado": {
-        "num_processo": "processo",
-        "cont_ementa": "ementa",
-        "nome_juiz": "relator",
-        "orgao_julgador": "orgao_julgador",
-        "classe_processo": "classe",
-        "data_julgamento": "data_julgamento",
-        "id": "id",
-    },
-}
-
-# Campos que só um dos cores atuais traz, somados aos campos padrão. Core ->
-# {campo de origem: coluna}.
-_CAMPOS_SO_DO_CORE = {
-    "pje1g": {"comarca": "comarca", "id_comarca": "id_comarca"},
 }
 
 _MAIN_FIELDS = [
@@ -86,15 +61,43 @@ def _normalizar_documento(documento: dict, campos: dict[str, str]) -> dict:
     return linha
 
 
+_CAMPOS_PADRAO = dict(_FIELD_RENAMES) | {
+    campo: campo for campo in _MAIN_FIELDS + _EXTRA_FIELDS if campo not in _FIELD_RENAMES.values()
+}
+
+# Campo de origem -> coluna canônica, por core (``core_used`` da resposta), nos
+# cores que fogem dos campos padrão: o ``pje1g`` soma a comarca, e os cores
+# legados guardam os mesmos dados sob outros nomes.
+_CAMPOS_POR_CORE = {
+    CJPG_CORE: _CAMPOS_PADRAO | {"comarca": "comarca", "id_comarca": "id_comarca"},
+    "legado": {
+        "numero_processo_legado": "processo",
+        "conteudo_decisao_html": "ementa",
+        "nome_desembargador": "relator",
+        "orgao_julgador": "orgao_julgador",
+        "data_julgamento": "data_julgamento",
+        "data_publicacao": "data_publicacao",
+        "id": "id",
+        "conteudo_decisao_completa_html": "acordao",
+    },
+    "turma_recursal_legado": {
+        "num_processo": "processo",
+        "cont_ementa": "ementa",
+        "nome_juiz": "relator",
+        "orgao_julgador": "orgao_julgador",
+        "classe_processo": "classe",
+        "data_julgamento": "data_julgamento",
+        "id": "id",
+    },
+}
+
+
 def _campos_do_core(core: str) -> dict[str, str]:
     """Campo de origem -> coluna canônica nas páginas do ``core``."""
-    campos_padrao = dict(_FIELD_RENAMES) | {
-        campo: campo for campo in _MAIN_FIELDS + _EXTRA_FIELDS if campo not in _FIELD_RENAMES.values()
-    }
-    return _CAMPOS_POR_CORE_LEGADO.get(core) or campos_padrao | _CAMPOS_SO_DO_CORE.get(core, {})
+    return _CAMPOS_POR_CORE.get(core, _CAMPOS_PADRAO)
 
 
-def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = "pje2g") -> pd.DataFrame:
+def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) -> pd.DataFrame:
     """Extrai os dados estruturados dos resultados brutos da pesquisa do TJES.
 
     Args:
@@ -104,7 +107,7 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = "pje2g") -> pd
     Returns:
         Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
             as colunas canônicas vêm dos campos próprios do core (ver
-            ``_CAMPOS_POR_CORE_LEGADO``), e a data é ``data_julgamento`` (mais
+            ``_CAMPOS_POR_CORE``), e a data é ``data_julgamento`` (mais
             ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
             busca sem resultado traz as colunas do core consultado.
     """
@@ -137,4 +140,4 @@ def cjpg_parse(resultados_brutos: list) -> pd.DataFrame:
     Returns:
         Uma linha por sentença, com ``comarca`` e ``id_comarca``.
     """
-    return cjsg_parse(resultados_brutos, core_sem_pagina="pje1g")
+    return cjsg_parse(resultados_brutos, core_sem_pagina=CJPG_CORE)

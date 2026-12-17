@@ -1,5 +1,6 @@
 """Downloads raw results from the TJES jurisprudence search."""
-from typing import Any, Final
+from functools import partial
+from typing import Any
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
@@ -16,8 +17,6 @@ from .schemas import InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
-DEFAULT_CORE: Final = "pje2g"
-CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20
 
 
@@ -33,7 +32,7 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
             julgamento já vêm no formato do backend.
         pagina: Página pedida, 1-based.
         core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`CJPG_CORE` no cjpg).
+            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
 
     Returns:
         Os parâmetros, na ordem em que vão para a URL.
@@ -86,7 +85,7 @@ def cjsg_download(
             ``inp.paginas_normalizadas`` (``None`` baixa todas), e
             ``inp.tamanho_pagina`` é o número de resultados por página.
         core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`CJPG_CORE` no cjpg).
+            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
@@ -124,7 +123,7 @@ def cjsg_download(
         _get_page,
         _contagem,
         tribunal="TJES",
-        ler_parcial=cjsg_parse,
+        ler_parcial=partial(cjsg_parse, core_sem_pagina=core),
         sleep_time=sleep_time,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",

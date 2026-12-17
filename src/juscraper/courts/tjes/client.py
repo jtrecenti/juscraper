@@ -12,8 +12,8 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, DEFAULT_PER_PAGE, cjsg_download
-from .parse import cjpg_parse, cjsg_parse
+from .download import DEFAULT_PER_PAGE, cjsg_download
+from .parse import CJPG_CORE, cjpg_parse, cjsg_parse
 from .schemas import InputCJPGTJES, InputCJSGTJES
 
 

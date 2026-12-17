@@ -15,7 +15,8 @@ import sys
 
 import requests
 
-from juscraper.courts.tjes.download import BASE_URL, CJPG_CORE, DEFAULT_CORE, _build_params
+from juscraper.courts.tjes.download import BASE_URL, _build_params
+from juscraper.courts.tjes.parse import CJPG_CORE, DEFAULT_CORE
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
 
 from ._pseudonimizar import TEXTO_OMITIDO

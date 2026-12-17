@@ -166,7 +166,7 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
     Nos cores ``legado`` e ``turma_recursal_legado`` nao ha ``dt_juntada``:
     a data vem em ``data_julgamento``, e o ``legado`` traz tambem
     ``data_publicacao``. As demais colunas canonicas vem dos campos proprios
-    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE_LEGADO``).
+    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE``).
     """
 
 
