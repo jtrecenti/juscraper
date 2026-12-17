@@ -17,7 +17,7 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -494,16 +494,36 @@ def capture_cjsg_monocratica_sample(
     logger.info("[%s] cjsg monocratica_single_page (%r, %s resultados) → saved", tribunal, pesquisa, n_results)
 
 
+class CasoDeAcordao(NamedTuple):
+    """Um caso de :func:`capture_acordao_samples`.
+
+    ``ignorar``, ``partes`` e ``representantes`` vão ao ``lote_pseudonimizado``
+    das páginas do processo, como as opções do CLI do ``_pseudonimizar``
+    (``--ignorar``, ``--parte``, ``--representante``): a palavra de nome usada
+    em outro sentido e o nome que o extrator não acha.
+    """
+
+    cenario: str
+    cnj: str
+    data_julgamento: str
+    ignorar: tuple[str, ...] = ()
+    partes: tuple[str, ...] = ()
+    representantes: tuple[str, ...] = ()
+
+
 def capture_acordao_samples(
     tribunal: str,
-    casos: Iterable[tuple[str, str, str]],
+    casos: Iterable[tuple[str, str, str] | CasoDeAcordao],
 ) -> None:
     """Capture the movimentação route of ``baixar_acordao_por_processo`` for each case.
 
     Runs the real ``jus.scraper(tribunal).baixar_acordao_por_processo`` with a response
     hook that dumps every page to ``tests/<tribunal>/samples/acordao/<cenario>/``
     under a deterministic name, so the contract tests can register the same
-    URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)``. The PDF
+    URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)`` or a
+    :class:`CasoDeAcordao`, with the pseudonymization options of that case;
+    options of an enclosing ``lote_pseudonimizado``/``gravacao_conjunta`` apply
+    to every case. The PDF
     itself is not saved: the tests only need a body starting with ``%PDF``.
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
     cases exist to capture the error pages. Each scenario folder is emptied
@@ -511,19 +531,20 @@ def capture_acordao_samples(
     are written: a document or page the portal renumbered would otherwise stay
     registered in the contracts next to the new capture.
     """
-    casos = list(casos)
+    lista = [CasoDeAcordao(*caso) for caso in casos]
     # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
     # até lá, os samples antigos ficam.
     with gravacao_conjunta():
-        for cenario, cnj, data_julgamento in casos:
-            _capturar_caso_de_acordao(tribunal, cenario, cnj, data_julgamento)
-        for cenario in dict.fromkeys(c for c, _, _ in casos):
+        for caso in lista:
+            _capturar_caso_de_acordao(tribunal, caso)
+        for cenario in dict.fromkeys(caso.cenario for caso in lista):
             for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
                 antigo.unlink()
 
 
-def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgamento: str) -> None:
+def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
     """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
+    cenario, cnj, data_julgamento = caso.cenario, caso.cnj, caso.data_julgamento
     dest = samples_dir_for(tribunal, f"acordao/{cenario}")
     paginas: dict[str, int] = {}
     ultimo_documento: list[str] = []
@@ -552,7 +573,7 @@ def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgam
     scraper = jus.scraper(tribunal)
     scraper.session.hooks["response"].append(_gravar)
     # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
-    with lote_pseudonimizado():
+    with lote_pseudonimizado(caso.ignorar, caso.partes, caso.representantes):
         try:
             caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
