@@ -53,12 +53,11 @@ TENTATIVAS_NO_ZERO = 5
 """Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
 
 Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
-até cinco vezes, com pausas crescentes de 30 s. Aqui as consultas depois da
-segunda só saem quando o zero chega demorado (:data:`ZERO_DEMORADO`).
+até cinco vezes, com pausas crescentes de 30 s.
 """
 
-PAUSA_DO_ZERO_DEMORADO = 30.0
-"""Base das pausas depois da segunda consulta: 30, 60, 90 s..., como no pacote ``tjsp``."""
+PAUSA_DO_ZERO = 30.0
+"""Base das pausas depois da segunda consulta à busca vazia: 30, 60, 90 s..., como no pacote ``tjsp``."""
 
 ZERO_DEMORADO = 25.0
 """Segundos a partir dos quais a resposta sem resultados tem a marca do tempo estourado do portal (#1089).
@@ -238,13 +237,12 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     nenhum resultado" a uma busca com centenas de sentenças, com os filtros
     preenchidos no formulário; repetida, a busca traz o total (#1089). A
     página não traz nenhum sinal que a distinga da busca vazia de verdade.
-    O zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
-    enquanto o zero chega demorado (:data:`ZERO_DEMORADO`), a busca é
-    repetida até ``tentativas_no_zero`` consultas, contando a primeira, com
-    pausas de 30, 60, 90 s... (:data:`PAUSA_DO_ZERO_DEMORADO`), como no pacote
-    ``tjsp``. O zero que chega rápido na segunda consulta é aceito. Se a
-    última resposta ainda é um zero demorado, um ``UserWarning`` diz que o
-    zero pode ser falso.
+    Enquanto volta zero, a busca é repetida até ``tentativas_no_zero``
+    consultas, contando a primeira, com pausas de 30, 60, 90 s... depois da
+    segunda (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``. O
+    zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
+    se a última resposta ainda é um zero demorado (:data:`ZERO_DEMORADO`),
+    um ``UserWarning`` diz que o zero pode ser falso.
     """
     query = _query_da_busca(
         pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
@@ -255,8 +253,6 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
         resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
     consultas = 1
     while _sem_resultados(resposta) and consultas < tentativas_no_zero:
-        if consultas > 1 and _segundos(resposta) < ZERO_DEMORADO:
-            break  # o zero rápido, confirmado: a busca vazia de verdade
         pausa = _pausa_antes_da_consulta(consultas + 1)
         logger.info(
             "cjpg: a busca voltou sem resultados depois de %.0f s; consulta %d de %d em %.0f s",
@@ -274,7 +270,7 @@ def _pausa_antes_da_consulta(consulta: int) -> float:
     """A pausa antes da consulta de número ``consulta`` (a 2.ª, a 3.ª...) da busca que voltou vazia."""
     if consulta == 2:
         return PAUSA_ANTES_DE_CONFIRMAR_ZERO
-    return PAUSA_DO_ZERO_DEMORADO * (consulta - 2)
+    return PAUSA_DO_ZERO * (consulta - 2)
 
 
 def _sem_resultados(resposta: requests.Response) -> bool:

@@ -202,10 +202,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   Consultas à busca que volta "Não foi encontrado nenhum
                   resultado", contando a primeira, em todos os caminhos
                   (também ``paginas``, ``retomada`` e ``count_only``). A
-                  segunda sai 10 s depois; as seguintes só enquanto o zero
-                  chega demorado (25 s ou mais, o tempo estourado do portal),
-                  com pausas de 30, 60, 90 s. Se o último zero ainda é
-                  demorado, emite ``UserWarning``. ``1`` desliga a
+                  segunda sai 10 s depois, e as seguintes, com pausas de 30,
+                  60, 90 s, enquanto a busca volta zero. Se o último zero
+                  chega demorado (25 s ou mais, o tempo estourado do
+                  portal), emite ``UserWarning``. ``1`` desliga a
                   confirmação (#1089).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
