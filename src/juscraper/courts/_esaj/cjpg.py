@@ -198,6 +198,15 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   a primeira. Com a conta fechada na primeira, não há nova
                   passada. ``1`` desliga as novas passadas. O portal embaralha
                   a ordem das sentenças entre as páginas (#1089).
+                * ``tentativas_no_zero`` (int): Default ``5``, de 1 a 10.
+                  Consultas à busca que volta "Não foi encontrado nenhum
+                  resultado", contando a primeira, em todos os caminhos
+                  (também ``paginas``, ``retomada`` e ``count_only``). A
+                  segunda sai 10 s depois; as seguintes só enquanto o zero
+                  chega demorado (25 s ou mais, o tempo estourado do portal),
+                  com pausas de 30, 60, 90 s. Se o último zero ainda é
+                  demorado, emite ``UserWarning``. ``1`` desliga a
+                  confirmação (#1089).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -326,6 +335,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 id_processo=inp.id_processo,
                 data_inicio=win_i,
                 data_fim=win_f,
+                tentativas_no_zero=inp.tentativas_no_zero,
             )
             return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
@@ -408,6 +418,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             tribunal=self.tribunal_name,
             retomada=retomada,
             max_passadas=inp.max_passadas,
+            tentativas_no_zero=inp.tentativas_no_zero,
         )
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:

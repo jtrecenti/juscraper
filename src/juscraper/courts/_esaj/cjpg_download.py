@@ -49,6 +49,17 @@ logger = logging.getLogger("juscraper.cjpg_download")
 PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
 """Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero, como no tjsp-criminal (#1089)."""
 
+TENTATIVAS_NO_ZERO = 5
+"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
+
+Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
+até cinco vezes, com pausas crescentes de 30 s. Aqui as consultas depois da
+segunda só saem quando o zero chega demorado (:data:`ZERO_DEMORADO`).
+"""
+
+PAUSA_DO_ZERO_DEMORADO = 30.0
+"""Base das pausas depois da segunda consulta: 30, 60, 90 s..., como no pacote ``tjsp``."""
+
 ZERO_DEMORADO = 25.0
 """Segundos a partir dos quais a resposta sem resultados tem a marca do tempo estourado do portal (#1089).
 
@@ -209,6 +220,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     id_processo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
+    tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
 ) -> requests.Response:
     """Run the CJPG initial GET and return the raw :class:`requests.Response`.
 
@@ -220,31 +232,49 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     persist it to disk and the count-only path can extract ``n_results``
     from ``.text`` without an extra request.
 
-    A busca que volta com o aviso de nenhum resultado é feita de novo, uma
-    vez, depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
-    segunda resposta. O CJPG do TJSP às vezes responde "Não foi encontrado
+    A busca que volta com o aviso de nenhum resultado é feita de novo,
+    depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
+    resposta nova. O CJPG do TJSP às vezes responde "Não foi encontrado
     nenhum resultado" a uma busca com centenas de sentenças, com os filtros
     preenchidos no formulário; repetida, a busca traz o total (#1089). A
     página não traz nenhum sinal que a distinga da busca vazia de verdade.
-    Quando as duas respostas sem resultados demoram :data:`ZERO_DEMORADO`
-    segundos ou mais, a marca do tempo estourado do portal, um
-    ``UserWarning`` diz que o zero pode ser falso.
+    O zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
+    enquanto o zero chega demorado (:data:`ZERO_DEMORADO`), a busca é
+    repetida até ``tentativas_no_zero`` consultas, contando a primeira, com
+    pausas de 30, 60, 90 s... (:data:`PAUSA_DO_ZERO_DEMORADO`), como no pacote
+    ``tjsp``. O zero que chega rápido na segunda consulta é aceito. Se a
+    última resposta ainda é um zero demorado, um ``UserWarning`` diz que o
+    zero pode ser falso.
     """
     query = _query_da_busca(
         pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
         data_inicio=data_inicio, data_fim=data_fim,
     )
-    resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
-    if _sem_resultados(resposta):
-        logger.info("cjpg: a busca voltou sem resultados; confirmando o zero com uma segunda consulta")
-        primeira = _segundos(resposta)
-        intervalo = IntervaloEntrePedidos()
-        intervalo.marcar_pedido()
-        with intervalo.pedido(PAUSA_ANTES_DE_CONFIRMAR_ZERO):
+    intervalo = IntervaloEntrePedidos()
+    with intervalo.pedido(0):
+        resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+    consultas = 1
+    while _sem_resultados(resposta) and consultas < tentativas_no_zero:
+        if consultas > 1 and _segundos(resposta) < ZERO_DEMORADO:
+            break  # o zero rápido, confirmado: a busca vazia de verdade
+        pausa = _pausa_antes_da_consulta(consultas + 1)
+        logger.info(
+            "cjpg: a busca voltou sem resultados depois de %.0f s; consulta %d de %d em %.0f s",
+            _segundos(resposta), consultas + 1, tentativas_no_zero, pausa,
+        )
+        with intervalo.pedido(pausa):
             resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
-        if _sem_resultados(resposta) and min(primeira, _segundos(resposta)) >= ZERO_DEMORADO:
-            _avisar_zero_demorado(primeira, _segundos(resposta))
+        consultas += 1
+    if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
+        _avisar_zero_demorado(consultas, _segundos(resposta))
     return resposta
+
+
+def _pausa_antes_da_consulta(consulta: int) -> float:
+    """A pausa antes da consulta de número ``consulta`` (a 2.ª, a 3.ª...) da busca que voltou vazia."""
+    if consulta == 2:
+        return PAUSA_ANTES_DE_CONFIRMAR_ZERO
+    return PAUSA_DO_ZERO_DEMORADO * (consulta - 2)
 
 
 def _sem_resultados(resposta: requests.Response) -> bool:
@@ -256,9 +286,10 @@ def _segundos(resposta: requests.Response) -> float:
     return resposta.elapsed.total_seconds()
 
 
-def _avisar_zero_demorado(primeira: float, segunda: float) -> None:
+def _avisar_zero_demorado(consultas: int, ultima: float) -> None:
+    vezes = "uma vez" if consultas == 1 else f"em {consultas} consultas"
     avisar(
-        f"cjpg: a busca voltou sem resultados duas vezes, depois de {primeira:.0f} s e {segunda:.0f} s. "
+        f"cjpg: a busca voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
         "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
         "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
         "(docs/condutas-dos-sistemas.qmd, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",
@@ -310,6 +341,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     tribunal: str | None = None,
     retomada: Retomada | None = None,
     max_passadas: int = MAX_PASSADAS,
+    tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
 ) -> str:
     """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
 
@@ -355,6 +387,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         id_processo=id_processo,
         data_inicio=data_inicio,
         data_fim=data_fim,
+        tentativas_no_zero=tentativas_no_zero,
     )
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
     intervalo = IntervaloEntrePedidos()

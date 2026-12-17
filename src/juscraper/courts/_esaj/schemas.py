@@ -40,6 +40,7 @@ from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
+from .cjpg_download import TENTATIVAS_NO_ZERO
 from .cjpg_passadas import MAX_PASSADAS
 
 
@@ -128,6 +129,11 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     Fica fora da busca guardada na pasta de ``retomada`` (``exclude``): não
     muda o que a busca pede, e com ``retomada`` não há novas passadas. O
     teto de 10 poupa o portal: cada passada pede a busca inteira de novo.
+
+    ``tentativas_no_zero`` limita as consultas à busca que volta sem
+    resultados, contando a primeira (:func:`~juscraper.courts._esaj.cjpg_download.fetch_cjpg_first_page`,
+    #1089); vale em todos os caminhos e também fica fora da busca guardada.
+    ``1`` desliga a confirmação do zero.
     """
 
     pesquisa: str = ""
@@ -136,6 +142,7 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     vara: IdFiltro = None
     id_processo: str | None = None
     max_passadas: Annotated[int, Field(ge=1, le=10, exclude=True)] = MAX_PASSADAS
+    tentativas_no_zero: Annotated[int, Field(ge=1, le=10, exclude=True)] = TENTATIVAS_NO_ZERO
 
     @model_validator(mode="after")
     def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:
