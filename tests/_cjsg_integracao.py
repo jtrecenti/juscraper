@@ -98,6 +98,8 @@ class CJSGComumEsaj(CJSGComum):
     """
 
     raspador: ClassVar[type[EsajSearchScraper]]
+    comarca: ClassVar[tuple[int, str]]
+    """Id de uma comarca no ``cjsg`` e o nome que a coluna ``comarca`` traz."""
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -116,6 +118,19 @@ class CJSGComumEsaj(CJSGComum):
         )
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
+
+    def test_filtro_comarca(self, scraper: EsajSearchScraper) -> None:
+        """A busca com ``comarca`` traz só essa comarca (#1098: ia o estado inteiro)."""
+        id_comarca, nome = self.comarca
+        df = scraper.cjsg(
+            "dano moral",
+            comarca=id_comarca,
+            data_julgamento_inicio="01/01/2025",
+            data_julgamento_fim="31/03/2025",
+            paginas=1,
+        )
+        assert len(df) > 0
+        assert set(df["comarca"]) == {nome}
 
 
 class AcordaoPorCodigoEsaj:

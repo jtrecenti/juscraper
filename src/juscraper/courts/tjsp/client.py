@@ -217,7 +217,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   da classe processual.
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto.
-                * ``comarca`` (int | str | None): ID interno da comarca (um só).
+                * ``comarca`` (int | str | None): ID interno da comarca (uma
+                  só), o ``id`` de nível 1 de :meth:`listar_varas`.
+                  Backend: ``dados.comarcas[0].cdComarca``.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em

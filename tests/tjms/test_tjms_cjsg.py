@@ -11,3 +11,4 @@ class TestCJSGTJMS(CJSGComumEsaj, AcordaoPorCodigoEsaj):
 
     raspador = TJMSScraper
     colunas_minimas = ("ementa", "processo")
+    comarca = (3, "Bela Vista")

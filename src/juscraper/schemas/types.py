@@ -21,7 +21,7 @@ Tipos disponiveis:
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
   proprio declara o seu ``Literal`` (STM: ``"numero"``).
-- :data:`IdFiltroUnico` — IDs single-value (``cdComarca`` no eSAJ). Rejeita
+- :data:`IdFiltroUnico` — IDs single-value (``comarca`` no eSAJ). Rejeita
   ``list``/``tuple`` para nao mascarar uso indevido.
 - :data:`PaginasNormalizadas` — ``paginas`` depois da normalizacao, opaca
   (:class:`~juscraper.utils.pagination.Paginas`); tipo de
@@ -78,9 +78,9 @@ def _reject_bool(value: object) -> object:
 def _coerce_id_filtro_unico(value: object) -> str | None:
     """Igual a :func:`_coerce_id_filtro` mas rejeita ``list``/``tuple``.
 
-    Usado em campos single-value do backend (ex.: ``cdComarca``), onde aceitar
-    lista mascararia uso indevido — o tribunal so consulta uma comarca por
-    chamada. Levanta ``ValueError`` para que o pydantic embrulhe em
+    Usado em filtros de um valor só (ex.: ``comarca`` do eSAJ, que o raspador
+    manda em ``dados.comarcas[0].cdComarca``), onde aceitar lista mascararia
+    uso indevido: o raspador consulta uma comarca por chamada. Levanta ``ValueError`` para que o pydantic embrulhe em
     ``ValidationError``.
     """
     if isinstance(value, (list, tuple)):

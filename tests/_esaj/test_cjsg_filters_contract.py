@@ -24,7 +24,6 @@ _ALL_FILTERS = {
     "numero_recurso": "1000123-45.2023.8.26.0100",
     "classe": "cls-value",
     "assunto": "subj-value",
-    "comarca": "comarca-value",
     "orgao_julgador": "og-value",
     "data_julgamento_inicio": "01/01/2024",
     "data_julgamento_fim": "31/03/2024",
@@ -34,6 +33,10 @@ _ALL_FILTERS = {
     "tipo_decisao": "monocratica",
 }
 
+# Ids reais de comarca, os mesmos dos testes ao vivo (`comarca` das classes
+# de integração do cjsg; TJSP: Brodowski), conferidos em 17/12/2026 (#1098).
+COMARCAS = {"tjac": 3, "tjal": 2, "tjam": 1, "tjce": 3, "tjms": 3, "tjsp": 94}
+
 
 @pytest.mark.parametrize("sigla", PORTAIS)
 @responses.activate
@@ -41,7 +44,8 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     base = PORTAIS[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     mocker.patch("time.sleep")
-    expected_body = make_esaj_body(pesquisa="dano moral", **_ALL_FILTERS)
+    filtros = {**_ALL_FILTERS, "comarca": str(COMARCAS[sigla])}
+    expected_body = make_esaj_body(pesquisa="dano moral", **filtros)
     responses.add(
         responses.POST,
         f"{base}/resultadoCompleta.do",
@@ -60,9 +64,44 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     )
 
     df = jus.scraper(sigla, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, **_ALL_FILTERS,
+        "dano moral", paginas=1, **filtros,
     )
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
+@responses.activate
+def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla):
+    """A comarca vai em ``dados.comarcas[0].cdComarca``, e não em ``cdComarca`` (#1098).
+
+    ``cdComarca`` é a caixa de digitação do formulário, que o servidor ignora:
+    com ela só, a busca devolvia o estado inteiro. O dicionário é literal,
+    sem o builder do raspador, para o contrato conferir o nome do campo.
+    """
+    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
+    responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
+    responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
+
+    jus.scraper(sigla, sleep_time=0).cjsg("dano moral", comarca=COMARCAS[sigla], paginas=1)
+
+    (pedido,) = [corpo_form_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
+    assert pedido["dados.comarcas[0].cdComarca"] == str(COMARCAS[sigla])
+    assert pedido["cdComarca"] == ""
+
+
+@pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
+@responses.activate
+def test_sem_comarca_o_campo_indexado_nao_vai(sigla):
+    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
+    responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
+    responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
+
+    jus.scraper(sigla, sleep_time=0).cjsg("dano moral", paginas=1)
+
+    (pedido,) = [corpo_form_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
+    assert not [campo for campo in pedido if campo.startswith("dados.comarcas")]
 
 
 class _Janela(TypedDict):
