@@ -1,10 +1,12 @@
-"""Troca por fictícios os nomes de pessoas físicas dos samples de consulta processual.
+"""Troca por fictícios os nomes de pessoas físicas dos samples (consulta processual e jurisprudência).
 
 Regra e definição de pronto em ``docs/_dev/testes.md`` > **Dados
 pessoais nos samples**. Em resumo:
 
 - cada família de páginas tem um extrator (:data:`FAMILIAS`) que acha, pela
-  estrutura da página, os nomes das partes e dos representantes;
+  estrutura da página, os nomes das partes e dos representantes; no texto
+  livre da jurisprudência, o nome é achado pelo papel processual que vem
+  antes ou depois dele (:func:`nomes_por_rotulo`);
 - :class:`Pseudonimizador` troca esses nomes, em qualquer arquivo do mesmo
   processo, por "Parte Ficticia N" e "Advogado Ficticio N", e zera os
   números de OAB e de CPF;
@@ -15,10 +17,11 @@ pessoais nos samples**. Em resumo:
   recusa gravar o sample com nome real, e ``tests/test_samples_pseudonimizados.py``
   confere os samples já gravados.
 
-Ficam os entes públicos, as pessoas jurídicas e os magistrados (que não estão
-na tabela de partes). Os scripts de captura juntam os arquivos de um processo
-num lote (:func:`lote_pseudonimizado`), porque a página das movimentações ou a
-pasta citam os nomes sem trazer a tabela de partes.
+Ficam os entes públicos, as pessoas jurídicas e os magistrados (agentes
+públicos no exercício da função). Os PDFs de processo viram um PDF fictício.
+Os scripts de captura juntam os arquivos de um processo num lote
+(:func:`lote_pseudonimizado`), porque a página das movimentações ou a pasta
+citam os nomes sem trazer a tabela de partes.
 
 Para pseudonimizar samples já gravados, cujo processo não se pode mais
 capturar::
@@ -42,10 +45,13 @@ from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
 
-from juscraper.core.html import css_select, element_text, parse_html
+from juscraper.core.html import css_select, parse_html
 from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
+from juscraper.courts._pje_api.parse import _parse_partes as partes_pje_api
+from juscraper.courts._trf.parse import _parse_polo
 from juscraper.courts.stm.listar_processos_parse import paineis, parse_painel
 from juscraper.courts.tjmg.cposg_parse import parse_partes
+from juscraper.courts.trf6.parse import _parse_partes as partes_eproc
 
 logger = logging.getLogger(__name__)
 
@@ -55,16 +61,27 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 ENTE_PUBLICO = re.compile(
     r"fazenda|minist[ée]rio|justi[çc]a p[úu]blica|procuradoria|prefeitura|munic[íi]pio|defensoria"
     r"|estado d[aeo]|uni[ãa]o federal|^uni[ãa]o$|instituto nacional|\binss\b|conselho regional|ag[êe]ncia nacional"
-    r"|caixa econ[ôo]mica|autarquia|universidade federal|departamento|secretaria",
+    r"|caixa econ[ôo]mica|autarquia|universidade federal|departamento|secretaria|rep[úu]blica|receita federal"
+    r"|auditor fiscal|assembleia legislativa|colegiado recursal|corpo de bombeiros|recursos h[íi]dricos|base a[ée]rea"
+    r"|\bparquet\b|magist[ée]rio|^poder\b",
     re.I,
 )
 # Pessoa jurídica de direito privado, que também fica. A firma individual
 # (ME, EPP, EIRELI, MEI) não entra: o nome dela é o do dono.
 PESSOA_JURIDICA = re.compile(
-    r"\bltda\b|\bs[./]a\b\.?|\bbanco\b|\bcompanhia\b|\bcia\b|\bcooperativa\b|\bassocia[çc][ãa]o\b"
+    r"\bltda\b|\bs\s*[./]\s*a\b\.?|\bs\s+a\.?$|\bbanco\b|\bcompanhia\b|\bcia\b|\bcooperativa\b|\bassocia[çc][ãa]o\b"
     r"|\bsindicato\b|\bfunda[çc][ãa]o\b|\bcondom[íi]nio\b|\bseguros?\b|\bsociedade\b|\bclube\b|\bhospital\b"
     r"|\bigreja\b|\bconstrutora\b|\badvogados\b|linhas a[ée]reas|\btransportes?\b|\bempreendimentos\b"
-    r"|\bparticipa[çc][õo]es\b|\bimobili[áa]ria\b|\beditora\b|\bincorporadora\b|\bsupermercados?\b|\bdistribuidora\b|\bcom[ée]rcio\b|\bind[úu]stria\b|\bservi[çc]os\b|\bempresa\b",
+    r"|\bparticipa[çc][õo]es\b|\bimobili[áa]ria\b|\beditora\b|\bincorporadora\b|\bsupermercados?\b"
+    r"|\bdistribuidora\b|\bcom[ée]rcio\b|\bind[úu]stria\b|\bservi[çc]os\b|\bempresa\b|\blimitada\b|\bholding\b"
+    r"|\btelecom|\bcelular\b|\bseguradora\b|\bengenharia\b|\bpagamentos\b|\binvestimentos\b|\bvarejo\b|\bambiental\b"
+    r"|\bcons[óo]rcio\b|\badministradora\b|\bfinanceira\b|\bfinanciamentos?\b|\bcr[ée]d(?:ito)?\b|\blojas\b|\bmagazine\b"
+    r"|\bonline\b|\bdelivery\b|\bformaturas\b|\beventos\b|\bpharma\b|\bgrupo\b|\bcentrais\b|\btecnologia\b|\bprodutos\b"
+    r"|\binstituto\b|\bcentro\b|\bsenac\b|\bsesc\b|\bsenai\b|\bsesi\b|\bunibanco\b|\bbradesco\b|\bita[úu]\b"
+    r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
+    r"|plano de sa[úu]de|mercado livre|\bcasas (?:bahia|pernambucanas)\b|ponto frio|\bsicoob\b|\bviagens\b"
+    r"|\blog[íi]stica\b|\bconsultoria\b|\bautogest[ãa]o\b|\bderivados\b|\bcouros\b|\bgeap\b"
+    r"|^\S+\s+sa$",  # "METALURGICA SA"; com mais palavras, "Sa" é sobrenome ("ANTONIO CARLOS SA")
     re.I,
 )
 # Órgão da Justiça e unidade militar, que também ficam ("Egrégia 6ª Câmara", "ADMINISTRACAO MILITAR").
@@ -84,6 +101,32 @@ _PAPEL = (
 JA_PROTEGIDO = re.compile(
     rf"^(?:.*\b(?:{_FICTICIO})\b.*|(?:(?:{_PAPEL})(?:\s+|$))+|\[?(?:redigido|redacted|pii_redacted)\]?|(?:[A-ZÀ-Ý]?\.\s*)+)$",
     re.I,
+)
+# Prenomes e sobrenomes mais frequentes no Brasil, que sozinhos não identificam ninguém. Na jurisprudência,
+# uma página cita dezenas de pessoas (partes, magistrados, citados sem rótulo), e "Silva" ou "Maria" de um
+# nome trocado aparece em outro nome: a conferência de sobras dela olha só as palavras raras.
+NOMES_FREQUENTES = frozenset(
+    {
+        "silva", "santos", "oliveira", "souza", "sousa", "lima", "pereira", "ferreira", "costa", "rodrigues",
+        "almeida", "alves", "nascimento", "carvalho", "araujo", "araújo", "ribeiro", "gomes", "martins", "rocha",
+        "barbosa", "lopes", "melo", "mello", "cardoso", "soares", "fernandes", "vieira", "teixeira", "moreira",
+        "mendes", "nunes", "marques", "machado", "freitas", "dias", "castro", "pinto", "ramos", "andrade", "moura",
+        "cavalcante", "cavalcanti", "monteiro", "correia", "correa", "barros", "reis", "batista", "campos",
+        "azevedo", "cunha", "miranda", "farias", "faria", "duarte", "jesus", "santana", "medeiros", "xavier",
+        "pinheiro", "bezerra", "coelho", "brito", "nogueira", "leite", "tavares", "rezende", "resende", "sampaio",
+        "queiroz", "neves", "macedo", "morais", "moraes", "borges", "cruz", "guimarães", "guimaraes", "fonseca",
+        "siqueira", "braga", "vasconcelos", "lins", "aguiar", "paiva", "amorim", "prado", "franco", "mota", "motta",
+        "pessoa", "maria", "jose", "josé", "joao", "joão", "antonio", "antônio", "francisco", "carlos", "paulo",
+        "pedro", "lucas", "luiz", "luis", "luís", "marcos", "gabriel", "rafael", "daniel", "marcelo", "bruno",
+        "eduardo", "felipe", "raimundo", "rodrigo", "manoel", "manuel", "mateus", "matheus", "andre", "andré",
+        "fernando", "fabio", "fábio", "leonardo", "gustavo", "guilherme", "leandro", "tiago", "thiago", "anderson",
+        "ricardo", "marcio", "márcio", "jorge", "sebastiao", "sebastião", "roberto", "edson", "sergio", "sérgio",
+        "alexandre", "vitor", "victor", "joaquim", "severino", "ana", "francisca", "antonia", "antônia", "adriana",
+        "juliana", "marcia", "márcia", "fernanda", "patricia", "patrícia", "aline", "sandra", "camila", "amanda",
+        "bruna", "jessica", "letícia", "leticia", "julia", "júlia", "luciana", "vanessa", "mariana", "gabriela",
+        "vera", "cristina", "lucia", "lúcia", "aparecida", "rosa", "helena", "fatima", "fátima", "conceição",
+        "conceicao", "socorro", "paula", "junior", "júnior", "filho", "filha", "neto", "neta", "sobrinho",
+    }
 )
 # Sobrenomes que também são palavras comuns das páginas ("danos morais", "prazo de 15 dias"),
 # fora da conferência de sobras.
@@ -146,21 +189,42 @@ def _formas_da_letra(letra: str) -> list[str]:
     return formas
 
 
-def padrao_do_nome(nome: str) -> str:
+# Tag que o portal põe em volta do termo buscado, no meio do nome.
+_TAG_DE_DESTAQUE = r"</?(?:em|b|strong|mark|span)\b[^<>]{0,200}>"
+# Começo de nome: sem letra antes, ou logo depois da quebra ou do caractere escapados no JSON ("\nFULANA").
+ANTES_DO_NOME = r"(?:(?<!\w)|(?<=\\[nrt])|(?<=\\u[0-9a-fA-F]{4}))"
+
+
+def padrao_do_nome(nome: str, *, tag_na_palavra: bool = False) -> str:
     r"""Regex de ``nome`` que aceita a letra com ou sem acento, como entidade HTML, ``\uXXXX`` ou mojibake.
 
-    Os espaços aceitam qualquer espaço em branco, inclusive ``&nbsp;``.
+    Os espaços aceitam qualquer espaço em branco, inclusive ``&nbsp;`` e o
+    ``\u00a0`` ou a quebra escapados no JSON, e a tag de destaque da busca
+    ("FULANA <em>DE</em> TAL"). Com ``tag_na_palavra`` (ver :func:`tem_tag_na_palavra`),
+    a tag também pode vir entre duas letras: o padrão fica bem mais lento, por isso só vale
+    para o texto que tem palavra partida. Uma sequência de espaços vira um
+    padrão só: dois seguidos fariam o regex testar cada partição dos espaços do texto.
     """
     pedacos = []
-    for letra in nome:
+    for letra in re.sub(r"\s+", " ", nome):
         if letra.isspace():
-            pedacos.append(r"(?:\s|&nbsp;?|&#160;)+")
+            pedacos.append(rf"(?:\s|&nbsp;?|&#160;|\\u00a0|\\[rnt]|{_TAG_DE_DESTAQUE})+")
         elif letra.isalpha():
             formas = _formas_da_letra(letra)
             pedacos.append(f"(?:{'|'.join(formas)})" if len(formas) > 1 else formas[0])
         else:
             pedacos.append(re.escape(letra))
-    return "".join(pedacos)
+    return (f"(?:{_SPAN_NA_PALAVRA})?" if tag_na_palavra else "").join(pedacos)
+
+
+# O Word parte a palavra em vários <span> ("JOSÉ A</span><span class=...>LMIR").
+_SPAN_NA_PALAVRA = r"</span><span\b[^<>]{0,200}>"
+_TAG_NA_PALAVRA = re.compile(rf"[^\W\d_]{_SPAN_NA_PALAVRA}[^\W\d_]")
+
+
+def tem_tag_na_palavra(texto: str) -> bool:
+    """Se ``texto`` tem palavra partida por tag, caso em que o nome é procurado com :func:`padrao_do_nome` lento."""
+    return _TAG_NA_PALAVRA.search(texto) is not None
 
 
 def _zerar(texto: str) -> str:
@@ -226,8 +290,12 @@ class Pseudonimizador:
 
     def __call__(self, texto: str) -> str:
         """``texto`` com os nomes trocados e os CPFs e OABs zerados."""
+        if not self.trocas:
+            return zerar_documentos(texto)
+        partida = tem_tag_na_palavra(texto)
         for real in sorted(self.trocas, key=len, reverse=True):
-            texto = re.sub(rf"(?<!\w){padrao_do_nome(real)}(?!\w)", self.trocas[real], texto, flags=re.I)
+            padrao = padrao_do_nome(real, tag_na_palavra=partida)
+            texto = re.sub(rf"{ANTES_DO_NOME}{padrao}(?!\w)", self.trocas[real], texto, flags=re.I)
         return zerar_documentos(texto)
 
     def palavras(self, ignorar: Iterable[str] = ()) -> set[str]:
@@ -238,49 +306,56 @@ class Pseudonimizador:
             for nome in self.trocas
             for palavra in re.findall(r"[^\W\d_]{4,}", nome)
             if palavra.lower() not in PALAVRAS_COMUNS
-            and not re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", ignoradas, re.I)
+            and not re.search(rf"{ANTES_DO_NOME}{padrao_do_nome(palavra)}(?!\w)", ignoradas, re.I)
         }
 
     def sobras(self, texto: str, neutros: Iterable[str] = (), ignorar: Iterable[str] = ()) -> list[str]:
         """Palavras dos nomes trocados que ainda aparecem em ``texto`` já pseudonimizado.
 
         ``neutros`` são trechos de ``texto`` em que palavra de nome não é nome
-        (o foro com a cidade da comarca, o ente que fica, os scripts): saem
-        antes da busca, e a mesma palavra fora deles conta. ``ignorar`` são
-        palavras que não contam em ponto nenhum.
+        (o foro com a cidade da comarca, o ente que fica, os scripts): a
+        palavra dentro de um deles não conta, e a mesma palavra fora deles
+        conta. ``ignorar`` são palavras que não contam em ponto nenhum.
         """
-        palavras = self.palavras(ignorar)
-        if not palavras:
-            return []
-        texto = _sem_trechos(texto, neutros)
-        return sorted(
-            palavra
-            for palavra in palavras
-            if re.search(rf"(?<!\w){padrao_do_nome(palavra)}(?!\w)", texto, re.I)
-        )
+        neutros = list(neutros)
+        sobras = []
+        partida = tem_tag_na_palavra(texto)
+        for palavra in sorted(self.palavras(ignorar)):
+            padrao = re.compile(rf"{ANTES_DO_NOME}{padrao_do_nome(palavra, tag_na_palavra=partida)}(?!\w)", re.I)
+            ocorrencias = [achado.span() for achado in padrao.finditer(texto)]
+            if not ocorrencias:
+                continue
+            # Só os trechos neutros com a palavra são procurados no texto.
+            com_a_palavra = (trecho for trecho in neutros if padrao.search(trecho))
+            cobertos = _posicoes_dos_trechos(texto, com_a_palavra, partida=partida)
+            if any(not any(ini <= i and f <= fim for ini, fim in cobertos) for i, f in ocorrencias):
+                sobras.append(palavra)
+        return sobras
 
 
-# Trecho mais longo que isto (um script) só sai como está; o padrão de cada letra ficaria enorme.
+# Trecho mais longo que isto (um script) só conta como está; o padrão de cada letra ficaria enorme.
 _TRECHO_MAXIMO = 300
 
 
-def _sem_trechos(texto: str, trechos: Iterable[str]) -> str:
-    """``texto`` sem os ``trechos`` inteiros, com ou sem acento e em entidade HTML.
+def _posicoes_dos_trechos(texto: str, trechos: Iterable[str], *, partida: bool) -> list[tuple[int, int]]:
+    """Onde cada um dos ``trechos`` inteiros aparece em ``texto``, com ou sem acento e em entidade HTML.
 
-    Trecho de menos de quatro letras (o " da " entre tags) não sai: tiraria o
-    pedaço de um sobrenome ("Almeida") da conferência.
+    Trecho de menos de quatro letras (o " da " entre tags) não conta: cobriria
+    o pedaço de um sobrenome ("Almeida").
     """
-    for trecho in sorted({trecho.strip() for trecho in trechos}, key=len, reverse=True):
+    posicoes: list[tuple[int, int]] = []
+    for trecho in {trecho.strip() for trecho in trechos}:
         if len(trecho) < 4:
             continue
-        if trecho in texto:
+        # O trecho curto é procurado em todas as grafias, mesmo quando também aparece literal.
+        if len(trecho) <= _TRECHO_MAXIMO:
+            padrao = padrao_do_nome(trecho, tag_na_palavra=partida)
+        elif trecho in texto:
             padrao = re.escape(trecho)
-        elif len(trecho) <= _TRECHO_MAXIMO:
-            padrao = padrao_do_nome(trecho)
         else:
             continue
-        texto = re.sub(rf"(?<!\w){padrao}(?!\w)", " ", texto, flags=re.I)
-    return texto
+        posicoes.extend(achado.span() for achado in re.finditer(rf"{ANTES_DO_NOME}{padrao}(?!\w)", texto, re.I))
+    return posicoes
 
 
 # ---------- extratores: (partes, representantes) de cada família ----------
@@ -324,17 +399,21 @@ def nomes_de_participantes(participantes: Iterable[str]) -> Nomes:
     return partes, representantes
 
 
+# Tabelas dos polos na página de detalhe do PJe: ``...ResumidoList`` (TRF5, TJPE) e
+# ``...ResumidoTableBinding`` (a página antiga do TRF1).
 def nomes_pje_html(texto: str) -> Nomes:
-    """Tabelas dos polos da página de detalhe do PJe (TRFs e TJPE)."""
+    """Tabelas de participantes da página de detalhe do PJe (TRFs e TJPE), lidas pelo parser do ``cpopg``.
+
+    Todas as ``processoPartesPolo*``, não só a do polo ativo e a do passivo: a de
+    outros interessados também traz nomes.
+    """
     doc = parse_html(texto)
-    participantes = []
-    for tabela in doc.iter("table"):
-        if "processoPartesPolo" in (tabela.get("id") or ""):
-            for linha in tabela.iter("tr"):
-                celulas = [element_text(celula, " ").strip() for celula in linha.iter("td")]
-                celulas = [c for c in celulas if c]
-                if len(celulas) >= 2:
-                    participantes.append(celulas[-2])
+    tabelas = dict.fromkeys(
+        identificador.rsplit(":", 1)[-1]
+        for tabela in doc.iter("table")
+        if "processoPartesPolo" in (identificador := tabela.get("id") or "")
+    )
+    participantes = [linha["participante"] or "" for tabela in tabelas for linha in _parse_polo(doc, tabela)]
     partes, representantes = nomes_de_participantes(participantes)
     return partes + [html.unescape(nome) for nome in _PRAZO_DA_PARTE.findall(texto)], representantes
 
@@ -357,30 +436,31 @@ def _json(texto: str) -> Any:
 
 
 def nomes_pje_api(texto: str) -> Nomes:
-    """``participante`` e ``nomeParte`` dos JSON da API do PJe (TRF1, TRF3)."""
-    participantes = []
-    for chave, valor in _andar(_json(texto)):
-        if chave == "participante" and isinstance(valor, str):
-            participantes.append(valor)
-        elif chave == "nomeParte" and isinstance(valor, str):
-            participantes.append(f"{valor} (PARTE)")
+    """``participante`` das páginas de partes (pelo parser do ``cpopg``) e ``nomeParte`` da busca da API do PJe."""
+    dado = _json(texto)
+    pagina = [dado] if isinstance(dado, dict) and isinstance(dado.get("result"), list) else []
+    participantes = [parte["participante"] or "" for parte in partes_pje_api(pagina) or []]
+    participantes.extend(
+        f"{valor} (PARTE)" for chave, valor in _andar(dado) if chave == "nomeParte" and isinstance(valor, str)
+    )
     partes, representantes = nomes_de_participantes(participantes)
     return partes + [html.unescape(nome) for nome in _PRAZO_DA_PARTE.findall(texto)], representantes
 
 
 def nomes_eproc(texto: str) -> Nomes:
-    """Tabela "Partes e Representantes" do eproc (TRF6): cada célula traz a parte e, depois, os advogados."""
+    """Tabela "Partes e Representantes" do eproc (TRF6), lida pelo parser do ``cpopg``.
+
+    Cada célula traz a parte e, depois, os advogados, um por linha.
+    """
     partes: list[str] = []
     representantes: list[str] = []
-    doc = parse_html(texto)
-    for tabela in doc.iter("table"):
-        if tabela.get("summary") != "Partes e Representantes":
-            continue
-        for celula in tabela.iter("td"):
-            linhas = [linha.strip() for linha in element_text(celula, "\n").split("\n") if linha.strip()]
+    for celulas in partes_eproc(parse_html(texto)).values():
+        for celula in celulas:
+            linhas = [linha.strip() for linha in (celula["descricao"] or "").split(" | ") if linha.strip()]
             for indice, linha in enumerate(linhas):
-                # "FULANA DE TAL   MG142599" (a OAB depois de espaços), "- FULANA" (o marcador da lista).
-                nome = re.split(r"\s+-\s+|\s*\(|\s{2,}", linha.replace("\xa0", " ").lstrip("- "))[0].strip()
+                # "FULANA DE TAL MG142599" (a OAB, ou o código da procuradoria, depois do nome),
+                # "- FULANA" (o marcador da lista).
+                nome = re.split(r"\s+-\s+|\s*\(|\s+(?=[A-Z]+\d)", linha.lstrip("- "))[0].strip()
                 if not re.search(r"[^\W\d_]{2,}\s+[^\W\d_]{2,}", nome):
                     continue
                 (representantes if indice else partes).append(nome)
@@ -435,13 +515,395 @@ _NOME_ANTES_DA_OAB = re.compile(
 
 
 def nomes_antes_do_cpf(texto: str) -> list[str]:
-    """Nomes seguidos do CPF (ou do CNPJ da firma individual) em qualquer ponto do texto."""
-    return [_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(html.unescape(texto))]
+    """Nomes seguidos do CPF (ou do CNPJ da firma individual) em qualquer ponto do texto.
+
+    Fica de fora o que tem palavra de texto ("DUPLICIDADE DE CPF", numa ementa). O filtro é
+    mais frouxo que o do texto livre: perto do CPF, o nome quase sempre é nome.
+    """
+    legivel = html.unescape(texto)
+    if not any(marca in legivel for marca in ("CPF", "C.P.F.", "CNPJ")):  # atalho: a busca é cara
+        return []
+    nomes = (_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(legivel))
+    return [nome for nome in nomes if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split())]
 
 
 def nomes_antes_da_oab(texto: str) -> list[str]:
     """Nomes de advogado tratados por "Dr."/"Dra." e seguidos da OAB, em qualquer ponto do texto."""
     return _NOME_ANTES_DA_OAB.findall(html.unescape(texto))
+
+
+# ---------- texto livre: o nome depois do papel processual (jurisprudência, documentos) ----------
+
+# Papel de parte seguido de dois-pontos: "APELANTE:", "Requerido(a):", "AGDO.(A/S) :", "APELADO 2:".
+_ROTULO_DE_PARTE = (
+    r"apelantes?|apelad[oa]s?|agravantes?|agravad[oa]s?|autor(?:a|es|as)?|r[ée]us?|ré|requerentes?|requerid[oa]s?"
+    r"|recorrentes?|recorrid[oa]s?|embargantes?|embargad[oa]s?|impetrantes?|impetrad[oa]s?|pacientes?|exequentes?"
+    r"|executad[oa]s?|reclamantes?|reclamad[oa]s?|interessad[oa]s?|v[íi]timas?|querelantes?|querelad[oa]s?"
+    r"|indiciad[oa]s?|denunciad[oa]s?|acusad[oa]s?|investigad[oa]s?|representad[oa]s?|partes?|demandantes?"
+    r"|demandad[oa]s?|litisconsortes?|assistentes?|suscitantes?|suscitad[oa]s?|polo (?:ativo|passivo)"
+    r"|sucedid[oa]s?|sucessor(?:a|es|as)?"
+    # Abreviações (STF e outros): "RECTE.(S)", "AGTE.", "Apte", "BENEF.(A/S)".
+    r"|recte|recdo|reclte|recldo|agte|agdo|agrte|agrdo|apte|apdo|apda|pacte|impte|intdo|embte|embdo|reqte|reqdo|benef"
+)
+# Papel de representante: "Advogado do(a) APELANTE:", "ADV.(A/S) :", "REPRESENTANTE(S) POLO ATIVO:".
+_ROTULO_DE_REPRESENTANTE = (
+    r"advogad[oa]s?|adv|procurador(?:a|es|as)?|proc|curador(?:a|es)?|defensor(?:a|es)?"
+    r"|representantes?(?:\s*\(s\))?(?: polo (?:ativo|passivo))?"
+)
+_ROTULO = re.compile(
+    rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
+    r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
+    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
+    r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
+    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
+    re.I,
+)
+# Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
+_FIM_DO_TRECHO = re.compile(
+    r"(?i:\b(?:relator[a]?|revisor[a]?|redator[a]?|desembargador[a]?|ju[íi]z[a]?|ministr[oa]|ementa"
+    r"|ac[óo]rd[ãa]o|decis[ãa]o|vistos|senten[çc]a|processo|origem|comarca|[óo]rg[ãa]o|assunto|classe)\b"
+    r"|\bdesa?\.(?!\w))"
+)
+# Separa os nomes de uma lista: "FULANA, BELTRANA E SICRANO", "FULANA - SP123456", "FULANA (OAB 1/SP)".
+_ENTRE_NOMES = re.compile(r"[,;(]|\s[–—-]\s|\s+[eE]\s+|\s{3,}")
+_PREFIXO_DO_NOME = re.compile(
+    r"^(?:(?:dr|dra|sr|sra|des|exm[oa]|ilm[oa])\.?\s+|(?:esp[óo]lio|herdeiros?|sucessores?|massa falida)\s+d[aeo]s?\s+"
+    r"|(?:representad[oa]s?|assistid[oa]s?)(?:\s+legalmente)?(?:\s+neste ato)?\s+por\s+)+",
+    re.I,
+)
+_PALAVRA_DO_NOME = r"[A-ZÀ-Ý][A-Za-zÀ-ÿ'’´`-]*\.?"
+_CONECTIVO = r"(?:d[aeo]s?|d'|e|di|del|du|van|von|der)"
+_NOME_NO_INICIO = re.compile(rf"^{_PALAVRA_DO_NOME}(?:[ \t\xa0]+(?:{_CONECTIVO}[ \t\xa0]+)*{_PALAVRA_DO_NOME})*")
+# Palavras que não são de nome e encerram o nome antes delas (o rótulo seguinte sem dois-pontos,
+# o cargo, a ementa em maiúsculas que vem depois do rótulo).
+_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
+_NAO_E_NOME = frozenset(
+    {
+        "APELANTE", "APELANTES", "APELADO", "APELADA", "APELADOS", "AGRAVANTE", "AGRAVADO", "AGRAVADA", "AUTOR",
+        "AUTORA", "REU", "RÉU", "RE", "RÉ", "REQUERENTE", "REQUERIDO", "REQUERIDA", "RECORRENTE", "RECORRIDO",
+        "RECORRIDA", "EMBARGANTE", "EMBARGADO", "EMBARGADA", "IMPETRANTE", "IMPETRADO", "IMPETRADA", "PACIENTE",
+        "EXEQUENTE", "EXECUTADO", "EXECUTADA", "RECLAMANTE", "RECLAMADO", "INTERESSADO", "INTERESSADA", "VITIMA",
+        "VÍTIMA", "ADVOGADO", "ADVOGADA", "ADVOGADOS", "ADV", "PROCURADOR", "PROCURADORA", "CURADOR", "DEFENSOR",
+        "DEFENSORA", "REPRESENTANTE", "RELATOR", "RELATORA", "REVISOR", "REDATOR", "DES", "DESEMBARGADOR",
+        "DESEMBARGADORA", "JUIZ", "JUÍZA", "JUIZA", "MINISTRO", "MINISTRA", "PROMOTOR", "PROMOTORA", "PARTE",
+        "PARTES", "POLO", "ATIVO", "PASSIVO", "OUTRO", "OUTROS", "OUTRA", "OUTRAS", "SEM", "REPRESENTAÇÃO",
+        "REPRESENTACAO", "NOS", "AUTOS", "NÃO", "NAO", "CONSTA", "JUÍZO", "JUIZO", "DIREITO", "VARA", "COMARCA",
+        "CÍVEL", "CIVEL", "CRIMINAL", "ESPECIAL", "JUIZADO", "TURMA", "CÂMARA", "CAMARA", "TRIBUNAL", "SECRETÁRIO",
+        "SECRETARIO", "DELEGADO", "DELEGADA", "COMANDANTE", "DIRETOR", "DIRETORA", "PRESIDENTE", "GERENTE", "CHEFE",
+        "PREFEITO", "GOVERNADOR", "PÚBLICO", "PUBLICO", "PÚBLICA", "PUBLICA", "FEDERAL", "ESTADUAL", "MUNICIPAL",
+        "NACIONAL", "ESTADO", "MUNICÍPIO", "MUNICIPIO", "JUSTIÇA", "JUSTICA", "RECURSO", "AGRAVO", "AÇÃO", "ACAO",
+        "CRIME", "CIVIL", "PENAL", "LEI", "ART", "ARTIGO", "EMENTA", "ACÓRDÃO", "ACORDAO", "DECISÃO", "DECISAO",
+        "VISTOS", "SENTENÇA", "SENTENCA", "PROCESSO", "ORIGEM", "ÓRGÃO", "ORGAO", "ASSUNTO", "CLASSE", "DATA",
+        "MENOR", "MESMO", "MESMA", "MESMOS", "IDEM", "DESCONHECIDO", "DESCONHECIDOS", "INCERTOS", "TERCEIROS",
+        "HERDEIROS", "SUCESSORES", "OAB", "CPF", "CNPJ", "INTEIRO", "TEOR", "COM", "PARA", "POR", "PELO", "PELA",
+        "PELOS", "PELAS", "QUE", "NO", "NA", "NAS", "AO", "AOS", "OS", "AS", "UM", "UMA", "CUSTOS", "LEGIS", "DANO",
+        "MORAL", "MATÉRIA", "MATERIA", "ABORDADA", "AUDITOR", "FISCAL", "CENTRAIS", "COLEGIADO", "RECURSAL",
+        "JUIZADOS", "PRELIMINAR", "PRELIMINARES", "REPRESENTADO", "REPRESENTADA", "REPRESENTADOS", "NESTE", "ATO",
+        "LEGALMENTE", *_UF.split("|"), "II", "III", "IV", "VI", "VII",
+        "VIII", "IX", "XI", "XII", "LV", "CPC", "CPP", "CDC", "CLT", "CID", "INCISO", "ALÍNEA", "ALINEA", "ANEXO",
+        "ANEXOS", "FLS", "PROVIDO", "PROVIDA", "PROVIDOS", "DESPROVIDO", "DESPROVIDA", "PARCIALMENTE", "DANOS",
+        "MANTIDO", "MANTIDA", "MANTIDOS", "CONFIGURADO", "CONFIGURADOS", "AFASTADO", "AFASTADA", "COBRANÇA",
+        "PRETÉRITA", "ASSINATURAS", "ASSINATURA", "FALSIFICADAS", "CONTRATO", "EMPRÉSTIMO", "CONSIGNADO",
+        "DESCONTOS", "INDEVIDOS", "JUROS", "DUPLICIDADE", "MORATÓRIO", "MORATÓRIOS", "TERMO", "INICIAL", "VALOR",
+        "QUANTUM", "INDENIZATÓRIO", "QUANTITATIVO", "EXPRESSO", "ARBITRADO", "PROVA", "PERICIAL", "POSSE", "ILEGAL",
+        "ARMA", "FOGO", "USO", "RESTRITO", "PRETENSÃO", "EXPOSTA", "APENAS", "AMPLA", "DEFESA", "DENEGO",
+        "SEGURANÇA", "ORDEM", "CONCEDIDA", "DEMORA", "INJUSTIFICADA", "EXTINGO", "EXTINTO", "JULGO", "JULGOU",
+        "INDEFERIU", "CONFORME", "ESCRITURA", "OCUPANTES", "IMÓVEL", "IMOVEL", "CREDOR", "CREDORA", "DEVEDOR",
+        "DEVEDORA", "FIDUCIÁRIO", "ATINGIDA", "CONTRA", "COMO", "EMBARGOS", "TERCEIRO", "CABE", "JUSTAMENTE",
+        "ESSA", "ESSE", "ESTA", "ESTE", "NESTA", "CONTUDO", "RELATIVAMENTE", "RAZÕES", "GENITORA", "GENITOR",
+        "CIDADÃOS", "BRASILEIROS", "CINCO", "MIL", "NOVE", "REAIS", "SESSENTA", "CENTAVOS", "VENDA", "OFICIAL",
+        "MÉDICO", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA", "SEU", "ONIX", "TNL",
+        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO",
+    }
+)
+# Firma individual: o nome antes dela é o do dono, e a marca não é palavra do nome.
+_MARCA_DE_FIRMA = frozenset({"ME", "EPP", "EIRELI", "MEI"})
+# Fim de palavra de texto, não de nome ("RESPONSABILIDADE", "INDEFERIMENTO", "AUSÊNCIA", "ALEGAÇÃO").
+_FIM_QUE_NAO_E_DE_NOME = re.compile(
+    r"(?:DADE|MENTO|ÊNCIA|ENCIA|ÂNCIA|ANCIA|ISMO|ÇÃO|CAO|ÇÕES|COES|IVEL|ÍVEL|SSÃO|SSAO|IVOS|IVAS)$|-LHE"
+)
+# Nomes com esses fins ("NASCIMENTO", "CONCEIÇÃO"), que continuam sendo nome.
+_NOMES_COM_FIM_DE_TEXTO = frozenset(
+    {
+        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ENCARNAÇÃO", "ENCARNACAO", "ANUNCIAÇÃO", "ANUNCIACAO",
+        "ASCENÇÃO", "ASCENCAO", "FALCAO", "PURIFICAÇÃO", "PURIFICACAO", "CONSOLAÇÃO", "CONSOLACAO",
+        "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
+        "PRUDÊNCIA", "PRUDENCIA", "FLORÊNCIA", "FLORENCIA", "CONSTÂNCIA", "CONSTANCIA", "CLEMÊNCIA", "CLEMENCIA",
+        "VALÊNCIA", "VALENCIA",
+    }
+)
+# Rótulo colado no nome, sem espaço, como o TJPI às vezes manda ("FULANA DE TALAPELADO: BANCO").
+_ROTULO_COLADO = re.compile(
+    r"(?<=[A-ZÀ-Ý]{2})((?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|ADVOGAD)[OA]S?"
+    r"|(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT)ES?)(?=\s*(?:\([^()]{0,8}\)\s*)?:)"
+)
+
+
+def descolar_rotulos(texto: str) -> str:
+    """Põe o espaço que falta entre o nome e o rótulo colado nele."""
+    return _ROTULO_COLADO.sub(r" \1", texto)
+
+
+# Tag em linha, que não separa as palavras de um nome ("<b>FULANA</b> DE TAL").
+_TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|sub)\b[^>]*>", re.I)
+
+
+def _texto_legivel(texto: str) -> str:
+    """O texto de ``texto`` sem JSON, entidades e tags: os valores do JSON e o texto de HTML ou XML.
+
+    Tag de bloco vira quebra de linha, e a quebra encerra o trecho de um rótulo.
+    """
+    dado = _json(texto)
+    if dado is not None:
+        texto = "\n".join(valor for _, valor in _andar(dado) if isinstance(valor, str))
+    for _ in range(2):  # o XML do TJPE e do TJRR traz o HTML da ementa escapado
+        texto = html.unescape(texto)
+    texto = _TAG_EM_LINHA.sub("", descolar_rotulos(texto))
+    return re.sub(r"<[^>]*>", "\n", texto).replace("\xa0", " ")
+
+
+def _parece_nome(nome: str) -> bool:
+    """Se ``nome`` tem de 2 a 9 palavras e nenhuma delas é de texto (cargo, rótulo, ementa em maiúsculas)."""
+    palavras = [
+        p for p in nome.split() if not re.fullmatch(_CONECTIVO, p, re.I) and p.upper().strip(".") not in _MARCA_DE_FIRMA
+    ]
+    if not 2 <= len(palavras) <= 9:
+        return False
+    for palavra in palavras:
+        maiuscula = palavra.upper().strip(".")
+        if maiuscula in _NAO_E_NOME:
+            return False
+        if _FIM_QUE_NAO_E_DE_NOME.search(maiuscula) and maiuscula not in _NOMES_COM_FIM_DE_TEXTO:
+            return False
+    return True
+
+
+def _fora_do_nome(palavra: str, *, inicio: bool) -> bool:
+    """Se ``palavra`` não é do nome: palavra de texto ou letra solta no início ("D E C I S Ã O")."""
+    maiuscula = palavra.upper().strip(".")
+    if any(pedaco in _NAO_E_NOME or pedaco in _MARCA_DE_FIRMA for pedaco in maiuscula.split("-")):
+        return True
+    return len(palavra) == 1 and inicio
+
+
+def _nome_do_pedaco(pedaco: str) -> str | None:
+    """O nome de pessoa no começo de ``pedaco``, até a primeira palavra que não é de nome."""
+    pedaco = pedaco.strip()
+    if fica_no_sample(pedaco):  # "TELEFONICA BRASIL S.A.", que o corte abaixo reduziria a "TELEFONICA BRASIL S."
+        return None
+    nome = _inicio_do_nome(pedaco)
+    return nome if nome and _parece_nome(nome) and not fica_no_sample(nome) else None
+
+
+def _inicio_do_nome(pedaco: str) -> str:
+    """As palavras de nome no começo de ``pedaco``, sem o tratamento ("Dr.") e até a primeira que não é de nome."""
+    achado = _NOME_NO_INICIO.match(_PREFIXO_DO_NOME.sub("", pedaco.strip()))
+    if achado is None:
+        return ""
+    palavras: list[str] = []
+    for palavra in achado.group(0).split():
+        if _fora_do_nome(palavra, inicio=not palavras):
+            break
+        palavras.append(palavra)
+        if len(palavra) > 2 and palavra.endswith("."):  # fim da frase ou abreviação ("Serv. da Sec.")
+            break
+    while palavras and re.fullmatch(_CONECTIVO, palavras[-1], re.I):
+        palavras.pop()
+    return " ".join(palavras)
+
+
+def nomes_por_rotulo(texto: str) -> Nomes:
+    """Nomes que vêm depois de um papel processual com dois-pontos ("APELANTE: FULANA DE TAL").
+
+    O trecho de cada rótulo vai até o rótulo seguinte, a quebra de linha ou o
+    cargo do magistrado ("RELATOR"); uma lista ("ADVOGADO: FULANA, BELTRANA E
+    SICRANO") rende um nome por item. Nome que não parece nome (a ementa em
+    maiúsculas depois do rótulo, o órgão) fica de fora.
+    """
+    legivel = _texto_legivel(texto)
+    rotulos = list(_ROTULO.finditer(legivel))
+    partes: list[str] = []
+    representantes: list[str] = []
+    for indice, rotulo in enumerate(rotulos):
+        fim = rotulos[indice + 1].start() if indice + 1 < len(rotulos) else len(legivel)
+        trecho = _linhas_de_nomes(legivel[rotulo.end() : min(fim, rotulo.end() + 400)].lstrip(" \t\n\r["))
+        corte = _FIM_DO_TRECHO.search(trecho)
+        trecho = trecho[: corte.start()] if corte else trecho
+        destino = representantes if rotulo.group("representante") else partes
+        destino.extend(nome for pedaco in _ENTRE_NOMES.split(trecho) if (nome := _nome_do_pedaco(pedaco)))
+    for verbo in _VERBO_DA_PARTE.finditer(legivel):
+        # Só a frase antes do verbo, até 200 letras: "Vistos. FULANA e BELTRANO ajuizaram" dá "FULANA e BELTRANO".
+        trecho = re.split(r"[\n.;:]", legivel[max(0, verbo.start() - 200) : verbo.start()])[-1]
+        partes.extend(nome for pedaco in _ENTRE_NOMES.split(trecho) if (nome := _nome_do_pedaco(pedaco)))
+    return partes, representantes
+
+
+def _linhas_de_nomes(trecho: str) -> str:
+    """A primeira linha de ``trecho`` e as seguintes que começam por nome ("Agravado(s): FULANO", "BELTRANO")."""
+    linhas = trecho.split("\n")
+    fica = [linhas[0]]
+    for linha in linhas[1:]:
+        if not linha.strip() or _nome_do_pedaco(_ENTRE_NOMES.split(linha.strip())[0]) is None:
+            break
+        fica.append(linha)
+    return " ; ".join(fica)
+
+
+# O verbo que tem a parte antes dele, na prosa: "Vistos. FULANA e BELTRANO ajuizaram ação", "Fulana propôs".
+_VERBO_DA_PARTE = re.compile(
+    r"(?<=\s)(?:ajuiz(?:ou|aram)|prop(?:[ôo]s|useram)|interp(?:[ôo]s|useram)|impetr(?:ou|aram)"
+    r"|ingress(?:ou|aram)|mov(?:eu|eram))\b"
+)
+
+
+_NOME_COMPOSTO = rf"{_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)*{_PALAVRA_DO_NOME})+"
+# Magistrado citado pelo cargo, que fica ("Relator: Des. FULANO", "Juíza de Direito Fulana").
+_MAGISTRADO = re.compile(
+    r"(?i:\b(?:relator[a]?|rel\.|revisor[a]?|redator[a]?|vogal|presidente|desa?\.|desembargador(?:a|es|as)?|ju[íi]z[a]?"
+    r"|ministr[oa]|min\.|magistrad[oa]|julgador[a]?)(?:\s*\([^()]{0,4}\))?"
+    r"(?:\s+(?:de direito|federal|convocad[oa]|substitut[oa]|designad[oa]|para o ac[óo]rd[ãa]o))*\s*[:.,-]?\s*"
+    r"(?:(?:des\.|desembargador[a]?|ju[íi]z[a]?|dr[aª]?\.?|min\.|ministr[oa])\s+)*)"
+    rf"({_NOME_COMPOSTO})"
+)
+# Magistrado que assina, com o cargo na linha de baixo ("FULANO DE TAL\nJuiz de Direito Relator").
+_MAGISTRADO_QUE_ASSINA = re.compile(
+    rf"^[ \t]*({_NOME_COMPOSTO})[ \t]*\n\s*"
+    r"(?i:ju[íi]z[a]?|desembargador[a]?|relator[a]?|ministr[oa])\b",
+    re.M,
+)
+# Lugar com nome de santo ou de pessoa ("São Paulo", "Santa Maria", "Lei Maria da Penha").
+_LUGAR = re.compile(
+    rf"\b(?:S[ãa]o|Sant[oa]|SÃO|SANT[OA]|Lei|LEI|Rio|RIO|Vila|VILA|Jardim|JARDIM|Rua|RUA|Avenida|AVENIDA|Riacho|RIACHO"
+    rf"|Munic[íi]pio d[eoa]|MUNIC[ÍI]PIO D[EOA]|Comarca d[eoa]|COMARCA D[EOA]|Ju[íi]zo d[eoa])"
+    rf"[ \t]+(?:{_CONECTIVO}[ \t]+)?{_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)?{_PALAVRA_DO_NOME})?"
+)
+
+
+def neutro_jurisprudencia(texto: str) -> list[str]:
+    """Magistrados citados pelo cargo, lugares e os campos de órgão e relator do JSON."""
+    legivel = _texto_legivel(texto)
+    return [
+        *neutro_json(texto),
+        *(
+            nome
+            for achado in (*_MAGISTRADO.findall(legivel), *_MAGISTRADO_QUE_ASSINA.findall(legivel))
+            if (nome := _inicio_do_nome(achado))
+        ),
+        *(achado.group(0) for achado in _LUGAR.finditer(legivel)),
+    ]
+
+
+# OAB sem o rótulo, depois do nome e de um travessão: "FULANA - SP246553-A", "FULANA – OAB/PA" fica com o OAB.
+_OAB_SEM_ROTULO = re.compile(rf"(\s[–—-]\s*(?:{_UF}))(\d{{3,7}})(?=-?[A-Z]?\b)")
+# Sigla da UF colada no número, em qualquer ponto (texto dos documentos do PDPJ).
+_OAB_DE_UF = re.compile(rf"\b({_UF})(\d{{4,7}})(?=-?[A-Z]?\b)")
+
+
+def zerar_oab_sem_rotulo(texto: str) -> str:
+    """Zera a inscrição na OAB escrita sem o rótulo depois do nome ("FULANA - SP246553-A")."""
+    return _OAB_SEM_ROTULO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+
+
+# Nome em maiúsculas grudado na palavra de antes ou no "da" de depois ("absolverJOANA", "JOANA EXEMPLARda").
+_GRUDADO_ANTES = re.compile(r"(?<=[a-zà-ÿ]{3})(?=[A-ZÀ-Ý]{3,} [A-ZÀ-Ý]{2,})")
+_GRUDADO_DEPOIS = re.compile(r"(\b[A-ZÀ-Ý]{2,} [A-ZÀ-Ý]{3,})(?=d[aeo]s? )")
+
+
+def preparar_jurisprudencia(texto: str) -> str:
+    """Descola o rótulo e a palavra grudados no nome, para a troca achar o nome inteiro, e zera a OAB sem rótulo."""
+    texto = _GRUDADO_DEPOIS.sub(r"\1 ", _GRUDADO_ANTES.sub(" ", descolar_rotulos(texto)))
+    return zerar_oab_sem_rotulo(texto)
+
+
+# ---------- API do PDPJ (JusBR e PDPJ) ----------
+
+# Campos de dado pessoal fora do nome, que saem com "REDACTED" (número fica com os dígitos zerados).
+_CAMPOS_PESSOAIS = (
+    "email|telefone|celular|endereco|logradouro|bairro|cep|complemento|rg|passaporte|login|cpf"
+    "|nomeMae|nomePai|nomeGenitora|nomeGenitor|filiacao|dataNascimento|oab|numeroOab|inscricaoOab"
+)
+_CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+)', re.I)
+# O que a fonte (ou a captura antiga do JusBR) já redigiu: "[REDIGIDO]", "REDACTED", "[CPF_REDACTED]".
+_MARCA_DE_REDIGIDO = re.compile(r"\[?(?:redigido|redacted|[a-z]+_redacted)\]?", re.I)
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def _cpf_ou_cnpj_valido(digitos: str) -> bool:
+    """Se ``digitos`` (11 ou 14) têm o dígito verificador de CPF ou CNPJ, que distingue o documento de um id."""
+    if len(set(digitos)) == 1:
+        return False
+
+    def digito(numeros: str, pesos: Iterable[int]) -> int:
+        resto = sum(int(n) * p for n, p in zip(numeros, pesos, strict=False)) % 11
+        return 0 if resto < 2 else 11 - resto
+
+    if len(digitos) == 11:
+        return all(digito(digitos[:n], range(n + 1, 1, -1)) == int(digitos[n]) for n in (9, 10))
+    pesos = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    return len(digitos) == 14 and all(digito(digitos[:n], pesos[13 - n :]) == int(digitos[n]) for n in (12, 13))
+
+
+def _documentos_do_json(dado: Any) -> set[str]:
+    """Números de CPF e CNPJ do JSON do PDPJ: o ``numero`` ao lado de ``tipo`` CPF/CNPJ e o valor com dígito válido.
+
+    O PDPJ manda o CPF ora como texto, ora como número, que perde o zero à esquerda.
+    """
+    numeros: set[str] = set()
+    for valor in (dado, *(valor for _, valor in _andar(dado))):
+        if isinstance(valor, dict) and str(valor.get("tipo", "")).upper() in {"CPF", "CNPJ"}:
+            numeros.add(str(valor.get("numero", "")))
+    for _, valor in _andar(dado):
+        if isinstance(valor, str) and valor.isdigit() and _cpf_ou_cnpj_valido(valor):
+            numeros.add(valor)
+        elif (
+            isinstance(valor, int)
+            and not isinstance(valor, bool)
+            and valor > 0
+            and any(_cpf_ou_cnpj_valido(str(valor).zfill(n)) for n in (11, 14))
+        ):
+            numeros.add(str(valor))
+    return {numero for numero in numeros if numero.isdigit() and set(numero) != {"0"}}
+
+
+def preparar_pdpj(texto: str) -> str:
+    """Tira do JSON e do texto dos documentos o dado pessoal que não é nome: CPF, e-mail, endereço, telefone.
+
+    O nome da parte e do representante fica para a troca por fictício, que vale
+    também no texto dos documentos do mesmo processo.
+    """
+
+    def redigir(achado: re.Match[str]) -> str:
+        valor = achado.group(2)
+        cru = valor.strip('"')
+        if not cru or set(cru) <= set("0.-/") or _MARCA_DE_REDIGIDO.fullmatch(cru):
+            return achado.group(0)
+        if not valor.startswith('"'):  # número do JSON, que não pode ter zero à esquerda
+            return achado.group(1) + "0"
+        return achado.group(1) + (_zerar(valor) if cru.isdigit() else '"REDACTED"')
+
+    texto = _CAMPO_PESSOAL.sub(redigir, texto)
+    for numero in sorted(_documentos_do_json(_json(texto)), key=len, reverse=True):
+        texto = re.sub(rf"([:,\[]\s*){numero}(?=\s*[,}}\]])", r"\g<1>0", texto)
+        texto = re.sub(rf"(?<![\w.]){numero}(?![\w.])", _zerar(numero), texto)
+    texto = _EMAIL.sub("[EMAIL_REDACTED]", texto)
+    # OAB no texto do documento, sem rótulo: "FULANA DF12345-A".
+    return _OAB_DE_UF.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+
+
+def nomes_pdpj(texto: str) -> Nomes:
+    """Partes, outros nomes, representantes e signatários do JSON, e os nomes por rótulo do texto dos documentos."""
+    partes, representantes = nomes_por_rotulo(texto)
+    for chave, valor in _andar(_json(texto)):
+        if chave == "partes" and isinstance(valor, list):
+            for parte in (p for p in valor if isinstance(p, dict)):
+                partes.append(parte.get("nome") or "")
+                partes.extend(o.get("nome") or "" for o in parte.get("outrosNomes") or [] if isinstance(o, dict))
+                representantes.extend(
+                    r.get("nome") or "" for r in parte.get("representantes") or [] if isinstance(r, dict)
+                )
+        elif chave == "signatarios" and isinstance(valor, list):
+            representantes.extend(s.get("nome") or "" for s in valor if isinstance(s, dict))
+    return partes, representantes
 
 
 def _sem_nomes(_texto: str) -> Nomes:
@@ -549,13 +1011,15 @@ class Familia:
     # Tira o que identifica e o extrator não alcança: texto livre que cita pessoas,
     # documento fora do formato de zerar_documentos.
     preparar: Callable[[str], str] = str
+    # Página que cita muitas pessoas: a conferência de sobras deixa passar os NOMES_FREQUENTES.
+    muitas_pessoas: bool = False
 
     def cobre(self, caminho: Path) -> bool:
         """Se o sample em ``caminho`` é desta família."""
-        return _casa(caminho, self.padroes)
+        return casa_com(caminho, self.padroes)
 
 
-def _casa(caminho: Path, padroes: Iterable[str]) -> bool:
+def casa_com(caminho: Path, padroes: Iterable[str]) -> bool:
     """Se ``caminho`` (no repositório) casa com algum dos ``padroes`` relativos à raiz."""
     try:
         relativo = caminho.resolve().relative_to(REPO_ROOT).as_posix()
@@ -589,6 +1053,21 @@ FAMILIAS: tuple[Familia, ...] = (
     Familia("STM processos", ("tests/stm/samples/processos/*.html",), nomes_stm_processos, neutro_stm, preparar_stm),
     Familia(
         "Comunica CNJ", ("tests/comunica_cnj/samples/*/*.json",), nomes_comunica_cnj, neutro_json, preparar_comunica_cnj
+    ),
+    Familia(
+        "PDPJ (API)", ("tests/pdpj/samples/*/*", "tests/jusbr/samples/*/*"), nomes_pdpj, neutro_json, preparar_pdpj
+    ),
+    Familia(
+        "Jurisprudência",
+        tuple(
+            f"tests/{pasta}/*.{extensao}"
+            for pasta in ("*/samples/cjsg", "*/samples/cjpg", "stf/samples/listar_decisoes", "falcao/samples/pesquisa")
+            for extensao in ("html", "json", "xml")
+        ),
+        nomes_por_rotulo,
+        neutro_jurisprudencia,
+        preparar_jurisprudencia,
+        muitas_pessoas=True,
     ),
 )
 
@@ -629,7 +1108,10 @@ def neutro_do_sample(caminho: Path, texto: str) -> list[str]:
 
 def nomes_reais(caminho: Path, conteudo: bytes) -> list[str]:
     """Os nomes de pessoa física que ainda estão no sample (vazio quando ele está pseudonimizado)."""
-    partes, representantes = nomes_do_sample(caminho, conteudo)
+    return _pessoas(*nomes_do_sample(caminho, conteudo))
+
+
+def _pessoas(partes: Iterable[str], representantes: Iterable[str]) -> list[str]:
     return sorted({nome.strip() for nome in (*partes, *representantes) if not fica_no_sample(nome)})
 
 
@@ -657,31 +1139,34 @@ def pseudonimizar_lote(
         if familias_de(caminho):
             pseudonimizar.continuar_depois_de(ler(conteudo)[0])
     pseudonimizar.adicionar(partes, representantes)
-    for caminho, conteudo in arquivos.items():
-        achadas, reps = nomes_do_sample(caminho, conteudo)
+    achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
+    for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
         if pdf_de_processo(caminho):
-            saida[caminho] = conteudo if MARCA_DO_PDF_FICTICIO in conteudo else pdf_ficticio(conteudo)
+            saida[caminho] = trocar_pdf(conteudo)
             continue
-        if not familias_de(caminho):
+        familias = familias_de(caminho)
+        if not familias:
             saida[caminho] = conteudo
             continue
         texto, encoding = ler(conteudo)
-        for familia in familias_de(caminho):
+        for familia in familias:
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
+        frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
         sobras = (
-            pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), ignorar)
+            pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), (*ignorar, *frequentes))
             if pseudonimizar.trocas
             else []
         )
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
         novo = trocado.encode(encoding)
-        reais = nomes_reais(caminho, novo)
+        # Sem mudança, os nomes do sample são os já achados.
+        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
         if reais:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
         saida[caminho] = novo
@@ -689,13 +1174,38 @@ def pseudonimizar_lote(
 
 
 MARCA_DO_PDF_FICTICIO = b"Documento ficticio"
-# PDFs de peça e de sentença, gravados pelo pdf_ficticio.
-PDFS_DE_PROCESSO = ("tests/trf[0-9]/samples/cpopg_pecas/*.pdf", "tests/tjms/samples/sentenca/*.pdf")
+# PDFs de peça, de sentença e de inteiro teor, gravados pelo pdf_ficticio. O do TSE pode vir
+# dentro de um envelope multipart, que fica em volta do PDF fictício.
+PDFS_DE_PROCESSO = (
+    "tests/trf[0-9]/samples/cpopg_pecas/*.pdf",
+    "tests/tjms/samples/sentenca/*.pdf",
+    "tests/stm/samples/inteiro_teor/*.pdf",
+    "tests/tse/samples/inteiro_teor/*.bin",
+)
 
 
 def pdf_de_processo(caminho: Path) -> bool:
-    """Se ``caminho`` é PDF de peça ou de sentença, que vira o :func:`pdf_ficticio`."""
-    return _casa(caminho, PDFS_DE_PROCESSO)
+    """Se ``caminho`` é PDF de peça, de sentença ou de inteiro teor, que vira o :func:`pdf_ficticio`."""
+    return casa_com(caminho, PDFS_DE_PROCESSO)
+
+
+def trocar_pdf(conteudo: bytes) -> bytes:
+    """``conteudo`` com o PDF de dentro (do ``%PDF-`` ao último ``%%EOF``) trocado pelo :func:`pdf_ficticio`.
+
+    O que vem antes e depois do PDF (o envelope multipart do TSE) fica.
+    """
+    if MARCA_DO_PDF_FICTICIO in conteudo:
+        return conteudo
+    inicio = max(conteudo.find(b"%PDF-"), 0)
+    fim = conteudo.rfind(b"%%EOF")
+    if fim >= inicio:
+        fim += len(b"%%EOF")
+        # A quebra depois do %%EOF é a do fictício, que termina com uma.
+        fim += next((len(quebra) for quebra in (b"\r\n", b"\n") if conteudo.startswith(quebra, fim)), 0)
+    else:  # PDF truncado: vai até a fronteira do envelope, se houver
+        fronteira = conteudo.find(b"\r\n--", inicio)
+        fim = fronteira if fronteira >= 0 else len(conteudo)
+    return conteudo[:inicio] + pdf_ficticio(conteudo[inicio:fim]) + conteudo[fim:]
 
 
 def pdf_ficticio(original: bytes) -> bytes:
@@ -795,8 +1305,8 @@ def gravar(caminho: Path, conteudo: bytes) -> None:
     """Grava o sample pseudonimizado, ou o guarda no lote aberto por :func:`lote_pseudonimizado`.
 
     Fora de um lote, o arquivo é um lote sozinho: basta quando ele mesmo traz a
-    tabela de partes. O sample fora das famílias (jurisprudência, por ora) é
-    gravado como veio.
+    tabela de partes. O sample fora das famílias, sem pessoas (``SEM_PESSOAS``
+    da guarda), é gravado como veio.
 
     Raises:
         RuntimeError: Como em :func:`pseudonimizar_lote`; nada é gravado.
