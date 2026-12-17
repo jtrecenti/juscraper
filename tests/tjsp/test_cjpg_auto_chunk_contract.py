@@ -11,6 +11,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
+from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 from tests._helpers import assert_unknown_kwarg_raises
 
 
@@ -183,6 +184,8 @@ def test_cjpg_so_data_inicio_deixa_o_fim_aberto_para_o_download(tmp_path, mocker
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
+        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
     download.assert_called_once()
