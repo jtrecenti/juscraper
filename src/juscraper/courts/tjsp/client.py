@@ -4,7 +4,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar, Literal, cast, overload
+from typing import Any, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -68,7 +68,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
-    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,

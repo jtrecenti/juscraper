@@ -5,10 +5,11 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 ``tests/tjce/test_acordao_contract.py``. Aqui fica o que é do TJMS: a URL do
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
-``cjsg/getArquivo.do`` devolve o PDF direto no TJMS (sonda de 2026-10-31); o
-corpo é :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A
-resposta que não é PDF é a página real de reCAPTCHA que a mesma rota devolve
-no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
+O pedido leva ``casChecked=true`` (ver o módulo; a página que o TJMS serve sem
+ele está em ``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+:data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A resposta
+que não é PDF é a página real de reCAPTCHA que a mesma rota devolve no TJAC
+(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 """
 
 from pathlib import Path
@@ -42,7 +43,7 @@ def _registrar(cd_acordao=CD_ACORDAO, body=PDF_FALSO, content_type="application/
         GET_ARQUIVO,
         body=body,
         content_type=content_type,
-        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO})],
+        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO, "casChecked": "true"})],
     )
 
 
@@ -68,7 +69,7 @@ def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{CD_ACORDAO}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
     (chamada,) = responses.calls
-    assert params_enviados(chamada.request) == {"cdAcordao": CD_ACORDAO, "cdForo": CD_FORO}
+    assert params_enviados(chamada.request) == {"cdAcordao": CD_ACORDAO, "cdForo": CD_FORO, "casChecked": "true"}
 
 
 @responses.activate

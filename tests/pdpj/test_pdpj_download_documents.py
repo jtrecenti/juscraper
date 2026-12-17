@@ -16,18 +16,13 @@ import requests
 import responses
 from pydantic import ValidationError
 
-import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import notas_do_erro
 from tests._helpers import load_sample, urls_enviadas
+from tests.pdpj._raspador import PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
 COERCED_DOCUMENT_COLUMNS = [
     "processo",
     "numero_processo",
@@ -47,12 +42,6 @@ COERCED_DOCUMENT_COLUMNS = [
     "arquivo_paginas",
     "_raw",
 ]
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 def _mock_documentos_endpoint() -> None:

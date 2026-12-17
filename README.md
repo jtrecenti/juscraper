@@ -73,7 +73,7 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
 | TJAC     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
-| TJAM     | cpopg, cjsg |
+| TJAM     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJBA     | cjsg |
 | TJCE     | cpopg, cjsg, baixar_acordao, baixar_acordaos |
 | TJDFT    | cjsg |
@@ -138,9 +138,9 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-11.
+Tabelas geradas em 2026-12-16.
 
-[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md#status-dos-raspadores)
+[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/docs/_dev/status-dos-raspadores.md)
 
 ### Tribunais
 
@@ -165,7 +165,9 @@ Tabelas geradas em 2026-12-11.
 | TJAL | `baixar_acordao_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
-| TJAM | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJAM | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJAM | `baixar_acordao_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJAM | `baixar_acordaos_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -182,7 +184,7 @@ Tabelas geradas em 2026-12-11.
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |
 | TJMS | `baixar_sentencas` | Não verificado | - | - |
-| TJMT | `cjsg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJMT | `cjsg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -196,7 +198,7 @@ Tabelas geradas em 2026-12-11.
 | TJRS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
 | TJSC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJSP | `cposg` | Funcionando | 2026-11-14 | 2026-12-14 |
+| TJSP | `cposg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJSP | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `cjpg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `baixar_acordao` | Não verificado | - | - |
@@ -312,11 +314,27 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cpopg(i
 
 #### TJAM: `cjsg`
 
-Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+Retornou 20 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
 
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.
 
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L653)
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L19)
+
+#### TJAM: `baixar_acordao_por_processo`
+
+Gravou o PDF do acórdão da apelação (409743 bytes, começa com %PDF-) pela movimentação no cposgcr/, sem login e sem captcha.
+
+Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordao_por_processo('0696361-10.2021.8.04.0001', '26/05/2025', diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L102)
+
+#### TJAM: `baixar_acordaos_por_processo`
+
+Gravou os 2 PDFs (duas apelações), com motivo_falha vazio nas duas linhas.
+
+Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordaos_por_processo(&lt;tabela com 0696361-10.2021.8.04.0001, julgado em 26/05/2025, e 0708349-62.2020.8.04.0001, julgado em 25/11/2024&gt;, diretorio=&lt;pasta temporária&gt;). Sem retomada. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.
+
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L173)
 
 #### TJBA: `cjsg`
 

@@ -26,7 +26,7 @@ def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset
         GET_ARQUIVO,
         body=body,
         content_type=content_type,
-        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO})],
+        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO, "casChecked": "true"})],
     )
 
 
@@ -61,7 +61,7 @@ def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjms, cjsg
         responses.GET,
         GET_ARQUIVO,
         callback=_interromper,
-        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
+        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO, "casChecked": "true"})],
     )
     pasta = tmp_path / "retomada"
 
@@ -135,7 +135,7 @@ def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_p
         responses.GET,
         GET_ARQUIVO,
         callback=_interromper,
-        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
+        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO, "casChecked": "true"})],
     )
     pasta = tmp_path / "retomada"
     with pytest.raises(KeyboardInterrupt):

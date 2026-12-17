@@ -47,7 +47,7 @@ def extras_de_usuario():
 
 # A única instalação fora do lock: a perna dos pisos troca as dependências da
 # instalação padrão e dos extras de usuário pelo piso declarado no
-# pyproject.toml (CONTRIBUTING.md > Pisos das dependências).
+# pyproject.toml (docs/_dev/ci.md > Pisos das dependências).
 INSTALACAO_DOS_PISOS = (
     "uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "
     + "".join(f"--extra {extra} " for extra in extras_de_usuario())
@@ -165,7 +165,7 @@ def test_toda_dependencia_de_usuario_declara_piso():
 
 
 def test_extras_de_usuario_sao_distintos_e_sem_alias():
-    # Um extra por recurso (CONTRIBUTING.md > Extra opcional ausente): o alias
+    # Um extra por recurso (docs/_dev/extras-e-navegador.md > Extra opcional ausente): o alias
     # (``juscraper[outro]``) e o par de extras que instalam a mesma coisa
     # confundem quem escolhe o que instalar.
     extras = pyproject()["project"]["optional-dependencies"]
@@ -195,7 +195,8 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
     assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
-    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    guia_do_ci = RAIZ / "docs" / "_dev" / "ci.md"
+    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in guia_do_ci.read_text(encoding="utf-8")
 
 
 def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
@@ -216,7 +217,7 @@ def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
 def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     """O teste preso reprova pelo ``pytest-timeout`` e diz qual é, sem esperar o ``timeout-minutes`` do job.
 
-    Ver CONTRIBUTING.md > CI da suíte offline.
+    Ver docs/_dev/ci.md > CI da suíte offline.
     """
     opcoes = pyproject()["tool"]["pytest"]["ini_options"]
     prazo = opcoes["timeout"]
@@ -397,7 +398,7 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
 
 
 def test_todo_subpacote_do_codigo_tem_init():
-    # Razão em CONTRIBUTING.md > Gate de tipos (supressão inútil do pylint).
+    # Razão em docs/_dev/lint-e-tipos.md > Gate de tipos (supressão inútil do pylint).
     sem_init = sorted({
         arquivo.parent.relative_to(RAIZ_PACOTE).as_posix()
         for arquivo, _ in arquivos_do_pacote()
@@ -417,7 +418,7 @@ def test_changelog_reprova_codigo_sem_entrada_e_aceita_a_etiqueta():
     assert "types: [opened, synchronize, reopened, labeled, unlabeled]" in changelog
     assert "DISPENSADO: ${{ contains(github.event.pull_request.labels.*.name, 'sem-changelog') }}" in changelog
     # O escape documentado é o mesmo que o workflow lê.
-    assert "etiqueta `sem-changelog`" in (RAIZ / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "etiqueta `sem-changelog`" in (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
 
 def test_so_quem_pede_para_reescrever_a_issue_divide_a_trava_do_relatorio():
@@ -530,7 +531,7 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
 
 
 def test_perna_do_windows_mostra_a_libxml2():
-    # Motivo no tests.yml e em CONTRIBUTING.md > Tests.
+    # Motivo no tests.yml e em docs/_dev/ci.md > CI da suíte offline.
     job = workflow("tests.yml")["jobs"]["pytest-windows"]
     assert job["runs-on"] == "windows-latest"
     runs = [passo.get("run", "") for passo in job["steps"]]

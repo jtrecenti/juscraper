@@ -7,7 +7,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import timeout_enviado
-from tests.trf5.test_cpopg_contract import _buscas
+from tests.trf5._cpopg import _buscas
 
 
 @responses.activate

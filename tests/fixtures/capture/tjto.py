@@ -13,7 +13,7 @@ that powers ``cjsg_ementa(uuid)``.
 A captura completa faz 11 buscas e 2 GETs de ementa. O AWS WAF do TJTO
 desafia (HTTP 202) quando o mesmo IP faz 6 ou 7 requisições (buscas ou GETs de
 ementa) em uns 10 minutos, e só volta a responder depois de uns 15 minutos
-(CONTRIBUTING.md > Integração local). Por isso o script espera ``--pausa``
+(docs/_dev/integracao.md > Integração local). Por isso o script espera ``--pausa``
 segundos (padrão: 120) entre o fim de uma requisição e o início da seguinte, e
 a captura completa leva uns 24 minutos. A pausa não conta as requisições de
 antes do script: comece com o IP 15 minutos sem buscar no TJTO.

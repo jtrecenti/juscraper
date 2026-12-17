@@ -374,7 +374,7 @@ def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
     """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
 
-    Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** > **Download de PDF**.
+    Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -406,7 +406,7 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     cada retomada, o que já está no disco (era o caso das peças do
     ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
-    com o motivo. Ver ``CONTRIBUTING.md`` > **Download de PDF**.
+    com o motivo. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
     """
     achados = [
         f"{rel}:{no.lineno}"

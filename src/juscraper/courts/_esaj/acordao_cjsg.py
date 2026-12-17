@@ -2,20 +2,22 @@
 
 O link de inteiro teor da página do cjsg leva a
 ``cjsg/getArquivo.do?cdAcordao=...&cdForo=...``, e a linha do cjsg já traz os
-dois códigos (``cd_acordao`` e ``cd_foro``). No TJMS (sonda de 2026-10-31) e
-no TJCE (sonda de 2026-11-15), essa URL devolve o PDF direto, numa sessão
-nova: um pedido por acórdão. Como o código é do próprio acórdão, não há
-escolha entre os acórdãos do processo.
+dois códigos (``cd_acordao`` e ``cd_foro``): um pedido por acórdão, numa
+sessão nova. Como o código é do próprio acórdão, não há escolha entre os
+acórdãos do processo.
 
-No TJSP, a mesma URL devolve uma página que carrega ``sajcas/verificarLogin.js``
-e, sem login no CAS, redireciona por JavaScript para ela mesma com
-``casChecked=true``. Com esse parâmetro, o PDF vem direto (sonda de
-2026-11-19, 315 de 315 acórdãos; sessão nova, sem login).
+No TJSP (sonda de 2026-11-19) e no TJMS (desde dezembro de 2026; sonda de
+2026-12-16), essa URL redireciona para ``cjsg/jsp/verificarLoginArquivo.jsp``,
+uma página que carrega ``sajcas/verificarLogin.js`` e, sem login no CAS, manda
+por JavaScript para a mesma URL com ``casChecked=true``. Com esse parâmetro, o
+PDF vem direto. O TJCE serve o PDF com ou sem ele (sonda de 2026-12-16). Por
+isso o pedido leva ``casChecked=true`` em todo tribunal desta rota: é o
+parâmetro com que o próprio eSAJ volta ao acesso anônimo.
 
 No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
-``casChecked`` (sonda de 2026-11-28); o TJAC baixa o acórdão pela movimentação
-do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
-por ``%PDF-``.
+``casChecked`` (sondas de 2026-11-28 e 2026-12-16); os três baixam o acórdão pela
+movimentação do processo, em :mod:`.acordao`. Por isso a resposta só é gravada
+quando começa por ``%PDF-``.
 """
 
 from __future__ import annotations
@@ -24,7 +26,6 @@ import logging
 import re
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
 
 import pandas as pd
 
@@ -51,15 +52,7 @@ _LOTE_ACORDAO_CJSG = DownloadEmLote(
 
 
 class EsajAcordaoCjsgScraper(EsajSearchScraper):
-    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo.
-
-    Atributos que o tribunal define:
-        PARAMS_GETARQUIVO: Parâmetros que vão no ``getArquivo.do`` além de
-            ``cdAcordao`` e ``cdForo``; o TJSP manda ``casChecked=true`` para
-            pular o desvio ao login do CAS.
-    """
-
-    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {}
+    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo."""
 
     def baixar_acordao(
         self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | Path | None = None
@@ -99,7 +92,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
-        params = {"cdAcordao": acordao, "cdForo": foro, **self.PARAMS_GETARQUIVO}
+        params = {"cdAcordao": acordao, "cdForo": foro, "casChecked": "true"}
         destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
 
         def pedir() -> bytes:
