@@ -6,7 +6,10 @@ TJSP has a divergent public API from the 5 eSAJ-puros:
   drops ``data_publicacao_*``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
-  limite de ``pesquisa``, e ``OutputCJPGTJSP`` continua aqui como alias.
+  limite de ``pesquisa``.
+- ``cjsg`` e ``cjpg`` buscam também no eproc (``fonte``): os schemas públicos
+  juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
+  e o filtro que só o eSAJ entende é recusado quando a busca vai ao eproc.
 - ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
   unico aceito (o ``"api"`` foi removido). O ``cpopg`` usa os schemas da
   família (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`), mais
@@ -18,9 +21,9 @@ validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...schemas import OutputCnjConsultaBase
 from .._esaj.schemas import (
@@ -30,11 +33,16 @@ from .._esaj.schemas import (
     InputCPOPGDownloadEsaj,
     InputCPOPGEsaj,
     OutputBaixarAcordaosBase,
+    OutputBaixarSentencasEsaj,
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
     OutputCPOPGEsaj,
 )
+from .eproc.schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP, OutputCJPGEprocTJSP, OutputCJSGEprocTJSP
 from .exceptions import QueryTooLongError, validate_pesquisa_length
+
+Fonte = Literal["esaj", "eproc", "ambos"]
+"""Onde o ``cjpg`` e o ``cjsg`` do TJSP buscam: no eSAJ (o default), no eproc ou nos dois."""
 
 
 class _PesquisaAte120(BaseModel):
@@ -66,7 +74,32 @@ class _PesquisaAte120(BaseModel):
         return pesquisa
 
 
-class InputCJSGTJSP(InputCJSGEsajBase, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
+class _FonteDaBusca(BaseModel):
+    """``fonte`` da busca e a recusa, antes da rede, do filtro que só o eSAJ entende quando ela vai ao eproc.
+
+    ``fonte`` fica fora da identidade da pasta de ``retomada`` (``exclude=True``):
+    a pasta do eSAJ gravada antes dele continua a mesma busca.
+    """
+
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
+
+    fonte: Fonte = Field(default="esaj", exclude=True)
+
+    @model_validator(mode="after")
+    def _filtros_da_fonte(self) -> Self:
+        if self.fonte == "esaj":
+            return self
+        usados = [nome for nome in self.FILTROS_SO_DO_ESAJ if getattr(self, nome, None) is not None]
+        if usados:
+            raise ValueError(
+                f"{', '.join(usados)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
+                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro."
+            )
+        return self
+
+
+# pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
+class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
     """Accepted input for TJSP ``cjsg``. Unknown kwargs raise via ``extra='forbid'``.
 
     Herda filtro de data de julgamento via :class:`InputCJSGEsajBase`.
@@ -81,17 +114,22 @@ class InputCJSGTJSP(InputCJSGEsajBase, _PesquisaAte120):  # pylint: disable=too-
     """
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("ementa", "classe", "assunto", "comarca", "orgao_julgador")
 
     baixar_sg: bool = True
 
 
-class OutputCJSGTJSP(OutputCJSGEsajBase):
+class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
     """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cjsg`.
 
-    Sao as colunas do parser eSAJ compartilhado, herdadas de
-    :class:`OutputCJSGEsajBase`. As paginas do TJSP trazem
-    ``"Classe/Assunto:"`` num rotulo so, entao nao ha coluna ``classe``.
+    As do eSAJ (:class:`OutputCJSGEsajBase`, em que as paginas do TJSP trazem
+    ``"Classe/Assunto:"`` num rotulo so) e as do eproc
+    (:class:`~juscraper.courts.tjsp.eproc.schemas.OutputCJSGEprocTJSP`), mais
+    ``fonte``, que diz de qual das duas a linha veio. A coluna que uma fonte
+    nao tem fica vazia nas linhas dela.
     """
+
+    fonte: Literal["esaj", "eproc"] = "esaj"
 
 
 class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
@@ -101,13 +139,32 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """
 
 
-class InputCJPGTJSP(InputCJPGEsaj, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
-    """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` de ate 120 caracteres."""
+# pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
+class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
+    """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` até 120 caracteres e ``fonte``."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara")
 
 
-OutputCJPGTJSP = OutputCJPGEsaj
+class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):
+    """Colunas de uma linha do DataFrame de :meth:`TJSPScraper.cjpg`.
+
+    As do eSAJ (:class:`OutputCJPGEsaj`) e as do eproc
+    (:class:`~juscraper.courts.tjsp.eproc.schemas.OutputCJPGEprocTJSP`), mais
+    ``fonte``, que diz de qual das duas a linha veio. A coluna que uma fonte
+    nao tem fica vazia nas linhas dela.
+    """
+
+    fonte: Literal["esaj", "eproc"] = "esaj"
+
+
+class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
+    """Colunas de :meth:`TJSPScraper.baixar_sentencas`: as do :class:`OutputCJPGTJSP`, mais as da base.
+
+    A sentença sai pelo ``cd_processo`` e pelo ``cd_documento`` do eSAJ; a linha do
+    eproc, que não os tem, volta com ``motivo_falha``.
+    """
 
 
 #: Mensagem de ``method="api"``, recusado pelos schemas do ``cpopg``/``cposg`` e por :meth:`TJSPScraper.set_method`.

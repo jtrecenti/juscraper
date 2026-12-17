@@ -196,7 +196,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjce", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjms", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "OutputCJSGTJSP"),
-    ("tjsp", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
+    ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "OutputCJPGTJSP"),
     ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "OutputCPOPGTJSP"),
     ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
@@ -254,9 +254,10 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         ("juscraper.courts.tjsp.schemas", "OutputBaixarAcordaosTJSP"),
     ),
     **dict.fromkeys(
-        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS],
+        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS if sigla != "tjsp"],
         ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
     ),
+    ("tjsp", "baixar_sentencas"): ("juscraper.courts.tjsp.schemas", "OutputBaixarSentencasTJSP"),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
 }
 
