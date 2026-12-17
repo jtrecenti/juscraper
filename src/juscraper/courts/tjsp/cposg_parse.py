@@ -10,6 +10,7 @@ from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, de
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .._esaj.cpopg_parse import arquivos_candidatos, split_incident_header
 from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
+from .._esaj.secoes import linhas_do_historico_de_classes
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -307,25 +308,6 @@ def _extract_parties(doc: HtmlElement) -> list[dict]:
     return parties
 
 
-def _extract_history(doc: HtmlElement) -> list[list[str]]:
-    """Lê as linhas do histórico de classes (``#tdHistoricoDeClasses``).
-
-    A página atual do 2º grau não mostra o histórico, nem quando a classe foi
-    corrigida (em 26/11/2026, o 1089223-45.2024.8.26.0053 trazia a
-    movimentação "Realizado Correção de Classe" e nenhum bloco de histórico).
-    Nela, a coluna sai ``[]``; o seletor fica para o formato antigo da página.
-    """
-    hist_table = css_first(doc, '#tdHistoricoDeClasses')
-    if hist_table is None:
-        return []
-    history = []
-    for row in hist_table.iter('tr'):
-        cells = list(row.iter('td'))
-        if cells:
-            history.append([element_text(cell, strip=True) for cell in cells])
-    return history
-
-
 def _extract_decisions(tables: list[HtmlElement]) -> list[dict]:
     """Extract judgment rows after the judgment-status header."""
     header_index = next(
@@ -424,7 +406,7 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     result.update(_extract_labeled_fields(doc))
     result['movimentacoes'] = _extract_movements(movs_table) if movs_table is not None else []
     result['partes'] = _extract_parties(doc)
-    result['historico'] = _extract_history(doc)
+    result['historico'] = linhas_do_historico_de_classes(doc)
 
     detail_tables = css_select(doc, f"table[style='{_DETAIL_TABLE_STYLE}']")
     result['decisoes'] = _extract_decisions(detail_tables)
