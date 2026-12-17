@@ -27,6 +27,7 @@ from tests.fixtures.capture._pseudonimizar import (
     fica_no_sample,
     nomes_antes_da_oab,
     nomes_antes_do_cpf,
+    nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
     pdf_de_processo,
@@ -85,14 +86,14 @@ def test_todo_sample_tem_familia_ou_motivo() -> None:
         for caminho in SAMPLES
         if not familias_de(caminho)
         and not pdf_de_processo(caminho)
-        and not any(fnmatch(caminho.relative_to(REPO_ROOT).as_posix(), padrao) for padrao in SEM_PESSOAS)
+        and not any(fnmatch(caminho.resolve().relative_to(REPO_ROOT).as_posix(), padrao) for padrao in SEM_PESSOAS)
     ]
     assert sem_guarda == []
 
 
 @pytest.mark.parametrize("padrao", SEM_PESSOAS)
 def test_cada_padrao_sem_pessoas_casa_com_samples(padrao: str) -> None:
-    assert any(fnmatch(caminho.relative_to(REPO_ROOT).as_posix(), padrao) for caminho in SAMPLES)
+    assert any(fnmatch(caminho.resolve().relative_to(REPO_ROOT).as_posix(), padrao) for caminho in SAMPLES)
 
 
 @pytest.mark.parametrize("caminho", COBERTOS, ids=_id)
@@ -255,8 +256,10 @@ def test_ente_empresa_e_ficticio_ficam(nome: str) -> None:
 
 
 # A firma individual leva o nome do dono e sai como a pessoa; "Sa" sem ponto é sobrenome,
-# e "Edes" não é uma sequência de papéis ("e", "des").
-@pytest.mark.parametrize("nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME", "JOAO DE SA", "Edes Prado"])
+# "SA" só marca empresa no nome de duas palavras; e "Edes" não é uma sequência de papéis ("e", "des").
+@pytest.mark.parametrize(
+    "nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME", "JOAO DE SA", "Joana Teixeira Sa", "Edes Prado"]
+)
 def test_pessoa_fisica_e_firma_individual_saem(nome: str) -> None:
     assert not fica_no_sample(nome)
 
@@ -305,6 +308,10 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ("RECORRIDO: QUANTUM INDENIZATÓRIO - TERMO INICIAL DOS JUROS", [], []),
         # Sobrenome com fim de palavra de texto ("-MENTO") continua nome.
         ("AUTOR: JOANA EXEMPLAR DO NASCIMENTO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DO NASCIMENTO"], []),
+        ("AUTOR: JOANA EXEMPLAR FALCAO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR FALCAO"], []),
+        ("REQUERENTE: JOANA EXEMPLAR DA CONCEIÇÃO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DA CONCEIÇÃO"], []),
+        # O "Des." abreviado encerra o trecho da parte.
+        ("APELANTE: JOANA EXEMPLAR TEIXEIRA Des. Rui Preto Moreira", ["JOANA EXEMPLAR TEIXEIRA"], []),
         # Vários nomes, um por linha, depois do mesmo rótulo.
         (
             "Agravado(s): JOANA EXEMPLAR TEIXEIRA\nRUI PRETO MOREIRA\nVistos. 1. Recurso",
@@ -378,3 +385,23 @@ def test_pdf_do_envelope_multipart_vira_o_ficticio_dentro_do_envelope() -> None:
     assert MARCA_DO_PDF_FICTICIO in trocado
     assert b"Joana" not in trocado
     assert trocar_pdf(trocado) == trocado
+
+
+def test_pdf_do_envelope_sem_eof_vira_o_ficticio_ate_a_fronteira() -> None:
+    envelope = b"--L\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7\n(Joana)\r\n--L--\r\n"
+
+    trocado = trocar_pdf(envelope)
+
+    assert trocado.endswith(b"%%EOF\n\r\n--L--\r\n")
+    assert b"Joana" not in trocado
+    assert trocar_pdf(trocado) == trocado
+
+
+def test_nomes_pje_le_a_tabela_de_outros_interessados() -> None:
+    pagina = (
+        '<table id="f:processoPartesPoloOutrosInteressadosResumidoList"><tbody><tr><td></td>'
+        "<td><span>JOANA EXEMPLAR TEIXEIRA - CPF: 000.000.000-00 (TERCEIRO INTERESSADO)</span></td>"
+        "<td>Ativo</td></tr></tbody></table>"
+    )
+
+    assert nomes_pje_html(pagina) == (["JOANA EXEMPLAR TEIXEIRA"], [])

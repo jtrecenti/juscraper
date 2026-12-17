@@ -81,7 +81,7 @@ PESSOA_JURIDICA = re.compile(
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
     r"|plano de sa[úu]de|mercado livre|\bcasas (?:bahia|pernambucanas)\b|ponto frio|\bsicoob\b|\bviagens\b"
     r"|\blog[íi]stica\b|\bconsultoria\b|\bautogest[ãa]o\b|\bderivados\b|\bcouros\b|\bgeap\b"
-    r"|(?<!\bd[aeo]\s)\bsa$",  # "METALURGICA EXEMPLO SA"; "de Sa" é sobrenome
+    r"|^\S+\s+sa$",  # "METALURGICA SA"; com mais palavras, "Sa" é sobrenome ("ANTONIO CARLOS SA")
     re.I,
 )
 # Órgão da Justiça e unidade militar, que também ficam ("Egrégia 6ª Câmara", "ADMINISTRACAO MILITAR").
@@ -399,17 +399,19 @@ def nomes_de_participantes(participantes: Iterable[str]) -> Nomes:
 
 # Tabelas dos polos na página de detalhe do PJe: ``...ResumidoList`` (TRF5, TJPE) e
 # ``...ResumidoTableBinding`` (a página antiga do TRF1).
-_TABELAS_DOS_POLOS = tuple(
-    f"processoPartesPolo{polo}Resumido{lista}" for polo in ("Ativo", "Passivo") for lista in ("List", "TableBinding")
-)
-
-
 def nomes_pje_html(texto: str) -> Nomes:
-    """Tabelas dos polos da página de detalhe do PJe (TRFs e TJPE), lidas pelo parser do ``cpopg``."""
+    """Tabelas de participantes da página de detalhe do PJe (TRFs e TJPE), lidas pelo parser do ``cpopg``.
+
+    Todas as ``processoPartesPolo*``, não só a do polo ativo e a do passivo: a de
+    outros interessados também traz nomes.
+    """
     doc = parse_html(texto)
-    participantes = [
-        linha["participante"] or "" for tabela in _TABELAS_DOS_POLOS for linha in _parse_polo(doc, tabela)
-    ]
+    tabelas = dict.fromkeys(
+        identificador.rsplit(":", 1)[-1]
+        for tabela in doc.iter("table")
+        if "processoPartesPolo" in (identificador := tabela.get("id") or "")
+    )
+    participantes = [linha["participante"] or "" for tabela in tabelas for linha in _parse_polo(doc, tabela)]
     partes, representantes = nomes_de_participantes(participantes)
     return partes + [html.unescape(nome) for nome in _PRAZO_DA_PARTE.findall(texto)], representantes
 
@@ -513,10 +515,11 @@ _NOME_ANTES_DA_OAB = re.compile(
 def nomes_antes_do_cpf(texto: str) -> list[str]:
     """Nomes seguidos do CPF (ou do CNPJ da firma individual) em qualquer ponto do texto.
 
-    Fica de fora o que não parece nome ("DUPLICIDADE DE CPF", numa ementa).
+    Fica de fora o que tem palavra de texto ("DUPLICIDADE DE CPF", numa ementa). O filtro é
+    mais frouxo que o do texto livre: perto do CPF, o nome quase sempre é nome.
     """
     nomes = (_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(html.unescape(texto)))
-    return [nome for nome in nomes if _parece_nome(nome)]
+    return [nome for nome in nomes if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split())]
 
 
 def nomes_antes_da_oab(texto: str) -> list[str]:
@@ -552,8 +555,9 @@ _ROTULO = re.compile(
 )
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
 _FIM_DO_TRECHO = re.compile(
-    r"(?i:\b(?:relator[a]?|revisor[a]?|redator[a]?|des\.|desembargador[a]?|ju[íi]z[a]?|ministr[oa]|ementa"
-    r"|ac[óo]rd[ãa]o|decis[ãa]o|vistos|senten[çc]a|processo|origem|comarca|[óo]rg[ãa]o|assunto|classe)\b)"
+    r"(?i:\b(?:relator[a]?|revisor[a]?|redator[a]?|desembargador[a]?|ju[íi]z[a]?|ministr[oa]|ementa"
+    r"|ac[óo]rd[ãa]o|decis[ãa]o|vistos|senten[çc]a|processo|origem|comarca|[óo]rg[ãa]o|assunto|classe)\b"
+    r"|\bdesa?\.(?!\w))"
 )
 # Separa os nomes de uma lista: "FULANA, BELTRANA E SICRANO", "FULANA - SP123456", "FULANA (OAB 1/SP)".
 _ENTRE_NOMES = re.compile(r"[,;(]|\s[–—-]\s|\s+[eE]\s+|\s{3,}")
@@ -595,12 +599,12 @@ _NAO_E_NOME = frozenset(
         "ANEXOS", "FLS", "PROVIDO", "PROVIDA", "PROVIDOS", "DESPROVIDO", "DESPROVIDA", "PARCIALMENTE", "DANOS",
         "MANTIDO", "MANTIDA", "MANTIDOS", "CONFIGURADO", "CONFIGURADOS", "AFASTADO", "AFASTADA", "COBRANÇA",
         "PRETÉRITA", "ASSINATURAS", "ASSINATURA", "FALSIFICADAS", "CONTRATO", "EMPRÉSTIMO", "CONSIGNADO",
-        "DESCONTOS", "INDEVIDOS", "JUROS", "MORA", "MORATÓRIO", "MORATÓRIOS", "TERMO", "INICIAL", "VALOR",
+        "DESCONTOS", "INDEVIDOS", "JUROS", "DUPLICIDADE", "MORATÓRIO", "MORATÓRIOS", "TERMO", "INICIAL", "VALOR",
         "QUANTUM", "INDENIZATÓRIO", "QUANTITATIVO", "EXPRESSO", "ARBITRADO", "PROVA", "PERICIAL", "POSSE", "ILEGAL",
         "ARMA", "FOGO", "USO", "RESTRITO", "PRETENSÃO", "EXPOSTA", "APENAS", "AMPLA", "DEFESA", "DENEGO",
         "SEGURANÇA", "ORDEM", "CONCEDIDA", "DEMORA", "INJUSTIFICADA", "EXTINGO", "EXTINTO", "JULGO", "JULGOU",
         "INDEFERIU", "CONFORME", "ESCRITURA", "OCUPANTES", "IMÓVEL", "IMOVEL", "CREDOR", "CREDORA", "DEVEDOR",
-        "DEVEDORA", "FIDUCIÁRIO", "ATINGIDA", "CONTRA", "BEM", "COMO", "EMBARGOS", "TERCEIRO", "CABE", "JUSTAMENTE",
+        "DEVEDORA", "FIDUCIÁRIO", "ATINGIDA", "CONTRA", "COMO", "EMBARGOS", "TERCEIRO", "CABE", "JUSTAMENTE",
         "ESSA", "ESSE", "ESTA", "ESTE", "NESTA", "CONTUDO", "RELATIVAMENTE", "RAZÕES", "GENITORA", "GENITOR",
         "CIDADÃOS", "BRASILEIROS", "CINCO", "MIL", "NOVE", "REAIS", "SESSENTA", "CENTAVOS", "VENDA", "OFICIAL",
         "MÉDICO", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA", "SEU", "ONIX", "TNL",
@@ -618,7 +622,8 @@ _FIM_EM_CAO = re.compile(r"(?:ÇÃO|CAO)$")
 _NOMES_COM_FIM_DE_TEXTO = frozenset(
     {
         "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ENCARNAÇÃO", "ENCARNACAO", "ANUNCIAÇÃO", "ANUNCIACAO",
-        "ASCENÇÃO", "ASCENCAO", "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
+        "ASCENÇÃO", "ASCENCAO", "FALCAO", "PURIFICAÇÃO", "PURIFICACAO", "CONSOLAÇÃO", "CONSOLACAO",
+        "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
         "PRUDÊNCIA", "PRUDENCIA", "FLORÊNCIA", "FLORENCIA", "CONSTÂNCIA", "CONSTANCIA", "CLEMÊNCIA", "CLEMENCIA",
         "VALÊNCIA", "VALENCIA",
     }
@@ -785,7 +790,10 @@ def neutro_jurisprudencia(texto: str) -> list[str]:
 
 
 # OAB sem o rótulo, depois do nome e de um travessão: "FULANA - SP246553-A", "FULANA – OAB/PA" fica com o OAB.
-_OAB_SEM_ROTULO = re.compile(r"(\s[–—-]\s*[A-Z]{2})(\d{3,7})(?=-?[A-Z]?\b)")
+_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
+_OAB_SEM_ROTULO = re.compile(rf"(\s[–—-]\s*(?:{_UF}))(\d{{3,7}})(?=-?[A-Z]?\b)")
+# Sigla da UF colada no número, em qualquer ponto (texto dos documentos do PDPJ).
+_OAB_DE_UF = re.compile(rf"\b({_UF})(\d{{4,7}})(?=-?[A-Z]?\b)")
 
 
 def zerar_oab_sem_rotulo(texto: str) -> str:
@@ -793,9 +801,9 @@ def zerar_oab_sem_rotulo(texto: str) -> str:
     return _OAB_SEM_ROTULO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
 
 
-# Nome em maiúsculas grudado na palavra de antes ou de depois: "absolverJOANA EXEMPLAR", "JOANA EXEMPLARda prática".
+# Nome em maiúsculas grudado na palavra de antes ou no "da" de depois ("absolverJOANA", "JOANA EXEMPLARda").
 _GRUDADO_ANTES = re.compile(r"(?<=[a-zà-ÿ]{3})(?=[A-ZÀ-Ý]{3,} [A-ZÀ-Ý]{2,})")
-_GRUDADO_DEPOIS = re.compile(r"(\b[A-ZÀ-Ý]{2,} [A-ZÀ-Ý]{3,})(?=d[aeo]s? |[a-zà-ÿ]{3,} )")
+_GRUDADO_DEPOIS = re.compile(r"(\b[A-ZÀ-Ý]{2,} [A-ZÀ-Ý]{3,})(?=d[aeo]s? )")
 
 
 def preparar_jurisprudencia(texto: str) -> str:
@@ -809,7 +817,7 @@ def preparar_jurisprudencia(texto: str) -> str:
 # Campos de dado pessoal fora do nome, que saem com "REDACTED" (número fica com os dígitos zerados).
 _CAMPOS_PESSOAIS = (
     "email|telefone|celular|endereco|logradouro|bairro|cep|complemento|rg|passaporte|login|cpf"
-    "|nomeMae|nomePai|nomeGenitora|nomeGenitor|filiacao|dataNascimento"
+    "|nomeMae|nomePai|nomeGenitora|nomeGenitor|filiacao|dataNascimento|oab|numeroOab|inscricaoOab"
 )
 _CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+)', re.I)
 # O que a fonte (ou a captura antiga do JusBR) já redigiu: "[REDIGIDO]", "REDACTED", "[CPF_REDACTED]".
@@ -875,7 +883,8 @@ def preparar_pdpj(texto: str) -> str:
         texto = re.sub(rf"([:,\[]\s*){numero}(?=\s*[,}}\]])", r"\g<1>0", texto)
         texto = re.sub(rf"(?<![\w.]){numero}(?![\w.])", _zerar(numero), texto)
     texto = _EMAIL.sub("[EMAIL_REDACTED]", texto)
-    return zerar_oab_sem_rotulo(texto)
+    # OAB no texto do documento, sem rótulo: "FULANA DF12345-A".
+    return _OAB_DE_UF.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
 
 
 def nomes_pdpj(texto: str) -> Nomes:
@@ -1181,9 +1190,13 @@ def trocar_pdf(conteudo: bytes) -> bytes:
         return conteudo
     inicio = max(conteudo.find(b"%PDF-"), 0)
     fim = conteudo.rfind(b"%%EOF")
-    fim = len(conteudo) if fim < inicio else fim + len(b"%%EOF")
-    # A quebra depois do %%EOF é a do fictício, que termina com uma.
-    fim += next((len(quebra) for quebra in (b"\r\n", b"\n") if conteudo.startswith(quebra, fim)), 0)
+    if fim >= inicio:
+        fim += len(b"%%EOF")
+        # A quebra depois do %%EOF é a do fictício, que termina com uma.
+        fim += next((len(quebra) for quebra in (b"\r\n", b"\n") if conteudo.startswith(quebra, fim)), 0)
+    else:  # PDF truncado: vai até a fronteira do envelope, se houver
+        fronteira = conteudo.find(b"\r\n--", inicio)
+        fim = fronteira if fronteira >= 0 else len(conteudo)
     return conteudo[:inicio] + pdf_ficticio(conteudo[inicio:fim]) + conteudo[fim:]
 
 

@@ -49,3 +49,9 @@ def test_preparar_de_novo_nao_muda_nada() -> None:
     uma_vez = preparar_pdpj(json.dumps({"tipo": "CPF", "numero": "11144477735", "email": "x@y.com"}))
 
     assert preparar_pdpj(uma_vez) == uma_vez
+
+
+def test_oab_em_campo_e_em_texto_e_zerada() -> None:
+    texto = preparar_pdpj(json.dumps({"oab": "SP123456", "numeroOab": 123456, "nome": "FULANA (SP123456)"}))
+
+    assert json.loads(texto) == {"oab": "REDACTED", "numeroOab": 0, "nome": "FULANA (SP000000)"}
