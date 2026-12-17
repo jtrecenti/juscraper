@@ -3,7 +3,8 @@
 As linhas vêm do parser do cjsg sobre a captura real
 ``samples/cjsg/results_normal_page_01.html``. ``cjsg/getArquivo.do`` devolve o
 PDF direto (corpo sintético, porque nada lê o PDF) ou, para código que não
-existe, a página real ``samples/acordao/arquivo_nao_localizado.html``.
+existe, a página real ``samples/acordao/arquivo_nao_localizado.html``. O pedido
+leva ``casChecked=true``, como em todo tribunal da rota (ver o módulo).
 """
 
 from functools import cache
@@ -43,7 +44,7 @@ def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset
         URL,
         body=body,
         content_type=content_type,
-        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": "0"})],
+        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": "0", "casChecked": "true"})],
     )
 
 
@@ -67,7 +68,7 @@ def test_baixar_acordao_pede_get_arquivo_com_os_codigos_do_cjsg(tjce, tmp_path):
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{linha.cd_acordao}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
     (chamada,) = responses.calls
-    assert params_enviados(chamada.request) == {"cdAcordao": "3834193", "cdForo": "0"}
+    assert params_enviados(chamada.request) == {"cdAcordao": "3834193", "cdForo": "0", "casChecked": "true"}
 
 
 @responses.activate
