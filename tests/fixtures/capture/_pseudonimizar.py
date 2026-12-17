@@ -1,6 +1,6 @@
 """Troca por fictícios os nomes de pessoas físicas dos samples (consulta processual e jurisprudência).
 
-Regra e definição de pronto em ``CONTRIBUTING.md`` > **Tests** > **Dados
+Regra e definição de pronto em ``docs/_dev/testes.md`` > **Dados
 pessoais nos samples**. Em resumo:
 
 - cada família de páginas tem um extrator (:data:`FAMILIAS`) que acha, pela

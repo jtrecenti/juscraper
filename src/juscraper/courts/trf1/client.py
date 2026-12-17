@@ -24,22 +24,13 @@ grau declara ``tls_navegador``, e só o ``cposg`` exige o extra
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import ClassVar
 
-import pandas as pd
-
-from ...core.avisos import avisar
-from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.http import RequestPolicy
-from ...utils.deprecacao import resolve_deprecated_alias
-from ...utils.pagination.retomada import PastaDeRetomada
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
 from .._pje_api.schemas import CnjInputPJe
 from .schemas import InputCpopgTRF1, InputCposgTRF1
-
-#: Default de ``max_renovacoes_falhas_seguidas``, que separa o parâmetro omitido do informado.
-_NAO_INFORMADO = object()
 
 #: Raiz da API da consulta pública de 1º grau.
 API_URL_1G = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/api"
@@ -70,81 +61,3 @@ class TRF1Scraper(PJeAPIScraper):
         "api": RequestPolicy(timeout=(10.0, 60.0), expect_json=True),
         "documento": RequestPolicy(timeout=(10.0, 120.0)),
     }
-
-    def __init__(
-        self,
-        verbose: int = 0,
-        download_path: str | None = None,
-        sleep_time: float = 1.0,
-        max_renovacoes_falhas_seguidas: object = _NAO_INFORMADO,
-        **kwargs: Any,
-    ) -> None:
-        """Cria o raspador.
-
-        Args:
-            verbose: Nível de log.
-            download_path: Diretório de downloads (as peças do ``cpopg`` e
-                do ``cposg``).
-            sleep_time: Pausa entre requisições, em segundos.
-            max_renovacoes_falhas_seguidas: Deprecado, sem efeito: o TRF1
-                passou à API JSON, que não usa a sessão do PJe que ele
-                limitava. Informado (por nome ou na 4ª posição), é ignorado
-                com ``DeprecationWarning``; sai na 0.8.0, sem substituto.
-            **kwargs: ``politica=``, repassado a
-                :class:`~juscraper.core.http.HTTPScraper`.
-
-        Raises:
-            TypeError: Argumento desconhecido.
-        """
-        if max_renovacoes_falhas_seguidas is not _NAO_INFORMADO:
-            avisar(
-                f"{type(self).__name__}: max_renovacoes_falhas_seguidas não tem efeito desde que o TRF1 passou à "
-                "API JSON da consulta pública, que não usa a sessão do PJe. O parâmetro é ignorado e sai na "
-                "0.8.0; tire-o da chamada.",
-                DeprecationWarning,
-            )
-        super().__init__(verbose=verbose, download_path=download_path, sleep_time=sleep_time, **kwargs)
-
-    def cpopg_parse(
-        self,
-        brutos: list[dict[str, Any] | None] | PastaDeRetomada | None = None,
-        id_cnj_list: list[str] | None = None,
-        **kwargs: Any,
-    ) -> pd.DataFrame:
-        """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
-
-        Como em :meth:`juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse`,
-        sem a coluna ``motivo_falha`` (que vem com a pasta de ``retomada``).
-
-        Args:
-            brutos: Lista devolvida por :meth:`cpopg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ, ou a pasta
-                de ``retomada``.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``; obrigatório com a
-                lista, dispensado com a pasta.
-            **kwargs: Só o alias deprecado ``htmls``, descrito abaixo.
-
-        Aliases deprecados:
-            * ``htmls`` -> ``brutos`` (``DeprecationWarning``; sai na 0.8.0).
-              Era o nome do parâmetro quando o ``cpopg_download`` devolvia o
-              HTML do portal JSF; o conteúdo agora precisa ser o dicionário
-              da API.
-
-        Raises:
-            TypeError: ``brutos`` ausente, lista sem ``id_cnj_list``, argumento
-                desconhecido ou item de ``brutos`` que não é dicionário nem
-                ``None`` (o HTML do portal antigo, por exemplo).
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
-                ou ``brutos`` e ``htmls`` passados juntos.
-
-        Returns:
-            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
-                ``motivo_falha``.
-        """
-        metodo = f"{type(self).__name__}.cpopg_parse"
-        brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
-        if kwargs:
-            raise TypeError(mensagem_de_kwargs_inesperados(metodo, [repr(k) for k in kwargs]))
-        if brutos is None:
-            raise TypeError(f"{metodo} exige brutos")
-        return super().cpopg_parse(brutos, id_cnj_list)

@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar, Literal, cast, overload
+from typing import Any, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
+from ...core.avisos import avisar
 from ...utils.pagination.retomada import (
     Retomada,
 )
@@ -25,9 +26,10 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
+from .cobertura import aviso_fora_do_esaj
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
-from .exceptions import QueryTooLongError
+from .exceptions import DecisoesNoEprocWarning, QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
     METHOD_API_REMOVIDO,
@@ -60,7 +62,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
-    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
 
     def __init__(
         self,
@@ -185,6 +186,19 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``assunto``, ``data_julgamento_*``) sem termo textual. Mesmo
         comportamento de :meth:`cjpg` (issue #229).
 
+        A busca traz só o que foi decidido no eSAJ. Parte do TJSP já decide no
+        eproc, e essas decisões não aparecem aqui: no Colégio Recursal, as
+        turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde
+        24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o
+        direito público desde 24/08/2026. O processo antigo levado ao eproc fica
+        no eSAJ só com os acórdãos de antes da migração. A busca cujo
+        intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com
+        ``baixar_sg=False``), ou que não tem fim, emite
+        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
+        (subclasse de ``UserWarning``), uma vez por chamada. O juscraper ainda
+        não busca no eproc (issue #164); a medição está em
+        ``docs/condutas-dos-sistemas.qmd``.
+
         Args:
             pesquisa: Termo livre buscado no acórdão/ementa. Default
                 ``""`` (sem termo, busca aberta por filtros). Limite de
@@ -273,6 +287,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
+        As páginas também não trazem o que foi decidido no eproc, mas o aviso
+        disso sai só de :meth:`cjsg`.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
@@ -299,6 +315,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
+
+    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
+        if aviso := aviso_fora_do_esaj(endpoint, filtros):
+            avisar(aviso, DecisoesNoEprocWarning)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);
@@ -338,7 +358,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 Os PDFs vão para
                 ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
                 Default ``None``.
-            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas,
+            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as suas tabelas,
                 assim que consultado, e repetir a chamada com os mesmos
                 argumentos e a mesma pasta consulta só os que faltam ou que
                 falharam por motivo passageiro (``nao_encontrado`` e
@@ -360,18 +380,29 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 processo gravado; ``.resultado`` traz a tabela ``basicos`` da
-                pasta (as quatro saem de :meth:`cpopg_parse` com a pasta).
+                pasta (todas saem de :meth:`cpopg_parse` com a pasta).
 
         Returns:
-            Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
-                ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
-                cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
-                a lista completa, que o download busca página a página.
+            Tabelas ``basicos``, ``partes``, ``movimentacoes``,
+                ``peticoes_diversas``, ``audiencias``, ``historico_classes``,
+                ``incidentes`` e ``delegacia``, todas com ``file_path`` para a
+                junção com ``basicos``. ``basicos`` traz a ``situacao`` do
+                cabeçalho ("Extinto", "Suspenso" etc.) e o
+                ``tipo_distribuicao`` ("Livre", "Prevenção", "Dependência
+                (<CNJ>)" etc.), o texto depois de " - " em
+                ``data_distribuicao``, que fica como o portal escreve.
                 ``partes`` traz todas as partes, também as que a página só
                 mostra depois do clique em "Mais", e ``reu_preso`` diz se a
                 parte vem com a marca "Réu Preso", que fica em processos
                 arquivados há anos e indica que o réu esteve preso em algum
-                momento do processo, e não que está preso hoje. Em
+                momento do processo, e não que está preso hoje.
+                ``incidentes`` traz a classe, o CNJ (``id_incidente``, ``None``
+                no incidente numerado, como "Progressão de Regime - 00001") e o
+                ``processo.codigo`` do link (``cd_incidente``); ``delegacia``,
+                os documentos da polícia (comunicação de prisão em flagrante,
+                inquérito, boletim de ocorrência). O bloco que a página não tem
+                sai como tabela vazia, com as colunas. ``movimentacoes`` traz
+                a lista completa, que o download busca página a página. Em
                 ``movimentacoes``, ``cd_documento`` e ``documento_publico``
                 dizem se a linha tem documento e se ele abre sem senha;
                 ``caminho_documento`` traz o PDF baixado, ou ``None`` sem

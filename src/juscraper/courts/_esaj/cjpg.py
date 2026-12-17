@@ -131,6 +131,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
         filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
 
+        No TJSP, a busca traz só o que foi decidido no eSAJ, e não o que o
+        primeiro grau decide no eproc (o Juizado Especial Cível desde
+        31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a
+        16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite
+        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`, uma
+        vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``,
+        e o raspador do eproc, na issue #164.
+
         Args:
             pesquisa: Termo livre buscado na decisão. Default
                 ``""`` (sem termo). No TJSP, limite de 120 caracteres
@@ -318,7 +326,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
         CJPG admite busca aberta com ``pesquisa=""``). Aceita os mesmos parâmetros de
         :meth:`cjpg`; veja lá a lista completa. Se o download falha depois de
         gravar alguma página, o diretório fica, e o erro leva o caminho dele
-        numa nota.
+        numa nota. No TJSP, as páginas também não trazem o que foi decidido no
+        eproc, mas o aviso disso sai só de :meth:`cjpg`.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite

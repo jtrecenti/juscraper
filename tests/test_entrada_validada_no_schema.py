@@ -1,6 +1,6 @@
 """Gate: client e download não recusam nem avisam sobre a entrada já validada pelo schema.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de entrada
+Regra em ``docs/_dev/schemas.md`` > **A validação de entrada
 fica no schema**. Depois que o método público monta o ``inp`` pelo schema, o
 ``raise ValueError`` ou ``raise TypeError`` decidido sobre um campo dele é
 regra de entrada fora do schema: vai para um ``field_validator`` ou
@@ -49,12 +49,6 @@ PERMITIDOS: dict[str, str] = {
     "aggregators/falcao/_avisos.py::avisar_ordem_instavel if inp.ordenacao in (None, 'mais_relevante')": (
         "aviso sobre a coleta, e não sobre a entrada: sai só nos caminhos que juntam páginas "
         "(o schema não sabe se a busca vai paginar)"
-    ),
-    "aggregators/falcao/client.py::FalcaoScraper._baixar if _checkpoint.pasta_antiga(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
-    ),
-    "courts/stf/client.py::STFScraper.listar_decisoes if pasta_legada(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
     ),
 }
 
@@ -162,7 +156,7 @@ def test_client_e_download_nao_recusam_o_inp_validado():
     achados = [achado for caminho, arvore in _do_pacote().items() for achado in violacoes(arvore, caminho)]
     assert not achados, (
         "Recusa de entrada fora do schema; mova a regra para um validator do schema "
-        "(CONTRIBUTING.md > Schemas pydantic > A validação de entrada fica no schema):\n" + "\n".join(achados)
+        "(docs/_dev/schemas.md > A validação de entrada fica no schema):\n" + "\n".join(achados)
     )
 
 

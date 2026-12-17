@@ -19,6 +19,7 @@ from ._util import (
     build_session,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
+    capture_getarquivo_sem_caschecked,
     dump,
     fetch_cjpg_page1,
     make_tjsp_cjpg_params,
@@ -26,6 +27,8 @@ from ._util import (
 )
 
 ESAJ_BASE = "https://esaj.tjms.jus.br/"
+# O ``cd_acordao`` da primeira linha de cjsg/single_page.html, para a página do CAS de getArquivo.do.
+ACORDAO_SEM_CASCHECKED = "122903"
 
 
 def capture_cjpg() -> None:
@@ -134,6 +137,7 @@ def main() -> None:
     capture_cjpg_sentenca_sem_bens()
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
     capture_sentenca_pdf()
+    capture_getarquivo_sem_caschecked("tjms", build_session(), ESAJ_BASE, ACORDAO_SEM_CASCHECKED)
 
 
 if __name__ == "__main__":

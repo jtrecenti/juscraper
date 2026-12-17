@@ -1,6 +1,6 @@
 """Gate do teto de resultados: o que diz que a contagem parou sai da ``BuscaComTeto``.
 
-Regra (CONTRIBUTING > **Seleção de páginas** > **Definição de pronto da
+Regra (docs/_dev/paginacao.md > **Definição de pronto da
 paginação**, item 8, **Teto e divisão por data**): onde a contagem do portal
 para é o campo ``BuscaComTeto.teto_da_contagem``, e dele saem o texto "pelo
 menos N" (``BuscaComTeto.descrever``, ou ``descrever_contagem`` no laço próprio
@@ -29,7 +29,7 @@ não é contagem de resultados (``f"Aguarde pelo menos {minutos} minutos"``)
 também reprova: vai para ``EXCECOES_PELO_MENOS``, com o motivo. O gate do tipo
 apagado vê só o nome ``ContagemComTeto``: um tipo com os mesmos campos sob
 outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
-do CONTRIBUTING. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
+de docs/_dev/paginacao.md. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
 importado ou usado no módulo: a divisão chamada por outro nome (um
 ``getattr``, um alias de outro módulo) passa, e a revisão a recusa pelo item 8.
 """
@@ -39,9 +39,8 @@ import ast
 import itertools
 from typing import TypeGuard
 
-from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
+from tests._ast_do_pacote import achados_nos_raspadores, nome_de, nos_da_arvore
 
-PASTAS = ("courts/", "aggregators/")
 TIPO_APAGADO = "ContagemComTeto"
 
 # caminho -> (ocorrências, motivo)
@@ -57,10 +56,6 @@ DIVISAO = "baixar_dividindo_por_data"
 
 # caminho -> motivo
 EXCECOES_DIVISAO_DIRETA: dict[str, str] = {}
-
-
-def _dos_raspadores() -> dict[str, ast.Module]:
-    return {rel: arvore for rel, arvore in arvores_do_pacote().items() if rel.startswith(PASTAS)}
 
 
 def _linhas_com_pelo_menos(arvore: ast.AST) -> list[int]:
@@ -92,12 +87,9 @@ def _usa_o_tipo_apagado(no: ast.AST) -> TypeGuard[ast.stmt | ast.expr]:
 
 def test_sem_tipo_a_parte_para_a_contagem_no_teto():
     """O tribunal, o teto e o rótulo da contagem parada vêm da ``BuscaComTeto``, não de um tipo repetido."""
-    achados = [
-        f"{rel}:{no.lineno}"
-        for rel, arvore in _dos_raspadores().items()
-        for no in nos_da_arvore(arvore)
-        if _usa_o_tipo_apagado(no)
-    ]
+    achados = achados_nos_raspadores(
+        lambda arvore: [no.lineno for no in nos_da_arvore(arvore) if _usa_o_tipo_apagado(no)]
+    )
     assert not achados, (
         f"{TIPO_APAGADO} num raspador: {achados}. Declare o teto na BuscaComTeto (teto_da_contagem) e avise "
         "por busca.avisar_contagem_no_teto, também no laço sem divisão."
@@ -106,7 +98,7 @@ def test_sem_tipo_a_parte_para_a_contagem_no_teto():
 
 def test_pelo_menos_sai_da_busca_com_teto():
     """O "pelo menos" dos avisos sai de ``BuscaComTeto.descrever`` (ou ``descrever_contagem``)."""
-    contagem = {rel: linhas for rel, arvore in _dos_raspadores().items() if (linhas := _linhas_com_pelo_menos(arvore))}
+    contagem = achados_nos_raspadores(_linhas_com_pelo_menos)
     # Também as exceções sem ocorrência: a que sobra sai da lista.
     reprovados = {
         rel: contagem.get(rel, [])
@@ -148,7 +140,7 @@ def test_busca_abaixo_do_teto_nao_vai_a_divisao():
     ``baixar_com_teto``) e o ComunicaCNJ e o Falcão (direto) mandavam à divisão também a busca que cabia no
     teto, com outra pasta de retomada e outro laço de páginas.
     """
-    usos = {rel: linhas for rel, arvore in _dos_raspadores().items() if (linhas := _linhas_com_a_divisao(arvore))}
+    usos = achados_nos_raspadores(_linhas_com_a_divisao)
     reprovados = {rel: linhas for rel, linhas in usos.items() if rel not in EXCECOES_DIVISAO_DIRETA}
     sobrando = sorted(EXCECOES_DIVISAO_DIRETA.keys() - usos.keys())
     assert not reprovados, (

@@ -2,7 +2,7 @@
 
 Todo script de captura precisa montar as requisicoes com o codigo do raspador,
 e nao com ``BASE_URL``/payload redefinidos inline (item 13 do checklist em
-``CONTRIBUTING.md``). Vale uma destas formas:
+``docs/_dev/novo-raspador.md``). Vale uma destas formas:
 
 - importar de ``juscraper.courts.<sigla>``/``juscraper.aggregators.<sigla>``, ou de
   um pacote de familia (``_esaj``, ``_trf``...) que o raspador herda;
@@ -92,6 +92,6 @@ def test_capture_usa_o_codigo_do_raspador(path: Path) -> None:
     assert importa_raspador or usa_helper_de_captura or chama_o_raspador, (
         f"{path.name} nao importa de {sorted(pacotes)}, nao chama jus.scraper({sigla!r}) e nao usa "
         "helper de captura de _util. Risco de drift entre o payload da captura e o do raspador "
-        "(item 13 do checklist em CONTRIBUTING.md): importe BASE_URL/build_<endpoint>_payload do "
+        "(item 13 do checklist em docs/_dev/novo-raspador.md): importe BASE_URL/build_<endpoint>_payload do "
         "download do raspador."
     )

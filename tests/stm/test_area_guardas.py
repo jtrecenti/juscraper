@@ -1,4 +1,4 @@
-"""Guardas da área STM: as regras de ``CONTRIBUTING.md`` > **STM** que valem para todos os métodos.
+"""Guardas da área STM: as regras de ``docs/_dev/stm.md`` que valem para todos os métodos.
 
 Cada teste cobre uma regra inteira, e não um método: o caminho único dos
 pedidos, o motivo comum da resposta vazia, o id inválido como linha
@@ -9,7 +9,9 @@ segunda rodada.
 from __future__ import annotations
 
 import ast
+import contextlib
 import re
+import sqlite3
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -152,9 +154,10 @@ def test_retomada_guarda_a_impressao_dos_ids_e_nao_a_lista(metodo, tmp_path):
         _LOTES[metodo](jus.scraper("stm", sleep_time=0), ids, retomada=tmp_path)
 
     assert not rsps.calls
-    manifesto = (tmp_path / "manifest.json").read_text(encoding="utf-8")
-    assert "nao-e-id-de-teste" not in manifesto
-    assert re.search(r'"[0-9a-f]{64}"', manifesto)
+    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+        identidade = con.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0]
+    assert "nao-e-id-de-teste" not in identidade
+    assert re.search(r'"[0-9a-f]{64}"', identidade)
 
 
 _ID_DO_PORTAL = "00a29c68e4e2bb49470a658c15b12c02"

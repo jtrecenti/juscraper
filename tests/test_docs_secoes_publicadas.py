@@ -4,7 +4,7 @@ O quartodoc monta a tabela de parâmetros com as entradas de ``Args:`` e a de
 retorno com ``Returns:``. Parâmetro da assinatura sem entrada não aparece na
 tabela, e retorno sem seção some da página, sem aviso no ``quartodoc build``:
 o ``cjsg_parse`` do eSAJ saía sem dizer o que recebe, e o ``auth`` do PDPJ, sem
-dizer o que devolve. A regra está no CONTRIBUTING, em "Docstrings de métodos
+dizer o que devolve. A regra está no docs/_dev/docstrings.md, em "Docstrings de métodos
 públicos com kwargs".
 
 Duas exceções, por regra e não por lista:

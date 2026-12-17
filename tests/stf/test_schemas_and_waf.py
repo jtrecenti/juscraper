@@ -30,7 +30,7 @@ def test_contar_nao_aceita_tamanho_pagina():
 
 @pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])
 def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
-    """O client os resolve antes do schema (``resolver_checkpoint_deprecado``)."""
+    """Os nomes antigos não são aceitos no schema."""
     with pytest.raises(ValidationError, match=antigo):
         InputListarDecisoesSTF.model_validate({"pesquisa": "*", antigo: True})
 

@@ -8,13 +8,15 @@ consultas de peças lidas da tabela do ``cpopg`` e o item com várias tabelas
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import sqlite3
 from typing import Any
 
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -24,8 +26,7 @@ from juscraper.core.lote import LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
-from juscraper.utils.pagination import retomada as retomada_mod
-from juscraper.utils.pagination.retomada import INDICE
+from juscraper.utils.pagination.retomada import BANCO
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -246,30 +247,6 @@ def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_pat
     assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c", "d", "e"]
 
 
-def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
-    """A queda entre os arquivos de um item deixa a linha do índice sem a tabela, e o item volta a ser pedido."""
-    pasta, _ = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.json.gz"))
-    assert len(partes) == 2
-    partes[1].unlink()
-
-    _pasta, pedidos = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    assert pedidos == ["c"]
-    assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
-
-
-def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
-    """O tamanho e o sha256 de cada tabela vão para a linha do item, e a abertura confere todas."""
-    _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.json.gz"))[0]
-    conteudo = bytearray(partes.read_bytes())
-    conteudo[len(conteudo) // 2] ^= 0xFF
-    partes.write_bytes(bytes(conteudo))
-
-    with pytest.raises(PastaRecusadaError, match=rf"{partes.name} \(o conteúdo não confere com o sha256 gravado\)"):
-        _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-
-
 def test_pasta_vazia_le_as_tabelas_vazias_de_cada_nome(tmp_path):
     pasta, _ = _coletar_tabelas([], (), tmp_path / "r")
     lidas = _tabelas_da_pasta(pasta)
@@ -285,36 +262,36 @@ def test_item_com_varias_tabelas_guarda_o_motivo_da_principal(tmp_path):
     assert pedidos == ["!x"]
 
 
-def test_indice_vai_ao_disco_a_cada_item_e_o_fsync_so_no_fechamento(tmp_path, monkeypatch):
-    """Cada linha do ``indice.jsonl`` sai do processo na hora (``flush``); o ``fsync`` é um só, ao fechar a pasta.
-
-    Antes, o índice era aberto, sincronizado e fechado a cada item, um
-    ``fsync`` por linha, e a tabela do item nem passava por ``fsync``.
-    """
+def test_item_vai_para_o_banco_a_cada_item(tmp_path):
+    """Cada item fica comitado no SQLite logo após a consulta."""
     pasta = tmp_path / "r"
-    sincronizados: list[int] = []
-    monkeypatch.setattr(retomada_mod.os, "fsync", sincronizados.append)
     linhas_vistas: list[int] = []
 
-    class _FonteQueLeOIndice(_Fonte):
+    class _FonteQueLeOBanco(_Fonte):
         def __call__(self, processo: str) -> LinhasDoItem:
-            indice = pasta / INDICE
-            linhas_vistas.append(len(indice.read_text(encoding="utf-8").splitlines()) if indice.exists() else 0)
+            banco = pasta / BANCO
+            with contextlib.closing(sqlite3.connect(banco)) as con:
+                linhas_vistas.append(con.execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0").fetchone()[0])
             return super().__call__(processo)
 
-    _coletar(["a", "b", "c"], _FonteQueLeOIndice(), pasta)
+    _coletar(["a", "b", "c"], _FonteQueLeOBanco(), pasta)
 
-    assert linhas_vistas == [0, 1, 2]  # a linha do item anterior já está no arquivo
-    assert len(sincronizados) == 1
+    assert linhas_vistas == [0, 1, 2]
 
 
-def _fsync_que_falha(_fd: int) -> None:
+def _fechar_com_erro(self) -> None:
+    if self.conn is not None:
+        self.conn.close()
+        self.conn = None
+    if self.trava is not None:
+        self.trava.close()
+        self.trava = None
     raise OSError(5, "Input/output error")
 
 
 def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypatch):
-    """O ``fsync`` do índice que falha no fechamento vira nota do ``ColetaParcialError``, que segue subindo."""
-    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+    """O erro no fechamento do banco vira nota do ``ColetaParcialError``, que segue subindo."""
+    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
 
     class _FonteQueCai(_Fonte):
         def __call__(self, processo: str) -> LinhasDoItem:
@@ -326,11 +303,11 @@ def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypa
         _coletar(["a", "b"], _FonteQueCai(), tmp_path / "r")
 
     assert erro.value.resultado["processo"].tolist() == ["a", "a"]
-    assert any("não foi levado ao disco" in nota for nota in erro.value.__notes__)
+    assert any("não pôde ser fechado" in nota for nota in erro.value.__notes__)
 
 
 def test_erro_de_disco_ao_fechar_a_coleta_completa_sobe(tmp_path, monkeypatch):
-    """Sem erro subindo, a falha do ``fsync`` no fechamento sobe: o índice pode não estar no disco."""
-    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+    """Sem erro subindo, a falha no fechamento do banco sobe."""
+    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
     with pytest.raises(OSError, match="Input/output error"):
         _coletar(["a"], _Fonte(), tmp_path / "r")

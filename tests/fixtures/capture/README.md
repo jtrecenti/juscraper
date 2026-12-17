@@ -10,7 +10,7 @@ Estes scripts **não são rodados pelo pytest**. São ferramentas de manutençã
 Todo script grava pelo `dump` de `_util.py`, que troca os nomes de pessoas
 físicas por fictícios e zera CPF e OAB antes de gravar (`_pseudonimizar.py`).
 Se sobrar palavra de um nome trocado, nada é gravado. A regra e o que fazer
-quando a captura recusa um sample estão em `CONTRIBUTING.md` > **Tests** >
+quando a captura recusa um sample estão em `docs/_dev/testes.md` >
 **Dados pessoais nos samples**.
 
 ## Quando rodar
@@ -174,7 +174,7 @@ ado e inofensivo.
 **Saneamento pos-captura.** O script so troca os CNJs reais por neutros
 (`00...0`, `11...1`) e trunca os campos textuais longos (`ementa`, `decisao`,
 ...) em 80 caracteres. Os dados pessoais saem no `dump`, pela familia
-"PDPJ (API)" do helper `_pseudonimizar.py` (ver `CONTRIBUTING.md` > **Dados
+"PDPJ (API)" do helper `_pseudonimizar.py` (ver `docs/_dev/testes.md` > **Dados
 pessoais nos samples**):
 
 - nome de parte, representante e signatario vira `Parte Ficticia N` /
@@ -225,5 +225,5 @@ O body Elasticsearch e construido por
 a mesma funcao usada pelo client em producao. O capture e os contratos
 em `tests/datajud/test_listar_processos_*_contract.py` importam dessa
 funcao, atendendo ao item 13 ("Payload builders públicos") de
-`CONTRIBUTING.md` > **Adding a new tribunal** (capture e producao falham
+`docs/_dev/novo-raspador.md` (capture e producao falham
 juntos quando o body real do scraper muda).

@@ -93,7 +93,7 @@ def test_thread_em_src_so_pelo_helper():
 
     assert not ofensas, (
         "Rode o trabalho em thread por rodar_em_thread_interrompivel "
-        "(CONTRIBUTING.md > Espera interrompível pelo navegador):\n" + "\n".join(ofensas)
+        "(docs/_dev/extras-e-navegador.md > Espera interrompível pelo navegador):\n" + "\n".join(ofensas)
     )
 
 

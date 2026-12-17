@@ -32,11 +32,13 @@ from .laco import (
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
     nota_das_paginas_nao_lidas,
+    paginas_restantes,
 )
 from .retomada import (
     PastaDeRetomada,
     Retomada,
     baixar_com_retomada,
+    e_pasta_de_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -71,6 +73,7 @@ __all__ = [
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",
+    "e_pasta_de_retomada",
     "exigir_avanco_do_cursor",
     "exigir_pagina",
     "exigir_pagina_cheia",
@@ -88,6 +91,7 @@ __all__ = [
     "pagina_pedida",
     "paginas_declaradas_json",
     "paginas_no_intervalo",
+    "paginas_restantes",
     "paginas_unicas",
     "parse_page_number",
     "recusar_alem_do_teto",
