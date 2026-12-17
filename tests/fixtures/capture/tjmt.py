@@ -20,19 +20,25 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from juscraper.courts.tjmt.download import (
-    _CONFIG_PROPERTY_RE,
-    _JANELA_DO_OBJETO,
     _SCRIPT_SRC_RE,
     PORTAL_URL,
     _apply_api_config,
     _build_params,
     _filtros_da_api,
     _get_api_config,
+    _janelas_de_api_url,
     _to_end_of_day,
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
-from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
+from ._util import (
+    dump,
+    request_fn_da_sessao,
+    respostas_da_sessao,
+    samples_dir_for,
+    sessao_de_captura,
+    truncar_campos,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,14 +55,13 @@ def _minify(raw: bytes) -> bytes:
 
 
 def _trecho_da_configuracao(script: str) -> str:
-    """O trecho do script que a descoberta lê em volta de ``api_url:`` (``_config_around``).
+    """O trecho do script que a descoberta lê em volta de ``api_url:`` (``_janelas_de_api_url``).
 
-    O script inteiro passa de 1,7 MB; a descoberta lê só ``_JANELA_DO_OBJETO``
-    caracteres de cada lado de cada ``api_url:``.
+    O script inteiro passa de 1,7 MB; a descoberta lê só a vizinhança de cada ``api_url:``.
     """
-    posicoes = [m.start() for m in _CONFIG_PROPERTY_RE.finditer(script) if m.group("name") == "api_url"]
-    assert len(posicoes) == 1, f"esperado um api_url no script, achados {len(posicoes)}"
-    return script[max(0, posicoes[0] - _JANELA_DO_OBJETO):posicoes[0] + _JANELA_DO_OBJETO]
+    janelas = _janelas_de_api_url(script)
+    assert len(janelas) == 1, f"esperado um api_url no script, achados {len(janelas)}"
+    return janelas[0][0]
 
 
 def _capture_config(session: requests.Session) -> dict:
@@ -66,17 +71,9 @@ def _capture_config(session: requests.Session) -> dict:
     vazios. Por isso o script da configuração precisa estar na página do
     portal, e não num ``import`` de outro script.
     """
-    lidos: list[requests.Response] = []
-
-    def request_fn(method: str, url: str, **kwargs):
-        kwargs.pop("expect_json", None)
-        kwargs.pop("perfil", None)
-        response = session.request(method, url, **kwargs)
-        response.raise_for_status()
-        lidos.append(response)
-        return response
-
-    cfg = cast("dict[str, str]", _get_api_config(request_fn))
+    with respostas_da_sessao(session) as respostas:
+        cfg = cast("dict[str, str]", _get_api_config(request_fn_da_sessao(session)))
+    lidos = [resposta for resposta in respostas if not resposta.is_redirect]
     portal, script = lidos[0], lidos[-1]
     na_pagina = {urljoin(PORTAL_URL, src) for src in _SCRIPT_SRC_RE.findall(portal.text)}
     assert script.url in na_pagina, (
@@ -88,7 +85,6 @@ def _capture_config(session: requests.Session) -> dict:
         antigo.unlink()
     dump(dest / "portal.html", portal.content)
     caminho = PurePosixPath(urlparse(script.url).path.lstrip("/"))
-    (dest / caminho).parent.mkdir(parents=True, exist_ok=True)
     dump(dest / caminho, _trecho_da_configuracao(script.text).encode("utf-8"))
     logger.info("[tjmt] wrote configuracao/portal.html e configuracao/%s", caminho)
     return cfg

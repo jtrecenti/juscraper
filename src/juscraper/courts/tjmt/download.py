@@ -38,6 +38,9 @@ class TJMTConfigError(ValueError):
     """Indica que a configuração pública do TJMT está ausente ou inválida."""
 
 
+_URL_FORA_DE_PRODUCAO = "URL da API do TJMT ausente ou fora do endpoint de produção esperado."
+
+
 class TJMTResponseError(ValueError):
     """Indica que a API de jurisprudência retornou uma resposta inválida.
 
@@ -108,11 +111,11 @@ def _skip_js_comment(script: str, start: int) -> int:
     return len(script) if end == -1 else end + 2
 
 
-def _js_object_end(script: str, start: int) -> int | None:
+def _js_object_end(script: str, start: int) -> int:
     """Índice da ``}`` que fecha o objeto aberto em ``script[start]``, ignorando strings e comentários.
 
     Returns:
-        O índice, ou ``None`` se o objeto não fecha até o fim de ``script``.
+        O índice, ou ``-1`` se o objeto não fecha até o fim de ``script``.
     """
     depth = 0
     index = start
@@ -131,24 +134,31 @@ def _js_object_end(script: str, start: int) -> int | None:
             if depth == 0:
                 return index
         index += 1
-    return None
+    return -1
 
 
-def _config_around(script: str, position: int) -> dict[str, str] | None:
-    """A configuração do menor objeto em volta de ``position`` que declara ``api_url`` no nível de cima.
+def _janelas_de_api_url(script: str) -> list[tuple[str, int]]:
+    """O trecho que a descoberta lê em volta de cada ``api_url:`` e a posição dele no trecho.
 
-    Lê só ``_JANELA_DO_OBJETO`` caracteres de cada lado. O script inteiro não
+    São ``_JANELA_DO_OBJETO`` caracteres de cada lado. O script inteiro não
     serve: a leitura de chaves não reconhece expressão regular nem template
     literal com ``${}``, e uma ``/["']/`` antes do objeto a faz tomar código
     por string até o fim do bundle (dezembro de 2026, 1,7 MB num arquivo só).
     """
-    start = max(0, position - _JANELA_DO_OBJETO)
-    window = script[start:position + _JANELA_DO_OBJETO]
-    position -= start
+    janelas = []
+    for match in _CONFIG_PROPERTY_RE.finditer(script):
+        if match.group("name") == "api_url":
+            inicio = max(0, match.start() - _JANELA_DO_OBJETO)
+            janelas.append((script[inicio:match.start() + _JANELA_DO_OBJETO], match.start() - inicio))
+    return janelas
+
+
+def _config_around(window: str, position: int) -> dict[str, str] | None:
+    """A configuração do menor objeto em volta de ``position`` que declara ``api_url`` no nível de cima."""
     opening = window.rfind("{", 0, position)
     while opening != -1:
         end = _js_object_end(window, opening)
-        if end is not None and end > position:
+        if end > position:
             config = _extract_top_level_config(window[opening + 1:end])
             if "api_url" in config:
                 return config
@@ -192,17 +202,18 @@ def _extract_api_config(script: str) -> dict[str, str] | None:
     publica token e a API responde sem ele; ``api_hellsgate_token`` continua
     lido para o caso de o portal voltar a publicá-lo.
     """
-    configs = [
-        config
-        for match in _CONFIG_PROPERTY_RE.finditer(script)
-        if match.group("name") == "api_url" and (config := _config_around(script, match.start())) is not None
-    ]
-    return next((config for config in configs if _de_producao(config)), configs[0] if configs else None)
+    primeira = None
+    for window, position in _janelas_de_api_url(script):
+        config = _config_around(window, position)
+        if config is not None and _de_producao(config):
+            return config
+        primeira = primeira or config
+    return primeira
 
 
 def _de_producao(config: dict[str, str]) -> bool:
     """Se a configuração extraída aponta para ``PRODUCTION_API_URL``."""
-    return config["api_url"].strip() == PRODUCTION_API_URL
+    return config.get("api_url", "").strip() == PRODUCTION_API_URL
 
 
 def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
@@ -211,11 +222,10 @@ def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
     Returns:
         ``api_url`` e, se o portal publica um token não vazio, ``token``.
     """
-    api_url = config.get("api_url", "").strip()
+    if not _de_producao(config):
+        raise TJMTConfigError(_URL_FORA_DE_PRODUCAO)
     token = config.get("api_hellsgate_token", "").strip()
-    if api_url != PRODUCTION_API_URL:
-        raise TJMTConfigError("URL da API do TJMT ausente ou fora do endpoint de produção esperado.")
-    return {"api_url": api_url, "token": token} if token else {"api_url": api_url}
+    return {"api_url": PRODUCTION_API_URL, "token": token} if token else {"api_url": PRODUCTION_API_URL}
 
 
 def _get_api_config(request_fn: RequestFn) -> dict:
@@ -230,7 +240,7 @@ def _get_api_config(request_fn: RequestFn) -> dict:
     initial_resources = _SCRIPT_SRC_RE.findall(home) + _MODULE_PRELOAD_RE.findall(home)
     resources = deque(urljoin(PORTAL_URL, src) for src in initial_resources)
     visited: set[str] = set()
-    fora_de_producao: dict[str, str] | None = None
+    achou_outra_url = False
 
     while resources and len(visited) < MAX_CONFIG_RESOURCES:
         resource = resources.popleft()
@@ -242,11 +252,11 @@ def _get_api_config(request_fn: RequestFn) -> dict:
         config = _extract_api_config(script)
         if config is not None and _de_producao(config):
             return _validate_api_config(config)
-        fora_de_producao = fora_de_producao or config
+        achou_outra_url = achou_outra_url or config is not None
         resources.extend(urljoin(resource, imported) for imported in _IMPORT_RE.findall(script))
 
-    if fora_de_producao is not None:
-        return _validate_api_config(fora_de_producao)  # levanta: a URL não é a de produção
+    if achou_outra_url:
+        raise TJMTConfigError(_URL_FORA_DE_PRODUCAO)
     if len(visited) >= MAX_CONFIG_RESOURCES:
         raise TJMTConfigError("Limite de recursos excedido ao descobrir a configuração do TJMT.")
     raise TJMTConfigError("Configuração da API do TJMT não encontrada nos scripts públicos.")
@@ -382,16 +392,6 @@ def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     return {chave: valor for chave, valor in filtros.items() if valor is not None}
 
 
-def _initial_api_config(
-    request_fn: RequestFn,
-    api_config_provider: Callable[..., dict[str, str]] | None,
-) -> dict[str, str]:
-    """Usa a configuração em cache do scraper ou descobre a atual."""
-    if api_config_provider is None:
-        return _get_api_config(request_fn)
-    return api_config_provider()
-
-
 def _apply_api_config(session: requests.Session, config: dict[str, str]) -> None:
     """Aplica os headers da configuração pública atual da API TJMT.
 
@@ -420,18 +420,16 @@ def _request_api_page(
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None,
 ) -> requests.Response:
-    """Consulta uma página e, após 401/403, renova a configuração uma vez.
+    """Consulta uma página e, após 401/403, lê a configuração do portal e repete uma vez.
 
-    A consulta repetida usa a política de retry comum; um novo 401/403
-    sobe como ``HTTPError`` ou ``RetryExhaustedError``, falha da página
-    (com página baixada, ``ColetaParcialError``). ``api_url`` não
-    muda na renovação, porque ``_validate_api_config`` só aceita
-    ``PRODUCTION_API_URL``.
+    A configuração vem de ``api_config_provider(force_refresh=True)`` ou, sem
+    ele, de :func:`_get_api_config`. A consulta repetida usa a política de
+    retry comum; um novo 401/403 sobe como ``HTTPError`` ou
+    ``RetryExhaustedError``, falha da página (com página baixada,
+    ``ColetaParcialError``). ``api_url`` não muda na renovação, porque
+    ``_validate_api_config`` só aceita ``PRODUCTION_API_URL``.
     """
     request_kwargs = {"params": params, "perfil": "busca"}
-    if api_config_provider is None:
-        return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
-
     try:
         return request_fn(
             "GET",
@@ -440,7 +438,8 @@ def _request_api_page(
             **request_kwargs,
         )
     except _TJMTConfigRejected:
-        _apply_api_config(session, api_config_provider(force_refresh=True))
+        renovada = api_config_provider(force_refresh=True) if api_config_provider else _get_api_config(request_fn)
+        _apply_api_config(session, renovada)
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
 
@@ -454,8 +453,11 @@ def montar_busca(
 ) -> BuscaComTeto[dict]:
     """A busca de ``inp`` na API de jurisprudência do TJMT, pronta para :func:`baixar_cjsg`.
 
-    Recusa antes de qualquer requisição a página pedida além do teto, lê a
-    configuração da API e a aplica à sessão.
+    Recusa antes de qualquer requisição a página pedida além do teto e aplica
+    à sessão a configuração da API: a de ``api_config_provider`` ou, sem ele,
+    ``PRODUCTION_API_URL`` sem token. A configuração publicada nos scripts do
+    portal só é lida se a API recusar a consulta (:func:`_request_api_page`):
+    desde dezembro de 2026 ela não traz token, e a API responde sem ele.
 
     Args:
         inp: Entrada validada pelo método público (:class:`InputCJSGTJMT`).
@@ -476,9 +478,9 @@ def montar_busca(
             ``Referer`` e, se o portal publica um, o ``Token`` obtido por
             ``_get_api_config``. As
             requisições subsequentes via ``request_fn`` usam essa mesma sessão.
-        api_config_provider: Provedor interno opcional de configuração em
-            cache. Quando omitido, a função descobre a configuração como antes.
-            A configuração é lida uma vez, antes da primeira página, e vale
+        api_config_provider: Provedor interno opcional da configuração em
+            cache do raspador; ``force_refresh=True`` a lê de novo no portal.
+            A configuração é pedida uma vez, antes da primeira página, e vale
             para todas as janelas da busca dividida.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
@@ -494,7 +496,7 @@ def montar_busca(
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // quantidade, tribunal="TJMT")
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
-    cfg = _initial_api_config(request_fn, api_config_provider)
+    cfg = api_config_provider() if api_config_provider else {"api_url": PRODUCTION_API_URL}
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
 
