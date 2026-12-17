@@ -8,7 +8,13 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
+from tests._helpers import (
+    ALIASES_REMOVIDOS,
+    assert_unknown_kwarg_raises,
+    chamadas_para,
+    corpo_form_enviado,
+    load_sample_bytes,
+)
 from tests.fixtures.capture._util import make_esaj_body
 
 PORTAIS = {
@@ -69,39 +75,23 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     assert isinstance(df, pd.DataFrame)
 
 
+@pytest.mark.parametrize("comarca", [True, False])
 @pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
 @responses.activate
-def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla):
-    """A comarca vai em ``dados.comarcas[0].cdComarca``, e não em ``cdComarca`` (#1098).
-
-    ``cdComarca`` é a caixa de digitação do formulário, que o servidor ignora:
-    com ela só, a busca devolvia o estado inteiro. O dicionário é literal,
-    sem o builder do raspador, para o contrato conferir o nome do campo.
-    """
+def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla, comarca, tmp_path):
+    """``dados.comarcas[0].cdComarca`` filtra; ``cdComarca``, a caixa de digitação, não (#1098)."""
     base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
+    filtro = {"comarca": COMARCAS[sigla]} if comarca else {}
 
-    jus.scraper(sigla, sleep_time=0).cjsg("dano moral", comarca=COMARCAS[sigla], paginas=1)
+    jus.scraper(sigla, sleep_time=0, download_path=str(tmp_path)).cjsg("dano moral", paginas=1, **filtro)
 
-    (pedido,) = [corpo_form_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
-    assert pedido["dados.comarcas[0].cdComarca"] == str(COMARCAS[sigla])
+    (pedido,) = [corpo_form_enviado(r) for r in chamadas_para("resultadoCompleta.do")]
+    indexados = {campo: valor for campo, valor in pedido.items() if campo.startswith("dados.comarcas")}
+    assert indexados == ({"dados.comarcas[0].cdComarca": str(COMARCAS[sigla])} if comarca else {})
     assert pedido["cdComarca"] == ""
-
-
-@pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
-@responses.activate
-def test_sem_comarca_o_campo_indexado_nao_vai(sigla):
-    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
-    vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
-    responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
-    responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
-
-    jus.scraper(sigla, sleep_time=0).cjsg("dano moral", paginas=1)
-
-    (pedido,) = [corpo_form_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
-    assert not [campo for campo in pedido if campo.startswith("dados.comarcas")]
 
 
 class _Janela(TypedDict):

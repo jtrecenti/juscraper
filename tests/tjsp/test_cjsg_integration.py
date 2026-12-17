@@ -118,17 +118,20 @@ class TestCJSGIntegration:
         assert isinstance(results, pd.DataFrame)
 
     def test_cjsg_comarca_filtra(self):
-        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos)."""
-        df = self.scraper.cjsg(
-            '',
-            comarca=94,
-            assunto=3608,
-            data_julgamento_inicio='01/01/2025',
-            data_julgamento_fim='31/12/2025',
-        )
-        assert 0 < len(df) < 100
-        assert df['comarca'].nunique() == 1
-        assert df['comarca'].iloc[0] == 'Brodowski'
+        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos).
+
+        A contagem vem antes da busca, e a busca para na página 1: com o defeito
+        de volta, o teste falha sem baixar as ~1.900 páginas do estado.
+        """
+        filtros = {
+            'comarca': 94,
+            'assunto': 3608,
+            'data_julgamento_inicio': '01/01/2025',
+            'data_julgamento_fim': '31/12/2025',
+        }
+        assert 0 < self.scraper.cjsg('', count_only=True, **filtros) < 100
+        df = self.scraper.cjsg('', paginas=1, **filtros)
+        assert set(df['comarca']) == {'Brodowski'}
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):

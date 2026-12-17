@@ -129,7 +129,6 @@ class CJSGComumEsaj(CJSGComum):
             data_julgamento_fim="31/03/2025",
             paginas=1,
         )
-        assert df["comarca"].notna().any()
         assert set(df["comarca"].dropna()) == {nome}
 
 

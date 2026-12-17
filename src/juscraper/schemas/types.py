@@ -80,8 +80,8 @@ def _coerce_id_filtro_unico(value: object) -> str | None:
 
     Usado em filtros de um valor só (ex.: ``comarca`` do eSAJ, que o raspador
     manda em ``dados.comarcas[0].cdComarca``), onde aceitar lista mascararia
-    uso indevido: o raspador consulta uma comarca por chamada. Levanta ``ValueError`` para que o pydantic embrulhe em
-    ``ValidationError``.
+    uso indevido: o raspador consulta uma comarca por chamada. Levanta
+    ``ValueError`` para que o pydantic embrulhe em ``ValidationError``.
     """
     if isinstance(value, (list, tuple)):
         raise ValueError(  # noqa: TRY004 - o pydantic só converte ValueError em ValidationError
