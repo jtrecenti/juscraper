@@ -22,15 +22,14 @@ documento do cenário ``paginado`` do ``cpopg``.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 import juscraper as jus
 from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
 from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
+from tests.fixtures.capture._pseudonimizar import REPO_ROOT
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 SAMPLES = REPO_ROOT / "tests" / "trf3" / "samples"
 
 # Cenários de cada endpoint: (nome do cenário, CNJ formatado).
