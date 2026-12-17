@@ -83,6 +83,16 @@ def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     return dest
 
 
+def _comarca_indexada(comarca: str) -> dict[str, str]:
+    """Campo que filtra a comarca no ``cjsg`` do eSAJ (#1098).
+
+    Literal de propósito, e não importado do raspador: o contrato confere o
+    nome do campo contra o formulário do portal. ``cdComarca`` é a caixa de
+    digitação, que o servidor ignora.
+    """
+    return {"dados.comarcas[0].cdComarca": comarca} if comarca else {}
+
+
 def make_esaj_body(
     pesquisa: str,
     *,
@@ -134,8 +144,9 @@ def make_esaj_body(
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": comarca,
+        "cdComarca": "",
         "nmComarca": "",
+        **_comarca_indexada(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_julgamento_inicio,
@@ -199,8 +210,9 @@ def make_tjsp_cjsg_body(
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": comarca,
+        "cdComarca": "",
         "nmComarca": "",
+        **_comarca_indexada(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_inicio,
