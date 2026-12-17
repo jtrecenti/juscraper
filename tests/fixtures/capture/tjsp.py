@@ -709,7 +709,7 @@ def capture_documentos() -> None:
 
 # Nós que o recorte mantém além dos primeiros de cada lista: o nó que
 # tests/tjsp/test_arvore_contract.py confere em cada árvore e, em classes_2, a
-# folha selecionável na raiz de test_arvore_granular.py. O eSAJ muda a ordem
+# folha selecionável na raiz de test_arvore_contract.py. O eSAJ muda a ordem
 # dos nós entre respostas, então os primeiros de cada lista não são estáveis.
 ARVORE_NOS_EXTRAS: dict[str, tuple[str, ...]] = {arvore: (no,) for arvore, (no, _) in NO_ESPERADO.items()}
 ARVORE_NOS_EXTRAS["classes_2"] += ("12227",)

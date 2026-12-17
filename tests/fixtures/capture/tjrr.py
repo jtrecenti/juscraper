@@ -37,7 +37,7 @@ import re
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -117,11 +117,7 @@ def main() -> None:
         notably, the date filter for ``no_results`` was being silently
         ignored after a ``single_page`` search ran first.
         """
-        import requests
-        scraper.session = requests.Session()
-        scraper.session.headers.update({
-            "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-        })
+        scraper.session = sessao_de_captura()
         _install_hook()
 
     _install_hook()

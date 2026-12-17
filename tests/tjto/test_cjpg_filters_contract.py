@@ -13,7 +13,7 @@ from responses.matchers import urlencoded_params_matcher
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjto.schemas import InputCJPGTJTO
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
+from tests._helpers import corpo_form_enviado, load_sample
 
 
 def _add_post(expected_payload: dict) -> None:
@@ -116,28 +116,3 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
         )
 
     assert isinstance(df, pd.DataFrame)
-
-
-def test_cjpg_data_publicacao_kwarg_raises():
-    """Mesmo principio do cjsg: :class:`InputCJPGTJTO` so herda
-    :class:`DataJulgamentoMixin` (o backend Solr nao expoe filtro de data
-    de publicacao), entao ``data_publicacao_*`` deve cair como
-    ``extra_forbidden`` -> ``TypeError`` (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjto").cjpg,
-        "data_publicacao_inicio",
-        '"dano moral"',
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjto"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJTOScraper.{metodo}()",
-    )

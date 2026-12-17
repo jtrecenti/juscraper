@@ -10,7 +10,7 @@ import requests
 
 from juscraper.courts.tjba.download import FILTER_QUERY
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +50,8 @@ def _capture(session: requests.Session, dest, pesquisa: str, page_number: int, f
 def main() -> None:
     """Capture cjsg GraphQL samples for TJBA."""
     dest = samples_dir_for("tjba", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-        "Content-Type": "application/json",
-    })
+    session = sessao_de_captura()
+    session.headers["Content-Type"] = "application/json"
 
     _capture(session, dest, "dano moral", 0, "results_normal_page_01.json")
     _capture(session, dest, "dano moral", 1, "results_normal_page_02.json")

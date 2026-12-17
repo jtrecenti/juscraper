@@ -18,7 +18,7 @@ from juscraper.courts.tjmt.download import (
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +30,7 @@ def _minify(raw: bytes) -> bytes:
     """Corta os textos longos de cada resultado, para o sample com muitos resultados."""
     data = json.loads(raw)
     for item in data["value"]["resultados"]:
-        for campo, limite in _TRUNCAR.items():
-            if isinstance(item.get(campo), str) and len(item[campo]) > limite:
-                item[campo] = item[campo][:limite] + "..."
+        truncar_campos(item, _TRUNCAR)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -95,8 +93,7 @@ def _capture(
 def main() -> None:
     """Capture cjsg JSON samples for TJMT."""
     dest = samples_dir_for("tjmt", "cjsg")
-    session = requests.Session()
-    session.headers.update({"User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)"})
+    session = sessao_de_captura()
     cfg = _capture_config(session)
     session.headers.update({
         "Token": cfg["token"],

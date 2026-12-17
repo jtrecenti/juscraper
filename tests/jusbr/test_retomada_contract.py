@@ -72,16 +72,7 @@ def test_cpopg_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_
     sem_pasta = jusbr.cpopg([CNJ_1, CNJ_2])
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
 
-
-@responses.activate
-def test_cpopg_outra_lista_e_recusada_antes_de_pedir(tmp_path) -> None:
-    jusbr = _jusbr()
-    _registrar_processo(CNJ_1)
-    _registrar_processo(CNJ_2)
-    pasta = tmp_path / "retomada"
-    jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
     responses.reset()
-
     with pytest.raises(PastaRecusadaError, match="id_cnj"):
         jusbr.cpopg([CNJ_2, CNJ_1], retomada=pasta)
     assert not responses.calls

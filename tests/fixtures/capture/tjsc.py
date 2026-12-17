@@ -16,7 +16,7 @@ import requests
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +39,7 @@ def _capture(
 def main() -> None:
     """Capture cjsg HTML samples for TJSC."""
     dest = samples_dir_for("tjsc", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-    })
+    session = sessao_de_captura()
 
     _capture(session, dest, "dano moral", 1, "results_normal_page_01.html")
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.html")

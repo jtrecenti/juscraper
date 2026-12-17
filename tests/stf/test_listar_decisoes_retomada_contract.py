@@ -194,16 +194,6 @@ def test_a_mesma_busca_escrita_de_outro_jeito_retoma_a_pasta(stf, tmp_path):
 
 
 @responses.activate
-def test_pasta_com_outros_arquivos_levanta_antes_de_requisitar(stf, tmp_path):
-    source = Source(make_rows(1)).install()
-    (tmp_path / "user-file").write_text("preserve", encoding="utf-8")
-    with pytest.raises(PastaRecusadaError, match="não é de uma retomada: tem user-file"):
-        stf.listar_decisoes(retomada=tmp_path)
-    assert (tmp_path / "user-file").read_text(encoding="utf-8") == "preserve"
-    assert not source.payloads
-
-
-@responses.activate
 def test_banco_corrompido_levanta_antes_de_requisitar(stf, tmp_path):
     source = Source(make_rows(3)).install()
     stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)

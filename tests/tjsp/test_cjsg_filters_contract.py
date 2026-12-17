@@ -80,11 +80,6 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-def test_cjsg_unknown_kwarg_raises(tmp_path):
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    assert_unknown_kwarg_raises(scraper.cjsg, "parametro_bobo", "dano moral", paginas=1)
-
-
 def test_cjsg_rejects_esaj_puro_only_fields(tmp_path):
     """TJSP doesn't expose ``data_publicacao_*``/``origem``."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))

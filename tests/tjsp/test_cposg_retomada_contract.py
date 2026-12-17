@@ -118,20 +118,6 @@ def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_banco(tjsp, tmp_pa
 
 
 @responses.activate
-def test_outra_lista_e_recusada_antes_de_pedir(tjsp, tmp_path):
-    _registrar(CNJ_SEM_INFORMACOES)
-    _registrar(CNJ)
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        tjsp.cposg(IDS, retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        tjsp.cposg(IDS[::-1], retomada=pasta)
-    assert not responses.calls
-
-
-@responses.activate
 def test_download_devolve_a_pasta_que_o_parse_le_e_o_composto_nao_pede_de_novo(tjsp, tmp_path):
     _registrar(CNJ_SEM_INFORMACOES)
     _registrar(CNJ)
@@ -146,6 +132,10 @@ def test_download_devolve_a_pasta_que_o_parse_le_e_o_composto_nao_pede_de_novo(t
     assert not responses.calls
     assert lida["motivo_falha"].tolist() == MOTIVOS
     assert len(lida["movimentacoes"][2]) == 24
+
+    with pytest.raises(PastaRecusadaError, match="id_cnj"):
+        tjsp.cposg(IDS[::-1], retomada=pasta)
+    assert not responses.calls
 
 
 @responses.activate
