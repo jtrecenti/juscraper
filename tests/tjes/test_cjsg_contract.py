@@ -113,7 +113,7 @@ def test_cjsg_rejects_pje1g_core(mocker):
     pedido = mocker.patch.object(scraper, "_request_with_retry")
     with pytest.raises(ValidationError, match=r"core='pje1g'.*use cjpg\(\)"):
         # Core de 1º grau de propósito.
-        scraper.cjsg("direito", core="pje1g", paginas=1)  # type: ignore[arg-type]
+        scraper.cjsg("direito", core="pje1g", paginas=1)
     pedido.assert_not_called()
 
 

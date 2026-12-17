@@ -330,11 +330,9 @@ df = trf3.cpopg_parse(brutos=brutos, id_cnj_list=cnjs)
 
 ### From `campo`, `query_scope` and `inteiro_teor` to `buscar_em`
 
-STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick
-where to look for `pesquisa`. They now take `buscar_em`, with `"ementa"` or
-`"inteiro_teor"`. The old names raise `TypeError`, and an old value given to
-`buscar_em` (`"I"`, `"inteiroTeor"`, `True`), which is where the old parameter
-lands when passed by position (`tjsc.cjsg("dano moral", 1, "I")`), raises
+STM, TJSC, TJPA, STF e TJDFT aceitam `buscar_em="ementa"` ou
+`buscar_em="inteiro_teor"`. O nome antigo do filtro levanta `TypeError`.
+Um valor antigo passado a `buscar_em` (`"I"`, `"inteiroTeor"`, `True`) levanta
 `ValidationError`.
 
 | Tribunal | Before | After |
@@ -353,6 +351,15 @@ stf.listar_decisoes("pejotização", inteiro_teor=True, paginas=1)
 tjsc.cjsg("dano moral", buscar_em="inteiro_teor")
 stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 ```
+
+### Filtros por nome em `cjsg` e `cjsg_download`
+
+No TJBA, TJDFT, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ,
+TJRN, TJRO, TJRR, TJRS, TJSC e TJTO, apenas `pesquisa` e `paginas` podem ser
+passados por posição. A documentação de `cjsg` lista os filtros aceitos
+por nome nos dois métodos. Por exemplo, no TJSC, a terceira posição em
+`tjsc.cjsg("dano moral", 1, "inteiro_teor")` levanta `TypeError`. Use
+`tjsc.cjsg("dano moral", 1, buscar_em="inteiro_teor")`.
 
 ### Boolean filters are keyword-only
 
