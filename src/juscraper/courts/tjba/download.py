@@ -117,6 +117,9 @@ def _chave_da_decisao(decisao: dict) -> tuple:
     )
 
 
+# As colunas da tabela com os campos de ``_chave_da_decisao``, que conferem a decisão repetida na tabela.
+COLUNAS_DA_DECISAO = ["hash", "processo", "data_publicacao", "orgao_julgador_id"]
+
 # Onde a resposta traz a contagem, as decisões e a chave de cada uma.
 _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
 

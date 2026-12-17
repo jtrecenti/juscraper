@@ -380,6 +380,10 @@ filterwarnings = [
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
     # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
+    # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso
+    # o captura. Pelo texto, e não pela classe: o pacote do TJBA importa o raspador, e importá-lo aqui, antes de a
+    # cobertura começar, tira dela as linhas de nível de módulo (docs/_dev/ci.md > CI da suíte offline).
+    "ignore:TJBA. .*repetida:UserWarning",
 ]
 # Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
 timeout = 300

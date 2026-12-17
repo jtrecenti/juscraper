@@ -9,7 +9,13 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
+from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO
 from tests._cjsg_integracao import CJSGComum
+
+
+def _por_decisao(df: pd.DataFrame) -> pd.DataFrame:
+    """As linhas na ordem da chave da decisão."""
+    return df.sort_values(COLUNAS_DA_DECISAO, kind="stable").reset_index(drop=True)
 
 
 @pytest.mark.integration
@@ -51,6 +57,11 @@ class TestCJSGTJBA(CJSGComum):
         09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
         terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
         interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
+
+        As duas coletas se comparam pela chave da decisão, e não pela ordem: o portal ordena as decisões da mesma data
+        de publicação de um jeito diferente a cada pedido (em 16/12/2026, três processos trocaram de lugar entre
+        duas coletas iguais; ver ``docs/condutas-dos-sistemas.qmd``). Se o portal repetir uma decisão entre as
+        páginas de uma delas, outra fica de fora, e a comparação vira ``xfail``; os pedidos são conferidos antes.
         """
         monkeypatch.setattr(download, "MAX_RESULTS", 60)
         busca: dict[str, Any] = {
@@ -83,10 +94,14 @@ class TestCJSGTJBA(CJSGComum):
 
         df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
 
-        pd.testing.assert_frame_equal(df, sem_retomada)
         contagem = (*interrompida[:2], 0)
         assert pedidos[:2] == [contagem, interrompida]
         assert set(pedidos) & gravados == {contagem}
         pedidos.clear()
         assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
         assert pedidos == []  # a coleta completa não pede nada
+        assert len(df) == len(sem_retomada)  # a repetição do portal toma o lugar de outra; a da retomada somaria linhas
+        if df.duplicated(COLUNAS_DA_DECISAO).any() or sem_retomada.duplicated(COLUNAS_DA_DECISAO).any():
+            # A decisão repetida tomou o lugar de outra, e as coletas não se comparam (ver condutas-dos-sistemas).
+            pytest.xfail("o portal repetiu decisões entre as páginas de uma das coletas")
+        pd.testing.assert_frame_equal(_por_decisao(df), _por_decisao(sem_retomada))

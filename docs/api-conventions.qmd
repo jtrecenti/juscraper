@@ -1425,6 +1425,20 @@ Each entry gives the measurement date; the portals change without notice.
   decision text, and look for the ementa inside it if the analysis needs
   only that part. The date filters are on publication
   (`data_publicacao_*`).
+- **The same decision twice, and another one missing.** The portal breaks
+  ties between decisions published on the same day differently on each
+  request, and accepts no ordering other than `dataPublicacao` and
+  `relevancia`. Paging can then repeat a decision on two pages and skip
+  another, with the row count still matching the total. Measured on
+  16/12/2026: three collections of "dano moral" published on 14/03/2024 (520
+  decisions, 10 per page) lost 8, 13 and 6 decisions; `relevancia` lost 1 in
+  two of three. juscraper keeps the rows as served and emits a
+  `DecisoesRepetidasWarning` (a `UserWarning` subclass in
+  `juscraper.courts.tjba.exceptions`) with the number of repeated rows
+  (`hash`, `processo`, `data_publicacao` and `orgao_julgador_id` identify a
+  decision). Joining two collections of the same search without the repeats
+  recovered 517 to 520 of the 520. More in
+  `docs/condutas-dos-sistemas.qmd`.
 
 ### TJPR `cjsg`
 
