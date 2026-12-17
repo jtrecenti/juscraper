@@ -494,7 +494,8 @@ _TEXTO_DA_MOVIMENTACAO = re.compile(
     r"(?:(?!</td>).)*?(</span>)",
     re.S,
 )
-_JULGAMENTOS = re.compile(r'<h2 class="subtitle">Julgamentos</h2>(?:(?!<h2).)*', re.S)
+# A seção vai até o fim da segunda tabela: a do cabeçalho e a dos julgamentos.
+_JULGAMENTOS = re.compile(r'<h2 class="subtitle">Julgamentos</h2>(?:(?:(?!</table>).)*</table>){2}', re.S)
 # Linha de julgamento: data, situação e, na terceira célula, a decisão.
 _DECISAO_DO_JULGAMENTO = re.compile(
     r'(<tr class="fundo(?:Claro|Escuro)">\s*(?:<td[^>]*>(?:(?!</td>).)*</td>\s*){2}<td[^>]*>)(?:(?!</td>).)*(</td>)',
@@ -715,11 +716,13 @@ def pseudonimizar_lote(
     for caminho, conteudo in arquivos.items():
         if familias_de(caminho):
             pseudonimizar.continuar_depois_de(ler(conteudo)[0])
-    pseudonimizar.adicionar(partes, representantes)
     for caminho, conteudo in arquivos.items():
         achadas, reps = nomes_do_sample(caminho, conteudo)
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
+    # Depois dos achados: o nome passado à mão que não está no lote (o de um bloco de fora,
+    # que vale para vários processos) não toma o número de um nome achado.
+    pseudonimizar.adicionar(partes, representantes)
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
         if pdf_de_processo(caminho):
@@ -799,6 +802,8 @@ class _Bloco:
     pseudonimiza: bool
     opcoes: dict[str, tuple[str, ...]]
     arquivos: dict[Path, bytes] = field(default_factory=dict)
+    # Samples antigos que saem quando os arquivos forem gravados (ver apagar_ao_gravar).
+    apagar: list[Path] = field(default_factory=list)
 
 
 _BLOCOS: list[_Bloco] = []
@@ -815,7 +820,8 @@ def _bloco(
 ) -> Iterator[None]:
     de_fora = _opcoes_em_vigor()
     opcoes = {
-        chave: (*de_fora.get(chave, ()), *valores)
+        # Um nome só, passado sem a tupla, não vira uma letra por item.
+        chave: (*de_fora.get(chave, ()), *((valores,) if isinstance(valores, str) else valores))
         for chave, valores in (("ignorar", ignorar), ("partes", partes), ("representantes", representantes))
     }
     bloco = _Bloco(pseudonimiza=pseudonimiza, opcoes=opcoes)
@@ -824,7 +830,7 @@ def _bloco(
         yield
     finally:
         _BLOCOS.pop()
-    _entregar(pseudonimizar_lote(bloco.arquivos, **opcoes) if pseudonimiza else bloco.arquivos)
+    _entregar(pseudonimizar_lote(bloco.arquivos, **opcoes) if pseudonimiza else bloco.arquivos, bloco.apagar)
 
 
 @contextmanager
@@ -866,8 +872,23 @@ def escrever(caminho: Path, conteudo: bytes) -> None:
     caminho.write_bytes(conteudo)
 
 
-def _entregar(prontos: dict[Path, bytes]) -> None:
-    """Passa os arquivos pseudonimizados ao bloco de fora, se houver, ou os grava."""
+def apagar_ao_gravar(antigos: Iterable[Path]) -> None:
+    """Apaga os samples ``antigos`` só quando os arquivos dos blocos abertos forem gravados.
+
+    O script que regrava um cenário inteiro tira os arquivos que o portal
+    deixou de servir; dentro de blocos, eles ficam até o bloco mais de fora
+    gravar, e ficam de vez se algum lote for recusado.
+    """
+    if _BLOCOS:
+        _BLOCOS[-1].apagar.extend(antigos)
+        return
+    for antigo in antigos:
+        antigo.unlink(missing_ok=True)
+
+
+def _entregar(prontos: dict[Path, bytes], apagar: Iterable[Path] = ()) -> None:
+    """Passa os arquivos pseudonimizados ao bloco de fora, se houver, ou apaga os antigos e os grava."""
+    apagar_ao_gravar(apagar)
     if _BLOCOS:
         _BLOCOS[-1].arquivos.update(prontos)
         return

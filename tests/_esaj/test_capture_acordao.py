@@ -21,7 +21,14 @@ from juscraper.courts.tjam.client import TJAMScraper
 from tests import _helpers
 from tests._helpers import registrar_rota_acordao
 from tests.fixtures.capture import _pseudonimizar, _util
-from tests.fixtures.capture._pseudonimizar import REPO_ROOT, TEXTO_OMITIDO, gravacao_conjunta, lote_pseudonimizado
+from tests.fixtures.capture._pseudonimizar import (
+    REPO_ROOT,
+    TEXTO_OMITIDO,
+    apagar_ao_gravar,
+    gravacao_conjunta,
+    lote_pseudonimizado,
+    pseudonimizar_lote,
+)
 from tests.fixtures.capture._util import CasoDeAcordao, capture_acordao_samples
 
 CENARIO = "modal_incidentes"
@@ -128,13 +135,46 @@ def test_bloco_de_dentro_soma_as_opcoes_do_de_fora(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(_pseudonimizar, "pseudonimizar_lote", lote)
     with (
         gravacao_conjunta(ignorar=("Manaus",), partes=("Joana Exemplar",)),
-        lote_pseudonimizado(ignorar=("Bastos",), representantes=("Otavio Quintela",)),
+        # Um nome só, sem a tupla, conta como um item.
+        lote_pseudonimizado(ignorar="Bastos", representantes=("Otavio Quintela",)),
     ):
         pass
 
     assert vistos == [
         {"ignorar": ("Manaus", "Bastos"), "partes": ("Joana Exemplar",), "representantes": ("Otavio Quintela",)}
     ]
+
+
+def test_nome_passado_a_mao_fora_do_lote_nao_toma_o_numero_do_achado() -> None:
+    """A parte de um bloco de fora vale para vários processos; onde ela não aparece, a numeração não muda."""
+    caminho = REPO_ROOT / "tests" / "tjsp" / "samples" / "cpopg" / "x.html"
+    pagina = "<p>Joana Exemplar Teixeira, CPF 123.456.789-09</p>".encode()
+
+    gravado = pseudonimizar_lote({caminho: pagina}, partes=("Rui Ausente Moreira",))[caminho]
+
+    assert gravado == b"<p>Parte Ficticia 1, CPF 000.000.000-00</p>"
+
+
+def _capturar_dentro_de_outro_bloco(antigo: Path, *, recusar: bool) -> None:
+    """Um script que regrava o cenário dentro de um bloco de fora, e um lote depois dele que pode ser recusado."""
+    with gravacao_conjunta():
+        with gravacao_conjunta():
+            apagar_ao_gravar([antigo])
+        assert antigo.exists()
+        if recusar:
+            raise RuntimeError("lote recusado")
+
+
+def test_samples_antigos_so_saem_quando_o_bloco_de_fora_grava(tmp_path: Path) -> None:
+    antigo = tmp_path / "search.html"
+    antigo.write_text("antigo", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="lote recusado"):
+        _capturar_dentro_de_outro_bloco(antigo, recusar=True)
+    assert antigo.exists()
+
+    _capturar_dentro_de_outro_bloco(antigo, recusar=False)
+    assert not antigo.exists()
 
 
 _MOVIMENTACAO = (
@@ -152,14 +192,16 @@ _JULGAMENTOS = (
 
 def test_preparar_do_acordao_corta_o_texto_da_movimentacao_e_a_decisao_do_julgamento() -> None:
     fora = '<span style="font-style: italic;">Ajuda da busca</span>'
+    depois = '<table><tr class="fundoClaro"><td>a</td><td>b</td><td>Outra tabela</td></tr></table>'
 
-    pronto = _pseudonimizar.preparar_esaj_acordao(fora + _MOVIMENTACAO + _JULGAMENTOS)
+    pronto = _pseudonimizar.preparar_esaj_acordao(fora + _MOVIMENTACAO + _JULGAMENTOS + depois)
 
     assert "Teixeira" not in pronto
     assert "Quintela" not in pronto
     assert pronto.count(TEXTO_OMITIDO) == 2
     # Fica o que o parser lê (a data, o link, a situação do julgamento) e o itálico fora das movimentações.
     assert fora in pronto
+    assert depois in pronto
     assert '<a class="linkMovVincProc" cdDocumento="28">Acórdão</a>' in pronto
     assert "Vista Pedida pelo Membro" in pronto
     assert _pseudonimizar.preparar_esaj_acordao(pronto) == pronto

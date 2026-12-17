@@ -13,6 +13,7 @@ Usage (from repo root)::
 from __future__ import annotations
 
 import logging
+import tempfile
 import warnings
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -51,7 +52,13 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
-from tests.fixtures.capture._pseudonimizar import REPO_ROOT, gravacao_conjunta, gravar, lote_pseudonimizado
+from tests.fixtures.capture._pseudonimizar import (
+    REPO_ROOT,
+    apagar_ao_gravar,
+    gravacao_conjunta,
+    gravar,
+    lote_pseudonimizado,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -528,7 +535,8 @@ def capture_acordao_samples(
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
     cases exist to capture the error pages. Each scenario folder is emptied
     once every case is captured and pseudonymized, right before the new files
-    are written: a document or page the portal renumbered would otherwise stay
+    are written (by the outermost block, ``apagar_ao_gravar``): a document or
+    page the portal renumbered would otherwise stay
     registered in the contracts next to the new capture.
     """
     lista = [CasoDeAcordao(*caso) for caso in casos]
@@ -538,8 +546,7 @@ def capture_acordao_samples(
         for caso in lista:
             _capturar_caso_de_acordao(tribunal, caso)
         for cenario in dict.fromkeys(caso.cenario for caso in lista):
-            for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
-                antigo.unlink()
+            apagar_ao_gravar(samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"))
 
 
 def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
@@ -570,10 +577,14 @@ def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
             return
         dump(dest / nome, resposta.content)
 
-    scraper = jus.scraper(tribunal)
-    scraper.session.hooks["response"].append(_gravar)
+    # O PDF baixado não vira sample: vai para uma pasta temporária, apagada no fim.
     # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
-    with lote_pseudonimizado(caso.ignorar, caso.partes, caso.representantes):
+    with (
+        tempfile.TemporaryDirectory() as pasta,
+        lote_pseudonimizado(caso.ignorar, caso.partes, caso.representantes),
+    ):
+        scraper = jus.scraper(tribunal, download_path=pasta)
+        scraper.session.hooks["response"].append(_gravar)
         try:
             caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
