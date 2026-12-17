@@ -261,8 +261,7 @@ def test_decisao_sem_ementa_sai_ausente():
 
     Sample real da busca sem termo: 33 das 40 linhas do TJ vêm sem ementa, e
     uma traz o aviso do portal de ementa ainda não liberada, que também sai
-    ausente, com ``EmentaPendenteWarning``. O ``pyproject.toml`` ignora esse
-    aviso na suíte, por causa dos testes ao vivo; aqui ele é conferido.
+    ausente, com ``EmentaPendenteWarning``.
     """
     html = load_sample("tjpr", "cjsg/results_sem_termo.html")
     tabela = BeautifulSoup(html, "html.parser").select_one("table.resultTable.jurisprudencia")
@@ -293,12 +292,11 @@ def test_decisao_sem_ementa_sai_ausente():
 
 def test_pagina_sem_ementa_pendente_nao_avisa():
     """Página sem o aviso do portal não emite ``EmentaPendenteWarning``, que a suíte ignora."""
-    with warnings.catch_warnings(record=True) as avisos:
-        warnings.simplefilter("always")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", EmentaPendenteWarning)
         df = cjsg_parse([load_sample("tjpr", "cjsg/results_normal_page_01.html")])
 
     assert not df.empty
-    assert not [aviso for aviso in avisos if issubclass(aviso.category, EmentaPendenteWarning)]
 
 
 @pytest.mark.parametrize(

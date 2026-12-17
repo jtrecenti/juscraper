@@ -4,9 +4,6 @@ from bs4 import BeautifulSoup
 
 from juscraper.courts.tjpr.client import TJPRScraper
 
-# Quantas decisões vêm sem a ementa liberada depende do dia: o pyproject.toml ignora o
-# EmentaPendenteWarning, e test_cjsg_parse_granular.py confere o aviso offline.
-
 
 @pytest.mark.integration
 def test_cjsg_download_and_parse():

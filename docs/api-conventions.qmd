@@ -1430,9 +1430,8 @@ Each entry gives the measurement date; the portals change without notice.
   the portal. Decisions whose ementa the portal has not released yet show the
   notice "Conteúdo pendente de análise e liberação para consulta pública."
   instead of the text; this is common, and not only in recent decisions (79
-  of the first 100 rows of `cjsg('"apostas online"')` on 30/11/2026; 11 of
-  the first 80 decisions judged from 10 to 13/03/2025 on 16/12/2026).
-  juscraper returns `None` in both cases and an `EmentaPendenteWarning`
+  of the first 100 rows of `cjsg('"apostas online"')` on 30/11/2026; more
+  measurements in `docs/condutas-dos-sistemas.qmd`). juscraper returns `None` in both cases and an `EmentaPendenteWarning`
   (a `UserWarning` subclass in `juscraper.courts.tjpr.exceptions`) with the
   count of the second.
 - **Corte IDH precedents.** The portal mixes Inter-American Court of Human

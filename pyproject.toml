@@ -378,7 +378,7 @@ filterwarnings = [
     "error",
     # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
-    # Busca do TJPR com decisões recentes traz ementas que o portal ainda não liberou; o teste do aviso o captura.
+    # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
 ]
 # Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
