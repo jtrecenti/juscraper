@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
+from ...core.avisos import avisar
 from ...utils.pagination.retomada import (
     Retomada,
 )
@@ -25,9 +26,10 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
+from .cobertura import aviso_fora_do_esaj
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
-from .exceptions import QueryTooLongError
+from .exceptions import DecisoesNoEprocWarning, QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
     METHOD_API_REMOVIDO,
@@ -185,6 +187,19 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``assunto``, ``data_julgamento_*``) sem termo textual. Mesmo
         comportamento de :meth:`cjpg` (issue #229).
 
+        A busca traz só o que foi decidido no eSAJ. Parte do TJSP já decide no
+        eproc, e essas decisões não aparecem aqui: no Colégio Recursal, as
+        turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde
+        24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o
+        direito público desde 24/08/2026. O processo antigo levado ao eproc fica
+        no eSAJ só com os acórdãos de antes da migração. A busca cujo
+        intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com
+        ``baixar_sg=False``), ou que não tem fim, emite
+        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
+        (subclasse de ``UserWarning``), uma vez por chamada. O juscraper ainda
+        não busca no eproc (issue #164); a medição está em
+        ``docs/condutas-dos-sistemas.qmd``.
+
         Args:
             pesquisa: Termo livre buscado no acórdão/ementa. Default
                 ``""`` (sem termo, busca aberta por filtros). Limite de
@@ -273,6 +288,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
+        As páginas também não trazem o que foi decidido no eproc, mas o aviso
+        disso sai só de :meth:`cjsg`.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
@@ -299,6 +316,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
+
+    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
+        if aviso := aviso_fora_do_esaj(endpoint, filtros):
+            avisar(aviso, DecisoesNoEprocWarning)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);

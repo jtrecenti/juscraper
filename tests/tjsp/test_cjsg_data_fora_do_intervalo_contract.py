@@ -16,6 +16,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
+from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 
 _AVISO = "data_julgamento fora do intervalo pedido"
 
@@ -69,6 +70,8 @@ def test_sem_aviso_dentro_do_intervalo_e_sem_datas(tmp_path, mocker):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
+        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
         scraper.cjsg("dano moral", data_julgamento_inicio="01/06/2021", data_julgamento_fim="01/06/2021")
         scraper.cjsg("dano moral")
 
