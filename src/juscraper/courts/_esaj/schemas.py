@@ -50,7 +50,7 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
 
     ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (single-value, backend ``cdComarca``).
+    ``int`` ou ``str`` (uma comarca só, backend ``dados.comarcas[0].cdComarca``).
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
