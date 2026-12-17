@@ -10,6 +10,9 @@ Samples de ``tests/fixtures/capture/tjam.py``:
 - ``apelacao``: 0696361-10.2021.8.04.0001, julgado em 26/05/2025. O documento
   26 pede a senha do processo; o 28 é o acórdão.
 - ``sem_informacoes``: número fora da consulta pública.
+- ``modal_incidentes``: 0627605-27.2013.8.04.0001, julgado em 26/05/2025. A
+  busca cai no modal de incidentes (a apelação e dois incidentes); o
+  acórdão é o documento 74 da apelação.
 """
 
 import logging
@@ -37,6 +40,7 @@ CPOSG = "cposgcr/"
 APELACAO = "0696361-10.2021.8.04.0001"
 SEM_INFORMACOES = "0700000-00.2026.8.04.0001"
 JULGAMENTO = "26/05/2025"
+COM_MODAL = "0627605-27.2013.8.04.0001"
 
 
 @pytest.fixture
@@ -63,6 +67,21 @@ def test_baixa_acordao_da_apelacao_pelo_cposgcr(tjam, tmp_path):
     assert url_enviada(chamadas_para("getPDF.do")[0]) == f"{BASE}pastadigital/getPDF.do?{parametros}"
     # As movimentações vêm na página do processo, sem AJAX.
     assert not chamadas_para("carregarMovimentacoesAjax.do")
+
+
+@responses.activate
+def test_baixa_acordao_pelo_modal_de_incidentes(tjam, tmp_path):
+    registrar_rota_acordao("tjam", "modal_incidentes", BASE, CPOSG)
+
+    caminho = tjam.baixar_acordao_por_processo(COM_MODAL, JULGAMENTO)
+
+    assert caminho == str(tmp_path / "acordaos" / "06276052720138040001_P00008GJO0000_74.pdf")
+    assert Path(caminho).read_bytes() == PDF_FALSO
+    # Cada processo do modal vem do próprio show.do.
+    abertos = {params_enviados(r)["processo.codigo"] for r in chamadas_para("show.do")}
+    assert abertos == {"P00008GJO0000", "P00009K2Y0000", "P0000A5F40000"}
+    verificados = [params_enviados(r)["cdDocumento"] for r in chamadas_para("verificarAcessoMovimentacao.do")]
+    assert verificados == ["74"]
 
 
 @responses.activate

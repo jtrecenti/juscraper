@@ -45,7 +45,7 @@ from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
 
-from juscraper.core.html import css_select, parse_html
+from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
 from juscraper.courts._pje_api.parse import _parse_partes as partes_pje_api
 from juscraper.courts._trf.parse import _parse_polo
@@ -914,11 +914,65 @@ def _sem_neutro(_texto: str) -> list[str]:
     return []
 
 
+# Rótulos do cabeçalho do processo (``span.unj-label``) cujo valor, no elemento seguinte, é
+# o tribunal, o lugar ou o tema, nunca a parte: a "Origem" do cposg ("Comarca de Manaus /
+# Capital - Fórum Ministro Henoch Reis / 3ª Vara Cível") não tem ``id`` como o foro e a vara do cpopg.
+ROTULOS_NEUTROS_ESAJ = frozenset(
+    {
+        "classe", "assunto", "outros assuntos", "seção", "órgão julgador", "área", "origem", "distribuição",
+        "local físico",
+    }
+)
+
+
 def neutro_esaj(texto: str) -> list[str]:
-    """Foro, vara, juiz, scripts e a ajuda da busca do eSAJ ("caio Silva"), onde nome de parte não entra."""
-    seletores = "script, #foroProcesso, #varaProcesso, #juizProcesso, #relatorProcesso, .tooltip-campos"
+    """Foro, vara, juiz, scripts, a ajuda da busca do eSAJ ("caio Silva") e os rótulos neutros do cabeçalho.
+
+    Nome de parte não entra nesses trechos (ver :data:`ROTULOS_NEUTROS_ESAJ`).
+    """
+    doc = parse_html(texto)
+    # A composição do julgamento lista os magistrados (relator, vogais), que ficam.
+    seletores = (
+        "script, #foroProcesso, #varaProcesso, #juizProcesso, #relatorProcesso, .tooltip-campos,"
+        " tr.itemComposicaoJulgamento"
+    )
+    elementos = list(css_select(doc, seletores))
+    for rotulo in css_select(doc, "span.unj-label"):
+        valor = rotulo.getnext()
+        if valor is not None and " ".join(element_text(rotulo).split()).lower() in ROTULOS_NEUTROS_ESAJ:
+            elementos.append(valor)
     # Cada pedaço de texto entre tags é contínuo no HTML cru, e sai dele inteiro.
-    return [pedaco for elemento in css_select(parse_html(texto), seletores) for pedaco in elemento.itertext()]
+    return [pedaco for elemento in elementos for pedaco in elemento.itertext()]
+
+
+# Texto livre da página do processo, que cita partes e advogados com outra grafia, o advogado
+# da sustentação oral e magistrados com sobrenome de parte: o texto da decisão que o eSAJ
+# reproduz em cada movimentação (o ``span`` em itálico da descrição) e a coluna "Decisão" dos
+# julgamentos. Os parsers do cpopg e do cposg do TJSP leem o primeiro (``observacao``,
+# ``descricao``); nas páginas do acórdão por processo, ``parse_movimentacoes`` usa só a data e
+# o link do documento, e ninguém lê os julgamentos.
+_TEXTO_DA_MOVIMENTACAO = re.compile(
+    r'(<td[^>]*class="descricaoMovimentacaoProcesso"(?:[^<]|<(?!/td>))*?<span style="font-style: italic;">)'
+    r"(?:[^<]|<(?!/td>))*?(</span>)",
+    re.S,
+)
+# A seção vai até o fim da segunda tabela: a do cabeçalho e a dos julgamentos.
+_JULGAMENTOS = re.compile(r'<h2 class="subtitle">Julgamentos</h2>(?:(?:(?!</table>).)*</table>){2}', re.S)
+# Linha de julgamento: data, situação e, na terceira célula, a decisão.
+_DECISAO_DO_JULGAMENTO = re.compile(
+    r'(<tr class="fundo(?:Claro|Escuro)">\s*(?:<td[^>]*>(?:(?!</td>).)*</td>\s*){2}<td[^>]*>)(?:(?!</td>).)*(</td>)',
+    re.S,
+)
+
+
+def preparar_esaj_acordao(texto: str) -> str:
+    """Troca pelo aviso o texto livre das movimentações e dos julgamentos nas páginas do acórdão por processo."""
+
+    def omitir(achado: re.Match[str]) -> str:
+        return f"{achado.group(1)}{TEXTO_OMITIDO}{achado.group(2)}"
+
+    texto = _TEXTO_DA_MOVIMENTACAO.sub(omitir, texto)
+    return _JULGAMENTOS.sub(lambda bloco: _DECISAO_DO_JULGAMENTO.sub(omitir, bloco.group(0)), texto)
 
 
 _CAMPO_DE_AGENTE_STM = re.compile(
@@ -1031,10 +1085,16 @@ def casa_com(caminho: Path, padroes: Iterable[str]) -> bool:
 _ESAJ = "tests/tj[a-z][a-z]/samples"
 FAMILIAS: tuple[Familia, ...] = (
     Familia(
-        "eSAJ",
-        tuple(f"{_ESAJ}/{pasta}/*.html" for pasta in ("cpopg", "cposg", "acordao", "acordao/*", "documentos")),
+        "eSAJ", tuple(f"{_ESAJ}/{pasta}/*.html" for pasta in ("cpopg", "cposg", "documentos")), nomes_esaj, neutro_esaj
+    ),
+    # As páginas do acórdão por processo, sem o texto livre das movimentações, que só os
+    # parsers do cpopg e do cposg leem.
+    Familia(
+        "eSAJ (acórdão)",
+        (f"{_ESAJ}/acordao/*.html", f"{_ESAJ}/acordao/*/*.html"),
         nomes_esaj,
         neutro_esaj,
+        preparar_esaj_acordao,
     ),
     Familia(
         "PJe (página)",
@@ -1138,11 +1198,16 @@ def pseudonimizar_lote(
     for caminho, conteudo in arquivos.items():
         if familias_de(caminho):
             pseudonimizar.continuar_depois_de(ler(conteudo)[0])
-    pseudonimizar.adicionar(partes, representantes)
     achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
     for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
+    # O nome passado à mão entra só no lote em que aparece: o de um bloco de fora vale para
+    # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
+    textos = [ler(conteudo)[0] for conteudo in arquivos.values()]
+    pseudonimizar.adicionar(
+        [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
+    )
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
         if pdf_de_processo(caminho):
@@ -1171,6 +1236,15 @@ def pseudonimizar_lote(
             raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
         saida[caminho] = novo
     return saida
+
+
+def _no_lote(nome: str, textos: Iterable[str]) -> bool:
+    """Se ``nome`` aparece, em qualquer grafia, em algum dos ``textos``."""
+    for texto in textos:
+        padrao = padrao_do_nome(nome, tag_na_palavra=tem_tag_na_palavra(texto))
+        if re.search(rf"{ANTES_DO_NOME}{padrao}(?!\w)", texto, re.I):
+            return True
+    return False
 
 
 MARCA_DO_PDF_FICTICIO = b"Documento ficticio"
@@ -1241,24 +1315,44 @@ def pdf_ficticio(original: bytes) -> bytes:
 
 @dataclass
 class _Bloco:
-    """Arquivos guardados até o fim de um bloco; ``pseudonimiza`` diz se o bloco os troca ao sair."""
+    """Arquivos guardados até o fim de um bloco; ``pseudonimiza`` diz se o bloco os troca ao sair.
+
+    ``opcoes`` são as de :func:`pseudonimizar_lote` (``ignorar``, ``partes``,
+    ``representantes``): as do próprio bloco somadas às dos blocos de fora.
+    """
 
     pseudonimiza: bool
+    opcoes: dict[str, tuple[str, ...]]
     arquivos: dict[Path, bytes] = field(default_factory=dict)
+    # Samples antigos que saem quando os arquivos forem gravados (ver apagar_ao_gravar).
+    apagar: list[Path] = field(default_factory=list)
 
 
 _BLOCOS: list[_Bloco] = []
 
 
+def _opcoes_em_vigor() -> dict[str, tuple[str, ...]]:
+    """As opções do bloco aberto mais de dentro (vazio fora de bloco)."""
+    return _BLOCOS[-1].opcoes if _BLOCOS else {}
+
+
 @contextmanager
-def _bloco(*, pseudonimiza: bool, **opcoes: Iterable[str]) -> Iterator[None]:
-    bloco = _Bloco(pseudonimiza=pseudonimiza)
+def _bloco(
+    *, pseudonimiza: bool, ignorar: Iterable[str], partes: Iterable[str], representantes: Iterable[str]
+) -> Iterator[None]:
+    de_fora = _opcoes_em_vigor()
+    opcoes = {
+        # Um nome só, passado sem a tupla, não vira uma letra por item.
+        chave: (*de_fora.get(chave, ()), *((valores,) if isinstance(valores, str) else valores))
+        for chave, valores in (("ignorar", ignorar), ("partes", partes), ("representantes", representantes))
+    }
+    bloco = _Bloco(pseudonimiza=pseudonimiza, opcoes=opcoes)
     _BLOCOS.append(bloco)
     try:
         yield
     finally:
         _BLOCOS.pop()
-    _entregar(pseudonimizar_lote(bloco.arquivos, **opcoes) if pseudonimiza else bloco.arquivos)
+    _entregar(pseudonimizar_lote(bloco.arquivos, **opcoes) if pseudonimiza else bloco.arquivos, bloco.apagar)
 
 
 @contextmanager
@@ -1270,19 +1364,27 @@ def lote_pseudonimizado(
     Os arquivos de um processo citam os mesmos nomes, e só alguns trazem a
     tabela de partes; por isso a troca vale para o lote inteiro. Se o bloco ou
     a conferência falham, nada é gravado. Serve também de decorador.
+
+    As opções são as do CLI (``--ignorar``, ``--parte``, ``--representante``)
+    e valem também para os blocos abertos dentro deste, que as somam às suas:
+    o script pode envolver num bloco com opções a função de captura que abre
+    os lotes por conta própria.
     """
     with _bloco(pseudonimiza=True, ignorar=ignorar, partes=partes, representantes=representantes):
         yield
 
 
 @contextmanager
-def gravacao_conjunta() -> Iterator[None]:
+def gravacao_conjunta(
+    ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
+) -> Iterator[None]:
     """Grava ao sair, e só se nada falhar, os arquivos já pseudonimizados no bloco.
 
     Junta vários processos, cada um no seu :func:`lote_pseudonimizado` (ou
-    sozinho), sem trocar os nomes de um no outro.
+    sozinho), sem trocar os nomes de um no outro. As opções passam aos lotes
+    de dentro, como em :func:`lote_pseudonimizado`.
     """
-    with _bloco(pseudonimiza=False):
+    with _bloco(pseudonimiza=False, ignorar=ignorar, partes=partes, representantes=representantes):
         yield
 
 
@@ -1292,8 +1394,23 @@ def escrever(caminho: Path, conteudo: bytes) -> None:
     caminho.write_bytes(conteudo)
 
 
-def _entregar(prontos: dict[Path, bytes]) -> None:
-    """Passa os arquivos pseudonimizados ao bloco de fora, se houver, ou os grava."""
+def apagar_ao_gravar(antigos: Iterable[Path]) -> None:
+    """Apaga os samples ``antigos`` só quando os arquivos dos blocos abertos forem gravados.
+
+    O script que regrava um cenário inteiro tira os arquivos que o portal
+    deixou de servir; dentro de blocos, eles ficam até o bloco mais de fora
+    gravar, e ficam de vez se algum lote for recusado.
+    """
+    if _BLOCOS:
+        _BLOCOS[-1].apagar.extend(antigos)
+        return
+    for antigo in antigos:
+        antigo.unlink(missing_ok=True)
+
+
+def _entregar(prontos: dict[Path, bytes], apagar: Iterable[Path] = ()) -> None:
+    """Passa os arquivos pseudonimizados ao bloco de fora, se houver, ou apaga os antigos e os grava."""
+    apagar_ao_gravar(apagar)
     if _BLOCOS:
         _BLOCOS[-1].arquivos.update(prontos)
         return
@@ -1314,7 +1431,7 @@ def gravar(caminho: Path, conteudo: bytes) -> None:
     if _BLOCOS and _BLOCOS[-1].pseudonimiza:
         _BLOCOS[-1].arquivos[caminho] = conteudo
         return
-    _entregar(pseudonimizar_lote({caminho: conteudo}))
+    _entregar(pseudonimizar_lote({caminho: conteudo}, **_opcoes_em_vigor()))
 
 
 def main(argv: list[str] | None = None) -> None:
