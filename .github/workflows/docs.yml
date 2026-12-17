@@ -4,6 +4,11 @@ on:
       - main
     paths:
       - "docs/**/*"
+      # A página de filtros do PDPJ é gerada a partir desses modelos e assinaturas.
+      - src/juscraper/aggregators/pdpj/client.py
+      - src/juscraper/aggregators/pdpj/schemas.py
+      - src/juscraper/schemas/mixins.py
+      - src/juscraper/schemas/types.py
       - status.toml
       - scripts/gerar_status.py
       - .github/workflows/docs.yml
