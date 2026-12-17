@@ -57,7 +57,6 @@ INDEX_URL = BASE_URL + "home/index/{indice}"
 SEARCH_URL = BASE_URL + "Home/ResultadoTotais"
 PAGE_URL = BASE_URL + "Home/ListaResumida/2"
 SESSAO_EXPIRADA_PATH = "Home/SessaoExpirada"
-TAMANHOS_PAGINA = (10, 30, 50)
 
 #: Nome do perfil HTTP da busca. O manager o envia em toda requisição e o
 #: client declara a política com a mesma chave em ``TRF3Scraper.perfis_http``.

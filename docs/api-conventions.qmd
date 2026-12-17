@@ -225,13 +225,10 @@ was removed in 0.7.0 and raises `TypeError`:
 
 ## Migration Guide
 
-### `juscraper.utils.sanitize_filename`: deprecated, no replacement
+### Remoção de `juscraper.utils.sanitize_filename` na 0.7.0
 
-`juscraper.utils.sanitize_filename` is deprecated since 0.7.0 and will be
-removed in 0.8.0. No part of juscraper uses it, and there is no replacement.
-Until then it still returns the same file name and emits a
-`DeprecationWarning`. If your code needs it, copy the function into your own
-project.
+A função saiu sem substituto. Se precisar manter a mesma transformação dos
+nomes de arquivo, copie a função da versão anterior para o seu projeto.
 
 ### Extras opcionais renomeados na 0.7.0
 
@@ -314,18 +311,21 @@ scraper.cjsg(pesquisa="teste", paginas=1) # downloads page 1 only
 scraper.cjsg(pesquisa="teste", paginas=3) # downloads pages 1-3
 ```
 
-### TRF1 and TRF3 `cpopg_parse`: from `htmls` to `brutos`
+### TRF1 e TRF3 passam de `htmls` para `brutos` em `cpopg_parse`
 
-The TRF1 and TRF3 public portals stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`, and HTML saved from the old portal must be downloaded again. In TRF3, `htmls=` raises `TypeError`; in TRF1, where `htmls` was the parameter's name until the switch, it still works with a `DeprecationWarning` until 0.8.0.
+Nos dois tribunais, `cpopg_download` devolve um dicionário de respostas JSON
+por CNJ. Passe esses dicionários em `brutos`. O argumento `htmls=` levanta
+`TypeError`. Quem guardou HTML do portal antigo precisa baixar os processos
+de novo.
 
 ```python
-# Before (same for trf1)
+# Antes (vale também para o TRF1)
 htmls = trf3.cpopg_download(cnjs)
 df = trf3.cpopg_parse(htmls=htmls, id_cnj_list=cnjs)
 
-# After
+# Agora
 brutos = trf3.cpopg_download(cnjs)
-df = trf3.cpopg_parse(brutos, cnjs)
+df = trf3.cpopg_parse(brutos=brutos, id_cnj_list=cnjs)
 ```
 
 ### From `campo`, `query_scope` and `inteiro_teor` to `buscar_em`
@@ -1239,8 +1239,8 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, nao_setado=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
-`pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
+
+`warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures
 
@@ -1345,9 +1345,11 @@ in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that
 come back expired `max_renovacoes_falhas_seguidas` times in a row
 (constructor argument, default 2, `None` turns it off) end the batch: the
 following rows get `resposta_inesperada` (`None` in `cpopg_download`) without
-a request. TRF1 and TRF3 query the JSON API, which has no session to renew:
-TRF1 still accepts `max_renovacoes_falhas_seguidas`, ignored with a
-`DeprecationWarning` until 0.8.0, with no replacement.
+a request.
+
+No TRF1 e no TRF3, a API JSON dispensa a renovação de sessão. Na 0.7.0,
+retire `max_renovacoes_falhas_seguidas` do construtor do TRF1, inclusive
+se o passava como quarto argumento posicional. Os dois usos levantam `TypeError`.
 
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`
