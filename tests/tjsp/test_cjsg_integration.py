@@ -8,6 +8,7 @@ módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
 """
 import re
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -116,6 +117,22 @@ class TestCJSGIntegration:
             paginas=range(1, 2),
         )
         assert isinstance(results, pd.DataFrame)
+
+    def test_cjsg_comarca_filtra(self):
+        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos).
+
+        A contagem vem antes da busca, e a busca para na página 1: com o defeito
+        de volta, o teste falha sem baixar as ~1.900 páginas do estado.
+        """
+        filtros: dict[str, Any] = {
+            'comarca': 94,
+            'assunto': 3608,
+            'data_julgamento_inicio': '01/01/2025',
+            'data_julgamento_fim': '31/12/2025',
+        }
+        assert 0 < self.scraper.cjsg('', count_only=True, **filtros) < 100
+        df = self.scraper.cjsg('', paginas=1, **filtros)
+        assert set(df['comarca']) == {'Brodowski'}
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):

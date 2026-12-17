@@ -11,3 +11,4 @@ class TestCJSGTJAM(CJSGComumEsaj):
 
     raspador = TJAMScraper
     colunas_minimas = ("ementa", "processo")
+    comarca = (1, "Manaus")

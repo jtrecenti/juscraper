@@ -247,8 +247,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   da classe processual. Só no eSAJ.
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto. Só no eSAJ.
-                * ``comarca`` (int | str | None): ID interno da comarca (um só).
-                  Só no eSAJ.
+                * ``comarca`` (int | str | None): ID interno da comarca (uma
+                  só), o ``id`` de nível 1 de :meth:`listar_varas`.
+                  Backend: ``dados.comarcas[0].cdComarca``. Só no eSAJ.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Só no eSAJ.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
