@@ -448,8 +448,7 @@ def e_token_invalido(exc: BaseException) -> TypeGuard[CredencialRecusadaError]:
     """Diz se ``exc`` é o 401 da credencial de quem usa (:class:`~juscraper.core.exceptions.CredencialRecusadaError`).
 
     O 401 dos raspadores sem credencial de quem usa é a sessão que o portal
-    abre (o captcha do TJMG, a configuração da API do TJMT), e não entra:
-    repetir a chamada abre outra.
+    abre (o captcha do TJMG), e não entra: repetir a chamada abre outra.
     """
     return isinstance(exc, CredencialRecusadaError)
 

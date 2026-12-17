@@ -12,16 +12,11 @@ from juscraper.courts.tjmt.client import TJMTScraper
 from juscraper.courts.tjmt.download import (
     MAX_RESULTS,
     PRODUCTION_API_URL,
-    TJMTConfigError,
     TJMTResponseError,
     baixar_cjsg,
     montar_busca,
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
-
-PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
-MAIN_URL = f"{PORTAL_URL}assets/main.js"
-CHUNK_URL = f"{PORTAL_URL}assets/config.js"
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
@@ -62,47 +57,6 @@ class _Response(requests.Response):
         return json.loads(self._body, **kwargs)
 
 
-class _ConfigRefreshRecorder:
-    """Simula respostas HTTP pela sessão, mantendo o retry real do scraper."""
-
-    def __init__(self, session, tokens, api_statuses):
-        self.session = session
-        self.tokens = iter(tokens)
-        self.api_statuses = iter(api_statuses)
-        self.discovery_count = 0
-        self.discovery_tokens = []
-        self.api_tokens = []
-
-    def _sent_token(self, kwargs):
-        # Como o requests: header por requisição vence o da sessão; ``None`` o remove.
-        headers = kwargs.get("headers") or {}
-        return headers["token"] if "token" in headers else self.session.headers.get("token")
-
-    def __call__(self, _method, url, **kwargs):
-        status = 200
-        if url == PORTAL_URL:
-            self.discovery_count += 1
-            body = '<script src="/assets/main.js"></script>'
-        elif url == MAIN_URL:
-            body = 'import"./config.js";'
-        elif url == CHUNK_URL:
-            # ``None``: a configuração sem token, como o portal a publica desde dezembro de 2026.
-            token = next(self.tokens)
-            propriedade = "" if token is None else f',api_hellsgate_token:"{token}"'
-            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}"{propriedade}}};'
-        else:
-            status = next(self.api_statuses)
-            self.api_tokens.append(self._sent_token(kwargs))
-            body = json.dumps(_page([], acordaos=0))
-        if url in (PORTAL_URL, MAIN_URL, CHUNK_URL):
-            self.discovery_tokens.append(self._sent_token(kwargs))
-
-        response = _Response(body)
-        response.status_code = status
-        response.url = url
-        return response
-
-
 def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=None):
     return {
         "value": {
@@ -127,18 +81,15 @@ def _paginas(n, *, acordaos, por_pagina=10):
     ]
 
 
-def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
+def test_downloads_acordaos_with_zero_based_pagination(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([
         _page([{"tipo": "Acordao", "id": indice} for indice in range(10)], acordaos=11),
         _page([{"tipo": "Acordao", "id": 10}], acordaos=11),
     ])
-    session = requests.Session()
-
     pages = _baixar(
         _inp("dano moral", tamanho_pagina=10),
         request_fn=request,
-        session=session,
     )
 
     api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
@@ -158,9 +109,7 @@ def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
     assert all(call[2]["perfil"] == "busca" for call in api_calls)
     assert api_calls[0][2]["params"]["tipoConsulta"] == "1"
     assert api_calls[0][2]["params"]["termoDeBusca"] == "dano moral"
-    # Sem recusa da API, a configuração do portal não é lida e a consulta vai sem token.
     assert all(call[1].endswith("/consulta") for call in request.calls)
-    assert "token" not in session.headers
     assert len(pages) == 2
 
 
@@ -171,7 +120,6 @@ def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
     _baixar(
         _inp("dano moral", paginas=[1, 3]),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
@@ -199,7 +147,6 @@ def test_single_explicit_page_does_not_expand_integer_page(mocker):
     _baixar(
         _inp("dano moral", paginas=[3]),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
@@ -213,7 +160,6 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
     _baixar(
         _inp("dano moral", tamanho_pagina=10),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
@@ -249,7 +195,6 @@ def test_downloads_decisoes_with_tipo_consulta_2_and_specific_count(mocker):
     pages = _baixar(
         _inp("dano moral", tipo_consulta="DecisaoMonocratica", tamanho_pagina=10),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -264,7 +209,6 @@ def test_explicit_pages_are_one_based_and_empty_results_are_valid(mocker):
     pages = _baixar(
         _inp("termo inexistente", paginas=range(1, 2)),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -290,7 +234,6 @@ def test_rejects_invalid_api_envelopes(response):
         _baixar(
             _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
-            session=requests.Session(),
         )
 
 
@@ -301,7 +244,6 @@ def test_rejects_invalid_json_response():
         _baixar(
             _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
-            session=requests.Session(),
         )
 
 
@@ -326,7 +268,6 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
             data_publicacao_fim="2024-07-19",
         ),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -374,116 +315,55 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
     assert params["periodoDataAte"] == "2024-07-19T23:59:59.9999999"
 
 
-def test_reuses_api_config_across_downloads_on_same_scraper(mocker):
-    """A configuração lida depois de uma recusa vale para as buscas seguintes da instância."""
-    mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["cached-token"], [401, 200, 200])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
+class _StatusDaApi:
+    """A sessão do raspador respondendo com ``statuses``, na ordem, e o corpo de ``paginas`` em cada 200.
 
-    scraper.cjsg_download("primeira busca", paginas=1)
-    scraper.cjsg_download("segunda busca", paginas=1)
+    Mantém a política HTTP real do raspador (``_request_with_retry``).
+    """
 
-    assert request.discovery_count == 1
-    assert request.api_tokens == [None, "cached-token", "cached-token"]
+    def __init__(self, statuses, paginas):
+        self.statuses = iter(statuses)
+        self.paginas = iter(paginas)
+        self.urls: list[str] = []
 
-
-@pytest.mark.parametrize("status", [401, 403])
-def test_unauthorized_api_response_refreshes_config_and_replays_once(status, mocker):
-    mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["renewed-token"], [status, 200])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
-
-    pages = scraper.cjsg_download("dano moral", paginas=1)
-
-    assert isinstance(pages, list)  # sem retomada, as páginas
-    assert pages[0]["success"] is True
-    assert request.discovery_count == 1
-    assert request.api_tokens == [None, "renewed-token"]
-
-
-def test_refresh_sem_token_tira_o_token_antigo_da_sessao(mocker):
-    """A configuração renovada sem token (o portal atual) não deixa o anterior na sessão."""
-    mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["stale-token", None], [401, 200, 401, 200])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
-
-    scraper.cjsg_download("primeira busca", paginas=1)
-    scraper.cjsg_download("segunda busca", paginas=1)
-
-    assert request.api_tokens == [None, "stale-token", "stale-token", None]
-    assert "stale-token" not in request.discovery_tokens
-    assert "token" not in scraper.session.headers
-
-
-def test_failed_config_refresh_keeps_cached_session_token(mocker):
-    mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["stale-token"], [401, 200, 401])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
-    scraper.cjsg_download("primeira busca", paginas=1)
-
-    mocker.patch(
-        "juscraper.courts.tjmt.client._get_api_config",
-        side_effect=TJMTConfigError("configuração de teste indisponível"),
-    )
-
-    with pytest.raises(TJMTConfigError, match="indisponível"):
-        scraper.cjsg_download("segunda busca", paginas=1)
-
-    assert scraper.session.headers["token"] == "stale-token"
+    def __call__(self, _method, url, **_kwargs):
+        self.urls.append(url)
+        status = next(self.statuses)
+        response = _Response(json.dumps(next(self.paginas)) if status == 200 else "")
+        response.status_code = status
+        response.url = url
+        return response
 
 
 @pytest.mark.parametrize(
-    ("api_statuses", "expected_exc"),
-    [
-        ([401, 401], requests.HTTPError),
-        # 403 segue retentável na consulta repetida, pela política comum.
-        ([401, 403, 403, 403], RetryExhaustedError),
-    ],
+    ("status", "expected_exc"),
+    # O 403 é retentável pela política comum, e o 401 não.
+    [(401, requests.HTTPError), (403, RetryExhaustedError)],
 )
-def test_repeated_unauthorized_response_propagates_without_refresh_loop(api_statuses, expected_exc, mocker):
+def test_recusa_da_api_segue_a_politica_http_comum(status, expected_exc, mocker):
+    """Sem leitura da configuração do portal: a recusa da API sobe como as outras falhas HTTP."""
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["renewed-token"], api_statuses)
+    request = _StatusDaApi([status] * 10, [])
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
     with pytest.raises(expected_exc):
         scraper.cjsg_download("dano moral", paginas=1)
 
-    assert request.discovery_count == 1
-    assert request.api_tokens == [None] + ["renewed-token"] * (len(api_statuses) - 1)
+    assert request.urls
+    assert all(url == f"{PRODUCTION_API_URL}/consulta" for url in request.urls)
 
 
-class _PaginasComStatus(_ConfigRefreshRecorder):
-    """O :class:`_ConfigRefreshRecorder` com o corpo de cada página da API, além do status."""
-
-    def __init__(self, session, tokens, api_statuses, paginas):
-        super().__init__(session, tokens, api_statuses)
-        self.paginas = iter(paginas)
-
-    def __call__(self, _method, url, **kwargs):
-        response = super().__call__(_method, url, **kwargs)
-        if url not in (PORTAL_URL, MAIN_URL, CHUNK_URL):
-            response._body = json.dumps(next(self.paginas))  # noqa: SLF001 - a resposta montada no teste
-        return response
-
-
-def test_401_que_persiste_depois_da_pagina_1_vira_coleta_parcial(mocker):
-    """O 401 que persiste depois de renovar a configuração é da sessão do portal, e não credencial de quem usa.
+def test_401_depois_da_pagina_1_vira_coleta_parcial(mocker):
+    """O 401 é da sessão do portal, e não credencial de quem usa (``docs/_dev/falhas.md`` > **Matriz de falhas**).
 
     Com a página 1 baixada, vira ``ColetaParcialError`` com ela, como as
-    demais falhas da página que repetir a chamada pode resolver (a chamada
-    repetida renova a configuração de novo). Antes, subia como o 401 de token.
+    demais falhas da página que repetir a chamada pode resolver.
     """
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    pagina_1, pagina_2, _ = _paginas(3, acordaos=30)
-    request = _PaginasComStatus(
-        scraper.session, ["token-1"], [200, 401, 401], [pagina_1, pagina_2, pagina_2]
-    )
+    pagina_1, _, _ = _paginas(3, acordaos=30)
+    request = _StatusDaApi([200, 401], [pagina_1])
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
     with pytest.raises(ColetaParcialError) as erro:
@@ -492,7 +372,13 @@ def test_401_que_persiste_depois_da_pagina_1_vira_coleta_parcial(mocker):
     assert isinstance(erro.value.__cause__, requests.HTTPError)
     assert erro.value.__cause__.response.status_code == 401
     assert len(erro.value.resultado) == 10
-    assert request.discovery_count == 1
+    assert len(request.urls) == 2
+
+
+def test_perfil_configuracao_nao_existe_mais():
+    """``politica={"configuracao": ...}`` levanta ``ValueError``: o perfil saiu com a leitura da configuração."""
+    with pytest.raises(ValueError, match=r"Perfil HTTP desconhecido.*'configuracao'"):
+        TJMTScraper(politica={"configuracao": {"timeout": 7}})
 
 
 def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):
@@ -515,7 +401,6 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     _baixar(
         _inp("dano moral", paginas=range(1, 2), orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público"),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -543,7 +428,6 @@ def test_publication_date_bounds_are_optional_and_inclusive(start, end, expected
     _baixar(
         _inp("dano moral", paginas=range(1, 2), data_publicacao_inicio=start, data_publicacao_fim=end),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -562,7 +446,6 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
     _baixar(
         _inp("dano moral", paginas=range(1, 2), tipo_processo=tipo_processo),
         request_fn=request,
-        session=requests.Session(),
     )
 
     api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
@@ -605,7 +488,6 @@ def test_accepts_empty_filter_values():
     pages = _baixar(
         _inp("dano moral", paginas=range(1, 2), relator="", orgao_julgador="", tipo_processo="", classe=""),
         request_fn=request,
-        session=requests.Session(),
     )
 
     assert pages[0]["value"]["resultados"] == []
@@ -619,7 +501,6 @@ def test_rejects_boolean_count(count):
         _baixar(
             _inp("dano moral", paginas=range(1, 2)),
             request_fn=request,
-            session=requests.Session(),
         )
 
 
@@ -636,7 +517,6 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
         pages = _baixar(
             _inp("dano moral", auto_chunk=False, tamanho_pagina=100),
             request_fn=request,
-            session=requests.Session(),
         )
 
     indices = [call[2]["params"]["indicePagina"] for call in _api_calls(request)]
@@ -652,7 +532,6 @@ def test_paginas_none_no_teto_exato_nao_avisa(mocker):
     pages = _baixar(
         _inp("dano moral", tamanho_pagina=100),
         request_fn=request,
-        session=requests.Session(),
     )
 
     assert len(pages) == 100
@@ -669,7 +548,6 @@ def test_pagina_alem_do_teto_falha_antes_da_rede(tamanho, paginas, ultima):
         _baixar(
             _inp("dano moral", paginas=paginas, tamanho_pagina=tamanho),
             request_fn=_NoNetwork(),
-            session=requests.Session(),
         )
 
 
@@ -680,7 +558,6 @@ def test_ultima_pagina_dentro_do_teto_e_baixada(mocker):
     _baixar(
         _inp("dano moral", paginas=[1000], tamanho_pagina=10),
         request_fn=request,
-        session=requests.Session(),
     )
 
     assert [call[2]["params"]["indicePagina"] for call in _api_calls(request)] == [999]

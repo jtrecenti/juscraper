@@ -19,7 +19,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmt import download
 from tests._helpers import PortalComTeto, load_sample, pasta_da_retomada
-from tests.tjmt.test_cjsg_contract import API_URL, HOME_URL
+from tests.tjmt.test_cjsg_contract import API_URL
 
 TETO = 10
 HOJE = "2025-03-31"
@@ -36,7 +36,7 @@ def _resultados() -> list[dict]:
 
 @pytest.fixture
 def portal(mocker):
-    """Registra a configuração e o portal de mentira; devolve as consultas recebidas.
+    """Registra o portal de mentira; devolve as consultas recebidas.
 
     ``portal.falhar`` recebe um predicado dos parâmetros: a consulta que o satisfaz cai sem resposta.
     """
@@ -79,8 +79,6 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(por
     assert portal.pedidos[1]["periodoDataAte"] == f"{HOJE}T23:59:59.9999999"
     assert min(consulta["periodoDataDe"] for consulta in portal.pedidos[1:]) == "1990-01-01"
     assert all(consulta["termoDeBusca"] == "dano moral" for consulta in portal.pedidos)
-    # Sem recusa da API, a configuração (home e scripts) não é lida em janela nenhuma.
-    assert not any(chamada.request.url == HOME_URL for chamada in responses.calls)
 
 
 def test_datas_de_quem_chamou_limitam_a_divisao(portal):

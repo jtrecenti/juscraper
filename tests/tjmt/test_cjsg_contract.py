@@ -90,7 +90,7 @@ def test_cjsg_typical_com_paginacao(mocker):
     api_request = next(
         call.request for call in responses.calls if url_enviada(call.request).startswith(API_URL)
     )
-    # O portal não publica token desde dezembro de 2026: sem recusa da API, a configuração não é lida.
+    # O portal não publica token desde dezembro de 2026, e a busca não lê a página nem os scripts dele.
     assert "Token" not in api_request.headers
     assert not any(url_enviada(call.request).startswith(HOME_URL) for call in responses.calls)
 
