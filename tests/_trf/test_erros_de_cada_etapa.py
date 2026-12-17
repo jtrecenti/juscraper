@@ -29,7 +29,7 @@ from juscraper.courts._trf.download import (
 from juscraper.courts.trf5.client import TRF5Scraper
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
-from tests.trf5.test_cpopg_pecas_contract import _peca_redirecionada_ao_login
+from tests.trf5._cpopg import _peca_redirecionada_ao_login
 
 BASE = TRF5Scraper.BASE_URL
 LIST_URL = BASE + LISTVIEW_PATH
