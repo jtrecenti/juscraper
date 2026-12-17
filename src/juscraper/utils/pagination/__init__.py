@@ -32,6 +32,7 @@ from .laco import (
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
     nota_das_paginas_nao_lidas,
+    paginas_restantes,
 )
 from .retomada import (
     PastaDeRetomada,
@@ -90,6 +91,7 @@ __all__ = [
     "pagina_pedida",
     "paginas_declaradas_json",
     "paginas_no_intervalo",
+    "paginas_restantes",
     "paginas_unicas",
     "parse_page_number",
     "recusar_alem_do_teto",
