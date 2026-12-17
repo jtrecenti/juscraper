@@ -389,11 +389,7 @@ def test_parse_cita_o_download(module_path, class_name, parse_method, download_m
 #: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
 #: Só entra aqui o que não tem filtros a conferir contra um schema; método com
 #: schema entra no mapa ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro``.
-SEM_PARIDADE: dict[tuple[str, str, str], str] = {
-    ("juscraper.courts.trf1.client", "TRF1Scraper", "cpopg_parse"): (
-        "o **kwargs só recebe o alias deprecado htmls; não há filtro nem schema de entrada"
-    ),
-}
+SEM_PARIDADE: dict[tuple[str, str, str], str] = {}
 
 
 def _metodos_com_kwargs() -> set[tuple[str, str, str]]:

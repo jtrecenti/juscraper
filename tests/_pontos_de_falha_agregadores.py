@@ -1,4 +1,4 @@
-"""Harnesses da matriz de falhas: os agregadores (DataJud, Falcão, JusBR e PDPJ).
+"""Harnesses da matriz de falhas: os agregadores (DataJud, JusBR e PDPJ).
 
 Padrão em ``tests/_pontos_de_falha_core.py``: cada entrada de :data:`PONTOS`
 é ``"<módulo>:<função qualificada>"`` de um ``except`` que classifica e um
@@ -129,52 +129,47 @@ _PROC = "10029886420194014100"
 _OUTRO = "00000011120248260100"
 
 
-def _pdpj(monkeypatch: pytest.MonkeyPatch, responder: Callable[[str], requests.Response]) -> tuple[Any, list[str]]:
-    """O raspador do PDPJ com o pedido trocado: a URL de ``_OUTRO`` vai a ``responder``; a de ``_PROC`` levanta."""
+def _lote_pdpj(
+    exc: BaseException,
+    monkeypatch: pytest.MonkeyPatch,
+    responder: Callable[[str], requests.Response],
+    chamar: Callable[[Any], object],
+) -> str:
+    """O primeiro processo levanta a amostra. O pedido do segundo diz se o lote seguiu."""
     scraper = jus.scraper("pdpj", sleep_time=0)
     scraper.auth(_PDPJ_TOKEN)
     pedidos: list[str] = []
 
     def pedir(_metodo: str, url: str, **_kwargs: Any) -> requests.Response:
         pedidos.append(url)
+        if _PROC in url:
+            raise exc
         return responder(url)
 
     monkeypatch.setattr(scraper, "_request_with_retry", pedir)
-    return scraper, pedidos
+    with sem_espera_nem_aviso(monkeypatch):
+        subiu = sobe_ou(exc, lambda: chamar(scraper))
+    return subiu or (LINHA if any(_OUTRO in url for url in pedidos) else ENCERRA)
 
 
 def _pdpj_consultar_processo(
     exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> str:
-    """``cpopg`` de dois CNJs; o 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
-
     def responder(url: str) -> requests.Response:
-        if _PROC in url:
-            raise exc
         return _resposta(url, load_sample("pdpj", "cpopg/processo_encontrado.json"))
 
-    scraper, pedidos = _pdpj(monkeypatch, responder)
-    with sem_espera_nem_aviso(monkeypatch):
-        subiu = sobe_ou(exc, lambda: scraper.cpopg([_PROC, _OUTRO]))
-    return subiu or (LINHA if any(_OUTRO in url for url in pedidos) else ENCERRA)
+    return _lote_pdpj(exc, monkeypatch, responder, lambda scraper: scraper.cpopg([_PROC, _OUTRO]))
 
 
 def _pdpj_buscar_conteudo(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """``download_documents`` de dois processos; o texto do 1º levanta ``exc``. O do 2º diz se o lote seguiu."""
-
     def responder(url: str) -> requests.Response:
-        if _PROC in url:
-            raise exc
         return _resposta(url, "texto", content_type="text/plain")
 
-    scraper, pedidos = _pdpj(monkeypatch, responder)
     docs = pd.DataFrame([
         {"processo": _PROC, "numero_processo": _PROC, "id_documento": "doc-a"},
         {"processo": _OUTRO, "numero_processo": _OUTRO, "id_documento": "doc-b"},
     ])
-    with sem_espera_nem_aviso(monkeypatch):
-        subiu = sobe_ou(exc, lambda: scraper.download_documents(docs))
-    return subiu or (LINHA if any(_OUTRO in url for url in pedidos) else ENCERRA)
+    return _lote_pdpj(exc, monkeypatch, responder, lambda scraper: scraper.download_documents(docs))
 
 
 def _paginar_pesquisa(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:

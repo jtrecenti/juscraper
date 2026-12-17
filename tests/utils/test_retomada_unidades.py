@@ -126,6 +126,18 @@ def test_encerramento_deixa_os_seguintes_fora_da_pasta_e_a_retomada_os_pede(tmp_
     assert _motivos(tabela_da_retomada(caminho, _ler, tribunal="TESTE", metodo="cpopg")) == [None] * 4
 
 
+def test_bloqueio_na_retomada_conta_apenas_os_pendentes(tmp_path):
+    _baixar_lote(tmp_path, PROCESSOS, _Fonte({"a": "timeout", "c": "timeout", "d": MOTIVO_NAO_ENCONTRADO}))
+    fonte = _Fonte({"a": MOTIVO_BLOQUEIO_ANTI_BOT})
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar_lote(tmp_path, PROCESSOS, fonte)
+    assert fonte.pedidos == ["a"]
+    causa = erro.value.__cause__
+    assert isinstance(causa, LoteEncerradoError)
+    assert causa.sem_consulta == 1
+    assert _motivos(erro.value.resultado) == [MOTIVO_BLOQUEIO_ANTI_BOT, None, "timeout", MOTIVO_NAO_ENCONTRADO]
+
+
 def test_item_que_o_encerramento_deixou_sem_consulta_volta_mesmo_sem_motivo(tmp_path):
     """``encerrar`` pode parar o lote numa consulta sem falha: os seguintes saem sem motivo e voltam na retomada."""
     with pytest.raises(ColetaParcialError, match="critério de encerramento, e 2 item"):

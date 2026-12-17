@@ -36,7 +36,10 @@ class _RecriaSemInit(Exception):
 
     def __reduce__(self) -> tuple[object, ...]:
         """Recria o erro com ``args``, atributos e causa, sem o ``__init__``."""
-        return (_recriar_sem_init, (type(self), *self.args), (self.__dict__, self.__cause__))
+        return (_recriar_sem_init, (type(self), *self.args), (self._atributos_para_pickle(), self.__cause__))
+
+    def _atributos_para_pickle(self) -> dict[str, object]:
+        return self.__dict__
 
     def __setstate__(self, state: object) -> None:
         """Restaura também pickles anteriores, cujo estado era só o dicionário."""
@@ -612,22 +615,20 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
         ler = self._ler_resultado
         self._ler_resultado = lambda: ajuste(ler())
 
-    def __reduce__(self) -> tuple[object, ...]:
+    def _atributos_para_pickle(self) -> dict[str, object]:
         """Lê o ``resultado`` antes: a função que o lê não vai no pickle.
 
         Se a leitura falha, o erro vai assim mesmo, e o ``resultado`` da cópia
         levanta essa falha: a falha da página não se perde no pickle.
         """
-        recriar, args, (atributos, causa) = cast(
-            "tuple[object, object, tuple[dict[str, object], BaseException | None]]", super().__reduce__()
-        )
-        atributos = {nome: valor for nome, valor in atributos.items() if nome != "_ler_resultado"}
-        if "resultado" not in atributos:
+        atributos = vars(self).copy()
+        if "_ler_resultado" in atributos:
+            del atributos["_ler_resultado"]
             try:
                 atributos["resultado"] = self.resultado
             except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
                 atributos["_ler_resultado"] = partial(_relancar, falha.with_traceback(None))
-        return recriar, args, (atributos, causa)
+        return atributos
 
 
 def causa_original(exc: BaseException) -> BaseException:
