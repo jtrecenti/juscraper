@@ -15,7 +15,7 @@ isso o pedido leva ``casChecked=true`` em todo tribunal desta rota: é o
 parâmetro com que o próprio eSAJ volta ao acesso anônimo.
 
 No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
-``casChecked`` (sondas de 2026-11-28 e 2026-12-16); o TJAC baixa o acórdão pela
+``casChecked`` (sondas de 2026-11-28 e 2026-12-16); os três baixam o acórdão pela
 movimentação do processo, em :mod:`.acordao`. Por isso a resposta só é gravada
 quando começa por ``%PDF-``.
 """
