@@ -144,7 +144,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
 
-*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
 
 ## 3. "Sucesso" que esconde uma falha
 
@@ -215,13 +215,13 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 ### Ordem que se embaralha entre as páginas
 
-**O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos.
+**O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos. No buscador de jurisprudência do eproc do TJSP, a única ordem é "mais recentes", e as decisões do mesmo dia empatam: numa busca de 1.998 decisões de segundo grau, a página 2 (de 100) repetiu 16 decisões da página 1 (16/12/2026).
 
 **Por que passa despercebido.** O total bate, e toda página vem cheia.
 
 **O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão). O juscraper ordena a coleta completa por um critério estável (número do documento ou data).
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela.
 
 ### Página que se repete
 
@@ -340,7 +340,7 @@ A soma dos dois buscadores volta perto do nível de 2025: quem pesquisa só no e
 
 As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc, de seis dias entre outubro e dezembro de 2026 (72 de primeiro grau, 36 do Colégio Recursal e 36 de segundo grau), nenhuma estava no eSAJ. Dos 25 processos antigos levados ao eproc (com número anterior a ele), 4 ainda tinham no eSAJ alguma decisão anterior à migração, de 2021 a 2025, e nenhuma posterior. Como controle, 45 decisões do eSAJ do mesmo período, buscadas do mesmo modo, foram todas encontradas. Os dois buscadores podem não contar do mesmo modo (o do eproc conta documentos), por isso a comparação de volumes é aproximada.
 
-*Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O juscraper ainda não busca no eproc. O `cjpg` e o `cjsg` do TJSP avisam quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
+*Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
 ### Resposta que pesa mais que o conteúdo
 
