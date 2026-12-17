@@ -11,7 +11,7 @@ import sys
 import requests
 
 from juscraper.courts.tjes.download import BASE_URL, _build_params
-from juscraper.courts.tjes.parse import CJPG_CORE, DEFAULT_CORE
+from juscraper.courts.tjes.parse import CJPG_CORE
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
 
 from ._util import dump, samples_dir_for, sessao_de_captura
@@ -19,8 +19,10 @@ from ._util import dump, samples_dir_for, sessao_de_captura
 logger = logging.getLogger(__name__)
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str, *, core: str) -> None:
-    inp = InputCJPGTJES(pesquisa=pesquisa) if core == CJPG_CORE else InputCJSGTJES(pesquisa=pesquisa, core=core)
+def _capture(
+    session: requests.Session, dest, inp: InputCJSGTJES | InputCJPGTJES, pagina: int, filename: str
+) -> None:
+    core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
     params = _build_params(inp, pagina, core)
     response = session.get(f"{BASE_URL}/search", params=params, timeout=30)
     response.raise_for_status()
@@ -29,8 +31,8 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
 
 
 def _capture_monocratica(session: requests.Session) -> None:
-    dest = samples_dir_for("tjes", "cjsg")
-    _capture(session, dest, "dano moral", 1, "results_pje2g_mono_page_01.json", core="pje2g_mono")
+    inp = InputCJSGTJES(pesquisa="dano moral", core="pje2g_mono")
+    _capture(session, samples_dir_for("tjes", "cjsg"), inp, 1, "results_pje2g_mono_page_01.json")
 
 
 def main() -> None:
@@ -44,15 +46,15 @@ def main() -> None:
         return
 
     cjsg_dest = samples_dir_for("tjes", "cjsg")
-    _capture(session, cjsg_dest, "dano moral", 1, "results_normal_page_01.json", core=DEFAULT_CORE)
-    _capture(session, cjsg_dest, "dano moral", 2, "results_normal_page_02.json", core=DEFAULT_CORE)
-    _capture(session, cjsg_dest, "mandado de seguranca", 1, "single_page.json", core=DEFAULT_CORE)
-    _capture(session, cjsg_dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json", core=DEFAULT_CORE)
+    _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="dano moral"), 1, "results_normal_page_01.json")
+    _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="dano moral"), 2, "results_normal_page_02.json")
+    _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="mandado de seguranca"), 1, "single_page.json")
+    _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="juscraper_probe_zero_hits_xyzqwe"), 1, "no_results.json")
     _capture_monocratica(session)
 
     cjpg_dest = samples_dir_for("tjes", "cjpg")
-    _capture(session, cjpg_dest, "obrigacao de fazer", 1, "results_normal_page_01.json", core=CJPG_CORE)
-    _capture(session, cjpg_dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json", core=CJPG_CORE)
+    _capture(session, cjpg_dest, InputCJPGTJES(pesquisa="obrigacao de fazer"), 1, "results_normal_page_01.json")
+    _capture(session, cjpg_dest, InputCJPGTJES(pesquisa="juscraper_probe_zero_hits_xyzqwe"), 1, "no_results.json")
 
 
 if __name__ == "__main__":
