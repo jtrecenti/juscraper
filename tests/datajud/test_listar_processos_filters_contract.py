@@ -1,8 +1,7 @@
 """Filters propagation for ``DatajudScraper.listar_processos`` (issue #140).
 
 DataJud has no deprecated aliases (item 7, "Cobertura mínima de aliases
-deprecados", of the checklist in ``CONTRIBUTING.md`` > **Adding a new
-tribunal** is N/A here): the API is recent and was designed with
+deprecados", of the checklist in ``docs/_dev/novo-raspador.md`` is N/A here): the API is recent and was designed with
 the canonical names from day one.
 
 ``InputListarProcessosDataJud`` is wired into the client — unknown

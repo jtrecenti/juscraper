@@ -3,7 +3,7 @@
 Cobrem o que os contratos por tribunal não alcançam: os GETs das páginas
 seguintes na aba de decisões monocráticas, cujos samples reais cabem todos em
 uma página, a primeira página gravada em busca sem resultado, a conferência de
-cada página baixada (``CONTRIBUTING.md`` > **Conferência de cada resposta**) e
+cada página baixada (``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**) e
 o tamanho de página de cada tribunal.
 """
 from __future__ import annotations

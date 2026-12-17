@@ -53,7 +53,7 @@ dependencies = [
     # versão, texto ausente sai como None nos métodos públicos, por
     # BaseScraper.__init_subclass__ (core/base.py).
     "cssselect>=1.2",
-    # Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das dependências.
+    # Piso medido na perna dos pisos: docs/_dev/ci.md > Pisos das dependências.
     "lxml>=6.0",
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
@@ -105,7 +105,7 @@ navegador = [
 ]
 tls = [
     # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
-    # que não respondem ao `requests`. Piso medido na perna dos pisos: CONTRIBUTING.md > Pisos das
+    # que não respondem ao `requests`. Piso medido na perna dos pisos: docs/_dev/ci.md > Pisos das
     # dependências.
     "curl_cffi>=0.7.3",
 ]
@@ -264,7 +264,7 @@ force-exclude = true
 
 [tool.ruff.lint]
 # Preview só para as regras de espaço do pycodestyle, pelo código exato no select
-# (CONTRIBUTING.md > Gate de tipos, item 3).
+# (docs/_dev/lint-e-tipos.md > Gate de tipos, item 3).
 preview = true
 explicit-preview-rules = true
 select = [
@@ -350,7 +350,7 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict_equality = true
-# `# type: ignore` sem código reprova (CONTRIBUTING.md > Gate de tipos).
+# `# type: ignore` sem código reprova (docs/_dev/lint-e-tipos.md > Gate de tipos).
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
@@ -381,7 +381,7 @@ filterwarnings = [
     # Busca do TJPR com decisões recentes traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
 ]
-# Prazo por teste (pytest-timeout); ver CONTRIBUTING.md > CI da suíte offline.
+# Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
 timeout = 300
 
 [tool.coverage.run]

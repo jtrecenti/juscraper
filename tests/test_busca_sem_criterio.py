@@ -1,6 +1,6 @@
 """Guarda da recusa antes da rede: a busca sem critério no portal que a recusa.
 
-Regra em ``CONTRIBUTING.md`` > **Recusa e bloqueio do portal**. Todo endpoint
+Regra em ``docs/_dev/recusa-e-sessao.md`` > **Recusa e bloqueio do portal**. Todo endpoint
 de busca com ``pesquisa`` (os ``Input*`` de ``tests/schemas/_registro.py``)
 está num dos grupos:
 
@@ -89,7 +89,7 @@ def test_busca_sem_criterio_e_recusada_antes_da_rede(par, mocker):
             pytest.fail(
                 f"{par.id}: a busca sem critério saiu {type(exc).__name__} ({exc}). Se o portal a aceita, "
                 "ponha o endpoint em ACEITA_SEM_CRITERIO com a sondagem; se a recusa, confira no schema "
-                "(exigir_algum_criterio), como em CONTRIBUTING.md > Recusa e bloqueio do portal."
+                "(exigir_algum_criterio), como em docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal."
             )
         else:
             pytest.fail(f"{par.id}: a busca sem critério não levantou ValueError")
