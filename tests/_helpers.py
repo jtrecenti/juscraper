@@ -577,6 +577,28 @@ class PortalComTeto:
         self.pedidos.append(pedido)
 
 
+class CasoAutoChunk(NamedTuple):
+    """Um portal de mentira com teto, para os contratos de ``tests/test_auto_chunk_contract.py``.
+
+    ``portal(mocker)`` é o gerador do portal (o corpo da fixture ``portal`` do
+    tribunal), que entrega o ``PortalComTeto`` com os pedidos recebidos.
+    ``campo`` é a data da divisão (``data_julgamento`` ou ``data_publicacao``)
+    e ``datas(pedido)`` lê do pedido o início e o fim da janela, como ``date``.
+    ``janela`` são os filtros da busca limitada por quem chama e as linhas que
+    ela dá; ``teto``, os filtros da busca com ``auto_chunk=False``, o aviso, as
+    linhas e os pedidos dela; ``falha``, o predicado do pedido que cai e os
+    filtros da busca dividida em que ele cai.
+    """
+
+    sigla: str
+    portal: Callable[[Any], Iterator[PortalComTeto]]
+    campo: str
+    datas: Callable[[Any], tuple[date, date]]
+    janela: tuple[dict[str, Any], int] | None
+    teto: tuple[dict[str, Any], str, int, int] | None
+    falha: tuple[Callable[[Any], bool], dict[str, Any]]
+
+
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
     """As unidades gravadas na pasta de ``retomada`` e o fim da divisão fixado no banco.
 
@@ -590,6 +612,47 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
         linha = con.execute("SELECT valor FROM meta WHERE chave = 'fim_divisao'").fetchone()
     fim_divisao = json.loads(linha[0]) if linha is not None else None
     return [(str(parte), int(numero)) for parte, numero in unidades], fim_divisao
+
+
+def levantar(erro: BaseException) -> Callable[[PreparedRequest], tuple[int, dict[str, str], str]]:
+    """O callback do ``responses`` que levanta ``erro``: o ``body=`` só levanta ``Exception``, e não o Ctrl-C."""
+
+    def callback(_pedido: PreparedRequest) -> tuple[int, dict[str, str], str]:
+        raise erro
+
+    return callback
+
+
+def _identidade(valor: Any) -> Any:
+    return valor
+
+
+class LoteRetomavel(NamedTuple):
+    """Uma consulta por item com ``retomada=``, para os contratos de ``tests/test_retomada_contract.py``.
+
+    ``registrar(item, erro)`` registra as respostas do item; com ``erro``, o
+    pedido dele levanta ``erro``. ``pedidos()`` devolve os itens pedidos, na
+    ordem. ``consultar(itens, retomada)`` chama o método composto; ``baixar`` e
+    ``ler`` são o par de download e parse (no método sem par, o próprio
+    ``consultar`` e a identidade). ``aviso`` é o que toda chamada avisa (a falha
+    definitiva entre os ``itens``), ``recusa`` o parâmetro que a pasta recusa
+    com os itens em outra ordem, ``normalizar`` o que tira da saída antes de
+    compará-la à da coleta sem pasta, e ``conferir`` olha o que a pasta grava.
+    ``interrupcao`` é a falha que derruba o lote no último item (o Ctrl-C, ou
+    outra que propaga, como a instalação quebrada).
+    """
+
+    itens: list[Any]
+    registrar: Callable[..., None]
+    pedidos: Callable[[], list[Any]]
+    consultar: Callable[[list[Any], Path | None], Any]
+    baixar: Callable[[list[Any], Path], Any] | None = None
+    ler: Callable[[Any], Any] = _identidade
+    aviso: str | None = None
+    recusa: str = "id_cnj"
+    normalizar: Callable[[Any], Any] = _identidade
+    conferir: Callable[[Any], None] = _identidade
+    interrupcao: BaseException = KeyboardInterrupt()
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:

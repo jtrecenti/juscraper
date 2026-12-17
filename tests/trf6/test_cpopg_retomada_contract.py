@@ -1,54 +1,54 @@
-"""Contrato da retomada no ``cpopg`` do TRF6: cada CNJ vai para a pasta como a linha do ``cpopg``."""
+"""Contrato da retomada no ``cpopg`` do TRF6: cada CNJ vai para a pasta como a linha do ``cpopg``.
+
+O lote entra no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``).
+"""
 
 from __future__ import annotations
 
+from pathlib import Path
+from urllib.parse import parse_qs
+
 import pandas as pd
-import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PastaRecusadaError
-from tests.trf6._mock import POST_URL, busca, form
-
-pytestmark = pytest.mark.usefixtures("fake_captcha_solver")
+from juscraper.courts.trf6 import download
+from juscraper.utils.cnj import clean_cnj
+from tests._helpers import LoteRetomavel, corpo_enviado, levantar
+from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, form
 
 CNJ_CUMPRIMENTO = "00000000020994060000"
 CNJ_NORMAL = "10052295520234063801"
-CNJS = [CNJ_CUMPRIMENTO, CNJ_NORMAL]
+AMOSTRAS = {CNJ_CUMPRIMENTO: "detail_cumprimento_sentenca.html", CNJ_NORMAL: "detail_normal.html"}
 
 
-def _consulta(sample: str) -> None:
+def _registrar(cnj: str, falha: BaseException | None = None) -> None:
+    """O formulário e a busca do CNJ, respondidos na ordem do registro; com ``falha``, a busca levanta."""
     form()
-    busca(f"cpopg/{sample}")
+    if falha is not None:
+        responses.add_callback(responses.POST, POST_URL, callback=levantar(falha))
+    else:
+        busca(f"cpopg/{AMOSTRAS[cnj]}")
 
 
-def _interromper(_request):
-    raise KeyboardInterrupt
+def _buscados() -> list[str]:
+    """Os CNJs pedidos à busca, na ordem."""
+    corpos = [parse_qs(corpo_enviado(chamada.request)) for chamada in responses.calls]
+    return [clean_cnj(corpo["txtNumProcesso"][0]) for corpo in corpos if "txtNumProcesso" in corpo]
 
 
-@responses.activate
-def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) -> None:
+def lote_retomavel(_tmp_path: Path, mocker) -> LoteRetomavel:
+    """O ``cpopg`` no contrato compartilhado da retomada por item."""
+    mocker.patch.object(download, "solve_captcha", return_value=FAKE_CAPTCHA)
     trf6 = jus.scraper("trf6", sleep_time=0)
-    _consulta("detail_cumprimento_sentenca.html")
-    form()
-    responses.add_callback(responses.POST, POST_URL, callback=_interromper)
-    pasta = tmp_path / "retomada"
-    with pytest.raises(KeyboardInterrupt):
-        trf6.cpopg(CNJS, retomada=pasta)
-    assert trf6.cpopg_parse(str(pasta))["id_cnj"].tolist() == [CNJ_CUMPRIMENTO]
 
-    responses.reset()
-    _consulta("detail_normal.html")
-    resultado = trf6.cpopg(CNJS, retomada=pasta)
-    assert len(responses.calls) == 2  # formulário e busca do 2º CNJ
+    def conferir(lida: pd.DataFrame) -> None:
+        assert lida["id_cnj"].tolist() == list(AMOSTRAS)
+        assert lida["processo"].tolist()[1] == "1005229-55.2023.4.06.3801"
 
-    _consulta("detail_cumprimento_sentenca.html")
-    _consulta("detail_normal.html")
-    sem_pasta = trf6.cpopg(CNJS)
-    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-    assert resultado["processo"].tolist()[1] == "1005229-55.2023.4.06.3801"
-
-    responses.reset()
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        trf6.cpopg(CNJS[::-1], retomada=pasta)
-    assert not responses.calls
+    return LoteRetomavel(
+        list(AMOSTRAS), _registrar, _buscados,
+        consultar=lambda cnjs, pasta: trf6.cpopg(cnjs, retomada=pasta),
+        baixar=lambda cnjs, pasta: trf6.cpopg_download(cnjs, retomada=pasta),
+        ler=trf6.cpopg_parse, conferir=conferir,
+    )

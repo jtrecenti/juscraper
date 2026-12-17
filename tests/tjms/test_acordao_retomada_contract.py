@@ -15,19 +15,17 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PastaRecusadaError
-from tests._helpers import PDF_FALSO, load_sample_bytes
+from tests._helpers import PDF_FALSO, LoteRetomavel, levantar, load_sample_bytes
 from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _cjsg
 
 
 def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
-    responses.add(
-        responses.GET,
-        GET_ARQUIVO,
-        body=body,
-        content_type=content_type,
-        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO})],
-    )
+    """O PDF do acórdão; com uma exceção no ``body``, o pedido dele a levanta."""
+    match = [query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO})]
+    if isinstance(body, BaseException):
+        responses.add_callback(responses.GET, GET_ARQUIVO, callback=levantar(body), match=match)
+    else:
+        responses.add(responses.GET, GET_ARQUIVO, body=body, content_type=content_type, match=match)
 
 
 def _pedidos() -> list[str]:
@@ -42,43 +40,30 @@ def tjms(tmp_path, mocker):
 
 @pytest.fixture
 def cjsg():
+    return _cjsg_com_quatro_acordaos()
+
+
+def _cjsg_com_quatro_acordaos():
     """As duas linhas reais do cjsg, duas vezes, com códigos distintos: quatro acórdãos."""
     linhas = pd.concat([_cjsg(), _cjsg()], ignore_index=True)
     return linhas.assign(cd_acordao=[f"{codigo}{n}" for n, codigo in enumerate(linhas.cd_acordao)])
 
 
-def _interromper(_request):
-    raise KeyboardInterrupt
+def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
+    """O ``baixar_acordaos`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``).
 
+    Os itens são os códigos dos acórdãos; a tabela do cjsg vai com as linhas na ordem deles.
+    """
+    tjms = jus.scraper("tjms", download_path=str(tmp_path / "pdfs"))
+    por_codigo = _cjsg_com_quatro_acordaos().set_index("cd_acordao", drop=False)
 
-@responses.activate
-def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjms, cjsg, tmp_path):
-    """O Ctrl-C sobe como veio, com a pasta numa nota; a chamada repetida pede só o que falta."""
-    codigos = cjsg.cd_acordao.tolist()
-    _registrar(codigos[0])
-    _registrar(codigos[1])
-    responses.add_callback(
-        responses.GET,
-        GET_ARQUIVO,
-        callback=_interromper,
-        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
-    )
-    pasta = tmp_path / "retomada"
+    def consultar(codigos: list[str], pasta: Path | None) -> pd.DataFrame:
+        return tjms.baixar_acordaos(por_codigo.loc[codigos].reset_index(drop=True), retomada=pasta)
 
-    with pytest.raises(KeyboardInterrupt) as erro:
-        tjms.baixar_acordaos(cjsg, retomada=pasta)
-    assert any(str(pasta) in nota for nota in erro.value.__notes__)
+    def conferir(lida: pd.DataFrame) -> None:
+        assert all(Path(caminho).read_bytes() == PDF_FALSO for caminho in lida["caminho_acordao"])
 
-    responses.reset()
-    for codigo in codigos[2:]:
-        _registrar(codigo)
-    resultado = tjms.baixar_acordaos(cjsg, retomada=pasta)
-
-    assert _pedidos() == codigos[2:]
-    for codigo in codigos[:2]:
-        _registrar(codigo)
-    sem_pasta = tjms.baixar_acordaos(cjsg)
-    pd.testing.assert_frame_equal(resultado, sem_pasta.reset_index(drop=True), check_dtype=False)
+    return LoteRetomavel(por_codigo.index.tolist(), _registrar, _pedidos, consultar, recusa="linhas", conferir=conferir)
 
 
 @responses.activate
@@ -106,19 +91,6 @@ def test_falha_definitiva_fica_e_a_passageira_e_pedida_de_novo(tjms, cjsg, tmp_p
 
 
 @responses.activate
-def test_outra_tabela_e_recusada_antes_de_pedir(tjms, cjsg, tmp_path):
-    for codigo in cjsg.cd_acordao:
-        _registrar(codigo)
-    pasta = tmp_path / "retomada"
-    tjms.baixar_acordaos(cjsg, retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="linhas"):
-        tjms.baixar_acordaos(cjsg.iloc[::-1], retomada=pasta)
-    assert not responses.calls
-
-
-@responses.activate
 def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_path):
     """A tabela do cjsg gravada em CSV e lida de volta é a mesma busca: a retomada pede só o que falta.
 
@@ -131,12 +103,7 @@ def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_p
     codigos = cjsg.cd_acordao.tolist()
     _registrar(codigos[0])
     _registrar(codigos[1])
-    responses.add_callback(
-        responses.GET,
-        GET_ARQUIVO,
-        callback=_interromper,
-        match=[query_param_matcher({"cdAcordao": codigos[2], "cdForo": CD_FORO})],
-    )
+    _registrar(codigos[2], body=KeyboardInterrupt())
     pasta = tmp_path / "retomada"
     with pytest.raises(KeyboardInterrupt):
         tjms.baixar_acordaos(cjsg, retomada=pasta)
@@ -154,15 +121,3 @@ def test_a_mesma_tabela_lida_de_csv_retoma_a_pasta_da_original(tjms, cjsg, tmp_p
     assert segunda["motivo_falha"].tolist() == [None, None, None, "entrada_invalida"]
     # As colunas dos códigos ficam como o CSV as leu, sem o texto da primeira sessão no meio dos números.
     pd.testing.assert_frame_equal(segunda[["cd_acordao", "cd_foro"]], de_csv[["cd_acordao", "cd_foro"]])
-
-
-@responses.activate
-def test_completa_nao_pede_nada(tjms, cjsg, tmp_path):
-    for codigo in cjsg.cd_acordao:
-        _registrar(codigo)
-    pasta = tmp_path / "retomada"
-    primeira = tjms.baixar_acordaos(cjsg, retomada=pasta)
-    responses.reset()
-
-    pd.testing.assert_frame_equal(tjms.baixar_acordaos(cjsg, retomada=pasta), primeira)
-    assert not responses.calls

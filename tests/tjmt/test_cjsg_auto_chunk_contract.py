@@ -18,7 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmt import download
-from tests._helpers import PortalComTeto, load_sample, pasta_da_retomada
+from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample, pasta_da_retomada
 from tests.tjmt.test_cjsg_contract import API_URL, HOME_URL, _add_config
 
 TETO = 10
@@ -34,9 +34,8 @@ def _resultados() -> list[dict]:
     return resultados
 
 
-@pytest.fixture
-def portal(mocker):
-    """Registra a configuração e o portal de mentira; devolve as consultas recebidas.
+def _portal(mocker):
+    """Registra a configuração e o portal de mentira; entrega o estado com as consultas recebidas.
 
     ``portal.falhar`` recebe um predicado dos parâmetros: a consulta que o satisfaz cai sem resposta.
     """
@@ -69,11 +68,27 @@ def portal(mocker):
         yield estado
 
 
+portal = pytest.fixture(_portal, name="portal")
+AUTO_CHUNK = CasoAutoChunk(
+    "tjmt", _portal, "data_publicacao",
+    datas=lambda params: (
+        date.fromisoformat(params["periodoDataDe"]), date.fromisoformat(params["periodoDataAte"][:10])
+    ),
+    janela=({"data_publicacao_inicio": "13/03/2025", "data_publicacao_fim": "18/03/2025"}, 16),
+    teto=({}, "o portal só entrega as 1 primeiras", 10, 1),
+    falha=(
+        lambda params: params.get("periodoDataAte", "")[:10] == "2025-03-13",
+        {"data_publicacao_inicio": "01/03/2025", "data_publicacao_fim": "31/03/2025"},
+    ),
+)
+
+
 def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(portal):
     with pytest.warns(UserWarning, match="TJMT: a busca tem 20 resultados.*dividida por data_publicacao") as avisos:
-        df = jus.scraper("tjmt").cjsg("dano moral")
+        df = jus.scraper("tjmt").cjsg("dano moral", tamanho_pagina=5)
 
     assert len(df) == 20
+    assert {consulta["quantidadePagina"] for consulta in portal.pedidos} == {"5"}
     assert df["uuid"].is_unique
     assert len(avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, com o fim no último segundo do dia.
@@ -83,44 +98,6 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(por
     assert all(consulta["termoDeBusca"] == "dano moral" for consulta in portal.pedidos)
     # A configuração da API (home e scripts) é lida uma vez, não por janela.
     assert sum(chamada.request.url == HOME_URL for chamada in responses.calls) == 1
-
-
-def test_datas_de_quem_chamou_limitam_a_divisao(portal):
-    df = jus.scraper("tjmt").cjsg(
-        "dano moral", data_publicacao_inicio="13/03/2025", data_publicacao_fim="18/03/2025", tamanho_pagina=5
-    )
-
-    assert len(df) == 16
-    assert all(
-        consulta["periodoDataDe"] >= "2025-03-13" and consulta["periodoDataAte"] <= "2025-03-18T23:59:59.9999999"
-        for consulta in portal.pedidos
-    )
-    assert {consulta["quantidadePagina"] for consulta in portal.pedidos} == {"5"}
-
-
-def test_auto_chunk_false_para_no_teto_com_aviso(portal):
-    with pytest.warns(UserWarning, match="o portal só entrega as 1 primeiras"):
-        df = jus.scraper("tjmt").cjsg("dano moral", auto_chunk=False)
-
-    assert len(df) == 10
-    assert len(portal.pedidos) == 1
-
-
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    """As janelas mais recentes são baixadas; a que termina em 13/03 cai, e o erro leva as primeiras."""
-    portal.falhar = lambda params: params.get("periodoDataAte", "")[:10] == "2025-03-13"
-
-    with pytest.raises(ColetaParcialError, match="dividida por data_publicacao") as erro:
-        jus.scraper("tjmt").cjsg_download(
-            "dano moral", data_publicacao_inicio="01/03/2025", data_publicacao_fim="31/03/2025"
-        )
-
-    fim = erro.value.falhas[0][1]
-    assert fim is not None
-    fim_da_janela_que_falhou = date.fromisoformat(fim)
-    assert 0 < len(erro.value.resultado) < 20
-    assert {"processo", "ementa", "data_publicacao"} <= set(erro.value.resultado.columns)
-    assert erro.value.resultado["data_publicacao"].min() > fim_da_janela_que_falhou
 
 
 def test_falha_na_busca_que_cabe_no_teto_levanta_coleta_parcial_com_as_paginas_baixadas(portal, mocker):

@@ -16,11 +16,11 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._pje_api.download import busca_url, documento_download_url
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G
+from juscraper.utils.cnj import clean_cnj
 from tests import _pje_api
-from tests._helpers import load_sample_bytes, urls_enviadas
+from tests._helpers import LoteRetomavel, levantar, load_sample_bytes, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_SEM_RESULTADO = "00000000020994010000"
@@ -39,13 +39,13 @@ def _sem_espera(mocker):
     mocker.patch("time.sleep")
 
 
-def _registrar(cnj: str, falha: Exception | None = None) -> None:
+def _registrar(cnj: str, falha: BaseException | None = None) -> None:
     """A busca, ``/dados`` e os recursos do CNJ; com ``falha``, só a busca, que levanta."""
     if falha is not None:
-        responses.add(
+        responses.add_callback(
             responses.GET,
             busca_url(API_URL_1G),
-            body=falha,
+            callback=levantar(falha),
             match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": NUMEROS[cnj]})],
         )
     elif cnj == CNJ_SEM_RESULTADO:
@@ -60,86 +60,33 @@ def _registrar(cnj: str, falha: Exception | None = None) -> None:
 
 
 def _buscados() -> list[str]:
-    """Os números pedidos à busca, na ordem."""
+    """Os CNJs pedidos à busca, na ordem."""
     return [
-        parse_qs(urlparse(str(chamada.request.url)).query)["numeroProcesso"][0]
+        clean_cnj(parse_qs(urlparse(str(chamada.request.url)).query)["numeroProcesso"][0])
         for chamada in responses.calls
         if "numeroProcesso" in str(chamada.request.url)
     ]
 
 
-@responses.activate
-def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) -> None:
-    """A interrupção (Ctrl+C) no 3º CNJ deixa os dois primeiros na pasta; a retomada pede só o 3º."""
+def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
+    """O ``cpopg`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``).
+
+    O CNJ que a busca não acha é resposta (sem motivo), e não é pedido de novo.
+    """
     trf1 = jus.scraper("trf1", sleep_time=0)
-    _registrar(CNJ_SEM_RESULTADO)
-    _registrar(CNJ_PAGINADO)
 
-    def interromper(_request):
-        raise KeyboardInterrupt
+    def conferir(lida: pd.DataFrame) -> None:
+        assert lida["id_cnj"].tolist() == CNJS
+        assert lida["motivo_falha"].isna().all()
+        assert lida["processo"].tolist()[1:] == [NUMEROS[CNJ_PAGINADO], NUMEROS[CNJ_NORMAL]]
+        assert len(lida["movimentacoes"][1]) == 55
 
-    responses.add_callback(
-        responses.GET,
-        busca_url(API_URL_1G),
-        callback=interromper,
-        match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": NUMEROS[CNJ_NORMAL]})],
+    return LoteRetomavel(
+        CNJS, _registrar, _buscados,
+        consultar=lambda cnjs, pasta: trf1.cpopg(cnjs, retomada=pasta),
+        baixar=lambda cnjs, pasta: trf1.cpopg_download(cnjs, retomada=pasta),
+        ler=trf1.cpopg_parse, conferir=conferir,
     )
-    pasta = tmp_path / "retomada"
-    with pytest.raises(KeyboardInterrupt):
-        trf1.cpopg(CNJS, retomada=pasta)
-    assert trf1.cpopg_parse(str(pasta))["id_cnj"].tolist() == CNJS[:2]
-
-    responses.reset()
-    _registrar(CNJ_NORMAL)
-    resultado = trf1.cpopg(CNJS, retomada=pasta)
-    assert _buscados() == [NUMEROS[CNJ_NORMAL]]
-
-    _registrar(CNJ_SEM_RESULTADO)
-    _registrar(CNJ_PAGINADO)
-    sem_pasta = trf1.cpopg(CNJS)
-    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-
-
-@responses.activate
-def test_falha_passageira_e_pedida_de_novo_e_o_ausente_fica(tmp_path) -> None:
-    """O CNJ que a busca não acha é resposta (sem motivo) e não é pedido de novo; ``conexao`` é passageira."""
-    trf1 = jus.scraper("trf1", sleep_time=0)
-    _registrar(CNJ_SEM_RESULTADO)
-    _registrar(CNJ_PAGINADO)
-    _registrar(CNJ_NORMAL, requests.ConnectionError("caiu"))
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match=CNJ_NORMAL):
-        primeira = trf1.cpopg(CNJS, retomada=pasta)
-    assert primeira["motivo_falha"].tolist() == [None, None, "conexao"]
-
-    responses.reset()
-    _registrar(CNJ_NORMAL)
-    segunda = trf1.cpopg(CNJS, retomada=pasta)
-
-    assert _buscados() == [NUMEROS[CNJ_NORMAL]]
-    assert segunda["motivo_falha"].tolist() == [None, None, None]
-    assert segunda["processo"].tolist()[1:] == [NUMEROS[CNJ_PAGINADO], NUMEROS[CNJ_NORMAL]]
-
-
-@responses.activate
-def test_download_devolve_a_pasta_que_o_parse_le(tmp_path) -> None:
-    """``cpopg_download`` grava a linha do ``cpopg``; a mesma pasta serve ao ``cpopg`` sem pedir nada."""
-    trf1 = jus.scraper("trf1", sleep_time=0)
-    for cnj in CNJS:
-        _registrar(cnj)
-    pasta = trf1.cpopg_download(CNJS, retomada=tmp_path / "retomada")
-    assert pasta == str(tmp_path / "retomada")
-    lida = trf1.cpopg_parse(pasta)
-    responses.reset()
-
-    pd.testing.assert_frame_equal(trf1.cpopg(CNJS, retomada=pasta), lida)
-    assert not responses.calls
-    assert lida["id_cnj"].tolist() == CNJS
-    assert len(lida["movimentacoes"][1]) == 55
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        trf1.cpopg(CNJS[::-1], retomada=pasta)
-    assert not responses.calls
 
 
 def _documentos(cenario: str) -> list[str]:
@@ -188,7 +135,7 @@ def test_peca_de_falha_passageira_faz_a_retomada_pedir_o_processo_e_so_a_peca_qu
         _registrar_pdf(id_documento)
     segunda = consultar()
 
-    assert _buscados() == [NUMEROS[CNJ_PAGINADO]]
+    assert _buscados() == [CNJ_PAGINADO]
     assert _documentos_pedidos() == [ids[1]]
     assert segunda["pecas"][0] == [str(diretorio / CNJ_PAGINADO / f"{i}.pdf") for i in ids]
     assert segunda["pecas_falhas"][0] == []
