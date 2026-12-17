@@ -183,4 +183,10 @@ class InputCJPGTJES(_InputFiltrosTJES):
 
 
 class OutputCJPGTJES(_OutputCJSGTJESBase):
-    """Output do cjpg (1o grau) do TJES. Mesmas colunas do cjsg — so muda o core."""
+    """Output do cjpg (1o grau) do TJES.
+
+    As colunas do cjsg mais ``comarca``, que so o core ``pje1g`` traz. O
+    codigo dela sai em ``id_comarca``, como os outros ``id_*`` do backend.
+    """
+
+    comarca: str | None = None

@@ -35,6 +35,12 @@ _CAMPOS_POR_CORE_LEGADO = {
     },
 }
 
+# Campos que só um dos cores atuais traz, somados aos padrão. Core -> {campo de
+# origem: coluna}.
+_CAMPOS_SO_DO_CORE = {
+    "pje1g": {"comarca": "comarca", "id_comarca": "id_comarca"},
+}
+
 _MAIN_FIELDS = [
     "processo",
     "ementa",
@@ -80,11 +86,20 @@ def _normalizar_documento(documento: dict, campos: dict[str, str]) -> dict:
     return linha
 
 
-def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
+def _campos_do_core(core: str) -> dict[str, str]:
+    """Campo de origem -> coluna canônica nas páginas do ``core``."""
+    campos_padrao = dict(_FIELD_RENAMES) | {
+        campo: campo for campo in _MAIN_FIELDS + _EXTRA_FIELDS if campo not in _FIELD_RENAMES.values()
+    }
+    return _CAMPOS_POR_CORE_LEGADO.get(core) or campos_padrao | _CAMPOS_SO_DO_CORE.get(core, {})
+
+
+def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = "pje2g") -> pd.DataFrame:
     """Extrai os dados estruturados dos resultados brutos da pesquisa do TJES.
 
     Args:
         resultados_brutos: Lista das respostas JSON brutas de ``cjsg_download``.
+        core_sem_pagina: Core cujas colunas a lista sem nenhuma página traz.
 
     Returns:
         Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
@@ -93,19 +108,16 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
             ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
             busca sem resultado traz as colunas do core consultado.
     """
-    campos_padrao = dict(_FIELD_RENAMES) | {
-        campo: campo for campo in _MAIN_FIELDS + _EXTRA_FIELDS if campo not in _FIELD_RENAMES.values()
-    }
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para
-    # a busca vazia também as trazer; sem página, valem as dos cores atuais.
+    # a busca vazia também as trazer; sem página, valem as de ``core_sem_pagina``.
     colunas: dict[str, None] = {}
     for pagina in resultados_brutos:
-        campos = _CAMPOS_POR_CORE_LEGADO.get(pagina.get("core_used"), campos_padrao)
+        campos = _campos_do_core(pagina.get("core_used"))
         colunas |= dict.fromkeys(campos.values())
         documentos = pagina.get("docs", [])
         linhas.extend(_normalizar_documento(documento, campos) for documento in documentos)
-    colunas = colunas or dict.fromkeys(campos_padrao.values())
+    colunas = colunas or dict.fromkeys(_campos_do_core(core_sem_pagina).values())
 
     principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]
     extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
@@ -114,3 +126,15 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
     coerce_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"])
     normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df
+
+
+def cjpg_parse(resultados_brutos: list) -> pd.DataFrame:
+    """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página.
+
+    Args:
+        resultados_brutos: Lista das respostas JSON brutas de ``cjpg_download``.
+
+    Returns:
+        Uma linha por sentença, com ``comarca`` e ``id_comarca``.
+    """
+    return cjsg_parse(resultados_brutos, core_sem_pagina="pje1g")
