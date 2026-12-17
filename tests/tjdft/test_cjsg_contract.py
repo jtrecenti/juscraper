@@ -45,12 +45,12 @@ def _payload(
     }
 
 
-def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
+def _add_page(pesquisa: str, pagina: int, sample_path: str, *, status: int = 200, **kwargs) -> None:
     responses.add(
         responses.POST,
         BASE,
-        body=load_sample("tjdft", sample_path),
-        status=200,
+        body=load_sample("tjdft", sample_path) if status == 200 else "",
+        status=status,
         content_type="application/json",
         match=[json_params_matcher(_payload(pesquisa, pagina, **kwargs))],
     )

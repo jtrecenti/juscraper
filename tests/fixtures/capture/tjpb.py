@@ -16,25 +16,17 @@ import requests
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 
-from ._util import dump, samples_dir_for
+from ._util import dump, request_fn_da_sessao, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
 _HIT_TRUNCATE = {"inteiro_teor": 500, "ementa": 1500}
 
 
-def _truncate(val, max_len: int):
-    if isinstance(val, str) and len(val) > max_len:
-        return val[:max_len] + "..."
-    return val
-
-
 def _minify(raw: bytes) -> bytes:
     data = json.loads(raw)
     for hit in data.get("hits", []) or []:
-        for field, max_len in _HIT_TRUNCATE.items():
-            if field in hit:
-                hit[field] = _truncate(hit[field], max_len)
+        truncar_campos(hit, _HIT_TRUNCATE)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -59,16 +51,9 @@ def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,
 def main() -> None:
     """Capture cjsg JSON samples for TJPB."""
     dest = samples_dir_for("tjpb", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-    })
+    session = sessao_de_captura()
 
-    def request_fn(method: str, url: str, **kwargs):
-        kwargs.pop("perfil", None)
-        return session.request(method, url, timeout=60, **kwargs)
-
-    xsrf_token = fetch_csrf_token(request_fn)
+    xsrf_token = fetch_csrf_token(request_fn_da_sessao(session))
 
     _capture(session, dest, xsrf_token, "dano moral", 1, "results_normal_page_01.json")
     _capture(session, dest, xsrf_token, "dano moral", 2, "results_normal_page_02.json")

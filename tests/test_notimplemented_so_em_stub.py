@@ -1,7 +1,7 @@
 """``raise NotImplementedError`` só em stub: função cujo corpo é a docstring e o raise.
 
 Filtro que o backend não oferece sai do schema pydantic do endpoint, e o
-``extra="forbid"`` o recusa com ``TypeError`` na API pública (CONTRIBUTING >
+``extra="forbid"`` o recusa com ``TypeError`` na API pública (docs/_dev/schemas.md >
 Schemas pydantic). Um ``NotImplementedError`` levantado no meio do downloader
 quebra esse contrato de dois jeitos: quem consome a API, como o helper dos
 testes de release, só reconhece filtro recusado por ``TypeError``; e

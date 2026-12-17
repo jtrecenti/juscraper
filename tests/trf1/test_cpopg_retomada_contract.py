@@ -122,20 +122,6 @@ def test_falha_passageira_e_pedida_de_novo_e_o_ausente_fica(tmp_path) -> None:
 
 
 @responses.activate
-def test_outra_lista_e_recusada_antes_de_pedir(tmp_path) -> None:
-    trf1 = jus.scraper("trf1", sleep_time=0)
-    for cnj in CNJS:
-        _registrar(cnj)
-    pasta = tmp_path / "retomada"
-    trf1.cpopg(CNJS, retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        trf1.cpopg(CNJS[::-1], retomada=pasta)
-    assert not responses.calls
-
-
-@responses.activate
 def test_download_devolve_a_pasta_que_o_parse_le(tmp_path) -> None:
     """``cpopg_download`` grava a linha do ``cpopg``; a mesma pasta serve ao ``cpopg`` sem pedir nada."""
     trf1 = jus.scraper("trf1", sleep_time=0)
@@ -150,6 +136,10 @@ def test_download_devolve_a_pasta_que_o_parse_le(tmp_path) -> None:
     assert not responses.calls
     assert lida["id_cnj"].tolist() == CNJS
     assert len(lida["movimentacoes"][1]) == 55
+
+    with pytest.raises(PastaRecusadaError, match="id_cnj"):
+        trf1.cpopg(CNJS[::-1], retomada=pasta)
+    assert not responses.calls
 
 
 def _documentos(cenario: str) -> list[str]:

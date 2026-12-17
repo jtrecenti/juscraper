@@ -305,7 +305,7 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
 
     Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
     da divisão no manifesto; só o portal com índice (TJMG, TJPE) decidia pela
-    página 1 (CONTRIBUTING > Definição de pronto da paginação, item 8).
+    página 1 (docs/_dev/paginacao.md > Definição de pronto da paginação, item 8).
     """
     mocker.patch("time.sleep")
     PORTAIS[tribunal][0]()
@@ -317,10 +317,9 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
     scraper.cjsg_download("dano moral", retomada=tmp_path / "com")
 
     assert _paginas_pedidas(tribunal) == sem_auto_chunk
-    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == pasta_da_retomada(tmp_path / "sem")
     assert divisao is None
-    assert caminhos == {"": "laco"}
 
 
 @responses.activate

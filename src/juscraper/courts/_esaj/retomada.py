@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pandas as pd
 from pydantic import BaseModel
@@ -17,7 +17,12 @@ from pydantic import BaseModel
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import MANIFESTO, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    Retomada,
+    baixar_com_retomada,
+    e_pasta_de_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import sem_repetidos
 
 
@@ -39,7 +44,7 @@ def baixar_no_esaj(
             return str(retomada.pasta)
         return baixar(retomada)
 
-    return cast(str, baixar_com_retomada(inp, tribunal=tribunal, metodo=metodo, baixar=baixar_o_que_falta))
+    return baixar_com_retomada(inp, tribunal=tribunal, metodo=metodo, baixar=baixar_o_que_falta)
 
 
 def ler_pasta_do_esaj(
@@ -50,16 +55,16 @@ def ler_pasta_do_esaj(
     tribunal: str,
     metodo: str,
 ) -> pd.DataFrame:
-    """A tabela do ``*_parse`` do eSAJ: a pasta de ``retomada`` (com o manifesto) ou a das páginas HTML.
+    """A tabela do ``*_parse`` do eSAJ: a pasta de ``retomada`` (com o banco SQLite) ou a das páginas HTML.
 
     As linhas vêm todas, como as páginas trazem; quem tira as repetidas
     entre janelas é :class:`JanelasNaRetomada`. A pasta de outra coleta
     (``tribunal`` e ``metodo``) é recusada, como em
     :func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`.
     """
-    if not (Path(path) / MANIFESTO).is_file():
+    if not e_pasta_de_retomada(path):
         return sem_retomada(path)
-    return tabela_da_retomada(str(path), ler_paginas, tribunal=tribunal, metodo=metodo)
+    return tabela_da_retomada(path, ler_paginas, tribunal=tribunal, metodo=metodo)
 
 
 @dataclass(frozen=True)

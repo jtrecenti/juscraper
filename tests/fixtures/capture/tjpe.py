@@ -114,7 +114,7 @@ from juscraper.courts.tjpe.download import (
 from juscraper.courts.tjpe.parse import cjsg_parse
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 
-from ._util import dump, request_fn_da_sessao, resposta_recusada, samples_dir_for
+from ._util import dump, request_fn_da_sessao, resposta_recusada, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -467,7 +467,7 @@ def main() -> None:
         url = resp.request.url or ""
         filename = _classify(method, url, scenario, counters)
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjpe/%s] -> %s (%s bytes)", scenario, filename, len(resp.content))
             seen_files.add(filename)
         return resp
@@ -480,10 +480,7 @@ def main() -> None:
         forward filter state (notably the ``tipoDecisao`` checkboxes
         between escolha and simples) and corrupt the captured payloads.
         """
-        scraper.session = requests.Session()
-        scraper.session.headers.update({
-            "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-        })
+        scraper.session = sessao_de_captura()
         scraper.session.hooks["response"].append(hook)
 
     scraper.session.hooks["response"].append(hook)

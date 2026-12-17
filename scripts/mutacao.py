@@ -3,7 +3,7 @@
 O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
 o repositório inteiro. Este script troca, na configuração carregada, os módulos
 mutados e os testes pelos da área pedida e repassa o resto da linha de comando
-ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
+ao mutmut. Como rodar e como ler: docs/_dev/mutacao.md.
 """
 
 import importlib
@@ -22,7 +22,7 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (CONTRIBUTING.md > Teste de mutação).
+# de qualquer mutante (docs/_dev/mutacao.md).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [
@@ -35,7 +35,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/utils",
             "tests/propriedades",
             "tests/schemas",
-            "tests/test_deprecacao.py",
+            "tests/test_filtros_so_nomeados.py",
             "tests/test_texto_normalizado.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
@@ -57,8 +57,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
-            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado_aponta_para_quem_chamou",
-            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada_aponta_para_quem_chamou",
         ],
     },
     "agregadores": {
@@ -140,7 +138,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Dos arquivos de vários tribunais, só os testes com casos do TRF.
             "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
             "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
-            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
+            "tests/test_filtros_so_nomeados.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
         ],
         "fora": [
             # Leem o fonte ou listam as funções do pacote.

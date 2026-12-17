@@ -1,6 +1,6 @@
 """Gate da língua das docstrings da API publicada: português, com acento (refs #415).
 
-As docstrings de ``src/`` são escritas em português (CLAUDE.md), e a referência
+As docstrings de ``src/`` são escritas em português (CONTRIBUTING.md), e a referência
 do quartodoc as publica como estão. Docstring em inglês, como a de várias
 classes de tribunal ("TJAC uses the eSAJ platform"), ou sem acento ("nao",
 "pagina", "decisao") sai assim no site. Este teste olha só o texto corrido: o

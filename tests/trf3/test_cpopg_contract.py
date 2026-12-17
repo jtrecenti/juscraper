@@ -99,9 +99,9 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert movs[0]["data"] == "24/09/2026 11:38:16"
 
     autor = row["polo_ativo"][0]
-    assert autor["nome"] == "CINTIA REGIANE CORREA DOS SANTOS"
+    assert autor["nome"] == "Parte Ficticia 1"
     assert autor["tipo"] == "AUTOR"
-    assert autor["participante"].startswith("CINTIA REGIANE")
+    assert autor["participante"].startswith("Parte Ficticia 1")
     assert autor["situacao"] == "Ativo"
     assert row["polo_passivo"][0]["procuradoria"] == "Procuradoria-Regional Federal da 3ª Região"
     assert row["outros_interessados"][0]["tipo"] == "FISCAL DA LEI"
@@ -558,7 +558,7 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]
 
 
-# Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
+# Conferência das páginas dos recursos (docs/_dev/contagem-e-conferencia.md > Conferência de cada
 # resposta). As páginas são as reais do cenário ``paginado`` (5 de
 # movimentações), com a mudança de cada teste feita em memória.
 

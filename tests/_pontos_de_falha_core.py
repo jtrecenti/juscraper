@@ -351,24 +351,18 @@ def _busca_que_falha_em(
 
 @sem_avisos
 def _baixar_dividindo_por_data(
-    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> str:
-    """A busca de 25 itens é dividida, e uma página do meio levanta ``exc``, com janelas já baixadas."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
-    busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
-    return sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None)) or LINHA
-
-
-@sem_avisos
-def _baixar_na_pasta(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A mesma divisão com ``retomada``: a falha do meio vira a coleta parcial da pasta."""
+    """A falha no meio da divisão deve ter o mesmo destino em memória e na pasta."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
     busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
-    subiu = sobe_ou(exc, lambda: _com_retomada(
+    memoria = sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None))
+    pasta = sobe_ou(exc, lambda: _com_retomada(
         tmp_path, lambda retomada: baixar_dividindo_por_data(busca, None, None, retomada=retomada)
     ))
-    return subiu or LINHA
+    assert memoria == pasta
+    return memoria or LINHA
 
 
 @sem_avisos
@@ -431,13 +425,12 @@ PONTOS: dict[str, Ponto] = {
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
-    "utils/pagination/laco.py:baixar_paginas_pedidas": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
+    "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
     "utils/pagination/laco.py:ler_as_baixadas": Ponto(esperado_na_leitura_do_parcial, _levantar_coleta_parcial),
-    "utils/pagination/laco.py:_ColetaRetomavel._pedir": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
-    "utils/pagination/laco.py:_ColetaRetomavel._gravar": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
+    "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
+    "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
     "utils/divisao_por_data.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
-    "utils/divisao_por_data.py:_baixar_na_pasta": Ponto(esperado_na_pagina, _baixar_na_pasta),
     "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _run_chunked_search),

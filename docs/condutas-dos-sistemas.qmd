@@ -138,7 +138,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Contagem travada.** No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o "pelo menos". Desde 05/12/2026, o Falcão só entrega a quem não faz login os 200 primeiros documentos de uma busca e recusa a página seguinte com erro.
 - **Total certo, entrega parcial.** No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.
 
-O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (`excedeuLimiteTecnico`) e na mensagem "Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros" (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.
+O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (`excedeuLimiteTecnico`) e na mensagem "Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros" (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc mostra só os 1.000 primeiros. Pedidas diretamente, as páginas seguintes vêm, mas a ordem muda de uma página para a outra: numa busca de 3.049 decisões, baixada em páginas de 100, só 2.351 eram distintas, e até nas dez primeiras páginas 94 de 1.000 se repetiam (16/12/2026).
 
 **Por que passa despercebido.** A coleta para quando as páginas acabam, e acabar em 10.000 parece coincidência.
 
@@ -173,12 +173,13 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
 - **CJPG do TJSP.** A consulta de sentenças de primeiro grau responde, às vezes, "Não foi encontrado nenhum resultado" a uma busca com centenas de sentenças, com os filtros preenchidos no formulário. Em 16/12/2026, 12 de 20 contagens das ações penais ordinárias de dias de setembro de 2023, com 527 a 590 sentenças cada, voltaram assim; o mesmo dia alternava entre zero e o total de uma rodada para outra, e minutos depois 12 de 12 contagens vieram certas. A pesquisadora do tjsp-criminal já tinha visto esses zeros em novembro de 2026 e passou a confirmar todo zero com uma segunda consulta. O pacote [tjsp](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, registrou o mesmo em novembro de 2026, com e sem login: a busca volta "nenhum resultado" depois de cerca de 30 segundos, ou a página vem sem sentenças, e ele repete a busca e cada página até cinco vezes. Na mesma tarde, a busca por "roubo" voltou zero em três de quatro sessões novas, e em duas delas a segunda consulta deu zero de novo. Numa dessas rajadas, as 16 respostas "nenhum resultado" a buscas com resultados levaram de 31 a 34 segundos, e das 13 novas consultas feitas 10 e 40 segundos depois, na mesma sessão ou em sessão nova, só uma trouxe o total. O tempo não basta para separar os dois zeros: com o portal lento, a resposta certa levou 31 segundos, e uma busca vazia de verdade, 33.
 - **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
+- **eSAJ do TJSP e do TJMS.** O link do inteiro teor do acórdão, aberto sem login, devolve com sinal de sucesso uma página que só manda o navegador conferir o login e voltar; o PDF não vem. O TJMS passou a fazer isso em dezembro de 2026, sem aviso. Um programa que grava o que chegou fica com uma página no lugar do acórdão.
 
 **Por que passa despercebido.** Para um programa simples, tudo isso é "a consulta funcionou e não havia nada", ou "o documento é este".
 
 **O efeito na pesquisa.** Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.
 
-*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#1088](https://github.com/jtrecenti/juscraper/issues/1088), [#1089](https://github.com/jtrecenti/juscraper/issues/1089), o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal) e o [tjsp](https://github.com/jjesusfilho/tjsp) (CJPG do TJSP), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO e o zero do CJPG não se distinguem da busca vazia; no CJPG, o juscraper confirma o zero com uma segunda consulta, 10 segundos depois, e, enquanto volta zero, repete a busca, como o pacote tjsp, até cinco consultas, com pausas de 30, 60 e 90 segundos; avisa que o zero pode ser falso se a última resposta ainda for um zero demorado (25 segundos ou mais). No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
+*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#1088](https://github.com/jtrecenti/juscraper/issues/1088), [#1089](https://github.com/jtrecenti/juscraper/issues/1089), o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal) e o [tjsp](https://github.com/jjesusfilho/tjsp) (CJPG do TJSP), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe), [#714](https://github.com/jtrecenti/juscraper/issues/714) (acórdão do TJSP), [#1114](https://github.com/jtrecenti/juscraper/pull/1114) (acórdão do TJMS). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO e o zero do CJPG não se distinguem da busca vazia; no CJPG, o juscraper confirma o zero com uma segunda consulta, 10 segundos depois, e, enquanto volta zero, repete a busca, como o pacote tjsp, até cinco consultas, com pausas de 30, 60 e 90 segundos; avisa que o zero pode ser falso se a última resposta ainda for um zero demorado (25 segundos ou mais). No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
 
 Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada um, o erro que o pacote levanta e a data da verificação, estão na página [Blocked portals](setup.qmd#blocked-portals), em inglês.
 
@@ -272,6 +273,16 @@ No mesmo portal, uma página pode responder com erro em toda tentativa. A págin
 
 *Fontes:* o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima (README, "O que os testes mostraram"), e [#1089](https://github.com/jtrecenti/juscraper/issues/1089). O juscraper entrega essas linhas como vieram, com o texto vazio; o código do documento (`cd_documento`) abre o arquivo com `baixar_sentenca`.
 
+### Ementa "pendente de liberação" no lugar do texto
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPR, parte das decisões aparece na lista com a frase "Conteúdo pendente de análise e liberação para consulta pública." no campo da ementa. A decisão está na base e entra na contagem, mas o texto da ementa ainda não foi liberado ao público.
+
+**Por que passa despercebido.** A frase ocupa o lugar da ementa e parece um texto como outro qualquer. A pendência também não depende só da idade da decisão: decisões de mais de um ano continuam assim, e as da última semana podem vir com a ementa.
+
+**O efeito na pesquisa.** Em 30/11/2026, 79 das 100 primeiras decisões da busca "apostas online" vinham com a frase. Em 16/12/2026, 11 das 80 primeiras decisões julgadas de 10 a 13/03/2025 vinham assim, e nenhuma das 80 primeiras julgadas de 1º a 5/12/2026. Quem conta, classifica ou lê as ementas sem separar essas linhas trata a frase do portal como decisão, e a mesma busca, repetida meses depois, traz ementas que antes não vinham.
+
+*Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) e [#1112](https://github.com/jtrecenti/juscraper/pull/1112) (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
@@ -281,6 +292,48 @@ No mesmo portal, uma página pode responder com erro em toda tentativa. A págin
 **O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados.
 
 *Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe).
+
+### O sorteio do processo escondido no campo da data
+
+**O que o sistema faz.** Na página do processo do eSAJ, o campo da distribuição junta a data, a hora e o tipo de distribuição: "26/03/2026 às 09:32 - Direcionada". O tipo diz se o processo foi sorteado entre as varas ou se foi para uma vara certa, por prevenção, por dependência de outro processo ou por encaminhamento. Cada tribunal escreve o sorteio de um jeito: "Livre" no TJSP, onde a movimentação do mesmo processo diz "Distribuído Livremente (por Sorteio)", e "Sorteio" no TJAC. Nos processos sondados em dezembro de 2026 apareceram também "Prevenção" (TJAL), "Vinculada" (TJAM), "Encaminhamento" (TJCE), "Direcionada" e "Dependência", esta seguida do número do processo principal (TJSP). Na página de um incidente, o campo traz só a data e a hora.
+
+**Por que passa despercebido.** Quem lê o campo como data vê uma data. O tipo fica no fim do texto, e a conversão para data o descarta.
+
+**O efeito na pesquisa.** Pesquisas que comparam juízes partem de que o processo foi sorteado entre eles. Sem separar o tipo, o processo que foi para a vara de um processo anterior, por prevenção ou dependência, entra na amostra como sorteado. Como o nome do sorteio muda entre tribunais, uma regra escrita para um ("Livre") deixa de fora os de outro ("Sorteio").
+
+O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`), com o texto que o portal escreve, e mantém o campo inteiro em `data_distribuicao`.
+
+*Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; [#1088](https://github.com/jtrecenti/juscraper/issues/1088) (dezembro de 2026).
+
+### Partes atrás do botão "Mais"
+
+**O que o sistema faz.** No primeiro grau do eSAJ, quando o processo tem muitas partes, a página mostra só as primeiras. As outras ficam escondidas até o clique em "Mais", numa segunda lista que repete as primeiras e traz o resto.
+
+**Por que passa despercebido.** A lista visível parece completa: traz autor e réu, cada um com os advogados.
+
+**O efeito na pesquisa.** Quem lê só a lista visível perde partes sem aviso. Num processo cível do TJSP, a lista visível tinha 2 das 10 partes (um dos 9 autores e a ré). Numa sondagem de 16/12/2026 com 20 processos criminais do TJSP com sentença de outubro ou novembro de 2026 (achados pela busca de julgados com "corréus réus presos", que puxa processos com mais de um réu), a lista escondida tinha mais partes que a visível em todos: até 20 partes, contra 8 visíveis. Num processo com vários réus, ficam réus de fora da base. A lista escondida aparece também no TJAC, no TJAL, no TJAM e no TJCE. O juscraper passou a ler a lista escondida quando ela existe.
+
+*Fontes:* [#1087](https://github.com/jtrecenti/juscraper/issues/1087) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L85-L117), de Thaís Lima.
+
+### "Réu Preso" que não quer dizer preso hoje
+
+**O que o sistema faz.** Na lista de partes do primeiro grau do eSAJ, o réu pode vir com a marca "Réu Preso", em vermelho, ao lado do nome. A marca continua em processos arquivados há anos.
+
+**Por que passa despercebido.** A marca parece descrever a situação atual do réu.
+
+**O efeito na pesquisa.** A marca indica que o réu esteve preso em algum momento do processo, e não que está preso hoje. Usada como situação atual, ela superestima quem está preso. Ela some junto com o nome quando o réu fica oculto (caso seguinte). O juscraper registra a marca na coluna `reu_preso` da tabela de partes, sem o texto da marca no nome. Nas sondagens de 16/12/2026, a marca apareceu no TJSP e no TJAL, e não apareceu nos processos criminais sondados do TJAC, do TJAM e do TJCE, nem em 12 apelações criminais do segundo grau do TJSP.
+
+*Fonte:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L194-L204), de Thaís Lima, e [#1087](https://github.com/jtrecenti/juscraper/issues/1087).
+
+### Réu que some da página do processo
+
+**O que o sistema faz.** Em processos criminais extintos, o TJSP tira da página do processo a linha do réu. Sobra a defesa, em linha própria ("Def. Púb", "Advogado"), ou só o autor, em geral o Ministério Público. O nome do réu continua no texto da sentença, na busca de julgados de primeiro grau.
+
+**Por que passa despercebido.** A página abre sem erro e com partes. A linha solta da defesa parece uma parte, com o nome do advogado no lugar do nome da parte e "Advogado" no lugar do tipo de parte.
+
+**O efeito na pesquisa.** O processo parece não ter réu, ou parece ter o advogado como parte. No tjsp-criminal, de Thaís Lima, 16 processos com o réu oculto foram abertos com login no portal, e nenhum mostrou o réu; sem login, nem o juscraper nem o pacote `tjsp` do R o mostraram (dezembro de 2026). Numa sondagem de 16/12/2026 com 10 processos criminais cuja sentença, de março de 2012, cita a extinção da punibilidade, 5 não mostravam o réu: 2 só com o autor e 3 com advogados em linhas soltas. O juscraper entrega a linha solta como vem, com o tipo "Advogado" e o nome do advogado na coluna `nome`. Para contar réus, o processo sem linha de réu deve ser tratado como réu oculto, e não como processo sem réu.
+
+*Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal/blob/e1861c40500cc499a075777c715d39f6c8a57205/etapa3_ler.py#L194-L204) (CHANGELOG 0.2.0), de Thaís Lima, e [#1087](https://github.com/jtrecenti/juscraper/issues/1087).
 
 ### Registros que não são do tribunal
 
@@ -293,6 +346,29 @@ No mesmo portal, uma página pode responder com erro em toda tentativa. A págin
 **O efeito na pesquisa.** No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
 
 *Fontes:* [#494](https://github.com/jtrecenti/juscraper/issues/494) (TJPR), [#319](https://github.com/jtrecenti/juscraper/issues/319) e [#826](https://github.com/jtrecenti/juscraper/pull/826) (TJRR), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG).
+
+### Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões
+
+**O que o sistema faz.** O TJSP está trocando o eSAJ pelo eproc, uma área de cada vez. Entraram no eproc o Juizado Especial Cível e as turmas cíveis do Colégio Recursal (a partir de 31/03/2025), a área cível de primeiro e de segundo grau (a partir de 21/07/2025) e a Fazenda Pública (de 24/08 a 16/11/2026). Família, execução fiscal, criminal e infância estão previstas para 2027. O processo novo dessas áreas já nasce no eproc, e o antigo está sendo levado para lá aos poucos: os do Juizado desde outubro de 2025, os cíveis desde fevereiro de 2026, com término previsto para novembro de 2027. A busca de jurisprudência do eSAJ continua no ar e responde normalmente, mas só com o que foi decidido no eSAJ. O que é decidido no eproc fica num buscador à parte, o do eproc, que mostra só os 1.000 primeiros resultados de cada busca.
+
+**Por que passa despercebido.** A busca antiga não avisa que deixou de cobrir parte do tribunal. O número de decisões cai aos poucos, uma área depois da outra, e a queda se confunde com recesso, greve ou mudança na distribuição de processos.
+
+**O efeito na pesquisa.** Contagem de decisões por mês de julgamento nos dois buscadores, medida em 16/12/2026 (no eSAJ, pela classe do processo; no eproc, pela classe e pela instância):
+
+| Decisões por mês | eSAJ, média de jan. a jul./2025 | eSAJ, nov./2026 | eproc, nov./2026 |
+| --- | ---: | ---: | ---: |
+| 1º grau, Procedimento do Juizado Especial Cível | 63.289 | 2.915 | 50.273 |
+| 1º grau, Procedimento Comum Cível | 106.218 | 32.360 | 66.130 |
+| 1º grau, Ação Penal (procedimento ordinário) | 15.378 | 16.657 | 0 |
+| 1º grau, todas as classes | 637.137 | 399.306 | 204.614 |
+| Colégio Recursal, acórdãos | 18.461 | 26.509 | 8.693 |
+| 2º grau, acórdãos | 88.202 | 63.197 | 40.194 |
+
+A soma dos dois buscadores volta perto do nível de 2025: quem pesquisa só no eSAJ vê, em novembro de 2026, cerca de 5% das sentenças do Juizado Especial Cível, um terço das do procedimento comum cível e 61% dos acórdãos de segundo grau. O criminal, que ainda não migrou, segue inteiro no eSAJ. A queda no eSAJ começa em agosto de 2025, no Juizado e no cível, e se acentua a partir de novembro de 2025, depois que os processos antigos do Juizado começaram a ser levados, em outubro.
+
+As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc, de seis dias entre outubro e dezembro de 2026 (72 de primeiro grau, 36 do Colégio Recursal e 36 de segundo grau), nenhuma estava no eSAJ. Dos 25 processos antigos levados ao eproc (com número anterior a ele), 4 ainda tinham no eSAJ alguma decisão anterior à migração, de 2021 a 2025, e nenhuma posterior. Como controle, 45 decisões do eSAJ do mesmo período, buscadas do mesmo modo, foram todas encontradas. Os dois buscadores podem não contar do mesmo modo (o do eproc conta documentos), por isso a comparação de volumes é aproximada.
+
+*Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O juscraper ainda não busca no eproc. O `cjpg` e o `cjsg` do TJSP avisam quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
 ### Resposta que pesa mais que o conteúdo
 

@@ -64,6 +64,11 @@ def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(pdpj, tmp_
         sem_pasta = pdpj.documentos(PROCESSOS)
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
 
+    responses.reset()
+    with pytest.raises(PastaRecusadaError, match="id_cnj"):
+        pdpj.documentos(PROCESSOS[::-1], retomada=pasta)
+    assert not responses.calls
+
 
 @responses.activate
 def test_falha_passageira_e_pedida_de_novo_e_a_definitiva_nao(pdpj, tmp_path):
@@ -83,19 +88,6 @@ def test_falha_passageira_e_pedida_de_novo_e_a_definitiva_nao(pdpj, tmp_path):
     assert "conexao" not in str(avisos[0].message)
     motivos = {p: m for p, m in zip(segunda["processo"], segunda["motivo_falha"], strict=True) if isinstance(m, str)}
     assert motivos == {PROCESSOS[1]: "nao_encontrado"}
-
-
-@responses.activate
-def test_outra_lista_e_recusada_antes_de_pedir(pdpj, tmp_path):
-    for processo in PROCESSOS:
-        _documentos(processo)
-    pasta = tmp_path / "retomada"
-    pdpj.documentos(PROCESSOS, retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        pdpj.documentos(PROCESSOS[::-1], retomada=pasta)
-    assert not responses.calls
 
 
 def test_retomada_com_um_cnj_so_levanta(pdpj, tmp_path):

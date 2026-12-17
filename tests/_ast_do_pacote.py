@@ -19,9 +19,9 @@ leitura de um arquivo e ``ast.parse`` na mesma função que lê
 
 import ast
 import functools
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import TypeGuard
+from typing import TypeGuard, TypeVar
 
 from juscraper.core.parse_utils import FORMATO_DATA_BR
 
@@ -64,6 +64,18 @@ def arvores_do_pacote() -> dict[str, ast.Module]:
     return {
         rel: ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
         for arquivo, rel in arquivos_do_pacote()
+    }
+
+
+_Achado = TypeVar("_Achado")
+
+
+def achados_nos_raspadores(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
+    """Aplica a regra aos tribunais e agregadores e devolve só os arquivos com ocorrências."""
+    return {
+        caminho: achados
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho.startswith(("courts/", "aggregators/")) and (achados := regra(arvore))
     }
 
 

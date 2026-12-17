@@ -10,8 +10,8 @@ funciona.
 
 A assinatura so difere do schema quando o pipeline aceita mais do que o schema
 declara, porque converte o valor antes do pydantic. Essas diferencas sao regras
-por categoria (:data:`REGRAS`); campo a campo, so :data:`AMPLIADOS` e
-:data:`ESPECIFICAS`, cada uma com o motivo. Regra ou excecao sem uso reprova.
+por categoria (:data:`REGRAS`). Os filtros em ``**kwargs`` são conferidos em
+``test_docstring_parity``.
 """
 from __future__ import annotations
 
@@ -100,53 +100,13 @@ REGRAS: dict[str, Callable[[Caso], object]] = {
     "pesquisa_none": _regra_pesquisa_none,
 }
 
-#: Assinatura mais larga que um ``Literal`` do schema: aceita, alem dos valores
-#: dele, o que o pipeline converte antes do pydantic. Precisa continuar restrita
-#: a ``Literal`` (mais ``None``/``bool``), nunca ``str`` ou ``int`` livres.
-AMPLIADOS: dict[tuple[str, str], str] = {
-    ("tjrj", "competencia"): "int, que o field_validator do schema converte em str",
-    ("tjrj", "origem"): "int, que o field_validator do schema converte em str",
-}
-
-#: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.
-ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
-    ("tjrs", "secao"): (
-        str | None,
-        'texto livre: o schema ignora caixa, acento e espacos ("Cível" vira "civel") '
-        "antes de comparar com o Literal",
-    ),
-}
-
 
 def _aceita_none(anotacao: object) -> bool:
     return anotacao is None or type(None) in typing.get_args(anotacao)
 
 
-def _valores_literal(anotacao: object) -> set[object]:
-    if typing.get_origin(anotacao) is typing.Literal:
-        return set(typing.get_args(anotacao))
-    return {valor for arg in typing.get_args(anotacao) for valor in _valores_literal(arg)}
-
-
-def _tipos_livres(anotacao: object) -> set[object]:
-    """Tipos da anotacao fora de ``Literal`` (``str`` em ``str | None``)."""
-    if typing.get_origin(anotacao) is typing.Literal:
-        return set()
-    args = typing.get_args(anotacao)
-    if not args:
-        return {anotacao}
-    return {tipo for arg in args for tipo in _tipos_livres(arg)}
-
-
 def _esperada(caso: Caso) -> tuple[str, object]:
-    """Origem (regra, excecao ou ``"schema"``) e anotacao esperada na assinatura.
-
-    Em :data:`AMPLIADOS`, nao ha anotacao exata: :func:`_confere_ampliado` confere a forma.
-    """
-    if (caso.sigla, caso.campo) in AMPLIADOS:
-        return "AMPLIADOS", None
-    if (caso.sigla, caso.campo) in ESPECIFICAS:
-        return "ESPECIFICAS", ESPECIFICAS[caso.sigla, caso.campo][0]
+    """Regra aplicável ou anotação do próprio schema."""
     for nome, regra in REGRAS.items():
         esperada = regra(caso)
         if esperada is not None:
@@ -181,14 +141,9 @@ CASOS = _casos()
 
 
 def test_ha_parametros_explicitos_com_campo_no_schema():
-    assert len(CASOS) > 400
-    assert sum(1 for caso in CASOS if _valores_literal(caso.info.annotation)) > 40
-
-
-def test_excecoes_existem():
-    """Excecao sem caso correspondente esta obsoleta: remova-a."""
-    existentes = {(caso.sigla, caso.campo) for caso in CASOS}
-    assert not (AMPLIADOS.keys() | ESPECIFICAS.keys()) - existentes
+    # Cada raspador com schema tem pelo menos um parâmetro conferido.
+    assert {c.sigla for c in CASOS} == {par.sigla for par in schemas_mapeados()}
+    assert any(typing.get_origin(c.info.annotation) is typing.Literal for c in CASOS)
 
 
 def test_regras_em_uso():
@@ -203,26 +158,8 @@ def test_assinatura_anota_o_tipo_do_schema(caso: Caso):
     anotacao_schema = caso.info.annotation
     local = f"{caso.sigla}.{caso.metodo_nome}({caso.campo})"
     origem, esperada = _esperada(caso)
-    if origem == "AMPLIADOS":
-        _confere_ampliado(local, anotacao, anotacao_schema)
-        return
     assert anotacao == esperada, (
         f"{local} esta anotado como {anotacao}, mas o esperado ({origem}) e {esperada}; "
         f"o schema declara {anotacao_schema}. Use na assinatura o tipo do schema, ou "
-        "registre a diferenca numa regra ou excecao deste arquivo, com o motivo."
+        "registre a diferenca numa regra deste arquivo, com o motivo."
     )
-
-
-def _confere_ampliado(local: str, anotacao: object, anotacao_schema: object) -> None:
-    assert anotacao != anotacao_schema, f"{local} ja bate com o schema: remova-o de AMPLIADOS."
-    valores_schema = _valores_literal(anotacao_schema)
-    valores = _valores_literal(anotacao)
-    assert valores_schema, f"{local} nao e Literal no schema: tire-o de AMPLIADOS."
-    faltam = valores_schema - valores
-    assert not faltam, f"{local} nao aceita {faltam}, que o schema aceita."
-    livres = _tipos_livres(anotacao) - {type(None), bool}
-    assert not livres, f"{local} aceita {livres} livre; restrinja a valores Literal."
-    # Assinatura com codigos em ``int`` (que o schema converte em ``str``) repete todos eles.
-    if any(type(valor) is int for valor in valores):
-        sem_int = {v for v in valores_schema if isinstance(v, str) and v.isdigit() and int(v) not in valores}
-        assert not sem_int, f"{local} nao aceita em int os codigos {sem_int}, que o schema aceita em str."

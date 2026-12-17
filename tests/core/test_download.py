@@ -181,7 +181,6 @@ def test_gravar_textos_com_destinos_de_mesmo_radical(tmp_path):
 #: Temporários fora de ``core/download.py`` que não são o do destino renomeado, com o motivo.
 TEMPORARIOS_PROPRIOS = {
     "aggregators/_pdpj_sso/cache.py": "o token vai por mkstemp, que cria o temporário com permissão 0o600",
-    "courts/stf/_checkpoint.py": "pasta antiga do STF (sai na 0.8.0): nome único por uuid, com fsync",
 }
 
 
@@ -207,9 +206,7 @@ def test_temporario_so_pelo_helper():
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
-    "courts/stf/_checkpoint.py::Checkpoint._write": "pasta antiga do STF (sai na 0.8.0): nome único, com fsync",
     "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
-    "utils/pagination/retomada.py::_Pasta.acrescentar": "o indice.jsonl só cresce, e a leitura isola a linha cortada",
 }
 
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
@@ -377,7 +374,7 @@ def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
     """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
 
-    Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** > **Download de PDF**.
+    Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -409,7 +406,7 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     cada retomada, o que já está no disco (era o caso das peças do
     ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
-    com o motivo. Ver ``CONTRIBUTING.md`` > **Download de PDF**.
+    com o motivo. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
     """
     achados = [
         f"{rel}:{no.lineno}"

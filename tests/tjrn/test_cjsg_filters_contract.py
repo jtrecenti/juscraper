@@ -17,7 +17,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample
 
 
 @responses.activate
@@ -352,41 +352,6 @@ def test_cjsg_buscar_em_inteiro_teor_vai_no_campo_do_portal(mocker, metodo):
         assert resultado[0]["hits"]["hits"] == hits
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJRN` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_raises_typeerror():
-    """TJRN backend Elasticsearch nao expoe filtro de data de publicacao —
-    ``InputCJSGTJRN`` herda apenas :class:`DataJulgamentoMixin`, entao
-    ``data_publicacao_*`` deve cair como ``extra_forbidden`` -> ``TypeError``
-    em vez de ser silently dropped (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` chegam ao backend em ``DD-MM-YYYY`` (com tracos).
@@ -418,15 +383,3 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjrn"), metodo),
-        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJRNScraper.{metodo}()",
-    )

@@ -7,8 +7,7 @@ UTC (#865). Quem monta no código a hora de um limite (``T23:59:59``,
 ``235959``) ou o ``lte`` de um ``range`` do Elasticsearch decide a cobertura
 do dia sem que o portal decida por ele. Cada um desses pontos precisa da
 medição ao vivo num comentário ao lado e entra em ``PERMITIDOS`` com a
-referência dela (``CONTRIBUTING.md`` > **Intervalo de datas enviado ao
-backend**).
+referência dela (``docs/_dev/datas.md``).
 """
 from __future__ import annotations
 
@@ -74,7 +73,7 @@ def test_limite_de_data_montado_no_codigo_tem_medicao_registrada():
     assert novos == [], (
         "Limite de intervalo de data montado no código sem medição registrada. Meça ao vivo se o fim cobre "
         "o dia inteiro e se o início começa no início do dia, na precisão e no fuso do backend; registre a "
-        "medição num comentário ao lado e inclua o ponto em PERMITIDOS (CONTRIBUTING.md > Intervalo de datas "
+        "medição num comentário ao lado e inclua o ponto em PERMITIDOS (docs/_dev/datas.md > Intervalo de datas "
         "enviado ao backend):\n" + "\n".join(f"{caminho}: {escopo}" for caminho, escopo in novos)
     )
     # Ponto que deixou de montar limite sai da lista, para ela não guardar medição de código que não existe.

@@ -60,7 +60,7 @@ def test_celula_se_le_so_por_core_celula():
     rótulo e ``3834193.0`` no código. A AST não sabe de onde vem o valor: o
     módulo com leitura de valor solto que não é célula do usuário (parser do
     portal, tabela de saída) entra em :data:`LEITURAS_DE_CELULA_LIBERADAS`
-    com o motivo. Ver ``CONTRIBUTING.md`` > **Célula da tabela de entrada**.
+    com o motivo. Ver ``docs/_dev/falhas.md`` > **Célula da tabela de entrada**.
     """
     achados = [
         f"{rel}:{no.lineno}"

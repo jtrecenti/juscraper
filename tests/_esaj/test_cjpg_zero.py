@@ -22,6 +22,7 @@ from juscraper.utils.pagination.retomada import identidade_da_busca
 from tests._helpers import load_sample_bytes
 
 TRIBUNAIS = ["tjsp", "tjms"]
+AVISO_DO_ZERO = "cjpg: a busca voltou sem resultados"
 
 
 def _pesquisar(tribunal: str, *samples: str) -> str:
@@ -83,7 +84,7 @@ def test_zero_confirmado_devolve_vazio(tribunal, tmp_path, espera):
     url = _pesquisar(tribunal, *["no_results"] * 5)
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("error", message=AVISO_DO_ZERO)
         df = jus.scraper(tribunal, download_path=str(tmp_path)).cjpg("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
@@ -130,7 +131,7 @@ def test_zero_demorado_desfeito_na_terceira_consulta(tmp_path, mocker):
     _tempos(mocker, 32.0, 33.0, 31.0)
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("error", message=AVISO_DO_ZERO)
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("roubo")
 
     assert len(df) == 2
@@ -143,7 +144,7 @@ def test_zero_demorado_antes_e_rapido_na_ultima_nao_avisa(tmp_path, mocker):
     _tempos(mocker, 32.0, 32.0, 32.0, 32.0, 0.4)
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("error", message=AVISO_DO_ZERO)
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("roubo")
 
     assert df.empty

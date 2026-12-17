@@ -16,7 +16,7 @@ Samples capturados de ``www4.tjmg.jus.br/juridico/sf`` em 26/09/2026:
 * ``captcha.png`` e ``dwr_validate.txt`` — imagem do captcha e resposta DWR 3
   que aceita o codigo, capturadas em 01/12/2026 pelo script abaixo. O 401 da
   pagina sem sessao validada e simulado so pelo status, que e o que o
-  raspador le (ver ``CONTRIBUTING.md`` > **Sessão validada por captcha ou token**).
+  raspador le (ver ``docs/_dev/recusa-e-sessao.md`` > **Sessão validada por captcha ou token**).
 
 Recaptura: ``python -m tests.fixtures.capture.tjmg_cposg``. Os processos
 evoluem no tribunal (baixa, novos recursos, anonimizacao de nomes), entao
@@ -111,9 +111,9 @@ def test_cposg_single_returns_partes_and_advogados(scraper):
     assert str(row["data_distribuicao"]) == "2026-06-09"
     assert row["partes"][0] == {
         "tipo": "Apelante",
-        "nome": "LEANDRO SERGIO DIAS",
+        "nome": "Parte Ficticia 3",
         "baixa": None,
-        "advogados": [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+        "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
     }
     assert [p["tipo"] for p in row["partes"]] == ["Apelante", "Apelado", "Vítima"]
     assert row["motivo_falha"] is None
@@ -132,8 +132,8 @@ def test_cposg_multi_recursos_one_row_each(scraper):
     assert list(df["processo_interno"]) == ["1.0000.26.149284-7/001", "1.0000.26.149284-7/002"]
     assert list(df["classe"]) == ["Apelação Cível", "Embargos de Declaração-Cv"]
     apelante = df.iloc[0]["partes"][0]
-    assert apelante["nome"] == "RAFAELA LUCIA MARCELINO"
-    assert [a["oab"] for a in apelante["advogados"]] == ["159502N/MG", "164867N/MG", "182853N/MG"]
+    assert apelante["nome"] == "Parte Ficticia 2"
+    assert [a["oab"] for a in apelante["advogados"]] == ["000000N/MG", "000000N/MG", "000000N/MG"]
     assert df.iloc[1]["partes"][1]["tipo"] == "Embargado"
 
 
@@ -364,7 +364,7 @@ def test_cposg_politica_ajusta_tentativas(mocker):
 @responses.activate
 def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
     """Advogado e identificado pela estrutura da tabela, nao pelo formato da OAB."""
-    partes = load_sample_bytes("tjmg", "cposg/partes_single.html").replace(b"165085N/MG", b"12.345-A/MG")
+    partes = load_sample_bytes("tjmg", "cposg/partes_single.html").replace(b"000000N/MG", b"12.345-A/MG")
     _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
     responses.add(
         responses.GET,
@@ -376,7 +376,7 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
 
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
-    assert df.iloc[0]["partes"][0]["advogados"] == [{"oab": "12.345-A/MG", "nome": "LUIS FERNANDO BATISTA"}]
+    assert df.iloc[0]["partes"][0]["advogados"] == [{"oab": "12.345-A/MG", "nome": "Advogado Ficticio 12"}]
 
 
 @pytest.mark.parametrize(
@@ -387,9 +387,9 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Apelante",
-                    "nome": "LEANDRO SERGIO DIAS",
+                    "nome": "Parte Ficticia 3",
                     "baixa": None,
-                    "advogados": [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+                    "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
                 },
                 {"tipo": "Apelado", "nome": "MINISTÉRIO PÚBLICO - MPMG", "baixa": None, "advogados": []},
                 {"tipo": "Vítima", "nome": "M.F.S.", "baixa": None, "advogados": []},
@@ -401,19 +401,19 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Apelante",
-                    "nome": "RAFAELA LUCIA MARCELINO",
+                    "nome": "Parte Ficticia 2",
                     "baixa": None,
                     "advogados": [
-                        {"oab": "159502N/MG", "nome": "VICTOR SANTANA LINS CERQUEIRA"},
-                        {"oab": "164867N/MG", "nome": "GABRIEL SANTOS DURAES"},
-                        {"oab": "182853N/MG", "nome": "WELLINGTON VICENTE DE BARROS"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 8"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 9"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 10"},
                     ],
                 },
                 {
                     "tipo": "Apelado",
                     "nome": "VALE S/A",
                     "baixa": None,
-                    "advogados": [{"oab": "74175N/MG", "nome": "DANILO FERNANDEZ MIRANDA"}],
+                    "advogados": [{"oab": "00000N/MG", "nome": "Advogado Ficticio 11"}],
                 },
             ],
             id="multi-1",
@@ -423,15 +423,15 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Embargante",
-                    "nome": "RAFAELA LUCIA MARCELINO",
+                    "nome": "Parte Ficticia 2",
                     "baixa": None,
-                    "advogados": [{"oab": "164867N/MG", "nome": "GABRIEL SANTOS DURAES"}],
+                    "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 9"}],
                 },
                 {
                     "tipo": "Embargado",
                     "nome": "VALE S/A",
                     "baixa": None,
-                    "advogados": [{"oab": "74175N/MG", "nome": "DANILO FERNANDEZ MIRANDA"}],
+                    "advogados": [{"oab": "00000N/MG", "nome": "Advogado Ficticio 11"}],
                 },
             ],
             id="multi-2",
@@ -443,15 +443,15 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
                     "tipo": "Apelante",
                     "nome": "DEFENSORIA PÚBLICA ESTADO MINAS GERAIS",
                     "baixa": "04/05/2012 - REMETIDOS à COMARCA DE ORIGEM",
-                    "advogados": [{"oab": "606D/MG", "nome": "MARCUS TARCÍSIO SILVA DE CASTRO"}],
+                    "advogados": [{"oab": "000D/MG", "nome": "Advogado Ficticio 1"}],
                 },
                 {
                     "tipo": "Apelado",
                     "nome": "MUNICIPIO DE MURIAE",
                     "baixa": "04/05/2012 - REMETIDOS à COMARCA DE ORIGEM",
                     "advogados": [
-                        {"oab": "63583N/MG", "nome": "GRACE QUELE DA SILVA TOLEDO LINARES"},
-                        {"oab": "79267N/MG", "nome": "FILIPE DE ALMEIDA CASTRO"},
+                        {"oab": "00000N/MG", "nome": "Advogado Ficticio 2"},
+                        {"oab": "00000N/MG", "nome": "Advogado Ficticio 3"},
                     ],
                 },
             ],
@@ -484,13 +484,13 @@ def test_cposg_aviso_de_falha_aponta_para_quem_chamou(scraper, mocker, metodo):
     ("substituto", "esperado"),
     [
         pytest.param(
-            b"<td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>165085N/MG</td>",
-            [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+            b"<td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>000000N/MG</td>",
+            [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
             id="linha-vazia-ignorada",
         ),
         pytest.param(
             b"<td></td>",
-            [{"oab": None, "nome": "LUIS FERNANDO BATISTA"}],
+            [{"oab": None, "nome": "Advogado Ficticio 12"}],
             id="sem-oab-mantido",
         ),
     ],
@@ -499,7 +499,7 @@ def test_parse_partes_linhas_de_advogado_incompletas(substituto, esperado):
     """Linha com as duas celulas vazias nao vira advogado; OAB vazia com nome vira."""
     html = (
         load_sample_bytes("tjmg", "cposg/partes_single.html")
-        .replace(b"<td>165085N/MG</td>", substituto)
+        .replace(b"<td>000000N/MG</td>", substituto)
         .decode("iso-8859-1")
     )
 

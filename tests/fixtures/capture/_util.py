@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
@@ -50,10 +51,22 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
+from tests.fixtures.capture._pseudonimizar import REPO_ROOT, gravacao_conjunta, gravar, lote_pseudonimizado
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+
+def sessao_de_captura() -> requests.Session:
+    """Sessão nova, sem cookies de outro cenário e com o User-Agent das capturas."""
+    return build_session(headers={"User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)"})
+
+
+def truncar_campos(item: dict, limites: dict[str, int]) -> None:
+    """Encurta só os textos longos que o parser não precisa ler por inteiro."""
+    for campo, limite in limites.items():
+        valor = item.get(campo)
+        if isinstance(valor, str) and len(valor) > limite:
+            item[campo] = valor[:limite] + "..."
 
 
 def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
@@ -286,6 +299,41 @@ def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: s
     logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
 
 
+def capture_getarquivo_sem_caschecked(
+    tribunal: str, session: requests.Session, base_url: str, cd_acordao: str
+) -> None:
+    """Grava ``acordao/getarquivo_sem_caschecked.html``: o desvio ao CAS em ``cjsg/getArquivo.do``.
+
+    Com ``casChecked=true`` a rota serve o PDF (``baixar_acordao``); sem ele,
+    uma página que carrega ``sajcas/verificarLogin.js`` e redireciona por
+    JavaScript (TJSP desde 2026-11 e TJMS desde 2026-12). Se vier o PDF, avisa
+    e o sample gravado fica como está.
+
+    Args:
+        tribunal: Sigla do tribunal, minúscula.
+        session: Sessão nova, sem login.
+        base_url: Raiz do eSAJ do tribunal, terminada em ``/``.
+        cd_acordao: Código da primeira linha de ``cjsg/single_page.html``.
+
+    Raises:
+        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
+    """
+    r = session.get(f"{base_url}cjsg/getArquivo.do", params={"cdAcordao": cd_acordao, "cdForo": "0"}, timeout=60)
+    if tem_cabecalho_pdf(r.content):
+        logger.warning(
+            "[%s] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está", tribunal
+        )
+        return
+    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
+    if b"casChecked=true" not in r.content:
+        raise RuntimeError(
+            f"[{tribunal}] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
+            "sem ela; nada foi gravado"
+        )
+    dump(samples_dir_for(tribunal, "acordao") / "getarquivo_sem_caschecked.html", r.content)
+    logger.info("[%s] acordao: getArquivo.do sem casChecked → saved", tribunal)
+
+
 def fetch_cjsg_pages(
     session: requests.Session,
     base_url: str,
@@ -327,9 +375,32 @@ def fetch_cjsg_pages(
 
 
 def dump(path: Path, data: bytes) -> None:
-    """Write raw bytes to ``path``, creating parents."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    """Grava o sample em ``path``, com os nomes de pessoas físicas trocados por fictícios.
+
+    Passa por :func:`~tests.fixtures.capture._pseudonimizar.gravar`: o sample
+    de consulta processual sai pseudonimizado (ou recusado, se sobrar nome), e
+    dentro de ``lote_pseudonimizado`` espera os outros arquivos do processo.
+    """
+    gravar(path, data)
+
+
+def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterable[Sequence[str]]) -> None:
+    """Grava ``arquivos`` em ``dest``, os de cada processo pseudonimizados juntos.
+
+    Cada item de ``processos`` traz os nomes dos arquivos de um processo: eles
+    citam as mesmas pessoas, e nem todos trazem a tabela de partes (a lista da
+    busca, a peça). Os outros arquivos vão cada um num lote. Nada é gravado se
+    algum lote é recusado.
+    """
+    processos = list(processos)
+    no_processo = {nome for processo in processos for nome in processo}
+    sozinhos = [(nome,) for nome in arquivos if nome not in no_processo]
+    with gravacao_conjunta():
+        for lote in [*processos, *sozinhos]:
+            with lote_pseudonimizado():
+                for nome in lote:
+                    dump(dest / nome, arquivos[nome])
+                    logger.info("%s (%d bytes)", dest / nome, len(arquivos[nome]))
 
 
 def capture_cjsg_samples(
@@ -436,54 +507,59 @@ def capture_acordao_samples(
     itself is not saved: the tests only need a body starting with ``%PDF``.
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
     cases exist to capture the error pages. Each scenario folder is emptied
-    before its first case: a document or page the portal renumbered would
-    otherwise stay registered in the contracts next to the new capture.
+    once every case is captured and pseudonymized, right before the new files
+    are written: a document or page the portal renumbered would otherwise stay
+    registered in the contracts next to the new capture.
     """
     casos = list(casos)
-    for cenario in dict.fromkeys(c for c, _, _ in casos):
-        for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
-            antigo.unlink()
-    for cenario, cnj, data_julgamento in casos:
-        dest = samples_dir_for(tribunal, f"acordao/{cenario}")
-        paginas: dict[str, int] = {}
-        ultimo_documento: list[str] = []
+    # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
+    # até lá, os samples antigos ficam.
+    with gravacao_conjunta():
+        for cenario, cnj, data_julgamento in casos:
+            _capturar_caso_de_acordao(tribunal, cenario, cnj, data_julgamento)
+        for cenario in dict.fromkeys(c for c, _, _ in casos):
+            for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
+                antigo.unlink()
 
-        def _gravar(
-            resposta: requests.Response,
-            *_args: object,
-            _dest: Path = dest,
-            _paginas: dict[str, int] = paginas,
-            _ultimo: list[str] = ultimo_documento,
-            **_kwargs: object,
-        ) -> None:
-            url = urlparse(resposta.request.url or "")
-            query = {k: v[0] for k, v in parse_qs(url.query).items()}
-            rota = url.path.rsplit("/", 1)[-1]
-            if rota == "search.do":
-                nome = "search.html"
-            elif rota == "show.do":
-                nome = f"show_{query['processo.codigo']}.html"
-            elif rota == "carregarMovimentacoesAjax.do":
-                cd = query["cdProcesso"]
-                indice = _paginas[cd] = _paginas.get(cd, -1) + 1
-                nome = f"movimentacoes_{cd}_{indice}.html"
-            elif rota == "verificarAcessoMovimentacao.do":
-                _ultimo[:] = [query["cdDocumento"]]
-                nome = f"verificar_acesso_{query['cdProcesso']}_{query['cdDocumento']}.html"
-            elif rota == "abrirDocumentoEdt.do":
-                nome = f"pasta_{query['cdProcesso']}_{_ultimo[0]}.html"
-            else:
-                return
-            dump(_dest / nome, resposta.content)
 
-        scraper = jus.scraper(tribunal)
-        scraper.session.hooks["response"].append(_gravar)
+def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgamento: str) -> None:
+    """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
+    dest = samples_dir_for(tribunal, f"acordao/{cenario}")
+    paginas: dict[str, int] = {}
+    ultimo_documento: list[str] = []
+
+    def _gravar(resposta: requests.Response, *_args: object, **_kwargs: object) -> None:
+        url = urlparse(resposta.request.url or "")
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        rota = url.path.rsplit("/", 1)[-1]
+        if rota == "search.do":
+            nome = "search.html"
+        elif rota == "show.do":
+            nome = f"show_{query['processo.codigo']}.html"
+        elif rota == "carregarMovimentacoesAjax.do":
+            cd = query["cdProcesso"]
+            indice = paginas[cd] = paginas.get(cd, -1) + 1
+            nome = f"movimentacoes_{cd}_{indice}.html"
+        elif rota == "verificarAcessoMovimentacao.do":
+            ultimo_documento[:] = [query["cdDocumento"]]
+            nome = f"verificar_acesso_{query['cdProcesso']}_{query['cdDocumento']}.html"
+        elif rota == "abrirDocumentoEdt.do":
+            nome = f"pasta_{query['cdProcesso']}_{ultimo_documento[0]}.html"
+        else:
+            return
+        dump(dest / nome, resposta.content)
+
+    scraper = jus.scraper(tribunal)
+    scraper.session.hooks["response"].append(_gravar)
+    # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
+    with lote_pseudonimizado():
         try:
             caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
         except AcordaoIndisponivelError as erro:
             logger.info(
-                "[%s] acordao/%s: %s %s -> %s: %s", tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro
+                "[%s] acordao/%s: %s %s -> %s: %s",
+                tribunal, cenario, cnj, data_julgamento, type(erro).__name__, erro,
             )
 
 
@@ -672,6 +748,14 @@ def _primeira_peca(detalhe: str, rotulo: str) -> tuple[str, str]:
     if not pecas:
         raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
     return pecas[0]
+
+
+# Os arquivos de cada processo do cpopg do PJe (trf5.py e tjpe_cpopg.py): a busca e o
+# detalhe do processo encontrado; o detalhe, a página 2 das movimentações e a peça do paginado.
+PROCESSOS_DO_CPOPG_PJE = (
+    ("search_one_result.html", "detail_normal.html"),
+    ("detail_paginated.html", "movs_page_2.html", "peca.html"),
+)
 
 
 def capturar_pecas(

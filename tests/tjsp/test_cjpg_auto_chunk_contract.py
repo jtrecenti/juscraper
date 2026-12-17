@@ -11,6 +11,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
+from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 from tests._helpers import assert_unknown_kwarg_raises
 
 
@@ -46,11 +47,13 @@ def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker):
 
     df = scraper.cjpg(
         "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
+        data_julgamento_inicio="2024-01-01",
+        data_julgamento_fim="2024-12-31",
     )
 
     assert download.call_count == 1
+    assert download.call_args.kwargs["data_julgamento_inicio"] == "01/01/2024"
+    assert download.call_args.kwargs["data_julgamento_fim"] == "31/12/2024"
     assert list(df["id_processo"]) == ["x"]
 
 
@@ -169,7 +172,8 @@ def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mock
     download.assert_not_called()
 
 
-def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker):
+@pytest.mark.parametrize("pesquisa", ["via pesquisa", ""])
+def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
     """``pesquisa`` em janela longa chega a todas as janelas pela API pública.
 
     Se o valor se perdesse no orquestrador, cada janela rodaria com
@@ -180,7 +184,7 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker):
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     scraper.cjpg(
-        pesquisa="via pesquisa",
+        pesquisa=pesquisa, classe="12728",
         data_julgamento_inicio="01/01/2022",
         data_julgamento_fim="31/12/2024",
     )
@@ -188,7 +192,8 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker):
     # 01/01/2022 -> 31/12/2024 = 1096 dias = 3 janelas de até 366 dias.
     assert download.call_count == 3
     pesquisas = [call.kwargs["pesquisa"] for call in download.call_args_list]
-    assert pesquisas == ["via pesquisa"] * 3
+    assert pesquisas == [pesquisa] * 3
+    assert all(call.kwargs["classe"] == "12728" for call in download.call_args_list)
 
 
 # --- Auto-fill de data parcial (refs bug TJSP cjpg) --------------------------
@@ -211,6 +216,8 @@ def test_cjpg_so_data_inicio_deixa_o_fim_aberto_para_o_download(tmp_path, mocker
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
+        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
     download.assert_called_once()

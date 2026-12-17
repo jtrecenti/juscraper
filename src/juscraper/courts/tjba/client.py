@@ -1,23 +1,26 @@
 """Scraper for the Tribunal de Justica do Estado da Bahia (TJBA)."""
 
 from collections.abc import Mapping
-from datetime import date
 from typing import Any, ClassVar, NoReturn
 
 import numpy as np
 import pandas as pd
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgScraper, sem_cposg
 
 from .download import cjsg_download
 from .parse import cjsg_parse
-from .schemas import InputCJSGTJBA, OrdenadoPor
+from .schemas import InputCJSGTJBA
 
 
-class TJBAScraper(HTTPScraper):
+class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
     """Raspador do Tribunal de Justiça do Estado da Bahia."""
+
+    cposg = sem_cposg
+    INPUT_CJSG = InputCJSGTJBA
+    _cjsg_download = staticmethod(cjsg_download)
+    _cjsg_parse = staticmethod(cjsg_parse)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -54,107 +57,10 @@ class TJBAScraper(HTTPScraper):
             "'A verificação de segurança (captcha) não foi validada' (revalidado em 10/12/2026, issue #370)."
         )
 
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJBA.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJBA.")
-
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
+    def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        numero_recurso: str | None = None,
-        orgaos: list | None = None,
-        relatores: list | None = None,
-        classe: list | None = None,
-        data_publicacao_inicio: str | date | None = None,
-        data_publicacao_fim: str | date | None = None,
-        *,
-        segundo_grau: bool = True,
-        turmas_recursais: bool = True,
-        tipo_acordaos: bool = True,
-        tipo_decisoes_monocraticas: bool = True,
-        ordenado_por: OrdenadoPor = "dataPublicacao",
-        tamanho_pagina: int = 10,
-        auto_chunk: bool = True,
-        **kwargs: Any,
-    ) -> list | str:
-        """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa.
-
-        Returns:
-            Lista dos dicionários brutos da resposta GraphQL, um por página;
-                com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJBA,
-            "TJBAScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-            numero_recurso=numero_recurso,
-            orgaos=orgaos,
-            relatores=relatores,
-            classe=classe,
-            segundo_grau=segundo_grau,
-            turmas_recursais=turmas_recursais,
-            tipo_acordaos=tipo_acordaos,
-            tipo_decisoes_monocraticas=tipo_decisoes_monocraticas,
-            ordenado_por=ordenado_por,
-            tamanho_pagina=tamanho_pagina,
-            auto_chunk=auto_chunk,
-        )
-        return baixar_com_retomada(
-            inp,
-            tribunal="TJBA",
-            metodo="cjsg",
-            baixar=lambda retomada: cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
-        )
-
-    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Converte os resultados brutos do TJBA em DataFrame.
-
-        Args:
-            resultados_brutos: Dicionários da resposta, como devolvidos por
-                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
-                tabelas são juntadas.
-
-        Returns:
-            Uma linha por decisão.
-        """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJBA", metodo="cjsg")
-
-    def cjsg(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        numero_recurso: str | None = None,
-        orgaos: list | None = None,
-        relatores: list | None = None,
-        classe: list | None = None,
-        data_publicacao_inicio: str | date | None = None,
-        data_publicacao_fim: str | date | None = None,
-        *,
-        segundo_grau: bool = True,
-        turmas_recursais: bool = True,
-        tipo_acordaos: bool = True,
-        tipo_decisoes_monocraticas: bool = True,
-        ordenado_por: OrdenadoPor = "dataPublicacao",
-        tamanho_pagina: int = 10,
-        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJBA (download + parse).
@@ -177,39 +83,39 @@ class TJBAScraper(HTTPScraper):
                 (1000 páginas de 10): página pedida além desse teto levanta
                 ``ValueError`` antes de qualquer requisição, e ``None`` numa busca
                 maior divide a busca por data de publicação (ver ``auto_chunk``).
-            numero_recurso: Número do processo/recurso.
-            orgaos: Lista de IDs de órgão julgador.
-            relatores: Lista de IDs de relator.
-            classe: Lista de IDs de classe.
-            data_publicacao_inicio: Data inicial de publicação: ``DD/MM/AAAA``,
-                ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
-                ``datetime``.
-            data_publicacao_fim: Data final de publicação (mesmos formatos).
-            segundo_grau: Inclui resultados do segundo grau (default ``True``).
-            turmas_recursais: Inclui resultados das turmas recursais (default
-                ``True``).
-            tipo_acordaos: Inclui acórdãos (default ``True``).
-            tipo_decisoes_monocraticas: Inclui decisões monocráticas (default
-                ``True``).
-            ordenado_por: ``"dataPublicacao"`` (default) ou ``"relevancia"``.
-            tamanho_pagina: Resultados por página (default 10).
-            auto_chunk: Default ``True``. Com ``paginas=None``, a busca com mais de
-                10.000 resultados é dividida em janelas de data de publicação que
-                cabem no teto do portal, da mais recente para a mais antiga, e todas
-                são baixadas; a soma pode diferir do total inicial, porque o portal
-                segue indexando. A primeira divisão emite ``UserWarning`` com o
-                total e o número aproximado de requisições (~1 s cada). O dia que
-                sozinho passa do teto vem até o teto, com ``UserWarning``. Se uma
-                requisição falha depois de outra página baixada, levanta
-                ``ColetaParcialError``, com a busca dividida ou não:
-                ``.resultado`` traz o DataFrame do que foi baixado (também em
-                ``cjsg_download``), e a mensagem diz o intervalo de datas ou as
-                páginas que faltam. Com ``False``, ``None`` baixa as páginas até
-                o teto e emite ``UserWarning``. Sem efeito com ``paginas``
-                explícito.
-            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
-                ``TypeError``.
+            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
+                * ``numero_recurso`` (str | None): Número do processo/recurso.
+                * ``orgaos`` (list | None): Lista de IDs de órgão julgador.
+                * ``relatores`` (list | None): Lista de IDs de relator.
+                * ``classe`` (list | None): Lista de IDs de classe.
+                * ``data_publicacao_inicio`` (str | date | None): Data inicial de publicação: ``DD/MM/AAAA``,
+                  ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
+                  ``datetime``.
+                * ``data_publicacao_fim`` (str | date | None): Data final de publicação (mesmos formatos).
+                * ``segundo_grau`` (bool): Inclui resultados do segundo grau (default ``True``).
+                * ``turmas_recursais`` (bool): Inclui resultados das turmas recursais (default
+                  ``True``).
+                * ``tipo_acordaos`` (bool): Inclui acórdãos (default ``True``).
+                * ``tipo_decisoes_monocraticas`` (bool): Inclui decisões monocráticas (default
+                  ``True``).
+                * ``ordenado_por`` (Literal["dataPublicacao", "relevancia"]):
+                  ``"dataPublicacao"`` (default) ou ``"relevancia"``.
+                * ``tamanho_pagina`` (int): Resultados por página (default 10).
+                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca com mais de
+                  10.000 resultados é dividida em janelas de data de publicação que
+                  cabem no teto do portal, da mais recente para a mais antiga, e todas
+                  são baixadas; a soma pode diferir do total inicial, porque o portal
+                  segue indexando. A primeira divisão emite ``UserWarning`` com o
+                  total e o número aproximado de requisições (~1 s cada). O dia que
+                  sozinho passa do teto vem até o teto, com ``UserWarning``. Se uma
+                  requisição falha depois de outra página baixada, levanta
+                  ``ColetaParcialError``, com a busca dividida ou não:
+                  ``.resultado`` traz o DataFrame do que foi baixado (também em
+                  ``cjsg_download``), e a mensagem diz o intervalo de datas ou as
+                  páginas que faltam. Com ``False``, ``None`` baixa as páginas até
+                  o teto e emite ``UserWarning``. Sem efeito com ``paginas``
+                  explícito.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -237,22 +143,4 @@ class TJBAScraper(HTTPScraper):
             >>> df = tjba.cjsg("dano moral", paginas=1,
             ...                data_publicacao_inicio="2024-01-01")
         """
-        brutos = self.cjsg_download(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            numero_recurso=numero_recurso,
-            orgaos=orgaos,
-            relatores=relatores,
-            classe=classe,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-            segundo_grau=segundo_grau,
-            turmas_recursais=turmas_recursais,
-            tipo_acordaos=tipo_acordaos,
-            tipo_decisoes_monocraticas=tipo_decisoes_monocraticas,
-            ordenado_por=ordenado_por,
-            tamanho_pagina=tamanho_pagina,
-            auto_chunk=auto_chunk,
-            **kwargs,
-        )
-        return self.cjsg_parse(brutos)
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

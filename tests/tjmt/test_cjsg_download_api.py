@@ -22,7 +22,6 @@ from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 MAIN_URL = f"{PORTAL_URL}assets/main.js"
 CHUNK_URL = f"{PORTAL_URL}assets/config.js"
-TOKEN = "synthetic-token"
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
@@ -46,16 +45,7 @@ class _RequestRecorder:
 
     def __call__(self, method: str, url: str, **kwargs) -> "_Response":
         self.calls.append((method, url, kwargs))
-        body: object
-        if url == PORTAL_URL:
-            body = '<script src="/assets/main.js"></script>'
-        elif url == MAIN_URL:
-            body = 'import"./config.js";'
-        elif url == CHUNK_URL:
-            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}",api_hellsgate_token:"{TOKEN}"}};'
-        else:
-            page = int(kwargs["params"]["indicePagina"])
-            body = self.pages[page]
+        body = self.pages[int(kwargs["params"]["indicePagina"])]
         return _Response(body if isinstance(body, str) else json.dumps(body))
 
 
@@ -96,7 +86,10 @@ class _ConfigRefreshRecorder:
         elif url == MAIN_URL:
             body = 'import"./config.js";'
         elif url == CHUNK_URL:
-            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}",api_hellsgate_token:"{next(self.tokens)}"}};'
+            # ``None``: a configuração sem token, como o portal a publica desde dezembro de 2026.
+            token = next(self.tokens)
+            propriedade = "" if token is None else f',api_hellsgate_token:"{token}"'
+            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}"{propriedade}}};'
         else:
             status = next(self.api_statuses)
             self.api_tokens.append(self._sent_token(kwargs))
@@ -165,7 +158,9 @@ def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
     assert all(call[2]["perfil"] == "busca" for call in api_calls)
     assert api_calls[0][2]["params"]["tipoConsulta"] == "1"
     assert api_calls[0][2]["params"]["termoDeBusca"] == "dano moral"
-    assert session.headers["token"] == TOKEN
+    # Sem recusa da API, a configuração do portal não é lida e a consulta vai sem token.
+    assert all(call[1].endswith("/consulta") for call in request.calls)
+    assert "token" not in session.headers
     assert len(pages) == 2
 
 
@@ -380,42 +375,53 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
 
 
 def test_reuses_api_config_across_downloads_on_same_scraper(mocker):
+    """A configuração lida depois de uma recusa vale para as buscas seguintes da instância."""
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["cached-token"], [200, 200])
+    request = _ConfigRefreshRecorder(scraper.session, ["cached-token"], [401, 200, 200])
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
     scraper.cjsg_download("primeira busca", paginas=1)
     scraper.cjsg_download("segunda busca", paginas=1)
 
     assert request.discovery_count == 1
-    assert request.api_tokens == ["cached-token", "cached-token"]
+    assert request.api_tokens == [None, "cached-token", "cached-token"]
 
 
 @pytest.mark.parametrize("status", [401, 403])
 def test_unauthorized_api_response_refreshes_config_and_replays_once(status, mocker):
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(
-        scraper.session,
-        ["stale-token", "renewed-token"],
-        [status, 200],
-    )
+    request = _ConfigRefreshRecorder(scraper.session, ["renewed-token"], [status, 200])
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
     pages = scraper.cjsg_download("dano moral", paginas=1)
 
     assert isinstance(pages, list)  # sem retomada, as páginas
     assert pages[0]["success"] is True
-    assert request.discovery_count == 2
-    assert request.api_tokens == ["stale-token", "renewed-token"]
+    assert request.discovery_count == 1
+    assert request.api_tokens == [None, "renewed-token"]
+
+
+def test_refresh_sem_token_tira_o_token_antigo_da_sessao(mocker):
+    """A configuração renovada sem token (o portal atual) não deixa o anterior na sessão."""
+    mocker.patch("time.sleep")
+    scraper = TJMTScraper()
+    request = _ConfigRefreshRecorder(scraper.session, ["stale-token", None], [401, 200, 401, 200])
+    mocker.patch.object(scraper.session, "request", side_effect=request)
+
+    scraper.cjsg_download("primeira busca", paginas=1)
+    scraper.cjsg_download("segunda busca", paginas=1)
+
+    assert request.api_tokens == [None, "stale-token", "stale-token", None]
     assert "stale-token" not in request.discovery_tokens
+    assert "token" not in scraper.session.headers
 
 
 def test_failed_config_refresh_keeps_cached_session_token(mocker):
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(scraper.session, ["stale-token"], [200, 401])
+    request = _ConfigRefreshRecorder(scraper.session, ["stale-token"], [401, 200, 401])
     mocker.patch.object(scraper.session, "request", side_effect=request)
     scraper.cjsg_download("primeira busca", paginas=1)
 
@@ -441,18 +447,14 @@ def test_failed_config_refresh_keeps_cached_session_token(mocker):
 def test_repeated_unauthorized_response_propagates_without_refresh_loop(api_statuses, expected_exc, mocker):
     mocker.patch("time.sleep")
     scraper = TJMTScraper()
-    request = _ConfigRefreshRecorder(
-        scraper.session,
-        ["stale-token", "renewed-token"],
-        api_statuses,
-    )
+    request = _ConfigRefreshRecorder(scraper.session, ["renewed-token"], api_statuses)
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
     with pytest.raises(expected_exc):
         scraper.cjsg_download("dano moral", paginas=1)
 
-    assert request.discovery_count == 2
-    assert request.api_tokens == ["stale-token"] + ["renewed-token"] * (len(api_statuses) - 1)
+    assert request.discovery_count == 1
+    assert request.api_tokens == [None] + ["renewed-token"] * (len(api_statuses) - 1)
 
 
 class _PaginasComStatus(_ConfigRefreshRecorder):
@@ -480,7 +482,7 @@ def test_401_que_persiste_depois_da_pagina_1_vira_coleta_parcial(mocker):
     scraper = TJMTScraper()
     pagina_1, pagina_2, _ = _paginas(3, acordaos=30)
     request = _PaginasComStatus(
-        scraper.session, ["token-1", "token-2"], [200, 401, 401], [pagina_1, pagina_2, pagina_2]
+        scraper.session, ["token-1"], [200, 401, 401], [pagina_1, pagina_2, pagina_2]
     )
     mocker.patch.object(scraper.session, "request", side_effect=request)
 
@@ -490,7 +492,7 @@ def test_401_que_persiste_depois_da_pagina_1_vira_coleta_parcial(mocker):
     assert isinstance(erro.value.__cause__, requests.HTTPError)
     assert erro.value.__cause__.response.status_code == 401
     assert len(erro.value.resultado) == 10
-    assert request.discovery_count == 2
+    assert request.discovery_count == 1
 
 
 def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):

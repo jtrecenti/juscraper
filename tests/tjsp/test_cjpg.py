@@ -14,7 +14,7 @@ import pytest
 import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
-from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
+from juscraper.courts._esaj.cjpg_download import _TIMEOUT, cjpg_download
 from juscraper.courts._esaj.cjpg_parse import (
     cjpg_n_itens,
     cjpg_n_pags,
@@ -23,7 +23,6 @@ from juscraper.courts._esaj.cjpg_parse import (
     cjpg_parse_single,
 )
 from juscraper.courts.tjsp.client import TJSPScraper
-from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, load_sample_bytes, relogio_do_intervalo
 
 
@@ -308,7 +307,7 @@ class TestCJPGDownload1Based:
         mock.content = text.encode('utf-8')
         return mock
 
-    def _download_with_mocks(self, tmp_path, mocker, *, n_pags, paginas=None, sleep_time=0):
+    def _download_with_mocks(self, tmp_path, mocker, *, n_pags, sigla="tjsp", **opcoes):
         """Run the internal downloader while retaining its collaborators."""
         mock_session = MagicMock()
         r0_response = self._make_mock_response("<html>page1</html>")
@@ -329,10 +328,10 @@ class TestCJPGDownload1Based:
         path = cjpg_download(
             pesquisa="teste",
             session=mock_session,
-            u_base="https://esaj.tjsp.jus.br/",
+            u_base=f"https://esaj.{sigla}.jus.br/",
             download_path=str(tmp_path),
-            sleep_time=sleep_time,
-            paginas=paginas,
+            sleep_time=opcoes.pop("sleep_time", 0),
+            **opcoes,
         )
 
         saved_files = sorted(file.name for file in Path(path).iterdir())
@@ -456,9 +455,10 @@ class TestCJPGDownload1Based:
             ("juscraper.tjsp", "TJSP: páginas 0, 99 fora do intervalo 1-3"),
         ]
 
-    def test_aviso_sai_no_logger_do_tribunal_de_u_base(self, caplog):
+    def test_aviso_sai_no_logger_do_tribunal_de_u_base(self, tmp_path, mocker, caplog):
         with caplog.at_level(logging.WARNING, logger="juscraper.tjms"):
-            assert _normalize_pages(selecao_de_paginas([1, 5]), 2, "https://esaj.tjms.jus.br/") == [1]
+            _, files, *_ = self._download_with_mocks(tmp_path, mocker, n_pags=2, paginas=[1, 5], sigla="tjms")
+        assert files == ["cjpg_00001.html"]
 
         assert [(r.name, r.getMessage()) for r in caplog.records] == [
             ("juscraper.tjms", "TJMS: página 5 fora do intervalo 1-2"),
