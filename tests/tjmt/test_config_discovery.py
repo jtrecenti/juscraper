@@ -1,5 +1,6 @@
 """Testes da descoberta dinâmica da configuração da API do TJMT."""
-from urllib.parse import urljoin
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 import pytest
 import requests
@@ -15,6 +16,9 @@ from juscraper.courts.tjmt.download import (
 
 API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
 TOKEN = "synthetic-token-never-log"
+# A página do portal e o trecho do script com a configuração, gravados por
+# ``tests/fixtures/capture/tjmt.py`` (``_capture_config``).
+SAMPLES = Path(__file__).parent / "samples" / "configuracao"
 
 
 def _response(url: str, body: str) -> requests.Response:
@@ -37,6 +41,48 @@ class _Recorder:
         if url not in self.resources:
             raise AssertionError(f"recurso não mockado: {url}")
         return _response(url, self.resources[url])
+
+
+def test_discovery_le_a_configuracao_do_portal_atual():
+    """O portal de dezembro de 2026: URL em template literal e nenhum token.
+
+    Os scripts do portal que não estão nos samples vêm vazios: a configuração
+    está só no trecho gravado do bundle principal.
+    """
+    scripts = {urljoin(PORTAL_URL, js.name): js.read_text(encoding="utf-8") for js in SAMPLES.glob("*.js")}
+    assert len(scripts) == 1
+
+    def request(method: str, url: str, **_kwargs) -> requests.Response:
+        assert method == "GET"
+        if url == PORTAL_URL:
+            return _response(url, (SAMPLES / "portal.html").read_text(encoding="utf-8"))
+        assert urlparse(url).hostname == urlparse(PORTAL_URL).hostname
+        return _response(url, scripts.get(url, ""))
+
+    assert _get_api_config(request) == {"api_url": API_URL}
+
+
+def test_extraction_atravessa_expressao_regular_com_aspas():
+    """A aspa de uma expressão regular antes do objeto não esconde a configuração.
+
+    O bundle de dezembro de 2026 traz ``/[&<>"']/g`` (lodash) centenas de
+    milhares de caracteres antes do objeto.
+    """
+    script = f'var e=/[&<>"\']/g;var c={{api_url:"{API_URL}",api_hellsgate_token:"{TOKEN}"}};'
+
+    assert _extract_api_config(script) == {"api_url": API_URL, "api_hellsgate_token": TOKEN}
+
+
+def test_extraction_aceita_token_em_template_literal():
+    script = f"var c={{api_url:`{API_URL}`,api_hellsgate_token:`{TOKEN}`}};"
+
+    assert _validate_api_config(_extract_api_config(script) or {}) == {"api_url": API_URL, "token": TOKEN}
+
+
+def test_extraction_prefere_o_objeto_de_producao():
+    script = f'var dev={{api_url:"https://localhost/api"}};var prod={{api_url:"{API_URL}"}};'
+
+    assert _extract_api_config(script) == {"api_url": API_URL}
 
 
 def test_discovery_finds_config_in_imported_chunk():
@@ -107,7 +153,7 @@ def test_extraction_does_not_combine_separate_objects():
     const token_config = {{ api_hellsgate_token: '{TOKEN}' }};
     """
 
-    assert _extract_api_config(script) is None
+    assert _extract_api_config(script) == {"api_url": API_URL}
 
 
 def test_extraction_ignores_comments_with_braces():
@@ -152,7 +198,7 @@ def test_discovery_handles_repeated_and_circular_imports():
 def test_discovery_rejects_missing_or_malformed_config():
     request = _Recorder({
         PORTAL_URL: '<script src="/main.js"></script>',
-        urljoin(PORTAL_URL, "main.js"): 'const cfg={api_url:"not-complete"};',
+        urljoin(PORTAL_URL, "main.js"): 'const cfg={api_url:urlDeOutroModulo};',
     })
 
     with pytest.raises(TJMTConfigError, match="não encontrada") as exc:

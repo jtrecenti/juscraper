@@ -96,7 +96,10 @@ class _ConfigRefreshRecorder:
         elif url == MAIN_URL:
             body = 'import"./config.js";'
         elif url == CHUNK_URL:
-            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}",api_hellsgate_token:"{next(self.tokens)}"}};'
+            # ``None``: a configuração sem token, como o portal a publica desde dezembro de 2026.
+            token = next(self.tokens)
+            propriedade = "" if token is None else f',api_hellsgate_token:"{token}"'
+            body = f'const cfg={{api_url:"{PRODUCTION_API_URL}"{propriedade}}};'
         else:
             status = next(self.api_statuses)
             self.api_tokens.append(self._sent_token(kwargs))
@@ -410,6 +413,19 @@ def test_unauthorized_api_response_refreshes_config_and_replays_once(status, moc
     assert request.discovery_count == 2
     assert request.api_tokens == ["stale-token", "renewed-token"]
     assert "stale-token" not in request.discovery_tokens
+
+
+def test_refresh_sem_token_tira_o_token_antigo_da_sessao(mocker):
+    """A configuração renovada sem token (o portal atual) não deixa o anterior na sessão."""
+    mocker.patch("time.sleep")
+    scraper = TJMTScraper()
+    request = _ConfigRefreshRecorder(scraper.session, ["stale-token", None], [401, 200])
+    mocker.patch.object(scraper.session, "request", side_effect=request)
+
+    scraper.cjsg_download("dano moral", paginas=1)
+
+    assert request.api_tokens == ["stale-token", None]
+    assert "token" not in scraper.session.headers
 
 
 def test_failed_config_refresh_keeps_cached_session_token(mocker):

@@ -3,14 +3,26 @@
 Run from repo root::
 
     python -m tests.fixtures.capture.tjmt
+
+Grava também ``tests/tjmt/samples/configuracao/``, a página do portal e o
+trecho do script com a configuração da API, lidos pela descoberta. Para gravar
+só esses, sem regravar os de ``cjsg``::
+
+    python -c "from tests.fixtures.capture._util import sessao_de_captura; \
+        from tests.fixtures.capture.tjmt import _capture_config; _capture_config(sessao_de_captura())"
 """
 import json
 import logging
+from pathlib import PurePosixPath
 from typing import cast
+from urllib.parse import urlparse
 
 import requests
 
 from juscraper.courts.tjmt.download import (
+    _CONFIG_PROPERTY_RE,
+    _JANELA_DO_OBJETO,
+    _apply_api_config,
     _build_params,
     _filtros_da_api,
     _get_api_config,
@@ -34,15 +46,42 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
+def _trecho_da_configuracao(script: str) -> str:
+    """O trecho do script que a descoberta lê em volta de ``api_url:`` (``_config_around``).
+
+    O script inteiro passa de 1,7 MB; a descoberta lê só ``_JANELA_DO_OBJETO``
+    caracteres de cada lado de cada ``api_url:``.
+    """
+    posicoes = [m.start() for m in _CONFIG_PROPERTY_RE.finditer(script) if m.group("name") == "api_url"]
+    assert len(posicoes) == 1, f"esperado um api_url no script, achados {len(posicoes)}"
+    return script[max(0, posicoes[0] - _JANELA_DO_OBJETO):posicoes[0] + _JANELA_DO_OBJETO]
+
+
 def _capture_config(session: requests.Session) -> dict:
+    """Descobre a configuração e grava a página do portal e o trecho do script que a traz.
+
+    Os demais scripts lidos na descoberta não são gravados: o teste os serve vazios.
+    """
+    lidos: list[requests.Response] = []
+
     def request_fn(method: str, url: str, **kwargs):
         kwargs.pop("expect_json", None)
         kwargs.pop("perfil", None)
         response = session.request(method, url, **kwargs)
         response.raise_for_status()
+        lidos.append(response)
         return response
 
-    return cast("dict[str, str]", _get_api_config(request_fn))
+    cfg = cast("dict[str, str]", _get_api_config(request_fn))
+    dest = samples_dir_for("tjmt", "configuracao")
+    for antigo in dest.glob("*.js"):
+        antigo.unlink()
+    portal, script = lidos[0], lidos[-1]
+    dump(dest / "portal.html", portal.content)
+    nome = PurePosixPath(urlparse(script.url).path).name
+    dump(dest / nome, _trecho_da_configuracao(script.text).encode("utf-8"))
+    logger.info("[tjmt] wrote configuracao/portal.html e configuracao/%s", nome)
+    return cfg
 
 
 def _capture(
@@ -95,11 +134,7 @@ def main() -> None:
     dest = samples_dir_for("tjmt", "cjsg")
     session = sessao_de_captura()
     cfg = _capture_config(session)
-    session.headers.update({
-        "Token": cfg["token"],
-        "Accept": "application/json, text/plain, */*",
-        "Referer": "https://jurisprudencia.tjmt.jus.br/",
-    })
+    _apply_api_config(session, cfg)
 
     _capture(
         session,

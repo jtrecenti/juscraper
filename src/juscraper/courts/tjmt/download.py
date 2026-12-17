@@ -1,7 +1,7 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import re
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -70,9 +70,15 @@ _MODULE_PRELOAD_RE = re.compile(
 _IMPORT_RE = re.compile(
     r"(?:from\s*|import\s*(?:\(\s*)?)[\"']([^\"']+\.js(?:\?[^\"']*)?)[\"']"
 )
+# Quanto do script a descoberta lê de cada lado de ``api_url:`` para achar o
+# objeto que a declara (ver ``_config_around``). O objeto real tem ~420
+# caracteres (dezembro de 2026).
+_JANELA_DO_OBJETO = 4096
+# O valor vem entre aspas ou crases: desde dezembro de 2026, o bundle publica
+# a URL em template literal (``api_url:`https://...` ``).
 _CONFIG_PROPERTY_RE = re.compile(
     r"(?<![\w$])(?P<name_quote>[\"']?)(?P<name>api_url|api_hellsgate_token)(?P=name_quote)\s*:\s*"
-    r"(?P<quote>[\"'])(?P<value>.*?)(?P=quote)"
+    r"(?P<quote>[\"'`])(?P<value>.*?)(?P=quote)"
 )
 
 
@@ -102,10 +108,14 @@ def _skip_js_comment(script: str, start: int) -> int:
     return len(script) if end == -1 else end + 2
 
 
-def _iter_js_object_bodies(script: str) -> Iterator[str]:
-    """Produz corpos de objetos JavaScript ignorando chaves em strings e comentários."""
-    stack: list[int] = []
-    index = 0
+def _js_object_end(script: str, start: int) -> int | None:
+    """Índice da ``}`` que fecha o objeto aberto em ``script[start]``, ignorando strings e comentários.
+
+    Returns:
+        O índice, ou ``None`` se o objeto não fecha até o fim de ``script``.
+    """
+    depth = 0
+    index = start
     while index < len(script):
         char = script[index]
         if char in "\"'`":
@@ -115,11 +125,35 @@ def _iter_js_object_bodies(script: str) -> Iterator[str]:
             index = _skip_js_comment(script, index)
             continue
         if char == "{":
-            stack.append(index)
-        elif char == "}" and stack:
-            start = stack.pop()
-            yield script[start + 1:index]
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
         index += 1
+    return None
+
+
+def _config_around(script: str, position: int) -> dict[str, str] | None:
+    """A configuração do menor objeto em volta de ``position`` que declara ``api_url`` no nível de cima.
+
+    Lê só ``_JANELA_DO_OBJETO`` caracteres de cada lado. O script inteiro não
+    serve: a leitura de chaves não reconhece expressão regular nem template
+    literal com ``${}``, e uma ``/["']/`` antes do objeto a faz tomar código
+    por string até o fim do bundle (dezembro de 2026, 1,7 MB num arquivo só).
+    """
+    start = max(0, position - _JANELA_DO_OBJETO)
+    window = script[start:position + _JANELA_DO_OBJETO]
+    position -= start
+    opening = window.rfind("{", 0, position)
+    while opening != -1:
+        end = _js_object_end(window, opening)
+        if end is not None and end > position:
+            config = _extract_top_level_config(window[opening + 1:end])
+            if "api_url" in config:
+                return config
+        opening = window.rfind("{", 0, opening)
+    return None
 
 
 def _extract_top_level_config(body: str) -> dict[str, str]:
@@ -150,23 +184,34 @@ def _extract_top_level_config(body: str) -> dict[str, str]:
 
 
 def _extract_api_config(script: str) -> dict[str, str] | None:
-    """Extrai as duas configurações da API do mesmo objeto JavaScript."""
-    for body in _iter_js_object_bodies(script):
-        config = _extract_top_level_config(body)
-        if "api_url" in config and "api_hellsgate_token" in config:
-            return config
-    return None
+    """Extrai a configuração da API do objeto JavaScript que declara ``api_url``.
+
+    Com mais de um objeto assim, fica o que aponta para ``PRODUCTION_API_URL``;
+    sem nenhum, o primeiro, que :func:`_validate_api_config` recusa. O token só
+    vale se estiver no mesmo objeto. Desde dezembro de 2026, o portal não
+    publica token e a API responde sem ele; ``api_hellsgate_token`` continua
+    lido para o caso de o portal voltar a publicá-lo.
+    """
+    configs = [
+        config
+        for match in _CONFIG_PROPERTY_RE.finditer(script)
+        if match.group("name") == "api_url" and (config := _config_around(script, match.start())) is not None
+    ]
+    producao = (config for config in configs if config["api_url"].strip() == PRODUCTION_API_URL)
+    return next(producao, configs[0] if configs else None)
 
 
 def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
-    """Valida a URL descoberta sem expor o token."""
+    """Valida a URL descoberta sem expor o token.
+
+    Returns:
+        ``api_url`` e, se o portal publica um token não vazio, ``token``.
+    """
     api_url = config.get("api_url", "").strip()
     token = config.get("api_hellsgate_token", "").strip()
     if api_url != PRODUCTION_API_URL:
         raise TJMTConfigError("URL da API do TJMT ausente ou fora do endpoint de produção esperado.")
-    if not token:
-        raise TJMTConfigError("Token da API do TJMT ausente na configuração pública.")
-    return {"api_url": api_url, "token": token}
+    return {"api_url": api_url, "token": token} if token else {"api_url": api_url}
 
 
 def _get_api_config(request_fn: RequestFn) -> dict:
@@ -334,12 +379,18 @@ def _initial_api_config(
 
 
 def _apply_api_config(session: requests.Session, config: dict[str, str]) -> None:
-    """Aplica os headers da configuração pública atual da API TJMT."""
+    """Aplica os headers da configuração pública atual da API TJMT.
+
+    Sem token na configuração, tira da sessão o de uma leitura anterior.
+    """
     session.headers.update({
-        "token": config["token"],
         "Accept": "application/json, text/plain, */*",
         "Referer": "https://jurisprudencia.tjmt.jus.br/",
     })
+    if "token" in config:
+        session.headers["token"] = config["token"]
+    else:
+        session.headers.pop("token", None)
 
 
 def _raise_if_config_rejected(response: requests.Response) -> None:
@@ -407,8 +458,9 @@ def montar_busca(
             ``core.http.HTTPScraper``), centralizando o backoff exponencial
             para 429/5xx.
         session: ``requests.Session`` compartilhada por ``HTTPScraper``;
-            recebida explicitamente para manter os headers ``Token``,
-            ``Accept`` e ``Referer`` obtidos por ``_get_api_config``. As
+            recebida explicitamente para manter os headers ``Accept`` e
+            ``Referer`` e, se o portal publica um, o ``Token`` obtido por
+            ``_get_api_config``. As
             requisições subsequentes via ``request_fn`` usam essa mesma sessão.
         api_config_provider: Provedor interno opcional de configuração em
             cache. Quando omitido, a função descobre a configuração como antes.

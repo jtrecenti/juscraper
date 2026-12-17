@@ -94,10 +94,12 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
 
         Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
         busca de cada instância, lê a configuração pública do portal (URL da
-        API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
-        reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
-        403), lê a configuração de novo e repete a consulta; se a recusa
-        persistir, propaga ``requests.HTTPError`` ou ``RetryExhaustedError``.
+        API e, se houver, token) nos scripts de ``jurisprudencia.tjmt.jus.br``
+        e a reutiliza nas buscas seguintes. Desde dezembro de 2026, o portal
+        não publica token e a API responde sem ele. Se a API recusar a
+        consulta (HTTP 401 ou 403), lê a configuração de novo e repete a
+        consulta; se a recusa persistir, propaga ``requests.HTTPError`` ou
+        ``RetryExhaustedError``.
 
         A API devolve no máximo os 10.000 primeiros resultados de uma
         consulta; páginas além desse teto respondem HTTP 500. Com
