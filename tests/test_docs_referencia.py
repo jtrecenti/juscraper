@@ -18,14 +18,18 @@ ComunicaCNJ, e o site não tinha exemplo de nenhum dos dois.
 """
 
 
+import os
 from functools import cache
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 from juscraper import _SCRAPERS
 from tests._helpers import classe_da_sigla, classes_publicadas, config_quarto
 from tests._tooling import carregar_script
+from tests.schemas._registro import parametros_explicitos, schemas_mapeados
+from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -149,3 +153,20 @@ def test_todo_notebook_esta_na_barra_lateral():
         if f"notebooks/{caminho.name}" not in barra_lateral()
     )
     assert not fora, f"notebooks fora da barra lateral de docs/_quarto.yml: {fora}"
+
+
+@pytest.mark.skipif(os.environ.get(EXIGE_QUARTO) != "1", reason="o CI do Quarto gera o HTML antes deste teste")
+def test_filtros_pdpj_publicados():
+    """Cada método deve levar à lista de filtros que aceita, inclusive os herdados."""
+    site = DOCS / "_site"
+    pagina = site / "reference/aggregators.pdpj.client.PdpjScraper.html"
+    cliente = BeautifulSoup(pagina.read_text(encoding="utf-8"), "html.parser")
+    filtros = BeautifulSoup((site / "filtros-pdpj.html").read_text(encoding="utf-8"), "html.parser")
+    for nome in ("pesquisa", "contar"):
+        par = next(p for p in schemas_mapeados() if p.sigla == "pdpj" and p.endpoint == nome)
+        metodo = getattr(par.raspador, nome)
+        secao = cliente.find(id=f"{par.raspador.__module__}.{par.raspador.__name__}.{nome}")
+        assert secao is not None
+        assert secao.find("a", href=f"../filtros-pdpj.html#{nome}")
+        campos = [item.get_text() for item in filtros.select(f"section#{nome} li > code:first-child")]
+        assert sorted(campos) == sorted(par.schema.model_fields.keys() - parametros_explicitos(metodo))

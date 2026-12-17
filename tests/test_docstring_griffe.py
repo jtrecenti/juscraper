@@ -183,6 +183,23 @@ def _motivo_dos_retornos(objeto: griffe.Object, retornos: list[griffe.DocstringR
     return None
 
 
+def _motivo_dos_exemplos(texto: str, secoes: list[griffe.DocstringSection]) -> str | None:
+    """Confere se cada prompt virou código, inclusive dentro de seções como Args."""
+    exemplos = [secao for secao in secoes if isinstance(secao, griffe.DocstringSectionExamples)]
+    if not exemplos and ">>>" not in texto:
+        return None
+    if any(secao.title != "Exemplo" for secao in exemplos):
+        return "usar o título 'Examples: Exemplo'"
+    prompts = re.compile(r"^[ \t]*>>>", re.MULTILINE)
+    lidos = sum(
+        len(prompts.findall(bloco)) for secao in exemplos for tipo, bloco in secao.value
+        if tipo is griffe.DocstringSectionKind.examples
+    )
+    if lidos != len(prompts.findall(texto)):
+        return "exemplo >>> fora de 'Examples: Exemplo'"
+    return None
+
+
 def problemas_do_codigo(codigo: str, modulo: str = "modulo", caminho: Path | None = None) -> list[str]:
     """Lista os problemas das docstrings de ``codigo``, um texto por problema."""
     caminho = caminho or Path(f"{modulo}.py")
@@ -197,10 +214,12 @@ def problemas_do_codigo(codigo: str, modulo: str = "modulo", caminho: Path | Non
         for objeto in _objetos(raiz):
             if objeto.docstring is None:
                 continue
-            motivo = _motivo_do_estilo_numpy(objeto.docstring.value)
+            secoes = objeto.docstring.parse("google")
+            texto = objeto.docstring.value
+            motivo = _motivo_do_estilo_numpy(texto) or _motivo_dos_exemplos(texto, secoes)
             if motivo:
                 problemas.append(f"{caminho}:{objeto.docstring.lineno}: {objeto.name}: {motivo}")
-            for secao in objeto.docstring.parse("google"):
+            for secao in secoes:
                 motivo = _motivo_da_secao(objeto, secao)
                 if motivo:
                     problemas.append(f"{caminho}:{objeto.docstring.lineno}: {objeto.name}: {motivo}")
