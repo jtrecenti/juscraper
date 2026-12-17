@@ -469,9 +469,11 @@ class FalcaoScraper(HTTPScraper):
             :meth:`listar_decisoes` -- lista completa de filtros aceitos.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
-        if inp.retomada is not None and diretorio is not None:
+        if inp.retomada is None:
+            return self._baixar(inp, diretorio)
+        if diretorio is not None:
             raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
-        return self._baixar(inp, diretorio)
+        return self._baixar(inp, None)
 
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
         """Le as páginas baixadas por :meth:`listar_decisoes_download`.
