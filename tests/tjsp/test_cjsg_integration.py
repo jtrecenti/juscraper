@@ -8,6 +8,7 @@ módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
 """
 import re
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -123,7 +124,7 @@ class TestCJSGIntegration:
         A contagem vem antes da busca, e a busca para na página 1: com o defeito
         de volta, o teste falha sem baixar as ~1.900 páginas do estado.
         """
-        filtros = {
+        filtros: dict[str, Any] = {
             'comarca': 94,
             'assunto': 3608,
             'data_julgamento_inicio': '01/01/2025',
