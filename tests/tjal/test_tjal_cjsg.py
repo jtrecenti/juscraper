@@ -11,4 +11,4 @@ class TestCJSGTJAL(CJSGComumEsaj):
 
     raspador = TJALScraper
     colunas_minimas = ("ementa", "processo")
-    comarca = (2, "Agua Branca")
+    comarca = (3, "Anadia")

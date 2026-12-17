@@ -85,7 +85,7 @@ def _coerce_id_filtro_unico(value: object) -> str | None:
     """
     if isinstance(value, (list, tuple)):
         raise ValueError(  # noqa: TRY004 - o pydantic só converte ValueError em ValidationError
-            "Campo single-value: aceita apenas int/str (backend nao suporta CSV aqui)."
+            "Campo single-value: aceita apenas int/str (o raspador consulta um valor por chamada)."
         )
     return _coerce_id_filtro(value)
 

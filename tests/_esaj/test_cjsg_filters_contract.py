@@ -35,7 +35,7 @@ _ALL_FILTERS = {
 
 # Ids reais de comarca, os mesmos dos testes ao vivo (`comarca` das classes
 # de integração do cjsg; TJSP: Brodowski), conferidos em 17/12/2026 (#1098).
-COMARCAS = {"tjac": 3, "tjal": 2, "tjam": 1, "tjce": 3, "tjms": 3, "tjsp": 94}
+COMARCAS = {"tjac": 2, "tjal": 3, "tjam": 1, "tjce": 2, "tjms": 2, "tjsp": 94}
 
 
 @pytest.mark.parametrize("sigla", PORTAIS)

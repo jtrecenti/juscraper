@@ -14,7 +14,7 @@ class TestCJSGTJAC(CJSGComumEsaj):
 
     raspador = TJACScraper
     colunas_minimas = ("ementa", "processo")
-    comarca = (3, "Brasileia")
+    comarca = (2, "Cruzeiro do Sul")
 
 
 class TestCJSGTJACDateRangeValidation:
