@@ -30,8 +30,6 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from tests._helpers import (
-    ALIASES_REMOVIDOS,
-    assert_unknown_kwarg_raises,
     load_sample,
     urlencoded_body_subset_matcher,
 )
@@ -205,28 +203,3 @@ def test_cjsg_qualquer_tipo_decisao_marca_os_dois_tipos(mocker, tipo_decisao):
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao=tipo_decisao, meio_tramitacao="FISICO")
     assert df.empty
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs nao declarados em :class:`InputCJSGTJPE` levantam ``TypeError``
-    com o nome do campo, em vez de serem silenciosamente descartados pelo
-    ``**kwargs`` (refs #93, #197).
-    """
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpe").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpe"), metodo),
-        [*ALIASES_REMOVIDOS, "classe_cnj", "assunto_cnj"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJPEScraper.{metodo}()",
-    )

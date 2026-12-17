@@ -9,7 +9,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample
 
 
 @responses.activate
@@ -86,30 +86,6 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     }
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJPA` raise ``TypeError`` with
-    the field and the public method name, although the pipeline runs in
-    ``cjsg_download`` (refs #84, #93, #183, #263)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpa").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-        rotulo="TJPAScraper.cjsg()",
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpa").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     """Datas de julgamento e publicacao em ``DD/MM/YYYY`` chegam coercidas
@@ -179,18 +155,3 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
     """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.7.0."""
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, buscar_em=valor)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    ``query_scope`` virou ``buscar_em``.
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpa"), metodo),
-        [*ALIASES_REMOVIDOS, "query_scope"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJPAScraper.{metodo}()",
-    )

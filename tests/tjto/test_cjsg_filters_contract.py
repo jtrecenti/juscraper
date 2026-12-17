@@ -5,14 +5,13 @@ The Solr backend uses ``tempo_julgados='pers'`` (custom interval) when
 ``dd/mm/yyyy`` (the schema's ``BACKEND_DATE_FORMAT``), as the builder sends them.
 """
 import pandas as pd
-import pytest
 import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
+from tests._helpers import corpo_form_enviado, load_sample
 
 
 def _add_post(expected_payload: dict, sample: str = "cjsg/no_results.html") -> None:
@@ -88,28 +87,3 @@ def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
 
     assert len(df) == 3
     assert df["processo"].notna().all()
-
-
-def test_cjsg_data_publicacao_kwarg_raises():
-    """TJTO backend Solr so expoe filtro de data de julgamento
-    (``dat_jul_ini``/``dat_jul_fim``); :class:`InputCJSGTJTO` so herda
-    :class:`DataJulgamentoMixin`, entao ``data_publicacao_*`` deve cair como
-    ``extra_forbidden`` -> ``TypeError`` em vez de silently drop (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjto").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjto"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJTOScraper.{metodo}()",
-    )

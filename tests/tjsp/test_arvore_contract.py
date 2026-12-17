@@ -89,3 +89,30 @@ def test_esaj_puro_nao_tem_arvore_de_1o_grau():
     # ...e pedir 1o grau das arvores compartilhadas levanta ValueError.
     with pytest.raises(ValueError, match="classes_1"):
         tjam.listar_classes(grau="1")
+
+
+@responses.activate
+def test_hierarquia_da_arvore_de_classes():
+    responses.add(responses.GET, f"{BASE}/cjsg/classesTreeSelect.do",
+                  body=load_sample_bytes("tjsp", "arvore/classes_2_min.html"), content_type="text/html; charset=utf-8")
+    df = jus.scraper("tjsp").listar_classes()
+    assert len(df) == 11
+    nos = df.set_index("id").to_dict("index")
+    assert nos["268"]["caminho"] == "PROCESSO CRIMINAL"
+    assert nos["14734"]["nome"] == "Medidas Protetivas - Criança e Adolescente (Lei 13.431)"
+    assert nos["12227"]["nome"] == "Interpelação"
+    for codigo, pai, nivel, selecionavel in [
+        ("268", None, 1, False), ("308", "268", 2, False), ("14734", "308", 3, True), ("12227", None, 1, True),
+    ]:
+        no = nos[codigo]
+        assert no["id_pai"] == pai
+        assert no["nivel"] == nivel
+        assert no["selecionavel"] is selecionavel
+
+
+@responses.activate
+def test_arvore_vazia_mantem_colunas():
+    responses.add(responses.GET, f"{BASE}/cjsg/classesTreeSelect.do", body="<div></div>")
+    df = jus.scraper("tjsp").listar_classes()
+    assert df.empty
+    assert set(df.columns) == ARVORE_COLUNAS

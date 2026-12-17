@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 import inspect
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -17,10 +17,14 @@ import pytest
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.utils.pagination.retomada import BANCO, Retomada
-from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import (
+    achados_nos_raspadores,
+    argumento_nomeado,
+    arvores_do_pacote,
+    nome_chamado,
+    nos_da_arvore,
+)
 from tests.schemas._registro import INPUT_SCHEMAS, metodos_publicos, raspadores, resolve
-
-PASTAS = ("courts", "aggregators")
 
 LACOS: dict[str, str] = {
     "baixar_paginas_pedidas": "retomada",
@@ -55,26 +59,18 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
 def _sem_retomada(arvore: ast.AST) -> list[int]:
     return sorted(
         no.lineno
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Call)
         and (laco := nome_chamado(no)) in LACOS
         and argumento_nomeado(no, LACOS[laco]) is None
     )
 
 
-def _achados(regra: Callable[[ast.AST], list[int]], pastas: tuple[str, ...] = PASTAS) -> dict[str, list[int]]:
-    return {
-        caminho: linhas
-        for caminho, arvore in arvores_do_pacote().items()
-        if caminho.split("/", 1)[0] in pastas and (linhas := regra(arvore))
-    }
-
-
 def test_todo_laco_comum_recebe_retomada():
-    chamadas = {caminho: len(linhas) for caminho, linhas in _achados(_sem_retomada).items()}
+    chamadas = {caminho: len(linhas) for caminho, linhas in achados_nos_raspadores(_sem_retomada).items()}
     esperadas = {caminho: n for caminho, (n, _) in EXCECOES.items()}
     assert chamadas == esperadas, (
-        "Laço comum sem retomada=: ligue a retomada no raspador (CONTRIBUTING > Retomada) "
+        "Laço comum sem retomada=: ligue a retomada no raspador (docs/_dev/retomada.md) "
         f"ou registre o motivo em EXCECOES. Chamadas sem retomada=: {chamadas}; em EXCECOES: {esperadas}"
     )
 
@@ -92,7 +88,7 @@ def test_todo_endpoint_que_faz_mais_de_uma_requisicao_aceita_retomada():
     )
     assert not sem, (
         "Endpoint sem retomada=: herde RetomadaMixin no schema e ligue o download por baixar_com_retomada "
-        f"(CONTRIBUTING > Retomada), ou registre o motivo em SEM_RETOMADA. {sem}"
+        f"(docs/_dev/retomada.md), ou registre o motivo em SEM_RETOMADA. {sem}"
     )
     ligados = sorted(
         f"{sigla}.{endpoint}"
@@ -112,7 +108,7 @@ def _pares_de_retomada(arvores: Mapping[str, ast.AST]) -> tuple[set[_Gravado], s
     gravados: set[_Gravado] = set()
     lidos: set[tuple[str, str]] = set()
     for arvore in arvores.values():
-        for no in ast.walk(arvore):
+        for no in nos_da_arvore(arvore):
             if not isinstance(no, ast.Call) or (nome := nome_chamado(no)) not in {*_LEITURAS, "baixar_com_retomada"}:
                 continue
             tribunal, metodo = (

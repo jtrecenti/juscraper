@@ -2,7 +2,7 @@
 
 O tipo publicado ``TJMTResponseError`` continua; o corpo que não é JSON, ou
 não é objeto, sai também como ``InvalidJSONResponseError``, como nos demais
-portais JSON (``CONTRIBUTING.md`` > **Corpo JSON**).
+portais JSON (``docs/_dev/falhas.md`` > **Corpo JSON**).
 """
 
 import pickle

@@ -1,6 +1,6 @@
 """Shared pytest fixtures for juscraper tests.
 
-Test-level helpers live in ``tests/helpers.py`` so they can be imported by
+Test-level helpers live in ``tests/_helpers.py`` so they can be imported by
 per-tribunal test files (pytest does not import ``conftest.py`` as a regular
 module). Fixtures are kept here so pytest picks them up automatically.
 """
@@ -24,7 +24,6 @@ from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
-from tests.helpers import DATA_ALVO_BR, DATA_ALVO_FIM_BR, DATA_ALVO_FIM_ISO, DATA_ALVO_ISO
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
 # ``tests/test_anti_bot_marker.py`` para exercitar o hook ``anti_bot`` abaixo.
@@ -212,7 +211,7 @@ def _sem_rede_externa(monkeypatch, request):
     """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
-    e o teste passaria. Caso e limites: ``CONTRIBUTING.md`` > **CI da suíte
+    e o teste passaria. Caso e limites: ``docs/_dev/ci.md`` > **CI da suíte
     offline**.
     """
     if request.node.get_closest_marker("integration") is not None:
@@ -247,39 +246,6 @@ def _sem_rede_externa(monkeypatch, request):
             "simule a resposta com ``responses`` ou marque o teste ``integration``.",
             pytrace=False,
         )
-
-
-@pytest.fixture
-def tests_dir() -> Path:
-    """Path to ``tests/``. Compose with ``tribunal`` and ``samples`` to reach fixtures.
-
-    Most tests should prefer ``tests._helpers.load_sample`` instead.
-    """
-    return Path(__file__).parent
-
-
-@pytest.fixture
-def data_alvo_br() -> str:
-    """Start of the reference work week in Brazilian format (DD/MM/YYYY)."""
-    return DATA_ALVO_BR
-
-
-@pytest.fixture
-def data_alvo_fim_br() -> str:
-    """End of the reference work week in Brazilian format (DD/MM/YYYY)."""
-    return DATA_ALVO_FIM_BR
-
-
-@pytest.fixture
-def data_alvo_iso() -> str:
-    """Start of the reference work week in ISO format (YYYY-MM-DD)."""
-    return DATA_ALVO_ISO
-
-
-@pytest.fixture
-def data_alvo_fim_iso() -> str:
-    """End of the reference work week in ISO format (YYYY-MM-DD)."""
-    return DATA_ALVO_FIM_ISO
 
 
 @pytest.fixture

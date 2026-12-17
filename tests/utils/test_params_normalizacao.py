@@ -28,7 +28,7 @@ from tests._helpers import com_nota
 
 
 def test_all_de_params_lista_todo_nome_publico():
-    """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
+    """Nome público novo em ``params.py`` precisa entrar no ``__all__``."""
     assert nomes_publicos(arvores_do_pacote()["utils/params.py"]) - set(params.__all__) == set()
 
 

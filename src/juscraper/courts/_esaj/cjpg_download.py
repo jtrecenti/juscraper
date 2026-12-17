@@ -310,7 +310,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
 
         paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
         # Cada página gravada tem de ser de resultados, com linhas dentro do total
-        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        # e sem repetir outra (``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**).
         conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
 
         first_page_in_range = 1 in paginas_list

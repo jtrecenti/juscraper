@@ -11,7 +11,7 @@ import requests
 from juscraper.courts.tjes.download import BASE_URL, CJPG_CORE, DEFAULT_CORE, _build_params
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +27,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
 
 def main() -> None:
     """Capture cjsg and cjpg JSON samples for TJES."""
-    session = requests.Session()
-    session.headers.update({"User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)"})
+    session = sessao_de_captura()
 
     cjsg_dest = samples_dir_for("tjes", "cjsg")
     _capture(session, cjsg_dest, "dano moral", 1, "results_normal_page_01.json", cjpg=False)

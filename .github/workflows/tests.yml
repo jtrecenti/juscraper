@@ -74,7 +74,7 @@ jobs:
   # Roda a suíte offline com cada dependência de [project].dependencies e de
   # cada extra de usuário no piso do pyproject.toml, que as pernas acima, presas
   # ao lock e sem extras, nunca rodam. O porquê do Python 3.11, do --upgrade, do
-  # numpy fixado e dos extras de fora (dev e docs): CONTRIBUTING.md >
+  # numpy fixado e dos extras de fora (dev e docs): docs/_dev/ci.md >
   # Pisos das dependências.
   pytest-pisos:
     name: pytest (py3.11, pisos das dependências)
@@ -132,7 +132,7 @@ jobs:
         run: uv run pytest tests/test_docs_papeis_sphinx.py tests/test_docs_referencia.py -rA
 
   # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
-  # do lxml, que o passo abaixo imprime (CONTRIBUTING.md > Leitura de HTML >
+  # do lxml, que o passo abaixo imprime (docs/_dev/leitura-de-html.md >
   # Versão da libxml2). O shell bash é o Git Bash do runner.
   pytest-windows:
     name: pytest (windows-latest, py3.13)

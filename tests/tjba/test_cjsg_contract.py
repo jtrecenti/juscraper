@@ -1,5 +1,6 @@
 """Offline contract tests for TJBA cjsg."""
 import pandas as pd
+import pytest
 import responses
 from responses.matchers import json_params_matcher
 
@@ -114,3 +115,12 @@ def test_cjsg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@pytest.mark.parametrize(
+    "pagina", [{}, {"data": None}, {"data": {"filter": None}}, {"data": {"filter": {"decisoes": None}}}],
+)
+def test_parse_de_resposta_graphql_sem_decisoes(pagina):
+    tabela = jus.scraper("tjba").cjsg_parse([pagina])
+    assert isinstance(tabela, pd.DataFrame)
+    assert tabela.empty

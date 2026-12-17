@@ -1,6 +1,6 @@
 """Gate de comportamento da conferência de páginas: a resposta sem contagem levanta.
 
-Regra (CONTRIBUTING > Contagem de páginas e resultados em HTML > Conferência
+Regra (docs/_dev/contagem-e-conferencia.md > Conferência
 de cada resposta): toda resposta é conferida como a página esperada antes de
 se ler algo dela; contagem ausente levanta; página pedida dentro do total traz
 ao menos um item e não repete outra. O gate de AST
@@ -51,7 +51,7 @@ _PAGINA_CHEIA = "o portal mudou o tamanho da página"
 
 _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 
-# Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
+# Sigla -> motivo de não ter caso ``pagina_cheia`` (docs/_dev/paginacao.md > Limites conhecidos da paginação).
 EXCECOES_PAGINA_CHEIA = {
     **EXCECOES,
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
@@ -110,7 +110,7 @@ def test_todo_raspador_tem_casos_ou_excecao():
 
 
 def test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia():
-    """Regra em CONTRIBUTING > Seleção de páginas > Definição de pronto da paginação, item 10 (Página cheia)."""
+    """Regra em docs/_dev/paginacao.md > Definição de pronto da paginação, item 10 (Página cheia)."""
     com_caso = {sigla for sigla, casos in registro().items() if any(caso.pagina_cheia for caso in casos)}
     sem_caso = set(raspadores()) - com_caso - set(EXCECOES_PAGINA_CHEIA)
     assert not sem_caso, (

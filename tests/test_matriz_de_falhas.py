@@ -1,9 +1,8 @@
 """Matriz de falhas: a decisão pelo tipo da exceção sai só de ``core/failures.py``, e cada ponto a segue.
 
-Regra e tabela em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e
-coleta parcial** > **Matriz de falhas**. As guardas:
+Regra e tabela em ``docs/_dev/falhas.md`` > **Matriz de falhas**. As guardas:
 
-- a tabela do ``CONTRIBUTING.md`` é lida e conferida contra
+- a tabela de ``docs/_dev/falhas.md`` é lida e conferida contra
   :func:`~juscraper.core.failures.destino_da_falha` e
   :func:`~juscraper.core.failures.repetir_resolve`, com uma amostra de cada
   classe (``tests/_amostras_de_falha.py``);
@@ -23,12 +22,11 @@ coleta parcial** > **Matriz de falhas**. As guardas:
 from __future__ import annotations
 
 import ast
-import functools
 import importlib
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import requests
@@ -49,6 +47,7 @@ from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_d
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
 from tests._ast_do_pacote import (
     RAIZ_TESTES,
+    Funcao,
     arvore_do_teste,
     arvores_do_pacote,
     getattr_de,
@@ -58,13 +57,10 @@ from tests._ast_do_pacote import (
     nos_da_arvore,
 )
 
-CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
+GUIA_DE_FALHAS = Path(__file__).resolve().parents[1] / "docs" / "_dev" / "falhas.md"
 
-PONTOS: dict[str, Ponto] = {
-    **_pontos_de_falha_core.PONTOS,
-    **_pontos_de_falha_agregadores.PONTOS,
-    **_pontos_de_falha_tribunais.PONTOS,
-}
+HARNESSES = (_pontos_de_falha_core, _pontos_de_falha_agregadores, _pontos_de_falha_tribunais)
+PONTOS: dict[str, Ponto] = {nome: ponto for modulo in HARNESSES for nome, ponto in modulo.PONTOS.items()}
 """Cada ``except`` que classifica (``"<módulo>:<função qualificada>"``) e o harness dele."""
 
 CLASSIFICADORES = frozenset({"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve"})
@@ -87,7 +83,7 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
         "a falha de rede do SSO vira SsoPdpjIndisponivelError, que propaga como falha de autenticação"
     ),
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
-    "core/exceptions.py:ColetaParcialError.__reduce__": (
+    "core/exceptions.py:ColetaParcialError._atributos_para_pickle": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
     ),
     "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
@@ -101,17 +97,16 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# A tabela do CONTRIBUTING
+# A tabela de docs/_dev/falhas.md
 # ---------------------------------------------------------------------------
 
-_DESTINOS = {"propaga": Destino.PROPAGA, "encerra": Destino.ENCERRA, "linha": Destino.LINHA}
 _REPETIR = {"sim": True, "não": False}
 
 
 def _linhas_da_matriz() -> list[tuple[list[str], str, str]]:
     """``(classes, destino, repetir)`` de cada linha da tabela de **Matriz de falhas**, como escritas."""
-    texto = CONTRIBUTING.read_text(encoding="utf-8")
-    secao = texto.split("### Matriz de falhas", 1)[1]
+    texto = GUIA_DE_FALHAS.read_text(encoding="utf-8")
+    secao = texto.split("## Matriz de falhas", 1)[1]
     linhas: list[tuple[list[str], str, str]] = []
     for linha in secao.splitlines():
         if not linha.startswith("|"):
@@ -129,18 +124,18 @@ def _primeira_palavra(celula: str) -> str:
     return celula.split(maxsplit=1)[0].strip(".,;:").lower()
 
 
-def test_tabela_do_contributing_cobre_cada_amostra_uma_vez():
+def test_tabela_da_matriz_cobre_cada_amostra_uma_vez():
     classes = [nome for nomes, _, _ in _linhas_da_matriz() for nome in nomes]
     assert sorted(classes) == sorted(AMOSTRAS)
 
 
 @pytest.mark.parametrize("linha", _linhas_da_matriz(), ids=lambda linha: ", ".join(linha[0]))
-def test_tabela_do_contributing_e_a_do_codigo(linha):
+def test_tabela_da_matriz_e_a_do_codigo(linha):
     """Cada linha da tabela vale para a amostra de cada classe dela: o destino e se repetir resolve."""
     nomes, destino, repetir = linha
     for nome in nomes:
         exc = amostra(nome)
-        assert destino_da_falha(exc) is _DESTINOS[_primeira_palavra(destino)], nome
+        assert destino_da_falha(exc) is Destino(_primeira_palavra(destino)), nome
         assert repetir_resolve(exc) is _REPETIR[_primeira_palavra(repetir)], nome
 
 
@@ -194,73 +189,33 @@ def test_destino_trocado_num_ponto_reprova_a_matriz(request, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _parametros(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
-    argumentos = funcao.args
-    return {a.arg for a in [*argumentos.posonlyargs, *argumentos.args, *argumentos.kwonlyargs]}
-
-
-def _chama_com(no: ast.AST, nomes: frozenset[str], variaveis: set[str]) -> bool:
-    """Se ``no`` chama uma função de ``nomes`` passando, na posição, uma das ``variaveis``."""
-    return any(
-        isinstance(filho, ast.Call)
-        and nome_chamado(filho) in nomes
+def _chamadas_com(no: ast.AST, variaveis: set[str]) -> set[str]:
+    """Funções que recebem alguma das variáveis como argumento posicional."""
+    return {
+        nome for filho in ast.walk(no)
+        if isinstance(filho, ast.Call) and (nome := nome_chamado(filho)) is not None
         and any(isinstance(arg, ast.Name) and arg.id in variaveis for arg in filho.args)
-        for filho in ast.walk(no)
-    )
+    }
 
 
 def _chamadas_com_parametro(arvores: Mapping[str, ast.Module]) -> dict[str, set[str]]:
-    """Por nome de função, os nomes que ela chama passando um parâmetro dela na posição (todas as de mesmo nome)."""
+    """Por função, os nomes que ela chama passando um parâmetro dela (todas as de mesmo nome)."""
     chamadas: dict[str, set[str]] = {}
     for arvore in arvores.values():
         for no in nos_da_arvore(arvore):
-            if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            parametros = _parametros(no)
-            chamadas.setdefault(no.name, set()).update(
-                nome for filho in ast.walk(no)
-                if isinstance(filho, ast.Call) and (nome := nome_chamado(filho)) is not None
-                and any(isinstance(arg, ast.Name) and arg.id in parametros for arg in filho.args)
-            )
+            if isinstance(no, Funcao):
+                args = no.args
+                parametros = {a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]}
+                chamadas.setdefault(no.name, set()).update(_chamadas_com(no, parametros))
     return chamadas
 
 
-def classificadores(arvores: Mapping[str, ast.Module]) -> frozenset[str]:
-    """:data:`CLASSIFICADORES` e as funções que chamam uma delas com um parâmetro, até o ponto fixo."""
-    chamadas = _chamadas_com_parametro(arvores)
+def _classificadores(chamadas: Mapping[str, set[str]]) -> set[str]:
+    """Inclui quem repassa o parâmetro a um classificador, até o ponto fixo."""
     nomes = set(CLASSIFICADORES)
-    mudou = True
-    while mudou:
-        novos = {nome for nome, chamados in chamadas.items() if nome not in nomes and chamados & nomes}
-        nomes |= novos
-        mudou = bool(novos)
-    return frozenset(nomes)
-
-
-@functools.cache
-def _classificadores_do_pacote() -> frozenset[str]:
-    """:func:`classificadores` do pacote, calculado uma vez para os dois gates."""
-    return classificadores(arvores_do_pacote())
-
-
-def _handlers(arvore: ast.Module) -> Iterator[tuple[str, ast.ExceptHandler]]:
-    for escopo, no, _funcao in nos_com_escopo(arvore):
-        if isinstance(no, ast.ExceptHandler):
-            yield escopo, no
-
-
-def _classifica(handler: ast.ExceptHandler, nomes: frozenset[str]) -> bool:
-    corpo = ast.Module(body=handler.body, type_ignores=[])
-    return handler.name is not None and _chama_com(corpo, nomes, {handler.name})
-
-
-def pontos_que_classificam(arvores: Mapping[str, ast.Module], nomes: frozenset[str] | None = None) -> set[str]:
-    """``"<módulo>:<função>"`` de cada ``except`` que chama a classificação com a exceção capturada."""
-    nomes = classificadores(arvores) if nomes is None else nomes
-    return {
-        f"{modulo}:{escopo}" for modulo, arvore in arvores.items()
-        for escopo, handler in _handlers(arvore) if _classifica(handler, nomes)
-    }
+    while novos := {nome for nome, destinos in chamadas.items() if destinos & nomes} - nomes:
+        nomes.update(novos)
+    return nomes
 
 
 def _capturados(handler: ast.ExceptHandler, namespace: Mapping[str, Any]) -> tuple[type[BaseException], ...]:
@@ -285,34 +240,13 @@ def _repassa_sempre(handler: ast.ExceptHandler) -> bool:
     return relanca and not any(isinstance(no, saidas) for no in ast.walk(corpo))
 
 
-def largos_sem_classificacao(
-    arvores: Mapping[str, ast.Module],
-    namespaces: Mapping[str, Mapping[str, Any]],
-    nomes: frozenset[str] | None = None,
-) -> set[str]:
-    """``"<módulo>:<função>"`` de cada ``except`` largo que não repassa sempre nem classifica."""
-    nomes = classificadores(arvores) if nomes is None else nomes
-    achados = set()
-    for modulo, arvore in arvores.items():
-        for escopo, handler in _handlers(arvore):
-            largo = any(tipo in LARGOS for tipo in _capturados(handler, namespaces[modulo]))
-            if largo and not _repassa_sempre(handler) and not _classifica(handler, nomes):
-                achados.add(f"{modulo}:{escopo}")
-    return achados
-
-
-def _namespace(modulo: str) -> dict[str, Any]:
-    return vars(importlib.import_module("juscraper." + modulo.removesuffix(".py").replace("/", ".")))
-
-
-def test_todo_ponto_que_classifica_esta_no_contrato():
+def test_todo_ponto_que_classifica_esta_no_contrato(capturas):
     """O ``except`` que classifica entra em :data:`PONTOS` com um harness; a entrada sem ``except`` sai."""
-    no_codigo = pontos_que_classificam(arvores_do_pacote(), _classificadores_do_pacote())
-    assert sorted(no_codigo - set(PONTOS)) == [], "ponto sem harness"
-    assert sorted(set(PONTOS) - no_codigo) == [], "harness de ponto que não existe mais"
+    assert capturas.classificam == set(PONTOS)
+    assert len(PONTOS) == sum(len(modulo.PONTOS) for modulo in HARNESSES), "ponto repetido entre módulos"
 
 
-def test_except_largo_classifica_ou_repassa():
+def test_except_largo_classifica_ou_repassa(capturas):
     """O ``except`` largo que não repassa sempre chama ``destino_da_falha``, ``falha_propaga`` ou ``repetir_resolve``.
 
     Sem isso, a tupla local (``except (ImportError, ValueError)``) ou o
@@ -320,11 +254,7 @@ def test_except_largo_classifica_ou_repassa():
     as listas de cada lugar divergem (o 401 que virava linha num lote e
     propagava no outro).
     """
-    arvores = arvores_do_pacote()
-    namespaces = {modulo: _namespace(modulo) for modulo in arvores}
-    achados = largos_sem_classificacao(arvores, namespaces, _classificadores_do_pacote())
-    assert sorted(achados - set(EXCECOES_JUSTIFICADAS)) == []
-    assert sorted(set(EXCECOES_JUSTIFICADAS) - achados) == [], "exceção justificada que não existe mais"
+    assert capturas.largos == set(EXCECOES_JUSTIFICADAS)
 
 
 def test_gate_do_except_largo_ve_cada_forma():
@@ -372,8 +302,9 @@ def estreito():
     arvores = {"x.py": ast.parse(codigo)}
     namespace = {"requests": requests, "__builtins__": __builtins__}
     reprovados = {"x.py:tupla_local", "x.py:vira_linha", "x.py:traduz"}
-    assert largos_sem_classificacao(arvores, {"x.py": namespace}) == reprovados
-    assert pontos_que_classificam(arvores) == {"x.py:filtra"}
+    resultado = _capturas(arvores, {"x.py": namespace})
+    assert resultado.largos == reprovados
+    assert resultado.classificam == {"x.py:filtra"}
 
 
 # ---------------------------------------------------------------------------
@@ -410,51 +341,59 @@ def _base_estreita_de_engolido(tipos: tuple[type[BaseException], ...]) -> bool:
     )
 
 
-def estreitos_que_engolem(
-    arvores: Mapping[str, ast.Module], namespaces: Mapping[str, Mapping[str, Any]], nomes: frozenset[str]
-) -> set[str]:
-    """``"<módulo>:<função>"`` do ``except`` estreito que pode engolir :data:`ENGOLIDOS` vindo do pacote.
+class _Capturas(NamedTuple):
+    classificam: set[str]
+    largos: set[str]
+    estreitos: set[str]
 
-    É o ``except RuntimeError`` ou ``except ValueError`` que não repassa
-    sempre nem classifica, em volta de um ``try`` que chama uma função do
-    pacote pelo nome (ou ``self``/``cls``): só o código do pacote levanta as
-    duas. Conversões da biblioteca padrão (``int``, ``json.loads``) ficam fora.
-    """
-    funcoes = {
-        no.name for arvore in arvores.values() for no in nos_da_arvore(arvore)
-        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    achados = set()
+
+def _capturas(arvores: Mapping[str, ast.Module], namespaces: Mapping[str, Mapping[str, Any]]) -> _Capturas:
+    """Classifica cada captura uma vez, com a mesma regra para os três contratos."""
+    chamadas = _chamadas_com_parametro(arvores)
+    nomes = _classificadores(chamadas)
+    resultado = _Capturas(set(), set(), set())
     for modulo, arvore in arvores.items():
         for escopo, no, _funcao in nos_com_escopo(arvore):
-            if not isinstance(no, ast.Try):
+            if not isinstance(no, ast.Try | ast.TryStar):
                 continue
-            # Os handlers antes do corpo do try: quase nenhum captura RuntimeError ou ValueError.
-            suspeito = any(
-                _base_estreita_de_engolido(_capturados(handler, namespaces[modulo]))
-                and not _repassa_sempre(handler) and not _classifica(handler, nomes)
-                for handler in no.handlers
-            )
-            if suspeito and any(
-                isinstance(filho, ast.Call) and _nome_do_pacote(filho) in funcoes
-                for filho in ast.walk(ast.Module(body=no.body, type_ignores=[]))
-            ):
-                achados.add(f"{modulo}:{escopo}")
-    return achados
+            ponto = f"{modulo}:{escopo}"
+            for handler in no.handlers:
+                corpo = ast.Module(body=handler.body, type_ignores=[])
+                if handler.name and _chamadas_com(corpo, {handler.name}) & nomes:
+                    resultado.classificam.add(ponto)
+                    continue
+                if _repassa_sempre(handler):
+                    continue
+                tipos = _capturados(handler, namespaces[modulo])
+                if any(tipo in LARGOS for tipo in tipos):
+                    resultado.largos.add(ponto)
+                # Só o pacote levanta as duas falhas. Conversões como int() ficam fora.
+                if _base_estreita_de_engolido(tipos) and any(
+                    isinstance(filho, ast.Call) and _nome_do_pacote(filho) in chamadas
+                    for filho in ast.walk(ast.Module(body=no.body, type_ignores=[]))
+                ):
+                    resultado.estreitos.add(ponto)
+    return resultado
 
 
-def test_except_estreito_nao_engole_coleta_parcial_nem_pagina_inesperada():
+@pytest.fixture(scope="module")
+def capturas() -> _Capturas:
+    arvores = arvores_do_pacote()
+    namespaces = {
+        modulo: vars(importlib.import_module("juscraper." + modulo.removesuffix(".py").replace("/", ".")))
+        for modulo in arvores
+    }
+    return _capturas(arvores, namespaces)
+
+
+def test_except_estreito_nao_engole_coleta_parcial_nem_pagina_inesperada(capturas):
     """O ``except RuntimeError``/``ValueError`` em volta de código do pacote classifica, repassa ou é justificado.
 
     ``ColetaParcialError`` herda de ``RuntimeError``, e ``PaginaInesperadaError``
     de ``ValueError`` e ``RuntimeError``: o ``except`` estreito que trata outra
     falha (a tabela ausente do TJRR) as engoliria em silêncio.
     """
-    arvores = arvores_do_pacote()
-    namespaces = {modulo: _namespace(modulo) for modulo in arvores}
-    achados = estreitos_que_engolem(arvores, namespaces, _classificadores_do_pacote())
-    assert sorted(achados - set(ENGOLE_JUSTIFICADO)) == []
-    assert sorted(set(ENGOLE_JUSTIFICADO) - achados) == [], "justificativa de except que não existe mais"
+    assert capturas.estreitos == set(ENGOLE_JUSTIFICADO)
 
 
 def test_gate_do_except_estreito_ve_cada_forma():
@@ -490,7 +429,7 @@ def repassa():
 '''
     arvores = {"x.py": ast.parse(codigo)}
     namespace = {"PaginaInesperadaError": PaginaInesperadaError, "__builtins__": __builtins__}
-    assert estreitos_que_engolem(arvores, {"x.py": namespace}, CLASSIFICADORES) == {"x.py:engole"}
+    assert _capturas(arvores, {"x.py": namespace}).estreitos == {"x.py:engole"}
 
 
 # ---------------------------------------------------------------------------
@@ -534,8 +473,7 @@ def test_cadeia_do_parcial_so_por_causa_original():
     até o PR do fechamento da área).
     """
     achados = leituras_de_cause(arvores_do_pacote())
-    assert sorted(achados - set(LEITURAS_DE_CAUSE_JUSTIFICADAS)) == []
-    assert sorted(set(LEITURAS_DE_CAUSE_JUSTIFICADAS) - achados) == [], "justificativa de leitura que não existe mais"
+    assert achados == set(LEITURAS_DE_CAUSE_JUSTIFICADAS)
 
 
 def test_gate_da_cadeia_ve_cada_forma():
@@ -560,15 +498,12 @@ def pela_cadeia(erro):
 # Os harnesses do contrato em matriz
 # ---------------------------------------------------------------------------
 
-HARNESSES = (_pontos_de_falha_core, _pontos_de_falha_agregadores, _pontos_de_falha_tribunais)
-
-
 def funcoes_que_so_levantam(arvores: Mapping[str, ast.Module]) -> set[str]:
     """``modulo:nome`` de cada função cujo corpo, fora a docstring, é só ``raise <nome>``: o caso de ``levantar``."""
     achados = set()
     for modulo, arvore in arvores.items():
         for no in ast.walk(arvore):  # árvores dos harnesses e da prova, fora do cache de ``nos_da_arvore``
-            if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
+            if not isinstance(no, Funcao):
                 continue
             corpo = no.body[1:] if ast.get_docstring(no) is not None else no.body
             if len(corpo) == 1 and isinstance(corpo[0], ast.Raise) and isinstance(corpo[0].exc, ast.Name):

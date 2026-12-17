@@ -80,7 +80,7 @@ def _maior_texto(doc: HtmlElement) -> int:
 @pytest.mark.parametrize(
     ("sigla", "sample", "medida", "minimo"),
     [
-        # Os recordes dos samples HTML do repositório em 14/12/2026 (CONTRIBUTING > Limites da leitura).
+        # Os recordes dos samples HTML do repositório em 14/12/2026 (docs/_dev/leitura-de-html.md > Limites da leitura).
         ("_trf", "cpopg/detail_paginated.html", lambda dados: _profundidade(parse_html(dados)), 34),
         ("stm", "cjsg/results_normal_page_01.html", len, 1_100_000),
         ("tjmg", "cjsg/muitos_resultados.html", lambda dados: _maior_texto(parse_html(dados)), 57_000),
@@ -121,7 +121,8 @@ _ONZE_MB = "a" * (11 * _MB)
             lambda: "<p title='" + _ONZE_MB + "'>x</p><p id='depois'>ok</p>", False,
             marks=pytest.mark.xfail(
                 etree.LIBXML_VERSION < (2, 12), strict=True,
-                reason="a libxml2 2.11 corta no atributo de 11 MB sem registrar erro (CONTRIBUTING > Versão)",
+                reason="a libxml2 2.11 corta no atributo de 11 MB sem registrar erro "
+                "(docs/_dev/leitura-de-html.md > Versão da libxml2)",
             ),
         ),
         (lambda: "<script>" + _ONZE_MB + "</script><p id='depois'>ok</p>", False),
@@ -201,7 +202,7 @@ def versao_da_libxml2(request, monkeypatch):
 
 @pytest.mark.parametrize("versao_da_libxml2", [(2, 9, 14), (2, 10, 3)], indirect=True)
 def test_libxml2_anterior_a_2_11_avisa_uma_vez(versao_da_libxml2):
-    """Política de CONTRIBUTING > Leitura de HTML > Versão da libxml2: aviso, não recusa."""
+    """Política de docs/_dev/leitura-de-html.md > Versão da libxml2: aviso, não recusa."""
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         doc = parse_html("<p>a</p>")
@@ -241,7 +242,10 @@ _PARSERS_DO_LXML = {
 
 
 def test_so_core_html_chama_o_parser_do_lxml():
-    """O parser chamado direto não teria o teto nem a conferência do corte (CONTRIBUTING > Limites da leitura)."""
+    """O parser chamado direto não teria o teto nem a conferência do corte.
+
+    Regra em docs/_dev/leitura-de-html.md > Limites da leitura.
+    """
     achados = [
         f"{rel}:{no.lineno} {nome}"
         for rel, arvore in arvores_do_pacote().items()

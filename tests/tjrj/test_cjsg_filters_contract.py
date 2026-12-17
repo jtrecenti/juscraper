@@ -9,7 +9,6 @@ silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 import json
 
 import pandas as pd
-import pytest
 import responses
 from responses.matchers import json_params_matcher
 
@@ -17,8 +16,6 @@ import juscraper as jus
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import (
-    ALIASES_REMOVIDOS,
-    assert_unknown_kwarg_raises,
     corpo_form_enviado,
     load_sample,
     urlencoded_body_subset_matcher,
@@ -99,45 +96,3 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     busca = corpo_form_enviado(responses.calls[1].request)
     assert "ctl00$ContentPlaceHolder1$chkAcordao" not in busca
     assert "ctl00$ContentPlaceHolder1$chkEmentario" not in busca
-
-
-def test_cjsg_data_julgamento_raises_typeerror():
-    """``data_julgamento_*`` not accepted — TJRJ has only year granularity."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrj").cjsg, "data_julgamento_inicio", "dano moral", paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_raises_typeerror():
-    """``data_publicacao_*`` is also rejected — TJRJ does not expose it."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrj").cjsg, "data_publicacao_inicio", "dano moral", paginas=1,
-    )
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJRJ` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #93, #143)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrj").cjsg, "kwarg_inventado", "dano moral", paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg`."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrj").cjsg_download, "kwarg_inventado", "dano moral", paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjrj"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJRJScraper.{metodo}()",
-    )

@@ -7,7 +7,6 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjes.test_cjsg_contract import _add_page
 
 
@@ -109,50 +108,6 @@ def test_cjsg_ordenacao_de_outro_core_falha_antes_da_rede():
     assert len(responses.calls) == 0
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJES` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjes").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjpg_unknown_kwarg_raises():
-    """Same as ``test_cjsg_unknown_kwarg_raises`` for the cjpg endpoint
-    (validates :class:`InputCJPGTJES`)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjes").cjpg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_raises_typeerror():
-    """TJES backend nao expoe filtro de data de publicacao — passar
-    ``data_publicacao_*`` deve levantar ``TypeError`` em vez de silently drop
-    (refs #165, #173, #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjes").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjpg_data_publicacao_raises_typeerror():
-    """Mesmo que ``test_cjsg_data_publicacao_raises_typeerror`` para cjpg."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjes").cjpg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
 # --- Auto-fill de data parcial (TJES não passa por run_auto_chunk) -----------
 # Refs bug TJSP cjpg: o pipeline canônico (``apply_input_pipeline_search``)
 # autopreenche a data faltante, garantindo que TJES (backend Solr, formato
@@ -204,78 +159,11 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
+@pytest.mark.parametrize(("metodo", "core"), [("cjsg", "pje2g"), ("cjpg", "pje1g")])
 @responses.activate
-def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
-    """Datas em ``DD/MM/YYYY`` chegam coercidas em ISO ao backend Solr.
-
-    Cobre o caminho end-to-end de ``apply_input_pipeline_search`` lendo
-    ``BACKEND_DATE_FORMAT='%Y-%m-%d'`` declarado em :class:`InputCJSGTJES`
-    e convertendo via ``coerce_brazilian_date``. Se o schema esquecer de
-    declarar o ``BACKEND_DATE_FORMAT``, o backend recebe ``dataIni=01/01/2024``
-    em vez de ``dataIni=2024-01-01`` e o matcher dispara ``ConnectionError``
-    (refs #182, #173, #167)."""
-    mocker.patch("time.sleep")
-    _add_page(
-        "dano moral",
-        1,
-        "cjsg/no_results.json",
-        data_inicio="2024-01-01",
-        data_fim="2024-03-31",
+def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core):
+    _add_page("dano moral", 1, f"{metodo}/no_results.json", core=core, data_inicio="2024-01-01", data_fim="2024-03-31")
+    df = getattr(jus.scraper("tjes", sleep_time=0), metodo)(
+        "dano moral", paginas=1, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024",
     )
-
-    df = jus.scraper("tjes").cjsg(
-        "dano moral",
-        paginas=1,
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-    )
-
     assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_data_julgamento_aceita_formato_brasileiro(mocker):
-    """Datas em ``DD/MM/YYYY`` chegam coercidas em ISO ao backend Solr.
-
-    Espelha ``test_cjsg_data_julgamento_aceita_formato_brasileiro`` para o
-    endpoint ``cjpg``. Cobre o caminho end-to-end de
-    ``apply_input_pipeline_search`` lendo ``BACKEND_DATE_FORMAT='%Y-%m-%d'``
-    declarado em :class:`InputCJPGTJES` e convertendo via
-    ``coerce_brazilian_date``. Se o schema esquecer de declarar o
-    ``BACKEND_DATE_FORMAT``, o backend recebe ``dataIni=01/01/2024`` em
-    vez de ``dataIni=2024-01-01`` e o matcher dispara ``ConnectionError``
-    (refs #182, #173, #167)."""
-    mocker.patch("time.sleep")
-    _add_page(
-        "dano moral",
-        1,
-        "cjpg/no_results.json",
-        core="pje1g",
-        data_inicio="2024-01-01",
-        data_fim="2024-03-31",
-    )
-
-    df = jus.scraper("tjes").cjpg(
-        "dano moral",
-        paginas=1,
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-    )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download", "cjpg", "cjpg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    ``per_page`` virou ``tamanho_pagina`` (refs #211); ``magistrado`` e
-    ``classe_judicial`` (0.3.0), ``relator`` e ``classe``.
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjes"), metodo),
-        [*ALIASES_REMOVIDOS, "magistrado", "classe_judicial", "per_page"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJESScraper.{metodo}()",
-    )

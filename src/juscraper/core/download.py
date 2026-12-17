@@ -5,8 +5,7 @@ destino não é pedido de novo), confere o corpo por :func:`tem_cabecalho_pdf`,
 levanta uma subclasse de :class:`RespostaSemPdfError` quando o corpo não é PDF
 e grava por :func:`gravar_arquivo`. As peças baixadas com a consulta
 (:func:`juscraper.core.pecas.baixar_pecas`), PDF ou não, conferem o destino
-por :func:`arquivo_ja_baixado`. Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por
-linha e coleta parcial** > **Download de PDF**.
+por :func:`arquivo_ja_baixado`. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
 """
 from __future__ import annotations
 
@@ -57,7 +56,7 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     da família ``_trf``). Sem cabeçalho a conferir, o arquivo não vazio
     conta como baixado: :func:`gravar_arquivo` não deixa arquivo cortado no
     destino, e o raspador confere a resposta antes de devolvê-la para gravar
-    (no ``_trf``, só pelo endereço final; ver ``CONTRIBUTING.md`` > **Peças
+    (no ``_trf``, só pelo endereço final; ver ``docs/_dev/falhas.md`` > **Peças
     baixadas com a consulta**).
     """
     if destino.suffix.lower() == ".pdf":
