@@ -164,10 +164,14 @@ def com_reu_preso(doc: HtmlElement) -> None:
         raise RuntimeError("a lista completa de partes não traz a marca 'Réu Preso'")
 
 
-def capture_cpopg_partes(tribunal: str, cnj: str, sample: str, conferir: Callable[[HtmlElement], None]) -> None:
-    """Grava ``cpopg/<sample>``, a página de um processo para os testes da tabela ``partes``.
+def capture_cpopg_partes(
+    tribunal: str, cnj: str, sample: str, conferir: Callable[[HtmlElement], None], codigo: str | None = None,
+) -> None:
+    """Grava ``cpopg/<sample>``, a página de um processo para os testes das tabelas do ``cpopg``.
 
-    A página é a da busca pelo CNJ, como em :func:`capture_cpopg_samples`, com
+    A página é a da busca pelo CNJ, como em :func:`capture_cpopg_samples`, ou,
+    com ``codigo``, a do ``processo.codigo`` (``show.do``), quando a busca do
+    número lista mais de um processo (a ação penal e a execução da pena), com
     os nomes trocados (``dump`` passa por ``_pseudonimizar``) e sem as linhas
     das movimentações, que citam pessoas fora da tabela de partes. ``conferir``
     recebe a página e levanta ``RuntimeError`` quando ela não traz o que o
@@ -180,6 +184,8 @@ def capture_cpopg_partes(tribunal: str, cnj: str, sample: str, conferir: Callabl
     """
     scraper = jus.scraper(tribunal)
     busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/search.do", params=parametros_da_busca(cnj))
+    if codigo is not None:
+        busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/show.do", params={"processo.codigo": codigo})
     if 'id="numeroProcesso"' not in busca.text:
         raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
     doc = parse_html(busca.text)

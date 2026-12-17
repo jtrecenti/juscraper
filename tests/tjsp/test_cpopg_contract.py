@@ -27,7 +27,10 @@ ESAJ = "https://esaj.tjsp.jus.br"
 
 CNJ = "1000149-71.2024.8.26.0346"
 
-CPOPG_HTML_KEYS = {"basicos", "partes", "movimentacoes", "peticoes_diversas"}
+CPOPG_HTML_KEYS = {
+    "basicos", "partes", "movimentacoes", "peticoes_diversas",
+    "audiencias", "historico_classes", "incidentes", "delegacia",
+}
 CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
 
 
@@ -661,7 +664,7 @@ def test_cpopg_download_que_passa_depois_tira_a_falha_anterior(tmp_path, mocker)
 
 
 def test_cpopg_lote_vazio_devolve_as_tabelas_vazias(tmp_path):
-    """``cpopg([])`` devolve as quatro tabelas vazias, com ``motivo_falha`` em ``basicos``, sem erro de leitura."""
+    """``cpopg([])`` devolve as tabelas vazias, com ``motivo_falha`` em ``basicos``, sem erro de leitura."""
     result = jus.scraper("tjsp", download_path=str(tmp_path / "x")).cpopg([])
 
     assert all(tabela.empty for tabela in result.values())
