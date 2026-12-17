@@ -15,13 +15,15 @@ import json
 import logging
 from pathlib import PurePosixPath
 from typing import cast
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 
 from juscraper.courts.tjmt.download import (
     _CONFIG_PROPERTY_RE,
     _JANELA_DO_OBJETO,
+    _SCRIPT_SRC_RE,
+    PORTAL_URL,
     _apply_api_config,
     _build_params,
     _filtros_da_api,
@@ -60,7 +62,9 @@ def _trecho_da_configuracao(script: str) -> str:
 def _capture_config(session: requests.Session) -> dict:
     """Descobre a configuração e grava a página do portal e o trecho do script que a traz.
 
-    Os demais scripts lidos na descoberta não são gravados: o teste os serve vazios.
+    Os demais scripts lidos na descoberta não são gravados: o teste os serve
+    vazios. Por isso o script da configuração precisa estar na página do
+    portal, e não num ``import`` de outro script.
     """
     lidos: list[requests.Response] = []
 
@@ -73,14 +77,20 @@ def _capture_config(session: requests.Session) -> dict:
         return response
 
     cfg = cast("dict[str, str]", _get_api_config(request_fn))
-    dest = samples_dir_for("tjmt", "configuracao")
-    for antigo in dest.glob("*.js"):
-        antigo.unlink()
     portal, script = lidos[0], lidos[-1]
+    na_pagina = {urljoin(PORTAL_URL, src) for src in _SCRIPT_SRC_RE.findall(portal.text)}
+    assert script.url in na_pagina, (
+        f"{script.url} não está na página do portal; o teste da descoberta não chega a ele: "
+        "grave também os scripts que o importam"
+    )
+    dest = samples_dir_for("tjmt", "configuracao")
+    for antigo in dest.rglob("*.js"):
+        antigo.unlink()
     dump(dest / "portal.html", portal.content)
-    nome = PurePosixPath(urlparse(script.url).path).name
-    dump(dest / nome, _trecho_da_configuracao(script.text).encode("utf-8"))
-    logger.info("[tjmt] wrote configuracao/portal.html e configuracao/%s", nome)
+    caminho = PurePosixPath(urlparse(script.url).path.lstrip("/"))
+    (dest / caminho).parent.mkdir(parents=True, exist_ok=True)
+    dump(dest / caminho, _trecho_da_configuracao(script.text).encode("utf-8"))
+    logger.info("[tjmt] wrote configuracao/portal.html e configuracao/%s", caminho)
     return cfg
 
 

@@ -49,7 +49,10 @@ def test_discovery_le_a_configuracao_do_portal_atual():
     Os scripts do portal que não estão nos samples vêm vazios: a configuração
     está só no trecho gravado do bundle principal.
     """
-    scripts = {urljoin(PORTAL_URL, js.name): js.read_text(encoding="utf-8") for js in SAMPLES.glob("*.js")}
+    scripts = {
+        urljoin(PORTAL_URL, js.relative_to(SAMPLES).as_posix()): js.read_text(encoding="utf-8")
+        for js in SAMPLES.rglob("*.js")
+    }
     assert len(scripts) == 1
 
     def request(method: str, url: str, **_kwargs) -> requests.Response:
@@ -83,6 +86,17 @@ def test_extraction_prefere_o_objeto_de_producao():
     script = f'var dev={{api_url:"https://localhost/api"}};var prod={{api_url:"{API_URL}"}};'
 
     assert _extract_api_config(script) == {"api_url": API_URL}
+
+
+def test_discovery_segue_depois_de_api_url_de_outro_servico():
+    """Um objeto com ``api_url`` de outro serviço, num script anterior, não encerra a descoberta."""
+    request = _Recorder({
+        PORTAL_URL: '<script src="/vendor.js"></script><script src="/main.js"></script>',
+        urljoin(PORTAL_URL, "vendor.js"): 'var x={api_url:"https://example.test/outro"};',
+        urljoin(PORTAL_URL, "main.js"): f"var c={{api_url:`{API_URL}`}};",
+    })
+
+    assert _get_api_config(request) == {"api_url": API_URL}
 
 
 def test_discovery_finds_config_in_imported_chunk():

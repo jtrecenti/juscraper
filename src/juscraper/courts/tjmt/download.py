@@ -197,8 +197,12 @@ def _extract_api_config(script: str) -> dict[str, str] | None:
         for match in _CONFIG_PROPERTY_RE.finditer(script)
         if match.group("name") == "api_url" and (config := _config_around(script, match.start())) is not None
     ]
-    producao = (config for config in configs if config["api_url"].strip() == PRODUCTION_API_URL)
-    return next(producao, configs[0] if configs else None)
+    return next((config for config in configs if _de_producao(config)), configs[0] if configs else None)
+
+
+def _de_producao(config: dict[str, str]) -> bool:
+    """Se a configuração extraída aponta para ``PRODUCTION_API_URL``."""
+    return config["api_url"].strip() == PRODUCTION_API_URL
 
 
 def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
@@ -215,11 +219,18 @@ def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
 
 
 def _get_api_config(request_fn: RequestFn) -> dict:
-    """Descobre e valida a configuração pública atual da API."""
+    """Descobre e valida a configuração pública atual da API.
+
+    Segue pelos scripts até achar a configuração de produção. A que aponta
+    para outra URL só é recusada no fim, se nenhum script trouxer a de
+    produção: um objeto com ``api_url`` de outro serviço, num script lido
+    antes, não interrompe a descoberta.
+    """
     home = request_fn("GET", PORTAL_URL, perfil="configuracao").text
     initial_resources = _SCRIPT_SRC_RE.findall(home) + _MODULE_PRELOAD_RE.findall(home)
     resources = deque(urljoin(PORTAL_URL, src) for src in initial_resources)
     visited: set[str] = set()
+    fora_de_producao: dict[str, str] | None = None
 
     while resources and len(visited) < MAX_CONFIG_RESOURCES:
         resource = resources.popleft()
@@ -229,10 +240,13 @@ def _get_api_config(request_fn: RequestFn) -> dict:
         visited.add(resource)
         script = request_fn("GET", resource, perfil="configuracao").text
         config = _extract_api_config(script)
-        if config is not None:
+        if config is not None and _de_producao(config):
             return _validate_api_config(config)
+        fora_de_producao = fora_de_producao or config
         resources.extend(urljoin(resource, imported) for imported in _IMPORT_RE.findall(script))
 
+    if fora_de_producao is not None:
+        return _validate_api_config(fora_de_producao)  # levanta: a URL não é a de produção
     if len(visited) >= MAX_CONFIG_RESOURCES:
         raise TJMTConfigError("Limite de recursos excedido ao descobrir a configuração do TJMT.")
     raise TJMTConfigError("Configuração da API do TJMT não encontrada nos scripts públicos.")
