@@ -15,7 +15,7 @@ from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from juscraper.courts.tjmt.download import TJMTResponseError
 from tests._helpers import chamadas_para
-from tests.tjmt.test_cjsg_contract import API_URL, _add_config
+from tests.tjmt.test_cjsg_contract import API_URL
 
 HTML = "<html><body>Sistema do TJMT indisponivel</body></html>"
 ENVELOPE_DE_ERRO = '{"success": false, "errorMessage": "Falha interna na consulta", "value": null}'
@@ -35,7 +35,6 @@ def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(
     mocker, corpo, content_type, tentativas, forma_errada
 ):
     mocker.patch("time.sleep")
-    _add_config()
     responses.add(responses.GET, API_URL, body=corpo, status=200, content_type=content_type)
 
     with pytest.raises(TJMTResponseError) as info:
@@ -65,7 +64,6 @@ def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(
 @responses.activate
 def test_envelope_de_erro_traz_url_e_corpo_na_mensagem(mocker):
     mocker.patch("time.sleep")
-    _add_config()
     responses.add(responses.GET, API_URL, body=ENVELOPE_DE_ERRO, status=200, content_type="application/json")
 
     with pytest.raises(TJMTResponseError, match="retornou erro") as info:

@@ -67,7 +67,7 @@ ACORDAO_SEM_CASCHECKED = "20401626"
 # Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
 OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
-# CNJ used by the existing integration tests (tests/tjsp/test_cpopg.py).
+# CNJ used by the existing integration tests (tests/tjsp/test_cpopg_integration.py).
 # If it disappears from the TJSP index, pass --cnj to override.
 DEFAULT_CNJ = "1000149-71.2024.8.26.0346"
 
