@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -457,6 +457,7 @@ ul.task-list li input[type="checkbox"] {
   <ul class="collapse">
   <li><a href="#ementa-repetida-e-ementa-que-não-existe" id="toc-ementa-repetida-e-ementa-que-não-existe" class="nav-link" data-scroll-target="#ementa-repetida-e-ementa-que-não-existe">Ementa repetida, e ementa que não existe</a></li>
   <li><a href="#movimentações-atrás-de-um-botão" id="toc-movimentações-atrás-de-um-botão" class="nav-link" data-scroll-target="#movimentações-atrás-de-um-botão">Movimentações atrás de um botão</a></li>
+  <li><a href="#o-sorteio-do-processo-escondido-no-campo-da-data" id="toc-o-sorteio-do-processo-escondido-no-campo-da-data" class="nav-link" data-scroll-target="#o-sorteio-do-processo-escondido-no-campo-da-data">O sorteio do processo escondido no campo da data</a></li>
   <li><a href="#partes-atrás-do-botão-mais" id="toc-partes-atrás-do-botão-mais" class="nav-link" data-scroll-target="#partes-atrás-do-botão-mais">Partes atrás do botão “Mais”</a></li>
   <li><a href="#réu-preso-que-não-quer-dizer-preso-hoje" id="toc-réu-preso-que-não-quer-dizer-preso-hoje" class="nav-link" data-scroll-target="#réu-preso-que-não-quer-dizer-preso-hoje">“Réu Preso” que não quer dizer preso hoje</a></li>
   <li><a href="#réu-que-some-da-página-do-processo" id="toc-réu-que-some-da-página-do-processo" class="nav-link" data-scroll-target="#réu-que-some-da-página-do-processo">Réu que some da página do processo</a></li>
@@ -764,6 +765,14 @@ ul.task-list li input[type="checkbox"] {
 <p><strong>Por que passa despercebido.</strong> A página do processo vem completa, com partes, classe e assunto.</p>
 <p><strong>O efeito na pesquisa.</strong> Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados.</p>
 <p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/476">#476</a> (TJSP), <a href="https://github.com/jtrecenti/juscraper/pull/126">#126</a> (PJe).</p>
+</section>
+<section id="o-sorteio-do-processo-escondido-no-campo-da-data" class="level3">
+<h3 class="anchored" data-anchor-id="o-sorteio-do-processo-escondido-no-campo-da-data">O sorteio do processo escondido no campo da data</h3>
+<p><strong>O que o sistema faz.</strong> Na página do processo do eSAJ, o campo da distribuição junta a data, a hora e o tipo de distribuição: “26/03/2026 às 09:32 - Direcionada”. O tipo diz se o processo foi sorteado entre as varas ou se foi para uma vara certa, por prevenção, por dependência de outro processo ou por encaminhamento. Cada tribunal escreve o sorteio de um jeito: “Livre” no TJSP, onde a movimentação do mesmo processo diz “Distribuído Livremente (por Sorteio)”, e “Sorteio” no TJAC. Nos processos sondados em dezembro de 2026 apareceram também “Prevenção” (TJAL), “Vinculada” (TJAM), “Encaminhamento” (TJCE), “Direcionada” e “Dependência”, esta seguida do número do processo principal (TJSP). Na página de um incidente, o campo traz só a data e a hora.</p>
+<p><strong>Por que passa despercebido.</strong> Quem lê o campo como data vê uma data. O tipo fica no fim do texto, e a conversão para data o descarta.</p>
+<p><strong>O efeito na pesquisa.</strong> Pesquisas que comparam juízes partem de que o processo foi sorteado entre eles. Sem separar o tipo, o processo que foi para a vara de um processo anterior, por prevenção ou dependência, entra na amostra como sorteado. Como o nome do sorteio muda entre tribunais, uma regra escrita para um (“Livre”) deixa de fora os de outro (“Sorteio”).</p>
+<p>O juscraper entrega o tipo numa coluna própria do <code>cpopg</code> (<code>tipo_distribuicao</code>), com o texto que o portal escreve, e mantém o campo inteiro em <code>data_distribuicao</code>.</p>
+<p><em>Fontes:</em> <a href="https://github.com/thaislimaf/tjsp-criminal">tjsp-criminal</a>, de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; <a href="https://github.com/jtrecenti/juscraper/issues/1088">#1088</a> (dezembro de 2026).</p>
 </section>
 <section id="partes-atrás-do-botão-mais" class="level3">
 <h3 class="anchored" data-anchor-id="partes-atrás-do-botão-mais">Partes atrás do botão “Mais”</h3>

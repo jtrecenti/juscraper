@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -791,7 +791,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>retomada</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas, assim que consultado, e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
+<td>Pasta da coleta retomável. Cada processo vai para ela, com as suas tabelas, assim que consultado, e repetir a chamada com os mesmos argumentos e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> e <code>entrada_invalida</code> ficam). Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -831,7 +831,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Com <code>retomada</code>, quando a coleta para com processo gravado; <code>.resultado</code> traz a tabela <code>basicos</code> da pasta (as quatro saem de <a href="../reference/courts.tjal.client.TJALScraper.html#juscraper.courts.tjal.client.TJALScraper.cpopg_parse"><code>cpopg_parse</code></a> com a pasta).</td>
+<td>Com <code>retomada</code>, quando a coleta para com processo gravado; <code>.resultado</code> traz a tabela <code>basicos</code> da pasta (todas saem de <a href="../reference/courts.tjal.client.TJALScraper.html#juscraper.courts.tjal.client.TJALScraper.cpopg_parse"><code>cpopg_parse</code></a> com a pasta).</td>
 </tr>
 </tbody>
 </table>
@@ -850,7 +850,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code>[<code>str</code>, <code>pd</code>.<code>DataFrame</code>]</td>
-<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e <code>movimentacoes</code> traz a lista completa, que o download busca página a página. <code>partes</code> traz todas as partes, também as que a página só mostra depois do clique em “Mais”, e <code>reu_preso</code> diz se a parte vem com a marca “Réu Preso”, que fica em processos arquivados há anos e indica que o réu esteve preso em algum momento do processo, e não que está preso hoje. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>; o processo cuja página pede a senha (segredo de justiça) fica fora das tabelas e sai num <code>UserWarning</code> à parte, só na chamada que fez a consulta. Com <code>retomada</code>, as tabelas são as da pasta, com as linhas na ordem de <code>id_cnj</code>, e os PDFs de <code>download_pecas</code> vão direto para <code>diretorio</code>.</td>
+<td>Tabelas <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code>, <code>peticoes_diversas</code>, <code>audiencias</code>, <code>historico_classes</code>, <code>incidentes</code> e <code>delegacia</code>, todas com <code>file_path</code> para a junção com <code>basicos</code>. <code>basicos</code> traz a <code>situacao</code> do cabeçalho (“Extinto”, “Suspenso” etc.) e o <code>tipo_distribuicao</code> (“Livre”, “Prevenção”, “Dependência (<cnj>)” etc.), o texto depois de ” - ” em <code>data_distribuicao</code>, que fica como o portal escreve. <code>partes</code> traz todas as partes, também as que a página só mostra depois do clique em “Mais”, e <code>reu_preso</code> diz se a parte vem com a marca “Réu Preso”, que fica em processos arquivados há anos e indica que o réu esteve preso em algum momento do processo, e não que está preso hoje. <code>incidentes</code> traz a classe, o CNJ (<code>id_incidente</code>, <code>None</code> no incidente numerado, como “Progressão de Regime - 00001”) e o <code>processo.codigo</code> do link (<code>cd_incidente</code>); <code>delegacia</code>, os documentos da polícia (comunicação de prisão em flagrante, inquérito, boletim de ocorrência). O bloco que a página não tem sai como tabela vazia, com as colunas. <code>movimentacoes</code> traz a lista completa, que o download busca página a página. Em <code>movimentacoes</code>, <code>cd_documento</code> e <code>documento_publico</code> dizem se a linha tem documento e se ele abre sem senha; <code>caminho_documento</code> traz o PDF baixado, ou <code>None</code> sem <code>download_pecas</code>, para documento com senha e para o que falhou (as falhas saem num <code>UserWarning</code>). Todo CNJ pedido, e só ele, aparece em <code>basicos</code>. O <code>cpopg</code> baixa numa pasta nova, <code>&lt;download_path&gt;/cpopg_composto/&lt;data&gt;_&lt;sufixo&gt;</code>, e ao terminar apaga só ela: o que um <code>cpopg_download</code> anterior ou o usuário deixou em <code>download_path</code> não é lido nem apagado. A coluna <code>motivo_falha</code> e <code>None</code> no processo lido; o CNJ que não foi baixado ganha uma linha só com <code>id_processo</code> e o motivo (<code>nao_encontrado</code> quando a consulta diz não ter o número, <code>entrada_invalida</code>, <code>http_&lt;status&gt;</code>, <code>conexao</code>, <code>timeout</code>, <code>limite_de_requisicoes</code>, <code>erro_de_gravacao</code> ou <code>resposta_inesperada</code>), e o arquivo baixado que não pode ser lido sai <code>resposta_inesperada</code>. As falhas de download e as de leitura saem juntas num único <code>UserWarning</code>; o processo cuja página pede a senha (segredo de justiça) fica fora das tabelas e sai num <code>UserWarning</code> à parte, só na chamada que fez a consulta. Com <code>retomada</code>, as tabelas são as da pasta, com as linhas na ordem de <code>id_cnj</code>, e os PDFs de <code>download_pecas</code> vão direto para <code>diretorio</code>.</cnj></td>
 </tr>
 </tbody>
 </table>
@@ -1003,7 +1003,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code>[<code>str</code>, <code>pd</code>.<code>DataFrame</code>]</td>
-<td>Um DataFrame por tabela, nas chaves <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code> e <code>peticoes_diversas</code>.</td>
+<td>Um DataFrame por tabela, nas chaves <code>basicos</code>, <code>partes</code>, <code>movimentacoes</code>, <code>peticoes_diversas</code>, <code>audiencias</code>, <code>historico_classes</code>, <code>incidentes</code> e <code>delegacia</code>, como em <a href="../reference/courts.tjal.client.TJALScraper.html#juscraper.courts.tjal.client.TJALScraper.cpopg"><code>cpopg</code></a>.</td>
 </tr>
 </tbody>
 </table>
