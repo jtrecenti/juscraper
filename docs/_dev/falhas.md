@@ -71,7 +71,7 @@ A tabela é a única fonte, conferida contra o código por `tests/test_matriz_de
 | `BotChallengeBlockedError`, `ErroDeGravacaoError` | encerra o lote | sim |
 | `PecasEncerradasError` | encerra as peças do processo; o motivo dela fica fora de `MOTIVOS_QUE_ENCERRAM`, e o lote segue | sim |
 | `HTTPError 500`, `HTTPError 404`, `RetryExhaustedError`, `Timeout`, `ConnectionError` | linha, com o motivo do status ou da rede | sim |
-| `HTTPError 401` | linha (`http_401`): fora dos raspadores com `credencial_de_quem_usa`, o 401 é a sessão que o portal abre (o captcha do TJMG, a configuração da API do TJMT) | sim: a chamada repetida abre outra sessão |
+| `HTTPError 401` | linha (`http_401`): fora dos raspadores com `credencial_de_quem_usa`, o 401 é a sessão que o portal abre (o captcha do TJMG) | sim: a chamada repetida abre outra sessão |
 | `PaginaInesperadaError`, `JSONDecodeError` | linha (`resposta_inesperada`, `json_invalido`) | sim |
 | `EntradaInvalidaError` | linha | não: o motivo está em `MOTIVOS_DEFINITIVOS` |
 | `KeyError`, `OSError`, `ValueError` | linha `resposta_inesperada`: erro de parse, do raspador ou de leitura | sim |
