@@ -72,7 +72,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
   - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
   - Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).
-  - Na busca de jurisprudência do TJAM, dois agravos internos de processos de 2024 aparecem julgados em 01/06/2004: 2 dos 40 resultados conferidos em 15/12/2026. Quem baixa o acórdão pelo número do processo e pela data de julgamento recebe o primeiro acórdão do processo a partir de 2004, que pode não ser o daquele julgamento quando o processo tem mais de um.
+  - Na busca de jurisprudência do TJAM, agravos internos e apelações aparecem julgados em 01/06/2004, sempre nesse dia, também em processos de 2024. A data vem assim no HTML da busca. Em 17/12/2026, foram 25 dos 150 resultados das três primeiras páginas de cinco buscas: 11 de 30 em "contrato bancário", 8 em "dano moral", 5 em "servidor público", 1 em "plano de saúde" e nenhum em "tráfico". Quem baixa o acórdão pelo número do processo e pela data de julgamento recebe o primeiro acórdão do processo a partir de 2004, que pode não ser o daquele julgamento quando o processo tem mais de um. Nos 14 processos com essa data baixados na sondagem, o PDF era o acórdão da linha.
 - **Janela máxima.** Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.
 
 **Por que passa despercebido.** "Nenhum resultado" ou "resultados fora do período" parecem respostas legítimas. A data impossível vem num campo preenchido.
@@ -173,12 +173,13 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **TJPE.** Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive num navegador comum.
 - **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
 - **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
+- **eSAJ do TJSP e do TJMS.** O link do inteiro teor do acórdão, aberto sem login, devolve com sinal de sucesso uma página que só manda o navegador conferir o login e voltar; o PDF não vem. O TJMS passou a fazer isso em dezembro de 2026, sem aviso. Um programa que grava o que chegou fica com uma página no lugar do acórdão.
 
 **Por que passa despercebido.** Para um programa simples, tudo isso é "a consulta funcionou e não havia nada", ou "o documento é este".
 
 **O efeito na pesquisa.** Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.
 
-*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia. No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
+*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe), [#714](https://github.com/jtrecenti/juscraper/issues/714) (acórdão do TJSP), [#1114](https://github.com/jtrecenti/juscraper/pull/1114) (acórdão do TJMS). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia. No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
 
 Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada um, o erro que o pacote levanta e a data da verificação, estão na página [Blocked portals](setup.qmd#blocked-portals), em inglês.
 
@@ -256,6 +257,16 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
 
+### Ementa "pendente de liberação" no lugar do texto
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPR, parte das decisões aparece na lista com a frase "Conteúdo pendente de análise e liberação para consulta pública." no campo da ementa. A decisão está na base e entra na contagem, mas o texto da ementa ainda não foi liberado ao público.
+
+**Por que passa despercebido.** A frase ocupa o lugar da ementa e parece um texto como outro qualquer. A pendência também não depende só da idade da decisão: decisões de mais de um ano continuam assim, e as da última semana podem vir com a ementa.
+
+**O efeito na pesquisa.** Em 30/11/2026, 79 das 100 primeiras decisões da busca "apostas online" vinham com a frase. Em 16/12/2026, 11 das 80 primeiras decisões julgadas de 10 a 13/03/2025 vinham assim, e nenhuma das 80 primeiras julgadas de 1º a 5/12/2026. Quem conta, classifica ou lê as ementas sem separar essas linhas trata a frase do portal como decisão, e a mesma busca, repetida meses depois, traz ementas que antes não vinham.
+
+*Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) e [#1112](https://github.com/jtrecenti/juscraper/pull/1112) (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
@@ -265,6 +276,18 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 **O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados.
 
 *Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe).
+
+### O sorteio do processo escondido no campo da data
+
+**O que o sistema faz.** Na página do processo do eSAJ, o campo da distribuição junta a data, a hora e o tipo de distribuição: "26/03/2026 às 09:32 - Direcionada". O tipo diz se o processo foi sorteado entre as varas ou se foi para uma vara certa, por prevenção, por dependência de outro processo ou por encaminhamento. Cada tribunal escreve o sorteio de um jeito: "Livre" no TJSP, onde a movimentação do mesmo processo diz "Distribuído Livremente (por Sorteio)", e "Sorteio" no TJAC. Nos processos sondados em dezembro de 2026 apareceram também "Prevenção" (TJAL), "Vinculada" (TJAM), "Encaminhamento" (TJCE), "Direcionada" e "Dependência", esta seguida do número do processo principal (TJSP). Na página de um incidente, o campo traz só a data e a hora.
+
+**Por que passa despercebido.** Quem lê o campo como data vê uma data. O tipo fica no fim do texto, e a conversão para data o descarta.
+
+**O efeito na pesquisa.** Pesquisas que comparam juízes partem de que o processo foi sorteado entre eles. Sem separar o tipo, o processo que foi para a vara de um processo anterior, por prevenção ou dependência, entra na amostra como sorteado. Como o nome do sorteio muda entre tribunais, uma regra escrita para um ("Livre") deixa de fora os de outro ("Sorteio").
+
+O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`), com o texto que o portal escreve, e mantém o campo inteiro em `data_distribuicao`.
+
+*Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; [#1088](https://github.com/jtrecenti/juscraper/issues/1088) (dezembro de 2026).
 
 ### Partes atrás do botão "Mais"
 
