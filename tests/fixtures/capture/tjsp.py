@@ -24,12 +24,14 @@ import logging
 import re
 import tempfile
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 from bs4 import BeautifulSoup, Comment
+from lxml.html import tostring
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
@@ -368,6 +370,45 @@ def capture_cpopg_outros_assuntos() -> None:
         return
     dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html)
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
+
+
+# Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
+# Em 16/12/2026, a ação penal trazia os dados da delegacia (comunicação de
+# prisão em flagrante), duas audiências (uma redesignada), o histórico de
+# classes do auto de prisão em flagrante à ação penal e um incidente com CNJ
+# (restituição de coisas apreendidas), com a distribuição "Direcionada". A
+# execução da pena trazia um incidente sem CNJ ("Progressão de Regime - 00001")
+# e um recurso (agravo de execução penal); a busca do número lista também a
+# ação penal, e o ``processo.codigo`` escolhe a execução.
+CPOPG_SECOES = {
+    "show_criminal.html": (
+        "1500176-41.2026.8.26.0535",
+        None,
+        ("Dados da delegacia", "Redesignada", "Auto de Prisão em Flagrante", "a class=\"incidente\""),
+    ),
+    "show_execucao.html": (
+        "0001238-53.2018.8.26.0542",
+        "150001RIT0000",
+        ("Dados da delegacia", "Progressão de Regime", "Agravo de Execução Penal"),
+    ),
+}
+
+
+def com_marcadores(*marcadores: str) -> Callable[[HtmlElement], None]:
+    """O ``conferir`` de :func:`~._esaj_cpopg.capture_cpopg_partes` que recusa a página sem algum dos ``marcadores``."""
+
+    def conferir(doc: HtmlElement) -> None:
+        html = tostring(doc, encoding="unicode")
+        if faltam := [marcador for marcador in marcadores if marcador not in html]:
+            raise RuntimeError(f"a página não traz mais {faltam}")
+
+    return conferir
+
+
+def capture_cpopg_secoes() -> None:
+    """Grava os samples de :data:`CPOPG_SECOES`: audiências, histórico de classes, incidentes e delegacia."""
+    for nome, (cnj, codigo, marcadores) in CPOPG_SECOES.items():
+        capture_cpopg_partes("tjsp", cnj, nome, com_marcadores(*marcadores), codigo=codigo)
 
 
 # Ação penal com 6 partes, 3 na tabela principal, e três réus com a marca
@@ -746,7 +787,7 @@ def main() -> None:
         default=[],
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
-            "cpopg_partes_criminais", "cposg_html", "acordao", "documentos", "arvores",
+            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -758,6 +799,7 @@ def main() -> None:
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
+        ("cpopg_secoes", capture_cpopg_secoes),
         ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
