@@ -20,7 +20,6 @@ extend = "pyproject.toml"
 "tests/fixtures/capture/_util.py" = ["PLR0913"]
 "tests/fixtures/capture/jusbr.py" = ["ARG001"]
 "tests/fixtures/capture/stf.py" = ["SLF001"]
-"tests/fixtures/capture/tjes.py" = ["PLR0913"]
 "tests/fixtures/capture/tjmg.py" = ["ARG001"]
 "tests/fixtures/capture/tjmt.py" = ["PLR0913"]
 "tests/fixtures/capture/tjpa.py" = ["SLF001"]
