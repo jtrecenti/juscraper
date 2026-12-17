@@ -35,8 +35,8 @@ _CAMPOS_POR_CORE_LEGADO = {
     },
 }
 
-# Campos que só um dos cores atuais traz, somados aos padrão. Core -> {campo de
-# origem: coluna}.
+# Campos que só um dos cores atuais traz, somados aos campos padrão. Core ->
+# {campo de origem: coluna}.
 _CAMPOS_SO_DO_CORE = {
     "pje1g": {"comarca": "comarca", "id_comarca": "id_comarca"},
 }

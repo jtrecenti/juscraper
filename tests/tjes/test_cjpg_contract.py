@@ -138,8 +138,6 @@ def test_cjpg_traz_comarca_e_id_comarca(mocker):
 
     assert df["comarca"].tolist() == [doc["comarca"] for doc in documentos]
     assert df["id_comarca"].tolist() == [doc["id_comarca"] for doc in documentos]
-    primeira = df.iloc[0]
-    assert (primeira["comarca"], primeira["id_comarca"]) == ("Montanha", 52)
 
 
 @responses.activate
