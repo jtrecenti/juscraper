@@ -131,14 +131,10 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(kwargs):
 
 
 @pytest.mark.parametrize("valor_antigo", ["E", "I"])
-@pytest.mark.parametrize("por_posicao", [True, False])
-def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo, por_posicao):
+def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo):
     """Os valores de ``campo`` (``"E"``/``"I"``) não são mais convertidos em ``buscar_em`` desde a 0.7.0.
 
-    Nem por nome nem por posição (``cjsg("x", 1, "I")``, quando ``campo`` era o
-    terceiro parâmetro): o schema recusa o valor com ``ValidationError``.
+    A terceira posição já é recusada pela assinatura de ``cjsg``.
     """
-    args = ("dano moral", 1, valor_antigo) if por_posicao else ("dano moral", 1)
-    kwargs = {} if por_posicao else {"buscar_em": valor_antigo}
     with pytest.raises(ValidationError, match="buscar_em"):
-        jus.scraper("tjsc").cjsg(*args, **kwargs)
+        jus.scraper("tjsc").cjsg("dano moral", 1, buscar_em=valor_antigo)

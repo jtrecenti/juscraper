@@ -1,23 +1,28 @@
 """Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.schemas import BuscarEm
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download
 from .parse import cjsg_tabela
 from .schemas import InputCJSGTJDFT
 
 
-class TJDFTScraper(HTTPScraper):
+class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
     """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
+
+    cpopg = sem_cpopg
+    cposg = sem_cposg
+    INPUT_CJSG = InputCJSGTJDFT
+    _cjsg_parse = staticmethod(cjsg_tabela)
+    _padrao_se_none = ("buscar_em", "tamanho_pagina")
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
@@ -35,95 +40,14 @@ class TJDFTScraper(HTTPScraper):
         """
         super().__init__("TJDFT", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJDFT.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("TJDFT does not implement cpopg.")
-
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJDFT.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("TJDFT does not implement cposg.")
-
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        *,
-        sinonimos: bool = True,
-        espelho: bool = True,
-        buscar_em: BuscarEm | None = None,
-        tamanho_pagina: int | None = None,
-        **kwargs: Any,
-    ) -> list | str:
-        """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa.
-
-        Args:
-            pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None``
-                busca todas.
-            sinonimos: Inclui sinônimos do termo na busca.
-            espelho: Pesquisa no espelho do acórdão.
-            buscar_em: ``"ementa"`` (default; ``None`` também)
-                ou ``"inteiro_teor"``. Ver :meth:`cjsg`.
-            tamanho_pagina: Resultados por página, de 1 a 40
-                (acima disso a API responde HTTP 400). ``None`` usa 10.
-            **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
-
-        Returns:
-            Os registros do JSON da API, um por acórdão; com ``retomada``, a
-                pasta, que :meth:`cjsg_parse` lê.
-        """
-        # ``None`` deixa valer o default do schema.
-        if tamanho_pagina is not None:
-            kwargs["tamanho_pagina"] = tamanho_pagina
-        if buscar_em is not None:
-            kwargs["buscar_em"] = buscar_em
-        inp = apply_input_pipeline_search(
-            InputCJSGTJDFT,
-            "TJDFTScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            sinonimos=sinonimos,
-            espelho=espelho,
-        )
-        return baixar_com_retomada(
+    def _baixar_cjsg(self, inp: InputCJSGTJDFT, retomada: Retomada | None) -> list:
+        return cjsg_download(
             inp,
-            tribunal="TJDFT",
-            metodo="cjsg",
-            baixar=lambda retomada: cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                base_url=self.BASE_URL,
-                retomada=retomada,
-            ),
+            request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
+            base_url=self.BASE_URL,
+            retomada=retomada,
         )
-
-    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Converte os registros brutos da API no DataFrame de :meth:`cjsg`.
-
-        Args:
-            resultados_brutos: Registros devolvidos por
-                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
-                tabelas são juntadas.
-
-        Returns:
-            O mesmo DataFrame de :meth:`cjsg`, uma linha por registro, com as
-                colunas e as datas descritas lá.
-        """
-        return tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJDFT", metodo="cjsg")
 
     def cjsg(
         self,
@@ -209,4 +133,4 @@ class TJDFTScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJDFT`: fonte dos filtros aceitos.
         """
-        return self.cjsg_parse(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

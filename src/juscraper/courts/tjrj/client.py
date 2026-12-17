@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal, NoReturn
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
@@ -24,12 +24,17 @@ OrigemAceita = Origem | Literal[1, 2, 3, 4, 5]
 logger = logging.getLogger("juscraper.tjrj")
 
 
-class TJRJScraper(HTTPScraper):
+class TJRJScraper(CjsgDownloadScraper[InputCJSGTJRJ]):
     """Raspador do Tribunal de Justiça do Rio de Janeiro.
 
     O formulário de busca do TJRJ mostra um reCAPTCHA, mas o backend não o
     valida: o fluxo inteiro funciona sem resolver nada.
     """
+
+    cpopg = sem_cpopg
+    cposg = sem_cposg
+    INPUT_CJSG = InputCJSGTJRJ
+    _cjsg_download = staticmethod(_cjsg_download)
 
     BASE_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
     USER_AGENT = (
@@ -56,61 +61,6 @@ class TJRJScraper(HTTPScraper):
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
-
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        ano_inicio: str | int | None = None,
-        ano_fim: str | int | None = None,
-        competencia: CompetenciaAceita | None = None,
-        origem: OrigemAceita = "1",
-        *,
-        tipo_acordao: bool = True,
-        tipo_monocratica: bool = True,
-        magistrado_codigo: str | None = None,
-        orgao_codigo: str | None = None,
-        **kwargs: Any,
-    ) -> list | str:
-        """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa.
-
-        Returns:
-            A lista bruta de payloads JSON, uma por página, sem parser; com
-                ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
-
-        See Also:
-            :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
-            filtros aceitos.
-            :meth:`cjsg` — versão high-level que já parseia para DataFrame.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJRJ,
-            "TJRJScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            ano_inicio=ano_inicio,
-            ano_fim=ano_fim,
-            competencia=competencia,
-            origem=origem,
-            tipo_acordao=tipo_acordao,
-            tipo_monocratica=tipo_monocratica,
-            magistrado_codigo=magistrado_codigo,
-            orgao_codigo=orgao_codigo,
-        )
-
-        return baixar_com_retomada(
-            inp,
-            tribunal="TJRJ",
-            metodo="cjsg",
-            baixar=lambda retomada: _cjsg_download(
-                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada,
-            ),
-        )
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê os payloads JSON baixados por :meth:`cjsg_download`.
@@ -217,21 +167,4 @@ class TJRJScraper(HTTPScraper):
             :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        raw = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        return self.cjsg_parse(raw)
-
-    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJRJ.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("TJRJ does not implement cpopg.")
-
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJRJ.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("TJRJ does not implement cposg.")
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

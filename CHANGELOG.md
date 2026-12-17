@@ -120,6 +120,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Removed
 
+- **BREAKING:** TJBA, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRN, TJRO, TJRR, TJRS, TJSC e TJTO passaram a aceitar por posição apenas `pesquisa` e `paginas` em `cjsg` e `cjsg_download`. No TJRJ, a mudança vale só para `cjsg_download`. Passe os demais filtros por nome. Por exemplo, no TJSC, use `cjsg("dano moral", 1, buscar_em="inteiro_teor")`. Os filtros ficam em `**kwargs` e estão listados na documentação de `cjsg`, inclusive no TJDFT, onde já eram só nomeados.
 - **BREAKING:** TRF1 `cpopg_parse` aceita `brutos` no lugar de `htmls`. Retire também `max_renovacoes_falhas_seguidas` do construtor e de `jus.scraper("trf1", ...)`, inclusive na quarta posição. A API JSON dispensa a renovação da sessão do portal antigo. Os nomes antigos e a quarta posição levantam `TypeError`.
 - **BREAKING:** saiu `juscraper.utils.sanitize_filename`, sem substituto. Se precisar da mesma transformação, copie a função da versão anterior para o seu projeto.
 - Saiu o módulo `juscraper.utils.deprecacao` com os auxiliares de transição de parâmetros.

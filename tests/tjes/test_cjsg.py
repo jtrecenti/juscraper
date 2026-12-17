@@ -64,7 +64,7 @@ class TestCJSGTJES(CJSGComum):
         """cjsg raises ValidationError when core='pje1g' (use cjpg instead)."""
         with pytest.raises(ValidationError, match="cjpg"):
             # Core de 1º grau de propósito.
-            scraper.cjsg("direito", core="pje1g", paginas=1)  # type: ignore[arg-type]
+            scraper.cjsg("direito", core="pje1g", paginas=1)
 
 
 @pytest.mark.integration

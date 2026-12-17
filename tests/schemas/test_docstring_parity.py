@@ -173,6 +173,8 @@ AMPLIADOS: dict[tuple[str, str], object] = {
     # int, que o field_validator do schema converte em str.
     ("InputCJSGTJRJ", "competencia"): Literal["1", "2", "3", 1, 2, 3] | None,
     ("InputCJSGTJRJ", "origem"): Literal["1", "2", "3", "4", "5", 1, 2, 3, 4, 5],
+    # O TJRS normaliza caixa, acento e espaços antes de conferir o Literal.
+    ("InputCJSGTJRS", "secao"): str | None,
     ("_InputFiltrosDataJud", "assunto"): list[str | int] | None,
     # str numérica, que o field_validator do schema converte em int.
     ("_InputFiltrosDataJud", "movimentos_codigo"): list[int | str] | None,
