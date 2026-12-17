@@ -31,24 +31,11 @@ from juscraper.aggregators.pdpj.parse import (
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados, relogio_do_intervalo
+from tests.pdpj._raspador import FAKE_TOKEN, _mk_scraper
 
-# Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
-# decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
-# os testes mockam a rede e nunca enviam ele para fora.
 #: Processo dos samples, como a API o pesquisa e como ela o formata.
 CNJ = "10029886420194014100"
 NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
-
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 # ---------------------------------------------------------------------

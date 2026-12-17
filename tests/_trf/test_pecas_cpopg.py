@@ -3,7 +3,7 @@
 Os cenários usam o formulário e a busca reais do TRF5 e o detalhe JSF de
 página única da família (``tests/_trf/samples/cpopg/detail_normal.html``),
 com duas peças, servido nos endereços do TRF5 (os mocks de
-``tests/trf5/test_cpopg_pecas_contract.py``).
+``tests/trf5/_cpopg.py``).
 """
 
 from __future__ import annotations
@@ -20,8 +20,7 @@ from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, relogio_do_intervalo, urls_enviadas
 from tests._trf._samples import cpopg_html
-from tests.trf5.test_cpopg_contract import _registrar_ate_o_detalhe
-from tests.trf5.test_cpopg_pecas_contract import DOC_URL, DOCUMENTO, _peca
+from tests.trf5._cpopg import DOC_URL, DOCUMENTO, _peca, _registrar_ate_o_detalhe
 
 # O processo de ``trf5/cpopg/search_one_result.html``.
 CNJ = "00584573120254058000"

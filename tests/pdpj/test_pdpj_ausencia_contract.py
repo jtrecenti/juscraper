@@ -17,33 +17,14 @@ import pytest
 import requests
 import responses
 
-import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
+from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
-OUTRO = "00000011120248260100"
 PESQUISA = f"{BASE_URL}/processos"
 SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
-
-METODOS_DE_LISTA = {
-    "cpopg": ("", "cpopg/processo_encontrado.json"),
-    "documentos": ("/documentos", "documentos/lista_normal.json"),
-    "movimentos": ("/movimentos", "movimentos/lista_normal.json"),
-    "partes": ("/partes", "partes/lista_normal.json"),
-}
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 def _mock(url: str, status: int = 200, body: str = "") -> None:
