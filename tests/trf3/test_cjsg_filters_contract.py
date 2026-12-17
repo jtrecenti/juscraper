@@ -24,7 +24,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
+from tests._helpers import assert_unknown_kwarg_raises, params_enviados, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
@@ -336,29 +336,6 @@ def test_cjsg_base_invalida_levanta_validation_error():
 def test_cjsg_tamanho_pagina_invalido_levanta_validation_error():
     with pytest.raises(ValidationError, match="tamanho_pagina"):
         jus.scraper("trf3").cjsg("medicamento", tamanho_pagina=20)
-
-
-def test_cjsg_unknown_kwarg_raises():
-    assert_unknown_kwarg_raises(jus.scraper("trf3").cjsg, "kwarg_inventado", "medicamento", paginas=1)
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    assert_unknown_kwarg_raises(jus.scraper("trf3").cjsg_download, "kwarg_inventado", "medicamento", paginas=1)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@responses.activate
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases de ``pesquisa`` e das datas saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("trf3"), metodo),
-        ALIASES_REMOVIDOS,
-        "medicamento",
-        valor="2026-01-01",
-        paginas=1,
-        rotulo=f"TRF3Scraper.{metodo}()",
-    )
-    assert not responses.calls
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

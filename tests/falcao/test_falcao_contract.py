@@ -33,8 +33,8 @@ from tests._helpers import (
     ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
     load_sample,
+    params_enviados,
     query_param_subset_matcher,
-    url_enviada,
     urls_enviadas,
 )
 
@@ -130,7 +130,7 @@ def _ordenacoes_enviadas() -> list[str | None]:
 
 @responses.activate
 def test_listar_decisoes_schema_colunas_canonicas(falcao):
-    _register("acordaos")
+    _register("acordaos", size=10)
     df = falcao.listar_decisoes("dano moral", paginas=1)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == len(_sample("acordaos")["documentos"])
@@ -145,7 +145,13 @@ def test_listar_decisoes_querystring_guardas_obrigatorias(falcao):
     _register("acordaos", colecao="acordaos", texto="dano moral", page=0, size=5)
     falcao.listar_decisoes("dano moral", paginas=1, tamanho_pagina=5)
     assert len(responses.calls) == 1
-    assert falcao.session_id in url_enviada(responses.calls[0].request)
+    query = params_enviados(responses.calls[0].request)
+    sid = falcao.session_id
+    assert sid.startswith("_")
+    assert len(sid) == 8
+    assert sid[1:].isalnum()
+    assert query["sessionId"] == sid
+    assert not {"nomeRelator", "dataInicio", "temEmenta"}.intersection(query)
 
 
 @responses.activate
@@ -720,6 +726,7 @@ def test_data_isolada_valida_vai_para_o_backend(falcao):
     _register("acordaos", dataInicio="2024-01-31")
     falcao.listar_decisoes("dano moral", paginas=1, data_juntada_inicio="31/01/2024")
     assert len(responses.calls) == 1
+    assert "dataFim" not in params_enviados(responses.calls[0].request)
 
 
 @responses.activate
@@ -873,3 +880,9 @@ def test_corpo_que_nao_e_json_sem_expect_json_levanta_com_pagina_e_url():
     assert erro.value.pagina == 1
     assert erro.value.url is not None
     assert erro.value.url.startswith(SEARCH_URL)
+
+
+@responses.activate
+def test_lista_de_relatores_e_tribunal_unico(falcao):
+    _register(nomeRelator="A,B", tribunais="TST")
+    falcao.listar_decisoes("dano moral", paginas=1, relator=["A", "B"], tribunais="TST")

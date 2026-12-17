@@ -21,11 +21,14 @@ from tests._helpers import load_sample, params_enviados, relogio_do_intervalo
 INDEX_URL = "https://jurisprudencia.stm.jus.br/index.php"
 
 
-def _add_page(pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa", **filtros) -> None:
+def _add_page(
+    pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa", *, status: int = 200, **filtros,
+) -> None:
     responses.add(
         responses.GET,
         BASE_URL,
-        body=load_sample("stm", f"cjsg/{sample}"),
+        status=status,
+        body=load_sample("stm", f"cjsg/{sample}") if status == 200 else "",
         content_type="text/html; charset=UTF-8",
         match=[query_param_matcher(build_cjsg_params(pesquisa, pagina, buscar_em, **filtros))],
     )

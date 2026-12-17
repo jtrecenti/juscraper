@@ -55,6 +55,19 @@ from tests.fixtures.capture._pseudonimizar import REPO_ROOT, gravacao_conjunta, 
 logger = logging.getLogger(__name__)
 
 
+def sessao_de_captura() -> requests.Session:
+    """Sessão nova, sem cookies de outro cenário e com o User-Agent das capturas."""
+    return build_session(headers={"User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)"})
+
+
+def truncar_campos(item: dict, limites: dict[str, int]) -> None:
+    """Encurta só os textos longos que o parser não precisa ler por inteiro."""
+    for campo, limite in limites.items():
+        valor = item.get(campo)
+        if isinstance(valor, str) and len(valor) > limite:
+            item[campo] = valor[:limite] + "..."
+
+
 def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     """Return ``tests/<tribunal>/samples/<endpoint>/`` (created if needed)."""
     dest = REPO_ROOT / "tests" / tribunal / "samples" / endpoint

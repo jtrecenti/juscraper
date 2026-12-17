@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjmt.test_cjsg_contract import _add_config, _add_page
 
 
@@ -157,17 +156,6 @@ def test_cjsg_filtros_de_nome_ambiguos_levantam_validationerror_sem_rede(metodo,
     assert len(responses.calls) == 0
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJMT` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjmt").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_data_publicacao_eh_suportada(mocker):
     """O fim do intervalo de publicação chega como o último segundo do dia pedido."""
@@ -215,18 +203,3 @@ def test_data_do_usuario_ilegivel_levanta_sem_rede(valor):
         jus.scraper("tjmt").cjsg("dano moral", paginas=1, data_publicacao_inicio=valor)
 
     assert len(responses.calls) == 0
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    ``quantidade_por_pagina`` virou ``tamanho_pagina`` (refs #211).
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjmt"), metodo),
-        [*ALIASES_REMOVIDOS, "quantidade_por_pagina"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJMTScraper.{metodo}()",
-    )

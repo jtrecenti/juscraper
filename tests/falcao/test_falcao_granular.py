@@ -1,6 +1,4 @@
 """Granular tests (offline) para helpers do agregador Falcao."""
-import json
-from typing import cast
 
 import pytest
 import requests
@@ -10,24 +8,14 @@ from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import (
     BuscaRecusadaPeloBackendError,
     FalhaPassageiraDoBackendError,
-    build_pesquisa_params,
-    gerar_session_id,
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
-from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-
-
-def _params(*, session_id: str, pagina: int, **filtros) -> dict:
-    return build_pesquisa_params(InputListarDecisoesFalcao(**filtros), session_id=session_id, pagina=pagina)
-
-
-def _sample(colecao: str) -> dict:
-    return cast(dict, json.loads(load_sample("falcao", f"pesquisa/{colecao}_normal.json")))
+from tests.falcao.test_falcao_contract import _sample
 
 
 def _documento(colecao: str, **campos) -> dict:
@@ -41,66 +29,6 @@ def _resposta(status: int, corpo: bytes = b"", **headers) -> requests.Response:
     resp.headers.update(headers)
     resp.url = "https://jurisprudencia.jt.jus.br/x"
     return resp
-
-
-def test_gerar_session_id_formato():
-    sid = gerar_session_id()
-    assert sid.startswith("_")
-    assert len(sid) == 8
-    assert sid[1:].isalnum()
-
-
-def test_build_params_pagina_1based_para_0based():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
-    )
-    assert p["page"] == 0
-    p3 = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=3
-    )
-    assert p3["page"] == 2
-
-
-def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
-    """Sem ``sessionId`` o backend responde 403; o ``size`` padrão é 10, o máximo sem login."""
-    p = _params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
-    assert p["sessionId"] == "_abc1234"
-    assert p["size"] == 10
-
-
-def test_build_params_lista_vira_csv():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1,
-        relator=["A", "B"], tribunais="TST",
-    )
-    assert p["nomeRelator"] == "A,B"
-    assert p["tribunais"] == "TST"
-
-
-def test_build_params_omite_filtros_none():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
-    )
-    assert "nomeRelator" not in p
-    assert "dataInicio" not in p
-    assert "temEmenta" not in p
-
-
-def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
-    """``dataFim`` sem ``dataInicio`` devolve HTTP 400 no backend (visto ao vivo em 16/11/2026)."""
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_fim="2020-12-31"
-    )
-    assert p["dataInicio"] == "1900-01-01"
-    assert p["dataFim"] == "2020-12-31"
-
-
-def test_build_params_data_inicio_sozinha_nao_ganha_fim():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_inicio="2024-01-31"
-    )
-    assert p["dataInicio"] == "2024-01-31"
-    assert "dataFim" not in p
 
 
 def test_resposta_le_quantidade_total():

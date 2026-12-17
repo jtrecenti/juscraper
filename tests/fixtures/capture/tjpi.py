@@ -5,7 +5,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpi
 
 Saves raw HTML responses under ``tests/tjpi/samples/cjsg/``. TJPI uses
-a GET with query-string parameters and has no filters for date ranges.
+a GET with query-string parameters.
 ``single_page`` must have no ``ul.pagination`` paginator, which is how
 ``_contagem`` recognizes a one-page result and returns 1.
 """
@@ -16,7 +16,7 @@ import requests
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +33,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
 def main() -> None:
     """Capture cjsg HTML samples for TJPI."""
     dest = samples_dir_for("tjpi", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-    })
+    session = sessao_de_captura()
 
     _capture(session, dest, "dano moral", 1, "results_normal_page_01.html")
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.html")

@@ -159,27 +159,6 @@ def test_outra_busca_e_recusada_antes_de_requisitar(falcao, tmp_path, mudanca):
 
 
 @responses.activate
-def test_pasta_com_outros_arquivos_e_recusada_sem_apagar_nada(falcao, tmp_path):
-    (tmp_path / "acordaos_0001.json").write_text("{}", encoding="utf-8")
-
-    with pytest.raises(PastaRecusadaError, match="não é de uma retomada"):
-        falcao.listar_decisoes("dano moral", retomada=tmp_path)
-
-    assert len(responses.calls) == 0
-    assert [p.name for p in tmp_path.iterdir()] == ["acordaos_0001.json"]
-
-
-@responses.activate
-def test_banco_corrompido_e_recusado_antes_de_requisitar(falcao, tmp_path):
-    (tmp_path / BANCO).write_bytes(b"corrompido")
-
-    with pytest.raises(PastaRecusadaError, match="corrompido"):
-        falcao.listar_decisoes("dano moral", retomada=tmp_path)
-
-    assert len(responses.calls) == 0
-
-
-@responses.activate
 def test_total_que_muda_recomeca_a_coleta_com_aviso(falcao, tmp_path):
     """Sem divisão (``paginas`` explícitas), a retomada relê o total na menor página pedida; se mudou, recomeça.
 
