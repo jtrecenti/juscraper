@@ -19,7 +19,15 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
 
     Devolve os campos na ordem em que os dois corpos os enviam; cada builder
     acrescenta antes e depois os campos que só ele manda.
+
+    A comarca é de seleção múltipla no formulário do TJSP
+    (``property="dados.comarcas"``): cada item escolhido vai como
+    ``dados.comarcas[<i>].cdComarca``, e só esse campo filtra. ``cdComarca`` é
+    a caixa de digitação, que o servidor ignora, e vai vazia, como no
+    navegador depois da seleção. Os eSAJ-puros não mostram a caixa de comarca,
+    mas o servidor deles filtra pelo mesmo campo indexado (#1098).
     """
+    comarca = {"dados.comarcas[0].cdComarca": inp.comarca} if inp.comarca else {}
     return {
         "dados.buscaInteiroTeor": inp.pesquisa,
         "dados.pesquisarComSinonimos": "S",
@@ -45,8 +53,9 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": inp.comarca or "",
+        "cdComarca": "",
         "nmComarca": "",
+        **comarca,
         "secoesTreeSelection.values": inp.orgao_julgador or "",
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": inp.data_julgamento_inicio or "",

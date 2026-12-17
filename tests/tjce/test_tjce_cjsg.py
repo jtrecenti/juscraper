@@ -11,3 +11,4 @@ class TestCJSGTJCE(CJSGComumEsaj, AcordaoPorCodigoEsaj):
 
     raspador = TJCEScraper
     colunas_minimas = ("ementa", "processo")
+    comarca = (2, "Aracati")
