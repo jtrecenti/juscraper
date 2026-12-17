@@ -125,6 +125,7 @@ O `juscraper` segue um [Código de Conduta](CONDUCT.md). Ao contribuir com o pro
 - Fica de fora o defeito que é só do juscraper (parser, heurística, regressão). O documento descreve o sistema, e não o histórico do pacote.
 - O leitor não programa: termo técnico só com explicação, e código só em nome de campo ou valor que o leitor precise reconhecer.
 - O documento é escrito para o leitor brasileiro sem formação técnica.
+- O aviso de uma conduta que aparece em busca comum, sem indicar leitura quebrada nem pedido fora do esperado, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning` do TJSP, `EmentaPendenteWarning` do TJPR), que o `pyproject.toml` ignora em `filterwarnings` para os testes ao vivo não falharem com o dado do dia; um teste offline com sample real o captura com `pytest.warns(<classe>)`. O aviso de leitura quebrada ou de pedido que não deu o esperado (campo que o parser não reconhece, teto, data fora do intervalo) continua `UserWarning` comum e vira erro nos testes.
 
 ## Política de deprecação
 

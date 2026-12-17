@@ -255,6 +255,16 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
 
+### Ementa "pendente de liberação" no lugar do texto
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPR, parte das decisões aparece na lista com a frase "Conteúdo pendente de análise e liberação para consulta pública." no campo da ementa. A decisão está na base e entra na contagem, mas o texto da ementa ainda não foi liberado ao público.
+
+**Por que passa despercebido.** A frase ocupa o lugar da ementa e parece um texto como outro qualquer. A pendência também não depende só da idade da decisão: decisões de mais de um ano continuam assim, e as da última semana podem vir com a ementa.
+
+**O efeito na pesquisa.** Em 30/11/2026, 79 das 100 primeiras decisões da busca "apostas online" vinham com a frase. Em 16/12/2026, 11 das 80 primeiras decisões julgadas de 10 a 13/03/2025 vinham assim, e nenhuma das 80 primeiras julgadas de 1º a 5/12/2026. Quem conta, classifica ou lê as ementas sem separar essas linhas trata a frase do portal como decisão, e a mesma busca, repetida meses depois, traz ementas que antes não vinham.
+
+*Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) e [#1112](https://github.com/jtrecenti/juscraper/pull/1112) (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.

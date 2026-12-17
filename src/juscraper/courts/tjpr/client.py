@@ -169,9 +169,10 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         monocrática, que ele publica sem ementa, e a decisão cuja ementa ele
         ainda não liberou ao público, que mostra "Conteúdo pendente de análise e
         liberação para consulta pública." no lugar do texto. Este segundo caso
-        é comum nas decisões recentes (em 30/11/2026, 79 das 100 primeiras
-        linhas de ``cjsg('"apostas online"')``) e gera um ``UserWarning`` com
-        a contagem.
+        é comum (em 30/11/2026, 79 das 100 primeiras linhas de
+        ``cjsg('"apostas online"')``) e gera um
+        :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`
+        (subclasse de ``UserWarning``) com a contagem.
 
         Args:
             pesquisa: Termo de busca livre.
