@@ -18,9 +18,8 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
-from juscraper.utils.pagination.retomada import MANIFESTO
+from juscraper.utils.pagination.retomada import BANCO
 
 TAMANHO = 400
 TOTAL = 2000
@@ -238,7 +237,7 @@ def test_sem_retomada_o_cursor_que_acaba_antes_do_total_levanta():
         _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP")
 
 
-def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
+def test_pasta_alheia_e_recusada_e_sobra_do_sqlite_nao(tmp_path):
     alheia = tmp_path / "alheia"
     alheia.mkdir()
     (alheia / "notas.txt").write_text("x", encoding="utf-8")
@@ -249,7 +248,7 @@ def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
 
     sobra = tmp_path / "sobra"
     sobra.mkdir()
-    temporario(sobra / MANIFESTO).write_text("{", encoding="utf-8")
+    (sobra / f"{BANCO}-wal").write_bytes(b"")
     assert len(_listar({"api_publica_tjsp": _Indice()}, tribunal="TJSP", retomada=sobra)) == TOTAL
 
 

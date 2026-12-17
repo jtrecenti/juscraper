@@ -43,8 +43,7 @@ class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     """Accepted input for :meth:`STFScraper.listar_decisoes`.
 
     Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e a pasta
-    de ``retomada``. Os nomes antigos ``checkpoint_dir`` e ``resume`` sao
-    resolvidos no client, antes do schema. O client passa ``pesquisa="*"`` quando o usuario nao informa
+    de ``retomada``. O client passa ``pesquisa="*"`` quando o usuario nao informa
     termo, e a busca devolve tudo o que os filtros selecionam.
     """
 

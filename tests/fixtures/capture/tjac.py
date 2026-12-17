@@ -9,7 +9,7 @@ import logging
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
 
-from ._esaj_cpopg import capture_cpopg_samples, cnj_ficticio
+from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
 from ._util import capture_acordao_samples, capture_cjsg_samples, dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -69,12 +69,19 @@ def capture_getarquivo_recaptcha() -> None:
 # Processo cível com poucas movimentações e documento público (10/12/2026).
 CPOPG_CNJ = "0715474-89.2025.8.01.0001"
 
+# Processo cível com 4 partes, 2 na tabela principal (16/12/2026).
+CPOPG_CNJ_TODAS_AS_PARTES = "0702407-96.2021.8.01.0001"
+
 
 def capture_cpopg() -> None:
-    """Grava os samples do cpopg (:func:`~._esaj_cpopg.capture_cpopg_samples`)."""
+    """Grava os samples do cpopg.
+
+    Ver :func:`~._esaj_cpopg.capture_cpopg_samples` e :func:`~._esaj_cpopg.capture_cpopg_partes`.
+    """
     capture_cpopg_samples(
         "tjac", CPOPG_CNJ, cnj_ficticio(9999999, 2024, "01", "0001"),
     )
+    capture_cpopg_partes("tjac", CPOPG_CNJ_TODAS_AS_PARTES, "search_todas_as_partes.html", com_mais_partes)
 
 
 if __name__ == "__main__":

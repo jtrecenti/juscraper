@@ -16,15 +16,6 @@ from .schemas import InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
-# Maps tab names used in the UI to core identifiers in the API
-CORES = {
-    "pje1g": "pje1g",
-    "pje2g": "pje2g",
-    "pje2g_mono": "pje2g_mono",
-    "legado": "legado",
-    "turma_recursal_legado": "turma_recursal_legado",
-}
-
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20

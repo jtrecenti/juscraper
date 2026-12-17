@@ -4,11 +4,12 @@ As garantias da coleta integral do STF valem com a pasta: contagem exata antes
 e depois de cada janela, ordem por id, residual sem data como janela própria,
 IDs duplicados entre janelas recusados. A retomada não pede de novo o que está
 gravado; a janela incompleta cuja contagem mudou entre as sessões recomeça,
-com ``UserWarning``, e as páginas da tentativa anterior saem do resultado. A
-pasta antiga (``version`` 1) fica em ``test_pasta_antiga_contract.py``.
+com ``UserWarning``, e as páginas da tentativa anterior saem do resultado.
 """
 
+import contextlib
 import json
+import sqlite3
 
 import pandas as pd
 import pytest
@@ -25,8 +26,18 @@ def stf():
     return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0)
 
 
-def indice(pasta):
-    return [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
+def _concluidas(pasta) -> list[str]:
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        sql = "SELECT chave FROM partes WHERE concluida = 1 ORDER BY ordem_aparicao"
+        return [linha[0] for linha in con.execute(sql)]
+
+
+def _filhas(pasta) -> list[list[str]]:
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        return [
+            json.loads(linha[0])
+            for linha in con.execute("SELECT filhas FROM partes WHERE filhas IS NOT NULL ORDER BY ordem_aparicao")
+        ]
 
 
 def parar_em(condicao, mensagem="stop"):
@@ -65,25 +76,6 @@ def test_interrupcao_e_retomada_sem_repetir_paginas(stf, tmp_path):
 
 
 @responses.activate
-def test_queda_entre_a_tabela_e_o_indice_pede_a_pagina_de_novo(stf, tmp_path):
-    source = Source(make_rows(3)).install()
-    source.before = parar_em(lambda body: body["from"] == 2)
-    with pytest.raises(ColetaParcialError):
-        stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
-    # A queda entre os dois passos: a tabela da página 1 fica na pasta, e a linha dela no índice, não.
-    arquivo_do_indice = tmp_path / "indice.jsonl"
-    linhas = arquivo_do_indice.read_text(encoding="utf-8").splitlines()
-    assert json.loads(linhas[-1])["pagina"] == 1
-    arquivo_do_indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]), encoding="utf-8")
-    assert list(tmp_path.rglob("*.json.gz"))
-
-    source.before = None
-    source.payloads.clear()
-    assert len(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)) == 3
-    assert [body["from"] for body in data_payloads(source)] == [0, 2]
-
-
-@responses.activate
 def test_contagem_que_muda_recomeca_a_janela_na_retomada_com_aviso(stf, tmp_path):
     """Na sessão, a contagem que muda levanta; na seguinte, a janela recomeça, sem as páginas da tentativa anterior."""
     source = Source(make_rows(4)).install()
@@ -108,7 +100,6 @@ def test_contagem_que_muda_recomeca_a_janela_na_retomada_com_aviso(stf, tmp_path
     assert df.id.tolist() == [row["id"] for row in source.rows]
     assert antigo not in set(df.id)
     assert [body["from"] for body in data_payloads(source)] == [0, 2]
-    assert {"janela": "", "descartar": True} in indice(tmp_path)
 
     source.payloads.clear()
     pd.testing.assert_frame_equal(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path), df)
@@ -213,10 +204,10 @@ def test_pasta_com_outros_arquivos_levanta_antes_de_requisitar(stf, tmp_path):
 
 
 @responses.activate
-def test_manifesto_corrompido_levanta_antes_de_requisitar(stf, tmp_path):
+def test_banco_corrompido_levanta_antes_de_requisitar(stf, tmp_path):
     source = Source(make_rows(3)).install()
     stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
-    (tmp_path / "manifest.json").write_text("{", encoding="utf-8")
+    (tmp_path / "retomada.sqlite").write_bytes(b"corrompido")
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="corrompido"):
         stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
@@ -233,7 +224,7 @@ def test_ids_duplicados_entre_janelas_levantam_e_a_retomada_recusa_a_pasta(stf, 
     with pytest.raises(ColetaParcialError) as erro:
         stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
     assert "duplicados entre janelas" in str(erro.value.__cause__)
-    assert "" not in json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))["concluidas"]
+    assert "" not in _concluidas(tmp_path)
 
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="duplicados entre janelas"):
@@ -251,8 +242,7 @@ def test_janela_concluida_e_filhas_gravadas_nao_sao_pedidas_de_novo(stf, tmp_pat
     source.before = parar_em(lambda body: body["size"] and "02011988" in json.dumps(body["query"]))
     with pytest.raises(ColetaParcialError):
         stf.listar_decisoes(retomada=tmp_path)
-    concluidas = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))["concluidas"]
-    assert concluidas == ["1988-01-01_1988-01-01"]
+    assert _concluidas(tmp_path) == ["1988-01-01_1988-01-01"]
 
     source.before = None
     source.payloads.clear()
@@ -261,8 +251,10 @@ def test_janela_concluida_e_filhas_gravadas_nao_sao_pedidas_de_novo(stf, tmp_pat
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert all("01011988" not in json.dumps(body["query"]) for body in data_payloads(source))
     assert not any("collection_bounds" in body["aggs"] for body in source.payloads)
-    filhas = [linha["listas"] for linha in indice(tmp_path) if "listas" in linha]
-    assert filhas == [["1988-01-01_1988-01-02", "sem_data"], ["1988-01-01_1988-01-01", "1988-01-02_1988-01-02"]]
+    assert _filhas(tmp_path) == [
+        ["1988-01-01_1988-01-02", "sem_data"],
+        ["1988-01-01_1988-01-01", "1988-01-02_1988-01-02"],
+    ]
 
 
 @responses.activate
@@ -286,7 +278,8 @@ def test_residual_sem_data_e_janela_propria_na_pasta(stf, tmp_path, monkeypatch)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert [bool(sem_data(body)) for body in data_payloads(source)] == [True]
-    assert list((tmp_path / "partes" / "sem_data").glob("*.json.gz"))
+    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+        assert con.execute("SELECT COUNT(*) FROM unidades WHERE parte = 'sem_data'").fetchone()[0] > 0
 
 
 @responses.activate
@@ -326,5 +319,5 @@ def test_paginas_explicitas_retomam_na_ordem_pedida(stf, tmp_path):
 @responses.activate
 def test_sem_retomada_nao_grava(stf, monkeypatch):
     Source(make_rows(3)).install()
-    monkeypatch.setattr(retomada_mod, "gravar_arquivo", lambda *_args: pytest.fail("gravação inesperada"))
+    monkeypatch.setattr(retomada_mod, "_abrir_pasta", lambda *_args, **_kwargs: pytest.fail("gravação inesperada"))
     assert len(stf.listar_decisoes()) == 3

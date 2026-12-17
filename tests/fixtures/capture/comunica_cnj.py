@@ -8,7 +8,9 @@ Run from repo root::
 This script exercises ``ComunicaCNJScraper.listar_comunicacoes`` against
 the real CNJ public Comunicacoes Processuais API and dumps the raw JSON
 responses into ``tests/comunica_cnj/samples/listar_comunicacoes/`` for
-use by the offline contract tests.
+use by the offline contract tests. O ``dump`` troca o ``texto`` de cada
+comunicacao, que cita partes e advogados, por um aviso de texto omitido e
+os nomes dos destinatarios por ficticios (``_pseudonimizar.py``).
 
 Cenarios capturados:
 
@@ -56,27 +58,6 @@ def build_params(pagina: int, **filtros: Any) -> dict[str, Any]:
     return build_listar_comunicacoes_params(InputListarComunicacoesComunicaCNJ(**filtros), pagina)
 
 
-TEXTO_TRUNC = 400  # Trunca o ``texto`` cru pos-captura — a API retorna
-# strings de milhares de chars (HTML inline). O contrato so precisa do
-# shape (presenca da chave + tipo); o conteudo integral nao e relevante.
-
-
-def _sanitize(body: dict[str, Any]) -> dict[str, Any]:
-    """Reduz o tamanho dos itens para manter os samples enxutos.
-
-    A API publica do CNJ devolve, para cada comunicacao, um campo ``texto``
-    com o HTML completo da publicacao do diario — varios kilobytes por
-    item. O contrato precisa apenas validar shape (chaves presentes, tipos);
-    truncar mantem ``tests/comunica_cnj/samples/`` longe do limite indicativo
-    de ~20 MB do repo.
-    """
-    items = body.get("items") or body.get("itens") or []
-    for item in items:
-        if isinstance(item.get("texto"), str) and len(item["texto"]) > TEXTO_TRUNC:
-            item["texto"] = item["texto"][:TEXTO_TRUNC] + "...[truncado]"
-    return body
-
-
 def _capture(
     session: requests.Session,
     params: dict[str, Any],
@@ -86,7 +67,6 @@ def _capture(
     response = session.get(BASE_URL, params=params, timeout=60)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
-    body = _sanitize(body)
     dump(
         dest / filename,
         json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"),

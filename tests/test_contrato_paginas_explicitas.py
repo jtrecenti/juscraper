@@ -317,10 +317,9 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
     scraper.cjsg_download("dano moral", retomada=tmp_path / "com")
 
     assert _paginas_pedidas(tribunal) == sem_auto_chunk
-    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == pasta_da_retomada(tmp_path / "sem")
     assert divisao is None
-    assert caminhos == {"": "laco"}
 
 
 @responses.activate

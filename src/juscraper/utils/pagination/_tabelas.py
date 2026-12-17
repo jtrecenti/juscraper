@@ -1,12 +1,8 @@
-"""As tabelas da pasta de ``retomada=``: gravação de cada unidade em JSON com gzip e leitura da pasta inteira.
+"""Serialização de DataFrames da ``retomada=`` em JSON com gzip, só com a biblioteca padrão.
 
-Só a biblioteca padrão: cada arquivo guarda os nomes e os tipos (``dtype``) das
-colunas e os valores de cada uma. O que o JSON não tem (``date``,
-``Timestamp``, ``NaT``, ``pd.NA``, escalares do numpy) vai marcado e volta como
-era, e a coluna volta no tipo gravado: a tabela lida da pasta é a que o parse
-entregou, com a ``datetime64[s]``, o fuso, a coluna de tipos misturados (o
-``codigoClasseCnj`` do TJDFT) e a de listas e dicionários (``destinatarios``
-do ComunicaCNJ).
+Cada bloco guarda os nomes, os tipos (``dtype``) e os valores de cada coluna.
+Valores que o JSON não representa (``date``, ``Timestamp``, ``NaT``, ``pd.NA``,
+escalares do numpy) são marcados e restaurados no tipo original.
 """
 from __future__ import annotations
 
@@ -14,43 +10,38 @@ import gzip
 import json
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import pandas as pd
 
-EXTENSAO = ".json.gz"
-"""A extensão do arquivo da tabela de cada unidade."""
-
 _MARCA = "__juscraper__"
-"""A chave do dicionário que leva um valor que o JSON não tem (:func:`_marcar`)."""
 
 
 def _marcar(valor: object) -> object:
-    """O valor que o JSON não tem, como ``{_MARCA: tipo, "v": texto}``; chamado pelo ``json.dumps``."""
-    import numpy as np  # noqa: PLC0415 - o pacote de paginação não carrega o numpy no import
+    """Converte um valor fora do JSON em ``{_MARCA: tipo, "v": texto}``."""
+    import numpy as np  # noqa: PLC0415 - o pacote de paginação adia o import do numpy
     import pandas as pd  # noqa: PLC0415 - idem
 
     if valor is pd.NaT or valor is pd.NA:
-        return {_MARCA: str(valor)}  # "NaT" e "<NA>"
-    if isinstance(valor, date):  # o ``Timestamp`` e o ``datetime`` também são ``date``
+        return {_MARCA: str(valor)}
+    if isinstance(valor, date):
         tipo = "Timestamp" if isinstance(valor, pd.Timestamp) else "datetime" if isinstance(valor, datetime) else "date"
         marca = {_MARCA: tipo, "v": valor.isoformat()}
         if isinstance(valor, pd.Timestamp) and valor.tz is not None:
             marca["tz"] = str(valor.tz)
         return marca
     if isinstance(valor, (np.ndarray, np.generic)):
-        return valor.tolist()  # o escalar do numpy vira o do Python
+        return valor.tolist()
     return str(valor)
 
 
 def _desmarcar(objeto: dict[str, Any]) -> object:
-    """O valor marcado por :func:`_marcar` de volta; o dicionário comum passa igual. ``object_hook`` do JSON."""
+    """Restaura um valor marcado por :func:`_marcar`; dicionários comuns passam iguais."""
     tipo = objeto.get(_MARCA)
     if tipo is None:
         return objeto
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
+    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
 
     if tipo in ("NaT", "<NA>"):
         return pd.NaT if tipo == "NaT" else pd.NA
@@ -63,10 +54,7 @@ def _desmarcar(objeto: dict[str, Any]) -> object:
 
 
 def em_bytes(tabela: pd.DataFrame) -> bytes:
-    """A tabela em JSON com gzip: os nomes, os tipos e os valores de cada coluna.
-
-    O ``mtime=0`` deixa os bytes iguais para a mesma tabela (o índice guarda o sha256 deles).
-    """
+    """Serializa ``tabela`` em JSON com gzip, preservando nomes e tipos das colunas."""
     dados = {
         "colunas": [str(coluna) for coluna in tabela.columns],
         "tipos": [str(tipo) for tipo in tabela.dtypes],
@@ -76,14 +64,13 @@ def em_bytes(tabela: pd.DataFrame) -> bytes:
     return gzip.compress(texto.encode("utf-8"), compresslevel=6, mtime=0)
 
 
-def _ler(arquivo: Path) -> dict[str, Any]:
-    dados: dict[str, Any] = json.loads(gzip.decompress(arquivo.read_bytes()), object_hook=_desmarcar)
+def _ler(conteudo: bytes) -> dict[str, Any]:
+    dados: dict[str, Any] = json.loads(gzip.decompress(conteudo), object_hook=_desmarcar)
     return dados
 
 
 def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]]) -> pd.DataFrame:
-    """A tabela com cada coluna no tipo gravado; a ``object`` guarda o de cada valor (o ``int`` ao lado do ``None``)."""
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
+    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
 
     series = [pd.Series(coluna, dtype=tipo) for coluna, tipo in zip(valores, tipos, strict=True)]
     tabela = pd.concat(series, axis=1, ignore_index=True) if series else pd.DataFrame()
@@ -91,15 +78,11 @@ def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]])
     return tabela
 
 
-def _grupos(pasta: Path, arquivos: Iterable[str]) -> list[pd.DataFrame]:
-    """As tabelas dos ``arquivos``; as seguidas com as mesmas colunas e tipos viram uma só.
-
-    Numa pasta de centenas de milhares de páginas, montar uma tabela do pandas
-    por página custaria mais que ler os arquivos.
-    """
+def _grupos(blocos: Iterable[bytes]) -> list[pd.DataFrame]:
+    """Lê os blocos e agrupa os seguidos de mesmo esquema antes de montar os DataFrames."""
     grupos: list[dict[str, Any]] = []
-    for arquivo in arquivos:
-        lida = _ler(pasta / arquivo)
+    for bloco in blocos:
+        lida = _ler(bloco)
         if grupos and (grupos[-1]["colunas"], grupos[-1]["tipos"]) == (lida["colunas"], lida["tipos"]):
             for juntos, novos in zip(grupos[-1]["valores"], lida["valores"], strict=True):
                 juntos.extend(novos)
@@ -109,24 +92,19 @@ def _grupos(pasta: Path, arquivos: Iterable[str]) -> list[pd.DataFrame]:
 
 
 def _coluna_de_datas(coluna: pd.Series) -> bool:
-    """A coluna ``object`` com alguma ``date`` (e não ``datetime``), como a ``data_publicacao`` do TJPE."""
+    """Coluna ``object`` com alguma ``date`` (não ``datetime``), como ``data_publicacao`` do TJPE."""
     return coluna.dtype == object and any(
         isinstance(valor, date) and not isinstance(valor, datetime) for valor in coluna
     )
 
 
-def juntar(pasta: Path, arquivos: Iterable[str], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
-    """As tabelas dos ``arquivos`` da ``pasta``, juntas na ordem; ``vazia()`` sem arquivo.
+def juntar(blocos: Iterable[bytes], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
+    """Concatena as tabelas serializadas em ``blocos`` na ordem; devolve ``vazia()`` sem blocos."""
+    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
 
-    A coluna de data que falta numa página (no TJPE, ``data_publicacao`` nos
-    eletrônicos) volta ``NaT`` nas linhas dela, como no parse das páginas
-    juntas, e não o ``nan`` com que o pandas preenche a coluna ausente.
-    """
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
+    from ...core.parse_utils import juntar_tabelas  # noqa: PLC0415 - carrega o pandas sob demanda
 
-    from ...core.parse_utils import juntar_tabelas  # noqa: PLC0415 - carrega o pandas, que o pacote adia
-
-    tabelas = _grupos(pasta, arquivos)
+    tabelas = _grupos(blocos)
     if not tabelas:
         return vazia()
     juntas = juntar_tabelas(tabelas, tabelas[0])

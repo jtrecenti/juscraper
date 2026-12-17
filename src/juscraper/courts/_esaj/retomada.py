@@ -17,7 +17,12 @@ from pydantic import BaseModel
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import MANIFESTO, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    Retomada,
+    baixar_com_retomada,
+    e_pasta_de_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import sem_repetidos
 
 
@@ -57,7 +62,7 @@ def ler_pasta_do_esaj(
     (``tribunal`` e ``metodo``) é recusada, como em
     :func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`.
     """
-    if not (Path(path) / MANIFESTO).is_file():
+    if not e_pasta_de_retomada(path):
         return sem_retomada(path)
     return tabela_da_retomada(str(path), ler_paginas, tribunal=tribunal, metodo=metodo)
 

@@ -88,6 +88,6 @@ def test_movimentacao_fora_do_formato_guarda_o_texto_inteiro() -> None:
     movimentacoes = parse_detail(detalhe)["movimentacoes"]
 
     assert movimentacoes[0] == {"data": None, "descricao": "Arquivado Definitivamente em 10/04/2026", "documento": None}
-    segunda = _mov("16/03/2026 04:23:15", "Decorrido prazo de NADIR BARBOSA DE ALMEIDA em 13/03/2026 23:59.")
+    segunda = _mov("16/03/2026 04:23:15", "Decorrido prazo de Parte Ficticia 1 em 13/03/2026 23:59.")
     assert movimentacoes[1] == segunda
     assert len(movimentacoes) == 15

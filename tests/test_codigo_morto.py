@@ -7,11 +7,9 @@ cita é código morto.
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
 ``src/juscraper`` fora da própria definição; import e reexportação não contam
 sozinhos, e uso só em testes também não. Documentação é um trecho de código
-inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/``
-(inclusive o guia de desenvolvimento, em ``docs/_dev/``) ou no ``CONTRIBUTING.md``,
-onde ficam as ferramentas para mudanças futuras (os helpers de
-``utils/deprecacao.py``) e o guia de migração dos nomes deprecados: o nome
-deprecado fica vivo por essa citação até o PR que o remove.
+inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` (inclusive
+``docs/_dev/``) ou no
+``CONTRIBUTING.md``, inclusive no guia de migração dos nomes deprecados.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
 nome homônimo em outro módulo (o atributo ``x.nome`` de outra classe) conta

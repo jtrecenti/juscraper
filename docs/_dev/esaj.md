@@ -68,6 +68,7 @@ class TJXXScraper(EsajSearchScraper):
 - Atributo de classe `CJSG_CHROME_UA` (default `False`)
 - `_build_cjsg_body(inp)` — trocar o builder do form body quando diverge do default `build_cjsg_form_body`
 - `EsajCpopgScraper` (`_esaj/cpopg.py`): mixin do `cpopg`, `cpopg_download` e `cpopg_parse`, com `download_pecas` pela pasta digital sem login. Entra na herança quando a busca do `cpopg` do tribunal abre sem captcha (TJAC, TJAL, TJAM, TJCE e TJSP; o TJMS pede captcha)
+- `_avisar_cobertura(endpoint, filtros)` — avisar, uma vez por busca do `cjsg` ou do `cjpg` (antes da contagem e da divisão em janelas), que parte das decisões pedidas não está no eSAJ. O TJSP o usa para as decisões dadas no eproc (`courts/tjsp/cobertura.py`, #164); na família, não avisa
 - Atributos de classe `INPUT_CJSG` e `INPUT_CJPG`: o schema do tribunal, onde fica a regra de entrada dele (TJSP: limite de 120 caracteres de `pesquisa`). O auto-chunk monta o schema antes de dividir a busca em janelas, e a recusa chega ao usuário em vez de virar falha de janela
 
 **Não adicionar `if tribunal == "X"` no código compartilhado.** Se a particularidade não encaixar via hook/atributo, prefira um scraper próprio fora da família em vez de vazar a diferença na base.

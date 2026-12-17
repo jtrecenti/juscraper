@@ -110,7 +110,7 @@ def main() -> None:
         if filename == "erro_ora.html" and b"ORA-20000" not in resp.content:
             return resp
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjmg/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp

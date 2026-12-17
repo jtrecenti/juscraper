@@ -24,17 +24,18 @@ import logging
 import re
 import tempfile
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 from bs4 import BeautifulSoup, Comment
+from lxml.html import tostring
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.core.html import css_select, parse_html
-from juscraper.courts._esaj.cpopg_parse import _split_party_cell
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
 # (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
@@ -44,6 +45,8 @@ from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_
 from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
+from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
+from ._pseudonimizar import lote_pseudonimizado
 from ._util import (
     build_session,
     capture_acordao_samples,
@@ -242,11 +245,13 @@ def capture_cjpg() -> None:
 
 # ---------- cpopg html ---------------------------------------------------
 
+@lote_pseudonimizado()
 def capture_cpopg_html(cnj: str) -> None:
     """Capture cpopg samples for ``method='html'``.
 
     Fetches ``search.do`` for ``cnj`` and the ``show.do`` of the first link
-    returned (saved as ``show_real.html``, which no test reads).
+    returned (saved as ``show_real.html``, which no test reads). As duas
+    páginas do processo saem pseudonimizadas juntas.
     """
     dest = samples_dir_for("tjsp", "cpopg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -343,48 +348,13 @@ def capture_cpopg_busca_com_erro() -> None:
 # ``outros_assuntos``. Em 26/11/2026, o show.do dele trazia o campo.
 CPOPG_CNJ_OUTROS_ASSUNTOS = "1009367-76.2017.8.26.0344"
 
-# Nome de ente público, que fica no sample (como "Fazenda Pública do Estado de São Paulo").
-_ENTE_PUBLICO = re.compile(r"fazenda|minist[ée]rio p[úu]blico|procuradoria|prefeitura|munic[íi]pio|defensoria", re.I)
-# Lista de advogados das publicações: "Advogados(s): Nome (OAB 123/SP), Outro (OAB 456/SP)".
-_ADVOGADO_PUBLICACAO = re.compile(r"([^,:()\n]+?) \(OAB \d+/")
-
-
-def pseudonimizar_cpopg(html: str) -> str:
-    """Troca por fictícios os nomes das partes e dos representantes, e zera a OAB.
-
-    Os nomes saem da tabela de partes e das listas de advogados das
-    publicações; nada fica fixo no script. Cada parte vira "Parte Ficticia N"
-    e cada representante, "Advogado Ficticio N", em todo o HTML e sem
-    distinguir maiúsculas. Entes públicos e o juiz ficam.
-    """
-    partes: list[str] = []
-    advogados: list[str] = []
-    doc = parse_html(html)
-    for tabela in css_select(doc, "table#tableTodasPartes, table#tablePartesPrincipais"):
-        for linha in tabela.iter("tr"):
-            celulas = list(linha.iter("td"))
-            if len(celulas) >= 2:
-                nome, representantes = _split_party_cell(celulas[1])
-                partes.append(nome)
-                advogados.extend(representantes)
-    advogados.extend(nome.strip() for nome in _ADVOGADO_PUBLICACAO.findall(html))
-    trocas: dict[str, str] = {}
-    for nomes, rotulo in ((partes, "Parte Ficticia"), (advogados, "Advogado Ficticio")):
-        for nome in dict.fromkeys(nomes):
-            if nome and not _ENTE_PUBLICO.search(nome) and nome.lower() not in map(str.lower, trocas):
-                trocas[nome] = f"{rotulo} {sum(v.startswith(rotulo) for v in trocas.values()) + 1}"
-    # O nome mais longo primeiro: "Fulano de Tal" não pode quebrar "Fulano de Tal Junior".
-    for real in sorted(trocas, key=len, reverse=True):
-        html = re.sub(re.escape(real), trocas[real], html, flags=re.IGNORECASE)
-    return re.sub(r"\(OAB \d+/", "(OAB 000000/", html)
-
 
 def capture_cpopg_outros_assuntos() -> None:
     """Grava ``cpopg/show_outros_assuntos.html`` como o ``cpopg_download`` o salva.
 
     O download junta à página as movimentações que o eSAJ carrega à parte
     (``carregarMovimentacoesAjax.do``); o arquivo é o que o parser lê na
-    pasta de download. Os nomes saem trocados por :func:`pseudonimizar_cpopg`.
+    pasta de download; o :func:`~._util.dump` troca os nomes.
     """
     with tempfile.TemporaryDirectory() as pasta:
         scraper = jus.scraper("tjsp", download_path=pasta)
@@ -393,17 +363,93 @@ def capture_cpopg_outros_assuntos() -> None:
         if len(salvos) != 1:
             logger.info("[tjsp] cpopg outros_assuntos: %s arquivos salvos; sample mantido", len(salvos))
             return
-        html = pseudonimizar_cpopg(salvos[0].read_bytes().decode("utf-8"))
-    if "Outros assuntos" not in html:
+        html = salvos[0].read_bytes()
+    if b"Outros assuntos" not in html:
         # Sem o campo, o sample deixaria de exercitar a coluna outros_assuntos.
         logger.warning("[tjsp] cpopg outros_assuntos: a página não traz mais o campo; sample mantido")
         return
-    dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html.encode("utf-8"))
+    dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html)
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
+
+
+# Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
+# Em 16/12/2026, a ação penal trazia os dados da delegacia (comunicação de
+# prisão em flagrante), duas audiências (uma redesignada), o histórico de
+# classes do auto de prisão em flagrante à ação penal e um incidente com CNJ
+# (restituição de coisas apreendidas), com a distribuição "Direcionada". A
+# execução da pena trazia um incidente sem CNJ ("Progressão de Regime - 00001")
+# e um recurso (agravo de execução penal); a busca do número lista também a
+# ação penal, e o ``processo.codigo`` escolhe a execução.
+CPOPG_SECOES = {
+    "show_criminal.html": (
+        "1500176-41.2026.8.26.0535",
+        None,
+        ("Dados da delegacia", "Redesignada", "Auto de Prisão em Flagrante", "a class=\"incidente\""),
+    ),
+    "show_execucao.html": (
+        "0001238-53.2018.8.26.0542",
+        "150001RIT0000",
+        ("Dados da delegacia", "Progressão de Regime", "Agravo de Execução Penal"),
+    ),
+}
+
+
+def com_marcadores(*marcadores: str) -> Callable[[HtmlElement], None]:
+    """O ``conferir`` de :func:`~._esaj_cpopg.capture_cpopg_partes` que recusa a página sem algum dos ``marcadores``."""
+
+    def conferir(doc: HtmlElement) -> None:
+        html = tostring(doc, encoding="unicode")
+        if faltam := [marcador for marcador in marcadores if marcador not in html]:
+            raise RuntimeError(f"a página não traz mais {faltam}")
+
+    return conferir
+
+
+def capture_cpopg_secoes() -> None:
+    """Grava os samples de :data:`CPOPG_SECOES`: audiências, histórico de classes, incidentes e delegacia."""
+    for nome, (cnj, codigo, marcadores) in CPOPG_SECOES.items():
+        capture_cpopg_partes("tjsp", cnj, nome, com_marcadores(*marcadores), codigo=codigo)
+
+
+# Ação penal com 6 partes, 3 na tabela principal, e três réus com a marca
+# "Réu Preso" (16/12/2026).
+CPOPG_CNJ_REU_PRESO = "1505615-65.2026.8.26.0395"
+# Ação penal extinta (2006) cuja página não mostra o réu, só o Autor e dois
+# advogados em linhas soltas, com o rótulo "Advogado" (16/12/2026).
+CPOPG_CNJ_REU_OCULTO = "0013603-76.2006.8.26.0408"
+# Rótulos da parte acusada, como no ``RE_TIPO_REU`` do tjsp-criminal.
+_TIPO_REU = re.compile(
+    r"^(r[ée]us?|r[ée]s|acusad|averiguad|indiciad|denunciad|querelad|autora? do fato|investigad|flagrantead"
+    r"|conduzid|sentenciad|apenad|executad)",
+    re.I,
+)
+
+
+def com_reu_oculto(doc: HtmlElement) -> None:
+    """Recusa a página que mostra o réu ou que não traz a defesa em linha solta.
+
+    Raises:
+        RuntimeError: Alguma parte tem rótulo de réu, ou nenhuma linha tem o rótulo "Advogado".
+    """
+    tipos = [element_text(rotulo, strip=True) for rotulo in css_select(doc, "span.tipoDeParticipacao")]
+    if any(_TIPO_REU.match(tipo) for tipo in tipos):
+        raise RuntimeError(f"a página mostra o réu: {tipos}")
+    if not any(tipo.startswith("Advogad") for tipo in tipos):
+        raise RuntimeError(f"a página não traz a defesa em linha solta: {tipos}")
+
+
+def capture_cpopg_partes_criminais() -> None:
+    """Grava ``cpopg/search_reu_preso.html`` e ``cpopg/search_reu_oculto.html``.
+
+    Ver :func:`~._esaj_cpopg.capture_cpopg_partes`.
+    """
+    capture_cpopg_partes("tjsp", CPOPG_CNJ_REU_PRESO, "search_reu_preso.html", com_reu_preso)
+    capture_cpopg_partes("tjsp", CPOPG_CNJ_REU_OCULTO, "search_reu_oculto.html", com_reu_oculto)
 
 
 # ---------- cposg html ---------------------------------------------------
 
+@lote_pseudonimizado()
 def capture_cposg_html(cnj: str) -> None:
     """Capture cposg samples for ``method='html'``.
 
@@ -411,7 +457,8 @@ def capture_cposg_html(cnj: str) -> None:
     → GET ``show.do`` per link. Only the common ``listagemDeProcessos``
     variant is captured automatically; modal (``modalIncidentes``) and
     simple variants require specific CNJs — capture those manually and
-    save as ``search_modal.html`` / ``search_simple.html`` if needed.
+    save as ``search_modal.html`` / ``search_simple.html`` if needed. As
+    páginas do processo saem pseudonimizadas juntas.
     """
     dest = samples_dir_for("tjsp", "cposg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -739,8 +786,8 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
-            "acordao", "documentos", "arvores",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
+            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -752,6 +799,8 @@ def main() -> None:
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
+        ("cpopg_secoes", capture_cpopg_secoes),
+        ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),

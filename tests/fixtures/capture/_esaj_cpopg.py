@@ -14,9 +14,13 @@ com documento público:
 - ``cpopg/search_pede_senha.html``, quando o tribunal tem um ``cnj_senha``: a
   busca de processo em segredo de justiça, com o número trocado.
 
+Para os testes da tabela ``partes``, :func:`capture_cpopg_partes` grava a
+página de um processo escolhido pelo que ela traz (a lista completa de partes,
+a marca "Réu Preso"), sem as movimentações.
+
 Os nomes das partes e dos advogados saem trocados por fictícios em todos os
-arquivos (:func:`pseudonimizar_cpopg`). O PDF não é gravado: os contratos só
-precisam de um corpo que comece com ``%PDF``.
+arquivos do processo (:func:`~tests.fixtures.capture._pseudonimizar.lote_pseudonimizado`).
+O PDF não é gravado: os contratos só precisam de um corpo que comece com ``%PDF``.
 """
 from __future__ import annotations
 
@@ -25,94 +29,24 @@ import logging
 import re
 import time
 from collections.abc import Callable
-from html.entities import codepoint2name
 
 import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.html import css_select, parse_html
+from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
-from juscraper.courts._esaj.cpopg_parse import _split_party_cell
+from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
 from juscraper.utils.cnj import clean_cnj, format_cnj, split_cnj
 
+from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
 PAUSA = 1.5
-
-# Nome de ente público, que fica no sample (como "Fazenda Pública do Estado de São Paulo").
-_ENTE_PUBLICO = re.compile(
-    r"fazenda|minist[ée]rio p[úu]blico|procuradoria|prefeitura|munic[íi]pio|defensoria|estado d[eo]", re.I,
-)
-# Qualificador da parte depois do nome, na tabela de partes: "(meeira)", "(menor)".
-_QUALIFICADOR = re.compile(r"\s*\([^)]*\)\s*$")
-# Lista de advogados das publicações: "Advogados(s): Nome (OAB 123/SP), Outro (OAB 456/SP)".
-_ADVOGADO_PUBLICACAO = re.compile(r"([^,:()\n]+?) \(OAB \d+/")
-
-
-def _padrao_do_nome(nome: str) -> str:
-    """Regex do nome que aceita cada letra acentuada também como entidade HTML (``Jos&eacute;``)."""
-    pedacos = []
-    for letra in nome:
-        entidade = codepoint2name.get(ord(letra)) if ord(letra) > 127 else None
-        pedacos.append(
-            f"(?:{re.escape(letra)}|&{entidade};|&#{ord(letra)};)" if entidade else re.escape(letra)
-        )
-    return "".join(pedacos)
-
-
-def pseudonimizador_cpopg(html_do_processo: str) -> Callable[[str], str]:
-    """Função que troca por fictícios, em qualquer página, os nomes das partes e dos representantes de um processo.
-
-    Os nomes saem da tabela de partes da página do processo e das listas de
-    advogados das publicações; nada fica fixo no script. Cada parte vira
-    "Parte Ficticia N" e cada representante, "Advogado Ficticio N", sem
-    distinguir maiúsculas, e a OAB vira zeros. Entes públicos e o juiz ficam.
-    A mesma troca vale para as páginas de movimentações e da pasta, que citam
-    os mesmos nomes.
-    """
-    partes: list[str] = []
-    advogados: list[str] = []
-    doc = parse_html(html_do_processo)
-    for tabela in css_select(doc, "table#tableTodasPartes, table#tablePartesPrincipais"):
-        for linha in tabela.iter("tr"):
-            celulas = list(linha.iter("td"))
-            if len(celulas) >= 2:
-                nome, representantes = _split_party_cell(celulas[1])
-                partes.append(nome)
-                advogados.extend(representantes)
-    advogados.extend(nome.strip() for nome in _ADVOGADO_PUBLICACAO.findall(html_do_processo))
-    trocas: dict[str, str] = {}
-    for nomes, rotulo in ((partes, "Parte Ficticia"), (advogados, "Advogado Ficticio")):
-        for nome in dict.fromkeys(nomes):
-            if nome and not _ENTE_PUBLICO.search(nome) and nome.lower() not in map(str.lower, trocas):
-                falso = f"{rotulo} {len({v for v in trocas.values() if v.startswith(rotulo)}) + 1}"
-                trocas[nome] = falso
-                # "Fulana de Tal (meeira)" na tabela, "FULANA DE TAL" no texto das movimentações.
-                sem_qualificador = _QUALIFICADOR.sub("", nome)
-                if sem_qualificador and sem_qualificador != nome:
-                    trocas.setdefault(sem_qualificador, falso)
-
-    def pseudonimizar(html: str) -> str:
-        # O nome mais longo primeiro: "Fulano de Tal" não pode quebrar "Fulano de Tal Junior".
-        for real in sorted(trocas, key=len, reverse=True):
-            html = re.sub(_padrao_do_nome(real), trocas[real], html, flags=re.IGNORECASE)
-        html = _ADVOGADO_PUBLICACAO.sub(lambda m: f"{trocas.get(m.group(1).strip(), m.group(1))} (OAB 000000/", html)
-        return re.sub(r"\(OAB \d+/", "(OAB 000000/", html)
-
-    return pseudonimizar
-
-
-def pseudonimizar_cpopg(html: str) -> str:
-    """Troca por fictícios os nomes das partes e dos representantes da página de um processo.
-
-    Ver :func:`pseudonimizador_cpopg`.
-    """
-    return pseudonimizador_cpopg(html)(html)
 
 
 def parametros_da_busca(cnj: str) -> dict[str, str]:
@@ -156,7 +90,6 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
     codigo = re.search(r"processo\.codigo=([A-Za-z0-9]+)", busca.text)
     if 'id="numeroProcesso"' not in busca.text or codigo is None:
         raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
-    pseudonimizar = pseudonimizador_cpopg(busca.text)
 
     if 'id="tabelaTodasMovimentacoes"' not in busca.text:
         raise RuntimeError(f"[{tribunal}] a página de {cnj} não traz a lista inteira das movimentações")
@@ -174,10 +107,12 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
         redirecionamentos[f"movimentacao_{documento.cd_documento}"] = local
         pastas[documento.cd_documento] = _get(session, local).text
 
-    dump(dest / "search.html", pseudonimizar(busca.text).encode("utf-8"))
     documentos = samples_dir_for(tribunal, "documentos")
-    for cd_documento, pasta in pastas.items():
-        dump(documentos / f"pasta_{cd_documento}.html", pseudonimizar(pasta).encode("utf-8"))
+    # As pastas citam os nomes da tabela de partes de search.html.
+    with lote_pseudonimizado():
+        dump(dest / "search.html", busca.text.encode("utf-8"))
+        for cd_documento, pasta in pastas.items():
+            dump(documentos / f"pasta_{cd_documento}.html", pasta.encode("utf-8"))
     dump(documentos / "redirecionamentos.json", json.dumps(redirecionamentos, indent=1).encode())
     logger.info("[%s] cpopg %s: %s documentos públicos", tribunal, cnj, len(publicos))
 
@@ -192,6 +127,75 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
 
     if cnj_senha is not None:
         capture_busca_pede_senha(tribunal, cnj_senha)
+
+
+# Corpo das tabelas de movimentações, cujo texto livre cita pessoas que não
+# estão na tabela de partes (vítimas, testemunhas) e que a troca não alcança.
+_CORPO_DAS_MOVIMENTACOES = re.compile(
+    r'(<tbody[^>]*id="(?:tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes)"[^>]*>).*?(</tbody>)', re.S,
+)
+
+
+def linhas_de_partes(doc: HtmlElement, tabela: str) -> int:
+    """Quantas partes a ``table#<tabela>`` lista (0 sem a tabela), contadas como o parser as lê."""
+    return len(_party_rows(css_first(doc, f"table#{tabela}")))
+
+
+def com_mais_partes(doc: HtmlElement) -> None:
+    """Recusa a página cuja lista completa de partes não tem mais linhas que a principal.
+
+    Raises:
+        RuntimeError: Sem ``tableTodasPartes`` ou com ela do tamanho da ``tablePartesPrincipais``.
+    """
+    principal = linhas_de_partes(doc, "tablePartesPrincipais")
+    todas = linhas_de_partes(doc, "tableTodasPartes")
+    if todas <= principal:
+        raise RuntimeError(f"a lista completa tem {todas} partes e a principal, {principal}")
+
+
+def com_reu_preso(doc: HtmlElement) -> None:
+    """Recusa a página sem a marca "Réu Preso" ou sem mais partes que a tabela principal.
+
+    Raises:
+        RuntimeError: Sem ``span.reuPreso`` na lista completa, ou como em :func:`com_mais_partes`.
+    """
+    com_mais_partes(doc)
+    if css_first(doc, "table#tableTodasPartes span.reuPreso") is None:
+        raise RuntimeError("a lista completa de partes não traz a marca 'Réu Preso'")
+
+
+def capture_cpopg_partes(
+    tribunal: str, cnj: str, sample: str, conferir: Callable[[HtmlElement], None], codigo: str | None = None,
+) -> None:
+    """Grava ``cpopg/<sample>``, a página de um processo para os testes das tabelas do ``cpopg``.
+
+    A página é a da busca pelo CNJ, como em :func:`capture_cpopg_samples`, ou,
+    com ``codigo``, a do ``processo.codigo`` (``show.do``), quando a busca do
+    número lista mais de um processo (a ação penal e a execução da pena), com
+    os nomes trocados (``dump`` passa por ``_pseudonimizar``) e sem as linhas
+    das movimentações, que citam pessoas fora da tabela de partes. ``conferir``
+    recebe a página e levanta ``RuntimeError`` quando ela não traz o que o
+    sample precisa (:func:`com_mais_partes`, :func:`com_reu_preso`).
+
+    Raises:
+        RuntimeError: A busca não cai na página do processo, ``conferir``
+            recusa a página, ou sobra no sample uma palavra de nome trocado;
+            nada é gravado.
+    """
+    scraper = jus.scraper(tribunal)
+    busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/search.do", params=parametros_da_busca(cnj))
+    if codigo is not None:
+        busca = _get(scraper.session, f"{scraper.BASE_URL}cpopg/show.do", params={"processo.codigo": codigo})
+    if 'id="numeroProcesso"' not in busca.text:
+        raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
+    doc = parse_html(busca.text)
+    try:
+        conferir(doc)
+        html = _CORPO_DAS_MOVIMENTACOES.sub(r"\1\2", busca.text)
+        dump(samples_dir_for(tribunal, "cpopg") / sample, html.encode("utf-8"))
+    except RuntimeError as erro:
+        raise RuntimeError(f"[{tribunal}] {cnj}: {erro}") from erro
+    logger.info("[%s] cpopg %s (%s) → saved", tribunal, sample, cnj)
 
 
 def cnj_ficticio(sequencial: int, ano: int, tribunal: str, orgao: str) -> str:

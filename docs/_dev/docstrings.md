@@ -35,7 +35,7 @@ As docstrings fora da API publicada (módulos internos, funções de `parse.py` 
 - Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos (ver "Tipo dos filtros em `**kwargs`" abaixo); citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.
 - Acrescentar a semântica que o modelo não expressa: interpretação do filtro, formato exigido pelo backend e exemplo de uso. Indicar nomes de campos do backend quando isso explicar por que um filtro exige IDs internos.
 - Documentar defaults não óbvios e o significado de `None` para cada filtro; não presumir que todo campo seja opcional.
-- Enquanto um endpoint aceitar alias deprecado (`pop_deprecated_alias`, `resolve_deprecated_alias`), listá-lo em seção própria, informando o `DeprecationWarning` sem remover o campo canônico da documentação.
+- Enquanto um endpoint aceitar alias deprecado, listá-lo em seção própria, informando o `DeprecationWarning` sem remover o campo canônico da documentação.
 
 Estrutura para o método principal, adaptando parâmetros explícitos, filtros e exceções ao endpoint:
 
