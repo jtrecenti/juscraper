@@ -473,6 +473,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#pagination-default-change" id="toc-pagination-default-change" class="nav-link" data-scroll-target="#pagination-default-change">Pagination default change</a></li>
   <li><a href="#trf1-e-trf3-passam-de-htmls-para-brutos-em-cpopg_parse" id="toc-trf1-e-trf3-passam-de-htmls-para-brutos-em-cpopg_parse" class="nav-link" data-scroll-target="#trf1-e-trf3-passam-de-htmls-para-brutos-em-cpopg_parse">TRF1 e TRF3 passam de <code>htmls</code> para <code>brutos</code> em <code>cpopg_parse</code></a></li>
   <li><a href="#from-campo-query_scope-and-inteiro_teor-to-buscar_em" id="toc-from-campo-query_scope-and-inteiro_teor-to-buscar_em" class="nav-link" data-scroll-target="#from-campo-query_scope-and-inteiro_teor-to-buscar_em">From <code>campo</code>, <code>query_scope</code> and <code>inteiro_teor</code> to <code>buscar_em</code></a></li>
+  <li><a href="#filtros-por-nome-em-cjsg-e-cjsg_download" id="toc-filtros-por-nome-em-cjsg-e-cjsg_download" class="nav-link" data-scroll-target="#filtros-por-nome-em-cjsg-e-cjsg_download">Filtros por nome em <code>cjsg</code> e <code>cjsg_download</code></a></li>
   <li><a href="#boolean-filters-are-keyword-only" id="toc-boolean-filters-are-keyword-only" class="nav-link" data-scroll-target="#boolean-filters-are-keyword-only">Boolean filters are keyword-only</a></li>
   <li><a href="#esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator" id="toc-esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator" class="nav-link" data-scroll-target="#esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator">eSAJ <code>cjsg</code>, eSAJ <code>cjpg</code> and TRF6 <code>cpopg</code>: from <code>relatora</code>/<code>magistrado</code> to <code>relator</code></a></li>
   <li><a href="#tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones" id="toc-tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones" class="nav-link" data-scroll-target="#tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones">TJDFT <code>cjsg</code>: from the API column names to the canonical ones</a></li>
@@ -902,7 +903,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="from-campo-query_scope-and-inteiro_teor-to-buscar_em" class="level3">
 <h3 class="anchored" data-anchor-id="from-campo-query_scope-and-inteiro_teor-to-buscar_em">From <code>campo</code>, <code>query_scope</code> and <code>inteiro_teor</code> to <code>buscar_em</code></h3>
-<p>STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick where to look for <code>pesquisa</code>. They now take <code>buscar_em</code>, with <code>"ementa"</code> or <code>"inteiro_teor"</code>. The old names raise <code>TypeError</code>, and an old value given to <code>buscar_em</code> (<code>"I"</code>, <code>"inteiroTeor"</code>, <code>True</code>), which is where the old parameter lands when passed by position (<code>tjsc.cjsg("dano moral", 1, "I")</code>), raises <code>ValidationError</code>.</p>
+<p>STM, TJSC, TJPA, STF e TJDFT aceitam <code>buscar_em="ementa"</code> ou <code>buscar_em="inteiro_teor"</code>. O nome antigo do filtro levanta <code>TypeError</code>. Um valor antigo passado a <code>buscar_em</code> (<code>"I"</code>, <code>"inteiroTeor"</code>, <code>True</code>) levanta <code>ValidationError</code>.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 40%">
@@ -946,6 +947,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>tjsc.cjsg(<span class="st">"dano moral"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>)</span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>stf.listar_decisoes(<span class="st">"pejotização"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="filtros-por-nome-em-cjsg-e-cjsg_download" class="level3">
+<h3 class="anchored" data-anchor-id="filtros-por-nome-em-cjsg-e-cjsg_download">Filtros por nome em <code>cjsg</code> e <code>cjsg_download</code></h3>
+<p>No TJBA, TJDFT, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC e TJTO, apenas <code>pesquisa</code> e <code>paginas</code> podem ser passados por posição. A documentação de <code>cjsg</code> lista os filtros aceitos por nome nos dois métodos. Por exemplo, no TJSC, a terceira posição em <code>tjsc.cjsg("dano moral", 1, "inteiro_teor")</code> levanta <code>TypeError</code>. Use <code>tjsc.cjsg("dano moral", 1, buscar_em="inteiro_teor")</code>.</p>
 </section>
 <section id="boolean-filters-are-keyword-only" class="level3">
 <h3 class="anchored" data-anchor-id="boolean-filters-are-keyword-only">Boolean filters are keyword-only</h3>
