@@ -1278,8 +1278,8 @@ error, whatever the method:
   repeating the call may fix: with `retomada=` and something saved, it comes
   as `ColetaParcialError`, telling you to repeat the call.
 - HTTP 401 in the other scrapers is the session the portal opens (the TJMG
-  captcha, the TJMT API configuration), not a credential: it is an item
-  failure like any other status (`http_401`).
+  captcha), not a credential: it is an item failure like any other status
+  (`http_401`).
 - An anti-bot block (`bloqueio_anti_bot`) and a disk error
   (`erro_de_gravacao`) end the batch: the item gets the reason, and the
   following items get the same reason without a request.
