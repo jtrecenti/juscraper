@@ -27,7 +27,7 @@ def chave_canonica(chave: Hashable) -> Hashable:
     return f"sha256:{hashlib.sha256(texto.encode('utf-8')).hexdigest()}"
 
 
-def chaves_canonicas(lidos: ItensDaPagina | None) -> ItensDaPagina | None:
+def chaves_canonicas(lidos: ItensDaPagina | None) -> tuple[int, list[Hashable]] | None:
     """``(n_itens, chaves)`` com as chaves convertidas por :func:`chave_canonica`."""
     if lidos is None:
         return None
