@@ -8,6 +8,7 @@ movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -17,6 +18,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts._esaj.processo import parse_cursor
+from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import (
     chamadas_para,
     load_sample,
@@ -690,3 +692,307 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
     assert df["motivo_falha"].tolist() == esperado
     assert intactos(alheios)
     assert pastas_da_chamada(tmp_path, "cposg") == []
+
+
+# ---------- leitura dos samples (cposg_parse) ----------------------------
+
+_SAMPLES = Path(__file__).parent / "samples" / "cposg"
+
+
+def test_cposg_parse_complete_sample_contract():
+    """Caracteriza cada coleção de uma página real com movimentações, partes, julgamento e 1ª instância.
+
+    Sample real do 0022175-24.2003.8.26.0344, com os nomes das partes e dos
+    advogados trocados por fictícios. Processo criminal, a página não traz
+    "Valor da ação"; o rótulo "Volume / Apenso" vem no singular. Com incidentes
+    na página, ``id_original`` e ``processo`` vêm do cabeçalho, não do link do incidente.
+    """
+    result = cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")
+
+    assert len(result) == 1
+    row = result[0]
+    assert list(row) == CPOSG_COLUNAS_ORDENADAS
+    cabecalho = {
+        "id_original": "0022175-24.2003.8.26.0344",
+        "processo": "0022175-24.2003.8.26.0344",
+        "status": "Encerrado",
+        "classe": "Apelação Criminal",
+        "assunto": "DIREITO PENAL-Crimes contra a vida-Homicídio Simples",
+        "secao": "Direito Criminal",
+        "orgao_julgador": "6ª Câmara de Direito Criminal",
+        "area": "Criminal",
+        "relator": "MACHADO DE ANDRADE",
+        "valor_da_acao": None,
+        "origem": "Comarca de Marília / Foro de Marília / 1ª Vara Criminal",
+        "volume_apenso": "6 / 1",
+    }
+    assert {campo: row[campo] for campo in cabecalho} == cabecalho
+    movimentacoes = row["movimentacoes"]
+    assert len(movimentacoes) == 85
+    assert movimentacoes[:2] == [
+        {
+            "data": "25/07/2022",
+            "movimento": "Informação",
+            "descricao": "of. comunicando trânsito em julgado para defesa em 29.09.2021",
+        },
+        {
+            "data": "19/10/2020",
+            "movimento": "Publicado em",
+            "descricao": (
+                "Disponibilizado em 16/10/2020\nTipo de publicação: Despacho\n"
+                "Número do Diário Eletrônico: 3149"
+            ),
+        },
+    ]
+    assert {
+        "data": "15/10/2020",
+        "movimento": "Processamento de Recursos Especial / Extraordinário Interpostos",
+        "descricao": "",
+    } in movimentacoes
+    assert len(row["partes"]) == 9
+    assert row["partes"][:3] == [
+        {"id_parte": 1, "nome": "Fulano de Tal Apelante", "parte": "Apte/Apdo", "papel": "Apte/Apdo"},
+        {"id_parte": 1, "nome": "Advogado Ficticio Um", "parte": "Apte/Apdo", "papel": "Advogado"},
+        {
+            "id_parte": 2,
+            "nome": "Ministério Público do Estado de São Paulo",
+            "parte": "Apdo/Apte",
+            "papel": "Apdo/Apte",
+        },
+    ]
+    assert row["historico"] == []
+    assert [(decisao["data"], decisao["situacao"]) for decisao in row["decisoes"]] == [("01/08/2019", "Julgado")]
+    assert row["decisoes"][0]["decisao"].startswith("Ante o exposto, negaram provimento ao recurso defensivo")
+    assert row["composicao"] == [
+        {"participacao": "Relator", "magistrado": "Machado de Andrade\xa0(42162)"},
+        {"participacao": "Revisor", "magistrado": "José Raul Gavião de Almeida\xa0(33955)"},
+        {"participacao": "3º", "magistrado": "Marco Antonio Marques da Silva"},
+    ]
+    assert row["primeira_inst"] == [
+        {
+            "id_1a_inst": "344.01.2003.022175-3",
+            "foro": "Foro de Marília",
+            "vara": "1ª Vara Criminal",
+            "juiz": "José Augusto Franca Junior",
+            "obs": "-",
+        },
+    ]
+
+
+def test_cposg_parse_pagina_de_incidente():
+    """Na página do incidente, o cabeçalho traz "Classe (CNJ)": ``processo`` é o CNJ e ``classe``, o resto.
+
+    Sample real do incidente 50000 do 0022175-24.2003.8.26.0344
+    (``show.do?processo.codigo=RI004MGQ412KW``), com os nomes das partes e
+    dos advogados trocados por fictícios. É a página que o download grava
+    para cada incidente quando a busca abre o modal de incidentes, como no
+    1502870-48.2020.8.26.0161.
+    """
+    result = cposg_parse_single_html(_SAMPLES / "show_incidente.html")
+
+    assert len(result) == 1
+    row = result[0]
+    assert row["id_original"] == "0022175-24.2003.8.26.0344"
+    assert row["processo"] == "0022175-24.2003.8.26.0344"
+    assert row["classe"] == "Embargos de Declaração Criminal"
+    assert row["status"] == "Encerrado"
+
+
+def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
+    """Página como o eSAJ a serve, sem as movimentações: os demais campos saem, com aviso.
+
+    As movimentações vêm do ``carregarMovimentacoesAjax.do``; o contrato
+    ``test_cposg_html_simple_response`` cobre o arquivo que o download grava.
+    """
+    with pytest.warns(UserWarning, match="não traz as movimentações"):
+        result = cposg_parse_single_html(_SAMPLES / "search_listagem.html")
+
+    assert len(result) == 1
+    row = result[0]
+    assert row["id_original"] == "1000149-71.2024.8.26.0346"
+    assert row["classe"] == "Apelação Cível"
+    assert row["assunto"] == "DIREITO DO CONSUMIDOR - Contratos de Consumo - Bancários"
+    assert row["processo"] == "1000149-71.2024.8.26.0346"
+    assert row["valor_da_acao"] == "72.896,87"
+    assert row["volume_apenso"] == "1 / 0"
+    assert row["movimentacoes"] == []
+    assert len(row["partes"]) == 13
+    assert row["partes"][:2] == [
+        {"id_parte": 1, "nome": "Banco Bradesco S/A", "parte": "Apelante", "papel": "Apelante"},
+        {"id_parte": 1, "nome": "Advogado Ficticio 1", "parte": "Apelante", "papel": "Advogado"},
+    ]
+    assert row["historico"] == []
+    assert row["decisoes"] == [
+        {"data": "24/05/2025", "situacao": "Julgado", "decisao": "Negaram provimento ao recurso. V. U."},
+    ]
+    assert len(row["composicao"]) == 3
+    assert row["primeira_inst"] == [
+        {
+            "id_1a_inst": "1000149-71.2024.8.26.0346(Principal)",
+            "foro": "Foro de Martinópolis",
+            "vara": "2ª Vara Judicial",
+            "juiz": "Renata Esser de Souza",
+            "obs": "-",
+        },
+    ]
+
+
+def test_cposg_parse_manager_pasta_vazia_tem_as_colunas_estaveis(tmp_path):
+    """Sem arquivo, a tabela sai vazia com as colunas públicas na ordem."""
+    result = cposg_parse_manager(str(tmp_path))
+
+    assert result.empty
+    assert list(result.columns) == CPOSG_COLUNAS_ORDENADAS
+
+
+def test_cposg_parse_manager_ignora_arquivos_do_cpopg(tmp_path):
+    """No mesmo ``download_path``, o cpopg grava ``cpopg/<id>/``: o cposg só lê ``cposg/``.
+
+    Na pasta do cpopg vai uma página que o parser do cposg leria, de outro
+    processo (1000149-71.2024.8.26.0346): se fosse lida, sairia na lista.
+    """
+    id_processo = "00221752420038260344"
+    conteudos = {
+        "cposg": load_sample("tjsp", "cposg/show_com_incidentes.html"),
+        "cpopg": load_sample("tjsp", "cposg/search_listagem.html"),
+    }
+    for pasta, conteudo in conteudos.items():
+        destino = tmp_path / pasta / id_processo
+        destino.mkdir(parents=True)
+        (destino / f"{id_processo}_cd_processo_X.html").write_text(conteudo, encoding="utf-8")
+
+    result = cposg_parse_manager(str(tmp_path))
+
+    assert result["processo"].tolist() == ["0022175-24.2003.8.26.0344"]
+
+
+def _ler_cposg_com_trocas(tmp_path, sample: str, trocas: dict[str, str]) -> dict:
+    """A linha de ``sample`` lida com cada trecho de ``trocas`` substituído."""
+    html = load_sample("tjsp", f"cposg/{sample}")
+    for antes, depois in trocas.items():
+        assert antes in html
+        html = html.replace(antes, depois)
+    arquivo = tmp_path / "processo.html"
+    arquivo.write_text(html, encoding="utf-8")
+    return cposg_parse_single_html(arquivo)[0]
+
+
+def test_cposg_parse_formato_antigo(tmp_path):
+    """No formato antigo, as movimentações saem iguais e o histórico de classes vem de ``#tdHistoricoDeClasses``.
+
+    A tabela antiga é ``#tabelaTodasMovimentacoes``, sem ``<br>`` antes da
+    descrição. Nenhum sample capturado está no formato antigo, e a página atual
+    do 2º grau não mostra o histórico (ver
+    ``juscraper.courts._esaj.secoes.tabela_do_historico_de_classes``): as trocas
+    no sample atual seguem os seletores do parser.
+    """
+    historico = '<table id="tdHistoricoDeClasses"><tr><td>01/01/2025</td><td>Procedimento Comum Cível</td></tr></table>'
+    row = _ler_cposg_com_trocas(tmp_path, "show_com_incidentes.html", {
+        'id="tabelaMovimentacoesAjax"': 'id="tabelaTodasMovimentacoes"',
+        '<br/>\n<span style="font-style: italic;">': '<span style="font-style: italic;">',
+        "</body>": f"{historico}</body>",
+    })
+
+    assert row["movimentacoes"] == cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")[0]["movimentacoes"]
+    assert row["historico"] == [["01/01/2025", "Procedimento Comum Cível"]]
+
+
+@pytest.mark.parametrize(
+    ("sample", "trocas", "esperado"),
+    [
+        pytest.param(
+            "show_incidente.html",
+            {"(0022175-24.2003.8.26.0344)": "", 'class="unj-tag"': 'class="outra"'},
+            {
+                "id_original": "0022175-24.2003.8.26.0344",
+                "processo": "Embargos de Declaração Criminal",
+                "classe": None,
+                "status": None,
+            },
+            id="cabecalho-sem-cnj-nem-situacao",
+        ),
+        pytest.param(
+            "show_incidente.html",
+            {'class="unj-larger"': 'class="outra"', "processo.codigo": "processo.outro"},
+            {"id_original": None, "processo": None},
+            id="sem-cabecalho-nem-link-de-processo",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {'unj-label">Relator<': 'unj-label">Outro<'},
+            {"relator": "Machado de Andrade\xa0(42162)"},
+            id="relator-da-composicao",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {'unj-label">Relator<': 'unj-label">Outro<', "Machado de Andrade&nbsp;(42162)": ""},
+            {"relator": None},
+            id="relator-vazio-na-composicao",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {
+                'unj-label">Relator<': 'unj-label">Outro<',
+                'style="margin-left:15px; margin-top:1px;"': 'style=""',
+                "</body>": "<div>Relator: Nome Solto</div></body>",
+            },
+            {"relator": None},
+            id="relator-so-em-texto-solto",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {'id="tableTodasPartes"': 'id="outra"'},
+            {"partes": [
+                {"id_parte": 1, "nome": "Fulano de Tal Apelante", "parte": "Apte/Apdo", "papel": "Apte/Apdo"},
+                {"id_parte": 1, "nome": "Advogado Ficticio Um", "parte": "Apte/Apdo", "papel": "Advogado"},
+                {
+                    "id_parte": 2,
+                    "nome": "Ministério Público do Estado de São Paulo",
+                    "parte": "Apdo/Apte",
+                    "papel": "Apdo/Apte",
+                },
+                {"id_parte": 3, "nome": "Beltrano Assistente", "parte": "Assistente M.P", "papel": "Assistente M.P"},
+                {"id_parte": 3, "nome": "Advogado Ficticio Dois", "parte": "Assistente M.P", "papel": "Advogado"},
+                {"id_parte": 3, "nome": "Advogada Ficticia Tres", "parte": "Assistente M.P", "papel": "Advogada"},
+            ]},
+            id="so-as-partes-principais",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {'<table id="tableTodasPartes"': 'Não há Partes<table id="tableTodasPartes"'},
+            {"partes": []},
+            id="nao-ha-partes",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {'style="margin-left:15px; margin-top:1px;"': 'style=""'},
+            {"decisoes": [], "composicao": [], "primeira_inst": [], "relator": "MACHADO DE ANDRADE"},
+            id="sem-julgamento-composicao-e-1a-instancia",
+        ),
+    ],
+)
+def test_cposg_parse_pagina_sem_um_dos_blocos(tmp_path, sample, trocas, esperado):
+    """Sem um bloco da página, o campo dele sai vazio ou vem da alternativa que o parser lê.
+
+    Sem CNJ no cabeçalho, ``id_original`` vem do primeiro link de processo; sem
+    o rótulo "Relator", o relator vem da composição; sem a lista completa de
+    partes, da tabela principal. Cada caso troca um trecho de um sample real.
+    """
+    row = _ler_cposg_com_trocas(tmp_path, sample, trocas)
+
+    assert {campo: row[campo] for campo in esperado} == esperado
+
+
+def test_cposg_parse_parte_mantem_acento_e_ignora_nos_ocultos(tmp_path):
+    """O tipo da parte mantém acento e barra; comentário, ``<script>`` e ``<style>`` na célula não entram no nome."""
+    row = _ler_cposg_com_trocas(tmp_path, "show_com_incidentes.html", {
+        "Apte/Apdo:&nbsp;": "Réu/Apdo:&nbsp;",
+        "\t\t\t\t  Fulano de Tal Apelante\n": (
+            "Fulano de Tal Apelante<!-- oculto --><script>var oculto = 1;</script><style>.oculto {}</style>"
+        ),
+    })
+
+    assert row["partes"][:2] == [
+        {"id_parte": 1, "nome": "Fulano de Tal Apelante", "parte": "Réu/Apdo", "papel": "Réu/Apdo"},
+        {"id_parte": 1, "nome": "Advogado Ficticio Um", "parte": "Réu/Apdo", "papel": "Advogado"},
+    ]
