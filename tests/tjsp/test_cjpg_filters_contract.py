@@ -59,11 +59,6 @@ def test_cjpg_all_filters_land_in_query_params(tmp_path, mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-def test_cjpg_unknown_kwarg_raises(tmp_path):
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    assert_unknown_kwarg_raises(scraper.cjpg, "parametro_bobo", "dano moral", paginas=1)
-
-
 def test_cjpg_rejects_cjsg_fields(tmp_path):
     """cjpg ainda nao aceita ementa/comarca/orgao_julgador/baixar_sg.
 

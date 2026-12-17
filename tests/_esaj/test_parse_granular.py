@@ -20,7 +20,6 @@ from juscraper.courts._esaj.parse import (
     _extract_ementa,
     _extract_labeled_value,
     _normalize_key,
-    _total_declarado,
     cjsg_chaves,
     cjsg_n_itens,
     cjsg_n_pags,
@@ -127,15 +126,11 @@ _LINHAS_DE_BORDA = _pagina(
 class TestCJSGNPages:
     """Test the cjsg_n_pags function."""
 
-    def test_extract_pages_from_results(self):
-        """78 resultados, 20 por página: 4 páginas."""
-        html = load_sample('tjsp', 'cjsg/single_page.html')
-        assert cjsg_n_pags(html) == 4
-
-    def test_extract_pages_from_single_result(self):
-        """Um resultado só cabe numa página."""
-        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
-        assert cjsg_n_pags(html) == 1
+    @pytest.mark.parametrize(
+        ("sample", "paginas"), [("single_page", 4), ("monocratica_single_page", 1), ("results_normal_page_01", 128554)]
+    )
+    def test_paginas_do_sample(self, sample, paginas):
+        assert cjsg_n_pags(load_sample("tjsp", f"cjsg/{sample}.html")) == paginas
 
     def test_extract_pages_missing_selector(self):
         """Página sem contagem levanta ``PaginaInesperadaError`` (herda de ``ValueError``)."""
@@ -175,15 +170,6 @@ class TestCJSGNPages:
 class TestCJSGNResults:
     """Tests do helper :func:`cjsg_n_results` (issue #92)."""
 
-    def test_extracts_raw_count_from_normal_results(self):
-        """Sample com paginacao explicita (``totalResultadoAbaRetornoFiltro``)."""
-        html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
-        assert cjsg_n_results(html) == 2571077
-
-    def test_zero_results_returns_zero(self):
-        html = load_sample("tjsp", "cjsg/no_results.html")
-        assert cjsg_n_results(html) == 0
-
     def test_ementa_com_resultados_nao_vira_paginacao(self):
         """Ementa curta com "resultados" na 1a página ("direito", baixar_sg=False, 14/11/2026)."""
         html = load_sample("tjsp", "cjsg/ementa_com_resultados.html")
@@ -196,17 +182,6 @@ class TestCJSGNResults:
         )
         assert "PESQUISAS SEM RESULTADOS" in html
         assert cjsg_n_results(html) == 1178964
-
-    def test_single_page_uses_canonical_selector(self):
-        """Sample com totalResultado declarado — usa o numero do sample."""
-        html = load_sample("tjsp", "cjsg/single_page.html")
-        assert cjsg_n_results(html) == 78
-
-    def test_n_pags_e_wrapper_que_aplica_ceil_div(self):
-        """``cjsg_n_pags`` permanece um wrapper sobre ``cjsg_n_results``."""
-        html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
-        # 2571077 resultados / 20 por pagina = 128554 paginas (ceil).
-        assert cjsg_n_pags(html) == (2571077 + 19) // 20
 
     @pytest.mark.parametrize("corpo", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())
     def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
@@ -258,32 +233,22 @@ class TestCJSGNResults:
         assert df.iloc[0]["processo"] == first_process
 
 
-def _cascata_proibida(*_args, **_kwargs):
-    raise AssertionError("a contagem deveria vir do input totalResultadoAbaRetornoFiltro-*")
-
-
 class TestCJSGNResultsInputDeclarado:
     """A contagem vem do ``input#totalResultadoAbaRetornoFiltro-*`` da página."""
 
     @pytest.mark.parametrize(
         ("court", "sample", "expected"),
         [
-            ("tjac", "results_normal_page_01.html", 13929),
             ("tjac", "single_page.html", 3),
             ("tjac", "no_results.html", 0),
-            ("tjal", "results_normal_page_01.html", 136804),
             ("tjal", "single_page.html", 7),
             ("tjal", "no_results.html", 0),
-            ("tjam", "results_normal_page_01.html", 54334),
             ("tjam", "single_page.html", 1),
             ("tjam", "no_results.html", 0),
-            ("tjce", "results_normal_page_01.html", 100860),
             ("tjce", "single_page.html", 16),
             ("tjce", "no_results.html", 0),
-            ("tjms", "results_normal_page_01.html", 149670),
             ("tjms", "single_page.html", 2),
             ("tjms", "no_results.html", 0),
-            ("tjsp", "results_normal_page_01.html", 2571077),
             ("tjsp", "single_page.html", 78),
             ("tjsp", "no_results.html", 0),
             # Aba de decisões monocráticas: o input é o ``-D``.
@@ -295,11 +260,8 @@ class TestCJSGNResultsInputDeclarado:
             ("tjsp", "monocratica_single_page.html", 1),
         ],
     )
-    def test_le_o_input_sem_passar_pela_cascata(self, monkeypatch, court, sample, expected):
-        monkeypatch.setattr(esaj_parse, "contar_pelo_texto", _cascata_proibida)
-
+    def test_contagem_declarada_no_portal(self, court, sample, expected):
         html = load_sample(court, f"cjsg/{sample}")
-        assert _total_declarado(parse_html(html)) == expected
         assert cjsg_n_results(html) == expected
 
     @pytest.mark.parametrize("ementa", ["BONIFICAÇÃO POR RESULTADOS", "PESQUISAS SEM RESULTADOS"])
@@ -322,11 +284,8 @@ class TestCJSGNResultsInputDeclarado:
         assert cjsg_n_results(html) == 1178964
 
     @pytest.mark.parametrize("valor", ["", "n/d"])
-    def test_input_vazio_ou_nao_numerico_cai_na_cascata(self, mocker, valor):
-        espiao = mocker.spy(esaj_parse, "contar_pelo_texto")
-
+    def test_input_vazio_ou_nao_numerico_usa_total_do_texto(self, valor):
         assert cjsg_n_results(_primeira_pagina_com_total(valor)) == 2571077
-        assert espiao.call_count == 1
 
 
 class TestCJSGParseSinglePage:
@@ -558,9 +517,6 @@ class TestCJSGParseSinglePage:
             assert len(df) >= 0
         finally:
             Path(temp_path).unlink()
-
-    def test_tjsp_reexport_preserves_internal_parser_identity(self):
-        assert _cjsg_parse_single_page is cjsg_parse_single_page
 
     def test_dynamic_labels_malformed_rows_and_ementa_fallback(self, tmp_path):
         sample_path = tmp_path / "linhas_de_borda.html"

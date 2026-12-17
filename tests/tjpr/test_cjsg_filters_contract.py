@@ -16,8 +16,6 @@ import juscraper as jus
 from juscraper.courts.tjpr.download import build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import (
-    ALIASES_REMOVIDOS,
-    assert_unknown_kwarg_raises,
     corpo_form_enviado,
     load_sample,
     query_param_subset_matcher,
@@ -130,42 +128,3 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
     )
 
     assert sum(c.request.method == "POST" for c in responses.calls) == 1
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJPR` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpr").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpr").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``.
-
-    O ``cjsg`` confere ``pesquisa`` antes de delegar (o ``cjsg_parse`` precisa
-    do termo); nenhum nome antigo pode ser descartado nesse caminho.
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpr"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        valor="01/01/2024",
-        paginas=1,
-        rotulo=f"TJPRScraper.{metodo}()",
-    )

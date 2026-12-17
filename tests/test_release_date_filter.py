@@ -2,9 +2,8 @@
 
 Strategy
 --------
-For every supported tribunal we run the same three assertions against the
-reference window defined in ``tests/helpers.py``, whose module docstring
-explains why each window must end on a day followed by a working day:
+For every supported tribunal we run the same four assertions against the
+reference window defined in ``tests/_helpers.py``:
 
 1. ``cjsg`` with the date window fixed returns a non-empty DataFrame.
    Pesquisa is empty (``""``) by default; if the tribunal rejects that, we
@@ -27,13 +26,35 @@ All release tests       : ``pytest -m "integration and release"``
 Fast CI integration only: ``pytest -m "integration and not release"``
 Single tribunal         : ``pytest -m release -k tjrs``
 
-Known failures
---------------
-``KNOWN_FILTRO_FAILURES`` lists tribunals whose date-filter test is
-currently broken; ``KNOWN_PAGINACAO_FAILURES`` does the same for the
-pagination test (typically HTTP errors rather than filter bugs). Entries
-use ``strict=True`` xfail, so a tribunal that starts passing becomes a
-loud signal to remove it from the list.
+Janela de referência
+--------------------
+Os testes release usam a mesma janela fixa em todos os tribunais: julgamento
+de 10/03/2025 a 13/03/2025 (segunda a quinta, sem feriado, fora do recesso de
+dezembro, janeiro e julho) e publicação de 10/03/2025 a 29/04/2025 (terça),
+porque a publicação costuma vir dias ou semanas depois do julgamento.
+
+Quatro dias bastam para trazer resultado mesmo em tribunal que publica pouco,
+e a janela é estreita o bastante para que um filtro quebrado apareça: qualquer
+data fora dela quer dizer que o backend ignorou o filtro.
+
+O fim de cada janela precisa cair num dia seguido de dia útil com publicação.
+O erro de limite mais comum em raspador é incluir o dia seguinte ao fim: somar
+um dia à data final quando a API já inclui a meia-noite do dia informado, ou
+converter o fim do dia de Brasília para UTC. As linhas que vazam assim têm a
+data do dia seguinte, e o teste só as vê se esse dia tiver julgamento ou
+publicação. Um fim na sexta deixa o vazamento cair no sábado, e um fim na
+véspera de feriado deixa cair no feriado; nos dois casos o dia seguinte vem
+vazio, o resultado parece correto e o teste passa com o raspador quebrado.
+
+O fim certo é condição necessária, não suficiente. A asserção olha só a
+primeira página, e as linhas vazadas só chegam a ela quando o backend ordena
+por data decrescente ou quando o dia vazado pesa na janela. Na de julgamento,
+de quatro dias, o dia seguinte vira cerca de um quinto dos resultados. Na de
+publicação, de sete semanas, vira cerca de um trigésimo; num backend que
+ordena por relevância, a primeira página pode vir sem nenhuma linha vazada.
+
+``DATA_ALVO_BR`` abre as duas janelas; ``DATA_ALVO_FIM_BR`` fecha a de
+julgamento e ``DATA_PUB_FIM_BR`` fecha a de publicação.
 """
 from __future__ import annotations
 
@@ -41,57 +62,25 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from tests.helpers import run_filtro_data_unica, run_fim_da_janela, run_paginacao_data_unica
+from tests._helpers import run_filtro_data_unica, run_fim_da_janela, run_paginacao_data_unica
 
 # Every tribunal registered in the public factory.
 TRIBUNAIS = [
     "tjac", "tjal", "tjam", "tjba", "tjce", "tjdft", "tjes",
     "tjmg", "tjms", "tjmt", "tjpa", "tjpb", "tjpe", "tjpi",
-    "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjsp",
+    "tjpr",
+    pytest.param("tjrj", marks=pytest.mark.xfail(strict=True, reason="TJRJ só filtra por ano (#220)")),
+    "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjsp",
     "tjto", "stm",
 ]
-
-# Tribunals where the date filter itself is broken. Remove once fixed.
-KNOWN_FILTRO_FAILURES = {
-    "tjrj": "ASP.NET backend exposes only year-level filter (ano_inicio/ano_fim); "
-            "InputCJSGTJRJ rejects data_julgamento_*/data_publicacao_* via extra=forbid (refs #143, #220)",
-}
-
-# Tribunals where pagination specifically is broken (usually HTTP errors
-# bubbling up on page 2). Subset of above for clarity.
-KNOWN_PAGINACAO_FAILURES = {
-    "tjrj": "test passes data_julgamento_*/data_publicacao_* kwargs that TJRJ rejects via "
-            "extra=forbid (granularidade so anual). Same root cause as KNOWN_FILTRO_FAILURES (refs #220).",
-}
-
-
-def _xfail_if_known(tribunal: str, known: dict[str, str]):
-    """Wrap *tribunal* with a strict xfail marker if it appears in *known*."""
-    if tribunal in known:
-        return pytest.param(
-            tribunal,
-            marks=pytest.mark.xfail(reason=known[tribunal], strict=True),
-        )
-    return tribunal
-
-
-def _params(known: dict[str, str]):
-    return [_xfail_if_known(t, known) for t in TRIBUNAIS]
 
 
 # Os tribunais vêm por fixture, e não por ``@pytest.mark.parametrize`` no teste:
 # a marca direta grava o atributo ``pytestmark`` na função, o pytest inclui os
 # atributos da função entre as palavras que ``-k`` procura, e ``-k stm`` casava
 # com "pyteSTMark" em todos os casos, rodando a matriz inteira.
-@pytest.fixture(params=_params(KNOWN_FILTRO_FAILURES))
+@pytest.fixture(params=TRIBUNAIS)
 def tribunal(request: pytest.FixtureRequest) -> str:
-    """Sigla de cada tribunal, com xfail estrito nos de ``KNOWN_FILTRO_FAILURES``."""
-    return str(request.param)
-
-
-@pytest.fixture(params=_params(KNOWN_PAGINACAO_FAILURES))
-def tribunal_paginacao(request: pytest.FixtureRequest) -> str:
-    """Sigla de cada tribunal, com xfail estrito nos de ``KNOWN_PAGINACAO_FAILURES``."""
     return str(request.param)
 
 
@@ -105,9 +94,9 @@ class TestReleaseFiltroDataUnica:
         scraper = jus.scraper(tribunal)
         run_filtro_data_unica(scraper)
 
-    def test_paginacao_com_data_unica(self, tribunal_paginacao):
+    def test_paginacao_com_data_unica(self, tribunal):
         """Paginação respeita o filtro de data."""
-        scraper = jus.scraper(tribunal_paginacao)
+        scraper = jus.scraper(tribunal)
         df1, df2 = run_paginacao_data_unica(scraper)
         assert isinstance(df1, pd.DataFrame)
         assert isinstance(df2, pd.DataFrame)

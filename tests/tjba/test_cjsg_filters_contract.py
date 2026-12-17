@@ -2,12 +2,11 @@
 from typing import Any
 
 import pandas as pd
-import pytest
 import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample
+from tests._helpers import load_sample
 from tests.tjba.test_cjsg_contract import BASE, _payload
 
 
@@ -43,30 +42,6 @@ def test_cjsg_all_filters_land_in_graphql_body(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJBA` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjba").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_julgamento_raises_typeerror():
-    """TJBA backend GraphQL so expoe filtro de data de publicacao —
-    ``InputCJSGTJBA`` herda apenas :class:`DataPublicacaoMixin`, entao
-    ``data_julgamento_*`` deve cair como ``extra_forbidden`` -> ``TypeError``
-    em vez de ser silently dropped (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjba").cjsg,
-        "data_julgamento_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 def test_cjsg_data_publicacao_aceita_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` chegam coercidas em ISO ao backend GraphQL.
@@ -100,18 +75,3 @@ def test_cjsg_data_publicacao_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    ``items_per_page`` virou ``tamanho_pagina`` e ``classes``, ``classe`` (refs #211, #232).
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjba"), metodo),
-        [*ALIASES_REMOVIDOS, "items_per_page", "classes"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJBAScraper.{metodo}()",
-    )

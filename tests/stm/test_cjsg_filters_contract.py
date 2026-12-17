@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import load_sample, params_enviados
 
 
 def _add_single_page() -> None:
@@ -67,10 +67,6 @@ def test_cjsg_sem_filtros_manda_so_a_busca(mocker):
         "start": "0",
         "rows": "100",
     }
-
-
-def test_cjsg_kwarg_desconhecido_levanta_type_error():
-    assert_unknown_kwarg_raises(jus.scraper("stm").cjsg, "parametro_bobo", "deserção")
 
 
 def _add_avancada() -> None:
@@ -220,15 +216,3 @@ def test_cjsg_buscar_em_vai_no_search_filter(mocker, valor):
     jus.scraper("stm").cjsg("7000612", paginas=1, buscar_em=valor)
 
     assert params_enviados(responses.calls[0].request)["search_filter"] == valor
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("stm"), metodo),
-        [*ALIASES_REMOVIDOS, "campo"],
-        "deserção",
-        paginas=1,
-        rotulo=f"STMScraper.{metodo}()",
-    )

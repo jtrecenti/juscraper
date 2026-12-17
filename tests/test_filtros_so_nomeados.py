@@ -9,21 +9,7 @@ from tests._helpers import classe_da_sigla
 
 #: Métodos públicos cujos filtros depois dos primeiros parâmetros só vão por nome desde a 0.7.0.
 _METODOS_SO_NOMEADOS = [
-    ("TJBA", "cjsg"),
-    ("TJBA", "cjsg_download"),
-    ("TJDFT", "cjsg_download"),
-    ("TJES", "cjsg"),
-    ("TJES", "cjsg_download"),
-    ("TJMT", "cjsg"),
-    ("TJMT", "cjsg_download"),
-    ("TJPB", "cjsg"),
-    ("TJPB", "cjsg_download"),
     ("TJPE", "cpopg"),
-    ("TJRJ", "cjsg_download"),
-    ("TJRO", "cjsg"),
-    ("TJRO", "cjsg_download"),
-    ("TJTO", "cjsg"),
-    ("TJTO", "cjsg_download"),
     ("TJTO", "cjpg"),
     ("TJTO", "cjpg_download"),
     ("TRF1", "cpopg"),
@@ -48,4 +34,19 @@ def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo):
 
     with pytest.raises(TypeError, match="positional argument"):
         getattr(jus.scraper(sigla.lower()), metodo)(*[None] * (len(posicionais) + 1))
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("sigla", [
+    "tjba", "tjdft", "tjes", "tjmg", "tjmt", "tjpa", "tjpb", "tjpe", "tjpi",
+    "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjto",
+])
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_cjsg_so_aceita_pesquisa_e_paginas_por_posicao(sigla, metodo):
+    busca = getattr(jus.scraper(sigla), metodo)
+    with pytest.raises(TypeError, match="positional argument"):
+        busca("dano moral", 1, None)
+    with pytest.raises(TypeError, match="filtro_desconhecido"):
+        busca("dano moral", 1, filtro_desconhecido=True)
     assert not responses.calls
