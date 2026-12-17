@@ -378,6 +378,9 @@ filterwarnings = [
     "error",
     # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
+    # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso
+    # o captura.
+    "ignore::juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning",
 ]
 # Prazo por teste (pytest-timeout); ver CONTRIBUTING.md > CI da suíte offline.
 timeout = 300

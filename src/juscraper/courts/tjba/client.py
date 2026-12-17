@@ -6,11 +6,14 @@ from typing import Any, ClassVar, NoReturn
 import numpy as np
 import pandas as pd
 
+from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.utils.pagination import PastaDeRetomada
 
-from .download import cjsg_download
-from .parse import cjsg_parse
+from . import parse
+from .download import COLUNAS_DA_DECISAO, cjsg_download
+from .exceptions import DecisoesRepetidasWarning
 from .schemas import InputCJSGTJBA
 
 
@@ -20,7 +23,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJBA
     _cjsg_download = staticmethod(cjsg_download)
-    _cjsg_parse = staticmethod(cjsg_parse)
+    _cjsg_parse = staticmethod(parse.cjsg_parse)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -39,6 +42,36 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
+        """Converte os resultados de :meth:`cjsg_download` em tabela e avisa da decisão que veio repetida.
+
+        A ordem do portal entre decisões da mesma data de publicação muda de um
+        pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
+        de outra, que fica de fora (``docs/condutas-dos-sistemas.qmd``, "Ordem
+        que se embaralha entre as páginas"). A tabela fica como o portal
+        entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
+                pasta de ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            Uma linha por decisão entregue, com as colunas descritas em :meth:`cjsg`.
+        """
+        tabela = super().cjsg_parse(resultados_brutos)
+        # Sem o ``hash``, duas decisões do mesmo processo, dia e órgão empatam nas outras colunas.
+        n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
+        if n_repetidas:
+            quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"
+            avisar(
+                f"TJBA: {quantas} no resultado. O portal ordena as decisões da mesma data de publicação de um "
+                "jeito diferente a cada pedido de página, e cada repetição pode ter tomado o lugar de outra "
+                "decisão, que ficou de fora. Para completar a coleta, repita a busca e junte os resultados sem "
+                f"as repetições ({', '.join(COLUNAS_DA_DECISAO)} identificam a decisão).",
+                DecisoesRepetidasWarning,
+            )
+        return tabela
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.

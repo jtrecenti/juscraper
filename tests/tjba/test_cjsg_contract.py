@@ -1,11 +1,14 @@
 """Offline contract tests for TJBA cjsg."""
+import json
+
 import pandas as pd
 import pytest
 import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjba.download import FILTER_QUERY
+from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO, FILTER_QUERY
+from juscraper.courts.tjba.exceptions import DecisoesRepetidasWarning
 from tests._helpers import load_sample
 
 BASE = "https://jurisprudenciaws.tjba.jus.br/graphql"
@@ -124,3 +127,27 @@ def test_parse_de_resposta_graphql_sem_decisoes(pagina):
     tabela = jus.scraper("tjba").cjsg_parse([pagina])
     assert isinstance(tabela, pd.DataFrame)
     assert tabela.empty
+
+
+@responses.activate
+def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
+    """A decisão que o portal devolve em duas páginas fica na tabela, com o aviso de que outra pode ter ficado de fora.
+
+    Em 16/12/2026, o portal ordenou as decisões da mesma data de publicação de um jeito diferente a cada pedido, e a
+    mesma decisão veio no fim de uma página e no começo da seguinte (ver ``docs/condutas-dos-sistemas.qmd``).
+    """
+    mocker.patch("time.sleep")
+    primeira = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
+    segunda = json.loads(load_sample("tjba", "cjsg/results_normal_page_02.json"))
+    segunda["data"]["filter"]["decisoes"][0] = primeira["data"]["filter"]["decisoes"][-1]
+    for numero, pagina in enumerate((primeira, segunda)):
+        responses.add(
+            responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload("dano moral", numero))],
+        )
+
+    with pytest.warns(DecisoesRepetidasWarning, match="TJBA: 1 decisão veio repetida") as avisos:
+        df = jus.scraper("tjba").cjsg("dano moral", paginas=range(1, 3))
+
+    assert len(avisos) == 1
+    assert len(df) == 20
+    assert df.duplicated(COLUNAS_DA_DECISAO).sum() == 1
