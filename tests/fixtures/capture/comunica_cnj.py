@@ -33,7 +33,7 @@ A querystring e construida por
 a mesma funcao que ``client.py:listar_comunicacoes`` chama em producao.
 ``build_params`` aqui so monta o schema de entrada a partir dos filtros;
 capture e contrato compartilham a mesma fonte de verdade
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
+(``docs/_dev/novo-raspador.md``, item 13, "Payload
 builders públicos").
 """
 from __future__ import annotations

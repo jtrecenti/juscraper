@@ -554,6 +554,27 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
 
 
+def registrar_rotas_acordao_por_numero(tribunal: str, base_url: str, cposg: str, cenarios: dict[str, str]) -> None:
+    """Registra vários cenários de :func:`registrar_rota_acordao`, com a busca escolhida pelo número.
+
+    ``cenarios`` leva cada número CNJ ao seu cenário. Cada cenário registra o
+    próprio ``search.do``; aqui eles dão lugar a um por número, que devolve o
+    ``search.html`` do cenário daquele número.
+    """
+    for cenario in cenarios.values():
+        registrar_rota_acordao(tribunal, cenario, base_url, cposg)
+    busca = f"{base_url}{cposg}search.do"
+    for resposta in [r for r in responses.mock.registered() if r.url == busca]:
+        responses.mock.remove(resposta)
+    for cnj, cenario in cenarios.items():
+        responses.add(
+            responses.GET, busca,
+            body=(_SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario / "search.html").read_bytes(),
+            content_type="text/html;charset=UTF-8",
+            match=[matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
+        )
+
+
 class PortalComTeto:
     """O estado do portal de mentira dos contratos de ``auto_chunk``: os pedidos recebidos e a falha programada.
 
@@ -735,8 +756,8 @@ def servidor_local(
 ) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
-    É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
-    > **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
+    É o servidor de socket local da suíte (regra em docs/_dev/testes.md >
+    **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
     lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura

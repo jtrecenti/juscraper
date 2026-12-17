@@ -2,11 +2,11 @@
 
 O código é o de :mod:`juscraper.courts._esaj.acordao_cjsg`, que o TJMS e o TJCE
 também usam; validação dos códigos, erros de rede e colunas exigidas estão em
-``tests/tjce/test_acordao_contract.py``. Aqui fica o que é do TJSP: o
-``casChecked=true`` que pula o desvio ao login do CAS, e a página que o
-``getArquivo.do`` devolve sem ele (``samples/acordao/getarquivo_sem_caschecked.html``,
-de ``tests/fixtures/capture/tjsp.py``). O corpo do PDF é :data:`PDF_FALSO`,
-porque o método só confere o prefixo ``%PDF``.
+``tests/tjce/test_acordao_contract.py``. Aqui ficam a URL do TJSP, as linhas
+reais do cjsg dele e a recusa da página de desvio ao login do CAS
+(``samples/acordao/getarquivo_sem_caschecked.html``, cuja premissa está em
+``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+:data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``.
 
 A rota pela movimentação do processo, ``baixar_acordao_por_processo``, está em
 ``test_acordao_contract.py``.
@@ -56,14 +56,6 @@ def test_cjsg_traz_cd_acordao_e_cd_foro():
     linha = _cjsg().iloc[0]
 
     assert (linha.cd_acordao, linha.cd_foro) == (CD_ACORDAO, CD_FORO)
-
-
-def test_sem_caschecked_o_portal_redireciona_para_a_url_com_ele():
-    """O sample prova a premissa: sem login no CAS, a página manda para a URL com ``casChecked=true``."""
-    pagina = load_sample_bytes(*SEM_CASCHECKED).decode()
-
-    assert not pagina.lstrip().startswith("%PDF")
-    assert f"/cjsg/getArquivo.do?cdAcordao={CD_ACORDAO}&cdForo={CD_FORO}&casChecked=true" in pagina
 
 
 @responses.activate

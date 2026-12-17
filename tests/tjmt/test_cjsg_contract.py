@@ -12,13 +12,10 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 
-HOME_URL = "https://jurisprudencia.tjmt.jus.br/"
 # Os samples da busca foram capturados com quantidade=1 (tests/fixtures/capture/tjmt.py): a página 1 de
 # uma busca de várias páginas tem de trazer o tamanho pedido, e por isso os testes pedem 1 por página.
 TAMANHO_DOS_SAMPLES = 1
-CHUNK_URL = "https://jurisprudencia.tjmt.jus.br/assets/chunk-contract.js"
 API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia/consulta"
-TEST_TOKEN = "synthetic-tjmt-token"
 CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "data_julgamento"}
 
 
@@ -62,34 +59,6 @@ def _params(
     return params
 
 
-def _add_config() -> None:
-    responses.add(
-        responses.GET,
-        HOME_URL,
-        body='<html><script src="/assets/main-contract.js"></script></html>',
-        status=200,
-        content_type="text/html",
-    )
-    responses.add(
-        responses.GET,
-        "https://jurisprudencia.tjmt.jus.br/assets/main-contract.js",
-        body='import "./chunk-contract.js";',
-        status=200,
-        content_type="application/javascript",
-    )
-    responses.add(
-        responses.GET,
-        CHUNK_URL,
-        body=(
-            'const config = { api_url: '
-            f'"{API_URL.removesuffix("/consulta")}", '
-            f'api_hellsgate_token: "{TEST_TOKEN}" }};'
-        ),
-        status=200,
-        content_type="application/javascript",
-    )
-
-
 def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
     body = json.loads(load_sample("tjmt", sample_path))
     responses.add(
@@ -106,9 +75,8 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_typical_com_paginacao(mocker):
-    """Typical multi-page query fetches config.json and then API pages."""
+    """Busca típica de várias páginas: consulta a API direto, sem token."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
     # Outra resposta real: a conferência recusa a página que repete os resultados de outra.
     _add_page("dano moral", 2, "cjsg/single_page.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
@@ -121,14 +89,14 @@ def test_cjsg_typical_com_paginacao(mocker):
     api_request = next(
         call.request for call in responses.calls if url_enviada(call.request).startswith(API_URL)
     )
-    assert api_request.headers["Token"] == TEST_TOKEN
+    # Só a API está registrada: o ``responses`` recusaria um pedido à página ou aos scripts do portal.
+    assert "Token" not in api_request.headers
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_single_page(mocker):
     """Single requested page returns parsed records."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(
         "mandado de seguranca",
         1,
@@ -163,7 +131,6 @@ def test_cjsg_parse_devolve_o_dataframe_do_cjsg(mocker, pesquisa, sample):
     Com as colunas de ``CJSG_COLUMNS`` e as datas em ``date``, também na busca vazia.
     """
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(pesquisa, 1, sample, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     _add_page(pesquisa, 1, sample, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     scraper = jus.scraper("tjmt")
@@ -182,7 +149,6 @@ def test_cjsg_esfera_processual_nao_vira_sigla_de_classe(mocker):
     resultados = json.loads(load_sample("tjmt", sample_path))["value"]["resultados"]
     assert all(r["nomeClasseEsferaProcessual"] for r in resultados)
 
-    _add_config()
     _add_page("habeas corpus", 1, sample_path, tamanho_pagina=3, tipo_consulta="DecisaoMonocratica")
 
     df = jus.scraper("tjmt").cjsg(
@@ -201,7 +167,6 @@ def test_cjsg_uuid_distingue_decisoes_com_id_documento_zero(mocker):
     resultados = json.loads(load_sample("tjmt", sample_path))["value"]["resultados"]
     assert [r["idDocumento"] for r in resultados].count(0) > 1
 
-    _add_config()
     _add_page("habeas corpus", 1, sample_path, tamanho_pagina=3, tipo_consulta="DecisaoMonocratica")
 
     df = jus.scraper("tjmt").cjsg(
@@ -217,7 +182,6 @@ def test_cjsg_uuid_distingue_decisoes_com_id_documento_zero(mocker):
 def test_cjsg_no_results(mocker):
     """Zero-result query returns an empty DataFrame instead of raising."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
 
     df = jus.scraper("tjmt").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
@@ -254,7 +218,6 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     O total (25 acórdãos, 3 páginas) vem da menor página pedida, que sai primeiro.
     """
     mocker.patch("time.sleep")
-    _add_config()
     body = json.loads(load_sample("tjmt", "cjsg/results_normal_page_01.json"))
     body["value"]["countAcordaoDocumento"] = 25
     for pagina in (2, 3):
@@ -279,7 +242,6 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
 def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocker):
     """O parcial sai como o ``cjsg``: as colunas de ``CJSG_COLUMNS``, com as datas convertidas."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
     responses.add(
         responses.GET,

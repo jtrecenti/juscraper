@@ -125,7 +125,7 @@ The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_ju
 
 #### Accepted input formats
 
-Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `CONTRIBUTING.md` > **Schemas pydantic** > **Pipeline canônico (wiring)** for the implementation:
+Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `docs/_dev/schemas.md` > **Pipeline canônico (wiring)** for the implementation:
 
 - `"DD/MM/AAAA"` — Brazilian short form (e.g. `"01/03/2024"`)
 - `"DD-MM-AAAA"` — Brazilian with dashes (e.g. `"01-03-2024"`)
@@ -935,7 +935,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TRF6, JusBR and PDPJ; the `cposg` of TJSP, TJMG, TRF1 and TRF3; PDPJ
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
-  (TJSP, TJAC, TJAL) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
+  (TJSP, TJAC, TJAL, TJAM) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
   `baixar_inteiros_teores`; STM `pautas`; and the `download_documents` of
   JusBR and PDPJ. Each case number, session id or code (in `download_documents`, each case of the input
   table) is stored as the rows the method returns for it. A resume skips the
@@ -1043,9 +1043,9 @@ download the PDF of the acórdão and return its path:
 
 - `baixar_acordao(cd_acordao, cd_foro)`, in TJCE, TJMS and TJSP, takes the
   codes of the `cjsg` row: one request per acórdão.
-- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC, TJAL
-  and TJSP, follows the process movements. It is the only route in TJAC and
-  TJAL, where the direct one asks for a reCAPTCHA, and in TJSP it serves
+- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC, TJAL,
+  TJAM and TJSP, follows the process movements. It is the only route in TJAC,
+  TJAL and TJAM, where the direct one asks for a reCAPTCHA, and in TJSP it serves
   who has the process number and the judgment date but not `cd_acordao`.
 
 Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
@@ -1061,8 +1061,9 @@ downloads only what is missing. An empty file, or one that does not start with
 the process is still searched to find the document; only the folder and the
 PDF are skipped.
 
-TJAL and TJAM have neither route yet: `getArquivo.do` returns a reCAPTCHA
-there even with `casChecked=true`, as in TJAC.
+In TJAC, TJAL and TJAM, `getArquivo.do` returns a reCAPTCHA even with
+`casChecked=true`, so these courts only have the route through the process
+movements.
 
 ### Straight from `cd_acordao` (TJCE, TJMS and TJSP)
 
@@ -1080,10 +1081,11 @@ df = tjsp.baixar_acordaos(df)
 df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
 ```
 
-In TJSP, the route without parameters answers with a page that sends the
-browser to the login of eSAJ's CAS and, when nobody is logged in, back to the
-same URL with `casChecked=true`, which serves the PDF anonymously. The method
-sends `casChecked=true` from the start.
+In TJSP and, since December 2026, in TJMS, the route without parameters
+answers with a page that sends the browser to the login of eSAJ's CAS and,
+when nobody is logged in, back to the same URL with `casChecked=true`, which
+serves the PDF anonymously. The method sends `casChecked=true` from the start,
+in every court of this route; TJCE serves the PDF with or without it.
 
 `cd_acordao` already identifies one acórdão, so there is no choice by date.
 When the court answers with an HTML page instead of the PDF ("Arquivo não
@@ -1093,7 +1095,7 @@ localizado" for an unknown code, or a captcha or login page),
 row gets `nao_pdf`. A code that is empty or not only digits raises
 `EntradaInvalidaError` (`entrada_invalida`) before any request.
 
-### Through the process movements (TJAC, TJAL and TJSP)
+### Through the process movements (TJAC, TJAL, TJAM and TJSP)
 
 `baixar_acordao_por_processo(processo, data_julgamento)` follows the process
 movements in the second-degree consultation, as the R package
@@ -1276,8 +1278,8 @@ error, whatever the method:
   repeating the call may fix: with `retomada=` and something saved, it comes
   as `ColetaParcialError`, telling you to repeat the call.
 - HTTP 401 in the other scrapers is the session the portal opens (the TJMG
-  captcha, the TJMT API configuration), not a credential: it is an item
-  failure like any other status (`http_401`).
+  captcha), not a credential: it is an item failure like any other status
+  (`http_401`).
 - An anti-bot block (`bloqueio_anti_bot`) and a disk error
   (`erro_de_gravacao`) end the batch: the item gets the reason, and the
   following items get the same reason without a request.
@@ -1429,9 +1431,11 @@ Each entry gives the measurement date; the portals change without notice.
 - **`ementa` is `None` in two cases.** Monocratic decisions have no ementa on
   the portal. Decisions whose ementa the portal has not released yet show the
   notice "Conteúdo pendente de análise e liberação para consulta pública."
-  instead of the text; this is common in recent decisions (79 of the first
-  100 rows of `cjsg('"apostas online"')` on 30/11/2026). juscraper returns
-  `None` in both cases and a `UserWarning` with the count of the second.
+  instead of the text; this is common, and not only in recent decisions (79
+  of the first 100 rows of `cjsg('"apostas online"')` on 30/11/2026; more
+  measurements in `docs/condutas-dos-sistemas.qmd`). juscraper returns `None` in both cases and an `EmentaPendenteWarning`
+  (a `UserWarning` subclass in `juscraper.courts.tjpr.exceptions`) with the
+  count of the second.
 - **Corte IDH precedents.** The portal mixes Inter-American Court of Human
   Rights precedents into the table, outside the date filter. They are left
   out by default; `incluir_corte_idh=True` keeps them, with the `fonte`

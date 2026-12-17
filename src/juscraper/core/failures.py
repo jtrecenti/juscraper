@@ -122,7 +122,7 @@ MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
 lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
 arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
 com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
-mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+mesmo motivo, mas segue o lote (``docs/_dev/esaj.md`` > **Limites conhecidos do
 download cpopg e cposg**).
 """
 
@@ -262,7 +262,7 @@ def destino_da_falha(exc: BaseException) -> Destino:
     Ambiente, autenticação, pasta recusada, coleta parcial e interrupção propagam. Bloqueio
     anti-bot e :class:`ErroQueEncerra` encerram o laço. As demais viram linha.
     Em laços de páginas, :func:`repetir_resolve` decide se cabe coleta parcial.
-    A tabela de casos está em **Matriz de falhas** no guia de contribuição.
+    A tabela de casos está em **Matriz de falhas** em ``docs/_dev/falhas.md``.
     """
     if not isinstance(exc, Exception) or isinstance(
         exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError)
@@ -448,8 +448,7 @@ def e_token_invalido(exc: BaseException) -> TypeGuard[CredencialRecusadaError]:
     """Diz se ``exc`` é o 401 da credencial de quem usa (:class:`~juscraper.core.exceptions.CredencialRecusadaError`).
 
     O 401 dos raspadores sem credencial de quem usa é a sessão que o portal
-    abre (o captcha do TJMG, a configuração da API do TJMT), e não entra:
-    repetir a chamada abre outra.
+    abre (o captcha do TJMG), e não entra: repetir a chamada abre outra.
     """
     return isinstance(exc, CredencialRecusadaError)
 

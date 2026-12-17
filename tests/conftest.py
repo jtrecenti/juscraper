@@ -211,7 +211,7 @@ def _sem_rede_externa(monkeypatch, request):
     """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
-    e o teste passaria. Caso e limites: ``CONTRIBUTING.md`` > **CI da suíte
+    e o teste passaria. Caso e limites: ``docs/_dev/ci.md`` > **CI da suíte
     offline**.
     """
     if request.node.get_closest_marker("integration") is not None:

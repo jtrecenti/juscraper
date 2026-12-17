@@ -6,7 +6,7 @@ seção, como as seções de raspadores declaram, ou na entrada), só os método
 definidos na própria classe. O ``quartodoc build`` passa nos dois casos: a
 página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
 ``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página. A regra está no
-CONTRIBUTING, item 16 de "Adding a new tribunal".
+``docs/_dev/novo-raspador.md``, item 16 de "Raspador novo".
 
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
 ``docs/notebooks/<sigla>.ipynb``, listado na seção "Exemplos" da barra lateral
