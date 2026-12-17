@@ -20,7 +20,8 @@ _CLASSES = [partes[2] for f in _FILTROS if len(partes := f.split(":")) > 2 and p
 def test_classe_do_filtro_nao_importa_raspador(classe: str) -> None:
     modulo = classe.rsplit(".", 1)[0]
     codigo = f"import sys, {modulo}; print('\\n'.join(m for m in sys.modules if m.endswith('.client')))"
-    saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, check=True).stdout
+    comando = [sys.executable, "-c", codigo]
+    saida = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert not saida.split(), (
         f"{classe} importa {saida.split()} antes da cobertura: filtre pelo texto do aviso ou ponha a classe num "
         "pacote cujo __init__.py não importe o raspador."
