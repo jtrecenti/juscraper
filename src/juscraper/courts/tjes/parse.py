@@ -54,6 +54,7 @@ _ORDEM_COLUNAS = [*_MAIN_FIELDS, "data_julgamento", "data_publicacao"]
 _EXTRA_FIELDS = [
     "id",
     "acordao",
+    "inteiro_teor",
     "lista_assunto",
     "localizacao",
     "cargo_julgador",
@@ -111,5 +112,5 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
     df = pd.DataFrame(linhas, columns=principais + extras)
 
     coerce_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"])
-    normalizar_colunas_texto(df, ["ementa", "acordao"])
+    normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df

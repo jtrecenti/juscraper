@@ -139,6 +139,11 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     ``classe_judicial`` -> ``classe``, ``assunto_principal`` -> ``assunto``).
     ``dt_juntada`` (data da juntada do documento) e distinto de
     ``data_julgamento``; permanece como coluna propria.
+
+    O texto da decisao depende do core: ``ementa`` e ``acordao`` no
+    ``pje2g``; ``inteiro_teor`` no ``pje1g`` (sentencas do ``cjpg``) e no
+    ``pje2g_mono`` (decisoes monocraticas do ``cjsg``), que nao trazem os
+    outros dois.
     """
 
     classe: str | None = None
@@ -149,6 +154,7 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     dt_juntada: date | str | None = None
     id: str | int | None = None
     acordao: str | None = None
+    inteiro_teor: str | None = None
     lista_assunto: str | None = None
     localizacao: str | None = None
     cargo_julgador: str | None = None
