@@ -3,16 +3,15 @@
 
 import functools
 from collections.abc import Mapping
-from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
+from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
@@ -21,8 +20,12 @@ from .parse import cjsg_parse
 from .schemas import InputCJSGTJPE, TipoDecisao
 
 
-class TJPEScraper(HTTPScraper):
+class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
     """Raspador do Tribunal de Justiça de Pernambuco."""
+
+    cposg = sem_cposg
+    INPUT_CJSG = InputCJSGTJPE
+    _cjsg_download = staticmethod(cjsg_download_dos_meios)
 
     BASE_URL = "https://www.tjpe.jus.br/consultajurisprudenciaweb"
     #: Schema do ``cpopg``, o mesmo da família PJe ConsultaPública dos TRFs.
@@ -257,67 +260,6 @@ class TJPEScraper(HTTPScraper):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJPE.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 2 grau não implementada para TJPE.")
-
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        data_julgamento_inicio: str | date | None = None,
-        data_julgamento_fim: str | date | None = None,
-        relator: str | None = None,
-        classe: str | None = None,
-        assunto: str | None = None,
-        meio_tramitacao: str | None = None,
-        tipo_decisao: TipoDecisao = "acordaos",
-        *,
-        auto_chunk: bool = True,
-        **kwargs: Any,
-    ) -> list | str:
-        """Baixa as páginas brutas do cjsg do TJPE.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa. Levanta e avisa nos mesmos casos. Sem
-        ``meio_tramitacao``, faz a busca dos processos físicos e depois a dos
-        eletrônicos, com ``paginas`` valendo para cada uma, como em
-        :meth:`cjsg`.
-
-        Returns:
-            Lista de strings HTML brutas, uma por página: sem
-                ``meio_tramitacao``, as páginas dos físicos e depois as dos
-                eletrônicos. Com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJPE,
-            "TJPEScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            relator=relator,
-            classe=classe,
-            assunto=assunto,
-            meio_tramitacao=meio_tramitacao,
-            tipo_decisao=tipo_decisao,
-            auto_chunk=auto_chunk,
-        )
-        return baixar_com_retomada(
-            inp,
-            tribunal="TJPE",
-            metodo="cjsg",
-            baixar=lambda retomada: cjsg_download_dos_meios(
-                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-            ),
-        )
-
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
@@ -339,19 +281,10 @@ class TJPEScraper(HTTPScraper):
             raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao), tribunal="TJPE", metodo="cjsg",
         )
 
-    def cjsg(  # noqa: PLR0913 - filtros da API pública
+    def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        data_julgamento_inicio: str | date | None = None,
-        data_julgamento_fim: str | date | None = None,
-        relator: str | None = None,
-        classe: str | None = None,
-        assunto: str | None = None,
-        meio_tramitacao: str | None = None,
-        tipo_decisao: TipoDecisao = "acordaos",
-        *,
-        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPE.
@@ -371,65 +304,65 @@ class TJPEScraper(HTTPScraper):
                 antes de qualquer requisição, e ``None`` numa busca que chega
                 a esse teto divide a busca por data de julgamento (ver
                 ``auto_chunk``).
-            data_julgamento_inicio: Data inicial de julgamento
-                (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
-                :class:`datetime.date` ou :class:`datetime.datetime`).
-            data_julgamento_fim: Data final de julgamento (mesmos
-                formatos de ``data_julgamento_inicio``).
-            relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
-            classe: Código CNJ da classe, como no dropdown do formulário.
-            assunto: Código CNJ do assunto, como no dropdown do formulário.
-            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
-                busca só; sozinho, não basta como critério. Sem ele (ou em
-                branco), o raspador faz duas buscas, a dos processos físicos e depois a
-                dos eletrônicos, e junta as linhas; a coluna
-                ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
-                do portal não serve: em 01/12/2026, também no navegador,
-                "dano moral" e ``classe="202"`` trouxeram com ela só os
-                processos físicos (535 agravos, contra 1000 eletrônicos). Com
-                as duas buscas, ``paginas`` vale para cada meio
-                (``paginas=1`` traz a página 1 dos físicos e a dos
-                eletrônicos, até 10 linhas), e o número de requisições
-                dobra. Um meio sem documentos é comum (as monocráticas de
-                "dano moral" vieram só nos físicos; os acórdãos de "dano"
-                julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
-            tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
-                ``"todos"``. A busca marca sempre os dois tipos e passa pela
-                página de escolha (``escolhaResultado.xhtml``), que traz a
-                contagem de cada um, e o tipo pedido é escolhido nela. A busca
-                de um tipo só perdia documentos: em janeiro de 2010, "dano
-                moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
-                mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
-                acórdãos e depois as monocráticas de cada busca (de cada meio
-                e de cada janela da divisão por data), baixados na mesma
-                sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
-                até 5 acórdãos e 5 monocráticas por meio). As linhas de
-                acórdão têm ``acordao``, e as de monocrática, ``decisao``.
-            auto_chunk: Default ``True``. O portal entrega no máximo 1000
-                documentos por busca, somados acórdãos e monocráticas, e só
-                depois separa os tipos: a contagem de um tipo só pode ficar
-                bem abaixo de 1000, até em zero, numa busca cortada (em
-                01/12/2026, as monocráticas de "dano moral" em 2025 davam
-                "Nenhum documento encontrado", com 107 só em janeiro). Com
-                ``paginas=None``, a busca cuja escolha soma 1000 é dividida
-                em janelas de data de julgamento que caibam no teto, da mais
-                recente para a mais antiga, e baixada inteira; a primeira
-                divisão emite ``UserWarning``. Sem data inicial, as janelas
-                começam em 01/01/1979 (o acórdão mais antigo do acervo é de
-                22/10/1979). Cada janela abre uma busca nova, com duas
-                requisições a mais que a paginação. O dia que sozinho chega
-                ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
-                requisição falha depois de outra página baixada, também no
-                dia único, levanta ``ColetaParcialError``: ``.resultado`` traz
-                o que foi baixado, e a mensagem, o intervalo ou as páginas. Com
-                ``False``, ``None`` baixa a lista como o portal a entrega e
-                emite ``UserWarning`` quando a busca chega ao teto. Sem
-                efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
-                vale para cada meio.
-            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
-                ``TypeError``.
+            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
+                * ``data_julgamento_inicio`` (str | date | None): Data inicial de julgamento
+                  (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
+                  :class:`datetime.date` ou :class:`datetime.datetime`).
+                * ``data_julgamento_fim`` (str | date | None): Data final de julgamento (mesmos
+                  formatos de ``data_julgamento_inicio``).
+                * ``relator`` (str | None): Nome do relator (deve bater exatamente com o valor
+                  do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
+                * ``classe`` (str | None): Código CNJ da classe, como no dropdown do formulário.
+                * ``assunto`` (str | None): Código CNJ do assunto, como no dropdown do formulário.
+                * ``meio_tramitacao`` (str | None): ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
+                  busca só; sozinho, não basta como critério. Sem ele (ou em
+                  branco), o raspador faz duas buscas, a dos processos físicos e depois a
+                  dos eletrônicos, e junta as linhas; a coluna
+                  ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
+                  do portal não serve: em 01/12/2026, também no navegador,
+                  "dano moral" e ``classe="202"`` trouxeram com ela só os
+                  processos físicos (535 agravos, contra 1000 eletrônicos). Com
+                  as duas buscas, ``paginas`` vale para cada meio
+                  (``paginas=1`` traz a página 1 dos físicos e a dos
+                  eletrônicos, até 10 linhas), e o número de requisições
+                  dobra. Um meio sem documentos é comum (as monocráticas de
+                  "dano moral" vieram só nos físicos; os acórdãos de "dano"
+                  julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
+                * ``tipo_decisao`` (Literal["acordaos", "monocraticas", "todos"]):
+                  ``"acordaos"`` (default), ``"monocraticas"`` ou
+                  ``"todos"``. A busca marca sempre os dois tipos e passa pela
+                  página de escolha (``escolhaResultado.xhtml``), que traz a
+                  contagem de cada um, e o tipo pedido é escolhido nela. A busca
+                  de um tipo só perdia documentos: em janeiro de 2010, "dano
+                  moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
+                  mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
+                  acórdãos e depois as monocráticas de cada busca (de cada meio
+                  e de cada janela da divisão por data), baixados na mesma
+                  sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
+                  até 5 acórdãos e 5 monocráticas por meio). As linhas de
+                  acórdão têm ``acordao``, e as de monocrática, ``decisao``.
+                * ``auto_chunk`` (bool): Default ``True``. O portal entrega no máximo 1000
+                  documentos por busca, somados acórdãos e monocráticas, e só
+                  depois separa os tipos: a contagem de um tipo só pode ficar
+                  bem abaixo de 1000, até em zero, numa busca cortada (em
+                  01/12/2026, as monocráticas de "dano moral" em 2025 davam
+                  "Nenhum documento encontrado", com 107 só em janeiro). Com
+                  ``paginas=None``, a busca cuja escolha soma 1000 é dividida
+                  em janelas de data de julgamento que caibam no teto, da mais
+                  recente para a mais antiga, e baixada inteira; a primeira
+                  divisão emite ``UserWarning``. Sem data inicial, as janelas
+                  começam em 01/01/1979 (o acórdão mais antigo do acervo é de
+                  22/10/1979). Cada janela abre uma busca nova, com duas
+                  requisições a mais que a paginação. O dia que sozinho chega
+                  ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
+                  requisição falha depois de outra página baixada, também no
+                  dia único, levanta ``ColetaParcialError``: ``.resultado`` traz
+                  o que foi baixado, e a mensagem, o intervalo ou as páginas. Com
+                  ``False``, ``None`` baixa a lista como o portal a entrega e
+                  emite ``UserWarning`` quando a busca chega ao teto. Sem
+                  efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
+                  vale para cada meio.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -515,17 +448,5 @@ class TJPEScraper(HTTPScraper):
             :class:`InputCJSGTJPE` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        raw = self.cjsg_download(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            relator=relator,
-            classe=classe,
-            assunto=assunto,
-            meio_tramitacao=meio_tramitacao,
-            tipo_decisao=tipo_decisao,
-            auto_chunk=auto_chunk,
-            **kwargs,
-        )
-        return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)
+        brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
+        return self.cjsg_parse(brutos, tipo_decisao=kwargs.get("tipo_decisao", "acordaos"))

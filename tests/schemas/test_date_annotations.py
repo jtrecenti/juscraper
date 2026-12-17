@@ -36,7 +36,11 @@ CASOS = _casos()
 
 
 def test_ha_metodos_com_datas_explicitas():
-    assert len(CASOS) > 20
+    assert {
+        ("tjto", metodo, f"data_julgamento_{limite}")
+        for metodo in ("cjpg", "cjpg_download")
+        for limite in ("inicio", "fim")
+    } <= {caso[:3] for caso in CASOS}
 
 
 @pytest.mark.parametrize(
