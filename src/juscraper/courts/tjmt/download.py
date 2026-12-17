@@ -219,7 +219,7 @@ def montar_busca(
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
 
-    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
+    def _fetch_page(inicio: str | None, fim: str | None, pagina: int) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
         params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         try:
@@ -239,7 +239,7 @@ def montar_busca(
         teto=MAX_RESULTS,
         por_pagina=quantidade,
         piso=PISO_DATA_PUBLICACAO,
-        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
+        buscar=_fetch_page,
         **leitores_json(resposta),
         parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
         sleep_time=sleep_time,

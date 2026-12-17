@@ -12,7 +12,6 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 
-HOME_URL = "https://jurisprudencia.tjmt.jus.br/"
 # Os samples da busca foram capturados com quantidade=1 (tests/fixtures/capture/tjmt.py): a página 1 de
 # uma busca de várias páginas tem de trazer o tamanho pedido, e por isso os testes pedem 1 por página.
 TAMANHO_DOS_SAMPLES = 1
@@ -90,9 +89,8 @@ def test_cjsg_typical_com_paginacao(mocker):
     api_request = next(
         call.request for call in responses.calls if url_enviada(call.request).startswith(API_URL)
     )
-    # O portal não publica token desde dezembro de 2026, e a busca não lê a página nem os scripts dele.
+    # Só a API está registrada: o ``responses`` recusaria um pedido à página ou aos scripts do portal.
     assert "Token" not in api_request.headers
-    assert not any(url_enviada(call.request).startswith(HOME_URL) for call in responses.calls)
 
 
 @responses.activate(registry=OrderedRegistry)

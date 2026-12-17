@@ -5,7 +5,9 @@ from typing import Any, cast
 import numpy as np
 import pytest
 import requests
+import responses
 from pydantic import ValidationError
+from responses.registries import OrderedRegistry
 
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.courts.tjmt.client import TJMTScraper
@@ -17,6 +19,8 @@ from juscraper.courts.tjmt.download import (
     montar_busca,
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from tests._helpers import urls_enviadas
+from tests.tjmt.test_cjsg_contract import API_URL
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
@@ -28,9 +32,9 @@ def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
     return InputCJSGTJMT(pesquisa=pesquisa, **campos)
 
 
-def _baixar(inp: InputCJSGTJMT, **acesso: Any) -> list:
-    """``baixar_cjsg`` da busca que ``montar_busca`` monta para ``inp`` com ``acesso``."""
-    return baixar_cjsg(inp, montar_busca(inp, **acesso))
+def _baixar(inp: InputCJSGTJMT, request_fn: Any) -> list:
+    """``baixar_cjsg`` da busca que ``montar_busca`` monta para ``inp`` com ``request_fn``."""
+    return baixar_cjsg(inp, montar_busca(inp, request_fn=request_fn))
 
 
 class _RequestRecorder:
@@ -87,14 +91,10 @@ def test_downloads_acordaos_with_zero_based_pagination(mocker):
         _page([{"tipo": "Acordao", "id": indice} for indice in range(10)], acordaos=11),
         _page([{"tipo": "Acordao", "id": 10}], acordaos=11),
     ])
-    pages = _baixar(
-        _inp("dano moral", tamanho_pagina=10),
-        request_fn=request,
-    )
+    pages = _baixar(_inp("dano moral", tamanho_pagina=10), request)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert api_calls[0][1] == f"{PRODUCTION_API_URL}/consulta"
-    assert api_calls[0][2]["params"] == {
+    assert request.calls[0][1] == f"{PRODUCTION_API_URL}/consulta"
+    assert request.calls[0][2]["params"] == {
         "indicePagina": 0,
         "quantidadePagina": 10,
         "tipoConsulta": "1",
@@ -105,11 +105,10 @@ def test_downloads_acordaos_with_zero_based_pagination(mocker):
         "thesaurus": "false",
         "exibirArquivados": "true",
     }
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [0, 1]
-    assert all(call[2]["perfil"] == "busca" for call in api_calls)
-    assert api_calls[0][2]["params"]["tipoConsulta"] == "1"
-    assert api_calls[0][2]["params"]["termoDeBusca"] == "dano moral"
-    assert all(call[1].endswith("/consulta") for call in request.calls)
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 1]
+    assert all(call[2]["perfil"] == "busca" for call in request.calls)
+    assert request.calls[0][2]["params"]["tipoConsulta"] == "1"
+    assert request.calls[0][2]["params"]["termoDeBusca"] == "dano moral"
     assert len(pages) == 2
 
 
@@ -117,13 +116,9 @@ def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(3, acordaos=30))
 
-    _baixar(
-        _inp("dano moral", paginas=[1, 3]),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", paginas=[1, 3]), request)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [0, 2]
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 2]
 
 
 def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
@@ -136,35 +131,26 @@ def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
     # O ``int`` vira ``range`` no método público (``normalize_paginas``).
     scraper.cjsg_download("dano moral", paginas=3)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [0, 1, 2]
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 1, 2]
 
 
 def test_single_explicit_page_does_not_expand_integer_page(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(3, acordaos=30))
 
-    _baixar(
-        _inp("dano moral", paginas=[3]),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", paginas=[3]), request)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [2]
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [2]
 
 
 def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(2, acordaos=20))
 
-    _baixar(
-        _inp("dano moral", tamanho_pagina=10),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", tamanho_pagina=10), request)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert len(api_calls) == 2
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [0, 1]
+    assert len(request.calls) == 2
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 1]
 
 
 @pytest.mark.parametrize(
@@ -192,12 +178,9 @@ def test_downloads_decisoes_with_tipo_consulta_2_and_specific_count(mocker):
         _page([{"tipo": "DecisaoMonocratica"}], acordaos=99, decisoes=1),
     ])
 
-    pages = _baixar(
-        _inp("dano moral", tipo_consulta="DecisaoMonocratica", tamanho_pagina=10),
-        request_fn=request,
-    )
+    pages = _baixar(_inp("dano moral", tipo_consulta="DecisaoMonocratica", tamanho_pagina=10), request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     assert api_call[2]["params"]["tipoConsulta"] == "2"
     assert len(pages) == 1
 
@@ -206,12 +189,9 @@ def test_explicit_pages_are_one_based_and_empty_results_are_valid(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    pages = _baixar(
-        _inp("termo inexistente", paginas=range(1, 2)),
-        request_fn=request,
-    )
+    pages = _baixar(_inp("termo inexistente", paginas=range(1, 2)), request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     assert api_call[2]["params"]["indicePagina"] == 0
     assert pages[0]["value"]["resultados"] == []
 
@@ -231,20 +211,14 @@ def test_rejects_invalid_api_envelopes(response):
     request = _RequestRecorder([{**_page([], acordaos=0), **response}])
 
     with pytest.raises(TJMTResponseError):
-        _baixar(
-            _inp("dano moral", paginas=range(1, 2)),
-            request_fn=request,
-        )
+        _baixar(_inp("dano moral", paginas=range(1, 2)), request)
 
 
 def test_rejects_invalid_json_response():
     request = _RequestRecorder(["não é JSON"])
 
     with pytest.raises(TJMTResponseError, match="JSON válido"):
-        _baixar(
-            _inp("dano moral", paginas=range(1, 2)),
-            request_fn=request,
-        )
+        _baixar(_inp("dano moral", paginas=range(1, 2)), request)
 
 
 class _NoNetwork:
@@ -256,21 +230,19 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    _baixar(
-        _inp(
-            "dano moral",
-            paginas=range(1, 2),
-            relator="  João   D'Ávila-Silva ",
-            orgao_julgador=" Câmara   Cível ",
-            tipo_processo="Cível",
-            classe=" Apelação   Cível ",
-            data_publicacao_inicio="2024-07-19",
-            data_publicacao_fim="2024-07-19",
-        ),
-        request_fn=request,
+    inp = _inp(
+        "dano moral",
+        paginas=range(1, 2),
+        relator="  João   D'Ávila-Silva ",
+        orgao_julgador=" Câmara   Cível ",
+        tipo_processo="Cível",
+        classe=" Apelação   Cível ",
+        data_publicacao_inicio="2024-07-19",
+        data_publicacao_fim="2024-07-19",
     )
+    _baixar(inp, request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     assert api_call[2]["params"] == {
         "indicePagina": 0,
         "quantidadePagina": 10,
@@ -306,7 +278,7 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
         data_publicacao_fim="2024-07-19",
     )
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     params = api_call[2]["params"]
     assert params["fqRelator"] == "JOAO DA SILVA"
     assert params["fqOrgaoJulgador"] == "PRIMEIRA CAMARA"
@@ -315,64 +287,41 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
     assert params["periodoDataAte"] == "2024-07-19T23:59:59.9999999"
 
 
-class _StatusDaApi:
-    """A sessão do raspador respondendo com ``statuses``, na ordem, e o corpo de ``paginas`` em cada 200.
-
-    Mantém a política HTTP real do raspador (``_request_with_retry``).
-    """
-
-    def __init__(self, statuses, paginas):
-        self.statuses = iter(statuses)
-        self.paginas = iter(paginas)
-        self.urls: list[str] = []
-
-    def __call__(self, _method, url, **_kwargs):
-        self.urls.append(url)
-        status = next(self.statuses)
-        response = _Response(json.dumps(next(self.paginas)) if status == 200 else "")
-        response.status_code = status
-        response.url = url
-        return response
-
-
 @pytest.mark.parametrize(
     ("status", "expected_exc"),
     # O 403 é retentável pela política comum, e o 401 não.
     [(401, requests.HTTPError), (403, RetryExhaustedError)],
 )
+@responses.activate
 def test_recusa_da_api_segue_a_politica_http_comum(status, expected_exc, mocker):
     """Sem leitura da configuração do portal: a recusa da API sobe como as outras falhas HTTP."""
     mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    request = _StatusDaApi([status] * 10, [])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
+    responses.add(responses.GET, API_URL, status=status)
 
     with pytest.raises(expected_exc):
-        scraper.cjsg_download("dano moral", paginas=1)
+        TJMTScraper().cjsg_download("dano moral", paginas=1)
 
-    assert request.urls
-    assert all(url == f"{PRODUCTION_API_URL}/consulta" for url in request.urls)
+    assert {url.split("?")[0] for url in urls_enviadas()} == {API_URL}
 
 
+@responses.activate(registry=OrderedRegistry)
 def test_401_depois_da_pagina_1_vira_coleta_parcial(mocker):
-    """O 401 é da sessão do portal, e não credencial de quem usa (``docs/_dev/falhas.md`` > **Matriz de falhas**).
+    """O TJMT não pede com credencial de quem usa, e o 401 dele é um status como os outros.
 
     Com a página 1 baixada, vira ``ColetaParcialError`` com ela, como as
-    demais falhas da página que repetir a chamada pode resolver.
+    demais falhas HTTP da página (``docs/_dev/falhas.md`` > **Matriz de falhas**).
     """
     mocker.patch("time.sleep")
-    scraper = TJMTScraper()
-    pagina_1, _, _ = _paginas(3, acordaos=30)
-    request = _StatusDaApi([200, 401], [pagina_1])
-    mocker.patch.object(scraper.session, "request", side_effect=request)
+    responses.add(responses.GET, API_URL, json=_paginas(1, acordaos=30)[0])
+    responses.add(responses.GET, API_URL, status=401)
 
     with pytest.raises(ColetaParcialError) as erro:
-        scraper.cjsg("dano moral", paginas=range(1, 3))
+        TJMTScraper().cjsg("dano moral", paginas=range(1, 3))
 
     assert isinstance(erro.value.__cause__, requests.HTTPError)
     assert erro.value.__cause__.response.status_code == 401
     assert len(erro.value.resultado) == 10
-    assert len(request.urls) == 2
+    assert len(responses.calls) == 2
 
 
 def test_perfil_configuracao_nao_existe_mais():
@@ -389,8 +338,7 @@ def test_public_integer_pages_downloads_from_first_page_through_requested_page(m
 
     scraper.cjsg_download("dano moral", paginas=3)
 
-    api_calls = [call for call in request.calls if call[1].endswith("/consulta")]
-    assert [call[2]["params"]["indicePagina"] for call in api_calls] == [0, 1, 2]
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 1, 2]
 
 
 def test_normalizacao_preserva_indicador_ordinal(mocker):
@@ -398,12 +346,10 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    _baixar(
-        _inp("dano moral", paginas=range(1, 2), orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público"),
-        request_fn=request,
-    )
+    orgao = "Regime de Cooperação da 2ª Câmara de Direito Público"
+    _baixar(_inp("dano moral", paginas=range(1, 2), orgao_julgador=orgao), request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     assert api_call[2]["params"]["fqOrgaoJulgador"] == (
         "REGIME DE COOPERACAO DA 2ª CAMARA DE DIREITO PUBLICO"
     )
@@ -425,12 +371,9 @@ def test_publication_date_bounds_are_optional_and_inclusive(start, end, expected
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    _baixar(
-        _inp("dano moral", paginas=range(1, 2), data_publicacao_inicio=start, data_publicacao_fim=end),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", paginas=range(1, 2), data_publicacao_inicio=start, data_publicacao_fim=end), request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     params = api_call[2]["params"]
     assert {key: params[key] for key in expected} == expected
 
@@ -443,12 +386,9 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    _baixar(
-        _inp("dano moral", paginas=range(1, 2), tipo_processo=tipo_processo),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", paginas=range(1, 2), tipo_processo=tipo_processo), request)
 
-    api_call = next(call for call in request.calls if call[1].endswith("/consulta"))
+    api_call = request.calls[0]
     assert api_call[2]["params"]["tipoProcesso"] == expected
 
 
@@ -485,10 +425,8 @@ def test_public_rejects_invalid_supported_filters_before_network(filter_name, va
 def test_accepts_empty_filter_values():
     request = _RequestRecorder([_page([], acordaos=0)])
 
-    pages = _baixar(
-        _inp("dano moral", paginas=range(1, 2), relator="", orgao_julgador="", tipo_processo="", classe=""),
-        request_fn=request,
-    )
+    vazios = {"relator": "", "orgao_julgador": "", "tipo_processo": "", "classe": ""}
+    pages = _baixar(_inp("dano moral", paginas=range(1, 2), **vazios), request)
 
     assert pages[0]["value"]["resultados"] == []
 
@@ -498,14 +436,7 @@ def test_rejects_boolean_count(count):
     request = _RequestRecorder([_page([], acordaos=count)])
 
     with pytest.raises(TJMTResponseError, match="countAcordaoDocumento válido"):
-        _baixar(
-            _inp("dano moral", paginas=range(1, 2)),
-            request_fn=request,
-        )
-
-
-def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
-    return [call for call in request.calls if call[1].endswith("/consulta")]
+        _baixar(_inp("dano moral", paginas=range(1, 2)), request)
 
 
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
@@ -514,12 +445,9 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
     request = _RequestRecorder(_paginas(100, acordaos=176269, por_pagina=100))
 
     with pytest.warns(UserWarning, match=r"TJMT: a busca tem 1763 páginas, e o portal só entrega as 100 primeiras"):
-        pages = _baixar(
-            _inp("dano moral", auto_chunk=False, tamanho_pagina=100),
-            request_fn=request,
-        )
+        pages = _baixar(_inp("dano moral", auto_chunk=False, tamanho_pagina=100), request)
 
-    indices = [call[2]["params"]["indicePagina"] for call in _api_calls(request)]
+    indices = [call[2]["params"]["indicePagina"] for call in request.calls]
     assert indices == list(range(100))
     assert len(pages) == 100
 
@@ -529,13 +457,10 @@ def test_paginas_none_no_teto_exato_nao_avisa(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(100, acordaos=MAX_RESULTS, por_pagina=100))
 
-    pages = _baixar(
-        _inp("dano moral", tamanho_pagina=100),
-        request_fn=request,
-    )
+    pages = _baixar(_inp("dano moral", tamanho_pagina=100), request)
 
     assert len(pages) == 100
-    assert _api_calls(request)[-1][2]["params"]["indicePagina"] == 99
+    assert request.calls[-1][2]["params"]["indicePagina"] == 99
 
 
 @pytest.mark.parametrize(
@@ -545,22 +470,16 @@ def test_paginas_none_no_teto_exato_nao_avisa(mocker):
 def test_pagina_alem_do_teto_falha_antes_da_rede(tamanho, paginas, ultima):
     mensagem = rf"TJMT: o portal só entrega as {ultima} primeiras páginas .* foi pedida a página {max(paginas)}\b"
     with pytest.raises(ValueError, match=mensagem):
-        _baixar(
-            _inp("dano moral", paginas=paginas, tamanho_pagina=tamanho),
-            request_fn=_NoNetwork(),
-        )
+        _baixar(_inp("dano moral", paginas=paginas, tamanho_pagina=tamanho), _NoNetwork())
 
 
 def test_ultima_pagina_dentro_do_teto_e_baixada(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(1000, acordaos=176269))
 
-    _baixar(
-        _inp("dano moral", paginas=[1000], tamanho_pagina=10),
-        request_fn=request,
-    )
+    _baixar(_inp("dano moral", paginas=[1000], tamanho_pagina=10), request)
 
-    assert [call[2]["params"]["indicePagina"] for call in _api_calls(request)] == [999]
+    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [999]
 
 
 @pytest.mark.parametrize(
