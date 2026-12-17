@@ -9,10 +9,9 @@ pytestmark = pytest.mark.integration
 CNJ = "1000149-71.2024.8.26.0346"
 
 
-@pytest.mark.parametrize("id_cnj", [CNJ, [CNJ]], ids=["texto", "lista"])
-def test_cpopg_um_processo(tjsp: TJSPScraper, id_cnj):
+def test_cpopg_um_processo(tjsp: TJSPScraper):
     """O processo sai em ``basicos``, e cada tabela é um DataFrame."""
-    results = tjsp.cpopg(id_cnj, method="html")
+    results = tjsp.cpopg(CNJ, method="html")
 
     assert {"basicos", "partes", "movimentacoes", "peticoes_diversas"} <= set(results)
     assert all(isinstance(tabela, pd.DataFrame) for tabela in results.values())

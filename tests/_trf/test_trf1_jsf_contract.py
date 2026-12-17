@@ -23,12 +23,13 @@ from tests._helpers import corpo_form_parcial_matcher, load_sample, load_sample_
 from tests._trf._samples import cpopg_html
 from tests._trf.trf1_jsf import TRF1JSFScraper
 
+# Corpo da peça: o visualizador real do TRF5 (``trf5/cpopg/peca.html``), da
+# mesma família; o portal JSF do TRF1 saiu do ar antes de ter sample da peça.
+from tests.trf5._cpopg import DOCUMENTO
+
 LIST_URL = f"{TRF1JSFScraper.BASE_URL}ConsultaPublica/listView.seam"
 DETAIL_URL = f"{TRF1JSFScraper.BASE_URL}ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = f"{TRF1JSFScraper.BASE_URL}ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-# Corpo da peça: o visualizador real do TRF5 (``trf5/cpopg/peca.html``), da
-# mesma família; o portal JSF do TRF1 saiu do ar antes de ter sample da peça.
-DOCUMENTO = load_sample_bytes("trf5", "cpopg/peca.html")
 
 
 def _ate_a_busca(busca: str = "search_one_result.html", **kwargs: Any) -> None:
@@ -208,9 +209,8 @@ def test_cpopg_with_download_pecas_uses_download_path_when_diretorio_omitted(tmp
     detail = load_sample_bytes("_trf", "cpopg/detail_normal.html")
     _ate_a_busca()
     responses.add(responses.GET, DETAIL_URL, body=detail, content_type="text/html")
-    n_pecas = len(extract_documento_urls(detail.decode("latin-1")))
-    for _ in range(n_pecas):
-        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    n_pecas = len(extract_documento_urls(cpopg_html("_trf", "detail_normal.html")))
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
 
     df = TRF1JSFScraper(sleep_time=0, download_path=str(tmp_path)).cpopg("10004080820254013602", download_pecas=True)
 

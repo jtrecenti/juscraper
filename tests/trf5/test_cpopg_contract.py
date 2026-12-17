@@ -201,8 +201,6 @@ def test_cpopg_batch_continues_after_download_error() -> None:
 def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e o batch segue."""
     _registrar_ate_o_detalhe()
-    _busca()
-    _detalhe()
 
     # ``parse_detail`` é resolvido no namespace de ``_trf.base`` (onde
     # ``cpopg_parse`` o chama).

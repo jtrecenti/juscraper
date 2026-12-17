@@ -925,6 +925,22 @@ def test_cposg_parse_formato_antigo(tmp_path):
         ),
         pytest.param(
             "show_com_incidentes.html",
+            {'unj-label">Relator<': 'unj-label">Outro<', "Machado de Andrade&nbsp;(42162)": ""},
+            {"relator": None},
+            id="relator-vazio-na-composicao",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
+            {
+                'unj-label">Relator<': 'unj-label">Outro<',
+                'style="margin-left:15px; margin-top:1px;"': 'style=""',
+                "</body>": "<div>Relator: Nome Solto</div></body>",
+            },
+            {"relator": None},
+            id="relator-so-em-texto-solto",
+        ),
+        pytest.param(
+            "show_com_incidentes.html",
             {'id="tableTodasPartes"': 'id="outra"'},
             {"partes": [
                 {"id_parte": 1, "nome": "Fulano de Tal Apelante", "parte": "Apte/Apdo", "papel": "Apte/Apdo"},
@@ -965,3 +981,18 @@ def test_cposg_parse_pagina_sem_um_dos_blocos(tmp_path, sample, trocas, esperado
     row = _ler_cposg_com_trocas(tmp_path, sample, trocas)
 
     assert {campo: row[campo] for campo in esperado} == esperado
+
+
+def test_cposg_parse_parte_mantem_acento_e_ignora_nos_ocultos(tmp_path):
+    """O tipo da parte mantém acento e barra; comentário, ``<script>`` e ``<style>`` na célula não entram no nome."""
+    row = _ler_cposg_com_trocas(tmp_path, "show_com_incidentes.html", {
+        "Apte/Apdo:&nbsp;": "Réu/Apdo:&nbsp;",
+        "\t\t\t\t  Fulano de Tal Apelante\n": (
+            "Fulano de Tal Apelante<!-- oculto --><script>var oculto = 1;</script><style>.oculto {}</style>"
+        ),
+    })
+
+    assert row["partes"][:2] == [
+        {"id_parte": 1, "nome": "Fulano de Tal Apelante", "parte": "Réu/Apdo", "papel": "Réu/Apdo"},
+        {"id_parte": 1, "nome": "Advogado Ficticio Um", "parte": "Réu/Apdo", "papel": "Advogado"},
+    ]

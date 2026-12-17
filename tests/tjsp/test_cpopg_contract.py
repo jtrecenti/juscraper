@@ -22,18 +22,20 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj import cpopg_parse as esaj_cpopg_parse
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
-from tests._helpers import chamadas_para, com_nota, load_sample, load_sample_bytes, params_enviados
+from tests._helpers import chamadas_para, com_nota, falhar_leitura_em, load_sample, load_sample_bytes, params_enviados
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
 CNJ = "1000149-71.2024.8.26.0346"
 
-CPOPG_HTML_KEYS = {
+# As tabelas do cpopg HTML, na ordem pública.
+CPOPG_TABELAS = [
     "basicos", "partes", "movimentacoes", "peticoes_diversas",
     "audiencias", "historico_classes", "incidentes", "delegacia",
-}
+]
 CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
 
 
@@ -64,7 +66,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
     result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ, method="html")
 
     assert isinstance(result, dict)
-    assert set(result.keys()) >= CPOPG_HTML_KEYS
+    assert set(result.keys()) >= set(CPOPG_TABELAS)
     basicos = result["basicos"]
     assert isinstance(basicos, pd.DataFrame)
     assert set(basicos.columns) >= CPOPG_BASICOS_MIN
@@ -743,10 +745,6 @@ def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 # ---------- leitura dos samples (cpopg_parse) ----------------------------
 
 _SAMPLES = Path(__file__).parent / "samples" / "cpopg"
-_TABELAS = [
-    "basicos", "partes", "movimentacoes", "peticoes_diversas",
-    "audiencias", "historico_classes", "incidentes", "delegacia",
-]
 _COLUNAS_MOVIMENTACOES = [
     "file_path", "data", "movimento", "observacao", "cd_documento", "documento_publico", "caminho_documento",
 ]
@@ -820,10 +818,10 @@ def test_cpopg_parse_manager_todos_falhando_mostra_as_notas_do_primeiro_erro(tmp
     """As notas do primeiro erro entram na mensagem, que o ``{erro}`` escondia."""
     (tmp_path / "quebrado.html").write_text("<html></html>", encoding="utf-8")
 
-    def falhar(_caminho):
-        raise com_nota(ValueError("marcação ilegível"), "Os arquivos baixados ficaram em /tmp/x.")
-
-    monkeypatch.setattr("juscraper.courts._esaj.cpopg_parse.cpopg_parse_single", falhar)
+    falhar_leitura_em(
+        monkeypatch, esaj_cpopg_parse, "cpopg_parse_single", "quebrado.html",
+        erro=lambda _mensagem: com_nota(ValueError("marcação ilegível"), "Os arquivos baixados ficaram em /tmp/x."),
+    )
     with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):
         cpopg_parse_manager(str(tmp_path))
 
@@ -840,7 +838,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
     with pytest.warns(UserWarning, match=r"cpopg_parse: 1 leitura\(s\) de arquivo falharam.*quebrado\.html"):
         result = cpopg_parse_manager(str(tmp_path))
 
-    assert list(result) == _TABELAS
+    assert list(result) == CPOPG_TABELAS
     basicos = result["basicos"]
     assert basicos[["file_path", "id_processo", "motivo_falha"]].to_dict("records") == [
         {"file_path": str(valido), "id_processo": "1009367-76.2017.8.26.0344", "motivo_falha": None},
@@ -921,7 +919,7 @@ def test_cpopg_parse_sample_contract(sample_name, basic_values, party_values, n_
     sample_path = _SAMPLES / sample_name
     result = cpopg_parse_single_html(str(sample_path))
 
-    assert list(result) == _TABELAS
+    assert list(result) == CPOPG_TABELAS
     assert list(result["basicos"].columns) == ["file_path", *basic_values]
     assert result["basicos"].iloc[0].to_dict() == {"file_path": str(sample_path), **basic_values}
     assert list(result["partes"].columns) == ["file_path", "tipo", "nome", "advogados", "reu_preso"]
