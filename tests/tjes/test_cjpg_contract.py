@@ -125,3 +125,30 @@ def test_cjpg_traz_o_inteiro_teor_da_sentenca(mocker):
     assert df["inteiro_teor"].notna().all()
     assert df["ementa"].isna().all()
     assert df["acordao"].isna().all()
+
+
+@responses.activate
+def test_cjpg_traz_comarca_e_id_comarca(mocker):
+    """O core ``pje1g`` traz a comarca da sentença, que o ``cjsg`` não tem (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
+    documentos = json.loads(load_sample("tjes", "cjpg/results_normal_page_01.json"))["docs"]
+
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+
+    assert df["comarca"].tolist() == [doc["comarca"] for doc in documentos]
+    assert df["id_comarca"].tolist() == [doc["id_comarca"] for doc in documentos]
+    primeira = df.iloc[0]
+    assert (primeira["comarca"], primeira["id_comarca"]) == ("Montanha", 52)
+
+
+@responses.activate
+def test_cjpg_sem_resultados_traz_comarca_e_id_comarca(mocker):
+    """A busca vazia do ``cjpg`` já traz as colunas do ``pje1g`` (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjpg/no_results.json", core="pje1g")
+
+    df = jus.scraper("tjes").cjpg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
+
+    assert df.empty
+    assert {"comarca", "id_comarca"} <= set(df.columns)

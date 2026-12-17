@@ -185,3 +185,24 @@ def test_cjsg_core_pje2g_traz_inteiro_teor_vazio(mocker):
 
     assert df["inteiro_teor"].isna().all()
     assert df["ementa"].notna().all()
+
+
+@pytest.mark.parametrize(
+    ("core", "sample_path"),
+    [
+        ("pje2g", "cjsg/results_normal_page_01.json"),
+        ("pje2g", "cjsg/no_results.json"),
+        ("pje2g_mono", "cjsg/results_pje2g_mono_page_01.json"),
+        ("legado", "cjsg/results_legado_page_01.json"),
+        ("turma_recursal_legado", "cjsg/results_turma_recursal_legado_page_01.json"),
+    ],
+)
+@responses.activate
+def test_cjsg_nao_traz_comarca(mocker, core, sample_path):
+    """``comarca`` e ``id_comarca`` são só do ``pje1g`` (``cjpg``); o ``cjsg`` não as ganha vazias (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, sample_path, core=core)
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core)
+
+    assert not {"comarca", "id_comarca"} & set(df.columns)
