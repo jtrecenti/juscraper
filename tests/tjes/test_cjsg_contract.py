@@ -9,6 +9,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._helpers import load_sample
+from tests.fixtures.capture._pseudonimizar import TEXTO_OMITIDO
 
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
 CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
@@ -155,3 +156,32 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     assert primeira["classe"] == "Recurso Inominado"
     assert "ACÓRDÃO" in primeira["ementa"]
     assert primeira["data_julgamento"] == datetime.date(2017, 2, 16)
+
+
+@responses.activate
+def test_cjsg_core_pje2g_mono_traz_o_inteiro_teor(mocker):
+    """As decisões monocráticas vêm em ``inteiro_teor``, sem ementa nem acórdão (#1111).
+
+    O sample troca o texto por ``TEXTO_OMITIDO`` (ver ``tests/fixtures/capture/tjes.py``).
+    """
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_pje2g_mono_page_01.json", core="pje2g_mono")
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="pje2g_mono")
+
+    assert len(df) == 20
+    assert (df["inteiro_teor"] == TEXTO_OMITIDO).all()
+    assert df["ementa"].isna().all()
+    assert df["acordao"].isna().all()
+
+
+@responses.activate
+def test_cjsg_core_pje2g_traz_inteiro_teor_vazio(mocker):
+    """No ``pje2g`` o texto vem em ``ementa`` e ``acordao``; ``inteiro_teor`` existe e fica vazio (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1)
+
+    assert df["inteiro_teor"].isna().all()
+    assert df["ementa"].notna().all()
