@@ -130,36 +130,27 @@ def test_cpopg_download_e_parse_igualam_o_cpopg() -> None:
     assert "motivo_falha" not in df.columns
     assert df.iloc[0]["processo"] == "1008828-35.2021.4.01.3502"
 
-    # O alias deprecado ``htmls`` avisa e devolve o mesmo DataFrame.
-    with pytest.warns(DeprecationWarning, match="htmls"):
-        pd.testing.assert_frame_equal(scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_NORMAL]), df)
+    pd.testing.assert_frame_equal(scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_NORMAL]), df)
 
 
-def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
-    """O HTML que o ``cpopg_download`` devolvia antes levanta ``TypeError``; ``htmls`` é alias deprecado."""
-    scraper = jus.scraper("trf1")
-    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML"):
-        scraper.cpopg_parse(htmls=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
-
-
-def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ausente() -> None:
-    """Fora do alias ``htmls``, ``cpopg_parse`` não aceita outro nome nem fica sem ``brutos``/``id_cnj_list``."""
-    scraper = jus.scraper("trf1")
-    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse got unexpected keyword argument\(s\): 'outro'$"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
-    with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
+def test_cpopg_parse_recusa_entradas_do_portal_antigo_e_exige_brutos_e_cnjs() -> None:
+    parse: Any = jus.scraper("trf1").cpopg_parse  # os usos removidos também não passam no mypy
+    with pytest.raises(TypeError, match="não o HTML"):
+        parse(brutos=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse(htmls=[None], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse([None], [CNJ_NORMAL], htmls=[None])
+    with pytest.raises(TypeError, match="brutos"):
+        parse(id_cnj_list=[CNJ_NORMAL])
     with pytest.raises(TypeError, match="exige id_cnj_list"):
-        scraper.cpopg_parse([None])
+        parse([None])
 
 
-def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
-    """O parâmetro do portal JSF (renovação da sessão) é ignorado com ``DeprecationWarning``, sem ``TypeError``."""
-    with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
-        scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
-    assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
-    # Era o 4º parâmetro posicional do construtor da família ``_trf``.
-    with pytest.warns(DeprecationWarning, match="max_renovacoes_falhas_seguidas"):
+def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
+    with pytest.raises(TypeError, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
+    with pytest.raises(TypeError, match="positional argument"):
         jus.scraper("trf1", 0, None, 1.0, 3)
 
 
