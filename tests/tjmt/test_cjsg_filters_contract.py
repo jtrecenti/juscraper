@@ -8,14 +8,13 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests.tjmt.test_cjsg_contract import _add_config, _add_page
+from tests.tjmt.test_cjsg_contract import _add_page
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_all_supported_filters_land_in_query_params(mocker):
     """Supported TJMT filters must reach the API query string."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(
         "dano moral",
         1,
@@ -74,7 +73,6 @@ def test_cjsg_classe_vai_como_fq_tipo_processo(mocker):
     portal, sem acento e em maiúsculas; o sample é a resposta real dessa
     busca, só com a classe pedida (#493)."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(
         "dano moral",
         1,
@@ -109,7 +107,6 @@ def test_cjsg_classe_vai_como_fq_tipo_processo(mocker):
 def test_cjsg_lista_de_classes_vai_separada_por_virgula(mocker, classe, enviado):
     """A API soma as classes de ``fqTipoProcesso`` separadas por vírgula."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page("dano moral", 1, "cjsg/no_results.json", classe=enviado)
 
     jus.scraper("tjmt").cjsg("dano moral", paginas=1, classe=classe)
@@ -122,7 +119,6 @@ def test_cjsg_classe_com_virgula_no_nome_chega_inteira_dentro_de_lista(mocker):
     real dessa busca, só com a classe pedida."""
     mocker.patch("time.sleep")
     nome = "Exceção de Incompetência, Suspeição e Impedimento"
-    _add_config()
     _add_page(
         "suspeição",
         1,
@@ -160,7 +156,6 @@ def test_cjsg_filtros_de_nome_ambiguos_levantam_validationerror_sem_rede(metodo,
 def test_cjsg_data_publicacao_eh_suportada(mocker):
     """O fim do intervalo de publicação chega como o último segundo do dia pedido."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(
         "dano moral",
         1,
@@ -184,7 +179,6 @@ def test_cjsg_data_publicacao_eh_suportada(mocker):
 def test_data_do_usuario_vai_em_iso(valor, mocker):
     """O schema coage a data do usuário para ISO, que o download envia como está."""
     mocker.patch("time.sleep")
-    _add_config()
     _add_page(
         "dano moral",
         1,
