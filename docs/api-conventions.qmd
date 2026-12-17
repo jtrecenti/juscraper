@@ -125,7 +125,7 @@ The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_ju
 
 #### Accepted input formats
 
-Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `CONTRIBUTING.md` > **Schemas pydantic** > **Pipeline canônico (wiring)** for the implementation:
+Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `docs/_dev/schemas.md` > **Pipeline canônico (wiring)** for the implementation:
 
 - `"DD/MM/AAAA"` — Brazilian short form (e.g. `"01/03/2024"`)
 - `"DD-MM-AAAA"` — Brazilian with dashes (e.g. `"01-03-2024"`)
@@ -1080,10 +1080,11 @@ df = tjsp.baixar_acordaos(df)
 df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
 ```
 
-In TJSP, the route without parameters answers with a page that sends the
-browser to the login of eSAJ's CAS and, when nobody is logged in, back to the
-same URL with `casChecked=true`, which serves the PDF anonymously. The method
-sends `casChecked=true` from the start.
+In TJSP and, since December 2026, in TJMS, the route without parameters
+answers with a page that sends the browser to the login of eSAJ's CAS and,
+when nobody is logged in, back to the same URL with `casChecked=true`, which
+serves the PDF anonymously. The method sends `casChecked=true` from the start,
+in every court of this route; TJCE serves the PDF with or without it.
 
 `cd_acordao` already identifies one acórdão, so there is no choice by date.
 When the court answers with an HTML page instead of the PDF ("Arquivo não
@@ -1429,9 +1430,11 @@ Each entry gives the measurement date; the portals change without notice.
 - **`ementa` is `None` in two cases.** Monocratic decisions have no ementa on
   the portal. Decisions whose ementa the portal has not released yet show the
   notice "Conteúdo pendente de análise e liberação para consulta pública."
-  instead of the text; this is common in recent decisions (79 of the first
-  100 rows of `cjsg('"apostas online"')` on 30/11/2026). juscraper returns
-  `None` in both cases and a `UserWarning` with the count of the second.
+  instead of the text; this is common, and not only in recent decisions (79
+  of the first 100 rows of `cjsg('"apostas online"')` on 30/11/2026; more
+  measurements in `docs/condutas-dos-sistemas.qmd`). juscraper returns `None` in both cases and an `EmentaPendenteWarning`
+  (a `UserWarning` subclass in `juscraper.courts.tjpr.exceptions`) with the
+  count of the second.
 - **Corte IDH precedents.** The portal mixes Inter-American Court of Human
   Rights precedents into the table, outside the date filter. They are left
   out by default; `incluir_corte_idh=True` keeps them, with the `fonte`

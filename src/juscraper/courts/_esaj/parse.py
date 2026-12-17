@@ -4,7 +4,7 @@ Absorbs the 6 near-identical ``cjsg_parse.py`` modules from the courts.
 ``cjsg_n_results`` le o total do ``input#totalResultadoAbaRetornoFiltro-*``
 quando ele existe; sem ele, o resumo "Resultados X a Y de N" ou o aviso de
 busca vazia no contêiner dele (:func:`contar_pelo_texto`, comum ao cjpg). Sem
-nenhum dos três, a contagem levanta em vez de ser estimada (``CONTRIBUTING.md``
+nenhum dos três, a contagem levanta em vez de ser estimada (``docs/_dev/contagem-e-conferencia.md``
 > **Contagem de páginas e resultados em HTML**). The parser treats latin-1 as
 the expected server encoding (falls back to utf-8 for test samples that were
 re-saved).

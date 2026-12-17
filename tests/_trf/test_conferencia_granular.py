@@ -1,6 +1,6 @@
 """Conferência de cada resposta na família ``_trf`` (PJe ConsultaPública em JSF).
 
-Regra de ``CONTRIBUTING.md`` > **Conferência de cada resposta**: a página de
+Regra de ``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**: a página de
 erro com HTTP 200 não é lida como resultado, a contagem ausente levanta e a
 página do paginador dentro do total traz linhas, não repete outra e é lida
 como UTF-8. Os

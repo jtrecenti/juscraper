@@ -1,4 +1,4 @@
-"""Guardas da área STM: as regras de ``CONTRIBUTING.md`` > **STM** que valem para todos os métodos.
+"""Guardas da área STM: as regras de ``docs/_dev/stm.md`` que valem para todos os métodos.
 
 Cada teste cobre uma regra inteira, e não um método: o caminho único dos
 pedidos, o motivo comum da resposta vazia, o id inválido como linha

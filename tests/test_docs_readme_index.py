@@ -7,8 +7,8 @@ conferido aqui: as seções em par, com os mesmos links; os avisos ⚠️ com o
 relato completo em ``docs/setup.qmd``; os extras da página contra o
 ``pyproject.toml``; e links e âncoras que existem, também em
 ``docs/condutas-dos-sistemas.qmd``, que liga ao relato técnico dos bloqueios.
-As regras estão no ``CONTRIBUTING.md`` (**Recusa e bloqueio do portal** e
-**Extra opcional ausente**).
+As regras estão em ``docs/_dev/recusa-e-sessao.md`` > **Recusa e bloqueio do portal**
+e ``docs/_dev/extras-e-navegador.md`` > **Extra opcional ausente**.
 """
 import re
 import tomllib

@@ -25,7 +25,7 @@ bot-challenge (Akamai 403) é passada via ``on_response`` para curto-circuitar
 o retry — um bloqueio session-wide não se resolve retentando (refs #281).
 
 Cada resposta é conferida como a página esperada antes de ser lida
-(``CONTRIBUTING.md`` > **Conferência de cada resposta**). O PJe responde com
+(``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**). O PJe responde com
 HTTP 200 também o que não é a página pedida: com a sessão expirada, a busca e
 as páginas do paginador voltam como um redirecionamento Ajax para
 ``login.seam``; com o token ``ca`` vencido, o detalhe volta com "Acesso

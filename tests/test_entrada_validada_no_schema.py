@@ -1,6 +1,6 @@
 """Gate: client e download não recusam nem avisam sobre a entrada já validada pelo schema.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de entrada
+Regra em ``docs/_dev/schemas.md`` > **A validação de entrada
 fica no schema**. Depois que o método público monta o ``inp`` pelo schema, o
 ``raise ValueError`` ou ``raise TypeError`` decidido sobre um campo dele é
 regra de entrada fora do schema: vai para um ``field_validator`` ou
@@ -156,7 +156,7 @@ def test_client_e_download_nao_recusam_o_inp_validado():
     achados = [achado for caminho, arvore in _do_pacote().items() for achado in violacoes(arvore, caminho)]
     assert not achados, (
         "Recusa de entrada fora do schema; mova a regra para um validator do schema "
-        "(CONTRIBUTING.md > Schemas pydantic > A validação de entrada fica no schema):\n" + "\n".join(achados)
+        "(docs/_dev/schemas.md > A validação de entrada fica no schema):\n" + "\n".join(achados)
     )
 
 

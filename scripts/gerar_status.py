@@ -28,7 +28,7 @@ TEXTOS = {
     "A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.",
     "gerado": "Tabelas geradas em {data}.",
     "politica": "[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/"
-    "CONTRIBUTING.md#status-dos-raspadores)",
+    "docs/_dev/status-dos-raspadores.md)",
     "tribunal": "Tribunais",
     "agregador": "Agregadores",
     "cabecalho": "Fonte | Endpoint | Estado | Verificação | Válido até",

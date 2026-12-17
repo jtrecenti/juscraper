@@ -1,6 +1,6 @@
 """Guarda dos dados pessoais nos samples: nenhum nome real de pessoa física volta.
 
-A regra está em ``CONTRIBUTING.md`` > **Tests** > **Dados pessoais nos
+A regra está em ``docs/_dev/testes.md`` > **Dados pessoais nos
 samples**; o helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
 Os samples das famílias de consulta processual passam por ele de novo sem
 mudar nada; o CPF completo e o PDF de processo não voltam a nenhum sample.
@@ -36,7 +36,7 @@ PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
 # Pendente: os samples de jurisprudência ainda não passam pelo helper
-# (CONTRIBUTING.md > Dados pessoais nos samples > Pendente). A lista só
+# (docs/_dev/testes.md > Dados pessoais nos samples > Pendente). A lista só
 # encolhe: sample novo com CPF reprova.
 CPF_EM_JURISPRUDENCIA = {
     "tjms/samples/cjpg/single_page.html",
