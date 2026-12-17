@@ -34,7 +34,6 @@ from bs4 import BeautifulSoup, Comment
 from lxml.html import tostring
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 
 # Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
@@ -52,6 +51,7 @@ from ._util import (
     capture_acordao_samples,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
+    capture_getarquivo_sem_caschecked,
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
@@ -542,7 +542,7 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked()
+    capture_getarquivo_sem_caschecked("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, "20401626")
 
 
 def capture_verificar_acesso_nao_listado() -> None:
@@ -578,36 +578,6 @@ def capture_verificar_acesso_nao_listado() -> None:
         )
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
-
-
-def capture_getarquivo_sem_caschecked() -> None:
-    """Capture the CAS redirect page ``cjsg/getArquivo.do`` serves without ``casChecked``.
-
-    With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
-    without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
-    JavaScript. The code is the first row of ``cjsg/single_page.html``. Se
-    vier o PDF, avisa e o sample gravado fica como está.
-
-    Raises:
-        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
-    """
-    session = build_session(headers=TJSP_CHROME_HEADERS)
-    r = session.get(
-        f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
-    )
-    if tem_cabecalho_pdf(r.content):
-        logger.warning(
-            "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
-        )
-        return
-    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
-    if b"casChecked=true" not in r.content:
-        raise RuntimeError(
-            f"[tjsp] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
-            "sem ela; nada foi gravado"
-        )
-    dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
-    logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
 
 # ---------- documentos públicos (peças do cpopg e sentença do cjpg) -------

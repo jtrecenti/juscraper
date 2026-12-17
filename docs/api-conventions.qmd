@@ -1080,10 +1080,11 @@ df = tjsp.baixar_acordaos(df)
 df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
 ```
 
-In TJSP, the route without parameters answers with a page that sends the
-browser to the login of eSAJ's CAS and, when nobody is logged in, back to the
-same URL with `casChecked=true`, which serves the PDF anonymously. The method
-sends `casChecked=true` from the start.
+In TJSP and, since December 2026, in TJMS, the route without parameters
+answers with a page that sends the browser to the login of eSAJ's CAS and,
+when nobody is logged in, back to the same URL with `casChecked=true`, which
+serves the PDF anonymously. The method sends `casChecked=true` from the start,
+in every court of this route; TJCE serves the PDF with or without it.
 
 `cd_acordao` already identifies one acórdão, so there is no choice by date.
 When the court answers with an HTML page instead of the PDF ("Arquivo não

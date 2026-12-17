@@ -19,6 +19,7 @@ from ._util import (
     build_session,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
+    capture_getarquivo_sem_caschecked,
     dump,
     fetch_cjpg_page1,
     make_tjsp_cjpg_params,
@@ -134,6 +135,8 @@ def main() -> None:
     capture_cjpg_sentenca_sem_bens()
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
     capture_sentenca_pdf()
+    # O código é o da primeira linha de cjsg/single_page.html.
+    capture_getarquivo_sem_caschecked("tjms", build_session(), ESAJ_BASE, "122903")
 
 
 if __name__ == "__main__":
