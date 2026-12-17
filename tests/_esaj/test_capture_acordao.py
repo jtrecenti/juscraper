@@ -18,7 +18,6 @@ import pytest
 import responses
 
 from juscraper.courts.tjam.client import TJAMScraper
-from tests import _helpers
 from tests._helpers import registrar_rota_acordao
 from tests.fixtures.capture import _pseudonimizar, _util
 from tests.fixtures.capture._pseudonimizar import (
@@ -31,6 +30,7 @@ from tests.fixtures.capture._pseudonimizar import (
 )
 from tests.fixtures.capture._util import CasoDeAcordao, capture_acordao_samples
 
+TESTS = REPO_ROOT / "tests"
 CENARIO = "modal_incidentes"
 CNJ = "0627605-27.2013.8.04.0001"
 JULGAMENTO = "26/05/2025"
@@ -51,7 +51,7 @@ EDIFICIO = "<p>Edifício Exemplar</p>"
 def paginas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """As páginas do cenário com os nomes "reais" e o texto livre que os cita, servidas pelo ``responses``."""
     pasta = tmp_path / "tjam" / "samples" / "acordao" / CENARIO
-    shutil.copytree(_helpers._SAMPLES_ROOT / "tjam" / "samples" / "acordao" / CENARIO, pasta)  # noqa: SLF001
+    shutil.copytree(TESTS / "tjam" / "samples" / "acordao" / CENARIO, pasta)
     for arquivo in pasta.iterdir():
         texto = arquivo.read_text(encoding="utf-8")
         for ficticio, real in NOMES.items():
@@ -67,16 +67,13 @@ def paginas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     pasta_digital = pasta / "pasta_P00008GJO0000_74.html"
     pasta_digital.write_text(pasta_digital.read_text(encoding="utf-8") + EDIFICIO, encoding="utf-8")
 
-    monkeypatch.setattr(_helpers, "_SAMPLES_ROOT", tmp_path)
     monkeypatch.setattr("time.sleep", lambda _segundos: None)
-    # O cenário no repositório, onde as famílias valem, sem criar a pasta nem apagar os samples dele.
-    monkeypatch.setattr(_util, "samples_dir_for", lambda tribunal, endpoint: _destino(endpoint, tribunal))
-    registrar_rota_acordao("tjam", CENARIO, TJAMScraper.BASE_URL, TJAMScraper.CPOSG_PATH)
+    # Uma pasta do repositório, onde as famílias valem, sem criá-la nem apagar os samples do cenário.
+    monkeypatch.setattr(
+        _util, "samples_dir_for", lambda tribunal, _endpoint: TESTS / tribunal / "samples" / "acordao" / "captura"
+    )
+    registrar_rota_acordao("tjam", CENARIO, TJAMScraper.BASE_URL, TJAMScraper.CPOSG_PATH, samples=tmp_path)
     return pasta
-
-
-def _destino(endpoint: str, tribunal: str) -> Path:
-    return REPO_ROOT / "tests" / tribunal / "samples" / endpoint.replace(CENARIO, "captura_de_teste")
 
 
 @pytest.fixture
@@ -145,14 +142,14 @@ def test_bloco_de_dentro_soma_as_opcoes_do_de_fora(monkeypatch: pytest.MonkeyPat
     ]
 
 
-def test_nome_passado_a_mao_fora_do_lote_nao_toma_o_numero_do_achado() -> None:
-    """A parte de um bloco de fora vale para vários processos; onde ela não aparece, a numeração não muda."""
-    caminho = REPO_ROOT / "tests" / "tjsp" / "samples" / "cpopg" / "x.html"
-    pagina = "<p>Joana Exemplar Teixeira, CPF 123.456.789-09</p>".encode()
+def test_nome_passado_a_mao_so_entra_no_lote_em_que_aparece() -> None:
+    """A parte de um bloco de fora vale para vários processos; onde ela não aparece, não toma número."""
+    caminho = TESTS / "tjsp" / "samples" / "cpopg" / "x.html"
+    pagina = "<p>Joana Exemplar Teixeira, CPF 123.456.789-09. Citada Beatriz Amostra Lins.</p>".encode()
 
-    gravado = pseudonimizar_lote({caminho: pagina}, partes=("Rui Ausente Moreira",))[caminho]
+    gravado = pseudonimizar_lote({caminho: pagina}, partes=("Rui Ausente Moreira", "Beatriz Amostra Lins"))[caminho]
 
-    assert gravado == b"<p>Parte Ficticia 1, CPF 000.000.000-00</p>"
+    assert gravado == b"<p>Parte Ficticia 1, CPF 000.000.000-00. Citada Parte Ficticia 2.</p>"
 
 
 def _capturar_dentro_de_outro_bloco(antigo: Path, *, recusar: bool) -> None:
@@ -210,7 +207,7 @@ def test_preparar_do_acordao_corta_o_texto_da_movimentacao_e_a_decisao_do_julgam
 def test_cpopg_e_cposg_guardam_o_texto_da_movimentacao() -> None:
     """Os parsers do cpopg (``observacao``) e do cposg do TJSP (``descricao``) leem o itálico: só o acórdão o corta."""
     for pasta in ("cpopg", "cposg"):
-        familias = _pseudonimizar.familias_de(REPO_ROOT / "tests" / "tjsp" / "samples" / pasta / "x.html")
+        familias = _pseudonimizar.familias_de(TESTS / "tjsp" / "samples" / pasta / "x.html")
         assert familias
         assert all(familia.preparar(_MOVIMENTACAO) == _MOVIMENTACAO for familia in familias)
 

@@ -529,15 +529,14 @@ def capture_acordao_samples(
     under a deterministic name, so the contract tests can register the same
     URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)`` or a
     :class:`CasoDeAcordao`, with the pseudonymization options of that case;
-    options of an enclosing ``lote_pseudonimizado``/``gravacao_conjunta`` apply
-    to every case. The PDF
-    itself is not saved: the tests only need a body starting with ``%PDF``.
-    Expected failures (``AcordaoIndisponivelError``) are printed, since some
-    cases exist to capture the error pages. Each scenario folder is emptied
-    once every case is captured and pseudonymized, right before the new files
-    are written (by the outermost block, ``apagar_ao_gravar``): a document or
-    page the portal renumbered would otherwise stay
-    registered in the contracts next to the new capture.
+    options of an enclosing ``lote_pseudonimizado``/``gravacao_conjunta``
+    apply to every case. The PDF itself is not saved: the tests only need a
+    body starting with ``%PDF``. Expected failures (``AcordaoIndisponivelError``)
+    are printed, since some cases exist to capture the error pages. Each
+    scenario folder is emptied once every case is captured and pseudonymized,
+    right before the outermost block writes the new files
+    (``apagar_ao_gravar``): a document or page the portal renumbered would
+    otherwise stay registered in the contracts next to the new capture.
     """
     lista = [CasoDeAcordao(*caso) for caso in casos]
     # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
@@ -551,7 +550,7 @@ def capture_acordao_samples(
 
 def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
     """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
-    cenario, cnj, data_julgamento = caso.cenario, caso.cnj, caso.data_julgamento
+    cenario, cnj, data_julgamento = caso[:3]
     dest = samples_dir_for(tribunal, f"acordao/{cenario}")
     paginas: dict[str, int] = {}
     ultimo_documento: list[str] = []

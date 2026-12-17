@@ -174,20 +174,23 @@ Saida em `tests/jusbr/samples/`:
 > `content: []`. Os testes cobrem esse caminho com `status=404`, sem sample.
 ado e inofensivo.
 
-**Sanitizacao agressiva pos-captura** acontece automaticamente:
+**Saneamento pos-captura.** O script so troca os CNJs reais por neutros
+(`00...0`, `11...1`) e trunca os campos textuais longos (`ementa`, `decisao`,
+...) em 80 caracteres. Os dados pessoais saem no `dump`, pela familia
+"PDPJ (API)" do helper `_pseudonimizar.py` (ver `docs/_dev/testes.md` > **Dados
+pessoais nos samples**):
 
-- **CNJs reais** viram neutros (`00...0`, `11...1`).
-- **Campos PII por chave** (`nome`, `cpf`, `cnpj`, `email`, `telefone`,
-  `endereco`, `oab`, `login`, ...) viram `"REDACTED"`.
-- **CPF/CNPJ por valor**: qualquer string que seja um CPF/CNPJ valido (com
-  digito verificador correto) e redatada em qualquer campo — o PDPJ espalha o
-  CPF como `login` da parte, `numero` de documento, dentro de `descricao`, etc.
-- **Campos textuais longos** (`ementa`, `decisao`, ...) truncados em 80 chars.
-- **Texto/HTML de documentos**: os nomes de partes/representantes (coletados do
-  proprio JSON do processo, antes da redacao) sao removidos, alem de regex
-  defensivo para CPF, e-mail e numero de OAB. Um documento cujo binario seja
-  PDF/opaco (nao-sanitizavel como texto) faz o script pular `documents/` com
-  aviso, para nao vazar PII. Lista exata dos campos tocados vive no script.
+- nome de parte, representante e signatario vira `Parte Ficticia N` /
+  `Advogado Ficticio N`, inclusive no texto do documento;
+- campos pessoais por chave (`email`, `telefone`, `endereco`, `cep`, `login`,
+  `cpf`, `nomeMae`, ...) viram `"REDACTED"` (numero, so zeros);
+- CPF/CNPJ por valor: o `numero` ao lado de `tipo` CPF/CNPJ e qualquer valor
+  com digito verificador valido sao zerados em qualquer campo (o PDPJ manda o
+  CPF tambem como inteiro, sem o zero a esquerda);
+- e-mail e OAB sem rotulo no texto sao redigidos.
+
+Um documento cujo binario seja PDF/opaco (nao-sanitizavel como texto) faz o
+script pular `documents/` com aviso, para nao vazar dado pessoal.
 
 ### DataJud (CNJ)
 
