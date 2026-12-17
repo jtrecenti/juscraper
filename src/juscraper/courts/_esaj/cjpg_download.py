@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
-from tqdm import tqdm
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
@@ -21,7 +20,14 @@ from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, css_first, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
+from ...utils.pagination import (
+    ConferenciaDePaginas,
+    Contagem,
+    Paginas,
+    baixar_paginas_pedidas,
+    paginas_no_intervalo,
+    paginas_restantes,
+)
 from .cjpg_parse import (
     MARCA_PAGINA_NAO_BAIXADA,
     cjpg_chaves,
@@ -80,17 +86,6 @@ def _extract_page_count(
 def _sigla(u_base: str, tribunal: str | None) -> str:
     """``tribunal`` ou, nas chamadas diretas do helper, a sigla tirada do host de ``u_base``."""
     return tribunal or (urlparse(u_base).hostname or "").removesuffix(".jus.br").rsplit(".", 1)[-1].upper()
-
-
-def _normalize_pages(
-    paginas: Paginas | None, n_pags: int, u_base: str, *, tribunal: str | None = None,
-) -> list[int]:
-    """Páginas pedidas dentro de ``1..n_pags``, sem repetição; ``None`` vale todas.
-
-    As de fora saem em aviso no logger de ``tribunal``; chamadas diretas do
-    helper ainda podem derivar a sigla do host de ``u_base``.
-    """
-    return paginas_no_intervalo(paginas, n_pags, tribunal=_sigla(u_base, tribunal))
 
 
 def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -> str:
@@ -308,7 +303,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             _save_page(path, 1, r0.text)
             return str(path)
 
-        paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
+        paginas_list = paginas_no_intervalo(paginas, n_pags, tribunal=sigla)
         # Cada página gravada tem de ser de resultados, com linhas dentro do total
         # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
         conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
@@ -318,10 +313,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             conferencia.conferir(1, n_itens_1, chaves=chaves_1)
             _save_page(path, 1, r0.text)
 
-        remaining = [p for p in paginas_list if p > 1]
-        progresso = tqdm(
-            remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
-        )
+        progresso = paginas_restantes(paginas_list, 1, descricao="Baixando documentos")
         for page in progresso:
             pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
             _save_page(path, page, _conferida(conferencia, page, pagina))
