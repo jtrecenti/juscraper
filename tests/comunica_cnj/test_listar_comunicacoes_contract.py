@@ -11,7 +11,7 @@ a API real do CNJ.
 A funcao ``build_listar_comunicacoes_params`` importada do modulo
 ``download`` e a unica fonte da verdade da querystring — capture, client
 e contrato compartilham o mesmo builder, evitando drift silencioso
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
+(``docs/_dev/novo-raspador.md``, item 13, "Payload
 builders públicos").
 """
 from __future__ import annotations
@@ -264,7 +264,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
     assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
 
 
-# --- Conferência de cada resposta (CONTRIBUTING > Contagem de páginas e resultados em HTML) ---
+# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md) ---
 
 
 def _add_corpo(body: str, **builder_kwargs) -> None:

@@ -371,7 +371,7 @@ class HTTPScraper(BaseScraper):
         download da família o usam em ``with ....pedido(self.sleep_time):``,
         sem criar o seu. As threads que compartilham a instância compartilham
         a espera e a trava. Quem usa outro intervalo, e por quê, está em
-        ``CONTRIBUTING.md`` > **Pausa entre pedidos**.
+        ``docs/_dev/falhas.md`` > **Pausa entre pedidos**.
         """
         return self._intervalo
 

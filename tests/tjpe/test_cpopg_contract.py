@@ -387,7 +387,7 @@ def test_cjsg_continua_em_sessao_propria(tjpe):
 def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falha):
     """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
 
-    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    O erro de gravação encerra o lote (matriz de falhas de ``docs/_dev/falhas.md``):
     o 2º CNJ sai com o mesmo motivo, sem pedido. O processo do sample tem duas
     peças: falhar na 1ª mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª
     continua em ``pecas``.

@@ -228,7 +228,7 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
 
 
-# Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta).
+# Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md > Conferência de cada resposta).
 # Os samples de erro são o que o TRF5 devolveu com HTTP 200 em 28/11/2026
 # (``tests/fixtures/capture/trf5.py``): o redirecionamento Ajax para o login
 # numa sessão sem o cookie do formulário e o "Acesso negado!" do detalhe com

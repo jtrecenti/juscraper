@@ -735,8 +735,8 @@ def servidor_local(
 ) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
-    É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
-    > **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
+    É o servidor de socket local da suíte (regra em docs/_dev/testes.md >
+    **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
     lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura

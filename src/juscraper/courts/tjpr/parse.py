@@ -10,6 +10,7 @@ from juscraper.utils.pagination import exigir_pagina
 from juscraper.utils.texto import chave_de_comparacao
 
 from .download import _RESULTADOS, get_ementa_completa
+from .exceptions import EmentaPendenteWarning
 
 #: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
 EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
@@ -218,7 +219,8 @@ def cjsg_parse(
 
     A decisão cuja ementa o portal ainda não liberou ao público (ele mostra
     :data:`EMENTA_PENDENTE` no lugar do texto) sai com ``ementa`` ``None``, e
-    um ``UserWarning`` diz quantas linhas ficaram assim.
+    um :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning` diz
+    quantas linhas ficaram assim.
 
     Raises:
         PaginaInesperadaError: Um HTML não é página de resultados
@@ -243,7 +245,8 @@ def cjsg_parse(
     if n_pendentes:
         avisar(
             f"TJPR: {n_pendentes} de {len(resultados)} decisão(ões) sem ementa liberada pelo portal "
-            f"(\"{EMENTA_PENDENTE}\"); nessas linhas, ementa sai None."
+            f"(\"{EMENTA_PENDENTE}\"); nessas linhas, ementa sai None.",
+            EmentaPendenteWarning,
         )
     df = pd.DataFrame(resultados, columns=_COLUNAS + (_COLUNAS_CORTE_IDH if incluir_corte_idh else []))
     coerce_br_date_columns(df, ["data_julgamento"])
