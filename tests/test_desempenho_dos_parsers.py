@@ -35,6 +35,7 @@ RODADAS_ANTES_DE_DESISTIR = 3
 # Razão parser / parse puro do lxml de cada caso: a maior mediana medida em 14/12/2026 no Mac
 # (Python 3.15) e nos runners do GitHub (Python 3.11, 3.13 e 3.15, com e sem a suíte rodando junto).
 # Com a cobertura (perna 3.13 do CI), a razão sobe 1,2 a 1,5 vez e fica abaixo do limite.
+# Medidas pelo relógio de parede; sem carga, o tempo de CPU deu a mesma razão (17/12/2026, Mac).
 RAZAO_BASE: dict[str, float] = {
     "tjms_cjsg": 3.0,
     "stm_cjsg": 3.0,
