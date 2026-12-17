@@ -30,6 +30,7 @@ from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import lxml.html
+import pandas as pd
 import pytest
 import requests
 import responses
@@ -787,3 +788,196 @@ def cortar_o_corpo(conexao: ConexaoLocal) -> None:
     conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")
     time.sleep(0.1)
     conexao.resetar()
+
+
+# Janela dos testes de release (test_release_date_filter.py).
+DATA_ALVO_BR = "10/03/2025"
+DATA_ALVO_FIM_BR = "13/03/2025"
+
+_ALVO_START = date(2025, 3, 10)
+_ALVO_END = date(2025, 3, 13)
+
+DATA_PUB_FIM_BR = "29/04/2025"
+_PUB_END = date(2025, 4, 29)
+
+
+_JULGAMENTO_NEEDLES = ("data_julgamento", "dt_julgamento", "julgamento")
+_PUBLICACAO_NEEDLES = ("data_publicacao", "dt_publicacao", "publicacao")
+
+
+def _find_date_column(df: pd.DataFrame, *, publicacao_primeiro: bool = False) -> str | None:
+    """Prefere julgamento, salvo quando a consulta só filtrou por publicação."""
+    if publicacao_primeiro:
+        needles = (*_PUBLICACAO_NEEDLES, *_JULGAMENTO_NEEDLES, "data")
+    else:
+        needles = (*_JULGAMENTO_NEEDLES, *_PUBLICACAO_NEEDLES, "data")
+    for needle in needles:
+        for col in df.columns:
+            if needle in col.lower():
+                return str(col)
+    return None
+
+
+def _parse_row_date(raw: str) -> date | None:
+    """Parse a row's date cell into a ``date``. Tolerant of BR, ISO, and ISO+time."""
+    raw = raw.strip()
+    if not raw or raw.lower() in {"nan", "nat", "none"}:
+        return None
+    # ISO first (YYYY-MM-DD, possibly with time)
+    if len(raw) >= 10 and raw[4] == "-" and raw[7] == "-":
+        try:
+            return date.fromisoformat(raw[:10])
+        except ValueError:
+            pass
+    # Brazilian DD/MM/YYYY
+    if len(raw) >= 10 and raw[2] == "/" and raw[5] == "/":
+        try:
+            d, m, y = raw[:10].split("/")
+            return date(int(y), int(m), int(d))
+        except ValueError:
+            pass
+    return None
+
+
+def _assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool) -> None:
+    """Confere a janela da coluna disponível. Sem data, o teste só exige resultados."""
+    col = _find_date_column(df, publicacao_primeiro=publicacao_primeiro)
+    if col is None:
+        return
+    is_pub = "public" in col.lower()
+    end = _PUB_END if is_pub else _ALVO_END
+    fim_br = DATA_PUB_FIM_BR if is_pub else DATA_ALVO_FIM_BR
+    raw = df[col].astype(str).str.strip()
+    parsed = [_parse_row_date(r) for r in raw]
+    bad = [
+        (r, p) for r, p in zip(raw, parsed, strict=False)
+        if p is None or not (_ALVO_START <= p <= end)
+    ]
+    assert not bad, (
+        f"Coluna {col!r} possui datas fora do intervalo "
+        f"{DATA_ALVO_BR}–{fim_br}: "
+        f"{[b[0] for b in bad[:5]]}"
+    )
+
+
+_JULGAMENTO_DATES = {
+    "data_julgamento_inicio": DATA_ALVO_BR,
+    "data_julgamento_fim": DATA_ALVO_FIM_BR,
+}
+_PUBLICACAO_DATES = {
+    "data_publicacao_inicio": DATA_ALVO_BR,
+    "data_publicacao_fim": DATA_PUB_FIM_BR,
+}
+_DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
+
+
+def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
+    """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
+
+    Se todas as buscas aceitas vierem vazias, devolve a última. Se o tribunal
+    recusar todos os filtros, propaga o último TypeError para o xfail do release.
+    """
+    resultado = None
+    for filtros in _DATE_FILTER_SETS:
+        try:
+            tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
+        except TypeError as exc:
+            erro = exc
+            continue
+        resultado = filtros, tabelas
+        if tabelas[0] is not None and len(tabelas[0]) > 0:
+            break
+    if resultado is None:
+        raise erro
+    return resultado
+
+
+def run_filtro_data_unica(scraper) -> None:
+    filtros, (df,) = _consultar_janela(scraper, 1)
+    assert isinstance(df, pd.DataFrame), "cjsg deve retornar DataFrame"
+    assert len(df) > 0, f"Nenhum resultado para {filtros}"
+    _assert_date_matches(df, publicacao_primeiro=filtros is _PUBLICACAO_DATES)
+
+
+def run_paginacao_data_unica(scraper) -> tuple[pd.DataFrame, pd.DataFrame]:
+    _, (primeira, duas) = _consultar_janela(scraper, 1, range(1, 3))
+    return primeira, duas
+
+
+def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
+    """Tenta "direito" se pesquisa vazia for recusada ou não trouxer resultados."""
+    df: pd.DataFrame | None
+    try:
+        df = scraper.cjsg("", **kwargs)
+    except ValueError:
+        df = None
+    if df is None or len(df) == 0:
+        df = scraper.cjsg("direito", **kwargs)
+    return df
+
+
+# Teste do fim da janela: a busca cobre só o último dia de cada janela, e o dia
+# seguinte é útil (ver test_release_date_filter.py). Cada entrada traz o trecho que
+# identifica a coluna de data no DataFrame, os filtros e o dia esperado.
+_FILTROS_FIM_DA_JANELA = (
+    (
+        "julgamento",
+        {"data_julgamento_inicio": DATA_ALVO_FIM_BR, "data_julgamento_fim": DATA_ALVO_FIM_BR},
+        _ALVO_END,
+    ),
+    (
+        "publica",
+        {"data_publicacao_inicio": DATA_PUB_FIM_BR, "data_publicacao_fim": DATA_PUB_FIM_BR},
+        _PUB_END,
+    ),
+)
+
+
+def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
+    """Confere que a busca de um dia só não traz linha do dia seguinte.
+
+    O teste de janela larga olha só a primeira página, e numa janela de
+    semanas o dia vazado é uma fração pequena dos resultados: num backend que
+    ordena por relevância ele pode não aparecer. Aqui a janela é o último dia
+    de cada uma das duas, sozinho, e o dia seguinte é útil. Quando o raspador
+    inclui o dia seguinte, as linhas dele viram parte grande do resultado, e
+    três páginas bastam para que apareçam.
+
+    Os dois filtros rodam, cada um por conta própria, e cada um confere só a
+    coluna do seu tipo: o de julgamento, a coluna com "julgamento" no nome; o
+    de publicação, a coluna com "publica". Filtro que o schema recusa com
+    ``TypeError`` fica de fora; se os dois forem recusados, o ``TypeError``
+    sobe, como em :func:`run_filtro_data_unica`. Linha sem data legível não
+    conta, porque o teste de janela larga já a acusa.
+
+    Retorna, para cada coluna conferida, quantas linhas vieram. Dicionário
+    vazio quer dizer que nenhum filtro trouxe linha com a coluna do seu tipo.
+    """
+    conferidas: dict[str, int] = {}
+    vazamentos: list[str] = []
+    aceitou = False
+    ultimo_type_error: TypeError | None = None
+    for trecho, filtros, dia in _FILTROS_FIM_DA_JANELA:
+        try:
+            df = _call_cjsg_with_fallback(scraper, {**filtros, "paginas": paginas})
+        except TypeError as exc:  # schema recusa este filtro
+            ultimo_type_error = exc
+            continue
+        aceitou = True
+        coluna = next((str(c) for c in df.columns if trecho in str(c).lower()), None)
+        if coluna is None or len(df) == 0:
+            continue
+        datas = [_parse_row_date(str(v)) for v in df[coluna]]
+        fora = sorted({str(d) for d in datas if d is not None and d != dia})
+        if fora:
+            n_fora = sum(d is not None and d != dia for d in datas)
+            vazamentos.append(
+                f"{coluna!r} pedida só em {dia.strftime('%d/%m/%Y')}: "
+                f"{n_fora} de {len(df)} linhas com outra data ({', '.join(fora[:5])})"
+            )
+        conferidas[coluna] = len(df)
+
+    if not aceitou and ultimo_type_error is not None:
+        raise ultimo_type_error
+    assert not vazamentos, "Busca de um dia só trouxe outras datas: " + "; ".join(vazamentos)
+    return conferidas

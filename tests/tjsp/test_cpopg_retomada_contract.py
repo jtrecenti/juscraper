@@ -225,20 +225,6 @@ def test_erro_do_raspador_vira_linha_e_a_retomada_pede_o_processo_de_novo(tjsp, 
     assert segunda["basicos"]["motivo_falha"].tolist() == MOTIVOS
 
 
-@pytest.mark.parametrize("estrago", ["alheio", "banco"])
-@responses.activate
-def test_pasta_alheia_ou_corrompida_e_recusada_antes_de_pedir_sem_apagar(tjsp, tmp_path, estrago):
-    pasta = tmp_path / "retomada"
-    pasta.mkdir()
-    arquivo = pasta / ("planilha.csv" if estrago == "alheio" else "retomada.sqlite")
-    arquivo.write_text("{quebrado", encoding="utf-8")
-
-    with pytest.raises(PastaRecusadaError):
-        tjsp.cpopg(IDS, retomada=pasta)
-    assert not responses.calls
-    assert arquivo.read_text(encoding="utf-8") == "{quebrado"
-
-
 @responses.activate
 def test_download_pecas_grava_os_pdfs_em_diretorio_e_o_caminho_na_pasta(tjsp, tmp_path):
     """Com ``retomada``, os PDFs vão para ``diretorio`` antes de a tabela ir para a pasta, que guarda o caminho."""

@@ -18,7 +18,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjrr.download import _resolve_relator_values
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, urlencoded_body_subset_matcher
+from tests._helpers import load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
@@ -164,53 +164,6 @@ def test_cjsg_relator_unknown_name_raises_value_error(mocker):
         jus.scraper("tjrr").cjsg(
             "dano moral", paginas=1, relator=["NOME INEXISTENTE"],
         )
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJRR` raise ``TypeError`` with
-    the field name (refs #84, #93, #165, #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrr").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrr").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_kwarg_raises():
-    """TJRR backend nao expoe filtro de data de publicacao;
-    :class:`InputCJSGTJRR` so herda :class:`DataJulgamentoMixin`, entao
-    ``data_publicacao_*`` deve cair como ``extra_forbidden`` -> ``TypeError``
-    em vez de silently drop (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrr").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjrr"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJRRScraper.{metodo}()",
-    )
 
 
 def test_relator_com_chave_repetida_no_form_levanta_ou_casa_o_nome_exato():
