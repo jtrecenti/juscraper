@@ -300,8 +300,10 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 class OutputCPOPGEsaj(OutputCnjConsultaBase):
     """Colunas observaveis em uma linha do DataFrame de ``cpopg`` do eSAJ.
 
-    ``cpopg`` retorna um dicionário de 4 DataFrames (``basicos``, ``partes``,
-    ``movimentacoes`` e ``peticoes_diversas``) — este schema captura a coluna
-    minima compartilhada (``id_cnj``, herdada). Campos especificos de
-    cada frame fluem via ``extra='allow'``.
+    ``cpopg`` retorna um dicionário de 8 DataFrames (``basicos``, ``partes``,
+    ``movimentacoes``, ``peticoes_diversas``, ``audiencias``,
+    ``historico_classes``, ``incidentes`` e ``delegacia``) — este schema captura
+    a coluna minima compartilhada (``id_cnj``, herdada). Campos especificos de
+    cada frame fluem via ``extra='allow'``; as colunas de cada um estão no
+    ``Returns`` de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.cpopg`.
     """
