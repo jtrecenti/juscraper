@@ -16,6 +16,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.courts._cjsg import CjsgDownloadScraper
 from juscraper.utils.pagination.retomada import BANCO, Retomada
 from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado
 from tests.schemas._registro import INPUT_SCHEMAS, metodos_publicos, raspadores, resolve
@@ -140,10 +141,22 @@ def _nao_gravados(gravados: set[_Gravado], lidos: set[tuple[str, str]]) -> list[
 
 def test_o_parse_le_um_par_gravado():
     gravados, lidos = _pares_de_retomada(arvores_do_pacote())
-    assert len(lidos) > 30
+    assert lidos
     assert not (fora := _nao_gravados(gravados, lidos)), (
         f"*_parse lê a pasta com (tribunal, metodo) que nenhum download grava, e recusaria a própria pasta: {fora}"
     )
+
+
+@pytest.mark.parametrize("sigla", [
+    sigla for sigla, classe in raspadores().items() if issubclass(classe, CjsgDownloadScraper)
+])
+def test_cjsg_le_a_propria_pasta(sigla, tmp_path, monkeypatch):
+    """O par do CJSG compartilhado depende da instância, fora do alcance da leitura de literais."""
+    scraper = jus.scraper(sigla)
+    monkeypatch.setattr(scraper, "_baixar_cjsg", lambda _inp, _retomada: [])
+    pasta = scraper.cjsg_download("dano moral", 1, retomada=tmp_path)
+    assert pasta == str(tmp_path)
+    assert scraper.cjsg_parse(pasta).empty
 
 
 def _parses_de_pasta() -> list[tuple[str, str]]:

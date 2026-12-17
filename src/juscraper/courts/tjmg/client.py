@@ -2,19 +2,19 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
-from typing import Any, ClassVar, Literal, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
+from juscraper.utils.params import raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
@@ -25,7 +25,7 @@ from .parse import cjsg_parse as _cjsg_parse
 from .schemas import InputCJSGTJMG, InputCPOSGTJMG
 
 
-class TJMGScraper(HTTPScraper):
+class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
     """Raspador do Tribunal de Justiça de Minas Gerais.
 
     A busca de jurisprudência do TJMG pede um captcha de imagem com 5 dígitos,
@@ -43,6 +43,9 @@ class TJMGScraper(HTTPScraper):
     ajustáveis com
     ``politica=`` no construtor.
     """
+
+    cpopg = sem_cpopg
+    INPUT_CJSG = InputCJSGTJMG
 
     BASE_URL = "https://www5.tjmg.jus.br/jurisprudencia"
     USER_AGENT = (
@@ -86,59 +89,13 @@ class TJMGScraper(HTTPScraper):
         """TJMG's portal applies User-Agent gating — keep the Chrome UA."""
         session.headers.update({"User-Agent": self.USER_AGENT})
 
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        pesquisar_por: Literal["ementa", "acordao"] = "ementa",
-        order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
-        tamanho_pagina: Literal[10, 20, 50] = 10,
-        data_julgamento_inicio: str | date | None = None,
-        data_julgamento_fim: str | date | None = None,
-        data_publicacao_inicio: str | date | None = None,
-        data_publicacao_fim: str | date | None = None,
-        *,
-        auto_chunk: bool = True,
-        **kwargs: Any,
-    ) -> list | str:
-        """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
-        DataFrame).
-
-        Returns:
-            HTML bruto de cada página baixada; com ``retomada``, a pasta, que
-                :meth:`cjsg_parse` lê.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJMG,
-            "TJMGScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-            pesquisar_por=pesquisar_por,
-            order_by=order_by,
-            tamanho_pagina=tamanho_pagina,
-            auto_chunk=auto_chunk,
-        )
-
-        return baixar_com_retomada(
+    def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
+        return _cjsg_download(
             inp,
-            tribunal="TJMG",
-            metodo="cjsg",
-            baixar=lambda retomada: _cjsg_download(
-                inp,
-                sleep_time=self.sleep_time,
-                request_fn=self._request_with_retry,
-                session=self.session,
-                retomada=retomada,
-            ),
+            sleep_time=self.sleep_time,
+            request_fn=self._request_with_retry,
+            session=self.session,
+            retomada=retomada,
         )
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
@@ -157,15 +114,10 @@ class TJMGScraper(HTTPScraper):
         """
         return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJMG", metodo="cjsg")
 
-    def cjsg(  # noqa: PLR0913 - filtros da API pública
+    def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        pesquisar_por: Literal["ementa", "acordao"] = "ementa",
-        order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
-        tamanho_pagina: Literal[10, 20, 50] = 10,
-        *,
-        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJMG (acórdãos com captcha numérico).
@@ -182,27 +134,26 @@ class TJMGScraper(HTTPScraper):
                 lista por categoria (repetitivos e demais acórdãos), sem esse
                 limite; o ``cjsg`` segue cada lista, e ``paginas`` vale para
                 cada uma delas.
-            pesquisar_por: Campo onde buscar.
-                ``"acordao"`` busca no inteiro teor. Default ``"ementa"``.
-            order_by: Ordenação: ``2`` data julgamento,
-                ``1`` data publicação, ``0`` precisão. Default ``2``.
-            tamanho_pagina: Resultados por página (10, 20 ou 50).
-            auto_chunk: Default ``True``. Com ``paginas=None``, a busca que
-                o portal recusa ("muitos resultados") é dividida em janelas de
-                data de julgamento que cabem nos 5.000 resultados, da mais
-                recente para a mais antiga, e todas são baixadas: a ordem de
-                ``order_by`` vale dentro de cada janela, e a janela com
-                acórdãos de repetitivos segue a busca categorizada. A
-                primeira divisão emite ``UserWarning`` com o total e o número
-                aproximado de requisições (cada uma leva de alguns segundos a
-                mais de um minuto). A busca sem data é dividida de 01/01/1990
-                até hoje. O dia que sozinho passa de 5.000 resultados não é
-                baixado, com ``UserWarning``. Com ``False``, a busca recusada
-                levanta ``ValueError``. Sem efeito com ``paginas`` explícito
-                ou na busca que o portal lista.
-            **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJMG`.
-                Listados abaixo (todos opcionais; ``None`` = sem filtro):
+            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
+                * ``pesquisar_por`` (Literal["ementa", "acordao"]): Campo onde buscar.
+                  ``"acordao"`` busca no inteiro teor. Default ``"ementa"``.
+                * ``order_by`` (Literal[0, 1, 2, "0", "1", "2"]): Ordenação: ``2`` data julgamento,
+                  ``1`` data publicação, ``0`` precisão. Default ``2``.
+                * ``tamanho_pagina`` (Literal[10, 20, 50]): Resultados por página (10, 20 ou 50).
+                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca que
+                  o portal recusa ("muitos resultados") é dividida em janelas de
+                  data de julgamento que cabem nos 5.000 resultados, da mais
+                  recente para a mais antiga, e todas são baixadas: a ordem de
+                  ``order_by`` vale dentro de cada janela, e a janela com
+                  acórdãos de repetitivos segue a busca categorizada. A
+                  primeira divisão emite ``UserWarning`` com o total e o número
+                  aproximado de requisições (cada uma leva de alguns segundos a
+                  mais de um minuto). A busca sem data é dividida de 01/01/1990
+                  até hoje. O dia que sozinho passa de 5.000 resultados não é
+                  baixado, com ``UserWarning``. Com ``False``, a busca recusada
+                  levanta ``ValueError``. Sem efeito com ``paginas`` explícito
+                  ou na busca que o portal lista.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
@@ -267,23 +218,7 @@ class TJMGScraper(HTTPScraper):
             :class:`InputCJSGTJMG` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        return self.cjsg_parse(self.cjsg_download(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            pesquisar_por=pesquisar_por,
-            order_by=order_by,
-            tamanho_pagina=tamanho_pagina,
-            auto_chunk=auto_chunk,
-            **kwargs,
-        ))
-
-    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJMG.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("TJMG does not implement cpopg.")
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
     def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
         """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.

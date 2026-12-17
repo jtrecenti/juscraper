@@ -1,26 +1,31 @@
 """Scraper for the Tribunal de Justica do Rio Grande do Norte (TJRN)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.schemas import BuscarEm
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import Decisoes, Grau, InputCJSGTJRN, Jurisdicoes, Sistema
+from .schemas import InputCJSGTJRN
 
 
-class TJRNScraper(HTTPScraper):
+class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
     """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
     Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
     """
+
+    cpopg = sem_cpopg
+    cposg = sem_cposg
+    TRIBUNAL_NAME = "TJRN"
+    INPUT_CJSG = InputCJSGTJRN
+    _cjsg_download = staticmethod(cjsg_download_manager)
+    _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
 
@@ -28,62 +33,10 @@ class TJRNScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(
-        self,
-        verbose: int = 0,
-        download_path: str | None = None,
-        sleep_time: float = 1.0,
-        **kwargs: Any,
-    ) -> None:
-        """Cria o raspador.
-
-        Args:
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
-            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
-                temporária é criada no primeiro uso.
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
-                como ``politica``; nome desconhecido levanta ``TypeError``.
-        """
-        super().__init__(
-            "TJRN",
-            verbose=verbose,
-            download_path=download_path,
-            sleep_time=sleep_time,
-            **kwargs,
-        )
-
-    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJRN.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRN.")
-
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJRN.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRN.")
-
-    def cjsg(  # noqa: PLR0913 - filtros da API pública
+    def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        numero_processo: str | None = None,
-        id_classe: str | None = None,
-        id_orgao_julgador: str | None = None,
-        id_relator: str | None = None,
-        id_colegiado: str | None = None,
-        sistema: Sistema | None = None,
-        decisoes: Decisoes | None = None,
-        jurisdicoes: Jurisdicoes | None = None,
-        grau: Grau | None = None,
-        buscar_em: BuscarEm = "ementa",
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRN.
@@ -93,58 +46,58 @@ class TJRNScraper(HTTPScraper):
                 ``buscar_em`` (por padrão, a ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            numero_processo: Número CNJ do processo.
-            id_classe: ID da classe judicial.
-            id_orgao_julgador: ID do órgão julgador.
-            id_relator: ID do relator.
-            id_colegiado: ID do colegiado.
-            sistema: Sistema processual, com os valores do portal:
-                ``"PJE"``, ``"SAJ"`` ou vazio para todos. Outro valor (inclusive
-                ``"pje"``) levanta ``ValidationError``.
-            decisoes: Tipo de decisão, com os valores do portal:
-                ``"Decisão"`` (monocráticas), ``"Acórdão"`` (colegiadas),
-                ``"Sentença"`` ou vazio para todas. Outro valor levanta
-                ``ValidationError``. ``"Sentença"`` só existe no 1o grau e
-                ``"Acórdão"`` só no 2o; ``"Decisão"`` existe nos dois. Como o
-                portal não devolve resultados para as combinações cruzadas,
-                ``"Sentença"`` com ``grau="2"``, ``"TJ"`` ou ``"TR"`` e
-                ``"Acórdão"`` com ``grau="1"`` levantam ``ValidationError``.
-                Por padrão, ``pesquisa`` busca na ementa, e no portal só os
-                acórdãos têm ementa: com termo na ementa, ``"Sentença"`` e
-                ``"Decisão"`` com ``jurisdicoes`` ou ``sistema="PJE"`` levantam
-                ``ValidationError``. ``"Decisão"`` sem esses filtros segue
-                aceita, mas só algumas monocráticas do SAJ, de 2008, têm
-                ementa. Para buscar termo nesses tipos, ver ``buscar_em``.
-            jurisdicoes: Jurisdição, com os valores do portal: ``"TJ"``
-                (órgãos do Tribunal de Justiça), ``"TR"`` (Turmas Recursais e
-                Turma de Uniformização) ou vazio para todas. Outro valor
-                levanta ``ValidationError``. ``"TJ"`` e ``"TR"`` só trazem
-                decisões de 2o grau: com ``grau="1"`` ou
-                ``decisoes="Sentença"``, em que o portal não devolve
-                resultados, levantam ``ValidationError``.
-            grau: ``"1"`` (primeiro), ``"2"`` (segundo) ou vazio para
-                todos, sempre como texto. Outro valor (inclusive o inteiro
-                ``2``) levanta ``ValidationError``. ``grau="1"`` com
-                ``decisoes="Acórdão"`` e ``grau="2"`` com
-                ``decisoes="Sentença"`` também levantam, porque o portal não
-                devolve resultados para elas. Decisões de 1o grau não tem
-                ementa: ``grau="1"`` com termo na ementa levanta
-                ``ValidationError``; buscar o termo com
-                ``buscar_em="inteiro_teor"``.
-            buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
-                (default) ou ``"inteiro_teor"`` (texto integral da decisão,
-                campo "Inteiro teor" do portal). No portal só os acórdãos têm
-                ementa; o inteiro teor existe em acórdãos, monocráticas e
-                sentenças. Outro valor levanta ``ValidationError``. Com
-                ``"ementa"`` e termo, ``decisoes="Sentença"``, ``grau="1"`` e
-                ``decisoes="Decisão"`` com ``jurisdicoes`` ou
-                ``sistema="PJE"`` levantam ``ValidationError``, porque o
-                portal não devolve resultados. O portal ignora as preposições
-                e as conjunções ``"e"`` e ``"ou"`` em minúsculas: termo só com
-                elas (``"a"``, ``"de"``) conta como busca vazia e não levanta.
-            **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJRN`.
-                Listados abaixo (todos opcionais; ``None`` = sem filtro):
+            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
+                * ``numero_processo`` (str | None): Número CNJ do processo.
+                * ``id_classe`` (str | None): ID da classe judicial.
+                * ``id_orgao_julgador`` (str | None): ID do órgão julgador.
+                * ``id_relator`` (str | None): ID do relator.
+                * ``id_colegiado`` (str | None): ID do colegiado.
+                * ``sistema`` (Literal["", "PJE", "SAJ"] | None): Sistema processual, com os valores do portal:
+                  ``"PJE"``, ``"SAJ"`` ou vazio para todos. Outro valor (inclusive
+                  ``"pje"``) levanta ``ValidationError``.
+                * ``decisoes`` (Literal["", "Decisão", "Acórdão", "Sentença"] | None):
+                  Tipo de decisão, com os valores do portal:
+                  ``"Decisão"`` (monocráticas), ``"Acórdão"`` (colegiadas),
+                  ``"Sentença"`` ou vazio para todas. Outro valor levanta
+                  ``ValidationError``. ``"Sentença"`` só existe no 1o grau e
+                  ``"Acórdão"`` só no 2o; ``"Decisão"`` existe nos dois. Como o
+                  portal não devolve resultados para as combinações cruzadas,
+                  ``"Sentença"`` com ``grau="2"``, ``"TJ"`` ou ``"TR"`` e
+                  ``"Acórdão"`` com ``grau="1"`` levantam ``ValidationError``.
+                  Por padrão, ``pesquisa`` busca na ementa, e no portal só os
+                  acórdãos têm ementa: com termo na ementa, ``"Sentença"`` e
+                  ``"Decisão"`` com ``jurisdicoes`` ou ``sistema="PJE"`` levantam
+                  ``ValidationError``. ``"Decisão"`` sem esses filtros segue
+                  aceita, mas só algumas monocráticas do SAJ, de 2008, têm
+                  ementa. Para buscar termo nesses tipos, ver ``buscar_em``.
+                * ``jurisdicoes`` (Literal["", "TJ", "TR"] | None): Jurisdição, com os valores do portal: ``"TJ"``
+                  (órgãos do Tribunal de Justiça), ``"TR"`` (Turmas Recursais e
+                  Turma de Uniformização) ou vazio para todas. Outro valor
+                  levanta ``ValidationError``. ``"TJ"`` e ``"TR"`` só trazem
+                  decisões de 2o grau: com ``grau="1"`` ou
+                  ``decisoes="Sentença"``, em que o portal não devolve
+                  resultados, levantam ``ValidationError``.
+                * ``grau`` (Literal["", "1", "2"] | None): ``"1"`` (primeiro), ``"2"`` (segundo) ou vazio para
+                  todos, sempre como texto. Outro valor (inclusive o inteiro
+                  ``2``) levanta ``ValidationError``. ``grau="1"`` com
+                  ``decisoes="Acórdão"`` e ``grau="2"`` com
+                  ``decisoes="Sentença"`` também levantam, porque o portal não
+                  devolve resultados para elas. Decisões de 1o grau não tem
+                  ementa: ``grau="1"`` com termo na ementa levanta
+                  ``ValidationError``; buscar o termo com
+                  ``buscar_em="inteiro_teor"``.
+                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``: ``"ementa"``
+                  (default) ou ``"inteiro_teor"`` (texto integral da decisão,
+                  campo "Inteiro teor" do portal). No portal só os acórdãos têm
+                  ementa; o inteiro teor existe em acórdãos, monocráticas e
+                  sentenças. Outro valor levanta ``ValidationError``. Com
+                  ``"ementa"`` e termo, ``decisoes="Sentença"``, ``grau="1"`` e
+                  ``decisoes="Decisão"`` com ``jurisdicoes`` ou
+                  ``sistema="PJE"`` levantam ``ValidationError``, porque o
+                  portal não devolve resultados. O portal ignora as preposições
+                  e as conjunções ``"e"`` e ``"ou"`` em minúsculas: termo só com
+                  elas (``"a"``, ``"de"``) conta como busca vazia e não levanta.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
@@ -175,82 +128,4 @@ class TJRNScraper(HTTPScraper):
             :class:`InputCJSGTJRN` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        return self.cjsg_parse(self.cjsg_download(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            numero_processo=numero_processo,
-            id_classe=id_classe,
-            id_orgao_julgador=id_orgao_julgador,
-            id_relator=id_relator,
-            id_colegiado=id_colegiado,
-            sistema=sistema,
-            decisoes=decisoes,
-            jurisdicoes=jurisdicoes,
-            grau=grau,
-            buscar_em=buscar_em,
-            **kwargs,
-        ))
-
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        numero_processo: str | None = None,
-        id_classe: str | None = None,
-        id_orgao_julgador: str | None = None,
-        id_relator: str | None = None,
-        id_colegiado: str | None = None,
-        sistema: Sistema | None = None,
-        decisoes: Decisoes | None = None,
-        jurisdicoes: Jurisdicoes | None = None,
-        grau: Grau | None = None,
-        buscar_em: BuscarEm = "ementa",
-        **kwargs: Any,
-    ) -> list | str:
-        """Baixa as respostas JSON brutas da CJSG do TJRN.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa.
-
-        Returns:
-            Lista das respostas JSON brutas, uma por página; com ``retomada``, a
-                pasta, que :meth:`cjsg_parse` lê.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJRN,
-            "TJRNScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            numero_processo=numero_processo,
-            id_classe=id_classe,
-            id_orgao_julgador=id_orgao_julgador,
-            id_relator=id_relator,
-            id_colegiado=id_colegiado,
-            sistema=sistema,
-            decisoes=decisoes,
-            jurisdicoes=jurisdicoes,
-            grau=grau,
-            buscar_em=buscar_em,
-        )
-        return baixar_com_retomada(
-            inp,
-            tribunal="TJRN",
-            metodo="cjsg",
-            baixar=lambda retomada: cjsg_download_manager(
-                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-            ),
-        )
-
-    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Converte as respostas JSON baixadas da CJSG em DataFrame.
-
-        Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
-                pasta de ``retomada``, cujas tabelas são juntadas.
-
-        Returns:
-            Uma linha por decisão.
-        """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJRN", metodo="cjsg")
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

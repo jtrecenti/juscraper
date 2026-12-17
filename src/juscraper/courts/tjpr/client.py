@@ -1,24 +1,28 @@
 """Scraper for the Court of Justice of Paraná (TJPR)."""
 
 from collections.abc import Mapping
-from datetime import date
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
+from juscraper.core.http import RequestPolicy
+from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.params import normalize_pesquisa
 
 from .download import cjsg_download
 from .parse import ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
-class TJPRScraper(HTTPScraper):
+class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
     """Raspador do Tribunal de Justiça do Paraná."""
+
+    cpopg = sem_cpopg
+    cposg = sem_cposg
+    INPUT_CJSG = InputCJSGTJPR
 
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -46,14 +50,10 @@ class TJPRScraper(HTTPScraper):
         """TJPR's portal applies User-Agent gating — keep the Chrome UA."""
         session.headers.update({"User-Agent": self.USER_AGENT})
 
-    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
+    def cjsg_download(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        data_julgamento_inicio: str | date | None = None,
-        data_julgamento_fim: str | date | None = None,
-        data_publicacao_inicio: str | date | None = None,
-        data_publicacao_fim: str | date | None = None,
         **kwargs: Any,
     ) -> list | str:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
@@ -91,68 +91,22 @@ class TJPRScraper(HTTPScraper):
                 "brutas sempre trazem as linhas da Corte IDH. Passe "
                 "incluir_corte_idh a cjsg_parse()."
             )
-        return self._baixar(
-            pesquisa,
-            paginas,
-            kwargs,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
+        return super().cjsg_download(pesquisa, paginas, **kwargs)
+
+    def _baixar_cjsg(self, inp: InputCJSGTJPR, retomada: Retomada | None) -> list:
+        # Sem ``retomada``, a leitura do parcial não faz requisição, e as
+        # ementas longas ficam truncadas. Com ela, cada página gravada é a
+        # tabela de ``cjsg_parse``, com a ementa completa.
+        request_fn = None if retomada is None else self._request_with_retry
+        return cjsg_download(
+            inp,
+            request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
+            ler_parcial=lambda paginas: cjsg_parse(
+                paginas, inp.pesquisa, request_fn=request_fn, incluir_corte_idh=inp.incluir_corte_idh
+            ),
+            retomada=retomada,
         )
-
-    def _baixar(
-        self,
-        pesquisa: str | None,
-        paginas: int | np.integer | list | range | None,
-        kwargs: dict[str, Any],
-        *,
-        incluir_corte_idh: bool = False,
-        **datas: Any,
-    ) -> list | str:
-        """Páginas brutas da busca, ou a pasta de ``retomada``.
-
-        Args:
-            pesquisa: Termo de busca, como o método público recebeu.
-            paginas: Páginas pedidas, como o método público recebeu.
-            kwargs: Os kwargs do método público.
-            incluir_corte_idh: Lê o parcial, e as páginas gravadas na
-                ``retomada``, mantendo as linhas da Corte IDH. Vai ao schema
-                para entrar na identidade da pasta.
-            **datas: As quatro datas nominais da assinatura pública, pelo nome
-                canônico (``None`` quando não informadas), repassadas ao
-                pipeline como argumentos nominais.
-
-        Raises:
-            ColetaParcialError: Uma página falhou depois de outras baixadas;
-                ``resultado`` traz as baixadas, lidas com ``incluir_corte_idh``.
-        """
-        inp = apply_input_pipeline_search(
-            InputCJSGTJPR,
-            "TJPRScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs={**kwargs, "incluir_corte_idh": incluir_corte_idh},
-            conferir_pesquisa=True,
-            **datas,
-        )
-
-        def baixar(retomada: Retomada | None) -> list:
-            # Sem ``retomada``, a leitura do parcial não faz requisição, e as
-            # ementas longas ficam truncadas. Com ela, cada página gravada é a
-            # tabela de ``cjsg_parse``, com a ementa completa.
-            request_fn = None if retomada is None else self._request_with_retry
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                ler_parcial=lambda paginas: cjsg_parse(
-                    paginas, inp.pesquisa, request_fn=request_fn, incluir_corte_idh=incluir_corte_idh
-                ),
-                retomada=retomada,
-            )
-
-        return baixar_com_retomada(inp, tribunal="TJPR", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(
         self,
@@ -198,16 +152,10 @@ class TJPRScraper(HTTPScraper):
             return tabela
         return ajustar_tabela_gravada(tabela, incluir_corte_idh=incluir_corte_idh)
 
-    def cjsg(  # noqa: PLR0913 - filtros da API pública
+    def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        data_julgamento_inicio: str | date | None = None,
-        data_julgamento_fim: str | date | None = None,
-        data_publicacao_inicio: str | date | None = None,
-        data_publicacao_fim: str | date | None = None,
-        *,
-        incluir_corte_idh: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
@@ -229,26 +177,25 @@ class TJPRScraper(HTTPScraper):
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; None busca
                 todas.
-            data_julgamento_inicio: Início do intervalo
-                de julgamento. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-            data_julgamento_fim: Fim do intervalo de
-                julgamento, nos mesmos formatos.
-            data_publicacao_inicio: Início do intervalo
-                de publicação, nos mesmos formatos.
-            data_publicacao_fim: Fim do intervalo de
-                publicação, nos mesmos formatos.
-            incluir_corte_idh: Mantém os precedentes da Corte IDH no
-                resultado. Default ``False``. Ligado, o DataFrame ganha as
-                colunas ``fonte`` ("TJPR" ou "Corte IDH") e ``caso`` (nome do
-                caso, só nas linhas da Corte IDH); nessas linhas ``processo``,
-                ``orgao_julgador`` e ``relator`` ficam vazios, porque o portal
-                não os tem. O portal não aplica a esses casos os filtros de
-                data: eles vêm com a própria ``data_julgamento``, fora do
-                intervalo pedido.
-            **kwargs: Opção aceita pelo schema :class:`InputCJSGTJPR` além dos
-                parâmetros explícitos; nome desconhecido levanta ``TypeError``.
+            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
+                * ``data_julgamento_inicio`` (str | date | None): Início do intervalo
+                  de julgamento. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``,
+                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``data_julgamento_fim`` (str | date | None): Fim do intervalo de
+                  julgamento, nos mesmos formatos.
+                * ``data_publicacao_inicio`` (str | date | None): Início do intervalo
+                  de publicação, nos mesmos formatos.
+                * ``data_publicacao_fim`` (str | date | None): Fim do intervalo de
+                  publicação, nos mesmos formatos.
+                * ``incluir_corte_idh`` (bool): Mantém os precedentes da Corte IDH no
+                  resultado. Default ``False``. Ligado, o DataFrame ganha as
+                  colunas ``fonte`` ("TJPR" ou "Corte IDH") e ``caso`` (nome do
+                  caso, só nas linhas da Corte IDH); nessas linhas ``processo``,
+                  ``orgao_julgador`` e ``relator`` ficam vazios, porque o portal
+                  não os tem. O portal não aplica a esses casos os filtros de
+                  data: eles vêm com a própria ``data_julgamento``, fora do
+                  intervalo pedido.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -296,31 +243,6 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        pesquisa_resolved = normalize_pesquisa(pesquisa)
-        brutos = self._baixar(
-            pesquisa_resolved,
-            paginas,
-            kwargs,
-            incluir_corte_idh=incluir_corte_idh,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-        )
-        return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
-
-    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de primeiro grau: não implementada para o TJPR.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJPR.")
-
-    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
-        """Consulta processual de segundo grau: não implementada para o TJPR.
-
-        Raises:
-            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
-        """
-        raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJPR.")
+        pesquisa = normalize_pesquisa(pesquisa)
+        brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
+        return self.cjsg_parse(brutos, pesquisa, incluir_corte_idh=kwargs.get("incluir_corte_idh", False))
