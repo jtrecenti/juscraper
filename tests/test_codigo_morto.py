@@ -7,7 +7,8 @@ cita é código morto.
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
 ``src/juscraper`` fora da própria definição; import e reexportação não contam
 sozinhos, e uso só em testes também não. Documentação é um trecho de código
-inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` ou no
+inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` (inclusive
+``docs/_dev/``) ou no
 ``CONTRIBUTING.md``, inclusive no guia de migração dos nomes deprecados.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
@@ -33,8 +34,9 @@ def usados_no_pacote() -> set[str]:
 
 
 def citados_na_documentacao() -> set[str]:
-    """Nomes citados como trecho de código em ``docs/*.qmd`` e no ``CONTRIBUTING.md``."""
-    arquivos = [*sorted((RAIZ_REPO / "docs").rglob("*.qmd")), RAIZ_REPO / "CONTRIBUTING.md"]
+    """Nomes citados como trecho de código nos ``.qmd`` e ``.md`` de ``docs/`` e no ``CONTRIBUTING.md``."""
+    docs = RAIZ_REPO / "docs"
+    arquivos = [*sorted(docs.rglob("*.qmd")), *sorted(docs.rglob("*.md")), RAIZ_REPO / "CONTRIBUTING.md"]
     return {nome for arquivo in arquivos for nome in _TRECHO_NOME.findall(arquivo.read_text(encoding="utf-8"))}
 
 

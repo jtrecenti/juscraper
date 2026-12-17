@@ -165,7 +165,7 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
 def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
     """Rejeita nomes de DEPRECATED_SYNONYMS em qualquer schema mapeado.
 
-    Ver CONTRIBUTING.md > Schemas pydantic > Nomes e tipos canônicos.
+    Ver docs/_dev/schemas.md > Nomes e tipos canônicos.
     """
     schema_cls, class_name = par.schema, par.classe
     proibidos = [
@@ -177,7 +177,7 @@ def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
         items = "\n * ".join(proibidos)
         pytest.fail(
             f"{class_name} declara sinonimo deprecado:\n * {items}\n"
-            "CONTRIBUTING.md > Schemas pydantic > Nomes e tipos canônicos "
+            "docs/_dev/schemas.md > Nomes e tipos canônicos "
             "documenta a convenção."
         )
 
