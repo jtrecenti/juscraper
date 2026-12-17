@@ -10,7 +10,7 @@ julgador do dia 02/12 (99 e 23). A árvore da coleta está em
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
@@ -207,6 +207,31 @@ def test_retomada_nao_pede_de_novo_o_que_concluiu(tjsp, tmp_path):
     assert sorted(segunda["id_jurisprudencia"]) == sorted(primeira["id_jurisprudencia"])
 
 
+def _no_dia(mocker, dia: datetime) -> None:
+    class _Relogio(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003 - assinatura de datetime.now
+            return dia
+
+    mocker.patch("juscraper.utils.params.datetime", _Relogio)
+
+
+@responses.activate
+def test_retomada_sem_fim_em_outro_dia_repete_a_mesma_busca(tjsp, mocker, tmp_path):
+    pasta = str(tmp_path / "coleta")
+    busca: dict[str, Any] = {"pesquisa": "plano de saúde", "baixar_sg": False, "data_julgamento_inicio": "01/12/2026"}
+    _no_dia(mocker, datetime(2026, 12, 5, 12, tzinfo=UTC))
+    _responder("cjsg/eproc_colegio_recursal.html")
+    with pytest.warns(UserWarning, match="05/12/2026"):
+        primeira = tjsp.cjsg(fonte="eproc", retomada=pasta, **busca)
+    assert _corpo_enviado(0)["dtDecisaoFim"] == ["05/12/2026"]
+    _no_dia(mocker, datetime(2026, 12, 6, 12, tzinfo=UTC))
+    with pytest.warns(UserWarning, match="primeira sessão desta retomada"):
+        segunda = tjsp.cjsg(fonte="eproc", retomada=pasta, **busca)
+    assert len(responses.calls) == 1
+    assert len(segunda) == len(primeira) == 38
+
+
 @responses.activate
 def test_pasta_de_retomada_so_do_esaj_e_recusada(tjsp, tmp_path):
     pasta = tmp_path / "coleta"
@@ -237,6 +262,26 @@ def test_sem_divisao_traz_as_100_primeiras_com_aviso(tjsp):
 def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
     with pytest.raises(ValueError, match="TJSP eproc"):
         tjsp.cjsg(fonte="eproc", paginas=2, **DIVISAO)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_ambos_com_paginas_alem_da_primeira_e_recusado_antes_do_esaj(tjsp, mocker):
+    esaj = mocker.patch.object(EsajSearchScraper, "cjsg")
+    with pytest.raises(ValueError, match="TJSP eproc"):
+        tjsp.cjsg(fonte="ambos", paginas=2, **DIVISAO)
+    esaj.assert_not_called()
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+@pytest.mark.parametrize("paginas", [1, None])
+def test_fim_antes_do_eproc_nao_pede(tjsp, paginas):
+    df = tjsp.cjpg(
+        "usucapião", fonte="eproc", paginas=paginas,
+        data_julgamento_inicio="01/01/2020", data_julgamento_fim="31/12/2024",
+    )
+    assert df.empty
     assert len(responses.calls) == 0
 
 
@@ -328,6 +373,16 @@ def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
     assert sorted(p.name for p in pasta.iterdir()) == ["eproc", "esaj"]
     df = tjsp.cjpg_parse(pasta)
     assert df["fonte"].value_counts().to_dict() == {"eproc": 49, "esaj": 1}
+
+
+@responses.activate
+def test_parse_da_subpasta_do_eproc_passada_direto(tjsp, tmp_path):
+    _responder("cjsg/eproc_colegio_recursal.html")
+    pasta = Path(tjsp.cjsg_download(fonte="eproc", diretorio=tmp_path, **COLEGIO))
+    assert len(tjsp.cjsg_parse(pasta / "eproc")) == 38
+    retomada = tmp_path / "coleta"
+    tjsp.cjsg(fonte="eproc", retomada=str(retomada), **COLEGIO)
+    assert len(tjsp.cjsg_parse(retomada / "eproc")) == 38
 
 
 def test_parse_da_pasta_do_esaj_continua_como_antes(tjsp, mocker, tmp_path):

@@ -26,7 +26,12 @@ from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro, falha_vira_linha, repetir_resolve
 from ....core.http import HTTPScraper
 from ....utils.divisao_por_data import hoje
-from ....utils.pagination import baixar_com_retomada, e_pasta_de_retomada, tabela_da_retomada
+from ....utils.pagination import (
+    baixar_com_retomada,
+    e_pasta_de_retomada,
+    recusar_alem_do_teto,
+    tabela_da_retomada,
+)
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.download import pasta_da_chamada
 from .busca import (
@@ -171,6 +176,8 @@ class EprocTJSPMixin(HTTPScraper):
         integral = entrada.paginas_normalizadas is None and entrada.auto_chunk
 
         def baixar(retomada: Retomada | None) -> list[dict]:
+            if inicio is not None and fim is not None and fim < inicio:
+                return []  # o fim antes do piso: o eproc não tem decisão no intervalo
             if not integral:
                 return baixar_paginas_do_eproc(
                     self._pedir_ao_eproc, busca, inicio, fim, entrada.paginas_normalizadas,
@@ -244,6 +251,8 @@ class EprocTJSPMixin(HTTPScraper):
         caminho = Path(path)
         if caminho.is_file() and _MARCA_DO_EPROC in caminho.read_bytes():
             return self._ler_pasta_do_eproc(endpoint, caminho)
+        if caminho.is_dir() and caminho.name == "eproc":
+            return self._ler_pasta_do_eproc(endpoint, caminho)  # a subpasta do eproc, passada direto
         subpastas = [nome for nome in SUBPASTAS if (caminho / nome).is_dir()] if caminho.is_dir() else []
         if not subpastas:
             return com_fonte(ler_do_esaj(path), "esaj")
@@ -298,19 +307,28 @@ class EprocTJSPMixin(HTTPScraper):
         """A entrada validada pelo schema público, com ``fonte``, antes de qualquer pedido.
 
         A pasta de ``retomada`` só do eSAJ é recusada com ``fonte="eproc"`` ou
-        ``"ambos"``, que usam as subpastas ``esaj`` e ``eproc``.
+        ``"ambos"``, que usam as subpastas ``esaj`` e ``eproc``; o fim aberto
+        vem da subpasta ``eproc``, onde a primeira sessão o gravou. A página
+        além do teto do eproc é recusada aqui, antes da parte do eSAJ de
+        ``"ambos"``.
         """
+        retomada = kwargs.get("retomada")
+        no_eproc = dict(kwargs)
+        if retomada is not None:
+            recusar_pasta_do_esaj(Path(retomada))
+            no_eproc["retomada"] = Path(retomada) / "eproc"
         inp = apply_input_pipeline_search(
             self._schema_da_busca(endpoint),
             f"{type(self).__name__}.{endpoint}()",
             pesquisa=pesquisa,
             paginas=paginas,
-            kwargs=dict(kwargs),
+            kwargs=no_eproc,
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        if inp.retomada is not None:
-            recusar_pasta_do_esaj(Path(inp.retomada))
+        inp.retomada = retomada
+        if not inp.count_only:
+            recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{TRIBUNAL} eproc")
         return inp
 
     def _buscar_por_fonte(

@@ -226,7 +226,8 @@ class ColetaNoEproc:
                 )
                 levantar_coleta_parcial(ler, self.linhas, exc, lambda: mensagem)
             raise
-        self._avisar()
+        finally:
+            self._avisar()  # o corte e a divergência das folhas baixadas valem também na coleta parcial
         return self.linhas
 
     # ------------------------------------------------------------------ árvore

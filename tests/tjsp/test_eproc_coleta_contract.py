@@ -207,3 +207,18 @@ def test_falha_depois_de_uma_folha_entrega_o_parcial(coletar):
     with pytest.raises(ColetaParcialError) as erro:
         coletar(portal, DIA, DIA + timedelta(days=1))
     assert len(erro.value.resultado) == 90
+
+
+def test_coleta_parcial_avisa_o_pedaco_cortado_antes_da_falha(coletar):
+    # O primeiro dia não se parte (150, sem faceta com dois valores); no segundo, o portal repete um ID.
+    decisoes = _decisoes(150) + _decisoes(90, DIA + timedelta(days=1), inicio=150)
+    portal = PortalFalso(decisoes)
+    original = portal.ler
+
+    def ler(bruto, **kwargs):
+        portal.repetir_id = len(portal.pedidos) == 3
+        return original(bruto, **kwargs)
+
+    portal.ler = ler  # type: ignore[method-assign]
+    with pytest.warns(UserWarning, match=r"1 pedaço\(s\) passam de 100"), pytest.raises(ColetaParcialError):
+        coletar(portal, DIA, DIA + timedelta(days=1))
