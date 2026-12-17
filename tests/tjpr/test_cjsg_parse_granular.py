@@ -1,6 +1,7 @@
 """Granular characterization tests for the TJPR CJSG parser."""
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from types import SimpleNamespace
 
@@ -288,6 +289,16 @@ def test_decisao_sem_ementa_sai_ausente():
             assert "Decisão monocrática" in dados_td.get_text()
     assert df["ementa"].isna().sum() == 34
     assert not df["ementa"].str.contains("pendente de análise", na=False).any()
+
+
+def test_pagina_sem_ementa_pendente_nao_avisa():
+    """Página sem o aviso do portal não emite ``EmentaPendenteWarning``, que a suíte ignora."""
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        df = cjsg_parse([load_sample("tjpr", "cjsg/results_normal_page_01.html")])
+
+    assert not df.empty
+    assert not [aviso for aviso in avisos if issubclass(aviso.category, EmentaPendenteWarning)]
 
 
 @pytest.mark.parametrize(
