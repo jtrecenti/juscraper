@@ -491,8 +491,8 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
     pegando. Propaga em todo laço, como toda
     :class:`FalhaDeAutenticacaoError`: o token recusado vale para todo pedido
     seguinte. O 401 dos demais raspadores é a sessão que o portal abre (o
-    captcha do TJMG, a configuração da API do TJMT): vira a linha do item
-    (``http_401``) ou a coleta parcial, porque a chamada repetida abre outra.
+    captcha do TJMG): vira a linha do item (``http_401``) ou a coleta
+    parcial, porque a chamada repetida abre outra.
     """
 
     interrupcao = "do 401"

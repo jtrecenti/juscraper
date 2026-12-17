@@ -504,16 +504,19 @@ PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a grava
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
 
-def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: str) -> None:
+def registrar_rota_acordao(
+    tribunal: str, cenario: str, base_url: str, cposg: str, *, samples: Path = _SAMPLES_ROOT
+) -> None:
     """Registra no ``responses`` as páginas gravadas por ``capture_acordao_samples``.
 
     Cada arquivo de ``tests/<tribunal>/samples/acordao/<cenario>/`` vira a
     resposta da URL que o gerou, com os parâmetros conferidos. Página ``n`` de
     movimentações casa com o cursor gravado na página ``n - 1``. A resposta
     do ``verificarAcessoMovimentacao.do`` com a janela de senha sai com o 403
-    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`.
+    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`. ``samples`` troca a pasta ``tests/`` de onde
+    as páginas saem (o teste que as altera antes).
     """
-    pasta = _SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario
+    pasta = samples / tribunal / "samples" / "acordao" / cenario
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
@@ -552,6 +555,27 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
                     content_type=html,
                 )
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
+
+
+def registrar_rotas_acordao_por_numero(tribunal: str, base_url: str, cposg: str, cenarios: dict[str, str]) -> None:
+    """Registra vários cenários de :func:`registrar_rota_acordao`, com a busca escolhida pelo número.
+
+    ``cenarios`` leva cada número CNJ ao seu cenário. Cada cenário registra o
+    próprio ``search.do``; aqui eles dão lugar a um por número, que devolve o
+    ``search.html`` do cenário daquele número.
+    """
+    for cenario in cenarios.values():
+        registrar_rota_acordao(tribunal, cenario, base_url, cposg)
+    busca = f"{base_url}{cposg}search.do"
+    for resposta in [r for r in responses.mock.registered() if r.url == busca]:
+        responses.mock.remove(resposta)
+    for cnj, cenario in cenarios.items():
+        responses.add(
+            responses.GET, busca,
+            body=(_SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario / "search.html").read_bytes(),
+            content_type="text/html;charset=UTF-8",
+            match=[matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
+        )
 
 
 class PortalComTeto:

@@ -560,8 +560,10 @@ class EsajSearchScraper(HTTPScraper):
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto. Backend: ``assuntosTreeSelection.values``
                   (CSV).
-                * ``comarca`` (int | str | None): ID interno da comarca. Backend:
-                  ``cdComarca`` (single-value, não aceita lista).
+                * ``comarca`` (int | str | None): ID interno da comarca (uma
+                  só, não aceita lista). No TJMS e no TJSP, é o ``id`` de
+                  nível 1 de ``listar_varas()``. Backend:
+                  ``dados.comarcas[0].cdComarca``.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Backend:
                   ``secoesTreeSelection.values`` (CSV).

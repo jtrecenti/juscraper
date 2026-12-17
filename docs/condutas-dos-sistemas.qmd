@@ -72,13 +72,14 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
   - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
   - Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).
+  - Na busca de jurisprudência do TJAM, agravos internos e apelações aparecem julgados em 01/06/2004, sempre nesse dia, também em processos de 2024. A data vem assim no HTML da busca. Em 17/12/2026, foram 25 dos 150 resultados das três primeiras páginas de cinco buscas: 11 de 30 em "contrato bancário", 8 em "dano moral", 5 em "servidor público", 1 em "plano de saúde" e nenhum em "tráfico". Quem baixa o acórdão pelo número do processo e pela data de julgamento recebe o primeiro acórdão do processo a partir de 2004, que pode não ser o daquele julgamento quando o processo tem mais de um. Nos 14 processos com essa data baixados na sondagem, o PDF era o acórdão da linha.
 - **Janela máxima.** Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.
 
 **Por que passa despercebido.** "Nenhum resultado" ou "resultados fora do período" parecem respostas legítimas. A data impossível vem num campo preenchido.
 
 **O efeito na pesquisa.** Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.
 
-*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ); TJPA em `src/juscraper/courts/tjpa/client.py`.
+*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ), [#468](https://github.com/jtrecenti/juscraper/issues/468) (TJAM); TJPA em `src/juscraper/courts/tjpa/client.py`.
 
 ### Quantos resultados cabem numa página, e qual é a primeira
 
@@ -200,8 +201,9 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 - **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
 - **TRF3:** o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
+- **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo.
 
-*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475).
+*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098).
 
 ## 5. Respostas que mudam
 

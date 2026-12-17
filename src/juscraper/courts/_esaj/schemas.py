@@ -54,7 +54,7 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
 
     ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (single-value, backend ``cdComarca``).
+    ``int`` ou ``str`` (uma comarca só, backend ``dados.comarcas[0].cdComarca``).
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
@@ -219,7 +219,7 @@ class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
-    ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJSP) segue a movimentação do
+    ``baixar_acordaos_por_processo`` (TJAC, TJAL, TJAM e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
     assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
     valida a entrada por este schema antes do primeiro pedido.
@@ -244,7 +244,7 @@ class OutputBaixarAcordaosBase(BaseModel):
 
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
-    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC e TJAL).
+    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJAM).
 
     As do :class:`OutputCJSGEsaj`, mais as da base.
     """
