@@ -61,8 +61,19 @@ _FORA_DE_RESULTADOS = {nome: corpo for nome, corpo in _SEM_CONTAGEM.items() if "
 
 @pytest.fixture(scope="module")
 def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
-    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
-    return tjsp.cjpg('direito', paginas=range(1, 3))
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura.
+
+    A busca tem milhões de sentenças: vazia, é o zero falso do portal, que
+    sobreviveu às consultas de ``tentativas_no_zero`` (#1089), e não um
+    defeito do teste que a usa.
+    """
+    resultado = tjsp.cjpg('direito', paginas=range(1, 3))
+    if resultado.empty:
+        pytest.fail(
+            "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.qmd, "
+            "\"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\"); repita mais tarde"
+        )
+    return resultado
 
 
 @pytest.mark.integration
