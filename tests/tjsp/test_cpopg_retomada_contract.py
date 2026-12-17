@@ -1,9 +1,10 @@
-"""Contrato da retomada no ``cpopg`` do TJSP: cada processo vai para a pasta com as quatro tabelas.
+"""Contrato da retomada no ``cpopg`` do TJSP: cada processo vai para a pasta com as suas tabelas.
 
 O laço em disco de ``tjsp/_falhas.py`` passa, com ``retomada``, ao laço de
 itens comum (``consultar_em_lote``): cada processo é baixado numa pasta
-temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes`` e
-``peticoes_diversas``, que vão para a pasta da retomada (uma por arquivo,
+temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes``,
+``peticoes_diversas``, ``audiencias``, ``historico_classes``, ``incidentes`` e
+``delegacia``, que vão para a pasta da retomada (uma por arquivo,
 ``Retomada.gravar`` com as tabelas por nome), e o motivo da falha fica no
 índice dela, no lugar do ``falhas_download.json``.
 """
@@ -41,7 +42,10 @@ from tests.tjsp.test_cpopg_documentos_contract import (
     _registrar_processo,
 )
 
-TABELAS = ["basicos", "partes", "movimentacoes", "peticoes_diversas"]
+TABELAS = [
+    "basicos", "partes", "movimentacoes", "peticoes_diversas",
+    "audiencias", "historico_classes", "incidentes", "delegacia",
+]
 INVALIDO = "123"
 IDS = [CNJ_INEXISTENTE, INVALIDO, CNJ, CNJ_INCIDENTE]
 # As linhas de cada tabela, por processo de IDS: o processo lido tem as dele; o que falhou, só a de basicos.
@@ -361,7 +365,7 @@ def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:
 
 @responses.activate
 def test_cpopg_parse_abre_o_banco_da_pasta_uma_vez(tjsp, tmp_path, mocker):
-    """As quatro tabelas saem de uma leitura do banco (``tabelas_da_retomada``), e não de uma por tabela."""
+    """As tabelas saem de uma leitura do banco (``tabelas_da_retomada``), e não de uma por tabela."""
     _registrar(CNJ)
     pasta = tjsp.cpopg_download([CNJ], retomada=tmp_path / "retomada")
     validar = mocker.spy(retomada, "_banco_para_ler")

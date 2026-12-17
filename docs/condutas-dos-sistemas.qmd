@@ -265,6 +265,18 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe).
 
+### O sorteio do processo escondido no campo da data
+
+**O que o sistema faz.** Na página do processo do eSAJ, o campo da distribuição junta a data, a hora e o tipo de distribuição: "26/03/2026 às 09:32 - Direcionada". O tipo diz se o processo foi sorteado entre as varas ou se foi para uma vara certa, por prevenção, por dependência de outro processo ou por encaminhamento. Cada tribunal escreve o sorteio de um jeito: "Livre" no TJSP, onde a movimentação do mesmo processo diz "Distribuído Livremente (por Sorteio)", e "Sorteio" no TJAC. Nos processos sondados em dezembro de 2026 apareceram também "Prevenção" (TJAL), "Vinculada" (TJAM), "Encaminhamento" (TJCE), "Direcionada" e "Dependência", esta seguida do número do processo principal (TJSP). Na página de um incidente, o campo traz só a data e a hora.
+
+**Por que passa despercebido.** Quem lê o campo como data vê uma data. O tipo fica no fim do texto, e a conversão para data o descarta.
+
+**O efeito na pesquisa.** Pesquisas que comparam juízes partem de que o processo foi sorteado entre eles. Sem separar o tipo, o processo que foi para a vara de um processo anterior, por prevenção ou dependência, entra na amostra como sorteado. Como o nome do sorteio muda entre tribunais, uma regra escrita para um ("Livre") deixa de fora os de outro ("Sorteio").
+
+O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`), com o texto que o portal escreve, e mantém o campo inteiro em `data_distribuicao`.
+
+*Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; [#1088](https://github.com/jtrecenti/juscraper/issues/1088) (dezembro de 2026).
+
 ### Partes atrás do botão "Mais"
 
 **O que o sistema faz.** No primeiro grau do eSAJ, quando o processo tem muitas partes, a página mostra só as primeiras. As outras ficam escondidas até o clique em "Mais", numa segunda lista que repete as primeiras e traz o resto.
