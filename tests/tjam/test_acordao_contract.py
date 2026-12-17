@@ -22,7 +22,15 @@ import responses
 import juscraper as jus
 from juscraper.courts._esaj.acordao import ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
-from tests._helpers import PDF_FALSO, chamadas_para, load_sample, params_enviados, registrar_rota_acordao, url_enviada
+from tests._helpers import (
+    PDF_FALSO,
+    chamadas_para,
+    load_sample,
+    params_enviados,
+    registrar_rota_acordao,
+    registrar_rotas_acordao_por_numero,
+    url_enviada,
+)
 
 BASE = "https://consultasaj.tjam.jus.br/"
 CPOSG = "cposgcr/"
@@ -84,10 +92,7 @@ def test_processo_fora_da_consulta_publica(tjam):
 
 @responses.activate
 def test_baixar_acordaos_por_processo_devolve_caminho_e_motivo_por_linha(tjam):
-    for cenario in ("apelacao", "sem_informacoes"):
-        registrar_rota_acordao("tjam", cenario, BASE, CPOSG)
-    # Cada cenário registra o próprio search.do; a busca passa a escolher pelo número.
-    _rotear_busca_pelo_numero({APELACAO: "apelacao", SEM_INFORMACOES: "sem_informacoes"})
+    registrar_rotas_acordao_por_numero("tjam", BASE, CPOSG, {APELACAO: "apelacao", SEM_INFORMACOES: "sem_informacoes"})
     cjsg = pd.DataFrame(
         {
             "processo": [APELACAO, SEM_INFORMACOES],
@@ -109,18 +114,3 @@ def test_tjam_nao_oferece_a_rota_direta_do_cd_acordao(tjam):
     """``cjsg/getArquivo.do`` pede reCAPTCHA no TJAM: só a rota pela movimentação."""
     assert not hasattr(tjam, "baixar_acordao")
     assert not hasattr(tjam, "baixar_acordaos")
-
-
-def _rotear_busca_pelo_numero(cenarios: dict[str, str]) -> None:
-    """Troca os ``search.do`` registrados por um por número CNJ, com o sample do cenário dele."""
-    registrados = responses.mock.registered()
-    for resposta in [r for r in registrados if isinstance(r.url, str) and r.url.endswith("search.do")]:
-        responses.mock.remove(resposta)
-    for cnj, cenario in cenarios.items():
-        responses.add(
-            responses.GET,
-            f"{BASE}{CPOSG}search.do",
-            body=load_sample("tjam", f"acordao/{cenario}/search.html"),
-            content_type="text/html;charset=UTF-8",
-            match=[responses.matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
-        )
