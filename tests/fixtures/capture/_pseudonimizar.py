@@ -290,6 +290,8 @@ class Pseudonimizador:
 
     def __call__(self, texto: str) -> str:
         """``texto`` com os nomes trocados e os CPFs e OABs zerados."""
+        if not self.trocas:
+            return zerar_documentos(texto)
         partida = tem_tag_na_palavra(texto)
         for real in sorted(self.trocas, key=len, reverse=True):
             padrao = padrao_do_nome(real, tag_na_palavra=partida)
@@ -324,7 +326,8 @@ class Pseudonimizador:
             if not ocorrencias:
                 continue
             # Só os trechos neutros com a palavra são procurados no texto.
-            cobertos = _posicoes_dos_trechos(texto, (trecho for trecho in neutros if padrao.search(trecho)))
+            com_a_palavra = (trecho for trecho in neutros if padrao.search(trecho))
+            cobertos = _posicoes_dos_trechos(texto, com_a_palavra, partida=partida)
             if any(not any(ini <= i and f <= fim for ini, fim in cobertos) for i, f in ocorrencias):
                 sobras.append(palavra)
         return sobras
@@ -334,14 +337,13 @@ class Pseudonimizador:
 _TRECHO_MAXIMO = 300
 
 
-def _posicoes_dos_trechos(texto: str, trechos: Iterable[str]) -> list[tuple[int, int]]:
+def _posicoes_dos_trechos(texto: str, trechos: Iterable[str], *, partida: bool) -> list[tuple[int, int]]:
     """Onde cada um dos ``trechos`` inteiros aparece em ``texto``, com ou sem acento e em entidade HTML.
 
     Trecho de menos de quatro letras (o " da " entre tags) não conta: cobriria
     o pedaço de um sobrenome ("Almeida").
     """
     posicoes: list[tuple[int, int]] = []
-    partida = tem_tag_na_palavra(texto)
     for trecho in {trecho.strip() for trecho in trechos}:
         if len(trecho) < 4:
             continue
@@ -518,7 +520,10 @@ def nomes_antes_do_cpf(texto: str) -> list[str]:
     Fica de fora o que tem palavra de texto ("DUPLICIDADE DE CPF", numa ementa). O filtro é
     mais frouxo que o do texto livre: perto do CPF, o nome quase sempre é nome.
     """
-    nomes = (_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(html.unescape(texto)))
+    legivel = html.unescape(texto)
+    if not any(marca in legivel for marca in ("CPF", "C.P.F.", "CNPJ")):  # atalho: a busca é cara
+        return []
+    nomes = (_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(legivel))
     return [nome for nome in nomes if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split())]
 
 
@@ -571,6 +576,7 @@ _CONECTIVO = r"(?:d[aeo]s?|d'|e|di|del|du|van|von|der)"
 _NOME_NO_INICIO = re.compile(rf"^{_PALAVRA_DO_NOME}(?:[ \t\xa0]+(?:{_CONECTIVO}[ \t\xa0]+)*{_PALAVRA_DO_NOME})*")
 # Palavras que não são de nome e encerram o nome antes delas (o rótulo seguinte sem dois-pontos,
 # o cargo, a ementa em maiúsculas que vem depois do rótulo).
+_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
 _NAO_E_NOME = frozenset(
     {
         "APELANTE", "APELANTES", "APELADO", "APELADA", "APELADOS", "AGRAVANTE", "AGRAVADO", "AGRAVADA", "AUTOR",
@@ -593,8 +599,7 @@ _NAO_E_NOME = frozenset(
         "PELOS", "PELAS", "QUE", "NO", "NA", "NAS", "AO", "AOS", "OS", "AS", "UM", "UMA", "CUSTOS", "LEGIS", "DANO",
         "MORAL", "MATÉRIA", "MATERIA", "ABORDADA", "AUDITOR", "FISCAL", "CENTRAIS", "COLEGIADO", "RECURSAL",
         "JUIZADOS", "PRELIMINAR", "PRELIMINARES", "REPRESENTADO", "REPRESENTADA", "REPRESENTADOS", "NESTE", "ATO",
-        "LEGALMENTE", "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB",
-        "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO", "II", "III", "IV", "VI", "VII",
+        "LEGALMENTE", *_UF.split("|"), "II", "III", "IV", "VI", "VII",
         "VIII", "IX", "XI", "XII", "LV", "CPC", "CPP", "CDC", "CLT", "CID", "INCISO", "ALÍNEA", "ALINEA", "ANEXO",
         "ANEXOS", "FLS", "PROVIDO", "PROVIDA", "PROVIDOS", "DESPROVIDO", "DESPROVIDA", "PARCIALMENTE", "DANOS",
         "MANTIDO", "MANTIDA", "MANTIDOS", "CONFIGURADO", "CONFIGURADOS", "AFASTADO", "AFASTADA", "COBRANÇA",
@@ -615,9 +620,8 @@ _NAO_E_NOME = frozenset(
 _MARCA_DE_FIRMA = frozenset({"ME", "EPP", "EIRELI", "MEI"})
 # Fim de palavra de texto, não de nome ("RESPONSABILIDADE", "INDEFERIMENTO", "AUSÊNCIA", "ALEGAÇÃO").
 _FIM_QUE_NAO_E_DE_NOME = re.compile(
-    r"(?:DADE|MENTO|ÊNCIA|ENCIA|ÂNCIA|ANCIA|ISMO|ÇÕES|COES|IVEL|ÍVEL|SSÃO|SSAO|IVOS|IVAS)$|-LHE"
+    r"(?:DADE|MENTO|ÊNCIA|ENCIA|ÂNCIA|ANCIA|ISMO|ÇÃO|CAO|ÇÕES|COES|IVEL|ÍVEL|SSÃO|SSAO|IVOS|IVAS)$|-LHE"
 )
-_FIM_EM_CAO = re.compile(r"(?:ÇÃO|CAO)$")
 # Nomes com esses fins ("NASCIMENTO", "CONCEIÇÃO"), que continuam sendo nome.
 _NOMES_COM_FIM_DE_TEXTO = frozenset(
     {
@@ -669,8 +673,7 @@ def _parece_nome(nome: str) -> bool:
         maiuscula = palavra.upper().strip(".")
         if maiuscula in _NAO_E_NOME:
             return False
-        fim_de_texto = _FIM_QUE_NAO_E_DE_NOME.search(maiuscula) or _FIM_EM_CAO.search(maiuscula)
-        if fim_de_texto and maiuscula not in _NOMES_COM_FIM_DE_TEXTO:
+        if _FIM_QUE_NAO_E_DE_NOME.search(maiuscula) and maiuscula not in _NOMES_COM_FIM_DE_TEXTO:
             return False
     return True
 
@@ -753,17 +756,18 @@ _VERBO_DA_PARTE = re.compile(
 )
 
 
+_NOME_COMPOSTO = rf"{_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)*{_PALAVRA_DO_NOME})+"
 # Magistrado citado pelo cargo, que fica ("Relator: Des. FULANO", "Juíza de Direito Fulana").
 _MAGISTRADO = re.compile(
     r"(?i:\b(?:relator[a]?|rel\.|revisor[a]?|redator[a]?|vogal|presidente|desa?\.|desembargador(?:a|es|as)?|ju[íi]z[a]?"
     r"|ministr[oa]|min\.|magistrad[oa]|julgador[a]?)(?:\s*\([^()]{0,4}\))?"
     r"(?:\s+(?:de direito|federal|convocad[oa]|substitut[oa]|designad[oa]|para o ac[óo]rd[ãa]o))*\s*[:.,-]?\s*"
     r"(?:(?:des\.|desembargador[a]?|ju[íi]z[a]?|dr[aª]?\.?|min\.|ministr[oa])\s+)*)"
-    rf"({_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)*{_PALAVRA_DO_NOME})+)"
+    rf"({_NOME_COMPOSTO})"
 )
 # Magistrado que assina, com o cargo na linha de baixo ("FULANO DE TAL\nJuiz de Direito Relator").
 _MAGISTRADO_QUE_ASSINA = re.compile(
-    rf"^[ \t]*({_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)*{_PALAVRA_DO_NOME})+)[ \t]*\n\s*"
+    rf"^[ \t]*({_NOME_COMPOSTO})[ \t]*\n\s*"
     r"(?i:ju[íi]z[a]?|desembargador[a]?|relator[a]?|ministr[oa])\b",
     re.M,
 )
@@ -790,7 +794,6 @@ def neutro_jurisprudencia(texto: str) -> list[str]:
 
 
 # OAB sem o rótulo, depois do nome e de um travessão: "FULANA - SP246553-A", "FULANA – OAB/PA" fica com o OAB.
-_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
 _OAB_SEM_ROTULO = re.compile(rf"(\s[–—-]\s*(?:{_UF}))(\d{{3,7}})(?=-?[A-Z]?\b)")
 # Sigla da UF colada no número, em qualquer ponto (texto dos documentos do PDPJ).
 _OAB_DE_UF = re.compile(rf"\b({_UF})(\d{{4,7}})(?=-?[A-Z]?\b)")
@@ -1013,10 +1016,10 @@ class Familia:
 
     def cobre(self, caminho: Path) -> bool:
         """Se o sample em ``caminho`` é desta família."""
-        return _casa(caminho, self.padroes)
+        return casa_com(caminho, self.padroes)
 
 
-def _casa(caminho: Path, padroes: Iterable[str]) -> bool:
+def casa_com(caminho: Path, padroes: Iterable[str]) -> bool:
     """Se ``caminho`` (no repositório) casa com algum dos ``padroes`` relativos à raiz."""
     try:
         relativo = caminho.resolve().relative_to(REPO_ROOT).as_posix()
@@ -1105,7 +1108,10 @@ def neutro_do_sample(caminho: Path, texto: str) -> list[str]:
 
 def nomes_reais(caminho: Path, conteudo: bytes) -> list[str]:
     """Os nomes de pessoa física que ainda estão no sample (vazio quando ele está pseudonimizado)."""
-    partes, representantes = nomes_do_sample(caminho, conteudo)
+    return _pessoas(*nomes_do_sample(caminho, conteudo))
+
+
+def _pessoas(partes: Iterable[str], representantes: Iterable[str]) -> list[str]:
     return sorted({nome.strip() for nome in (*partes, *representantes) if not fica_no_sample(nome)})
 
 
@@ -1133,8 +1139,8 @@ def pseudonimizar_lote(
         if familias_de(caminho):
             pseudonimizar.continuar_depois_de(ler(conteudo)[0])
     pseudonimizar.adicionar(partes, representantes)
-    for caminho, conteudo in arquivos.items():
-        achadas, reps = nomes_do_sample(caminho, conteudo)
+    achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
+    for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     saida: dict[Path, bytes] = {}
@@ -1142,14 +1148,15 @@ def pseudonimizar_lote(
         if pdf_de_processo(caminho):
             saida[caminho] = trocar_pdf(conteudo)
             continue
-        if not familias_de(caminho):
+        familias = familias_de(caminho)
+        if not familias:
             saida[caminho] = conteudo
             continue
         texto, encoding = ler(conteudo)
-        for familia in familias_de(caminho):
+        for familia in familias:
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
-        frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias_de(caminho)) else ()
+        frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
         sobras = (
             pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), (*ignorar, *frequentes))
             if pseudonimizar.trocas
@@ -1158,7 +1165,8 @@ def pseudonimizar_lote(
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
         novo = trocado.encode(encoding)
-        reais = nomes_reais(caminho, novo)
+        # Sem mudança, os nomes do sample são os já achados.
+        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
         if reais:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
         saida[caminho] = novo
@@ -1178,7 +1186,7 @@ PDFS_DE_PROCESSO = (
 
 def pdf_de_processo(caminho: Path) -> bool:
     """Se ``caminho`` é PDF de peça, de sentença ou de inteiro teor, que vira o :func:`pdf_ficticio`."""
-    return _casa(caminho, PDFS_DE_PROCESSO)
+    return casa_com(caminho, PDFS_DE_PROCESSO)
 
 
 def trocar_pdf(conteudo: bytes) -> bytes:

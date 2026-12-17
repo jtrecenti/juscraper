@@ -11,18 +11,17 @@ nenhum sample.
 from __future__ import annotations
 
 import re
-from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
 
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.courts.tse.download import extrair_pdf
 from tests.fixtures.capture._pseudonimizar import (
     FAMILIAS,
     MARCA_DO_PDF_FICTICIO,
     NOMES_FREQUENTES,
-    REPO_ROOT,
     Pseudonimizador,
+    casa_com,
     familias_de,
     fica_no_sample,
     nomes_antes_da_oab,
@@ -86,21 +85,20 @@ def test_todo_sample_tem_familia_ou_motivo() -> None:
         for caminho in SAMPLES
         if not familias_de(caminho)
         and not pdf_de_processo(caminho)
-        and not any(fnmatch(caminho.resolve().relative_to(REPO_ROOT).as_posix(), padrao) for padrao in SEM_PESSOAS)
+        and not casa_com(caminho, SEM_PESSOAS)
     ]
     assert sem_guarda == []
 
 
 @pytest.mark.parametrize("padrao", SEM_PESSOAS)
 def test_cada_padrao_sem_pessoas_casa_com_samples(padrao: str) -> None:
-    assert any(fnmatch(caminho.resolve().relative_to(REPO_ROOT).as_posix(), padrao) for caminho in SAMPLES)
+    assert any(casa_com(caminho, [padrao]) for caminho in SAMPLES)
 
 
 @pytest.mark.parametrize("caminho", COBERTOS, ids=_id)
 def test_sample_das_familias_esta_pseudonimizado(caminho: Path) -> None:
     conteudo = caminho.read_bytes()
-    assert nomes_reais(caminho, conteudo) == []
-    # Passar de novo pelo helper não muda nada: CPF e OAB zerados, texto livre cortado.
+    # Passar de novo pelo helper não muda nada (o lote reprova o nome real que o extrator acha).
     assert pseudonimizar_lote({caminho: conteudo})[caminho] == conteudo, (
         f"rode: python -m tests.fixtures.capture._pseudonimizar {_id(caminho)}"
     )
@@ -120,7 +118,7 @@ def test_pdf_de_processo_e_o_ficticio(caminho: Path) -> None:
     conteudo = caminho.read_bytes()
     assert MARCA_DO_PDF_FICTICIO in conteudo
     # O inteiro teor do TSE vem dentro de um envelope multipart.
-    assert tem_cabecalho_pdf(conteudo, max(conteudo.find(b"%PDF-"), 0))
+    assert extrair_pdf(conteudo) is not None
 
 
 # O único módulo que grava o arquivo: o próprio helper.
