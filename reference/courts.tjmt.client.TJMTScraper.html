@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -235,7 +235,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmt.client.TJMTScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjmt.client.TJMTScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).</p>
-<p>Delega para <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code>cjsg_download</code></a> e <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse"><code>cjsg_parse</code></a>. Na primeira busca de cada instância, lê a configuração pública do portal (URL da API e token) nos scripts de <code>jurisprudencia.tjmt.jus.br</code> e a reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou 403), lê a configuração de novo e repete a consulta; se a recusa persistir, propaga <code>requests.HTTPError</code> ou <code>RetryExhaustedError</code>.</p>
+<p>Delega para <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code>cjsg_download</code></a> e <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse"><code>cjsg_parse</code></a>. Consulta a API sem token: desde dezembro de 2026, o portal não o publica e a API responde sem ele. Se a API recusar a consulta (HTTP 401 ou 403), lê a configuração pública do portal (URL da API e, se houver, token) nos scripts de <code>jurisprudencia.tjmt.jus.br</code>, repete a consulta e reutiliza a configuração nas buscas seguintes da instância; se a recusa persistir, propaga <code>requests.HTTPError</code> ou <code>RetryExhaustedError</code>.</p>
 <p>A API devolve no máximo os 10.000 primeiros resultados de uma consulta; páginas além desse teto respondem HTTP 500. Com <code>paginas=None</code>, a busca maior é dividida por data de publicação e vem inteira (ver <code>auto_chunk</code>).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -299,7 +299,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>TJMTConfigError</code></td>
-<td>A configuração pública do portal não foi encontrada ou aponta para outra API.</td>
+<td>Depois de um 401/403 da API, a configuração pública do portal não foi encontrada ou aponta para outra API.</td>
 </tr>
 <tr class="odd">
 <td></td>
