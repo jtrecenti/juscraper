@@ -35,7 +35,6 @@ RODADAS_ANTES_DE_DESISTIR = 3
 # Razão parser / parse puro do lxml de cada caso: a maior mediana medida em 14/12/2026 no Mac
 # (Python 3.15) e nos runners do GitHub (Python 3.11, 3.13 e 3.15, com e sem a suíte rodando junto).
 # Com a cobertura (perna 3.13 do CI), a razão sobe 1,2 a 1,5 vez e fica abaixo do limite.
-# Medidas pelo relógio de parede; sem carga, o tempo de CPU deu a mesma razão (17/12/2026, Mac).
 RAZAO_BASE: dict[str, float] = {
     "tjms_cjsg": 3.0,
     "stm_cjsg": 3.0,
@@ -43,13 +42,6 @@ RAZAO_BASE: dict[str, float] = {
     "tjsp_cposg": 4.4,
     "trf6_cpopg": 1.6,
 }
-
-
-# O tempo de CPU da thread não conta a espera fora da CPU, que com a máquina carregada estica o relógio
-# de parede do parser mais que o do lxml (17/12/2026: até 4,6 vezes a base, contra 1,4 com a CPU). No
-# Windows, o ``thread_time`` (``GetThreadTimes``) anda em passos de ~15,6 ms, maiores que as medidas, e fica
-# o de parede.
-_RELOGIO = time.perf_counter if sys.platform == "win32" else time.thread_time
 
 
 @dataclass(frozen=True)
@@ -93,7 +85,7 @@ def _caso(nome: str) -> Caso:
 
 
 def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> float:
-    """Menor tempo do parser / menor tempo do parse puro (``_RELOGIO``), com as duas medidas alternadas e o GC parado.
+    """Menor tempo de CPU do parser / menor do parse puro, com as duas medidas alternadas e o GC parado.
 
     Para antes das ``rodadas`` quando, depois de ``RODADAS_ANTES_DE_DESISTIR``,
     a razão passa de ``desiste_acima_de``: a travessia quadrática leva segundos
@@ -106,12 +98,12 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     gc.disable()
     try:
         for _ in range(rodadas):
-            inicio = _RELOGIO()
+            inicio = time.thread_time()
             caso.parser()
-            meio = _RELOGIO()
+            meio = time.thread_time()
             lxml.html.document_fromstring(caso.html)
             do_parser.append(meio - inicio)
-            da_regua.append(_RELOGIO() - meio)
+            da_regua.append(time.thread_time() - meio)
             if len(do_parser) >= RODADAS_ANTES_DE_DESISTIR and min(do_parser) / min(da_regua) > desiste_acima_de:
                 break
     finally:
@@ -119,6 +111,9 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     return min(do_parser) / min(da_regua)
 
 
+# O tempo de CPU da thread não conta a espera fora da CPU (docs/_dev/leitura-de-html.md). No Windows, ele
+# anda em passos de ~15,6 ms, maiores que as medidas, e as pernas de Linux e macOS já pegam a regressão.
+@pytest.mark.skipif(sys.platform == "win32", reason="thread_time do Windows anda em passos de ~15,6 ms")
 @pytest.mark.parametrize("nome", list(RAZAO_BASE))
 def test_parser_nao_volta_a_ficar_lento(nome):
     caso = _caso(nome)
