@@ -199,7 +199,7 @@ def test_cpopg_download_pecas_grava_pdf(tmp_path) -> None:
 def test_cpopg_erro_ao_gravar_peca_encerra_o_lote(tmp_path, mocker) -> None:
     """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo.
 
-    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    O erro de gravação encerra o lote (matriz de falhas de ``docs/_dev/falhas.md``):
     o 2º CNJ sai com o mesmo motivo, sem pedido. A gravação que falha no meio
     não deixa arquivo truncado nem apaga a cópia de uma coleta anterior.
     """

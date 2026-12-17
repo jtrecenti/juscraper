@@ -245,7 +245,8 @@ def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
     assert (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.pagina, erro.value.url) == (
         "Erro", "Falcao", 2, resp.url,
     )
-    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    # O texto interno do backend fica fora da mensagem, na resposta
+    # (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
     assert "For input string" not in str(erro.value)
     assert erro.value.response is resp
     assert isinstance(erro.value, BuscaRecusadaError)

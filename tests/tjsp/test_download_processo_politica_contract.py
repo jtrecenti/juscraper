@@ -1,7 +1,6 @@
 """Mesma política de falhas e novas tentativas no download ``cpopg`` e ``cposg`` do TJSP.
 
-Guarda da definição de pronto em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas
-por linha e coleta parcial** > **Download cpopg e cposg do eSAJ**: cada caso
+Guarda da definição de pronto em ``docs/_dev/esaj.md`` > **Download cpopg e cposg do eSAJ**: cada caso
 roda nos dois graus, e uma diferença entre eles reprova aqui.
 """
 import json
@@ -198,7 +197,7 @@ def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(gr
 @pytest.mark.parametrize("erro", [AttributeError("atributo"), KeyError("chave"), TypeError("tipo")])
 @responses.activate
 def test_erro_do_raspador_vira_resposta_inesperada_e_o_lote_segue(grau, tmp_path, mocker, erro):
-    """Erro do raspador é falha da linha nos dois graus (matriz de falhas do ``CONTRIBUTING.md``).
+    """Erro do raspador é falha da linha nos dois graus (matriz de falhas de ``docs/_dev/falhas.md``).
 
     Antes, o ``AttributeError``, o ``KeyError`` e o ``TypeError`` encerravam o
     lote; agora o CNJ sai ``resposta_inesperada`` no registro, sem nova busca,

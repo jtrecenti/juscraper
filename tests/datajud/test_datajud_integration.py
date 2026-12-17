@@ -10,7 +10,7 @@ O cluster do DataJud recusa buscas quando a fila enche (HTTP 429 com
 ``es_rejected_execution_exception``, timeout ou shards rejeitados), às vezes por
 mais de 40 minutos. O teste falha nesse caso, sem ``xfail``: falha externa
 aparece como falha, e a execução completa do workflow ``Integração`` a registra
-na issue ``tribunal-quebrado`` (ver ``CONTRIBUTING.md`` > **Estado-alvo da integração e
+na issue ``tribunal-quebrado`` (ver ``docs/_dev/integracao.md`` > **Estado-alvo da integração e
 definição de pronto**).
 
 ``JUSCRAPER_DATAJUD_API_KEY`` troca a chave padrão quando o CNJ a recusa (HTTP
