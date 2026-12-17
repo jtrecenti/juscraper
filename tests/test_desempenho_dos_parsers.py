@@ -1,8 +1,9 @@
 """Guarda de desempenho dos parsers HTML pesados (#1061).
 
-Cada caso mede, alternando na mesma rodada, o parser e o parse puro do mesmo
-HTML por ``lxml.html.document_fromstring``, e reprova quando a razão entre os
-dois passa de ``MARGEM`` vezes a razão-base do caso (``RAZAO_BASE``). O que a
+Cada caso mede, alternando na mesma rodada, o tempo de CPU do parser e o do
+parse puro do mesmo HTML por ``lxml.html.document_fromstring``, e reprova
+quando a razão entre os dois passa de ``MARGEM`` vezes a razão-base do caso
+(``RAZAO_BASE``). O que a
 guarda mede, os números e o que fazer quando ela reprova estão em
 ``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
 """
@@ -10,6 +11,7 @@ guarda mede, os números e o que fazer quando ela reprova estão em
 import gc
 import math
 import re
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -41,6 +43,12 @@ RAZAO_BASE: dict[str, float] = {
     "tjsp_cposg": 4.4,
     "trf6_cpopg": 1.6,
 }
+
+
+# O tempo de CPU da thread não conta a espera fora da CPU, que com a máquina carregada estica o relógio
+# de parede do parser mais que o do lxml (17/12/2026: até 4,6 vezes a base, contra 1,4 com a CPU). No
+# Windows, o ``thread_time`` anda em passos de ~15,6 ms, maiores que as medidas, e fica o de parede.
+_RELOGIO = time.perf_counter if sys.platform == "win32" else time.thread_time
 
 
 @dataclass(frozen=True)
@@ -84,7 +92,7 @@ def _caso(nome: str) -> Caso:
 
 
 def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> float:
-    """Menor tempo do parser / menor tempo do parse puro, com as duas medidas alternadas e o GC parado.
+    """Menor tempo do parser / menor tempo do parse puro (``_RELOGIO``), com as duas medidas alternadas e o GC parado.
 
     Para antes das ``rodadas`` quando, depois de ``RODADAS_ANTES_DE_DESISTIR``,
     a razão passa de ``desiste_acima_de``: a travessia quadrática leva segundos
@@ -97,12 +105,12 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     gc.disable()
     try:
         for _ in range(rodadas):
-            inicio = time.perf_counter()
+            inicio = _RELOGIO()
             caso.parser()
-            meio = time.perf_counter()
+            meio = _RELOGIO()
             lxml.html.document_fromstring(caso.html)
             do_parser.append(meio - inicio)
-            da_regua.append(time.perf_counter() - meio)
+            da_regua.append(_RELOGIO() - meio)
             if len(do_parser) >= RODADAS_ANTES_DE_DESISTIR and min(do_parser) / min(da_regua) > desiste_acima_de:
                 break
     finally:
