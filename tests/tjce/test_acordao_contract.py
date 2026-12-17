@@ -4,8 +4,7 @@ As linhas vêm do parser do cjsg sobre a captura real
 ``samples/cjsg/results_normal_page_01.html``. ``cjsg/getArquivo.do`` devolve o
 PDF direto (corpo sintético, porque nada lê o PDF) ou, para código que não
 existe, a página real ``samples/acordao/arquivo_nao_localizado.html``. O pedido
-leva ``casChecked=true``, como em todo tribunal da rota; o TJCE serve o PDF
-com ou sem ele (sonda de 2026-12-16).
+leva ``casChecked=true``, como em todo tribunal da rota (ver o módulo).
 """
 
 from functools import cache

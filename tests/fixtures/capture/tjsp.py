@@ -62,6 +62,8 @@ from ._util import (
 logger = logging.getLogger(__name__)
 
 ESAJ_BASE = "https://esaj.tjsp.jus.br/"
+# O ``cd_acordao`` da primeira linha de cjsg/single_page.html, para a página do CAS de getArquivo.do.
+ACORDAO_SEM_CASCHECKED = "20401626"
 # Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
 OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
@@ -542,7 +544,9 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, "20401626")
+    capture_getarquivo_sem_caschecked(
+        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED
+    )
 
 
 def capture_verificar_acesso_nao_listado() -> None:

@@ -5,13 +5,11 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 ``tests/tjce/test_acordao_contract.py``. Aqui fica o que é do TJMS: a URL do
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
-Desde dezembro de 2026, ``cjsg/getArquivo.do`` só devolve o PDF com
-``casChecked=true``; sem ele, devolve a página de desvio ao login do CAS
-(``samples/acordao/getarquivo_sem_caschecked.html``, de
-``tests/fixtures/capture/tjms.py``), como o TJSP. O corpo do PDF é
-:data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A outra
-resposta que não é PDF é a página real de reCAPTCHA que a mesma rota devolve
-no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
+O pedido leva ``casChecked=true`` (ver o módulo; a página que o TJMS serve sem
+ele está em ``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+:data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A resposta
+que não é PDF é a página real de reCAPTCHA que a mesma rota devolve no TJAC
+(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 """
 
 from pathlib import Path
@@ -31,7 +29,6 @@ from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "122903", "0"
 RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
-SEM_CASCHECKED = ("tjms", "acordao/getarquivo_sem_caschecked.html")
 
 
 def _cjsg():
@@ -62,14 +59,6 @@ def test_cjsg_traz_cd_acordao_e_cd_foro():
     assert (linha.cd_acordao, linha.cd_foro) == (CD_ACORDAO, CD_FORO)
 
 
-def test_sem_caschecked_o_portal_redireciona_para_a_url_com_ele():
-    """O sample prova a premissa: sem login no CAS, a página manda para a URL com ``casChecked=true``."""
-    pagina = load_sample_bytes(*SEM_CASCHECKED).decode()
-
-    assert not pagina.lstrip().startswith("%PDF")
-    assert f"/cjsg/getArquivo.do?cdAcordao={CD_ACORDAO}&cdForo={CD_FORO}&casChecked=true" in pagina
-
-
 @responses.activate
 def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
     _registrar()
@@ -86,18 +75,6 @@ def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
 @responses.activate
 def test_baixar_acordao_recusa_pagina_de_captcha(tjms, tmp_path):
     _registrar(body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
-
-    with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
-        tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
-
-    assert erro.value.motivo == "nao_pdf"
-    assert not list(tmp_path.rglob("*.pdf"))
-
-
-@responses.activate
-def test_baixar_acordao_recusa_a_pagina_do_cas(tjms, tmp_path):
-    """Se o portal deixar de aceitar o ``casChecked``, a página do CAS não vira PDF."""
-    _registrar(body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
 
     with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
         tjms.baixar_acordao(CD_ACORDAO, CD_FORO)

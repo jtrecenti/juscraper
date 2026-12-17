@@ -1,7 +1,8 @@
-"""``capture_getarquivo_sem_caschecked`` dos scripts de captura: só a página do CAS é gravada.
+"""A página do CAS que ``cjsg/getArquivo.do`` serve sem ``casChecked`` no TJSP e no TJMS.
 
-A página é a que ``cjsg/getArquivo.do`` serve sem ``casChecked`` no TJSP e no
-TJMS; o sample de cada um é o que a função gravou.
+O sample de cada tribunal prova a premissa de
+:mod:`juscraper.courts._esaj.acordao_cjsg` (o próprio eSAJ manda para a URL com
+``casChecked=true``), e ``capture_getarquivo_sem_caschecked`` só grava essa página.
 """
 from __future__ import annotations
 
@@ -11,13 +12,14 @@ from unittest.mock import MagicMock
 import pytest
 import responses
 
+from juscraper.core.download import tem_cabecalho_pdf
 from tests._helpers import PDF_FALSO, load_sample_bytes
-from tests.fixtures.capture import _util
+from tests.fixtures.capture import _util, tjms, tjsp
 
 SEM_CASCHECKED = "acordao/getarquivo_sem_caschecked.html"
 TRIBUNAIS = pytest.mark.parametrize(
     ("tribunal", "base", "cd_acordao"),
-    [("tjsp", "https://esaj.tjsp.jus.br/", "20401626"), ("tjms", "https://esaj.tjms.jus.br/", "122903")],
+    [(m.__name__.rsplit(".", 1)[-1], m.ESAJ_BASE, m.ACORDAO_SEM_CASCHECKED) for m in (tjsp, tjms)],
 )
 
 
@@ -26,6 +28,14 @@ def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     mock = MagicMock()
     monkeypatch.setattr(_util, "dump", mock)
     return mock
+
+
+@TRIBUNAIS
+def test_sem_caschecked_o_portal_redireciona_para_a_url_com_ele(tribunal: str, base: str, cd_acordao: str) -> None:
+    pagina = load_sample_bytes(tribunal, SEM_CASCHECKED)
+    assert not tem_cabecalho_pdf(pagina)
+    assert f"{base}sajcas/verificarLogin.js".encode() in pagina
+    assert f"/cjsg/getArquivo.do?cdAcordao={cd_acordao}&cdForo=0&casChecked=true".encode() in pagina
 
 
 def _capturar(tribunal: str, base: str, cd_acordao: str) -> None:
