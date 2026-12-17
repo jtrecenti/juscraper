@@ -72,7 +72,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJSP `cjsg` e `cjpg` (com `cjsg_download`, `cjpg_download` e `count_only`): o limite de 120 caracteres de `pesquisa` passa para os schemas `InputCJSGTJSP` e `InputCJPGTJSP`, e a recusa continua `QueryTooLongError`, antes de qualquer requisição. Montar o schema direto (`InputCJSGTJSP(pesquisa=...)`) também levanta `QueryTooLongError`; o `model_validate` levanta `ValidationError`, com o `QueryTooLongError` em `errors()[0]["ctx"]["error"]`. `InputCJPGTJSP` deixa de ser o mesmo objeto que `InputCJPGEsaj` e passa a subclasse dele, com o limite (o TJMS segue sem limite). No `cjpg`, o termo acima de 120 caracteres com um argumento desconhecido passa a levantar `QueryTooLongError`, como já fazia o `cjsg`, e não `TypeError`.
 - TJMT `cjsg` e `cjsg_download`: `tipo_processo` passa a ser anotado como `Literal["Criminal", "Civel", "Cível"]` (no schema `InputCJSGTJMT` e nas assinaturas), com os mesmos valores aceitos; `""` continua sem filtrar e vira `None` no schema. O valor fora da lista continua `ValidationError`, com a mensagem do `Literal` (`Input should be 'Criminal', 'Civel' or 'Cível'`) no lugar de `tipo_processo desconhecido: <valor>.`.
 - PDPJ (`existe` com lista, `cpopg`, `documentos`, `movimentos` e `partes`) e `baixar_acordaos_por_processo` do eSAJ (TJAC, TJAL e TJSP): quando alguma falha é `nao_encontrado`, o aviso agregado diz, logo depois da lista de falhas, que sinal da fonte deu esse motivo. Na PDPJ, o 404 no endpoint do processo ou o 500 com 404 na pesquisa por `numeroProcesso`; no eSAJ, a consulta pública que não mostra o número, que pode não existir ou estar em segredo de justiça, como já dizia o aviso do `cpopg` e do `cposg` do TJSP, onde essa frase passa para o mesmo lugar, antes de "Eles saem na tabela basicos" (ou equivalente).
-- **BREAKING:** TRF1 `cpopg`, `cpopg_download` e `cpopg_parse` passam à API JSON da consulta pública do PJe (`pje1g-consultapublica.trf1.jus.br/consultapublica/api`), a mesma aplicação que o TRF3 adotou na 0.6.0, com o fluxo e as colunas do TRF3. Em novembro de 2026 o TRF1 tirou do ar o portal JSF (`.../ConsultaPublica/listView.seam` e o detalhe respondem 404), e todo CNJ saía como linha só com `id_cnj`; como o formato antigo não existe mais, as quebras vêm sem ciclo de aviso, salvo os dois nomes em `Deprecated`:
+- **BREAKING:** TRF1 `cpopg`, `cpopg_download` e `cpopg_parse` passam à API JSON da consulta pública do PJe (`pje1g-consultapublica.trf1.jus.br/consultapublica/api`), a mesma aplicação que o TRF3 adotou na 0.6.0, com o fluxo e as colunas do TRF3. Em novembro de 2026 o TRF1 tirou do ar o portal JSF (`.../ConsultaPublica/listView.seam` e o detalhe respondem 404), e todo CNJ saía como linha só com `id_cnj`; como o formato antigo não existe mais, as quebras vêm sem ciclo de aviso:
   - `cpopg_download` devolve, por CNJ, o dicionário com os envelopes JSON da API (chaves `busca`, `dados`, `poloAtivo`, `poloPassivo`, `outrosInteressados`, `movimentacoes` e `documentos`) no lugar do HTML do detalhe, e `cpopg_parse` recebe esses dicionários no parâmetro `brutos`. HTML salvo do portal antigo levanta `TypeError`; para migrar, baixe de novo com `cpopg_download`.
   - `cpopg(..., download_pecas=True)` grava `<diretorio>/<cnj>/<id>.pdf` (antes `<id>.html`), e o `id` de `documentos` e do nome do arquivo passa a ser o token opaco da API, no lugar do `idProcessoDoc` do PJe.
   - Colunas: entram `orgao_julgador_colegiado` e `outros_interessados`, e a ordem passa a ser `id_cnj`, `processo`, `classe`, `assunto`, `data_distribuicao`, `orgao_julgador`, `orgao_julgador_colegiado`, `jurisdicao`, `endereco_orgao`, `polo_ativo`, `polo_passivo`, `outros_interessados`, `movimentacoes`, `documentos` e `motivo_falha`. O formato dos itens de `polo_ativo`, `polo_passivo`, `movimentacoes` e `documentos` é o do TRF3 (ver as quebras do TRF3 na 0.6.0); quem lê as colunas por posição precisa passar a ler por nome.
@@ -116,19 +116,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Falcão `listar_decisoes` e `listar_decisoes_download` e STF `listar_decisoes` e `contar_decisoes`: a busca que o backend recusa com uma mensagem passa a levantar `BuscaRecusadaError` (de `juscraper.core.exceptions`), a classe dos demais portais, com a mensagem do backend em `.mensagem_do_portal`. No Falcão, vale para o 403 JSON com `userMessage` (em 05/12/2026, a página além do 200º documento, ao usuário não autenticado) e para o 400 JSON com `userMessage`, que levanta a subclasse `BuscaRecusadaPeloBackendError` (`from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError`); no STF, para o 403 com `detail` (limite de documentos por consulta). Nada deixa de ser capturado: `BuscaRecusadaError` é `ValueError`, o erro que o 403 levantava, e `BuscaRecusadaPeloBackendError` também é `requests.HTTPError`, o erro do 400, com a resposta em `.response` e o mesmo `motivo_falha` (`http_400`). Muda o texto da mensagem, que passa ao formato comum (`Falcao pesquisa: o portal recusou a busca: "<mensagem do backend>"`); o detalhe técnico do backend (`developerMessage`) continua fora dela, em `erro.response`. O 400 passageiro (`FalhaPassageiraDoBackendError`) não é recusa e não muda.
 - Divisão por data (`auto_chunk`) no `cjsg` de TJBA, TJMG, TJMT, TJPA, TJPB, TJPE e TJRO, no `listar_comunicacoes` do ComunicaCNJ e no `listar_decisoes` e `listar_decisoes_download` do Falcão: os dias que sozinhos passam do teto saem num `UserWarning` só, ao fim da coleta (e antes do `ColetaParcialError`, quando ela para), com o número de dias, a contagem de cada um (até 10 dias, e "e mais N") e quantos resultados ficaram de fora, em vez de um aviso por dia. Com o limite de 200 documentos do Falcão, um termo amplo soltava centenas de avisos. O aviso da primeira divisão passa a terminar, em todos esses portais, com a dica de `retomada=<pasta>`, que continua a coleta interrompida sem pedir de novo as páginas recebidas; antes, só o Falcão a dava, junto do bloqueio de IP, que continua só nele. Quem filtra esses avisos pelo texto antigo (`o dia ... tem N resultados`) precisa trocar o padrão.
 
-### Deprecated
-
-- TRF1 `cpopg_parse`: `htmls`, o nome do primeiro parâmetro no portal JSF, passa a ser alias deprecado de `brutos` e emite `DeprecationWarning`; passar os dois levanta `ValueError`. O conteúdo precisa ser o dicionário que `cpopg_download` devolve agora (ver `Changed`). Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0.
-
-  | Nome antigo | Nome canônico |
-  | --- | --- |
-  | `htmls` | `brutos` |
-
-- TRF1 (construtor e `jus.scraper("trf1", ...)`): `max_renovacoes_falhas_seguidas` deixa de ter efeito, porque a API JSON não usa a sessão do PJe que ele limitava, e passa a ser aceito só com `DeprecationWarning`. Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto.
-
-- `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
-
 ### Removed
+
+- **BREAKING:** TRF1 `cpopg_parse` aceita `brutos` no lugar de `htmls`. Retire também `max_renovacoes_falhas_seguidas` do construtor e de `jus.scraper("trf1", ...)`, inclusive na quarta posição. A API JSON dispensa a renovação da sessão do portal antigo. Os nomes antigos e a quarta posição levantam `TypeError`.
+- **BREAKING:** saiu `juscraper.utils.sanitize_filename`, sem substituto. Se precisar da mesma transformação, copie a função da versão anterior para o seu projeto.
+- Saiu o módulo `juscraper.utils.deprecacao` com os auxiliares de transição de parâmetros.
 
 - **BREAKING:** STF `listar_decisoes` e Falcão `listar_decisoes`/`listar_decisoes_download`: removidos os parâmetros `checkpoint_dir` e `resume` e o suporte às pastas de checkpoint da 0.6.0 (`manifest.json` com `version` 1). Use `retomada=<pasta>`, que grava no motor comum em SQLite (`retomada.sqlite`) e retoma automaticamente quando a pasta guarda a mesma busca.
 
@@ -176,7 +168,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | TJSC `cjsg` | `campo="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
   | TJPA `cjsg` | `query_scope` | `buscar_em` |
   | STF `listar_decisoes`/`contar_decisoes`, TJDFT `cjsg` | `inteiro_teor=False` / `True` | `buscar_em="ementa"` / `"inteiro_teor"` |
-  | TRF3 `cpopg_parse` | `htmls` | `brutos` |
+  | TRF1 e TRF3 `cpopg_parse` | `htmls` | `brutos` |
 
   Cada linha vale também para o `*_download` do método. Valores antigos, agora `ValidationError`:
 
@@ -202,7 +194,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
   | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
 
-  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`, e o argumento `sentinel` de `resolve_deprecated_alias` passa a se chamar `nao_setado` (`sentinel` é nome embutido no Python 3.15).
+  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params`, `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
 
 ### Fixed
 

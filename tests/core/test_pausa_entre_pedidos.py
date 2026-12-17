@@ -101,7 +101,6 @@ HELPER_DO_RELOGIO = "_helpers.py"
 #: O da instância é o de ``core/http.py``; os demais separam outra coisa, e o raspador não cria um segundo.
 INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
     ("core/http.py", "_intervalo"): "o da instância: todos os pedidos do raspador",
-    ("core/failures.py", "intervalo"): "o do lote de consultas, de uma chamada",
     ("utils/divisao_por_data.py", "_entre_paginas"): "o da coleta dividida por data, de uma chamada",
     ("courts/stf/_coleta.py", "_entre_buscas"): "o da coleta integral do STF, de uma chamada",
     ("courts/_pje_api/base.py", "_intervalo_pecas"): "o das peças, separado dos pedidos da busca",
