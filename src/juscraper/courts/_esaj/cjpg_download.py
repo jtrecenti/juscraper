@@ -257,7 +257,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
             resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
         consultas += 1
     if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
-        _avisar_zero_demorado(consultas, _segundos(resposta))
+        _avisar_zero_demorado(consultas, _segundos(resposta), data_inicio, data_fim)
     return resposta
 
 
@@ -277,10 +277,12 @@ def _segundos(resposta: requests.Response) -> float:
     return resposta.elapsed.total_seconds()
 
 
-def _avisar_zero_demorado(consultas: int, ultima: float) -> None:
+def _avisar_zero_demorado(consultas: int, ultima: float, data_inicio: str | None, data_fim: str | None) -> None:
     vezes = "uma vez" if consultas == 1 else f"em {consultas} consultas"
+    # Com ``auto_chunk``, cada janela tem a sua busca: as datas dizem qual zerou (#1099).
+    datas = f" de {data_inicio or '...'} a {data_fim or '...'}" if data_inicio or data_fim else ""
     avisar(
-        f"cjpg: a busca voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
+        f"cjpg: a busca{datas} voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
         "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
         "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
         "(docs/condutas-dos-sistemas.qmd, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",

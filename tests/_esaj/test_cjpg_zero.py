@@ -22,7 +22,7 @@ from juscraper.utils.pagination.retomada import identidade_da_busca
 from tests._helpers import load_sample_bytes
 
 TRIBUNAIS = ["tjsp", "tjms"]
-AVISO_DO_ZERO = "cjpg: a busca voltou sem resultados"
+AVISO_DO_ZERO = r"cjpg: a busca( de \S+ a \S+)? voltou sem resultados"
 
 
 def _pesquisar(tribunal: str, *samples: str) -> str:
@@ -100,6 +100,48 @@ def test_count_only_confirma_o_zero(tribunal):
 
     assert jus.scraper(tribunal).cjpg("jurimétrica", count_only=True) == 2
     assert _pedidos(url) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_count_only_da_busca_grande_desfaz_o_zero_falso():
+    """#1099: a página de "nenhum resultado" (``div.aviso``, sem resumo) a uma busca com milhões de sentenças.
+
+    Na 0.7.0, ``cjpg("tráfico", count_only=True)`` devolveu 0 em 3 de 37
+    consultas; a mesma busca, segundos depois, trazia "Resultados 1 a 10 de
+    581626".
+    """
+    url = _pesquisar("tjsp", "no_results", "results_normal_page_01")
+
+    assert jus.scraper("tjsp").cjpg("tráfico", count_only=True) == 3565472
+    assert _pedidos(url) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_auto_chunk_nao_soma_o_zero_falso_de_uma_janela():
+    """#1099: com ``auto_chunk``, a janela zerada pelo portal entrava na soma (``somar_contagens_por_janela``)."""
+    url = _pesquisar("tjsp", "results_normal_page_01", "no_results", "single_page")
+
+    n = jus.scraper("tjsp").cjpg(
+        "tráfico", data_julgamento_inicio="02/01/2020", data_julgamento_fim="01/01/2022", count_only=True,
+    )
+
+    assert n == 3565472 + 2
+    assert _pedidos(url) == 3
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_aviso_do_zero_demorado_diz_qual_janela_do_auto_chunk_zerou(mocker):
+    """#1099: sem as datas no aviso, não havia pista de qual janela entrou zerada na soma."""
+    _pesquisar("tjsp", "results_normal_page_01", *["no_results"] * 2)
+    _tempos(mocker, 1.0, 32.0)
+
+    with pytest.warns(UserWarning, match=r"a busca de 02/01/2021 a 01/01/2022 voltou sem resultados em 2 consultas"):
+        n = jus.scraper("tjsp").cjpg(
+            "tráfico", data_julgamento_inicio="02/01/2020", data_julgamento_fim="01/01/2022",
+            count_only=True, tentativas_no_zero=2,
+        )
+
+    assert n == 3565472
 
 
 @responses.activate(registry=OrderedRegistry)
