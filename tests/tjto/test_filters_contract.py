@@ -30,7 +30,7 @@ def _add_post(expected_payload: dict, sample: str) -> None:
 
 
 # Por método: o schema, a pesquisa, o tipo de documento, o ``type_minuta`` dele e a instância.
-_FILTROS_POR_METODO = {
+_FILTROS_POR_METODO: dict[str, tuple[type[InputCJSGTJTO] | type[InputCJPGTJTO], str, str, str, str]] = {
     "cjsg": (InputCJSGTJTO, "dano moral", "decisoes", "2", "2"),
     "cjpg": (InputCJPGTJTO, '"dano moral"', "sentencas", "3", "1"),
 }
@@ -44,15 +44,15 @@ def test_todos_os_filtros_chegam_ao_corpo(mocker, metodo):
     schema, pesquisa, tipo_documento, type_minuta, instancia = _FILTROS_POR_METODO[metodo]
     _add_post(
         build_cjsg_payload(
-            schema(
-                pesquisa=pesquisa,
-                tipo_documento=tipo_documento,
-                ordenacao="ASC",
-                numero_processo="0000000-00.0000.0.00.0000",
-                data_julgamento_inicio="01/01/2024",
-                data_julgamento_fim="31/03/2024",
-                soementa=True,
-            ),
+            schema.model_validate({
+                "pesquisa": pesquisa,
+                "tipo_documento": tipo_documento,
+                "ordenacao": "ASC",
+                "numero_processo": "0000000-00.0000.0.00.0000",
+                "data_julgamento_inicio": "01/01/2024",
+                "data_julgamento_fim": "31/03/2024",
+                "soementa": True,
+            }),
             start=0,
             instancia=instancia,
         ),
