@@ -464,6 +464,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#parameter-support-by-tribunal" id="toc-parameter-support-by-tribunal" class="nav-link" data-scroll-target="#parameter-support-by-tribunal">Parameter Support by Tribunal</a></li>
   <li><a href="#migration-guide" id="toc-migration-guide" class="nav-link" data-scroll-target="#migration-guide">Migration Guide</a>
   <ul class="collapse">
+  <li><a href="#desafiof5error-em-juscraper.core.exceptions-0.7.0" id="toc-desafiof5error-em-juscraper.core.exceptions-0.7.0" class="nav-link" data-scroll-target="#desafiof5error-em-juscraper.core.exceptions-0.7.0"><code>DesafioF5Error</code> em <code>juscraper.core.exceptions</code> (0.7.0)</a></li>
   <li><a href="#remoção-de-juscraper.utils.sanitize_filename-na-0.7.0" id="toc-remoção-de-juscraper.utils.sanitize_filename-na-0.7.0" class="nav-link" data-scroll-target="#remoção-de-juscraper.utils.sanitize_filename-na-0.7.0">Remoção de <code>juscraper.utils.sanitize_filename</code> na 0.7.0</a></li>
   <li><a href="#extras-opcionais-renomeados-na-0.7.0" id="toc-extras-opcionais-renomeados-na-0.7.0" class="nav-link" data-scroll-target="#extras-opcionais-renomeados-na-0.7.0">Extras opcionais renomeados na 0.7.0</a></li>
   <li><a href="#jusbrscraper.auth_firefox-removido-use-auth_govbr" id="toc-jusbrscraper.auth_firefox-removido-use-auth_govbr" class="nav-link" data-scroll-target="#jusbrscraper.auth_firefox-removido-use-auth_govbr"><code>JusbrScraper.auth_firefox()</code>: removido, use <code>auth_govbr()</code></a></li>
@@ -825,6 +826,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="migration-guide" class="level2">
 <h2 class="anchored" data-anchor-id="migration-guide">Migration Guide</h2>
+<section id="desafiof5error-em-juscraper.core.exceptions-0.7.0" class="level3">
+<h3 class="anchored" data-anchor-id="desafiof5error-em-juscraper.core.exceptions-0.7.0"><code>DesafioF5Error</code> em <code>juscraper.core.exceptions</code> (0.7.0)</h3>
+<p>O desafio em JavaScript do bot manager F5 aparece no TRF6 e no TJRO, e a exceção passou do TRF6 para o core. Importe-a de <code>juscraper.core.exceptions</code>; o import por <code>juscraper.courts.trf6.download</code> emite <code>DeprecationWarning</code> e sai na 0.8.0. O construtor passou de <code>DesafioF5Error(url)</code> a <code>DesafioF5Error(tribunal, url, dica)</code>. O <code>except DesafioF5Error</code> e o <code>except BotChallengeBlockedError</code> continuam valendo sem mudança.</p>
+</section>
 <section id="remoção-de-juscraper.utils.sanitize_filename-na-0.7.0" class="level3">
 <h3 class="anchored" data-anchor-id="remoção-de-juscraper.utils.sanitize_filename-na-0.7.0">Remoção de <code>juscraper.utils.sanitize_filename</code> na 0.7.0</h3>
 <p>A função saiu sem substituto. Se precisar manter a mesma transformação dos nomes de arquivo, copie a função da versão anterior para o seu projeto.</p>
