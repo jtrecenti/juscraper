@@ -83,6 +83,7 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 
 - **`responses`** (getsentry) — padrao para mockar `requests.Session` em testes de contrato. Usar `@responses.activate` ou context manager. Validar payload enviado com matchers (`urlencoded_params_matcher`, `json_params_matcher`).
 - **`pytest-mock`** — para mockar `time.sleep`, file I/O, `datetime` etc. via fixture `mocker`. Em testes novos, prefira `mocker.patch(...)` em vez de `from unittest.mock import patch`.
+- **Espera de verdade.** O teste offline que pede `time.sleep` de 5 s ou mais falha na hora (`tests/conftest.py::_sem_espera_longa`): as pausas do código, como as de `tentativas_no_zero` do cjpg (10 a 90 s), passariam no `timeout` de 300 s e deixariam a suíte lenta sem erro. Troque a espera por `mocker.patch("time.sleep")` ou `relogio_do_intervalo(mocker)`.
 - **`pytest-recording`** (vcr.py): para fluxos com estado (ViewState, JWT, sessão crypto). Adotar caso a caso e medir o peso agregado antes de generalizar; limite indicativo de 20 MB de cassetes no repositório.
 - **`unittest.mock`** — continua disponivel para o que o `responses` e o `mocker` não cobrem.
 
