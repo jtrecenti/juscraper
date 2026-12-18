@@ -14,7 +14,7 @@ from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
-from .pagination.retomada import fins_abertos_da_pasta
+from .pagination.retomada import PastaDeRetomada, fins_abertos_da_pasta
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
@@ -670,6 +670,14 @@ def _validate_pipeline_schema(
     return modelo
 
 
+def _fins_da_retomada(pasta: PastaDeRetomada | None, kwargs: dict) -> dict[str, str]:
+    """Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
+
+    A pasta é ``pasta`` quando dada, senão a ``retomada`` de ``kwargs``.
+    """
+    return fins_abertos_da_pasta(pasta if pasta is not None else kwargs.get("retomada"))
+
+
 def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais da API e opções do tribunal
     schema_cls: type[_Modelo],
     method_name: str,
@@ -686,6 +694,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     origem_mensagem: str | None = None,
     conferir_pesquisa: bool = False,
     nullable_pesquisa: bool = False,
+    pasta_dos_fins_abertos: PastaDeRetomada | None = None,
     **canonical_filters: Any,
 ) -> _Modelo:
     """Run the canonical input-validation pipeline for search endpoints (cjsg/cjpg).
@@ -773,6 +782,10 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         nullable_pesquisa: When ``True``, a missing ``pesquisa`` becomes
             ``""`` (open search) instead of :class:`TypeError`. Used by TJSP
             cjpg, whose default is ``pesquisa=""``.
+        pasta_dos_fins_abertos: A pasta de retomada de onde vem o fim aberto
+            que a primeira sessão preencheu. ``None`` (default) usa a
+            ``retomada`` de ``kwargs``; o TJSP com ``fonte="eproc"`` ou
+            ``"ambos"`` passa a subpasta ``eproc``, onde o grava.
         **canonical_filters: Tribunal-specific filters already extracted from
             the public method signature (e.g. ``numero_processo=...``,
             ``relator=...``). They are forwarded to the schema as-is. **A key
@@ -818,8 +831,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``run_auto_chunk``
     # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
     schema_field_names = set(schema_cls.model_fields.keys())
-    # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
-    fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))
+    fins_da_retomada = _fins_da_retomada(pasta_dos_fins_abertos, kwargs)
     fins_abertos: dict[str, str] = {}
     for rotulo in ("data_julgamento", "data_publicacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):

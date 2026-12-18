@@ -274,7 +274,6 @@ _SO_TOTAL = (
     "conferido ao vivo na auditoria de 17/12/2026 (#1127) só pelo total, porque a resposta não traz coluna para "
     "conferir as linhas; falta o teste ao vivo"
 )
-_IGNORADO = "o servidor ignora o filtro (#1127); remover ou deprecar é decisão pendente (P4)"
 
 FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     **dict.fromkeys(
@@ -284,37 +283,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
     **dict.fromkeys(
         (
-            "datajud.contar_processos.ano_ajuizamento",
-            "datajud.contar_processos.assunto",
-            "datajud.contar_processos.classe",
-            "datajud.contar_processos.data_ajuizamento_fim",
-            "datajud.contar_processos.data_ajuizamento_inicio",
-            "datajud.contar_processos.movimentos_codigo",
-            "datajud.contar_processos.numero_processo",
-            "datajud.contar_processos.orgao_julgador",
-            "datajud.contar_processos.tribunal",
-            "datajud.listar_processos.ano_ajuizamento",
-            "datajud.listar_processos.assunto",
-            "datajud.listar_processos.classe",
-            "datajud.listar_processos.data_ajuizamento_fim",
-            "datajud.listar_processos.data_ajuizamento_inicio",
-            "datajud.listar_processos.movimentos_codigo",
-            "datajud.listar_processos.tribunal",
-            "falcao.listar_decisoes.fase_processual",
-            "falcao.listar_decisoes.orgao_julgador",
-            "falcao.listar_decisoes.prioridade",
-            "falcao.listar_decisoes.relator",
-            "stf.contar_decisoes.base",
-            "stf.contar_decisoes.buscar_em",
-            "stf.listar_decisoes.base",
-            "stf.listar_decisoes.buscar_em",
-            "stm.cjsg.relator",
-            "stm.cjsg.relator_acordao",
-            "stm.cjsg.revisor",
-            "stm.listar_processos.assunto",
-            "stm.listar_processos.classe",
-            "stm.listar_processos.conselho",
-            "stm.listar_processos.situacao",
             "tjba.cjsg.classe",
             "tjba.cjsg.orgaos",
             "tjba.cjsg.segundo_grau",
@@ -367,9 +335,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     ),
     **dict.fromkeys(
         (
-            "datajud.contar_processos.tipos_movimentacao",
-            "datajud.listar_processos.tipos_movimentacao",
-            "stm.listar_processos.cjm",
             "tjdft.cjsg.buscar_em",
             "tjdft.cjsg.espelho",
             "tjdft.cjsg.sinonimos",
@@ -384,20 +349,8 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         _SO_TOTAL,
     ),
     **dict.fromkeys(
-        (
-            "tjba.cjsg.tipo_decisoes_monocraticas",
-            "tjpa.cjsg.buscar_em",
-            "tjpa.cjsg.query_type",
-        ),
-        _IGNORADO,
-    ),
-    **dict.fromkeys(
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
-    ),
-    "tjes.cjpg.jurisdicao": (
-        "o core pje1g não tem o campo, e o valor vira busca no texto (#1127); deprecar e expor `comarca` "
-        "é decisão pendente (P4)"
     ),
     **dict.fromkeys(
         ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
@@ -414,9 +367,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     "tjro.cjsg.instancia": "o WAF do TJRO impediu conferir na auditoria de 17/12/2026 (#1127)",
     "tjro.cjsg.termo_exato": (
         "dá 0 resultados na auditoria de 17/12/2026 (#1127), sem diagnóstico: o WAF do TJRO impediu ler o formulário"
-    ),
-    "tjrr.cjsg.especie": (
-        "o formulário do portal não tem mais o campo, e o servidor o ignora (#1127); decisão pendente (P4)"
     ),
 }
 """Filtros de seleção sem teste ao vivo, com o motivo, por ``"<nome>.<método>.<filtro>"``.

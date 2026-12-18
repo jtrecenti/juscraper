@@ -9,7 +9,6 @@ from pydantic import ValidationInfo, field_validator, model_validator
 from ...core.avisos import avisar
 from ...schemas import (
     AutoChunkMixin,
-    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
@@ -22,9 +21,8 @@ from ...utils.params import ler_data_usuario
 from ...utils.texto import chave_de_comparacao, sem_acento
 from .exceptions import FiltroDeDataIncompletoWarning
 
-# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPAScraper``.
+# Valores aceitos em ``sort_by``.
 SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
-QueryType = Literal["free", "anywords"]
 
 #: Valores de ``tipo`` e de ``origem`` no catálogo do portal (``GET /bff/api/decisoes/filtros``,
 #: 18/12/2026). O portal ignora maiúsculas, mas não acentos: sem acento, devolve 0 resultados sem erro.
@@ -98,9 +96,6 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     tipo: list | None = None
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = "datajulgamento"
-    query_type: QueryType = "free"
-    # O portal recebe "ementa" ou "inteiroTeor" em ``queryScope``.
-    buscar_em: BuscarEm = "ementa"
 
     @field_validator("origem", "tipo")
     @classmethod

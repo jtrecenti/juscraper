@@ -23,8 +23,10 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.eproc.busca import (
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -348,7 +350,7 @@ def test_cjsg_do_esaj_nao_poe_o_user_agent_de_chrome_na_sessao(tjsp):
 
     agentes = [chamada.request.headers["User-Agent"] for chamada in responses.calls]
     assert ["Chrome/" in agente for agente in agentes] == [True, True, False]
-    assert agentes[2].startswith("juscraper/")
+    assert agentes[2] == USER_AGENT_DO_JUSCRAPER
     assert dict(tjsp.session.headers) == sessao
 
 
@@ -358,7 +360,7 @@ def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjs
     _responder("cjsg/eproc_divisao_01.html")
     tjsp.session.headers["User-Agent"] = "Mozilla/5.0 Chrome/143.0.0.0"
     tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
-    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
+    assert responses.calls[0].request.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER
 
 
 # ---------- fonte="ambos" ----------------------------------------------------
@@ -390,6 +392,29 @@ def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
     tjsp.cjsg(fonte="ambos", retomada=str(pasta), **COLEGIO)
     assert esaj.call_args.kwargs["retomada"] == str(pasta / "esaj")
     assert (pasta / "eproc" / BANCO).is_file()
+
+
+@pytest.mark.parametrize(("metodo", "chave"), [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")])
+@pytest.mark.parametrize("fonte", ["esaj", "ambos"])
+def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
+    """As janelas, o download e a leitura do eSAJ vão aos ganchos privados da família, e não ao ``fonte`` do TJSP."""
+    baixar = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
+    mocker.patch.object(
+        TJSPScraper, f"_{metodo}_parse", side_effect=[pd.DataFrame({chave: [codigo]}) for codigo in ("0", "1")],
+    )
+    eproc = pd.DataFrame({"id_jurisprudencia": ["y"], "fonte": ["eproc"]})
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=eproc)
+    despacho = mocker.spy(TJSPScraper, "_buscar_por_fonte")
+    publicos = [mocker.spy(TJSPScraper, f"{metodo}_{passo}") for passo in ("download", "parse")]
+
+    df = getattr(tjsp, metodo)(
+        "dano moral", fonte=fonte, data_julgamento_inicio="01/01/2023", data_julgamento_fim="30/06/2024",
+    )
+
+    assert baixar.call_count == 2  # uma por janela
+    assert despacho.call_count == 1
+    assert [publico.call_count for publico in publicos] == [0, 0]
+    assert df["fonte"].value_counts().to_dict() == ({"esaj": 2} if fonte == "esaj" else {"esaj": 2, "eproc": 1})
 
 
 # ---------- download em lote --------------------------------------------------
@@ -428,8 +453,8 @@ def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
         Path(diretorio).mkdir(parents=True)
         return str(diretorio)
 
-    mocker.patch.object(EsajCjpgScraper, "cjpg_download", autospec=True, side_effect=baixar_no_esaj)
-    mocker.patch.object(EsajCjpgScraper, "cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_download", autospec=True, side_effect=baixar_no_esaj)
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     _responder("cjpg/eproc_resultados.html")
     pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **DATAS_DO_DIA))
     assert sorted(p.name for p in pasta.iterdir()) == ["eproc", "esaj"]
@@ -450,6 +475,6 @@ def test_parse_da_subpasta_do_eproc_passada_direto(tjsp, tmp_path):
 
 
 def test_parse_da_pasta_do_esaj_continua_como_antes(tjsp, mocker, tmp_path):
-    mocker.patch.object(EsajCjpgScraper, "cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     df = tjsp.cjpg_parse(tmp_path)
     assert df.to_dict("records") == [{"id_processo": "x", "fonte": "esaj"}]

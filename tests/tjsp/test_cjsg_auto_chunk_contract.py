@@ -22,13 +22,13 @@ from tests._helpers import assert_unknown_kwarg_raises
 
 def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
     """Mock cjsg_download (path) + cjsg_parse (DataFrame) + shutil.rmtree."""
-    download = mocker.patch.object(TJSPScraper, "cjsg_download", return_value="/fake/path")
+    download = mocker.patch.object(TJSPScraper, "_cjsg_download", return_value="/fake/path")
     if parse_side_effect is not None:
-        parse = mocker.patch.object(TJSPScraper, "cjsg_parse", side_effect=parse_side_effect)
+        parse = mocker.patch.object(TJSPScraper, "_cjsg_parse", side_effect=parse_side_effect)
     else:
         parse = mocker.patch.object(
             TJSPScraper,
-            "cjsg_parse",
+            "_cjsg_parse",
             return_value=parse_return if parse_return is not None
             else pd.DataFrame({"cd_acordao": ["x"]}),
         )

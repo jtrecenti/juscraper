@@ -38,8 +38,6 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
                 data_publicacao_fim="2024-04-30",
                 sort_by="datapublicacao",
                 sort_order="asc",
-                query_type="anywords",
-                buscar_em="inteiro_teor",
             ),
             pagina_0based=0,
         ))],
@@ -60,16 +58,15 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         data_publicacao_fim="2024-04-30",
         sort_by="datapublicacao",
         sort_order="asc",
-        query_type="anywords",
-        buscar_em="inteiro_teor",
     )
 
     assert isinstance(df, pd.DataFrame)
     # O matcher deriva do builder; os nomes de campo do BFF ficam pinados aqui.
     assert corpo_json_enviado(responses.calls[0].request) == {
         "query": "dano moral",
-        "queryType": "anywords",
-        "queryScope": "inteiroTeor",
+        # O servidor ignora os dois; vão com os valores padrão do front.
+        "queryType": "free",
+        "queryScope": "ementa",
         "origem": ["turmas recursais dos juizados especiais"],
         "tipo": ["acórdão"],
         "page": 0,
@@ -127,35 +124,6 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize(("buscar_em", "query_scope"), [("ementa", "ementa"), ("inteiro_teor", "inteiroTeor")])
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@responses.activate
-def test_cjsg_buscar_em_vai_ao_corpo_como_query_scope(mocker, metodo, buscar_em, query_scope):
-    """``buscar_em`` chega ao corpo como o ``queryScope`` do front do portal."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjpa", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(
-            build_cjsg_payload(InputCJSGTJPA(pesquisa="dano moral", buscar_em=buscar_em), pagina_0based=0)
-        )],
-    )
-
-    getattr(jus.scraper("tjpa"), metodo)("dano moral", paginas=1, buscar_em=buscar_em)
-
-    assert corpo_json_enviado(responses.calls[0].request)["queryScope"] == query_scope
-
-
-@pytest.mark.parametrize("valor", ["I", "numero", "inteiroTeor", "inteiroteor"])
-def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
-    """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.7.0."""
-    with pytest.raises(ValidationError, match="buscar_em"):
-        jus.scraper("tjpa").cjsg("dano moral", paginas=1, buscar_em=valor)
 
 
 def _responder_vazio() -> None:

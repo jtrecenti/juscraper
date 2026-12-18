@@ -21,7 +21,6 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
     INPUT_CJSG = InputCJSGTJPA
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
-    _padrao_se_none = ("buscar_em",)
 
     BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 
@@ -50,8 +49,10 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
         """Busca jurisprudência no TJPA (download + parse).
 
         Args:
-            pesquisa: Termo de busca livre, procurado no campo indicado
-                por ``buscar_em``.
+            pesquisa: Termo de busca livre, procurado na ementa e no inteiro
+                teor; o portal não deixa escolher o campo. Palavras soltas
+                trazem as decisões com qualquer uma delas; para exigir todas,
+                ligue-as com ``E`` (``"furto E roubo"``).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``. O portal só entrega os 10.000
                 primeiros resultados de uma busca (400 páginas de 25): página
@@ -81,14 +82,6 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                   data como a fonte a entrega; para exclui-las, filtre
                   ``data_julgamento_fim``. Outra ordenação só as tira do topo.
                 * ``sort_order`` (Literal["asc", "desc"]): ``"asc"`` ou ``"desc"``. Default ``"desc"``.
-                * ``query_type`` (Literal["free", "anywords"]): ``"free"`` (default) ou ``"anywords"``.
-                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``: ``"ementa"``
-                  (default; ``None`` também) ou ``"inteiro_teor"`` (texto
-                  integral da decisão, que inclui a ementa), as duas opções do
-                  portal. Outro valor levanta ``ValidationError``. Em
-                  26/11/2026, a API ignorava a escolha, também no site: as duas
-                  procuravam o termo na ementa e no inteiro teor e traziam o
-                  mesmo resultado.
                 * ``auto_chunk`` (bool): Default ``True``. Acima de 10.000 resultados, o portal
                   informa 10.000 (com ``excedeuLimiteTecnico``) e não diz o total
                   real. Com ``paginas=None``, a busca que chega a esse número é

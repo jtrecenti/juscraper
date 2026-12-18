@@ -68,7 +68,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Every scraper that lets you pick the field uses `buscar_em`: STM, TJSC,
-TJPA, TJRN and TJDFT `cjsg`, and STF `listar_decisoes`/`contar_decisoes`.
+TJRN and TJDFT `cjsg`, and STF `listar_decisoes`/`contar_decisoes`.
 STM also takes `"numero"` (the case number), which only its portal offers.
 In STF and TJDFT, `"inteiro_teor"` adds the full text to the fields of the
 default search, as the portal option does, and that default search already
@@ -358,8 +358,11 @@ df = trf3.cpopg_parse(brutos=brutos, id_cnj_list=cnjs)
 
 ### From `campo`, `query_scope` and `inteiro_teor` to `buscar_em`
 
-STM, TJSC, TJPA, STF e TJDFT aceitam `buscar_em="ementa"` ou
+STM, TJSC, STF e TJDFT aceitam `buscar_em="ementa"` ou
 `buscar_em="inteiro_teor"`. O nome antigo do filtro levanta `TypeError`.
+No TJPA, `buscar_em` também saiu, porque o portal ignora a escolha (ver
+"TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes `id_*` removidos",
+abaixo).
 Um valor antigo passado a `buscar_em` (`"I"`, `"inteiroTeor"`, `True`) levanta
 `ValidationError`.
 
@@ -367,7 +370,7 @@ Um valor antigo passado a `buscar_em` (`"I"`, `"inteiroTeor"`, `True`) levanta
 |----------|--------|-------|
 | STM | `campo="ementa"` / `"inteiro_teor"` / `"numero"` | `buscar_em=` with the same value |
 | TJSC | `campo="E"` / `campo="I"` | `buscar_em="ementa"` / `buscar_em="inteiro_teor"` |
-| TJPA | `query_scope="ementa"` / `"inteiroTeor"` / `"inteiroteor"` | `buscar_em="ementa"` / `"inteiro_teor"` / `"inteiro_teor"` |
+| TJPA | `query_scope="ementa"` / `"inteiroTeor"` / `"inteiroteor"` | retirar: o portal procura na ementa e no inteiro teor |
 | STF, TJDFT | `inteiro_teor=False` / `inteiro_teor=True` | `buscar_em="ementa"` / `buscar_em="inteiro_teor"` |
 
 ```python
@@ -467,7 +470,8 @@ The canonical name sends the same value to the portal.
 | TJES, TJRO | `classe_judicial` | `classe` |
 | TJPE | `classe_cnj` | `classe` |
 | TJPE | `assunto_cnj` | `assunto` |
-| TJPB, TJRN | `id_classe_judicial` | `id_classe` |
+| TJPB | `id_classe_judicial` | `id_classe` |
+| TJRN | `id_classe_judicial` | `classe` (ver a seção seguinte) |
 
 ```python
 # Before
@@ -475,6 +479,43 @@ tjro.cjsg("dano moral", nr_processo="0000000-00.0000.8.22.0000", magistrado="FUL
 
 # After
 tjro.cjsg("dano moral", numero_processo="0000000-00.0000.8.22.0000", relator="FULANO")
+```
+
+### TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes `id_*` removidos
+
+Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
+servidor devolvia o mesmo resultado com qualquer valor (auditoria de
+17/12/2026, #1127). Passá-los levanta `TypeError`.
+
+| Tribunal | Filtro removido | O que fazer |
+| --- | --- | --- |
+| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só as monocráticas; o padrão traz só os acórdãos |
+| TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
+| TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
+| TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
+| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua |
+
+No TJRN, os filtros com prefixo `id_` levam o nome, e não o id, e passam aos
+nomes canônicos. O valor e o pedido ao portal não mudam; o nome antigo levanta
+`TypeError`.
+
+| Nome antigo | Nome novo |
+| --- | --- |
+| `id_classe` | `classe` |
+| `id_orgao_julgador` | `orgao_julgador` |
+| `id_relator` | `relator` |
+| `id_colegiado` | `colegiado` |
+
+```python
+# Antes
+tjba.cjsg("dano moral", tipo_acordaos=False, tipo_decisoes_monocraticas=True)
+tjpa.cjsg("furto roubo", query_type="anywords", buscar_em="inteiro_teor")
+tjrn.cjsg("dano moral", id_relator="NOME DO RELATOR")
+
+# Depois
+tjba.cjsg("dano moral", tipo_acordaos=False)
+tjpa.cjsg("furto E roubo")
+tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
 
 ### TJSP `cpopg`/`cposg`: `method="api"` removed
@@ -628,7 +669,7 @@ except ColetaParcialError as erro:
 
 The paginated `cjsg` and `cjsg_download` of the other courts (and TJES and TJTO `cjpg`), ComunicaCNJ `listar_comunicacoes` and PDPJ `pesquisa` raise it too when a result page fails with another page already downloaded (see **Pagination**). The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
 
-DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, a 200 body that is not JSON, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed. HTTP 401 (the CNJ refused the API key) is the exception: it stops the collection at that alias and is raised as the `requests.HTTPError` itself, not as `ColetaParcialError` (the aliases already downloaded stay in the `retomada=` folder). Its notes list the failures of the earlier aliases and the aliases not queried, say the key was refused, with the CNJ's reason, and point to the CNJ wiki (<https://datajud-wiki.cnj.jus.br/api-publica/acesso>), which publishes the current public key, and to `jus.scraper("datajud", api_key=...)`. The CNJ replaces the public key from time to time. `contar_processos` raises it the same way. A 200 body that is not JSON (a gateway or maintenance page) arrives as `InvalidJSONResponseError`, with the URL, the status and the start of the body; it is not retried.
+DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, a 200 body that is not JSON, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed. HTTP 401 (the CNJ refused the API key) is the exception: it stops the collection at that alias and is raised as the `requests.HTTPError` itself, not as `ColetaParcialError` (the aliases already downloaded stay in the `retomada=` folder). Its notes list the failures of the earlier aliases and the aliases not queried, say the key was refused, with the CNJ's reason, and point to the CNJ wiki (<https://datajud-wiki.cnj.jus.br/api-publica/acesso>), which publishes the current public key, and to `jus.scraper("datajud", api_key=...)`; when the refused key is the default one, they also suggest updating juscraper, whose latest release may already carry the current key. The CNJ replaces the public key from time to time. `contar_processos` raises it the same way. A 200 body that is not JSON (a gateway or maintenance page) arrives as `InvalidJSONResponseError`, with the URL, the status and the start of the body; it is not retried.
 
 Combining `auto_chunk=True` with `paginas` is rejected when
 the interval is long enough to actually trigger chunking: the multi-window
