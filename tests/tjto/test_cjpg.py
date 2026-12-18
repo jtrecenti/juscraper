@@ -11,3 +11,5 @@ def test_cjpg_primeira_pagina():
     assert {"processo", "classe", "relator", "data_julgamento"}.issubset(df.columns)
     assert len(df) == 20
     assert df["uuid"].is_unique
+    # No 1º grau o portal rotula o magistrado como "Juiz"; a coluna relator vem dele.
+    assert (df["relator"].str.len() > 0).all()

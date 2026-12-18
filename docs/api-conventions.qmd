@@ -503,7 +503,12 @@ servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
-| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua |
+| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua nos cores `pje2g` e `pje2g_mono` |
+
+No `cjsg` do TJES, os cores `legado` e `turma_recursal_legado` recusam com
+`ValidationError` os filtros que não têm, e que viravam busca no texto:
+`assunto` e `jurisdicao` nos dois, e `classe` no `legado`. Retire-os da
+busca nesses cores.
 
 No TJRN, os filtros com prefixo `id_` levam o nome, e não o id, e passam aos
 nomes canônicos. O valor e o pedido ao portal não mudam; o nome antigo levanta
