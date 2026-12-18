@@ -93,6 +93,9 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
 
 _T = TypeVar("_T")
 
+USER_AGENT_DO_JUSCRAPER = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+"""O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
+
 
 def timeout_em_tupla(valor: _T | list[float]) -> _T | tuple[float, float]:
     """``valor`` com o par ``(conexão, leitura)`` em tupla, a forma que o ``requests`` aceita.
@@ -355,7 +358,7 @@ class HTTPScraper(BaseScraper):
         self._perfis_http = self._merge_politica(politica)
         self.session = requests.Session()
         self.session.headers.update({
-            "User-Agent": f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)",
+            "User-Agent": USER_AGENT_DO_JUSCRAPER,
         })
         self._configure_session(self.session)
         self.set_verbose(verbose)

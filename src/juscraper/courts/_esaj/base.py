@@ -934,6 +934,16 @@ class EsajSearchScraper(HTTPScraper):
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
+    @staticmethod
+    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+        """A tabela que o download em lote (``baixar_acordaos``, ``baixar_sentencas``) recebe, com as ``colunas`` dele.
+
+        Aqui, como veio; o TJSP completa a do eproc, que não tem os códigos do eSAJ
+        (:class:`~juscraper.courts.tjsp.eproc.raspador.EprocTJSPMixin`).
+        """
+        del colunas  # o gancho do TJSP as usa
+        return tabela
+
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.
 
