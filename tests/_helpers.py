@@ -900,15 +900,19 @@ def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], l
     """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
 
     Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
-    recusa um conjunto (``TypeError`` pelo nome, ``ValidationError`` quando o
-    portal tem um intervalo de datas só, como o TJRR) passa ao seguinte. Se
-    recusar todos, propaga o último erro para o xfail do release.
+    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte, e também o
+    que recusa as duas datas juntas (``ValidationError``) porque o portal tem
+    um intervalo de datas só, como o TJRR. Se recusar todos, propaga o último
+    erro para o xfail do release.
     """
     resultado = None
     for filtros in _DATE_FILTER_SETS:
         try:
             tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
         except (TypeError, ValidationError) as exc:
+            # A recusa de valor só vale para o conjunto com as duas datas; nos outros, é regressão.
+            if isinstance(exc, ValidationError) and filtros is not _DATE_FILTER_SETS[0]:
+                raise
             erro = exc
             continue
         resultado = filtros, tabelas

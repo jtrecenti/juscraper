@@ -8,6 +8,7 @@ from tests._cjsg_integracao import CJSGComum
 
 # A busca vazia do 1º semestre de 2025 tinha 307 páginas de acórdãos (18/12/2026).
 _SEMESTRE = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "30/06/2025"}
+_DESDE_2006 = {"data_julgamento_inicio": "01/01/2006", "data_julgamento_fim": "30/06/2026"}
 
 
 def _paginas_de_acordaos(brutos: list | str) -> int:
@@ -82,6 +83,11 @@ class TestCJSGTJRR(CJSGComum):
     def paginas_do_semestre(cls, scraper: TJRRScraper) -> int:
         return _paginas_de_acordaos(scraper.cjsg_download("", paginas=1, **_SEMESTRE))
 
+    @pytest.fixture(scope="class")
+    @classmethod
+    def paginas_desde_2006(cls, scraper: TJRRScraper) -> int:
+        return _paginas_de_acordaos(scraper.cjsg_download("", paginas=1, **_DESDE_2006))
+
     @staticmethod
     def _conferir(scraper: TJRRScraper, sem_filtro: int, brutos: list | str) -> pd.DataFrame:
         """A busca com o filtro tem menos páginas que sem ele e traz linhas na página 1."""
@@ -97,7 +103,7 @@ class TestCJSGTJRR(CJSGComum):
             "BRUNO FERNANDO ALVES COSTA",  # aposentados e ex-convocados, ``relatorList3``
         ],
     )
-    def test_filtro_relator_das_outras_listas(self, scraper: TJRRScraper, nome: str):
+    def test_filtro_relator_das_outras_listas(self, scraper: TJRRScraper, paginas_desde_2006: int, nome: str):
         """Cada lista de relatores tem o próprio AJAX; sem ele, o servidor ignorava o nome.
 
         Sem o AJAX de ``relatorList3``, ``BRUNO FERNANDO ALVES COSTA`` no 1º
@@ -105,9 +111,8 @@ class TestCJSGTJRR(CJSGComum):
         o "Procedimento" padrão); com ele, 1 página, 8 de 8 linhas dele (18/12/2026).
         ``CÉSAR HENRIQUE ALVES`` vai de 2006 a 2026: no semestre, 0 linha.
         """
-        datas = {"data_julgamento_inicio": "01/01/2006", "data_julgamento_fim": "30/06/2026"}
-        sem_filtro = _paginas_de_acordaos(scraper.cjsg_download("", paginas=1, **datas))
-        df = self._conferir(scraper, sem_filtro, scraper.cjsg_download("", paginas=1, relator=[nome], **datas))
+        brutos = scraper.cjsg_download("", paginas=1, relator=[nome], **_DESDE_2006)
+        df = self._conferir(scraper, paginas_desde_2006, brutos)
         assert set(df["relator"]) == {nome}
 
     def test_filtro_classe(self, scraper: TJRRScraper, paginas_do_semestre: int):

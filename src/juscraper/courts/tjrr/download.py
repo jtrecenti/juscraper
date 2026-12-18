@@ -6,7 +6,7 @@ from functools import partial
 from typing import TypeVar
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.cnj import clean_cnj
@@ -162,7 +162,7 @@ def _collect_classe_map(doc: HtmlElement) -> dict[str, str]:
     A opção ``0``, em branco, é a do formulário sem classe e fica de fora.
     """
     return {
-        (opt.text or "").strip(): opt.get("value", "")
+        element_text(opt, " ", strip=True): opt.get("value", "")
         for opt in css_select(doc, 'select[name="menuinicial:tipoClasseList"] option')
         if opt.get("value") not in (None, "", "0")
     }
@@ -303,17 +303,13 @@ def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
     ``data_julgamento_*`` perdia o que foi julgado no intervalo e publicado
     depois. O schema não deixa as duas datas juntas.
     """
-    if inp.data_publicacao_inicio or inp.data_publicacao_fim:
-        inicio, fim, procedimento = inp.data_publicacao_inicio, inp.data_publicacao_fim, "PUBLICACAO"
-    elif inp.data_julgamento_inicio or inp.data_julgamento_fim:
-        inicio, fim, procedimento = inp.data_julgamento_inicio, inp.data_julgamento_fim, "JULGAMENTO"
-    else:
-        return {"menuinicial:datainicial_input": "", "menuinicial:datafinal_input": ""}
-    return {
-        "menuinicial:datainicial_input": inicio or "",
-        "menuinicial:datafinal_input": fim or "",
-        "menuinicial:tipoProcedimento": procedimento,
-    }
+    publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
+    inicio = (inp.data_publicacao_inicio if publicacao else inp.data_julgamento_inicio) or ""
+    fim = (inp.data_publicacao_fim if publicacao else inp.data_julgamento_fim) or ""
+    campos = {"menuinicial:datainicial_input": inicio, "menuinicial:datafinal_input": fim}
+    if inicio or fim:
+        campos["menuinicial:tipoProcedimento"] = "PUBLICACAO" if publicacao else "JULGAMENTO"
+    return campos
 
 
 def _marcar_relatores(request_fn: RequestFn, viewstate: str, relator: list[str], relator_map: dict) -> tuple[str, dict]:
