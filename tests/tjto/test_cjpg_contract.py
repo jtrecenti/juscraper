@@ -5,11 +5,13 @@ Same Solr backend as ``cjsg`` but ``tip_criterio_inst='1'``. The
 does — so this contract has no extra GET mocks.
 """
 import pandas as pd
+import pytest
 import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.parse import cjsg_parse_manager
 from juscraper.courts.tjto.schemas import InputCJPGTJTO
 from tests._helpers import corpo_enviado, load_sample
 
@@ -84,3 +86,25 @@ def test_cjpg_uses_instancia_1(mocker):
 
     body = corpo_enviado(responses.calls[0].request)
     assert "tip_criterio_inst=1" in body
+
+
+@pytest.mark.parametrize(
+    "sample",
+    ["results_normal_page_01.html", "results_normal_page_02.html", "sentencas_page_01.html", "single_page.html"],
+)
+def test_cjpg_relator_vem_do_rotulo_juiz(sample):
+    """No 1º grau o portal rotula o magistrado como "Juiz", e não "Relator": a coluna ``relator`` vem dele."""
+    df = cjsg_parse_manager([load_sample("tjto", f"cjpg/{sample}")])
+
+    assert len(df) > 0
+    assert (df["relator"].str.len() > 0).all()
+
+
+def test_cjpg_rotulo_desconhecido_avisa():
+    """Rótulo que o parser não conhece (o portal renomeou o campo) avisa, em vez de esvaziar a coluna em silêncio."""
+    html = load_sample("tjto", "cjpg/single_page.html").replace("> Juiz   <", "> Magistrado   <")
+
+    with pytest.warns(UserWarning, match="Magistrado"):
+        df = cjsg_parse_manager([html])
+
+    assert (df["relator"] == "").all()

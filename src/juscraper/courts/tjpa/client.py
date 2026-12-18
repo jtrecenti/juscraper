@@ -65,10 +65,14 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 * ``orgao_julgador_colegiado`` (str | None): Órgão colegiado.
                 * ``classe`` (str | None): Classe processual.
                 * ``assunto`` (str | None): Assunto.
-                * ``origem`` (list | None): Lista de origens (default backend:
-                  ``["tribunal de justica do estado do para"]``).
-                * ``tipo`` (list | None): Lista de tipos de decisão (default backend:
-                  ``["acordao", "decisao monocratica"]``).
+                * ``origem`` (list | None): Lista de origens: ``"tribunal de justiça do
+                  estado do pará"`` (default) e ``"turmas recursais dos juizados
+                  especiais"``.
+                * ``tipo`` (list | None): Lista de tipos de decisão: ``"acórdão"`` e
+                  ``"decisão monocrática"`` (default: os dois). Em ``origem`` e
+                  ``tipo``, maiúsculas não importam, mas o portal devolve 0
+                  resultados para o valor sem acento ou fora da lista, e o
+                  juscraper levanta ``ValidationError`` antes do pedido.
                 * ``sort_by`` (SortBy): ``"datajulgamento"`` (default), ``"datapublicacao"``
                   ou ``"relevancia"``. O índice do portal tem decisões com data
                   de julgamento impossível, como o ano 8201 ou 2106 (observado
@@ -102,9 +106,18 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                   chega ao teto. Sem efeito com ``paginas`` explícito.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``. O
+                  índice do portal grava a data que falta como 01/01/1970, e
+                  quase todas as decisões monocráticas julgadas desde 2022 estão
+                  assim (18/12/2026): o filtro as deixa de fora e, com
+                  decisões monocráticas no ``tipo``, emite
+                  ``FiltroDeDataIncompletoWarning``. A data delas está na coluna
+                  ``data_documento``, que o portal não filtra.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): nos mesmos formatos.
+                  (str | date | None): nos mesmos formatos. A maior parte das
+                  decisões não tem data de publicação no índice (nos acórdãos,
+                  só parte dos publicados em 2026), e o filtro emite
+                  ``FiltroDeDataIncompletoWarning``.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -116,7 +129,11 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, quando
+                ``tipo`` ou ``origem`` traz valor fora do catálogo do portal, ou
+                quando ``tipo`` pede só decisões monocráticas com
+                ``data_julgamento_inicio`` de 2023 em diante, busca que o
+                portal devolve vazia.
             ValueError: Quando uma página pedida passa da 400, a última do
                 teto de 10.000 resultados do portal.
             PaginaInesperadaError: Quando a resposta não traz a contagem ou a
@@ -125,6 +142,11 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             ColetaParcialError: Quando uma requisição falha depois de outra
                 página baixada, com a busca dividida por data ou não;
                 ``.resultado`` traz o que foi baixado.
+
+        Avisos:
+            ``FiltroDeDataIncompletoWarning``: Quando o filtro de data deixa de
+            fora decisões que o índice guarda sem essa data. Subclasse de
+            ``UserWarning``, em ``juscraper.courts.tjpa.exceptions``.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão
