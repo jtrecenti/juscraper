@@ -175,14 +175,14 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
 
 def itens_da_pagina_esaj(
     n_itens: Callable[[HtmlElement], int | None], chaves: Callable[[HtmlElement], list[str]]
-) -> Callable[[str], tuple[int, list[str]] | None]:
+) -> Callable[[str | HtmlElement], tuple[int, list[str]] | None]:
     """O gancho ``itens_da_pagina`` do laço comum para o cjsg e o cjpg do eSAJ, com uma leitura só da página.
 
     A página de erro ou de captcha levanta (``_raise_page_error``); a que não é
     de resultados dá ``None``, que a conferência do laço recusa.
     """
 
-    def itens(pagina: str) -> tuple[int, list[str]] | None:
+    def itens(pagina: str | HtmlElement) -> tuple[int, list[str]] | None:
         soup = parse_html(pagina)
         _raise_page_error(soup)
         n = n_itens(soup)

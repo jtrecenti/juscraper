@@ -23,8 +23,9 @@ from tests._helpers import load_sample, load_sample_bytes, params_enviados
 TRIBUNAIS = {"tjsp": b"de 3565472", "tjms": b"de 230245"}
 N = 21  # três páginas: 10, 10 e 1
 
-Pagina = list[int] | str
-"""As decisões da página (índices na reserva de linhas), ``"500"`` (erro do servidor) ou ``"vazia"``."""
+Pagina = list[int] | str | tuple[str, list[int]]
+"""As decisões da página (índices na reserva de linhas), ``"500"`` (erro do servidor), ``"vazia"`` ou
+``("captcha", decisões)``: a página com as linhas e a mensagem de captcha do eSAJ, com HTTP 200."""
 
 
 def _linhas(tribunal: str) -> list[lxml.html.HtmlElement]:
@@ -69,6 +70,10 @@ class PortalFalso:
             return 500, {}, b"erro"
         if pagina == "vazia":
             return 200, cabecalho, self._vazia
+        mensagem = None
+        if isinstance(pagina, tuple):
+            mensagem, pagina = pagina
+            assert mensagem == "captcha"
         assert isinstance(pagina, list)
         doc = lxml.html.fromstring(self._modelo.replace(TRIBUNAIS[self.tribunal], f"de {self.total}".encode()))
         linhas = doc.cssselect("#divDadosResultado tr.fundocinza1")
@@ -78,6 +83,10 @@ class PortalFalso:
             mae.remove(linha)
         for i in pagina:
             mae.append(copy.deepcopy(self._reserva[i]))
+        if mensagem is not None:
+            corpo = doc.find("body")
+            assert corpo is not None
+            corpo.insert(0, lxml.html.fragment_fromstring(CAPTCHA))
         return 200, cabecalho, lxml.html.tostring(doc)
 
     def _pesquisar(self, _request):

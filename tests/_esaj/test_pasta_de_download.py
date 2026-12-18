@@ -210,7 +210,7 @@ def test_download_do_cjsg_que_falha_mantem_a_pasta_com_as_paginas_gravadas(tmp_p
 def _cjpg_com_falha_no_download(tmp_path, mocker, paginas):
     mocker.patch("time.sleep")
     _registrar_cjpg()
-    mocker.patch("juscraper.courts._esaj.cjpg_download._baixar_pagina", side_effect=OSError("disco cheio"))
+    mocker.patch("juscraper.courts._esaj.cjpg_download._pedir_pagina", side_effect=OSError("disco cheio"))
     with pytest.raises(OSError, match="disco cheio") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=paginas)
     return excecao.value

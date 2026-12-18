@@ -318,9 +318,6 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
     "aggregators/_pdpj_sso/cache.py:carregar_credencial_cache": (
         "lê o JSON do cache de credencial; o código chamado só monta o caminho"
     ),
-    "courts/_esaj/cjpg_download.py:_conferida": (
-        "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
-    ),
     "courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._abrir": (
         "a página 1 de uma nova passada que não é lida faz a passada não contar; a seguinte tenta de novo, "
         "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"

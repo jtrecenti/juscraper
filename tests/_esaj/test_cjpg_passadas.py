@@ -217,3 +217,58 @@ def test_paginas_pedidas_nao_abrem_nova_passada(tmp_path):
 
     assert portal.buscas == 1
     assert len(df) == N - 1  # a repetida sai na leitura, e a de fora não é cobrada
+
+
+@responses.activate
+def test_pagina_de_captcha_numa_nova_passada_e_recusada_como_na_primeira(tmp_path):
+    """A página com as linhas e a mensagem de captcha (HTTP 200) não entra em nenhuma passada.
+
+    Antes, só a primeira passada a recusava: a nova a gravava, e a leitura da
+    pasta levantava ``ColetaParcialError`` por ela.
+    """
+    portal = PortalFalso("tjsp", [EMBARALHADA, {**ESTAVEL, 2: ("captcha", list(range(10, 20)))}, ESTAVEL])
+
+    df = _sem_aviso("tjsp", tmp_path)
+
+    assert portal.buscas == 3
+    assert len(df) == N
+
+
+@responses.activate
+def test_pagina_recusada_na_primeira_passada_e_pedida_de_novo(tmp_path):
+    """A página que chegou e a conferência recusou (aqui, de captcha) é passageira: a nova passada a traz.
+
+    Antes, a recusada ficava com a marca, fora das novas passadas, e a coleta
+    saía parcial mesmo com o portal entregando a página na busca seguinte.
+    """
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 2: ("captcha", list(range(10, 20)))}, ESTAVEL])
+
+    df = _sem_aviso("tjsp", tmp_path)
+
+    assert portal.buscas == 2
+    assert len(df) == N
+    assert df["cd_documento"].is_unique
+
+
+@responses.activate
+def test_pagina_recusada_que_nao_volta_certa_fica_na_coleta_parcial(tmp_path):
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 2: ("captcha", list(range(10, 20)))}] * MAX_PASSADAS)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*faltam")
+        with pytest.raises(ColetaParcialError, match="página 2 recusada"):
+            _cjpg("tjsp", tmp_path)
+
+    assert portal.buscas == MAX_PASSADAS
+
+
+@responses.activate
+def test_com_retomada_a_pagina_vazia_abre_a_busca_de_novo(tmp_path):
+    """Com ``retomada``, a sessão que perdeu a busca também é refeita, e a coleta não para na página vazia."""
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 2: ["vazia", list(range(10, 20))]}, ESTAVEL])
+
+    df = _sem_aviso("tjsp", tmp_path, retomada=str(tmp_path / "coleta"))
+
+    assert portal.buscas == 2
+    assert portal.paginas_pedidas == [(1, 2), (2, 2), (2, 3)]
+    assert len(df) == N
