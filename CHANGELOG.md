@@ -121,6 +121,19 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Falcão `listar_decisoes` e `listar_decisoes_download` e STF `listar_decisoes` e `contar_decisoes`: a busca que o backend recusa com uma mensagem passa a levantar `BuscaRecusadaError` (de `juscraper.core.exceptions`), a classe dos demais portais, com a mensagem do backend em `.mensagem_do_portal`. No Falcão, vale para o 403 JSON com `userMessage` (em 05/12/2026, a página além do 200º documento, ao usuário não autenticado) e para o 400 JSON com `userMessage`, que levanta a subclasse `BuscaRecusadaPeloBackendError` (`from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError`); no STF, para o 403 com `detail` (limite de documentos por consulta). Nada deixa de ser capturado: `BuscaRecusadaError` é `ValueError`, o erro que o 403 levantava, e `BuscaRecusadaPeloBackendError` também é `requests.HTTPError`, o erro do 400, com a resposta em `.response` e o mesmo `motivo_falha` (`http_400`). Muda o texto da mensagem, que passa ao formato comum (`Falcao pesquisa: o portal recusou a busca: "<mensagem do backend>"`); o detalhe técnico do backend (`developerMessage`) continua fora dela, em `erro.response`. O 400 passageiro (`FalhaPassageiraDoBackendError`) não é recusa e não muda.
 - Divisão por data (`auto_chunk`) no `cjsg` de TJBA, TJMG, TJMT, TJPA, TJPB, TJPE e TJRO, no `listar_comunicacoes` do ComunicaCNJ e no `listar_decisoes` e `listar_decisoes_download` do Falcão: os dias que sozinhos passam do teto saem num `UserWarning` só, ao fim da coleta (e antes do `ColetaParcialError`, quando ela para), com o número de dias, a contagem de cada um (até 10 dias, e "e mais N") e quantos resultados ficaram de fora, em vez de um aviso por dia. Com o limite de 200 documentos do Falcão, um termo amplo soltava centenas de avisos. O aviso da primeira divisão passa a terminar, em todos esses portais, com a dica de `retomada=<pasta>`, que continua a coleta interrompida sem pedir de novo as páginas recebidas; antes, só o Falcão a dava, junto do bloqueio de IP, que continua só nele. Quem filtra esses avisos pelo texto antigo (`o dia ... tem N resultados`) precisa trocar o padrão.
 
+### Deprecated
+
+- TJPI `cjsg` `tipo` e TJPA `cjsg` `tipo` e `origem`: o valor sem acento, que o portal responde com 0 resultados, é trocado pelo valor do portal com `DeprecationWarning`; a troca sai na 0.8.0, e o valor sem acento passa a levantar `ValidationError`, como o valor fora da lista. Passe o valor com acento:
+
+  | Raspador e filtro | Valor sem acento | Valor do portal |
+  | --- | --- | --- |
+  | TJPI `tipo` | `"Acordao"` | `"Acórdão"` |
+  | TJPI `tipo` | `"Decisao Terminativa"` | `"Decisão Terminativa"` |
+  | TJPI `tipo` | `"Sumula"` | `"Súmula"` |
+  | TJPA `tipo` | `"acordao"` | `"acórdão"` |
+  | TJPA `tipo` | `"decisao monocratica"` | `"decisão monocrática"` |
+  | TJPA `origem` | `"tribunal de justica do estado do para"` | `"tribunal de justiça do estado do pará"` |
+
 ### Removed
 
 - **BREAKING:** TJBA, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRN, TJRO, TJRR, TJRS, TJSC e TJTO passaram a aceitar por posição apenas `pesquisa` e `paginas` em `cjsg` e `cjsg_download`. No TJRJ, a mudança vale só para `cjsg_download`. Passe os demais filtros por nome. Por exemplo, no TJSC, use `cjsg("dano moral", 1, buscar_em="inteiro_teor")`. Os filtros ficam em `**kwargs` e estão listados na documentação de `cjsg`, inclusive no TJDFT, onde já eram só nomeados.

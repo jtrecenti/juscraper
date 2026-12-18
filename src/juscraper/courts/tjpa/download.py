@@ -11,7 +11,7 @@ from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leit
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPA
+from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -52,8 +52,8 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
     Returns:
         O corpo JSON do ``POST`` de :data:`BASE_URL`.
     """
-    origem = inp.origem if inp.origem is not None else ["tribunal de justiça do estado do pará"]
-    tipo = inp.tipo if inp.tipo is not None else ["acórdão", "decisão monocrática"]
+    origem = inp.origem if inp.origem is not None else [ORIGENS[0]]
+    tipo = inp.tipo if inp.tipo is not None else list(TIPOS)
 
     payload = {
         "query": inp.pesquisa,

@@ -5,9 +5,9 @@ import requests
 
 from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import build_cjsg_payload, post_cjsg
-from juscraper.courts.tjpa.exceptions import FiltroDeDataIncompletoWarning
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._cjsg_integracao import CJSGComum
+from tests.fixtures.capture._util import request_fn_da_sessao
 
 
 @pytest.mark.integration
@@ -29,16 +29,9 @@ class TestCJSGTJPA(CJSGComum):
         assert len(df) > 0
 
 
-def _pedir(metodo: str, url: str, **kwargs) -> requests.Response:
-    """O ``request_fn`` de :func:`post_cjsg` sem as tentativas do perfil, que não importam à sentinela."""
-    kwargs.pop("perfil")
-    return requests.request(metodo, url, timeout=60, **kwargs)
-
-
 def _total(payload: dict) -> int:
     """Total que o BFF informa para o corpo cru, sem a validação do juscraper."""
-    resposta = post_cjsg(_pedir, payload)
-    resposta.raise_for_status()
+    resposta = post_cjsg(request_fn_da_sessao(requests.Session()), payload)
     return int(resposta.json()["data"]["totalElements"])
 
 
@@ -79,12 +72,3 @@ def test_conduta_data_de_publicacao_rara_e_valores_sem_acento():
 
     assert publicados * 10 < julgados
     assert sem_acento == 0
-
-
-@pytest.mark.integration
-def test_cjsg_filtro_de_publicacao_avisa_ao_vivo():
-    with pytest.warns(FiltroDeDataIncompletoWarning, match="publicação"):
-        df = TJPAScraper().cjsg(
-            "dano moral", paginas=1, data_publicacao_inicio="2026-03-01", data_publicacao_fim="2026-03-31",
-        )
-    assert len(df) > 0

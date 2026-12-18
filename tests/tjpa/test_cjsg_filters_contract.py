@@ -1,7 +1,5 @@
 """Filter-propagation contract for TJPA cjsg."""
 
-import warnings
-
 import pandas as pd
 import pytest
 import responses
@@ -225,44 +223,23 @@ def test_cjsg_so_monocraticas_julgadas_desde_2023_levanta(metodo):
     assert not responses.calls
 
 
-@pytest.mark.parametrize("tipo", [None, ["acórdão", "decisão monocrática"], ["decisão monocrática"]])
-@responses.activate
-def test_cjsg_julgamento_com_monocraticas_avisa(mocker, tipo):
-    """Com monocráticas no ``tipo``, o filtro de julgamento deixa de fora as que o índice guarda sem a data."""
-    mocker.patch("time.sleep")
-    _responder_vazio()
-    filtros = {} if tipo is None else {"tipo": tipo}
+@pytest.mark.parametrize(
+    ("filtros", "trecho"),
+    [
+        ({"data_julgamento_inicio": "2018-03-01"}, "monocráticas"),
+        ({"tipo": ["acórdão", "decisão monocrática"], "data_julgamento_fim": "2018-03-31"}, "monocráticas"),
+        ({"tipo": ["decisão monocrática"], "data_julgamento_inicio": "2022-12-31"}, "monocráticas"),
+        ({"tipo": ["acórdão"], "data_publicacao_inicio": "2024-03-01"}, "publicação"),
+    ],
+)
+def test_filtro_de_data_que_deixa_decisoes_de_fora_avisa(filtros, trecho):
+    """O filtro de julgamento deixa de fora as monocráticas sem a data no índice; o de publicação, a maior parte."""
+    with pytest.warns(FiltroDeDataIncompletoWarning, match=trecho):
+        InputCJSGTJPA(pesquisa="dano moral", **filtros)
 
-    with pytest.warns(FiltroDeDataIncompletoWarning, match="monocráticas"):
-        jus.scraper("tjpa").cjsg(
-            "dano moral", paginas=1, data_julgamento_inicio="01/03/2018", data_julgamento_fim="31/03/2018", **filtros
-        )
 
-
-@responses.activate
-def test_cjsg_julgamento_so_de_acordaos_nao_avisa(mocker):
+def test_filtro_de_julgamento_so_de_acordaos_nao_avisa(recwarn):
     """Os acórdãos têm a data de julgamento no índice: o filtro não deixa nenhum de fora."""
-    mocker.patch("time.sleep")
-    _responder_vazio()
+    InputCJSGTJPA(pesquisa="dano moral", tipo=["acórdão"], data_julgamento_inicio="2024-03-01")
 
-    with warnings.catch_warnings(record=True) as avisos:
-        warnings.simplefilter("always")
-        jus.scraper("tjpa").cjsg(
-            "dano moral", paginas=1, tipo=["acórdão"], data_julgamento_inicio="01/03/2024",
-            data_julgamento_fim="31/03/2024",
-        )
-
-    assert not [a for a in avisos if issubclass(a.category, FiltroDeDataIncompletoWarning)]
-
-
-@responses.activate
-def test_cjsg_filtro_de_publicacao_avisa(mocker):
-    """A maior parte das decisões não tem data de publicação no índice, também nos acórdãos."""
-    mocker.patch("time.sleep")
-    _responder_vazio()
-
-    with pytest.warns(FiltroDeDataIncompletoWarning, match="publicação"):
-        jus.scraper("tjpa").cjsg(
-            "dano moral", paginas=1, tipo=["acórdão"], data_publicacao_inicio="01/03/2024",
-            data_publicacao_fim="31/03/2024",
-        )
+    assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, FiltroDeDataIncompletoWarning)]

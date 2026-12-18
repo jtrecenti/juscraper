@@ -1,14 +1,12 @@
 """Pydantic schemas for TJPA scraper endpoints."""
 from __future__ import annotations
 
-import unicodedata
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import ValidationInfo, field_validator, model_validator
 
 from ...core.avisos import avisar
-from ...core.parse_utils import ler_data_iso
 from ...schemas import (
     AutoChunkMixin,
     BuscarEm,
@@ -20,7 +18,8 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.texto import chave_de_comparacao
+from ...utils.params import ler_data_usuario
+from ...utils.texto import chave_de_comparacao, sem_acento
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPAScraper``.
@@ -29,7 +28,8 @@ QueryType = Literal["free", "anywords"]
 
 #: Valores de ``tipo`` e de ``origem`` no catálogo do portal (``GET /bff/api/decisoes/filtros``,
 #: 18/12/2026). O portal ignora maiúsculas, mas não acentos: sem acento, devolve 0 resultados sem erro.
-TIPOS = ("acórdão", "decisão monocrática")
+MONOCRATICA = "decisão monocrática"
+TIPOS = ("acórdão", MONOCRATICA)
 ORIGENS = ("tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais")
 
 
@@ -42,17 +42,18 @@ def _valores_do_catalogo(campo: str, valores: list | None, catalogo: tuple[str, 
     """
     if valores is None:
         return None
+    por_chave = {chave_de_comparacao(item): item for item in catalogo}
     saida = []
-    for valor in valores:
-        item = next((item for item in catalogo if chave_de_comparacao(item) == chave_de_comparacao(str(valor))), None)
+    for valor in map(str, valores):
+        item = por_chave.get(chave_de_comparacao(valor))
         if item is None:
-            aceitos = ", ".join(f'"{item}"' for item in catalogo)
+            aceitos = ", ".join(f'"{aceito}"' for aceito in catalogo)
             raise ValueError(
                 f"{campo}={valor!r} não é um valor do portal do TJPA, que devolve 0 resultados sem erro para ele. "
                 f"Valores aceitos: {aceitos}."
             )
         # O portal ignora maiúsculas; o que muda o resultado é o acento.
-        if " ".join(unicodedata.normalize("NFC", str(valor)).lower().split()) != item:
+        if sem_acento(valor) == valor and sem_acento(item) != item:
             avisar(
                 f'{campo}="{valor}" está obsoleto: o portal só reconhece o valor com acento, "{item}". '
                 "O juscraper o troca por ora; passe o valor com acento.",
@@ -101,15 +102,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     # O portal recebe "ementa" ou "inteiroTeor" em ``queryScope``.
     buscar_em: BuscarEm = "ementa"
 
-    @field_validator("origem")
+    @field_validator("origem", "tipo")
     @classmethod
-    def _origem_do_catalogo(cls, valor: list | None) -> list | None:
-        return _valores_do_catalogo("origem", valor, ORIGENS)
-
-    @field_validator("tipo")
-    @classmethod
-    def _tipo_do_catalogo(cls, valor: list | None) -> list | None:
-        return _valores_do_catalogo("tipo", valor, TIPOS)
+    def _valores_do_portal(cls, valor: list | None, info: ValidationInfo) -> list | None:
+        catalogo = ORIGENS if info.field_name == "origem" else TIPOS
+        return _valores_do_catalogo(str(info.field_name), valor, catalogo)
 
     @model_validator(mode="after")
     def _avisa_dos_filtros_de_data(self) -> InputCJSGTJPA:
@@ -129,11 +126,10 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
             ``FiltroDeDataIncompletoWarning``: Com ``data_julgamento_*`` e
             decisões monocráticas no ``tipo``, ou com ``data_publicacao_*``.
         """
-        monocratica = TIPOS[1]
-        tipos = set(self.tipo or TIPOS)  # sem ``tipo``, o download pede os dois
-        com_monocraticas = monocratica in tipos
-        so_monocraticas = tipos == {monocratica}
-        inicio = ler_data_iso(self.data_julgamento_inicio)
+        tipos = set(self.tipo or TIPOS)  # sem ``tipo`` (ou com a lista vazia), o portal busca os dois
+        com_monocraticas = MONOCRATICA in tipos
+        so_monocraticas = tipos == {MONOCRATICA}
+        inicio = ler_data_usuario(self.data_julgamento_inicio)
         if so_monocraticas and inicio is not None and inicio >= MONOCRATICAS_SEM_DATA_DE_JULGAMENTO:
             raise ValueError(
                 "TJPA: no índice do portal, as decisões monocráticas julgadas desde 2022 não têm data de julgamento "
