@@ -149,7 +149,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
         pastas.append(pasta)
         return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_download", side_effect=baixar)
     falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
@@ -178,7 +178,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
                 raise ValueError("captcha na página 2")
             return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_download", side_effect=baixar)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
