@@ -26,7 +26,6 @@ Fica no ``_esaj`` porque o ``cjpg`` é um só para TJSP e TJMS.
 from __future__ import annotations
 
 import logging
-import math
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -35,9 +34,9 @@ from pathlib import Path
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
 from ...core.exceptions import PaginaInesperadaError
-from ...core.html import css_first, parse_html
+from ...core.html import HtmlElement, parse_html
 from ...utils.pagination import ConferenciaDePaginas
-from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
+from .cjpg_parse import _CJPG_PAGE_SIZE, cjpg_chaves, cjpg_n_itens, cjpg_n_pags, pagina_baixada
 
 logger = logging.getLogger("juscraper.cjpg_download")
 
@@ -46,8 +45,6 @@ MAX_PASSADAS = 3
 
 Na medição de #1089, uma de três perdeu decisões.
 """
-
-RESULTADOS_POR_PAGINA = 10
 
 PedirPagina = Callable[[int], str]
 """Baixa a página ``n`` da busca aberta na sessão; a falha de todas as tentativas vem com a marca da não baixada."""
@@ -66,13 +63,13 @@ class DecisoesVistas:
             primeira passada. A ordem instável empurra a decisão para a página
             vizinha; a repetida dentro da página é o portal listando a mesma
             decisão duas vezes, e o total anunciado a conta duas vezes.
-        entre_paginas: Linhas que repetem a de outra página, na primeira
-            passada: o sinal da ordem instável.
+        sem_chave: Linhas sem o link de inteiro teor, na primeira passada:
+            entram no total e não têm chave para contar.
     """
 
     chaves: set[str] = field(default_factory=set)
     repetidas_na_pagina: int = 0
-    entre_paginas: int = 0
+    sem_chave: int = 0
 
     def acrescentar(self, chaves: Iterable[str], *, contar_repetidas: bool = False) -> int:
         """Junta as ``chaves`` de uma página e devolve quantas são novas."""
@@ -80,16 +77,11 @@ class DecisoesVistas:
         novas = set(contagem) - self.chaves
         if contar_repetidas:
             self.repetidas_na_pagina += sum(vezes - 1 for vezes in contagem.values())
-            self.entre_paginas += len(set(contagem) & self.chaves)
         self.chaves |= novas
         return len(novas)
 
 
-def _foi_baixada(html: str) -> bool:
-    return css_first(parse_html(html), f"#{MARCA_PAGINA_NAO_BAIXADA}") is None
-
-
-def pedir_refazendo_a_busca(pagina: int, pedir_pagina: PedirPagina, refazer_busca: Callable[[], str]) -> str:
+def pedir_refazendo_a_busca(pagina: int, pedir_pagina: PedirPagina, refazer_busca: AbrirBusca) -> str:
     """A página; se ela vem sem sentenças ou fora da busca, abre a busca de novo e pede outra vez.
 
     O eSAJ guarda a busca na sessão e, depois de erros 500, a esquece: a
@@ -98,9 +90,10 @@ def pedir_refazendo_a_busca(pagina: int, pedir_pagina: PedirPagina, refazer_busc
     ainda vem vazia segue para a conferência, que a recusa.
     """
     html = pedir_pagina(pagina)
-    if _foi_baixada(html) and cjpg_n_itens(html) in (None, 0):
+    doc = parse_html(html)
+    if pagina_baixada(doc) and cjpg_n_itens(doc) in (None, 0):
         logger.warning("cjpg: página %s veio sem sentenças; abrindo a busca de novo", pagina)
-        if _foi_baixada(refazer_busca()):
+        if pagina_baixada(refazer_busca()):
             html = pedir_pagina(pagina)
     return html
 
@@ -136,25 +129,38 @@ class PassadasDoCjpg:
     passadas: int = 1
 
     @property
-    def n_pags(self) -> int:
-        return math.ceil(self.n_resultados / RESULTADOS_POR_PAGINA)
-
-    @property
     def esperadas(self) -> int:
-        """O total anunciado, menos as linhas que o portal lista duas vezes na mesma página."""
-        return self.n_resultados - self.vistas.repetidas_na_pagina
+        """As decisões que as passadas podem trazer.
+
+        O total anunciado, menos as linhas que o portal lista duas vezes na
+        mesma página, as sem link de inteiro teor e as das páginas não
+        baixadas: estas não são pedidas de novo, e a leitura da pasta já as
+        cobra no ``ColetaParcialError``; sem descontá-las, cada página com
+        erro 500 fixo faria uma passada inteira a mais.
+        """
+        perdidas = sum(
+            min(_CJPG_PAGE_SIZE, self.n_resultados - (pagina - 1) * _CJPG_PAGE_SIZE) for pagina in self.nao_baixadas
+        )
+        return self.n_resultados - self.vistas.repetidas_na_pagina - self.vistas.sem_chave - perdidas
 
     def _faltam(self) -> int:
         return max(self.esperadas - len(self.vistas.chaves), 0)
 
     # --- primeira passada -------------------------------------------------
 
-    def pagina_da_primeira_passada(self, pagina: int, html: str) -> None:
+    def pagina_da_primeira_passada(self, pagina: int, html: str | HtmlElement) -> None:
         """Conta as decisões da página gravada pelo download; a não baixada fica de fora das novas passadas."""
-        if not _foi_baixada(html):
+        doc = parse_html(html)
+        if not pagina_baixada(doc):
             self.nao_baixadas.append(pagina)
             return
-        self.vistas.acrescentar(cjpg_chaves(html), contar_repetidas=True)
+        self.linhas_da_primeira_passada(cjpg_n_itens(doc), cjpg_chaves(doc))
+
+    def linhas_da_primeira_passada(self, n_itens: int | None, chaves: list[str]) -> None:
+        """Conta as decisões de uma página baixada da primeira passada, já lida (a página 1 do download)."""
+        if n_itens is not None:  # a página baixada passou pela conferência, que recusa a sem contagem
+            self.vistas.sem_chave += max(n_itens - len(chaves), 0)
+        self.vistas.acrescentar(chaves, contar_repetidas=True)
 
     # --- demais passadas --------------------------------------------------
 
@@ -179,7 +185,7 @@ class PassadasDoCjpg:
     def _abrir(self, rotulo: str) -> tuple[str, int] | None:
         """A página 1 da busca aberta de novo e o total de páginas, ou ``None`` se não deu para abrir."""
         html = self.abrir_busca()
-        if not _foi_baixada(html):
+        if not pagina_baixada(html):
             logger.warning("%s cjpg: a busca (%s) não abriu de novo", self.tribunal, rotulo)
             return None
         try:
@@ -215,11 +221,12 @@ class PassadasDoCjpg:
         self, pagina: int, html: str, conferencia: ConferenciaDePaginas, *, sufixo: str
     ) -> int | None:
         """Grava a página se ela traz decisão nova; devolve quantas, ou ``None`` se ela não passou."""
-        if not _foi_baixada(html):
+        doc = parse_html(html)
+        if not pagina_baixada(doc):
             return None
-        chaves = cjpg_chaves(html)
+        chaves = cjpg_chaves(doc)
         try:
-            conferencia.conferir(pagina, cjpg_n_itens(html), chaves=chaves)
+            conferencia.conferir(pagina, cjpg_n_itens(doc), chaves=chaves)
         except PaginaInesperadaError as erro:
             logger.warning("%s cjpg: página %s (%s) recusada: %s", self.tribunal, pagina, sufixo, erro)
             return None

@@ -322,8 +322,8 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
         "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
     ),
     "courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._abrir": (
-        "a página 1 de uma nova passada que não é lida encerra as passadas; a primeira já está na pasta, "
-        "e o aviso das decisões que faltam cobra a diferença"
+        "a página 1 de uma nova passada que não é lida faz a passada não contar; a seguinte tenta de novo, "
+        "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
     ),
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
 }

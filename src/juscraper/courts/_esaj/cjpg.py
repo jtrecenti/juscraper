@@ -143,7 +143,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
         de uma página. Sem ``paginas``, as decisões distintas são comparadas
         com o total anunciado; se faltam, a busca é percorrida de novo (até
-        três passadas), e um ``UserWarning`` diz quantas ainda faltam depois
+        ``max_passadas``), e um ``UserWarning`` diz quantas ainda faltam depois
         disso. Veja :meth:`cjpg_download`; se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele. Diferente do CJSG, aqui

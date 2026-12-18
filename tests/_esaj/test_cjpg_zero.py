@@ -12,6 +12,7 @@ from __future__ import annotations
 import warnings
 
 import pytest
+import requests
 import responses
 from pydantic import ValidationError
 from responses.registries import OrderedRegistry
@@ -19,7 +20,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts._esaj.schemas import InputCJPGEsaj
 from juscraper.utils.pagination.retomada import identidade_da_busca
-from tests._helpers import load_sample_bytes
+from tests._helpers import chamadas_para, load_sample_bytes, relogio_do_intervalo
 
 TRIBUNAIS = ["tjsp", "tjms"]
 AVISO_DO_ZERO = r"cjpg: a busca( de \S+ a \S+)? voltou sem resultados"
@@ -36,13 +37,13 @@ def _pesquisar(tribunal: str, *samples: str) -> str:
 
 
 def _pedidos(url: str) -> int:
-    return sum(chamada.request.url.startswith(url) for chamada in responses.calls)  # type: ignore[union-attr]
+    return len(chamadas_para(url))
 
 
 @pytest.fixture(autouse=True)
 def espera(mocker):
-    """As pausas entre as consultas, sem esperar de verdade."""
-    return mocker.patch("time.sleep")
+    """As pausas entre as consultas, com o relógio do intervalo parado."""
+    return relogio_do_intervalo(mocker)
 
 
 def _tempos(mocker, *segundos: float) -> None:
@@ -89,8 +90,7 @@ def test_zero_confirmado_devolve_vazio(tribunal, tmp_path, espera):
 
     assert df.empty
     assert _pedidos(url) == 5
-    pausas = [chamada.args[0] for chamada in espera.call_args_list]
-    assert pausas == pytest.approx([10, 30, 60, 90], abs=1)
+    assert espera == [10, 30, 60, 90]
 
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
@@ -142,6 +142,35 @@ def test_aviso_do_zero_demorado_diz_qual_janela_do_auto_chunk_zerou(mocker):
         )
 
     assert n == 3565472
+
+
+@pytest.mark.parametrize(
+    "falha",
+    [requests.exceptions.ReadTimeout("prazo"), requests.exceptions.ConnectionError("caiu"), 500],
+    ids=["prazo", "conexao", "status_500"],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_nova_consulta_que_falha_mantem_o_zero(falha, tmp_path):
+    """Sem isso, um prazo estourado ou um 500 na confirmação trocava a busca vazia de verdade por um erro."""
+    url = _pesquisar("tjsp", "no_results")
+    if isinstance(falha, int):
+        responses.add(responses.GET, url, status=falha)
+    else:
+        responses.add(responses.GET, url, body=falha)
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("juscraper_probe_zero_hits_xyzqwe")
+
+    assert df.empty
+    assert _pedidos(url) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_nova_consulta_com_falha_que_nao_passa_sobe():
+    url = _pesquisar("tjsp", "no_results")
+    responses.add(responses.GET, url, body=requests.exceptions.InvalidURL("url"))
+
+    with pytest.raises(requests.exceptions.InvalidURL):
+        jus.scraper("tjsp").cjpg("juscraper_probe_zero_hits_xyzqwe", count_only=True)
 
 
 @responses.activate(registry=OrderedRegistry)

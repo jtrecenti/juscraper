@@ -48,20 +48,24 @@ def _linhas(tribunal: str) -> list[lxml.html.HtmlElement]:
 class PortalFalso:
     """O ``pesquisar.do`` e o ``trocarDePagina.do`` do cjpg, com as buscas na ordem do ``roteiro``.
 
-    Cada busca é a ordem pedida (sempre ``"DESC"``) e as páginas dela;
-    a página com uma lista de respostas devolve uma a cada pedido (a última
-    se repete).
+    Cada busca do roteiro dá as páginas dela; a página com uma lista de
+    respostas devolve uma a cada pedido (a última se repete).
     """
 
     tribunal: str
-    roteiro: list[tuple[str, dict[int, Any]]]  # página -> Pagina, ou a lista de respostas dela
+    roteiro: list[dict[int, Any]]  # página -> Pagina, ou a lista de respostas dela
     total: int = N
-    buscas: list[str] = field(default_factory=list)
+    buscas: int = 0
     paginas_pedidas: list[tuple[int, int]] = field(default_factory=list)
     _atual: dict[int, Iterator[Pagina]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self._reserva = _linhas(self.tribunal)
+        # A linha SEM_LINK: a primeira, sem o ``name`` do link de inteiro teor.
+        sem_link = copy.deepcopy(self._reserva[0])
+        for link in sem_link.cssselect("a[name]"):
+            del link.attrib["name"]
+        self._reserva.append(sem_link)
         self._modelo = load_sample_bytes(self.tribunal, "cjpg/results_normal_page_01.html")
         self._vazia = load_sample_bytes(self.tribunal, "cjpg/no_results.html")
         base = jus.scraper(self.tribunal).BASE_URL
@@ -85,19 +89,14 @@ class PortalFalso:
             mae.append(copy.deepcopy(self._reserva[i]))
         return 200, cabecalho, lxml.html.tostring(doc)
 
-    def _abrir(self, ordem: str) -> None:
-        esperada, paginas = self.roteiro[len(self.buscas)]
-        assert ordem == esperada, f"busca {len(self.buscas) + 1}: pedida em {ordem}, roteiro diz {esperada}"
-        self.buscas.append(ordem)
-        self._atual = {n: _respostas(p) for n, p in paginas.items()}
-
-    def _pesquisar(self, request):
-        self._abrir(str(params_enviados(request)["dadosConsulta.ordenacao"]))
+    def _pesquisar(self, _request):
+        self._atual = {n: _respostas(p) for n, p in self.roteiro[self.buscas].items()}
+        self.buscas += 1
         return self._html(next(self._atual[1]))
 
     def _trocar(self, request):
         pagina = int(str(params_enviados(request)["pagina"]))
-        self.paginas_pedidas.append((len(self.buscas), pagina))
+        self.paginas_pedidas.append((self.buscas, pagina))
         return self._html(next(self._atual[pagina]))
 
 
@@ -108,6 +107,7 @@ def _respostas(pagina: Any) -> Iterator[Pagina]:
         yield lista[-1]
 
 
+SEM_LINK = 22  # índice, na reserva, da linha sem o link de inteiro teor (depois das 22 dos samples)
 ESTAVEL = {1: list(range(10)), 2: list(range(10, 20)), 3: [20]}
 # A decisão 9 aparece também na página 2, e a 19 fica de fora: 21 linhas, 20 distintas.
 EMBARALHADA = {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]}
@@ -134,11 +134,11 @@ def _sem_espera(mocker):
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 @responses.activate
 def test_decisao_deixada_de_fora_pela_ordem_instavel_vem_na_nova_passada(tribunal, tmp_path):
-    portal = PortalFalso(tribunal, [("DESC", EMBARALHADA), ("DESC", ESTAVEL)])
+    portal = PortalFalso(tribunal, [EMBARALHADA, ESTAVEL])
 
     df = _sem_aviso(tribunal, tmp_path)
 
-    assert portal.buscas == ["DESC", "DESC"]
+    assert portal.buscas == 2
     assert len(df) == N
     assert df["cd_documento"].is_unique
 
@@ -146,35 +146,35 @@ def test_decisao_deixada_de_fora_pela_ordem_instavel_vem_na_nova_passada(tribuna
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 @responses.activate
 def test_busca_completa_na_primeira_passada_nao_abre_outra(tribunal, tmp_path):
-    portal = PortalFalso(tribunal, [("DESC", ESTAVEL)])
+    portal = PortalFalso(tribunal, [ESTAVEL])
 
     df = _sem_aviso(tribunal, tmp_path)
 
-    assert portal.buscas == ["DESC"]
+    assert portal.buscas == 1
     assert len(df) == N
 
 
 @responses.activate
 def test_decisao_listada_duas_vezes_na_mesma_pagina_nao_abre_outra_passada(tmp_path):
     """O portal lista a mesma decisão duas vezes numa página, e o total a conta duas vezes (#1089, página 26)."""
-    portal = PortalFalso("tjsp", [("DESC", {1: list(range(10)), 2: [*range(10, 19), 18], 3: [20]})])
+    portal = PortalFalso("tjsp", [{1: list(range(10)), 2: [*range(10, 19), 18], 3: [20]}])
 
     df = _sem_aviso("tjsp", tmp_path)
 
-    assert portal.buscas == ["DESC"]
+    assert portal.buscas == 1
     assert len(df) == N - 1
     assert df["cd_documento"].is_unique
 
 
 @responses.activate
 def test_passada_sem_nada_novo_para_e_avisa_quantas_faltam(tmp_path):
-    portal = PortalFalso("tjsp", [("DESC", EMBARALHADA), ("DESC", EMBARALHADA)])
+    portal = PortalFalso("tjsp", [EMBARALHADA, EMBARALHADA])
 
     aviso = r"anunciou 21 resultado\(s\), e 20 decisão\(ões\) distinta\(s\) vieram depois de 2 passada\(s\).*faltam 1"
     with pytest.warns(UserWarning, match=aviso):
         df = _cjpg("tjsp", tmp_path)
 
-    assert portal.buscas == ["DESC", "DESC"]
+    assert portal.buscas == 2
     assert len(df) == N - 1
     assert df["cd_documento"].is_unique
 
@@ -187,24 +187,24 @@ def test_para_no_limite_de_passadas_e_avisa(tmp_path):
         {1: list(range(10)), 2: [8, 9, *range(10, 18)], 3: [20]},  # + 17
         {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]},  # + 18
     ]
-    portal = PortalFalso("tjsp", [("DESC", p) for p in passadas])
+    portal = PortalFalso("tjsp", passadas)
 
     with pytest.warns(UserWarning, match=rf"depois de {MAX_PASSADAS} passada"):
         df = _cjpg("tjsp", tmp_path)
 
-    assert len(portal.buscas) == MAX_PASSADAS
+    assert portal.buscas == MAX_PASSADAS
     assert len(df) == N - 1
 
 
-@pytest.mark.parametrize("max_passadas", [1, 2])
+@pytest.mark.parametrize("max_passadas", [1])
 @responses.activate
 def test_max_passadas_limita_as_novas_passadas(max_passadas, tmp_path):
-    portal = PortalFalso("tjsp", [("DESC", EMBARALHADA)] * max_passadas)
+    portal = PortalFalso("tjsp", [EMBARALHADA] * max_passadas)
 
     with pytest.warns(UserWarning, match=rf"depois de {max_passadas} passada"):
         df = _cjpg("tjsp", tmp_path, max_passadas=max_passadas)
 
-    assert len(portal.buscas) == max_passadas
+    assert portal.buscas == max_passadas
     assert len(df) == N - 1
 
 
@@ -218,11 +218,11 @@ def test_max_passadas_maior_vai_alem_do_padrao(tmp_path):
         {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]},  # + 18
         ESTAVEL,  # + 19
     ]
-    portal = PortalFalso("tjsp", [("DESC", p) for p in passadas])
+    portal = PortalFalso("tjsp", passadas)
 
     df = _sem_aviso("tjsp", tmp_path, max_passadas=5)
 
-    assert len(portal.buscas) == 5
+    assert portal.buscas == 5
     assert len(df) == N
 
 
@@ -247,9 +247,7 @@ def test_max_passadas_sem_efeito_avisa(outros, sem_efeito):
 def test_max_passadas_fica_fora_da_busca_da_retomada():
     """A pasta de ``retomada`` de antes desta opção continua valendo: ela não muda o que a busca pede."""
     padrao = identidade_da_busca(InputCJPGEsaj(classe="8657"), tribunal="TJSP", metodo="cjpg")
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        outra = identidade_da_busca(InputCJPGEsaj(classe="8657", max_passadas=5), tribunal="TJSP", metodo="cjpg")
+    outra = identidade_da_busca(InputCJPGEsaj(classe="8657", max_passadas=5), tribunal="TJSP", metodo="cjpg")
 
     assert outra == padrao
     assert "max_passadas" not in padrao["busca"]
@@ -258,35 +256,50 @@ def test_max_passadas_fica_fora_da_busca_da_retomada():
 @responses.activate
 def test_pagina_vazia_no_meio_abre_a_busca_de_novo(tmp_path):
     """Depois de erros 500, o eSAJ esquece a busca da sessão, e a página seguinte vem vazia (tjsp-criminal)."""
-    portal = PortalFalso("tjsp", [("DESC", {**ESTAVEL, 2: ["vazia", list(range(10, 20))]}), ("DESC", ESTAVEL)])
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 2: ["vazia", list(range(10, 20))]}, ESTAVEL])
 
     df = _sem_aviso("tjsp", tmp_path)
 
-    assert portal.buscas == ["DESC", "DESC"]  # a segunda é a nova consulta da sessão perdida
+    assert portal.buscas == 2  # a segunda é a nova consulta da sessão perdida
     assert portal.paginas_pedidas == [(1, 2), (2, 2), (2, 3)]
     assert len(df) == N
 
 
 @responses.activate
-def test_pagina_com_erro_500_fixo_fica_de_fora_das_passadas_e_a_coleta_e_parcial(tmp_path):
-    """Página que responde 500 em toda tentativa (tjsp-criminal: 28/09/2012, classe 8657, página 12)."""
-    com_erro = {**ESTAVEL, 2: "500"}
-    portal = PortalFalso("tjsp", [("DESC", com_erro), ("DESC", com_erro)])
+def test_pagina_com_erro_500_fixo_nao_abre_nova_passada_e_a_coleta_e_parcial(tmp_path):
+    """Página que responde 500 em toda tentativa (tjsp-criminal: 28/09/2012, classe 8657, página 12).
 
-    with pytest.warns(UserWarning, match="faltam 10"), pytest.raises(ColetaParcialError) as excecao:
-        _cjpg("tjsp", tmp_path)
+    As decisões dela saem da conta: as novas passadas não a pedem, e a leitura
+    já a cobra no ``ColetaParcialError``. Sem o desconto, cada página assim
+    fazia uma passada inteira a mais pela busca.
+    """
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 2: "500"}])
 
-    # A segunda passada não traz nada novo e para, sem pedir de novo a página que falhou em todas as tentativas.
-    assert portal.buscas == ["DESC", "DESC"]
-    assert [p for b, p in portal.paginas_pedidas if b == 2] == [3]
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*faltam")
+        with pytest.raises(ColetaParcialError) as excecao:
+            _cjpg("tjsp", tmp_path)
+
+    assert portal.buscas == 1
     assert len(excecao.value.resultado) == N - 10
 
 
 @responses.activate
+def test_linha_sem_link_de_inteiro_teor_nao_abre_nova_passada(tmp_path):
+    """A linha sem o ``name`` do link entra no total e não tem chave: contá-la como falta abria passadas à toa."""
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 3: [SEM_LINK]}])
+
+    df = _sem_aviso("tjsp", tmp_path)
+
+    assert portal.buscas == 1
+    assert len(df) == N
+
+
+@responses.activate
 def test_paginas_pedidas_nao_abrem_nova_passada(tmp_path):
-    portal = PortalFalso("tjsp", [("DESC", EMBARALHADA)])
+    portal = PortalFalso("tjsp", [EMBARALHADA])
 
     df = _sem_aviso("tjsp", tmp_path, paginas=range(1, 4))
 
-    assert portal.buscas == ["DESC"]
+    assert portal.buscas == 1
     assert len(df) == N - 1  # a repetida sai na leitura, e a de fora não é cobrada

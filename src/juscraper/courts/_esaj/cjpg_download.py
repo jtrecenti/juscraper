@@ -18,7 +18,7 @@ from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
-from ...core.html import HtmlElement, css_first, parse_html
+from ...core.html import HtmlElement, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
@@ -37,6 +37,7 @@ from .cjpg_parse import (
     cjpg_n_itens,
     cjpg_n_pags,
     cjpg_n_results,
+    pagina_baixada,
 )
 from .cjpg_passadas import MAX_PASSADAS, PassadasDoCjpg, pedir_refazendo_a_busca
 from .download import itens_da_pagina_esaj, pasta_da_chamada
@@ -122,7 +123,7 @@ def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -
     gravada com a marca e o motivo, o parse a recusa, e as demais seguem.
     """
     doc = parse_html(html_pagina)
-    if css_first(doc, f"#{MARCA_PAGINA_NAO_BAIXADA}") is not None:
+    if not pagina_baixada(doc):
         return html_pagina
     try:
         _raise_page_error(doc)
@@ -253,11 +254,34 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
             "cjpg: a busca voltou sem resultados depois de %.0f s; consulta %d de %d em %.0f s",
             _segundos(resposta), consultas + 1, tentativas_no_zero, pausa,
         )
-        with intervalo.pedido(pausa):
-            resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
-        consultas += 1
+        nova = _consultar_de_novo(session, f"{u_base}cjpg/pesquisar.do", query, intervalo, pausa)
+        if nova is None:
+            break  # a nova consulta falhou: vale o zero que já chegou
+        resposta, consultas = nova, consultas + 1
     if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
         _avisar_zero_demorado(consultas, _segundos(resposta), data_inicio, data_fim)
+    return resposta
+
+
+def _consultar_de_novo(
+    session: requests.Session, url: str, query: dict[str, str | None], intervalo: IntervaloEntrePedidos, pausa: float
+) -> requests.Response | None:
+    """Uma nova consulta à busca que voltou vazia, ou ``None`` se ela falhou (rede, prazo ou status de erro).
+
+    A falha passageira não desfaz o zero que já chegou: sem isso, um prazo
+    estourado na confirmação trocava a busca vazia de verdade por um erro.
+    """
+    try:
+        with intervalo.pedido(pausa):
+            resposta = session.get(url, params=query, timeout=_TIMEOUT)
+    except requests.RequestException as erro:
+        if falha_propaga(erro) or not falha_de_transporte_passageira(erro):
+            raise
+        logger.warning("cjpg: a nova consulta à busca vazia falhou (%s); vale o zero que já chegou", erro)
+        return None
+    if not resposta.ok:
+        logger.warning("cjpg: a nova consulta à busca vazia voltou %s; vale o zero que já chegou", resposta.status_code)
+        return None
     return resposta
 
 
@@ -409,12 +433,8 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         return str(retomada.pasta)
 
     def abrir_busca() -> str:
-        """Abre a busca de novo na sessão (nova consulta) e devolve a página 1, ou a marca da não baixada."""
-        url = requests.Request("GET", f"{u_base}cjpg/pesquisar.do", params=_query_da_busca(
-            pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
-            data_inicio=data_inicio, data_fim=data_fim,
-        )).prepare().url
-        return _baixar_pagina(session, str(url), 1, intervalo, sleep_time)
+        """Abre a busca de novo na sessão (a consulta da página 1) e devolve a página 1, ou a marca da não baixada."""
+        return _baixar_pagina(session, str(r0.request.url), 1, intervalo, sleep_time)
 
     def pedir(page: int) -> str:
         return _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
@@ -443,7 +463,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             conferencia.conferir(1, n_itens_1, chaves=chaves_1)
             _save_page(path, 1, r0.text)
             if passadas is not None:
-                passadas.pagina_da_primeira_passada(1, r0.text)
+                passadas.linhas_da_primeira_passada(n_itens_1, chaves_1)
 
         progresso = paginas_restantes(paginas_list, 1, descricao="Baixando documentos")
         for page in progresso:
