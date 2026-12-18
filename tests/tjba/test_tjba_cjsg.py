@@ -44,6 +44,17 @@ class TestCJSGTJBA(CJSGComum):
         assert len(df) >= 1
         assert (df["processo"] == processo).all()
 
+    def test_filtro_relatores(self, scraper: TJBAScraper, pagina_1):
+        """A busca por ``relatores`` traz só o relator pedido, pelo nome da coluna ``relator``.
+
+        O nome sai de uma busca ao vivo, porque o relator pode deixar o tribunal. Com o id do
+        relator, que a docstring pedia até dezembro de 2026, o portal devolvia 0 resultados.
+        """
+        relator = pagina_1["relator"].dropna().iloc[0]
+        df = scraper.cjsg("direito", relatores=[relator], paginas=1)
+        assert len(df) > 0
+        assert set(df["relator"]) == {relator}
+
     def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
         """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
 

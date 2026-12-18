@@ -102,13 +102,15 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **TJAP.** O filtro de votação "Unanime", sem acento, trazia os mesmos acórdãos de "Maioria".
 - **TRF3.** "1A. SEÇÃO" dá zero, e "1A" encontra.
 - **Falcão (Justiça do Trabalho).** A classe escrita por extenso, em vez da sigla, dá zero.
-- **TJRO.** Um campo de filtro deixou de funcionar sem aviso: "alimentos" voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578.
+- **TJRO.** Um campo de filtro deixou de funcionar sem aviso: "alimentos" voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578. O número do processo só encontra o processo escrito só com os dígitos: com pontos e traço, como o número aparece em qualquer lugar, dá zero (17/12/2026).
+- **TJPI.** O tipo de decisão só filtra com acento: "Decisao Terminativa" dá zero, e "Decisão Terminativa" traz 1.812 de 5.001 (17/12/2026).
+- **STM.** A lista de filtros mostra alguns assuntos com aspas, como `"LAVAGEM" OU OCULTAÇÃO DE BENS`. Escolhido assim, inclusive pelo link da própria lista, o filtro dá zero; o servidor só o entende com as aspas marcadas por uma barra antes de cada uma (17/12/2026: 10 processos e 3 acórdãos).
 
 **Por que passa despercebido.** Zero é uma resposta possível.
 
 **O efeito na pesquisa.** Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.
 
-*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
+*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
 ### Codificação de caracteres
 
@@ -203,7 +205,14 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
 - **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo.
 
-*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098).
+- **TJPB:** o servidor ignora o número do processo quando ele vem no campo `nr_rocesso`, o nome escrito com erro que o próprio código do portal ainda traz, e devolve a busca inteira (744 resultados com e sem o número, em 17/12/2026). Só o campo que o formulário preenche, `nr_processo`, filtra. O juscraper envia o número nesse campo.
+- **TJRN:** classe, órgão julgador, relator e colegiado filtram pelo nome, e só quando o nome vai numa lista, como o formulário o envia. O nome ou o código interno enviados soltos são ignorados: em 17/12/2026, "dano moral" em março de 2025 trazia os mesmos 1.185 resultados com e sem cada um deles; na lista, o relator trazia 29, todos dele. O juscraper envia o nome na lista.
+- **TJBA:** o filtro de relator compara o nome completo, em maiúsculas, como a decisão o traz. O número do relator, que a própria resposta do portal informa, dá zero: em 17/12/2026, 0 contra 594 pelo nome.
+- **TJES:** a opção "busca exata" do formulário põe o termo entre aspas. O campo próprio de busca exata que o servidor também aceita zera qualquer busca, inclusive de uma palavra só: "dano moral" dava 0, contra 1.508 entre aspas (17/12/2026). O juscraper põe o termo entre aspas.
+- **Falcão (Justiça do Trabalho):** o filtro "tem ementa" só aceita `S` ou `N`; "verdadeiro" (`true`) dá zero. A busca só nas ementas também dá zero se não vier junto com "tem ementa = S", como o site a envia (17/12/2026: 0 contra 6.282). O juscraper envia os dois como o site.
+- **DataJud:** o nome do órgão julgador casa com qualquer palavra do nome. "Vara Unica de Rodrigues Alves", no TJAC, em março de 2024, trazia 4.629 dos 5.595 processos do mês, de vários órgãos; pedido como expressão, 60, todos do órgão (17/12/2026). O juscraper pede o nome como expressão.
+
+*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098); [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJPB, TJRN, TJBA, TJES, Falcão e DataJud).
 
 ## 5. Respostas que mudam
 

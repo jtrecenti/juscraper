@@ -34,12 +34,10 @@ def _params(
 ) -> dict:
     params = {
         "core": core,
-        "q": pesquisa,
+        "q": f'"{pesquisa}"' if busca_exata else pesquisa,
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
-    if busca_exata:
-        params["exact_match"] = "true"
     if data_inicio:
         params["dataIni"] = data_inicio
     if data_fim:

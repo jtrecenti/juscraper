@@ -76,8 +76,8 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         ano_inicio="2023", ano_fim="2024",
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
     _add_xhr_zero()
 
@@ -87,8 +87,8 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         ano_inicio=2023, ano_fim=2024,
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
 
     assert isinstance(df, pd.DataFrame)

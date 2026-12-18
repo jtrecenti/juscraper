@@ -36,6 +36,14 @@ def test_cjsg_filtros_ao_vivo(stm):
     assert set(df["classe"]) == {"APELAÇÃO"}
 
 
+def test_cjsg_assunto_com_aspas_ao_vivo(stm):
+    """O assunto com aspas, como a faceta o mostra, filtra (cru, a busca voltava vazia)."""
+    df = stm.cjsg("lavagem", paginas=1, assunto='"LAVAGEM" OU OCULTAÇÃO DE BENS')
+
+    assert len(df) > 0
+    assert df["assunto"].str.contains("LAVAGEM", case=False).all()
+
+
 def test_cjsg_por_numero_ao_vivo(stm):
     df = stm.cjsg("7000612-54.2022.7.00.0000", buscar_em="numero")
 

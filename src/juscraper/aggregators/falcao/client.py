@@ -258,8 +258,9 @@ class FalcaoScraper(HTTPScraper):
                   resultados sem erro. Backend: ``classeProcesso``.
                 * ``fase_processual`` (str | list[str] | None): Backend: ``faseProcessual``.
                 * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
-                * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
-                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
+                * ``tem_ementa`` (bool | None): Restringe a documentos com (``True``) ou sem (``False``) ementa.
+                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas, e então só nos documentos
+                  com ementa; ``True`` com ``tem_ementa=False`` levanta ``ValidationError``.
                 * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
                   ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
                   coleta de todas as páginas (``paginas=None``) e com

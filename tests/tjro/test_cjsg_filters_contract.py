@@ -11,6 +11,7 @@ the JURIS API and not exposed in the public signature.
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
@@ -43,11 +44,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
             InputCJSGTJRO(
                 pesquisa="dano moral",
                 tipo=["ACÓRDÃO"],
-                numero_processo="00000000000000000000",
-                relator="FULANO DE TAL",
-                orgao_julgador=42,
-                orgao_julgador_colegiado=7,
-                classe="Apelacao",
+                numero_processo="7003840-67.2024.8.22.0001",
+                relator="ROBERTO GIL DE OLIVEIRA",
+                orgao_julgador=12,
+                orgao_julgador_colegiado=22,
+                classe="APELAÇÃO CÍVEL",
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
                 instancia=[2],
@@ -61,11 +62,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "dano moral",
         paginas=1,
         tipo=["ACÓRDÃO"],
-        numero_processo="00000000000000000000",
-        relator="FULANO DE TAL",
-        orgao_julgador=42,
-        orgao_julgador_colegiado=7,
-        classe="Apelacao",
+        numero_processo="7003840-67.2024.8.22.0001",
+        relator="ROBERTO GIL DE OLIVEIRA",
+        orgao_julgador=12,
+        orgao_julgador_colegiado=22,
+        classe="APELAÇÃO CÍVEL",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         instancia=[2],
@@ -77,11 +78,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     assert campos == {
         "tipo.raw": ["ACÓRDÃO"],
         "query": "dano moral",
-        "nr_processo": "00000000000000000000",
-        "ds_nome": "FULANO DE TAL",
-        "id_orgao_julgador": "42",
-        "id_orgao_julgador_colegiado": "7",
-        "ds_classe_judicial": "Apelacao",
+        "nr_processo": "70038406720248220001",
+        "ds_nome": "ROBERTO GIL DE OLIVEIRA",
+        "id_orgao_julgador": "12",
+        "id_orgao_julgador_colegiado": "22",
+        "ds_classe_judicial": "APELAÇÃO CÍVEL",
         "dtjulgamento_inicio": "2024-01-01",
         "dtjulgamento_fim": "2024-03-31",
         "grau_jurisdicao": [2],
@@ -134,3 +135,10 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize("numero", ["sem numero", "-.-"])
+def test_cjsg_numero_processo_sem_digito_levanta_validation_error(numero):
+    """Sem dígito, o número iria vazio ao portal e a busca traria tudo, sem filtro."""
+    with pytest.raises(ValidationError, match="numero_processo"):
+        jus.scraper("tjro").cjsg("dano moral", paginas=1, numero_processo=numero)

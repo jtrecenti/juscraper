@@ -55,8 +55,11 @@ def fetch_csrf_token(request_fn: RequestFn) -> str:
 def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     """Build the JSON payload for the TJPB search API.
 
-    The ``nr_rocesso`` (sic) key matches the backend spelling — do not
-    rename it without confirming the live API still accepts it.
+    O número do processo vai em ``nr_processo``, o campo que o formulário do
+    portal liga ao input (``v-model="jurisprudencia.nr_processo"``). O
+    ``nr_rocesso`` do objeto inicial do ``index.js`` do portal o servidor
+    ignora: em 17/12/2026, a busca com ele trazia o total sem o filtro (744),
+    e com ``nr_processo``, só o processo pedido.
 
     As datas de julgamento chegam em ``AAAA-MM-DD`` e vão em ``dt_inicio`` e
     ``dt_fim`` em ``DD/MM/AAAA``. Medido em 29/11/2026: com a data em ISO, a
@@ -73,7 +76,7 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
         "jurisprudencia": {
             "ementa": inp.pesquisa,
             "teor": "",
-            "nr_rocesso": inp.numero_processo or "",
+            "nr_processo": inp.numero_processo or "",
             "id_classe_judicial": inp.id_classe or "",
             "id_orgao_julgador": inp.id_orgao_julgador or "",
             "id_relator": inp.id_relator or "",
