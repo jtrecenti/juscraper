@@ -77,7 +77,9 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
         "segundoGrau": inp.segundo_grau,
         "turmasRecursais": inp.turmas_recursais,
         "tipoAcordaos": inp.tipo_acordaos,
-        "tipoDecisoesMonocraticas": inp.tipo_decisoes_monocraticas,
+        # O servidor ignora o campo: as monocraticas vem so com
+        # ``tipoAcordaos=False`` (17/12/2026). Vai como o formulario o manda.
+        "tipoDecisoesMonocraticas": True,
         "ordenadoPor": inp.ordenado_por,
     }
     if fim:

@@ -61,7 +61,7 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         params["orgao_julgador"] = inp.orgao_julgador
     if inp.classe:
         params["classe_judicial"] = inp.classe
-    if inp.jurisdicao:
+    if isinstance(inp, InputCJSGTJES) and inp.jurisdicao:
         params["jurisdicao"] = inp.jurisdicao
     if inp.assunto:
         params["lista_assunto"] = inp.assunto

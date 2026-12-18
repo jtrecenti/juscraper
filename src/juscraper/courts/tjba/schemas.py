@@ -49,7 +49,6 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     segundo_grau: bool = True
     turmas_recursais: bool = True
     tipo_acordaos: bool = True
-    tipo_decisoes_monocraticas: bool = True
     # Valores do seletor "Ordenar por" do portal; o GraphQL tipa ``ordenadoPor``
     # como ``String`` e responde erro interno para qualquer outro valor.
     ordenado_por: OrdenadoPor = "dataPublicacao"

@@ -68,8 +68,8 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
     Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
-    :class:`InputCJSGTJES` acrescenta ``core``, e cada schema declara as
-    ``ordenacao`` do seu core.
+    :class:`InputCJSGTJES` acrescenta ``core`` e ``jurisdicao``, que o core
+    ``pje1g`` nao tem, e cada schema declara as ``ordenacao`` do seu core.
 
     Apenas filtro de ``data_julgamento_*`` — o backend Solr expoe um unico
     intervalo (``dataIni``/``dataFim``) mapeado para ``dt_juntada``. Nao ha
@@ -83,7 +83,6 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     relator: str | None = None
     orgao_julgador: str | None = None
     classe: str | None = None
-    jurisdicao: str | None = None
     assunto: str | None = None
     tamanho_pagina: TamanhoPagina = 20
 
@@ -106,6 +105,9 @@ class InputCJSGTJES(_InputFiltrosTJES):
     """
 
     core: CoreCJSG = "pje2g"
+    # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
+    # vira busca no texto (17/12/2026).
+    jurisdicao: str | None = None
     ordenacao: OrdenacaoCJSG | None = None
 
     @field_validator("core", mode="before")
