@@ -288,7 +288,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o WAF do portal serve a página “Página Bloqueada” (“suspeita de robotização”) no lugar do JSON; sai na primeira resposta, sem nova tentativa, com o texto da página.</td>
+<td>Quando o WAF do portal serve a página “Página Bloqueada” (“suspeita de robotização”) no lugar do JSON; sai na primeira resposta, sem nova tentativa, com o texto da página. O WAF também bloqueia por alguns minutos o IP que faz muitos pedidos seguidos; a mensagem diz o que fazer.</td>
 </tr>
 <tr class="even">
 <td></td>
