@@ -101,8 +101,8 @@ class TestCJSGTJRR(CJSGComum):
         """Cada lista de relatores tem o próprio AJAX; sem ele, o servidor ignorava o nome.
 
         Sem o AJAX de ``relatorList3``, ``BRUNO FERNANDO ALVES COSTA`` no 1º
-        semestre de 2025 trazia as 292 páginas da busca sem filtro; com ele, 1
-        página, 8 de 8 linhas dele (18/12/2026).
+        semestre de 2025 trazia todas as páginas da busca sem filtro (292, com
+        o "Procedimento" padrão); com ele, 1 página, 8 de 8 linhas dele (18/12/2026).
         ``CÉSAR HENRIQUE ALVES`` vai de 2006 a 2026: no semestre, 0 linha.
         """
         datas = {"data_julgamento_inicio": "01/01/2006", "data_julgamento_fim": "30/06/2026"}

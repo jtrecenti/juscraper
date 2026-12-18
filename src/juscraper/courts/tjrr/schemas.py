@@ -7,6 +7,7 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 """
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import field_validator, model_validator
@@ -21,6 +22,9 @@ from ...schemas import (
     SearchBase,
 )
 from ...utils.cnj import clean_cnj
+
+# Digitos com os separadores da mascara: o texto com letra nao vira busca so pelos digitos.
+_NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 
 class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -42,7 +46,7 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     def _numero_siscom_ou_projudi(cls, valor: str | None) -> str | None:
         # O campo do portal aceita o numero SISCOM (13 digitos) ou o PROJUDI/CNJ
         # (20), com ou sem mascara; o download manda so os digitos.
-        if valor is not None and len(clean_cnj(valor)) not in (13, 20):
+        if valor is not None and (not _NUMERO_COM_MASCARA.fullmatch(valor) or len(clean_cnj(valor)) not in (13, 20)):
             raise ValueError(
                 f"numero_processo precisa do numero SISCOM (13 digitos) ou CNJ (20), com ou sem a mascara: {valor!r}."
             )

@@ -35,6 +35,7 @@ import pytest
 import requests
 import responses
 import yaml
+from pydantic import ValidationError
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -898,14 +899,16 @@ _DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DAT
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
     """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
 
-    Se todas as buscas aceitas vierem vazias, devolve a última. Se o tribunal
-    recusar todos os filtros, propaga o último TypeError para o xfail do release.
+    Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
+    recusa um conjunto (``TypeError`` pelo nome, ``ValidationError`` quando o
+    portal tem um intervalo de datas só, como o TJRR) passa ao seguinte. Se
+    recusar todos, propaga o último erro para o xfail do release.
     """
     resultado = None
     for filtros in _DATE_FILTER_SETS:
         try:
             tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
-        except TypeError as exc:
+        except (TypeError, ValidationError) as exc:
             erro = exc
             continue
         resultado = filtros, tabelas

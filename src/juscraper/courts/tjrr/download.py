@@ -352,7 +352,7 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
         data["menuinicial:tipoOrgaoList"] = list(inp.orgao_julgador)
     if inp.classe:
         # A "Espécie de Recurso" vai pelo código da opção, sem AJAX: "Apelação Cível" (44)
-        # levou o 1º semestre de 2025 de 292 a 82 páginas, 20 de 20 linhas da classe (18/12/2026).
+        # levou o 1º semestre de 2025 de 307 a 83 páginas, 20 de 20 linhas da classe (18/12/2026).
         data["menuinicial:tipoClasseList"] = _resolver_nomes([inp.classe], form_fields["classe_map"], "Classe")[0]
     if inp.relator:
         viewstate, campos = _marcar_relatores(request_fn, viewstate, list(inp.relator), form_fields["relator_map"])

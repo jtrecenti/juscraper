@@ -12,7 +12,10 @@ def test_numero_processo_cnj_ou_siscom(numero):
     assert InputCJSGTJRR(pesquisa="", numero_processo=numero).numero_processo == numero
 
 
-@pytest.mark.parametrize("numero", ["123", "0854582-31.2024.8", "sem digito"])
+@pytest.mark.parametrize(
+    "numero",
+    ["123", "0854582-31.2024.8", "sem digito", "proc 08545823120248230010", "0854582-31.2024.8.23.0010X"],
+)
 def test_numero_processo_com_outra_quantidade_de_digitos_levanta(numero):
     with pytest.raises(ValidationError, match="numero_processo"):
         InputCJSGTJRR(pesquisa="", numero_processo=numero)
