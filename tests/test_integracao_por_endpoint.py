@@ -282,45 +282,131 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     ),
     **dict.fromkeys(("pdpj.pesquisa", "pdpj.contar"), _PDPJ),
     **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
-    "datajud.listar_processos": _CONFERIDO,
-    "datajud.contar_processos": _CONFERIDO,
-    "datajud.listar_processos.tipos_movimentacao": _SO_TOTAL,
-    "datajud.contar_processos.tipos_movimentacao": _SO_TOTAL,
     **dict.fromkeys(
-        ("datajud.listar_processos.query", "datajud.contar_processos.query"),
+        (
+            "datajud.contar_processos.ano_ajuizamento",
+            "datajud.contar_processos.assunto",
+            "datajud.contar_processos.classe",
+            "datajud.contar_processos.data_ajuizamento_fim",
+            "datajud.contar_processos.data_ajuizamento_inicio",
+            "datajud.contar_processos.movimentos_codigo",
+            "datajud.contar_processos.numero_processo",
+            "datajud.contar_processos.orgao_julgador",
+            "datajud.contar_processos.tribunal",
+            "datajud.listar_processos.ano_ajuizamento",
+            "datajud.listar_processos.assunto",
+            "datajud.listar_processos.classe",
+            "datajud.listar_processos.data_ajuizamento_fim",
+            "datajud.listar_processos.data_ajuizamento_inicio",
+            "datajud.listar_processos.movimentos_codigo",
+            "datajud.listar_processos.tribunal",
+            "falcao.listar_decisoes.fase_processual",
+            "falcao.listar_decisoes.orgao_julgador",
+            "falcao.listar_decisoes.prioridade",
+            "falcao.listar_decisoes.relator",
+            "stf.contar_decisoes.base",
+            "stf.contar_decisoes.buscar_em",
+            "stf.listar_decisoes.base",
+            "stf.listar_decisoes.buscar_em",
+            "stm.cjsg.relator",
+            "stm.cjsg.relator_acordao",
+            "stm.cjsg.revisor",
+            "stm.listar_processos.assunto",
+            "stm.listar_processos.classe",
+            "stm.listar_processos.conselho",
+            "stm.listar_processos.situacao",
+            "tjba.cjsg.classe",
+            "tjba.cjsg.orgaos",
+            "tjba.cjsg.segundo_grau",
+            "tjba.cjsg.tipo_acordaos",
+            "tjba.cjsg.turmas_recursais",
+            "tjes.cjpg.assunto",
+            "tjes.cjpg.classe",
+            "tjes.cjpg.orgao_julgador",
+            "tjes.cjpg.relator",
+            "tjes.cjsg.assunto",
+            "tjes.cjsg.classe",
+            "tjes.cjsg.jurisdicao",
+            "tjes.cjsg.orgao_julgador",
+            "tjmg.cjsg.pesquisar_por",
+            "tjmt.cjsg.relator",
+            "tjmt.cjsg.tipo_consulta",
+            "tjmt.cjsg.tipo_processo",
+            "tjpa.cjsg.assunto",
+            "tjpa.cjsg.classe",
+            "tjpa.cjsg.orgao_julgador_colegiado",
+            "tjpa.cjsg.origem",
+            "tjpa.cjsg.relator",
+            "tjpa.cjsg.tipo",
+            "tjpi.cjsg.classe",
+            "tjpi.cjsg.orgao",
+            "tjpi.cjsg.relator",
+            "tjrj.cjsg.competencia",
+            "tjrj.cjsg.orgao_codigo",
+            "tjrj.cjsg.origem",
+            "tjrj.cjsg.tipo_acordao",
+            "tjrj.cjsg.tipo_monocratica",
+            "tjrn.cjsg.numero_processo",
+            "tjro.cjsg.orgao_julgador",
+            "tjro.cjsg.orgao_julgador_colegiado",
+            "tjro.cjsg.relator",
+            "tjro.cjsg.tipo",
+            "tjrr.cjsg.orgao_julgador",
+            "tjrs.cjsg.assunto",
+            "tjrs.cjsg.classe",
+            "tjrs.cjsg.orgao_julgador",
+            "tjrs.cjsg.relator",
+            "tjrs.cjsg.tipo_processo",
+            "tjsc.cjsg.buscar_em",
+            "tjsc.cjsg.processo",
+            "trf3.cjsg.classe",
+            "trf3.cjsg.ementa",
+            "trf3.cjsg.numero_processo",
+        ),
+        _CONFERIDO,
+    ),
+    **dict.fromkeys(
+        (
+            "datajud.contar_processos.tipos_movimentacao",
+            "datajud.listar_processos.tipos_movimentacao",
+            "stm.listar_processos.cjm",
+            "tjdft.cjsg.buscar_em",
+            "tjdft.cjsg.espelho",
+            "tjdft.cjsg.sinonimos",
+            "tjmt.cjsg.thesaurus",
+            "tjpb.cjsg.decisoes",
+            "tjpb.cjsg.id_classe",
+            "tjpb.cjsg.id_orgao_julgador",
+            "tjpb.cjsg.id_origem",
+            "tjpb.cjsg.id_relator",
+            "trf3.cjsg.indexacao",
+        ),
+        _SO_TOTAL,
+    ),
+    **dict.fromkeys(
+        (
+            "tjba.cjsg.tipo_decisoes_monocraticas",
+            "tjpa.cjsg.buscar_em",
+            "tjpa.cjsg.query_type",
+        ),
+        _IGNORADO,
+    ),
+    **dict.fromkeys(
+        ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
     ),
-    "falcao.listar_decisoes": _CONFERIDO,
-    "stf.listar_decisoes": _CONFERIDO,
-    "stf.contar_decisoes": _CONFERIDO,
-    "stm.cjsg": _CONFERIDO,
-    "stm.listar_processos": _CONFERIDO,
-    "stm.listar_processos.cjm": _SO_TOTAL,
-    "tjba.cjsg": _CONFERIDO,
-    "tjba.cjsg.tipo_decisoes_monocraticas": _IGNORADO,
-    "tjdft.cjsg": _SO_TOTAL,
-    "tjes.cjsg": _CONFERIDO,
-    "tjes.cjpg": _CONFERIDO,
     "tjes.cjpg.jurisdicao": (
         "o core pje1g não tem o campo, e o valor vira busca no texto (#1127); deprecar e expor `comarca` "
         "é decisão pendente (P4)"
     ),
-    "tjmg.cjsg": _CONFERIDO,
-    "tjmt.cjsg": _CONFERIDO,
-    "tjmt.cjsg.thesaurus": _SO_TOTAL,
-    "tjpa.cjsg": _CONFERIDO,
-    "tjpa.cjsg.buscar_em": _IGNORADO,
-    "tjpa.cjsg.query_type": _IGNORADO,
-    "tjpb.cjsg": _SO_TOTAL,
-    "tjpe.cjsg": (
+    **dict.fromkeys(
+        ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
         "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
-        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido"
+        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
     ),
-    "tjpi.cjsg": _CONFERIDO,
-    "tjpr.cjsg": "filtra no parse, sem ir ao portal; conferido ao vivo em 17/12/2026 (#1127); falta o teste ao vivo",
-    "tjrj.cjsg": _CONFERIDO,
-    "tjrn.cjsg": _CONFERIDO,
-    "tjro.cjsg": _CONFERIDO,
+    "tjpr.cjsg.incluir_corte_idh": (
+        "filtra no parse, sem ir ao portal; conferido ao vivo em 17/12/2026 (#1127); falta o teste ao vivo"
+    ),
     "tjro.cjsg.classe": (
         "suspeito na auditoria de 17/12/2026 (#1127): 1.944 de 2.029 com o filtro, como se casasse uma palavra só; "
         "o WAF do TJRO impediu conferir a cauda"
@@ -329,25 +415,22 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     "tjro.cjsg.termo_exato": (
         "dá 0 resultados na auditoria de 17/12/2026 (#1127), sem diagnóstico: o WAF do TJRO impediu ler o formulário"
     ),
-    "tjrr.cjsg": _CONFERIDO,
     "tjrr.cjsg.especie": (
         "o formulário do portal não tem mais o campo, e o servidor o ignora (#1127); decisão pendente (P4)"
     ),
-    "tjrs.cjsg": _CONFERIDO,
-    "tjsc.cjsg": _CONFERIDO,
-    "trf3.cjsg": _CONFERIDO,
-    "trf3.cjsg.indexacao": _SO_TOTAL,
-    "trf3.cjsg.sistema_interamericano": _SO_TOTAL,
 }
-"""Filtros de seleção sem teste ao vivo, com o motivo: ``"<nome>.<método>"`` vale para os filtros do endpoint que
-faltam, ``"<nome>.<método>.<filtro>"`` para um filtro, e prevalece sobre a chave do endpoint."""
+"""Filtros de seleção sem teste ao vivo, com o motivo, por ``"<nome>.<método>.<filtro>"``.
+
+A chave ``"<nome>.<método>"`` vale para todos os filtros do endpoint, também os que vierem: só para o motivo que vale
+para qualquer filtro dele (eSAJ, PDPJ, TJTO). O filtro conferido segue nomeado um a um, para que o filtro novo reprove.
+"""
 
 
 def _e_busca(metodo: str, schema: type[BaseModel]) -> bool:
     return "paginas" in schema.model_fields or metodo.startswith("contar")
 
 
-def _campos_proprios(schema: type[BaseModel]) -> list[str]:
+def _campos_de_selecao(schema: type[BaseModel]) -> list[str]:
     """Campos do schema fora das classes compartilhadas de ``juscraper.schemas`` (busca, datas, paginação)."""
     compartilhados = {
         campo
@@ -366,7 +449,7 @@ def _filtros_de_selecao() -> list[tuple[str, str, str]]:
     for (nome, metodo), (modulo, classe) in sorted(INPUT_SCHEMAS.items()):
         schema = resolve(modulo, classe)
         if (nome, metodo) in endpoints and not _isento(nome, metodo) and _e_busca(metodo, schema):
-            filtros += [(nome, metodo, campo) for campo in _campos_proprios(schema)]
+            filtros += [(nome, metodo, campo) for campo in _campos_de_selecao(schema)]
     return filtros
 
 
@@ -382,7 +465,8 @@ def _filtros_sem_integracao() -> list[tuple[str, str, str]]:
     return [
         (nome, metodo, filtro)
         for nome, metodo, filtro in _filtros_de_selecao()
-        if (metodo, filtro) not in _chamadas(nome)
+        # A etapa ``*_download`` manda o filtro no mesmo pedido que o método público.
+        if not {(metodo, filtro), (f"{metodo}_download", filtro)} & _chamadas(nome)
     ]
 
 
@@ -529,4 +613,4 @@ def test_filtro_de_selecao_e_o_campo_proprio_do_schema():
         relator: str | None = None
         tamanho_pagina: int = 10
 
-    assert _campos_proprios(InputFicticio) == ["relator"]
+    assert _campos_de_selecao(InputFicticio) == ["relator"]
