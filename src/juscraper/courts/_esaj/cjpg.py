@@ -138,7 +138,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
-        Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
+        Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse`, pelos ganchos
+        privados da família (``_cjpg_download`` e ``_cjpg_parse``), e remove
         o diretório temporário antes de retornar. Cada decisão
         (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
         de uma página. Sem ``paginas``, as decisões distintas são comparadas

@@ -509,7 +509,8 @@ class EsajSearchScraper(HTTPScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
 
-        Delega para :meth:`cjsg_download` + :meth:`cjsg_parse` e remove o
+        Baixa e lê como :meth:`cjsg_download` e :meth:`cjsg_parse`, pelos ganchos
+        privados da família (``_cjsg_download`` e ``_cjsg_parse``), e remove o
         diretório temporário antes de retornar. Se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele.

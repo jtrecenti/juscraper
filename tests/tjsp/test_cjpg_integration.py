@@ -20,7 +20,10 @@ def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
     sobreviveu às consultas de ``tentativas_no_zero`` (#1089), e não um
     defeito do teste que a usa.
     """
-    resultado = tjsp.cjpg("direito", paginas=range(1, 3))
+    return _sem_zero_falso(tjsp.cjpg("direito", paginas=range(1, 3)))
+
+
+def _sem_zero_falso(resultado: pd.DataFrame) -> pd.DataFrame:
     if resultado.empty:
         pytest.fail(
             "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.qmd, "
@@ -37,8 +40,10 @@ def test_cjpg_pagina_duas_paginas(cjpg_direito):
 
 
 def test_cjpg_com_intervalo_de_julgamento(tjsp: TJSPScraper):
-    df = tjsp.cjpg("direito", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023", paginas=1)
-    assert len(df) == 10
+    df = _sem_zero_falso(
+        tjsp.cjpg("direito", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023", paginas=1)
+    )
+    assert len(df) <= 10  # a sentença que a página repete sai
 
 
 def test_baixar_sentenca_pelos_codigos_da_primeira_linha(tjsp: TJSPScraper, cjpg_direito, tmp_path):
