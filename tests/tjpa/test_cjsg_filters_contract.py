@@ -136,21 +136,21 @@ def _responder_vazio() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("campo", "valor", "com_acento"),
+    [
+        ("tipo", ["acordao"], "acórdão"),
+        ("tipo", ["decisao monocratica"], "decisão monocrática"),
+        ("origem", ["tribunal de justica do estado do para"], "tribunal de justiça do estado do pará"),
+    ],
+)
 @responses.activate
-def test_cjsg_tipo_e_origem_sem_acento_viram_os_do_catalogo(mocker):
+def test_cjsg_tipo_e_origem_sem_acento_levantam_com_o_valor_do_portal(campo, valor, com_acento):
     """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026), que a docstring indicava como padrão."""
-    mocker.patch("time.sleep")
-    _responder_vazio()
+    with pytest.raises(ValidationError, match=f'com acento: "{com_acento}"'):
+        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
 
-    with pytest.warns(DeprecationWarning, match="com acento"):
-        jus.scraper("tjpa").cjsg(
-            "dano moral", paginas=1, tipo=["acordao", "decisao monocratica"],
-            origem=["tribunal de justica do estado do para"],
-        )
-
-    corpo = corpo_json_enviado(responses.calls[0].request)
-    assert corpo["tipo"] == ["acórdão", "decisão monocrática"]
-    assert corpo["origem"] == ["tribunal de justiça do estado do pará"]
+    assert not responses.calls
 
 
 @responses.activate

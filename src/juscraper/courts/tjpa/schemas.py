@@ -1,6 +1,7 @@
 """Pydantic schemas for TJPA scraper endpoints."""
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from typing import ClassVar, Literal
 
@@ -18,7 +19,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...utils.params import ler_data_usuario
-from ...utils.texto import chave_de_comparacao, sem_acento
+from ...utils.texto import chave_de_comparacao
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Valores aceitos em ``sort_by``.
@@ -32,32 +33,27 @@ ORIGENS = ("tribunal de justiça do estado do pará", "turmas recursais dos juiz
 
 
 def _valores_do_catalogo(campo: str, valores: list | None, catalogo: tuple[str, ...]) -> list | None:
-    """Os ``valores`` como o catálogo os escreve; o valor sem acento vira o do catálogo, com ``DeprecationWarning``.
+    """Os ``valores`` como o catálogo os escreve; o portal ignora maiúsculas.
 
     Raises:
-        ValueError: Quando um valor não casa com o catálogo nem sem acento: o
-            portal devolveria 0 resultados sem erro.
+        ValueError: Quando um valor não está no catálogo, também quando só lhe
+            falta o acento: o portal devolveria 0 resultados sem erro.
     """
     if valores is None:
         return None
     por_chave = {chave_de_comparacao(item): item for item in catalogo}
     saida = []
     for valor in map(str, valores):
-        item = por_chave.get(chave_de_comparacao(valor))
-        if item is None:
-            aceitos = ", ".join(f'"{aceito}"' for aceito in catalogo)
-            raise ValueError(
-                f"{campo}={valor!r} não é um valor do portal do TJPA, que devolve 0 resultados sem erro para ele. "
-                f"Valores aceitos: {aceitos}."
-            )
-        # O portal ignora maiúsculas; o que muda o resultado é o acento.
-        if sem_acento(valor) == valor and sem_acento(item) != item:
-            avisar(
-                f'{campo}="{valor}" está obsoleto: o portal só reconhece o valor com acento, "{item}". '
-                "O juscraper o troca por ora; passe o valor com acento.",
-                DeprecationWarning,
-            )
-        saida.append(item)
+        if (item := " ".join(unicodedata.normalize("NFC", valor).lower().split())) in catalogo:
+            saida.append(item)
+            continue
+        com_acento = por_chave.get(chave_de_comparacao(valor))
+        dica = f' O portal só reconhece o valor com acento: "{com_acento}".' if com_acento else ""
+        aceitos = ", ".join(f'"{aceito}"' for aceito in catalogo)
+        raise ValueError(
+            f"{campo}={valor!r} não é um valor do portal do TJPA, que devolve 0 resultados sem erro para ele.{dica} "
+            f"Valores aceitos: {aceitos}."
+        )
     return saida
 
 

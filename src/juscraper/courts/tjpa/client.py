@@ -71,9 +71,8 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 * ``tipo`` (list | None): Lista de tipos de decisão: ``"acórdão"`` e
                   ``"decisão monocrática"`` (default: os dois). Em ``origem`` e
                   ``tipo``, maiúsculas não importam, mas o portal devolve 0
-                  resultados para o valor sem acento: o juscraper o troca pelo
-                  valor com acento, com ``DeprecationWarning``, e levanta
-                  ``ValidationError`` com valor fora da lista.
+                  resultados para o valor sem acento ou fora da lista, e o
+                  juscraper levanta ``ValidationError`` antes do pedido.
                 * ``sort_by`` (SortBy): ``"datajulgamento"`` (default), ``"datapublicacao"``
                   ou ``"relevancia"``. O índice do portal tem decisões com data
                   de julgamento impossível, como o ano 8201 ou 2106 (observado
