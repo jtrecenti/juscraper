@@ -1,6 +1,7 @@
 """HTTP-level helpers for the TJMG jurisprudence search."""
 from __future__ import annotations
 
+import difflib
 import functools
 import re
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from urllib.parse import urlparse
 import requests
 
 from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
 from juscraper.utils.pagination import (
@@ -18,6 +20,7 @@ from juscraper.utils.pagination import (
     exigir_pagina,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
+from juscraper.utils.texto import chave_de_comparacao
 
 if TYPE_CHECKING:
     from juscraper.utils.pagination import Retomada
@@ -125,11 +128,99 @@ def _jsessionid(session: requests.Session) -> str:
     return session.cookies.get("JSESSIONID", domain=_DOMINIO) or ""
 
 
-def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
+# Filtro de seleção -> (lista que o formulário envia, caixa de onde a opção sai).
+# O formulário escolhe a opção na caixa e a copia para a lista, que vai na busca
+# com um código por opção; as caixas (``codigoOrgaoJulgador``, ``classe`` etc.)
+# vão vazias, como no navegador, e o servidor as ignora: em 18/12/2026, "dano
+# moral" de 01 a 15/03/2024 trazia 2.226 acórdãos com e sem cada uma delas.
+_LISTAS_DO_FORMULARIO = {
+    "orgao_julgador": ("listaOrgaoJulgador", "codigoOrgaoJulgador"),
+    "relator": ("listaRelator", "codigoCompostoRelator"),
+    "classe": ("listaClasse", "classe"),
+    "assunto": ("listaAssunto", "assunto"),
+}
+# O prefixo com que a coluna ``relator`` traz o nome ("Des.(a) Newton Teixeira Carvalho").
+_PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
+
+
+def _opcoes(form: str, caixa: str) -> dict[str, list[tuple[str, str]]]:
+    """As opções de ``caixa`` no formulário, pela chave de comparação do nome: ``[(nome, código)]``.
+
+    Dois códigos com o mesmo nome, a menos de caixa e acento (a classe "Arg
+    Inconstitucionalidade", sete caminhos de assunto), ficam juntos: a busca
+    leva os dois, como o nome que o usuário vê.
+    """
+    opcoes: dict[str, list[tuple[str, str]]] = {}
+    for opt in css_select(parse_html(form), f'select[name="{caixa}"] option'):
+        nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
+        if codigo and nome:
+            opcoes.setdefault(chave_de_comparacao(nome), []).append((nome, codigo))
+    return opcoes
+
+
+def _por_folha(opcoes: dict[str, list[tuple[str, str]]]) -> dict[str, list[tuple[str, str]]]:
+    """Os assuntos pelo último nível do caminho ("Indenização por Dano Moral"), para quem não digita o caminho."""
+    folhas: dict[str, list[tuple[str, str]]] = {}
+    for candidatos in opcoes.values():
+        for nome, codigo in candidatos:
+            folhas.setdefault(chave_de_comparacao(nome.rsplit(">", 1)[-1]), []).append((nome, codigo))
+    return folhas
+
+
+def _opcao(filtro: str, nome: str, opcoes: dict[str, list[tuple[str, str]]], folhas: dict) -> list[tuple[str, str]]:
+    """As opções do formulário que ``nome`` escolhe: as do nome inteiro ou, no assunto, as do último nível.
+
+    Raises:
+        ValueError: Nome que não está no formulário, com os mais parecidos, ou
+            último nível de assunto que aparece em mais de um caminho, com os
+            caminhos.
+    """
+    chave = chave_de_comparacao(_PREFIXO_DO_RELATOR.sub("", nome) if filtro == "relator" else nome)
+    candidatos = opcoes.get(chave) or folhas.get(chave, [])
+    if not candidatos:
+        parecidos = [opcoes[c][0][0] for c in difflib.get_close_matches(chave, list(opcoes), n=5, cutoff=0.6)]
+        raise ValueError(
+            f"TJMG: {filtro} {nome!r} não está no formulário ({len(opcoes)} opções). "
+            f"Os nomes mais parecidos: {parecidos or '(nenhum)'}."
+        )
+    # Grafias do mesmo caminho ("Responsabilidade Fiscal" e "Responsabilidade fiscal") vão juntas.
+    caminhos = {chave_de_comparacao(candidato): candidato for candidato, _ in candidatos}
+    if len(caminhos) > 1:
+        raise ValueError(
+            f"TJMG: {filtro} {nome!r} aparece em mais de um caminho do formulário: "
+            f"{sorted(caminhos.values())}. Passe o caminho inteiro."
+        )
+    return candidatos
+
+
+def _codigos(filtro: str, nomes: list[str], opcoes: dict[str, list[tuple[str, str]]]) -> list[str]:
+    """Os códigos das opções de ``nomes`` (:func:`_opcao`), sem diferença de acento, caixa e espaços.
+
+    No ``assunto``, vale o caminho inteiro ("CIVIL > Responsabilidade Civil >
+    ...") ou só o último nível, quando ele não se repete em outro caminho.
+    """
+    folhas = _por_folha(opcoes) if filtro == "assunto" else {}
+    return [codigo for nome in nomes for _, codigo in _opcao(filtro, nome, opcoes, folhas)]
+
+
+def _listas_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]:
+    """As listas de seleção da busca, com os códigos dos nomes de ``inp`` lidos no formulário."""
+    return {
+        lista: _codigos(filtro, nomes, _opcoes(form, caixa))
+        for filtro, (lista, caixa) in _LISTAS_DO_FORMULARIO.items()
+        if (nomes := getattr(inp, filtro))
+    }
+
+
+def _build_params(
+    inp: InputCJSGTJMG, pagina: int, total: int, listas: dict[str, list[str]] | None = None
+) -> dict:
     """Os parâmetros da página ``pagina`` da busca, com os filtros de ``inp`` (datas em ``DD/MM/AAAA``).
 
     ``total`` é o ``totalLinhas`` que a página 1 informou (``1`` na própria
     página 1). Filtro ausente vai como ``""``: o backend exige as chaves.
+    ``listas`` são as listas de seleção (:func:`_listas_dos_filtros`), cada
+    uma com um código por opção, como o formulário as envia.
     """
     linhas_por_pagina = inp.tamanho_pagina
     offset = (pagina - 1) * linhas_por_pagina + 1
@@ -163,6 +254,7 @@ def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
         "observacoes": "",
         "linhasPorPagina": str(linhas_por_pagina),
         "pesquisaPalavras": "Pesquisar",
+        **(listas or {}),
     }
 
 
@@ -187,8 +279,15 @@ def _validate_session(
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
+    _abrir_formulario(request_fn)
     exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session), max_attempts=max_attempts)
+
+
+def _abrir_formulario(request_fn: RequestFn) -> str:
+    """Abre o formulário de busca, que abre a sessão do captcha, e devolve o HTML dele."""
+    resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
+    resp.encoding = "iso-8859-1"
+    return resp.text
 
 
 def _fetch_page_revalidating(
@@ -253,12 +352,14 @@ def cjsg_download(
     Returns:
         HTML bruto de cada página baixada.
     """
-    _validate_session(request_fn, session)
+    # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
+    listas = _listas_dos_filtros(inp, _abrir_formulario(request_fn))
+    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session))
 
     def pedir(pagina: int, total: int, extra: dict[str, str]) -> str:
-        return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total), **extra})
+        return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total, listas), **extra})
 
-    base = _build_params(inp, 1, 1)
+    base = _build_params(inp, 1, 1, listas)
     consulta = _Consulta(pedir, base)
     return _baixar(inp, _fetch_page(request_fn, base), consulta, sleep_time=sleep_time, retomada=retomada)
 

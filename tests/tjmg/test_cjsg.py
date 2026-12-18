@@ -105,3 +105,69 @@ def test_cjsg_filtro_pesquisar_por(tmp_path):
         pesquisa="dano moral", pesquisar_por="acordao", retomada=tmp_path / "acordao", **busca,
     )
     assert total_da_retomada(no_acordao) > total_da_retomada(na_ementa) > 0
+
+
+# "dano moral" de 01 a 15/03/2024: 2.226 acórdãos (18/12/2026). Os filtros de seleção vão nas
+# listas do formulário (``listaRelator`` etc.); as caixas soltas eram ignoradas, com os mesmos 2.226.
+_QUINZENA: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01", "data_julgamento_fim": "2024-03-15"}
+
+
+@pytest.fixture(scope="module")
+def total_da_quinzena(tmp_path_factory: pytest.TempPathFactory) -> int:
+    pasta = tmp_path_factory.mktemp("tjmg") / "sem_filtro"
+    return total_da_retomada(jus.scraper("tjmg").cjsg_download(pesquisa="dano moral", retomada=pasta, **_QUINZENA))
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_relator(tmp_path, total_da_quinzena):
+    """O nome como na coluna ``relator``: 33 de 2.226, 10 de 10 linhas dele (18/12/2026)."""
+    tjmg = jus.scraper("tjmg")
+    pasta = tjmg.cjsg_download(
+        pesquisa="dano moral", relator="Des.(a) Newton Teixeira Carvalho", retomada=tmp_path / "r", **_QUINZENA,
+    )
+    assert 0 < total_da_retomada(pasta) < total_da_quinzena
+    assert set(tjmg.cjsg_parse(pasta)["relator"]) == {"Des.(a) Newton Teixeira Carvalho"}
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_classe(tmp_path, total_da_quinzena):
+    """A classe sai na coluna ``tipo_ato``: 1.939 de 2.226, 10 de 10 "Apelação Cível" (18/12/2026)."""
+    tjmg = jus.scraper("tjmg")
+    pasta = tjmg.cjsg_download(pesquisa="dano moral", classe="Apelação Cível", retomada=tmp_path / "c", **_QUINZENA)
+    assert 0 < total_da_retomada(pasta) < total_da_quinzena
+    assert set(tjmg.cjsg_parse(pasta)["tipo_ato"]) == {"Apelação Cível"}
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_orgao_julgador(tmp_path, total_da_quinzena):
+    """Os órgãos somam: 24 na 1ª Câmara Cível, 41 com a 2ª (18/12/2026). A tabela não traz o órgão."""
+    tjmg = jus.scraper("tjmg")
+    uma = tjmg.cjsg_download(
+        pesquisa="dano moral", orgao_julgador="1ª CÂMARA CÍVEL", retomada=tmp_path / "um", **_QUINZENA,
+    )
+    duas = tjmg.cjsg_download(
+        pesquisa="dano moral", orgao_julgador=["1ª CÂMARA CÍVEL", "2ª CÂMARA CÍVEL"], retomada=tmp_path / "dois",
+        **_QUINZENA,
+    )
+    assert 0 < total_da_retomada(uma) < total_da_retomada(duas) < total_da_quinzena
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_assunto(tmp_path, total_da_quinzena):
+    """O caminho do assunto no formulário: 11 de 2.226 (18/12/2026). A tabela não traz o assunto."""
+    pasta = jus.scraper("tjmg").cjsg_download(
+        pesquisa="dano moral",
+        assunto="ADMINISTRATIVO E OUTRAS MATÉRIAS DE PÚBLICO > Responsabilidade da Administração > "
+        "Indenização por Dano Moral",
+        retomada=tmp_path / "a",
+        **_QUINZENA,
+    )
+    assert 0 < total_da_retomada(pasta) < total_da_quinzena
+
+
+@pytest.mark.integration
+def test_cjsg_relator_sem_palavras():
+    """O relator basta ao formulário sem as palavras: 114 acórdãos na quinzena, todos dele (18/12/2026)."""
+    df = jus.scraper("tjmg").cjsg(pesquisa="", relator="Newton Teixeira Carvalho", **_QUINZENA)
+    assert len(df) > 0
+    assert set(df["relator"]) == {"Des.(a) Newton Teixeira Carvalho"}
