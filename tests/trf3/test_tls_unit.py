@@ -15,11 +15,12 @@ import pytest
 import requests
 import responses
 from responses.registries import OrderedRegistry
+from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.failures import notas_do_erro
-from juscraper.core.http import conexao_fechada_pelo_servidor
+from juscraper.core.http import conexao_fechada_pelo_servidor, nova_sessao
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
@@ -150,7 +151,7 @@ def curl_falso(monkeypatch):
 
 
 def _sessao_com_adapter(prefixo: str = f"{BASE_URL_2G}/") -> requests.Session:
-    session = requests.Session()
+    session = nova_sessao()  # a do pacote, com o gancho que confere a compressão
     session.trust_env = False  # sem os proxies das variáveis de ambiente de quem roda o teste
     session.mount(prefixo, TLSNavegadorAdapter())
     session.headers.update({"Connection": "keep-alive", "Accept-Encoding": "gzip", "x-pagina-origem": "origem"})
@@ -183,6 +184,23 @@ def test_envia_pelo_curl_com_tls_do_chrome_e_converte_resposta(curl_falso):
     assert kwargs["headers"]["x-pagina-origem"] == "origem"
     assert not {"connection", "accept-encoding"} & {k.lower() for k in kwargs["headers"]}
     assert kwargs["verify"] is True
+
+
+def test_resposta_do_curl_em_br_passa_pelo_gancho_da_sessao(curl_falso, monkeypatch):
+    """O ``curl_cffi`` descomprime o ``br`` sozinho, e o adapter tira o ``Content-Encoding``: o gancho não a recusa."""
+    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
+    original = _RespostaCurl.__init__
+
+    def em_br(self: _RespostaCurl) -> None:
+        original(self)
+        self.headers.pares[1] = ("Content-Encoding", "br")
+
+    monkeypatch.setattr(_RespostaCurl, "__init__", em_br)
+
+    resp = _sessao_com_adapter().get(URL_BUSCA)
+
+    assert resp.json() == {"status": "ok", "result": []}
+    assert len(curl_falso.sessoes[0].chamadas) == 1
 
 
 @pytest.mark.usefixtures("curl_falso")

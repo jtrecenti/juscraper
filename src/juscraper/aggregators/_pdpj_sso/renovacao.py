@@ -7,6 +7,7 @@ import jwt
 import requests
 
 from ...core.exceptions import FalhaDeAutenticacaoError
+from ...core.http import nova_sessao
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
@@ -53,8 +54,9 @@ _MENSAGEM_RECUSA = "O SSO do PJe recusou a renovacao do token. A sessao expirou:
 def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
     """Troca o refresh token por um access token novo.
 
-    Usa ``requests.post`` avulso, fora da sessao do scraper: a sessao tem
-    :class:`AuthPdpj` em ``session.auth``, que chamaria a renovacao de novo.
+    Usa uma sessao avulsa (:func:`~juscraper.core.http.nova_sessao`), fora da
+    sessao do scraper: a sessao do scraper tem :class:`AuthPdpj` em
+    ``session.auth``, que chamaria a renovacao de novo.
 
     Raises:
         RenovacaoPdpjError: Quando o SSO recusa o refresh token (HTTP 400 ou
@@ -63,11 +65,12 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
             (503, 429...), que e transitorio.
     """
     try:
-        resposta = requests.post(
-            TOKEN_URL,
-            data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
-            timeout=timeout,
-        )
+        with nova_sessao() as sessao:
+            resposta = sessao.post(
+                TOKEN_URL,
+                data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
+                timeout=timeout,
+            )
     except requests.RequestException as exc:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe nao respondeu ao renovar o token ({type(exc).__name__}); tente de novo."
