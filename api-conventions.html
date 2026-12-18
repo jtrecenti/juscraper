@@ -1098,10 +1098,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>TJES <code>cjpg</code></td>
 <td><code>jurisdicao</code></td>
-<td>retirar: o core <code>pje1g</code> não tem o campo; no <code>cjsg</code>, continua</td>
+<td>retirar: o core <code>pje1g</code> não tem o campo; no <code>cjsg</code>, continua nos cores <code>pje2g</code> e <code>pje2g_mono</code></td>
 </tr>
 </tbody>
 </table>
+<p>No <code>cjsg</code> do TJES, os cores <code>legado</code> e <code>turma_recursal_legado</code> recusam com <code>ValidationError</code> os filtros que não têm, e que viravam busca no texto: <code>assunto</code> e <code>jurisdicao</code> nos dois, e <code>classe</code> no <code>legado</code>. Retire-os da busca nesses cores.</p>
 <p>No TJRN, os filtros com prefixo <code>id_</code> levam o nome, e não o id, e passam aos nomes canônicos. O valor e o pedido ao portal não mudam; o nome antigo levanta <code>TypeError</code>.</p>
 <table class="caption-top table">
 <thead>
