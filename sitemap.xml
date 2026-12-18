@@ -1,335 +1,335 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/api-conventions.html</loc>
-    <lastmod>2026-12-18T13:06:51.037Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/captcha/tjap_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.037Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/captcha/tjse_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/captcha/tjma_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/uso-responsavel.html</loc>
-    <lastmod>2026-12-18T13:06:51.044Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/datajud.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpa.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjms.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/comunica_cnj.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/stm.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf1.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjto.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf5.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjdft.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf3.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpr.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjmg.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjal.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tse.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpb.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjba.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpi.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjsc.client.TJSCScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.832Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjce.client.TJCEScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.598Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.pdpj.client.PdpjScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.488Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjmg.client.TJMGScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.732Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.stm.client.STMScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.918Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrs.client.TJRSScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.668Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf6.client.TRF6Scraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.877Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjro.client.TJROScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.816Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjto.client.TJTOScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.776Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/scraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.447Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjsp.client.TJSPScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.652Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjms.client.TJMSScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.761Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrr.client.TJRRScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.824Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjac.client.TJACScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.527Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tse.client.TSEScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.890Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.falcao.client.FalcaoScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.497Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.stf.client.STFScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.926Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf3.client.TRF3Scraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.861Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.jusbr.client.JusbrScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.466Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/index.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf5.client.TRF5Scraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.870Z</lastmod>
+    <lastmod>2026-12-18T16:42:35.679Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpb.client.TJPBScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.784Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjdft.client.TJDFTScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.660Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjal.client.TJALScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.551Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrj.client.TJRJScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.800Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf1.client.TRF1Scraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.844Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.comunica_cnj.client.ComunicaCNJScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.502Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpi.client.TJPIScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.792Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/index.html</loc>
-    <lastmod>2026-12-18T13:08:01.434Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrr.client.TJRRScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.634Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpe.client.TJPEScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.699Z</lastmod>
+    <lastmod>2026-12-18T16:42:35.512Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjmt.client.TJMTScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.707Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.jusbr.client.JusbrScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.285Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjba.client.TJBAScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.607Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpb.client.TJPBScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.595Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/index.html</loc>
+    <lastmod>2026-12-18T16:42:35.254Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrn.client.TJRNScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.808Z</lastmod>
+    <lastmod>2026-12-18T16:42:35.618Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.datajud.client.DatajudScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.455Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tse.client.TSEScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.698Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjam.client.TJAMScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.574Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjmt.client.TJMTScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.521Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpa.client.TJPAScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.676Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjdft.client.TJDFTScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.475Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjba.client.TJBAScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.422Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/scraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.267Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjro.client.TJROScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.626Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjes.client.TJESScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.719Z</lastmod>
+    <lastmod>2026-12-18T16:42:35.532Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpr.client.TJPRScraper.html</loc>
-    <lastmod>2026-12-18T13:08:01.685Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.datajud.client.DatajudScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.274Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrs.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjms.client.TJMSScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.573Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrr.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.comunica_cnj.client.ComunicaCNJScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.320Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/falcao.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjam.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/pdpj.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjmt.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf6.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjce.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrj.client.TJRJScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.610Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/notebooks/tjsp.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
-  </url>
-  <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/jusbr.html</loc>
-    <lastmod>2026-12-18T13:06:51.039Z</lastmod>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/notebooks/tjes.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrj.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjmg.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpe.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpa.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjac.html</loc>
-    <lastmod>2026-12-18T13:06:51.040Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/jusbr.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/datajud.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf3.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpb.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjms.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrn.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjsc.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjac.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjro.html</loc>
-    <lastmod>2026-12-18T13:06:51.041Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjba.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/stf.html</loc>
-    <lastmod>2026-12-18T13:06:51.043Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tse.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/captcha/tjgo_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/comunica_cnj.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/captcha/trf2_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf1.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf5.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjmt.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/captcha/trf4_captcha.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
   </url>
   <url>
-    <loc>https://jtrecenti.github.io/juscraper/index.html</loc>
-    <lastmod>2026-12-18T13:06:51.038Z</lastmod>
+    <loc>https://jtrecenti.github.io/juscraper/captcha/trf2_captcha.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/captcha/tjgo_captcha.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/stf.html</loc>
+    <lastmod>2026-12-18T16:41:09.172Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/uso-responsavel.html</loc>
+    <lastmod>2026-12-18T16:41:09.172Z</lastmod>
   </url>
   <url>
     <loc>https://jtrecenti.github.io/juscraper/setup.html</loc>
-    <lastmod>2026-12-18T13:06:51.042Z</lastmod>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/api-conventions.html</loc>
+    <lastmod>2026-12-18T16:41:09.166Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/captcha/tjma_captcha.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/captcha/tjse_captcha.html</loc>
+    <lastmod>2026-12-18T16:41:09.167Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/captcha/tjap_captcha.html</loc>
+    <lastmod>2026-12-18T16:41:09.166Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpe.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/trf6.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjsc.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjro.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrr.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrs.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/stm.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/falcao.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpr.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjdft.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjam.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjal.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/pdpj.html</loc>
+    <lastmod>2026-12-18T16:41:09.168Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjpi.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjrj.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjce.html</loc>
+    <lastmod>2026-12-18T16:41:09.169Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/notebooks/tjto.html</loc>
+    <lastmod>2026-12-18T16:41:09.170Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpr.client.TJPRScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.498Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjal.client.TJALScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.367Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf1.client.TRF1Scraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.654Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.pdpj.client.PdpjScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.306Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf6.client.TRF6Scraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.686Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjac.client.TJACScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.344Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjto.client.TJTOScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.587Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.stf.client.STFScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.734Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.trf3.client.TRF3Scraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.670Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjsp.client.TJSPScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.467Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjam.client.TJAMScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjce.client.TJCEScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.414Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpi.client.TJPIScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.603Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/aggregators.falcao.client.FalcaoScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.315Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.stm.client.STMScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.727Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjsc.client.TJSCScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.642Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjrs.client.TJRSScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.483Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjpa.client.TJPAScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.490Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jtrecenti.github.io/juscraper/reference/courts.tjmg.client.TJMGScraper.html</loc>
+    <lastmod>2026-12-18T16:42:35.544Z</lastmod>
   </url>
 </urlset>
