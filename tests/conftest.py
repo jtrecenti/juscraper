@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
@@ -62,6 +62,16 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.timeout(PRAZO_INTEGRACAO))
 
 
+_BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
+
+
+def _so_bloqueio(erro: BaseException) -> bool:
+    """Se ``erro`` é bloqueio anti-bot, ou ``ColetaParcialError`` em que toda entrada de ``falhas`` é bloqueio."""
+    if isinstance(erro, ColetaParcialError):
+        return bool(erro.falhas) and all(isinstance(excecao, _BLOQUEIOS) for _, _, excecao in erro.falhas)
+    return isinstance(erro, _BLOQUEIOS)
+
+
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     """Converte um bloqueio anti-bot em xfail para testes marcados ``anti_bot``.
@@ -75,7 +85,9 @@ def pytest_runtest_makereport(item, call):
     texto, que cita só as primeiras falhas. Isso é
     falha *ambiental* — depende do IP do cliente, não é regressão —, então vira
     xfail em vez de vermelho. Vale também no ``setup``, onde chega o bloqueio
-    de uma busca compartilhada por fixture. Qualquer outra exceção continua falhando
+    de uma busca compartilhada por fixture, e no ``ColetaParcialError`` em que
+    toda entrada de ``falhas`` é bloqueio: a busca de várias páginas
+    bloqueada depois da primeira, como no TJRO. Qualquer outra exceção continua falhando
     normalmente, preservando o sinal de regressão real (parser quebrado, schema
     rejeitando input antes válido, coluna renomeada). De IP residencial, sem
     bloqueio, o teste passa de forma limpa. Ver issue #292.
@@ -85,10 +97,10 @@ def pytest_runtest_makereport(item, call):
         report.when in ("setup", "call")
         and call.excinfo is not None
         and item.get_closest_marker("anti_bot") is not None
-        and call.excinfo.errisinstance((BotChallengeBlockedError, BloqueioAntiBotWarning))
+        and _so_bloqueio(call.excinfo.value)
     ):
         report.outcome = "skipped"
-        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare) — falha ambiental, não regressão"
+        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare, WAF) — falha ambiental, não regressão"
     return report
 
 

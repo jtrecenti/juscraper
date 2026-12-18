@@ -82,6 +82,28 @@ def test_cjsg_single_page(mocker):
 
 
 @responses.activate
+def test_cjsg_manda_os_cabecalhos_da_pagina_do_juris(mocker):
+    """Cada página sai com User-Agent de navegador e ``Referer``, sem perder a identificação do juscraper.
+
+    Sem User-Agent de navegador, o firewall serve "Página Bloqueada"; sem
+    ``Referer``, o desafio em JavaScript (16/12/2026).
+    """
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjro").cjsg("dano moral", paginas=range(1, 3))
+
+    assert len(responses.calls) == 2
+    for chamada in responses.calls:
+        cabecalhos = chamada.request.headers
+        assert cabecalhos["User-Agent"].startswith("Mozilla/5.0 (")
+        assert "juscraper/" in cabecalhos["User-Agent"]
+        assert cabecalhos["Referer"] == "https://juris.tjro.jus.br/"
+        assert cabecalhos["Origin"] == "https://juris.tjro.jus.br"
+
+
+@responses.activate
 def test_cjsg_no_results(mocker):
     """Zero-hit query returns an empty DataFrame."""
     mocker.patch("time.sleep")
@@ -118,3 +140,5 @@ def test_pagina_de_bloqueio_falha_na_primeira_resposta(mocker):
     assert "suporte@tjro.jus.br" in mensagem
     assert erro.value.reference is not None
     assert f"Support ID: {erro.value.reference}." in mensagem
+    assert "bloqueia o IP inteiro" in mensagem
+    assert "retomada=" in mensagem
