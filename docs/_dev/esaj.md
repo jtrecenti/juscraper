@@ -55,7 +55,7 @@ class TJXXScraper(EsajSearchScraper):
     BASE_URL = "..."
     TRIBUNAL_NAME = "..."
     INPUT_CJSG = InputCJSGTJXX        # pydantic próprio quando a API diverge
-    CJSG_CHROME_UA = True              # quando o eSAJ precisa de UA browser
+    headers_por_perfil = {...}         # quando o eSAJ precisa de outros headers (TJSP: os de Chrome)
 
     def _build_cjsg_body(self, inp: BaseModel) -> dict:
         # sobrescrever quando o form body tem shape diferente
@@ -65,7 +65,7 @@ class TJXXScraper(EsajSearchScraper):
 ### 4. Hooks disponíveis
 
 - `_configure_session(session)` — montar adapters HTTP customizados (TLS, cookies, etc.)
-- Atributo de classe `CJSG_CHROME_UA` (default `False`): os pedidos ao eSAJ do `cjsg`, das árvores e dos documentos levam o `User-Agent` de Chrome, por pedido (`headers_do_esaj`), sem mudar a sessão do raspador (`falhas.md` > **Política HTTP por perfil**)
+- Atributo de classe `headers_por_perfil` (de `HTTPScraper`): os headers dos pedidos ao eSAJ, por perfil. A família declara `HEADERS_DO_ESAJ` (`_esaj/download.py`, com o `User-Agent` do juscraper) para `cjsg`, `documento` e `arvore`; o TJSP os troca pelos de Chrome (`HEADERS_DE_CHROME`, em `tjsp/client.py`) e acrescenta o do `eproc`. Vão em cada pedido, sem mudar a sessão do raspador (`falhas.md` > **Política HTTP por perfil**)
 - `_build_cjsg_body(inp)` — trocar o builder do form body quando diverge do default `build_cjsg_form_body`
 - `EsajCpopgScraper` (`_esaj/cpopg.py`): mixin do `cpopg`, `cpopg_download` e `cpopg_parse`, com `download_pecas` pela pasta digital sem login. Entra na herança quando a busca do `cpopg` do tribunal abre sem captcha (TJAC, TJAL, TJAM, TJCE e TJSP; o TJMS pede captcha)
 - `_avisar_cobertura(endpoint, filtros)` — avisar, uma vez por busca do `cjsg` ou do `cjpg` (antes da contagem e da divisão em janelas), que parte das decisões pedidas não está no eSAJ. O TJSP o usa para as decisões dadas no eproc (`courts/tjsp/cobertura.py`, #164); na família, não avisa

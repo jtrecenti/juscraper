@@ -1,4 +1,4 @@
-"""Gate dos headers da sessão: o header de um endpoint vai por pedido, não na sessão do raspador.
+"""Gates dos headers: o de um perfil vai em ``headers_por_perfil``, e nenhum muda a sessão do raspador.
 
 Regra e motivo: ``docs/_dev/falhas.md`` > **Política HTTP por perfil**. O gate
 reprova, em todo o pacote, a mudança de ``<objeto>.session.headers``
@@ -18,7 +18,9 @@ from __future__ import annotations
 import ast
 from typing import TypeGuard
 
+from juscraper.core.http import HTTPScraper
 from tests._ast_do_pacote import achados_no_pacote, fora_das_excecoes, nos_com_escopo
+from tests._helpers import excecoes_do_pacote
 
 ONDE_SE_MONTA = {"__init__", "_configure_session"}
 METODOS_QUE_MUDAM = {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
@@ -75,7 +77,8 @@ def test_headers_da_sessao_so_ao_cria_la():
     reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_mudam), EXCECOES)
     assert not reprovados, (
         f"Headers da sessão do raspador mudados no meio da vida dele, ou exceção que não vale mais: {reprovados}. "
-        "Mande o header do endpoint no pedido (headers=); o da sessão inteira vai em _configure_session. "
+        "Declare o header do perfil em headers_por_perfil, ou mande o daquele pedido em headers=; "
+        "o da sessão inteira vai em _configure_session. "
         "Exceção deliberada vai em EXCECOES, com o número de ocorrências e o motivo."
     )
 
@@ -105,3 +108,13 @@ class Raspador:
         return self.session.headers.get("User-Agent")
 '''
     assert _linhas_que_mudam(ast.parse(codigo)) == [3, 4, 5, 6, 7]
+
+
+def test_headers_por_perfil_so_de_perfil_declarado():
+    """O perfil de ``headers_por_perfil`` que não está em ``perfis_http`` não vale para pedido nenhum."""
+    sem_perfil = {
+        classe.__qualname__: sorted(fora)
+        for classe in excecoes_do_pacote(HTTPScraper)
+        if (fora := set(classe.headers_por_perfil) - set(classe.perfis_http))
+    }
+    assert not sem_perfil, f"headers_por_perfil com perfil fora de perfis_http: {sem_perfil}"

@@ -24,7 +24,6 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html
-from .download import headers_do_esaj
 
 if TYPE_CHECKING:
     import requests
@@ -201,11 +200,13 @@ def listar_pessoas(scraper: EsajSearchScraper, chave: str) -> pd.DataFrame:
 
 
 def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> requests.Response:
-    """Os dois pedidos do popup: registra a busca na sessão e pede todas as pessoas."""
-    headers = headers_do_esaj(scraper)
+    """Os dois pedidos do popup: registra a busca na sessão e pede todas as pessoas.
+
+    Com os headers do perfil ``arvore`` (``headers_por_perfil``), como as árvores.
+    """
     pedir = scraper._request_with_retry  # noqa: SLF001 # pylint: disable=protected-access - API interna do pacote (#201)
-    pedir("GET", f"{scraper.BASE_URL}{url_do_registro(popup)}", headers=headers, perfil="arvore")
+    pedir("GET", f"{scraper.BASE_URL}{url_do_registro(popup)}", perfil="arvore")
     return pedir(
         "POST", f"{scraper.BASE_URL}{popup.contexto}/spjGenericSearch.do",
-        data=corpo_da_busca(popup), headers=headers, perfil="arvore",
+        data=corpo_da_busca(popup), perfil="arvore",
     )
