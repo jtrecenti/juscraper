@@ -22,12 +22,10 @@ from .exceptions import BotChallengeBlockedError
 
 # O portal JSF antigo do TRF3 ficava atrás do bot manager da Akamai (cookie
 # ``ak_bmsc``), que fechava a conexão das requisições sem estes cabeçalhos; os
-# Sec-Fetch-* e o ``Accept-Encoding: br`` fizeram o desafio devolver a página
-# em vez de ficar pendurado. O TRF1 e o TRF5 são mais tolerantes, mas os mesmos
-# cabeçalhos deixam a abertura da sessão previsível. O ``Accept-Encoding`` fica
-# com o padrão do ``requests``, que só oferece ``br`` com o brotli instalado: em
-# 18/12/2026 o TRF5 e o TRF1 responderam igual sem ``br``, e os pedidos ao TRF3
-# passam pelo ``curl_cffi``, que manda o próprio (``falhas.md`` > **Política
+# Sec-Fetch-* (e, na época, um ``Accept-Encoding`` com ``br``) fizeram o desafio
+# devolver a página em vez de ficar pendurado. O TRF1 e o TRF5 são mais
+# tolerantes, mas os mesmos cabeçalhos deixam a abertura da sessão previsível.
+# Sem ``Accept-Encoding``: fica o do ``requests`` (``falhas.md`` > **Política
 # HTTP por perfil**).
 BROWSER_HEADERS: dict[str, str] = {
     "User-Agent": (
