@@ -204,6 +204,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- TJRR `cjsg`: o filtro `relator` passa a filtrar. O servidor guarda o relator escolhido só pelo AJAX que o formulário dispara a cada clique no checkbox (`menuinicial:relatorList`, evento `change`) e ignorava o campo no POST da busca: em 17/12/2026, `relator=["ALMIRO PADILHA"]` com "dano moral" no 1º semestre de 2025 trazia as mesmas 54 páginas de acórdãos da busca sem filtro, com 3 de 20 linhas dele na página 1. Agora o download faz esse AJAX antes da busca, com o ViewState que ele devolve, e a mesma busca traz 7 páginas, 20 de 20 linhas do relator. Se o servidor não confirma a seleção, a busca não sai e o download levanta `PaginaInesperadaError`.
 - Filtros que o portal ignorava ou zerava sem erro, achados na conferência ao vivo de todos os filtros de seleção fora do eSAJ (17/12/2026). Em cada um, a busca devolvia o tribunal inteiro ou zero resultados, sem aviso:
   - TJPB `cjsg`: `numero_processo` vai em `nr_processo`, o campo que o formulário preenche. Em `nr_rocesso`, o servidor o ignorava (744 resultados com e sem o número).
   - TJRN `cjsg`: `id_classe`, `id_orgao_julgador`, `id_relator` e `id_colegiado` vão como lista com o nome, como o formulário os envia. Soltos, eram ignorados (1.185 resultados com e sem cada um). O valor é o nome que o portal mostra (`"APELAÇÃO CÍVEL"`, `"PAULO LUCIANO MAIA MARQUES"`), e não um id; a docstring dizia id. Valor com cara de id (uma palavra só, com dígito) levanta `ValidationError`.

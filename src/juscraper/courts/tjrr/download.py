@@ -44,6 +44,13 @@ _RESULTADOS = PaginaEsperada(
     "a página de resultados (formPesquisa)",
     "o portal devolveu outra página no lugar da busca, como o formulário ou uma página de erro",
 )
+_RELATORES_SELECIONADOS = PaginaEsperada(
+    "TJRR",
+    "seleção de relator",
+    lambda xml: '<update id="menuinicial:labelListaRelator">' in xml,
+    "a resposta parcial JSF que confirma os relatores escolhidos",
+    "sem ela, o servidor não guarda a seleção e a busca viria sem o filtro de relator",
+)
 _TABELA_ATUALIZADA = PaginaEsperada(
     "TJRR",
     "paginação",
@@ -215,6 +222,48 @@ def _resolve_relator_values(
     return resolved
 
 
+_VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
+_HEADERS_AJAX = {
+    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+    "Faces-Request": "partial/ajax",
+    "X-Requested-With": "XMLHttpRequest",
+    "Accept": "application/xml, text/xml, */*; q=0.01",
+    "Origin": "https://jurisprudencia.tjrr.jus.br",
+    "Referer": "https://jurisprudencia.tjrr.jus.br/",
+}
+
+
+def _selecionar_relatores(request_fn: RequestFn, viewstate: str, valores: list[str]) -> str:
+    """Marca os relatores no servidor, como o ``change`` do checkbox, e devolve o ViewState novo.
+
+    O servidor guarda a seleção de ``menuinicial:relatorList`` só pelo AJAX
+    que o PrimeFaces dispara a cada clique no checkbox, e ignora o campo no
+    POST da busca. Sem ele, ``ALMIRO PADILHA`` no 1º semestre de 2025 trazia
+    as 54 e 13 páginas da busca sem filtro, com 3 de 20 linhas dele; com ele,
+    7 e 5 páginas, 20 de 20 linhas (17 e 18/12/2026).
+
+    Raises:
+        PaginaInesperadaError: A resposta não confirma a seleção (sem o
+            ``update`` de ``menuinicial:labelListaRelator``).
+    """
+    data = {
+        "javax.faces.partial.ajax": "true",
+        "javax.faces.source": "menuinicial:relatorList",
+        "javax.faces.partial.execute": "menuinicial:relatorList",
+        "javax.faces.partial.render": "menuinicial:labelListaRelator",
+        "javax.faces.behavior.event": "change",
+        "javax.faces.partial.event": "change",
+        "menuinicial": "menuinicial",
+        "menuinicial:relatorList": valores,
+        "javax.faces.ViewState": viewstate,
+    }
+    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="formulario")
+    resp.encoding = "utf-8"
+    exigir_pagina(resp.text, _RELATORES_SELECIONADOS, url=BASE_URL)
+    novo = _VIEWSTATE_RE.search(resp.text)
+    return novo.group(1) if novo else viewstate
+
+
 def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str:
     """Submit the search form and return the HTML response.
 
@@ -230,7 +279,7 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
     data["menuinicial:numProcesso"] = ""
     data["menuinicial:datainicial_input"] = inp.data_julgamento_inicio or ""
     data["menuinicial:datafinal_input"] = inp.data_julgamento_fim or ""
-    data["javax.faces.ViewState"] = form_fields["viewstate"]
+    viewstate = form_fields["viewstate"]
     if form_fields.get("submit_name"):
         data[form_fields["submit_name"]] = ""
     if inp.orgao_julgador:
@@ -238,9 +287,11 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
     if inp.especie:
         data["menuinicial:tipoEspecieList"] = list(inp.especie)
     if inp.relator:
-        data["menuinicial:relatorList"] = _resolve_relator_values(
-            list(inp.relator), form_fields.get("relator_map", {})
-        )
+        relatores = _resolve_relator_values(list(inp.relator), form_fields.get("relator_map", {}))
+        viewstate = _selecionar_relatores(request_fn, viewstate, relatores)
+        # O navegador manda também os checkboxes marcados; o servidor vale-se da seleção do AJAX.
+        data["menuinicial:relatorList"] = relatores
+    data["javax.faces.ViewState"] = viewstate
 
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -392,15 +443,7 @@ def _paginate(
         "formPesquisa": "formPesquisa",
     }
 
-    headers = {
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Faces-Request": "partial/ajax",
-        "X-Requested-With": "XMLHttpRequest",
-        "Accept": "application/xml, text/xml, */*; q=0.01",
-        "Origin": "https://jurisprudencia.tjrr.jus.br",
-        "Referer": "https://jurisprudencia.tjrr.jus.br/",
-    }
-    resp = request_fn("POST", BASE_URL, data=data, headers=headers, perfil="cjsg")
+    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
     resp.encoding = "utf-8"
     return _extract_cdata(resp.text, datatable_id, page)
 
@@ -525,8 +568,9 @@ def cjsg_download_manager(
             as tabelas ficam na pasta, também quando só a página 1 é pedida.
 
     Raises:
-        PaginaInesperadaError: A resposta da busca não é a página de
-            resultados (formulário, página de erro). Com páginas além da 1:
+        PaginaInesperadaError: O servidor não confirma os relatores
+            escolhidos, ou a resposta da busca não é a página de resultados
+            (formulário, página de erro). Com páginas além da 1:
             a página de resultados não traz tabela, uma tabela vem sem o
             elemento dela ou sem o paginador (markup novo), a resposta
             parcial de uma página não traz a tabela pedida, ou uma página
