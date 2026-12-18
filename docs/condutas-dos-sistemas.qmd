@@ -80,7 +80,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O efeito na pesquisa.** Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.
 
-*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ), [#468](https://github.com/jtrecenti/juscraper/issues/468) (TJAM); TJPA em `src/juscraper/courts/tjpa/client.py` e, para a data 01/01/1970, em [#PRTJPA](https://github.com/jtrecenti/juscraper/pull/PRTJPA), em que o juscraper passou a avisar quando o filtro de data deixa decisões de fora e a recusar a busca só de decisões monocráticas julgadas a partir de 2023.
+*Fontes:* [#496](https://github.com/jtrecenti/juscraper/issues/496) (TJRS), [#124](https://github.com/jtrecenti/juscraper/issues/124) (TJRN), [#195](https://github.com/jtrecenti/juscraper/issues/195) (TJPB), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT), [#878](https://github.com/jtrecenti/juscraper/pull/878) (fuso), [#573](https://github.com/jtrecenti/juscraper/pull/573) (TJSC), [#459](https://github.com/jtrecenti/juscraper/pull/459) (eSAJ), [#468](https://github.com/jtrecenti/juscraper/issues/468) (TJAM); TJPA em `src/juscraper/courts/tjpa/client.py` e, para a data 01/01/1970, em [#1138](https://github.com/jtrecenti/juscraper/pull/1138), em que o juscraper passou a avisar quando o filtro de data deixa decisões de fora e a recusar a busca só de decisões monocráticas julgadas a partir de 2023.
 
 ### Quantos resultados cabem numa página, e qual é a primeira
 
@@ -112,7 +112,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O efeito na pesquisa.** Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.
 
-*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#PRTJPA](https://github.com/jtrecenti/juscraper/pull/PRTJPA) (TJPA); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
+*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#1138](https://github.com/jtrecenti/juscraper/pull/1138) (TJPA); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
 ### Codificação de caracteres
 
