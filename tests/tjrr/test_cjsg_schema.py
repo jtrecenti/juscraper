@@ -1,0 +1,24 @@
+"""Validação do :class:`InputCJSGTJRR` antes de qualquer pedido."""
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from juscraper.courts.tjrr.schemas import InputCJSGTJRR
+
+
+@pytest.mark.parametrize("numero", ["0854582-31.2024.8.23.0010", "08545823120248230010", "0010.24.123456-7"])
+def test_numero_processo_cnj_ou_siscom(numero):
+    assert InputCJSGTJRR(pesquisa="", numero_processo=numero).numero_processo == numero
+
+
+@pytest.mark.parametrize("numero", ["123", "0854582-31.2024.8", "sem digito"])
+def test_numero_processo_com_outra_quantidade_de_digitos_levanta(numero):
+    with pytest.raises(ValidationError, match="numero_processo"):
+        InputCJSGTJRR(pesquisa="", numero_processo=numero)
+
+
+def test_datas_de_julgamento_e_de_publicacao_juntas_levantam():
+    """O portal tem um intervalo de datas só; o "Procedimento" diz a que data ele vale."""
+    with pytest.raises(ValidationError, match="intervalo de datas so"):
+        InputCJSGTJRR(pesquisa="", data_julgamento_inicio="01/06/2025", data_publicacao_fim="30/06/2025")
