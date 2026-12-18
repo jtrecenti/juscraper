@@ -53,13 +53,13 @@ def test_cjsg_all_filters_land_in_body(mocker):
     _add_post_initial({
         "menuinicial:datainicial_input": "01/01/2024",
         "menuinicial:datafinal_input": "31/03/2024",
-        "menuinicial:tipoOrgaoList": "PRIMEIRA_TURMA_CIVEL",
+        "menuinicial:tipoOrgaoList": "CAMARA_CIVEL",
     })
 
     df = jus.scraper("tjrr").cjsg(
         "dano moral",
         paginas=1,
-        orgao_julgador=["PRIMEIRA_TURMA_CIVEL"],
+        orgao_julgador=["CAMARA_CIVEL"],
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
     )

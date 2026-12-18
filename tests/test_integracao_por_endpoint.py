@@ -270,10 +270,6 @@ _CONFERIDO = (
     "conferido ao vivo na auditoria de 17/12/2026 (#1127): total com e sem o filtro e a página 1 contra a coluna; "
     "falta o teste ao vivo"
 )
-_SO_TOTAL = (
-    "conferido ao vivo na auditoria de 17/12/2026 (#1127) só pelo total, porque a resposta não traz coluna para "
-    "conferir as linhas; falta o teste ao vivo"
-)
 
 FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     **dict.fromkeys(
@@ -283,34 +279,13 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
     **dict.fromkeys(
         (
-            "tjpi.cjsg.classe",
-            "tjpi.cjsg.orgao",
-            "tjpi.cjsg.relator",
-            "tjrj.cjsg.competencia",
-            "tjrj.cjsg.orgao_codigo",
-            "tjrj.cjsg.origem",
-            "tjrj.cjsg.tipo_acordao",
-            "tjrj.cjsg.tipo_monocratica",
-            "tjrn.cjsg.numero_processo",
             "tjro.cjsg.orgao_julgador",
             "tjro.cjsg.orgao_julgador_colegiado",
             "tjro.cjsg.relator",
             "tjro.cjsg.tipo",
-            "tjrr.cjsg.orgao_julgador",
-            "tjrs.cjsg.assunto",
-            "tjrs.cjsg.classe",
-            "tjrs.cjsg.orgao_julgador",
-            "tjrs.cjsg.relator",
-            "tjrs.cjsg.tipo_processo",
-            "tjsc.cjsg.buscar_em",
-            "tjsc.cjsg.processo",
-            "trf3.cjsg.classe",
-            "trf3.cjsg.ementa",
-            "trf3.cjsg.numero_processo",
         ),
         _CONFERIDO,
     ),
-    "trf3.cjsg.indexacao": _SO_TOTAL,
     **dict.fromkeys(
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
@@ -319,9 +294,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
         "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
         "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
-    ),
-    "tjpr.cjsg.incluir_corte_idh": (
-        "filtra no parse, sem ir ao portal; conferido ao vivo em 17/12/2026 (#1127); falta o teste ao vivo"
     ),
     "tjro.cjsg.classe": (
         "suspeito na auditoria de 17/12/2026 (#1127): 1.944 de 2.029 com o filtro, como se casasse uma palavra só; "

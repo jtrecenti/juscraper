@@ -2,8 +2,16 @@
 import pandas as pd
 import pytest
 
+from juscraper.core.html import parse_html
 from juscraper.courts.tjrr.client import TJRRScraper
-from tests._cjsg_integracao import CJSGComum
+from juscraper.courts.tjrr.download import _datatables_with_pages
+from tests._cjsg_integracao import TERMO, CJSGComum
+
+
+def _paginas_das_tabelas(brutos: list | str) -> list[int]:
+    """Páginas de acórdãos e de monocráticas da busca: o portal não publica o total de resultados."""
+    assert isinstance(brutos, list)
+    return [n for _, n in _datatables_with_pages(brutos[0], parse_html(brutos[0]))]
 
 
 @pytest.mark.integration
@@ -67,3 +75,17 @@ class TestCJSGTJRR(CJSGComum):
         )
         assert len(df) > 0
         assert set(df["relator"]) == {"ALMIRO PADILHA"}
+
+    def test_filtro_orgao_julgador(self, scraper: TJRRScraper, brutos: list) -> None:
+        """Conferido na auditoria de 17/12/2026 (#1127): 26/10 páginas de 54/13, e 20 de 20 linhas da Câmara Cível.
+
+        O portal não dá o total de resultados, só o de páginas de cada tabela (acórdãos e monocráticas), e a
+        conta é por ele. Em 18/12/2026, "direito" sem filtro tinha 7.006 páginas de acórdãos e 3.464 de
+        monocráticas; com a Câmara Cível, 1.877 e 1.446, e as 20 linhas da página 1 eram dela.
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador=["CAMARA_CIVEL"])
+        sem_paginas = _paginas_das_tabelas(brutos)
+        com_paginas = _paginas_das_tabelas(com)
+        assert len(com_paginas) == len(sem_paginas) == 2
+        assert all(0 < c < s for c, s in zip(com_paginas, sem_paginas, strict=True))
+        assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Câmara Cível"}

@@ -132,7 +132,7 @@ A lista de exceções é a dívida da área, com os motivos agrupados:
 - **eSAJ** (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP): a auditoria dos filtros do eSAJ é de outra frente, que começou no #1121.
 - **PDPJ:** o teste ao vivo só roda com o token de quem roda, e a auditoria não tinha token.
 - **TJTO:** o WAF do portal deixa passar só as quatro requisições que a integração já faz.
-- **Conferidos sem teste ao vivo:** o filtro funcionou na auditoria (total com e sem o filtro e a página 1), ou só pelo total, quando a resposta não tem coluna para conferir as linhas. Falta escrever o teste.
+- **Conferidos sem teste ao vivo:** só o TJRO (`tipo`, `relator`, `orgao_julgador` e `orgao_julgador_colegiado`), que funcionaram na auditoria (total com e sem o filtro e a página 1); o teste espera o conserto do desafio do WAF do TJRO. Os demais filtros conferidos na auditoria ganharam teste ao vivo em [#1134](https://github.com/jtrecenti/juscraper/pull/1134), [#1141](https://github.com/jtrecenti/juscraper/pull/1141) e no PR do lote B.
 - **Não conferidos:** TJPE (pesquisa do portal fora na auditoria) e, no TJRO, `classe`, `instancia` e `termo_exato`, que o WAF não deixou conferir.
 - **Sem campo a conferir:** a `query` do DataJud, consulta crua do Elasticsearch que vai como veio.
 
