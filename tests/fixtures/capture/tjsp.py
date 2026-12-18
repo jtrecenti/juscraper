@@ -36,13 +36,13 @@ from lxml.html import tostring
 import juscraper as jus
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
-
-# Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
-# (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
-# navegador, e os matchers de payload dos contratos dependem disso.
-from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
 from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
 from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
+
+# Mesmos headers que o raspador do TJSP manda ao eSAJ (``headers_por_perfil``), com o UA de
+# Chrome: o eSAJ responde diferente a UAs que não são de navegador, e os matchers de payload
+# dos contratos dependem disso.
+from juscraper.courts.tjsp.client import HEADERS_DE_CHROME as TJSP_CHROME_HEADERS
 from juscraper.courts.tjsp.eproc.busca import (
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
