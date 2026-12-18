@@ -24,7 +24,11 @@ from .exceptions import BotChallengeBlockedError
 # ``ak_bmsc``), que fechava a conexão das requisições sem estes cabeçalhos; os
 # Sec-Fetch-* e o ``Accept-Encoding: br`` fizeram o desafio devolver a página
 # em vez de ficar pendurado. O TRF1 e o TRF5 são mais tolerantes, mas os mesmos
-# cabeçalhos deixam a abertura da sessão previsível.
+# cabeçalhos deixam a abertura da sessão previsível. O ``Accept-Encoding`` fica
+# com o padrão do ``requests``, que só oferece ``br`` com o brotli instalado: em
+# 18/12/2026 o TRF5 e o TRF1 responderam igual sem ``br``, e os pedidos ao TRF3
+# passam pelo ``curl_cffi``, que manda o próprio (``falhas.md`` > **Política
+# HTTP por perfil**).
 BROWSER_HEADERS: dict[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -33,7 +37,6 @@ BROWSER_HEADERS: dict[str, str] = {
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
     "Sec-Fetch-Dest": "document",
