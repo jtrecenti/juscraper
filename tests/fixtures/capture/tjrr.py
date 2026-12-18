@@ -24,6 +24,11 @@ shape:
 - ``single_page.html`` — POST whose hits fit on one page (no AJAX
   follow-up).
 - ``no_results.html`` — POST that yields zero hits.
+- ``relator_ajax.xml`` — com ``relator``, a resposta ao AJAX do ``change``
+  de ``menuinicial:relatorList``, que guarda a seleção no servidor. A busca
+  filtrada que vem depois não é gravada: o contrato usa ``no_results.html``,
+  e o teste ao vivo confere as linhas. Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr relator``.
 
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by ``method`` + ``scenario`` + body content.
@@ -33,6 +38,7 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
 
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
@@ -76,8 +82,42 @@ def _classify(
     return f"{scenario}.html"
 
 
+def _classificar_relator(body_text: str) -> str | None:
+    """No cenário do relator, só o AJAX da seleção é gravado.
+
+    O formulário fica o de ``step_01_consulta.html``, e a busca filtrada, que
+    o contrato troca por ``no_results.html``, não é gravada.
+    """
+    return "relator_ajax.xml" if "javax.faces.source=menuinicial%3ArelatorList" in body_text else None
+
+
+def _corpo_do_pedido(body: bytes | str | None) -> str:
+    if isinstance(body, bytes):
+        return body.decode("utf-8", errors="replace")
+    return str(body or "")
+
+
+def _so_relator() -> bool:
+    argumentos = sys.argv[1:]
+    if argumentos not in ([], ["relator"]):
+        sys.exit(f"uso: python -m tests.fixtures.capture.tjrr [relator], não {' '.join(argumentos)!r}")
+    return argumentos == ["relator"]
+
+
+def _capturar_relator(scraper) -> None:
+    df = scraper.cjsg(
+        "dano moral",
+        paginas=1,
+        relator=["ALMIRO PADILHA"],
+        data_julgamento_inicio="01/01/2025",
+        data_julgamento_fim="30/06/2025",
+    )
+    logger.info("[tjrr/relator] relatores: %s", sorted(set(df["relator"])))
+
+
 def main() -> None:
     """Capture cjsg HTML/XML samples for TJRR."""
+    so_relator = _so_relator()
     dest = samples_dir_for("tjrr", "cjsg")
     scraper = jus.scraper("tjrr")
 
@@ -90,15 +130,11 @@ def main() -> None:
         if scenario is None:
             return resp
         method = (resp.request.method or "GET").upper()
-        body = resp.request.body or b""
-        if isinstance(body, bytes):
-            try:
-                body_text = body.decode("utf-8", errors="replace")
-            except Exception:  # noqa: BLE001 - best-effort decode
-                body_text = ""
+        body_text = _corpo_do_pedido(resp.request.body)
+        if scenario == "relator":
+            filename = _classificar_relator(body_text)
         else:
-            body_text = str(body)
-        filename = _classify(method, body_text, scenario, counters)
+            filename = _classify(method, body_text, scenario, counters)
         if filename and filename not in seen_files:
             dump(dest / filename, resp.content)
             logger.info("[tjrr/%s] -> %s", scenario, filename)
@@ -121,6 +157,11 @@ def main() -> None:
         _install_hook()
 
     _install_hook()
+
+    if so_relator:
+        state["scenario"] = "relator"
+        _capturar_relator(scraper)
+        return
 
     # Typical: 2-page pagination (GET + POST initial + 1 AJAX per table).
     state["scenario"] = "typical"

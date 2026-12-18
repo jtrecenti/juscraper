@@ -20,6 +20,8 @@ _CLASSE = "cls-value"
 _ASSUNTO = "subj-value"
 _COMARCA = "94"  # Brodowski (#1098): id real, de listar_varas()
 _ORGAO = "og-value"
+_RELATORES = ["14563", "10145"]  # ids reais, de listar_relatores() (17/12/2026)
+_JUIZ_PROLATOR = "16575"  # id real, de listar_juizes_prolatores() (17/12/2026)
 _DATA_INI = "01/01/2024"
 _DATA_FIM = "31/03/2024"
 _BAIXAR_SG = False
@@ -40,6 +42,8 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
         assunto=_ASSUNTO,
         comarca=_COMARCA,
         orgao_julgador=_ORGAO,
+        relator=tuple(_RELATORES),
+        juiz_prolator=(_JUIZ_PROLATOR,),
         data_inicio=_DATA_INI,
         data_fim=_DATA_FIM,
         baixar_sg=_BAIXAR_SG,
@@ -72,6 +76,8 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
         assunto=_ASSUNTO,
         comarca=_COMARCA,
         orgao_julgador=_ORGAO,
+        relator=_RELATORES,
+        juiz_prolator=_JUIZ_PROLATOR,
         data_julgamento_inicio=_DATA_INI,
         data_julgamento_fim=_DATA_FIM,
         baixar_sg=_BAIXAR_SG,

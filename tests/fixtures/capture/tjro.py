@@ -10,7 +10,7 @@ user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 
 ``python -m tests.fixtures.capture.tjro bloqueio`` grava só
 ``bloqueio_robotizacao.html``, a página do WAF que o portal serve com HTTP 200
-ao User-Agent do raspador.
+ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
 """
 import json
 import logging
@@ -54,7 +54,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina_1based: int,
 def main() -> None:
     """Capture cjsg JSON samples for TJRO."""
     dest = samples_dir_for("tjro", "cjsg")
-    session = sessao_de_captura()
+    session = jus.scraper("tjro").session  # com os cabeçalhos do ``cjsg``
 
     _capture(session, dest, "dano moral", 1, "results_normal_page_01.json")
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.json")
@@ -67,8 +67,9 @@ def main() -> None:
 def capture_bloqueio() -> None:
     """Grava ``bloqueio_robotizacao.html``, a página "STIC - Página Bloqueada" do WAF do TJRO.
 
-    Usa a sessão do raspador, com o User-Agent dele: de 30/11 a 01/12/2026, o
-    portal serviu esta página com HTTP 200 a todo pedido com esse UA. A
+    Usa a sessão de captura, sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``) e
+    só com o User-Agent ``juscraper/...``: de 30/11 a 16/12/2026, o portal
+    serviu esta página com HTTP 200 a todo pedido com esse UA. A
     página é conferida como no raspador (``conferir_bloqueio``) antes de ser
     gravada. Se vier o JSON da busca, o bloqueio acabou: avisa e o sample
     gravado fica como está.
@@ -78,7 +79,7 @@ def capture_bloqueio() -> None:
             gravado.
     """
     payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
-    resposta = jus.scraper("tjro").session.post(BASE_URL, json=payload, timeout=30)
+    resposta = sessao_de_captura().post(BASE_URL, json=payload, timeout=30)
     try:
         conferir_bloqueio(resposta)
     except BotChallengeBlockedError:

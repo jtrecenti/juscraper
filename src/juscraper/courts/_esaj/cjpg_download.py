@@ -42,6 +42,7 @@ from .cjpg_parse import (
 from .cjpg_passadas import MAX_PASSADAS, PassadasDoCjpg, pedir_refazendo_a_busca
 from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
+from .pessoas import MAGISTRADOS_CJPG
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
 from .prazos import falha_de_transporte_passageira
@@ -216,6 +217,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     data_inicio: str | None = None,
     data_fim: str | None = None,
     tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
+    relator: str | None = None,
 ) -> requests.Response:
     """Run the CJPG initial GET and return the raw :class:`requests.Response`.
 
@@ -242,7 +244,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     """
     query = _query_da_busca(
         pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
-        data_inicio=data_inicio, data_fim=data_fim,
+        data_inicio=data_inicio, data_fim=data_fim, relator=relator,
     )
     intervalo = IntervaloEntrePedidos()
     with intervalo.pedido(0):
@@ -323,6 +325,7 @@ def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     id_processo: str | None,
     data_inicio: str | None,
     data_fim: str | None,
+    relator: str | None,
 ) -> dict[str, str | None]:
     """Os parâmetros do ``cjpg/pesquisar.do``, os da página 1 e os da nova consulta das passadas."""
     id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
@@ -338,6 +341,7 @@ def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         'dadosConsulta.dtInicio': data_inicio,
         'dadosConsulta.dtFim': data_fim,
         'varasTreeSelection.values': vara,
+        **MAGISTRADOS_CJPG.campos_indexados(relator),
         'dadosConsulta.ordenacao': 'DESC',
     }
 
@@ -359,6 +363,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     retomada: Retomada | None = None,
     max_passadas: int = MAX_PASSADAS,
     tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
+    relator: str | None = None,
 ) -> str:
     """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
 
@@ -405,6 +410,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         data_inicio=data_inicio,
         data_fim=data_fim,
         tentativas_no_zero=tentativas_no_zero,
+        relator=relator,
     )
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
     intervalo = IntervaloEntrePedidos()

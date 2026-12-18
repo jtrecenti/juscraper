@@ -55,3 +55,15 @@ class TestCJSGTJRR(CJSGComum):
         datas = pd.to_datetime(df["data_julgamento"]).dropna()
         assert len(datas) > 0
         assert datas.between("2024-01-01", "2024-06-30").all()
+
+    def test_filtro_relator_traz_so_o_relator(self, scraper: TJRRScraper):
+        """O relator vale só com o AJAX do checkbox; sem ele, vinham 3 de 20 linhas dele (17/12/2026)."""
+        df = scraper.cjsg(
+            "dano moral",
+            relator=["ALMIRO PADILHA"],
+            data_julgamento_inicio="01/01/2025",
+            data_julgamento_fim="30/06/2025",
+            paginas=1,
+        )
+        assert len(df) > 0
+        assert set(df["relator"]) == {"ALMIRO PADILHA"}
