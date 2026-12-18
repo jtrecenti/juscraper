@@ -1,10 +1,10 @@
 """Filter-propagation contract for TJRR cjsg.
 
-TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date range
-``data_julgamento_inicio/fim`` and ``relator`` (list of regimental
-names resolved via lookup no form GET inicial — refs #158). Match
-case-sensitive exato; nomes desconhecidos levantam ``ValueError``
-listando os disponiveis.
+TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date
+ranges ``data_julgamento_*`` and ``data_publicacao_*``, ``numero_processo``,
+``classe`` and ``relator`` (regimental names of the three relator lists,
+resolved via lookup no form GET inicial — refs #158). Nomes desconhecidos
+levantam ``ValueError`` listando os disponiveis.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts.tjrr.download import _resolve_relator_values
+from juscraper.courts.tjrr.download import _resolver_nomes
 from tests._helpers import corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
@@ -53,13 +53,18 @@ def test_cjsg_all_filters_land_in_body(mocker):
     _add_post_initial({
         "menuinicial:datainicial_input": "01/01/2024",
         "menuinicial:datafinal_input": "31/03/2024",
-        "menuinicial:tipoOrgaoList": "CAMARA_CIVEL",
+        "menuinicial:tipoProcedimento": "JULGAMENTO",
+        "menuinicial:tipoOrgaoList": "PRIMEIRA_TURMA_CIVEL",
+        "menuinicial:tipoClasseList": "44",
+        "menuinicial:numProcesso": "08545823120248230010",
     })
 
     df = jus.scraper("tjrr").cjsg(
         "dano moral",
         paginas=1,
-        orgao_julgador=["CAMARA_CIVEL"],
+        orgao_julgador=["PRIMEIRA_TURMA_CIVEL"],
+        classe="Apelação Cível",
+        numero_processo="0854582-31.2024.8.23.0010",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
     )
@@ -80,6 +85,15 @@ _RELATOR_CRISTOVAO_VALUE = (
     "br.jus.tjrr.bpu.domain.model.MagistradoBPU"
     "(matricula:3010222, nomeRegimental:CRISTÓVÃO SUTER)"
 )
+# Turma Recursal (``relatorList2``) e aposentados e ex-convocados (``relatorList3``).
+_RELATOR_CESAR_VALUE = (
+    "br.jus.tjrr.bpu.domain.model.MagistradoBPU"
+    "(matricula:3010221, nomeRegimental:CÉSAR HENRIQUE ALVES)"
+)
+_RELATOR_AIR_VALUE = (
+    "br.jus.tjrr.bpu.domain.model.MagistradoBPU"
+    "(matricula:3011455, nomeRegimental:AIR MARIN JÚNIOR)"
+)
 
 
 # ViewState que o servidor devolve ao confirmar a seleção; a busca segue com ele.
@@ -88,8 +102,8 @@ _RELATOR_CRISTOVAO_VALUE = (
 )
 
 
-def _add_ajax_relator(valores: list[str], body: str | None = None) -> None:
-    """O AJAX do ``change`` de ``menuinicial:relatorList``, que guarda a seleção no servidor."""
+def _add_ajax_relator(valores: list[str], body: str | None = None, lista: str = "relatorList") -> None:
+    """O AJAX do ``change`` de ``menuinicial:<lista>``, que guarda a seleção no servidor."""
     responses.add(
         responses.POST,
         INDEX_URL,
@@ -97,9 +111,10 @@ def _add_ajax_relator(valores: list[str], body: str | None = None) -> None:
         status=200,
         content_type="text/xml; charset=UTF-8",
         match=[urlencoded_body_subset_matcher({
-            "javax.faces.source": "menuinicial:relatorList",
+            "javax.faces.source": f"menuinicial:{lista}",
+            "javax.faces.partial.execute": f"menuinicial:{lista}",
             "javax.faces.behavior.event": "change",
-            "menuinicial:relatorList": valores,
+            f"menuinicial:{lista}": valores,
         })],
     )
 
@@ -136,6 +151,83 @@ def test_relator_marca_a_selecao_no_servidor_antes_da_busca(mocker):
         "menuinicial:relatorList": _RELATOR_ALMIRO_VALUE,
     }
     assert corpo_form_enviado(busca)["javax.faces.ViewState"] == _VIEWSTATE_DO_AJAX
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_relatores_de_listas_diferentes_marcam_cada_lista_no_seu_ajax(mocker):
+    """Cada lista de relatores tem o próprio AJAX; a seleção de uma soma-se à das outras.
+
+    ``ALMIRO PADILHA`` (2º grau) com ``CÉSAR HENRIQUE ALVES`` (Turma Recursal)
+    deixou no servidor "ALMIRO PADILHA OU CÉSAR HENRIQUE ALVES" (18/12/2026).
+    """
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_ajax_relator([_RELATOR_ALMIRO_VALUE])
+    _add_ajax_relator([_RELATOR_CESAR_VALUE], lista="relatorList2")
+    _add_ajax_relator([_RELATOR_AIR_VALUE], lista="relatorList3")
+    _add_post_initial({
+        "menuinicial:relatorList": _RELATOR_ALMIRO_VALUE,
+        "menuinicial:relatorList2": _RELATOR_CESAR_VALUE,
+        "menuinicial:relatorList3": _RELATOR_AIR_VALUE,
+        "javax.faces.ViewState": _VIEWSTATE_DO_AJAX,
+    })
+
+    jus.scraper("tjrr").cjsg(
+        "dano moral", paginas=1, relator=["air marin junior", "César Henrique Alves", "ALMIRO PADILHA"],
+    )
+
+    assert len(responses.calls) == 5
+
+
+@pytest.mark.parametrize(
+    ("datas", "procedimento"),
+    [
+        ({"data_julgamento_inicio": "01/06/2025", "data_julgamento_fim": "30/06/2025"}, "JULGAMENTO"),
+        ({"data_publicacao_inicio": "01/06/2025", "data_publicacao_fim": "30/06/2025"}, "PUBLICACAO"),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_intervalo_de_datas_vai_com_o_procedimento_da_data(mocker, datas, procedimento):
+    """O "Procedimento" diz a que data o intervalo se aplica.
+
+    Com o padrão ("TODOS"), junho de 2025 trazia 58 páginas, contra 73 com
+    ``JULGAMENTO`` e 70 com ``PUBLICACAO`` (18/12/2026).
+    """
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({
+        "menuinicial:datainicial_input": "01/06/2025",
+        "menuinicial:datafinal_input": "30/06/2025",
+        "menuinicial:tipoProcedimento": procedimento,
+    })
+
+    jus.scraper("tjrr").cjsg("", paginas=1, **datas)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_sem_datas_o_procedimento_fica_o_do_formulario(mocker):
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({
+        "menuinicial:datainicial_input": "",
+        "menuinicial:datafinal_input": "",
+        "menuinicial:tipoProcedimento": "",
+        "menuinicial:tipoClasseList": "0",
+        "menuinicial:numProcesso": "",
+    })
+
+    jus.scraper("tjrr").cjsg("dano moral", paginas=1)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_classe_desconhecida_levanta_antes_da_busca(mocker):
+    mocker.patch("time.sleep")
+    add_get_initial()
+
+    with pytest.raises(ValueError, match="Classe desconhecido"):
+        jus.scraper("tjrr").cjsg("dano moral", paginas=1, classe="Apelação Cívil")
+
+    assert len(responses.calls) == 1
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -224,6 +316,6 @@ def test_relator_com_chave_repetida_no_form_levanta_ou_casa_o_nome_exato():
     """
     relator_map = {"JOSÉ SILVA": "bean-1", "JOSE  SILVA": "bean-2"}
 
-    assert _resolve_relator_values(["JOSE  SILVA"], relator_map) == ["bean-2"]
-    with pytest.raises(ValueError, match="ambiguo"):
-        _resolve_relator_values(["jose silva"], relator_map)
+    assert _resolver_nomes(["JOSE  SILVA"], relator_map, "Relator") == ["bean-2"]
+    with pytest.raises(ValueError, match="Relator 'jose silva' ambiguo"):
+        _resolver_nomes(["jose silva"], relator_map, "Relator")
