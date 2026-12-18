@@ -22,7 +22,7 @@ import pandas as pd
 from ....core.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro
-from ....core.http import HTTPScraper
+from ....core.http import USER_AGENT_DO_JUSCRAPER, HTTPScraper
 from ....utils.divisao_por_data import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
@@ -105,13 +105,15 @@ class EprocTJSPMixin(HTTPScraper):
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``.
 
-        Vai na sessão do raspador, com o ``User-Agent`` do juscraper: o eproc
-        fecha a conexão do ``User-Agent`` de navegador sem responder (conferido
-        em 16 e 17/12/2026), e o de Chrome do ``cjsg`` do eSAJ vai só nos
-        pedidos ao eSAJ (:func:`~juscraper.courts._esaj.download.headers_do_esaj`).
+        Vai na sessão do raspador (com o que se configura nela, como proxies),
+        e o ``User-Agent`` do juscraper vai no pedido, qualquer que seja o da
+        sessão: o eproc fecha a conexão do ``User-Agent`` de navegador sem
+        responder (conferido em 16 e 17/12/2026).
         """
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("POST", URL, perfil="eproc", data=corpo).content
+            return self._request_with_retry(
+                "POST", URL, perfil="eproc", data=corpo, headers={"User-Agent": USER_AGENT_DO_JUSCRAPER},
+            ).content
 
     @staticmethod
     def _entrada_do_eproc(endpoint: Endpoint, inp: BaseModel) -> InputCJPGEprocTJSP | InputCJSGEprocTJSP:

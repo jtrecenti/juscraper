@@ -10,6 +10,7 @@ julgador do dia 02/12 (99 e 23). A árvore da coleta está em
 """
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -261,7 +262,7 @@ def test_sem_divisao_traz_as_100_primeiras_com_aviso(tjsp):
 @responses.activate
 def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
     mensagem = "TJSP eproc: o portal só entrega a primeira página de uma busca, e foi pedida a página 2."
-    with pytest.raises(ValueError, match=mensagem):
+    with pytest.raises(ValueError, match=re.escape(mensagem)):
         tjsp.cjsg(fonte="eproc", paginas=2, **DIVISAO)
     assert len(responses.calls) == 0
 
@@ -355,6 +356,15 @@ def test_cjsg_do_esaj_nao_poe_o_user_agent_de_chrome_na_sessao(tjsp):
     assert ["Chrome/" in agente for agente in agentes] == [True, True, False]
     assert agentes[2].startswith("juscraper/")
     assert dict(tjsp.session.headers) == sessao
+
+
+@responses.activate
+def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjsp):
+    """O ``User-Agent`` de navegador posto na sessão por quem usa não chega ao eproc, que fecharia a conexão."""
+    _responder("cjsg/eproc_divisao_01.html")
+    tjsp.session.headers["User-Agent"] = "Mozilla/5.0 Chrome/143.0.0.0"
+    tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
+    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
 
 
 # ---------- fonte="ambos" ----------------------------------------------------
