@@ -22,6 +22,7 @@ from typing import Any, NamedTuple, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
+from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
@@ -76,6 +77,19 @@ def truncar_campos(item: dict, limites: dict[str, int]) -> None:
             item[campo] = valor[:limite] + "..."
 
 
+def serializar_recorte(soup: BeautifulSoup) -> str:
+    """O HTML de um recorte, com cada nó de texto só de espaço trocado por uma quebra de linha.
+
+    O JSP do eSAJ deixa espaço em branco aos montes entre as tags, e as tags
+    tiradas pelo recorte deixam o delas. Só espaço ASCII: o ``&nbsp;``
+    (U+00A0) dos ``<span class="ie">`` fica, e os comentários também.
+    """
+    for texto in soup.find_all(string=True):
+        if not texto.strip(" \t\r\n") and not isinstance(texto, Comment):
+            texto.replace_with("\n")
+    return str(soup)
+
+
 def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     """Return ``tests/<tribunal>/samples/<endpoint>/`` (created if needed)."""
     dest = REPO_ROOT / "tests" / tribunal / "samples" / endpoint
@@ -83,20 +97,28 @@ def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     return dest
 
 
-def _comarca_indexada(comarca: str) -> dict[str, str]:
-    """Campo que filtra a comarca no ``cjsg`` do eSAJ (#1098).
+def _campos_de_comarca(comarca: tuple[str, ...]) -> dict[str, str]:
+    """Campos de comarca no ``cjsg`` do eSAJ, um item indexado por id (#1098).
 
     Literal de propósito, e não importado do raspador: o contrato confere o
-    nome do campo contra o formulário do portal. ``cdComarca`` é a caixa de
-    digitação, que o servidor ignora.
+    nome do campo contra o formulário do portal. Os contadores dizem quantas
+    comarcas foram escolhidas, como o navegador (``0`` sem comarca), e
+    ``cdComarca``, a caixa de digitação que o servidor ignora, vai vazia.
     """
-    return {"dados.comarcas[0].cdComarca": comarca} if comarca else {}
+    return {
+        "comarcaSelectedEntitiesList": "",
+        "contadorcomarca": str(len(comarca)),
+        "contadorMaiorcomarca": str(len(comarca)),
+        "cdComarca": "",
+        "nmComarca": "",
+        **{f"dados.comarcas[{i}].cdComarca": id_ for i, id_ in enumerate(comarca)},
+    }
 
 
 def _campos_de_pessoa(relator: tuple[str, ...], juiz_prolator: tuple[str, ...]) -> dict[str, str]:
     """Campos de relator e juiz prolator no ``cjsg`` do eSAJ, um item indexado por id.
 
-    Literal de propósito, como :func:`_comarca_indexada`: o nome do campo é o
+    Literal de propósito, como :func:`_campos_de_comarca`: o nome do campo é o
     do formulário (``property`` do popup e os ``bindings`` dele). Os
     contadores dizem quantas pessoas foram escolhidas, as caixas de digitação
     vão vazias, e o raspador manda o mesmo id nos dois códigos da pessoa (o do
@@ -133,7 +155,7 @@ def make_esaj_body(
     numero_recurso: str = "",
     classe: str = "",
     assunto: str = "",
-    comarca: str = "",
+    comarca: tuple[str, ...] = (),
     orgao_julgador: str = "",
     relator: tuple[str, ...] = (),
     juiz_prolator: tuple[str, ...] = (),
@@ -163,12 +185,7 @@ def make_esaj_body(
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
         "assuntosTreeSelection.text": "",
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": "1",
-        "contadorMaiorcomarca": "1",
-        "cdComarca": "",
-        "nmComarca": "",
-        **_comarca_indexada(comarca),
+        **_campos_de_comarca(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_julgamento_inicio,
@@ -192,7 +209,7 @@ def make_tjsp_cjsg_body(
     numero_recurso: str = "",
     classe: str = "",
     assunto: str = "",
-    comarca: str = "",
+    comarca: tuple[str, ...] = (),
     orgao_julgador: str = "",
     relator: tuple[str, ...] = (),
     juiz_prolator: tuple[str, ...] = (),
@@ -220,12 +237,7 @@ def make_tjsp_cjsg_body(
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
         "assuntosTreeSelection.text": "",
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": "1",
-        "contadorMaiorcomarca": "1",
-        "cdComarca": "",
-        "nmComarca": "",
-        **_comarca_indexada(comarca),
+        **_campos_de_comarca(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_inicio,

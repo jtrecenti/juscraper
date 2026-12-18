@@ -180,8 +180,8 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
     """
 
     raspador: ClassVar[type[EsajSearchScraper]]
-    comarca: ClassVar[tuple[int, str]]
-    """Id de uma comarca no ``cjsg`` e o nome que a coluna ``comarca`` traz."""
+    comarcas: ClassVar[tuple[tuple[int, str], ...]]
+    """Uma ou duas comarcas com acórdãos na janela: (id do popup de comarca do ``cjsg``, nome na coluna ``comarca``)."""
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -202,16 +202,21 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
         assert len(df) > 0
 
     def test_filtro_comarca(self, scraper: EsajSearchScraper) -> None:
-        """A busca com ``comarca`` traz só essa comarca (#1098: ia o estado inteiro)."""
-        id_comarca, nome = self.comarca
-        df = scraper.cjsg(
-            "dano moral",
-            comarca=id_comarca,
-            data_julgamento_inicio="01/01/2025",
-            data_julgamento_fim="31/03/2025",
-            paginas=1,
+        """Uma comarca traz só ela (#1098: ia o estado inteiro); duas somam os dois totais e só elas.
+
+        As contagens vêm antes das buscas, que param na página 1.
+        """
+        buscar: Callable[..., Any] = partial(
+            scraper.cjsg, "dano moral", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/03/2025",
         )
-        assert set(df["comarca"].dropna()) == {nome}
+        ids = [id_ for id_, _ in self.comarcas]
+        totais = [int(buscar(comarca=id_, count_only=True)) for id_ in ids]
+        assert all(totais)
+        assert int(buscar(comarca=ids, count_only=True)) == sum(totais)
+        (id_1, nome_1), *_ = self.comarcas
+        assert set(buscar(comarca=id_1, paginas=1)["comarca"].dropna()) == {nome_1}
+        nomes = {nome for _, nome in self.comarcas}
+        assert set(buscar(comarca=ids, paginas=1)["comarca"].dropna()) <= nomes
 
 
 class AcordaoPorCodigoEsaj:

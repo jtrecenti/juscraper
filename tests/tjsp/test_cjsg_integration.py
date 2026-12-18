@@ -125,14 +125,27 @@ class TestCJSGIntegration:
         de volta, o teste falha sem baixar as ~1.900 páginas do estado.
         """
         filtros: dict[str, Any] = {
-            'comarca': 94,
             'assunto': 3608,
             'data_julgamento_inicio': '01/01/2025',
             'data_julgamento_fim': '31/12/2025',
         }
-        assert 0 < self.scraper.cjsg('', count_only=True, **filtros) < 100
-        df = self.scraper.cjsg('', paginas=1, **filtros)
+        n_brodowski = self.scraper.cjsg('', comarca=94, count_only=True, **filtros)
+        assert 0 < n_brodowski < 100
+        df = self.scraper.cjsg('', comarca=94, paginas=1, **filtros)
         assert set(df['comarca']) == {'Brodowski'}
+
+    def test_cjsg_duas_comarcas_somam(self):
+        """Brodowski (94) e Adamantina (1) somam os dois totais, e a página 1 só traz as duas."""
+        filtros: dict[str, Any] = {
+            'assunto': 3608,
+            'data_julgamento_inicio': '01/01/2025',
+            'data_julgamento_fim': '31/12/2025',
+        }
+        totais = [self.scraper.cjsg('', comarca=id_, count_only=True, **filtros) for id_ in (94, 1)]
+        assert all(totais)
+        assert self.scraper.cjsg('', comarca=[94, 1], count_only=True, **filtros) == sum(totais)
+        df = self.scraper.cjsg('', comarca=[94, 1], paginas=1, **filtros)
+        assert set(df['comarca']) <= {'Brodowski', 'Adamantina'}
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):

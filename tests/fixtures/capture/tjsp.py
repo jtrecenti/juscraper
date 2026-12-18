@@ -30,7 +30,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from bs4 import BeautifulSoup, Comment
+from bs4 import BeautifulSoup
 from lxml.html import tostring
 
 import juscraper as jus
@@ -70,6 +70,7 @@ from ._util import (
     fetch_cjsg_pages,
     make_tjsp_cjsg_body,
     samples_dir_for,
+    serializar_recorte,
 )
 
 logger = logging.getLogger(__name__)
@@ -709,8 +710,7 @@ def recortar_arvore(html: str, nos_extras: tuple[str, ...]) -> str:
     """Recorta a árvore: os primeiros ``<li>`` de cada ``<ul>``, mais os que levam a ``nos_extras``.
 
     Os nós mantidos saem com textos e atributos intactos; o HTML é
-    reserializado pelo BeautifulSoup, e o espaço em branco entre as tags, que
-    o JSP do eSAJ deixa aos montes, vira uma quebra de linha.
+    reserializado por :func:`~tests.fixtures.capture._util.serializar_recorte`.
     """
     soup = BeautifulSoup(html, "html.parser")
     caminhos: set[int] = set()  # id() dos <li> que levam a um nó extra
@@ -725,12 +725,7 @@ def recortar_arvore(html: str, nos_extras: tuple[str, ...]) -> str:
         for posicao, item in enumerate(lista.find_all("li", recursive=False)):
             if posicao >= ARVORE_ITENS_POR_LISTA and id(item) not in caminhos:
                 item.decompose()
-    # Depois do recorte, que deixa poucos nós de texto. Só espaço ASCII: o
-    # &nbsp; (\xa0) dos <span class="ie"> fica.
-    for texto in soup.find_all(string=True):
-        if not texto.strip(" \t\r\n") and not isinstance(texto, Comment):
-            texto.replace_with("\n")
-    return str(soup)
+    return serializar_recorte(soup)
 
 
 def capture_arvores() -> None:

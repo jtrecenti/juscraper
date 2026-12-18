@@ -1,9 +1,8 @@
 """Filtros de pessoa do eSAJ: relator e juiz prolator no ``cjsg``, magistrado no ``cjpg``.
 
-No formulário, a pessoa é escolhida num popup de seleção múltipla
-(``multiplaSelecao="true"``). Cada escolhida vai no corpo como
-``<property>[<i>].<campo>``, o nome que ``getColumnId`` do
-``spwConcatenado.js`` monta; só esse campo indexado filtra (#1098, a comarca).
+No formulário, a pessoa é escolhida num popup de seleção múltipla, e o
+corpo da busca a leva como os outros campos de seleção múltipla
+(:mod:`~juscraper.courts._esaj.selecao`).
 
 O código de uma pessoa é uma lista de ``cdAgente`` unidos por ``-``, que o
 servidor trata como OU (17/12/2026, TJSP, "dano moral" em jan/2025:
@@ -25,6 +24,7 @@ import pandas as pd
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html
 from .download import headers_do_esaj
+from .selecao import SelecaoMultipla
 
 if TYPE_CHECKING:
     import requests
@@ -33,75 +33,30 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class PopupDePessoas:
+class PopupDePessoas(SelecaoMultipla):
     """Um campo de pessoa do formulário do eSAJ e o popup que lista as pessoas.
+
+    Os campos do corpo da busca vêm de :class:`~juscraper.courts._esaj.selecao.SelecaoMultipla`;
+    aqui ficam só os do popup de listagem.
 
     Attributes:
         contexto: ``"cjsg"`` ou ``"cjpg"``, o caminho da consulta.
-        tag: ``id`` do ``spwInputSelect`` no formulário (``agente``, ``juizProlator``).
         jsp: Popup de busca, em ``<contexto>/jsp/search/``.
-        propriedade: ``property`` do ``spwInputSelect`` (``dados.agentes``),
-            prefixo do campo indexado.
-        codigos: Campos do código da pessoa, na ordem do formulário.
-        nome: Campo do nome da pessoa.
     """
 
     contexto: str
-    tag: str
     jsp: str
-    propriedade: str
-    codigos: tuple[str, ...]
-    nome: str
-
-    def campos_indexados(self, ids: str | None) -> dict[str, str]:
-        """Campos do corpo para os ids escolhidos (CSV de :data:`IdFiltro`), um item por id.
-
-        Cada item leva o id em todos os campos de código (ver o docstring do
-        módulo). Sem id, nenhum campo vai, como no navegador.
-        """
-        return {
-            f"{self.propriedade}[{i}].{campo}": id_
-            for i, id_ in enumerate(_itens(ids))
-            for campo in self.codigos
-        }
-
-    def campos_do_formulario(self, ids: str | None) -> dict[str, str]:
-        """O bloco do ``spwInputSelect`` no corpo da busca, na ordem do navegador.
-
-        Os contadores dizem quantas pessoas foram escolhidas; as caixas de
-        digitação vão vazias, porque o servidor as ignora; depois vêm os campos
-        indexados.
-        """
-        contador = str(len(_itens(ids)))
-        caixas = dict.fromkeys(self.campos, "")
-        return {
-            f"{self.tag}SelectedEntitiesList": "",
-            f"contador{self.tag}": contador,
-            f"contadorMaior{self.tag}": contador,
-            **caixas,
-            **self.campos_indexados(ids),
-        }
-
-    @property
-    def campos(self) -> tuple[str, ...]:
-        """Os campos de código e o de nome, na ordem dos ``bind_`` do popup."""
-        return (*self.codigos, self.nome)
-
-
-def _itens(ids: str | None) -> list[str]:
-    """Os ids do CSV de :data:`IdFiltro`, sem espaços e sem itens vazios (``"14563, 10145"``)."""
-    return [id_.strip() for id_ in (ids or "").split(",") if id_.strip()]
 
 
 RELATORES_CJSG = PopupDePessoas(
-    "cjsg", "agente", "searchAgente.jsp", "dados.agentes", ("codigoCr", "codigoTr"), "nmAgente",
+    "agente", "dados.agentes", ("codigoCr", "codigoTr"), "nmAgente", contexto="cjsg", jsp="searchAgente.jsp",
 )
 JUIZES_PROLATORES_CJSG = PopupDePessoas(
-    "cjsg", "juizProlator", "searchJuizProlator.jsp", "dados.juizesProlatores",
-    ("codigoJuizCr", "codigoJuizTr"), "nmJuiz",
+    "juizProlator", "dados.juizesProlatores", ("codigoJuizCr", "codigoJuizTr"), "nmJuiz",
+    contexto="cjsg", jsp="searchJuizProlator.jsp",
 )
 MAGISTRADOS_CJPG = PopupDePessoas(
-    "cjpg", "agente", "searchAgente.jsp", "dadosConsulta.agentes", ("cdAgente",), "nmAgente",
+    "agente", "dadosConsulta.agentes", ("cdAgente",), "nmAgente", contexto="cjpg", jsp="searchAgente.jsp",
 )
 
 
