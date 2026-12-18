@@ -25,6 +25,7 @@ import requests
 
 import juscraper as jus
 from juscraper.aggregators.falcao.client import FalcaoScraper
+from juscraper.aggregators.falcao.parse import RESPOSTA
 from juscraper.aggregators.falcao.schemas import ORDENACOES
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
@@ -36,15 +37,17 @@ def scraper() -> FalcaoScraper:
 
 
 SEMANA = {"data_juntada_inicio": "2024-03-04", "data_juntada_fim": "2024-03-08"}
-"""Janela dos acórdãos de "dano moral" nos testes de filtro: o total fica abaixo do teto da contagem."""
 DIA = {"data_juntada_inicio": "2024-03-05", "data_juntada_fim": "2024-03-05"}
-"""Janela das sentenças de "horas extras" nos testes de filtro."""
 
 
 def _total(pasta: str | Path) -> int:
-    """O ``quantidadeTotal`` da página única gravada em ``pasta`` (para em 10000)."""
-    (arquivo,) = Path(pasta).rglob("*.json")
-    return int(json.loads(arquivo.read_text(encoding="utf-8"))["quantidadeTotal"])
+    """O total da página gravada em ``pasta`` (para em 10000); 0 sem página, que o download apaga quando vazia."""
+    arquivos = list(Path(pasta).rglob("*.json"))
+    if not arquivos:
+        return 0
+    total = RESPOSTA.n_resultados(json.loads(arquivos[0].read_text(encoding="utf-8")))
+    assert total is not None
+    return total
 
 
 @pytest.fixture(scope="module")
@@ -153,6 +156,7 @@ class TestFalcaoIntegration:
         )
         assert 0 < _total(pasta) < _total(pasta_dano_moral)
         prioridades = self.scraper.listar_decisoes_parse(pasta)["prioridades"]
+        assert len(prioridades) > 0
         assert all("Acidente de Trabalho" in lista for lista in prioridades)
 
     def test_filtro_fase_processual(self, pasta_sentencas_horas_extras, tmp_path):
@@ -161,8 +165,7 @@ class TestFalcaoIntegration:
             "horas extras", paginas=1, colecao="sentencas", fase_processual="EX", diretorio=str(tmp_path), **DIA,
         )
         assert 0 < _total(pasta) < _total(pasta_sentencas_horas_extras)
-        fases = self.scraper.listar_decisoes_parse(pasta)["faseProcessual"]
-        assert set(fases) == {"Execução"}
+        assert set(self.scraper.listar_decisoes_parse(pasta)["faseProcessual"]) == {"Execução"}
 
     def test_filtro_tem_ementa(self):
         """``tem_ementa=True`` traz só documentos com ementa (com ``temEmenta=true``, o backend dava 0)."""
@@ -238,8 +241,3 @@ class TestFalcaoIntegration:
 
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):
         assert len(acordaos_dano_moral) == 10
-
-    def test_download_e_parse(self, acordaos_dano_moral):
-        """A fixture ``acordaos_dano_moral`` vem do ``listar_decisoes_download`` + ``listar_decisoes_parse``."""
-        assert isinstance(acordaos_dano_moral, pd.DataFrame)
-        assert len(acordaos_dano_moral) > 0

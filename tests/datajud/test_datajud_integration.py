@@ -52,7 +52,9 @@ def processos(scraper: DatajudScraper) -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def total(scraper: DatajudScraper) -> int:
     """Processos ajuizados em 2020 no TJRR: o total sem os filtros dos testes."""
-    return _contagem(scraper.contar_processos(tribunal="TJRR", ano_ajuizamento=2020))
+    contagem = scraper.contar_processos(tribunal="TJRR", ano_ajuizamento=2020)
+    assert contagem["tribunal"].tolist() == ["TJRR"]
+    return _contagem(contagem)
 
 
 def _contagem(contagem: pd.DataFrame) -> int:
@@ -69,8 +71,8 @@ def test_primeira_pagina_com_as_colunas_esperadas(processos: pd.DataFrame):
     assert processos["dataAjuizamento"].astype(str).str.startswith("2020").all()
 
 
-def test_contagem_do_mesmo_filtro(scraper: DatajudScraper, total: int):
-    """O ano de ajuizamento corta o índice do tribunal; o ``tribunal`` escolhe o índice (coluna ``tribunal``)."""
+def test_ano_ajuizamento_corta_o_indice_do_tribunal(scraper: DatajudScraper, total: int):
+    """O ``tribunal`` escolhe o índice (coluna ``tribunal``), e o ano de ajuizamento corta o total dele."""
     contagem = scraper.contar_processos(tribunal="TJRR")
 
     assert contagem["tribunal"].tolist() == ["TJRR"]
@@ -85,6 +87,7 @@ def test_filtro_datas_de_ajuizamento(scraper: DatajudScraper, total: int):
                                   data_ajuizamento_fim="2020-03-31")
 
     assert 0 < n < total
+    assert len(df) > 0
     assert df["dataAjuizamento"].astype(str).str.replace("-", "").str.startswith("202003").all()
 
 
@@ -94,6 +97,7 @@ def test_filtro_classe(scraper: DatajudScraper, total: int):
     df = scraper.listar_processos(paginas=1, tamanho_pagina=10, classe="198", **FILTRO)
 
     assert 0 < n < total
+    assert len(df) > 0
     assert {c["codigo"] for c in df["classe"]} == {198}
 
 
@@ -103,6 +107,7 @@ def test_filtro_assunto(scraper: DatajudScraper, total: int):
     df = scraper.listar_processos(paginas=1, tamanho_pagina=10, assunto=["10433"], **FILTRO)
 
     assert 0 < n < total
+    assert len(df) > 0
     assert all(10433 in {a["codigo"] for a in assuntos} for assuntos in df["assuntos"])
 
 
@@ -112,6 +117,7 @@ def test_filtro_movimentos_codigo(scraper: DatajudScraper, total: int):
     df = scraper.listar_processos(paginas=1, tamanho_pagina=10, movimentos_codigo=[246], mostrar_movs=True, **FILTRO)
 
     assert 0 < n < total
+    assert len(df) > 0
     assert all(246 in {m["codigo"] for m in movimentos} for movimentos in df["movimentos"])
 
 
@@ -124,6 +130,7 @@ def test_filtro_tipos_movimentacao(scraper: DatajudScraper, total: int):
     )
 
     assert 0 < n < total
+    assert len(df) > 0
     assert all(codigos & {m["codigo"] for m in movimentos} for movimentos in df["movimentos"])
 
 
