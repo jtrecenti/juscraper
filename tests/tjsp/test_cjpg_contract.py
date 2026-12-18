@@ -130,6 +130,24 @@ def test_cjpg_no_results(tmp_path, mocker):
     assert df.empty
 
 
+@pytest.mark.parametrize(
+    ("inicio", "fim", "mensagem"),
+    [
+        ("01/01/2020", "31/12/2021", "no máximo 1 ano"),
+        ("01.01.2020", "31.12.2020", "Formato esperado"),
+        ("31/12/2023", "01/01/2023", "posterior"),
+    ],
+)
+@responses.activate
+def test_cjpg_download_recusa_o_intervalo_antes_do_pedido(tmp_path, inicio, fim, mensagem):
+    """O limite de 1 ano do eSAJ (#91), o formato e a ordem das datas são conferidos sem pedido ao portal."""
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjsp", download_path=str(tmp_path)).cjpg_download(
+            "direito", data_julgamento_inicio=inicio, data_julgamento_fim=fim
+        )
+    assert len(responses.calls) == 0
+
+
 def test_cjpg_query_too_long_raises(tmp_path):
     """Pre-request guard: a pesquisa > 120 chars must raise before any HTTP."""
     pesquisa = "a" * 121

@@ -8,7 +8,7 @@ distinguishes requests by HTTP method and body shape:
    the form body.
 2. ``POST /index.xhtml`` form-urlencoded — initial search (page 1
    inline). Body carries every form default plus ``pesquisa``,
-   ``ViewState``, dates, ``orgao_julgador``/``especie`` lists.
+   ``ViewState``, dates, ``orgao_julgador`` list.
 3. ``POST /index.xhtml`` partial-response — pagination via
    ``javax.faces.partial.ajax=true``. Response is XML with the result
    HTML wrapped inside a ``<![CDATA[...]]>`` block of the table's

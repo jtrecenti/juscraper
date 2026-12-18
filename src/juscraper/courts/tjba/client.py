@@ -98,9 +98,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 * ``segundo_grau`` (bool): Inclui resultados do segundo grau (default ``True``).
                 * ``turmas_recursais`` (bool): Inclui resultados das turmas recursais (default
                   ``True``).
-                * ``tipo_acordaos`` (bool): Inclui acórdãos (default ``True``).
-                * ``tipo_decisoes_monocraticas`` (bool): Inclui decisões monocráticas (default
-                  ``True``).
+                * ``tipo_acordaos`` (bool): ``True`` (default) traz os acórdãos; ``False`` traz só as
+                  decisões monocráticas, que o portal não mistura aos acórdãos.
                 * ``ordenado_por`` (Literal["dataPublicacao", "relevancia"]):
                   ``"dataPublicacao"`` (default) ou ``"relevancia"``.
                 * ``tamanho_pagina`` (int): Resultados por página (default 10).
