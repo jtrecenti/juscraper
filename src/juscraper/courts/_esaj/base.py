@@ -19,7 +19,6 @@ from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
@@ -28,7 +27,7 @@ import requests
 from pydantic import BaseModel, ValidationError
 
 from ...core.avisos import avisar
-from ...core.http import USER_AGENT_DO_JUSCRAPER, HTTPScraper, RequestPolicy
+from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_br
 from ...utils.pagination.retomada import (
     Retomada,
@@ -50,6 +49,7 @@ from ...utils.params import (
     validate_intervalo_datas,
 )
 from .download import (
+    HEADERS_DO_ESAJ,
     citar_pasta,
     download_cjsg_pages,
     fetch_cjsg_first_page,
@@ -292,17 +292,6 @@ def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.D
         raise
     shutil.rmtree(path, ignore_errors=True)
     return tabela
-
-
-HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Accept-Encoding": "gzip, deflate, br",
-    "Connection": "keep-alive",
-    "Upgrade-Insecure-Requests": "1",
-    "User-Agent": USER_AGENT_DO_JUSCRAPER,
-})
-"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
 
 
 class EsajSearchScraper(HTTPScraper):

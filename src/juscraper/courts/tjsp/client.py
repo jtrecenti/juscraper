@@ -17,10 +17,10 @@ from ...utils.pagination.retomada import (
 )
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
-from .._esaj.base import HEADERS_DO_ESAJ, EsajSearchScraper
+from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
-from .._esaj.download import pasta_da_chamada
+from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
     TabelaDoProcesso,
     avisar_falhas_da_pasta,

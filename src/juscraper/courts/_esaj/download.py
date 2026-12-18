@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
+from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -39,6 +41,16 @@ if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
     from .base import EsajSearchScraper
     from .schemas import InputCJSGEsajBase
+
+HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+    "Upgrade-Insecure-Requests": "1",
+    "User-Agent": USER_AGENT_DO_JUSCRAPER,
+})
+"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
 
 
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
@@ -179,4 +191,4 @@ def itens_da_pagina_esaj(
     return itens
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]
+__all__ = ["HEADERS_DO_ESAJ", "download_cjsg_pages", "fetch_cjsg_first_page"]

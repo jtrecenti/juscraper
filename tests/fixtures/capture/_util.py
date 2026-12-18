@@ -28,12 +28,12 @@ from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
+from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
 # TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
-from juscraper.courts._esaj.base import HEADERS_DO_ESAJ as ESAJ_HEADERS
-from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
+from juscraper.courts._esaj.download import HEADERS_DO_ESAJ as ESAJ_HEADERS
 from juscraper.courts._esaj.parse import _total_declarado
 from juscraper.courts._trf.base import TRFConsultaScraper
 from juscraper.courts._trf.download import (
