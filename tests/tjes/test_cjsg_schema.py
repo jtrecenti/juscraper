@@ -9,7 +9,13 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from juscraper.courts.tjes.schemas import ORDENACOES_POR_CORE, InputCJSGTJES, OrdenacaoCJPG, OrdenacaoCJSG
+from juscraper.courts.tjes.schemas import (
+    ORDENACOES_POR_CORE,
+    InputCJPGTJES,
+    InputCJSGTJES,
+    OrdenacaoCJPG,
+    OrdenacaoCJSG,
+)
 
 
 @pytest.mark.parametrize("core", sorted(ORDENACOES_POR_CORE.keys() - {"pje1g"}))
@@ -39,3 +45,23 @@ def test_tjes_cjsg_core_fora_do_segundo_grau_aponta_o_cjpg(core):
 @pytest.mark.parametrize("core", sorted(ORDENACOES_POR_CORE.keys() - {"pje1g"}))
 def test_tjes_cjsg_core_de_segundo_grau_passa(core):
     assert InputCJSGTJES(pesquisa="x", core=core).core == core
+
+
+@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
+def test_tjes_cjsg_core_legado_recusa_os_filtros_que_nao_tem(core):
+    with pytest.raises(ValidationError, match=rf"classe, assunto nao existe\(m\) no core '{core}'"):
+        InputCJSGTJES(pesquisa="x", core=core, classe="Apelação Cível", assunto="Dano Moral")
+    inp = InputCJSGTJES(pesquisa="x", core=core, relator="FULANO", orgao_julgador="SEGUNDA CÂMARA CÍVEL")
+    assert (inp.relator, inp.orgao_julgador) == ("FULANO", "SEGUNDA CÂMARA CÍVEL")
+
+
+@pytest.mark.parametrize("core", ["pje2g", "pje2g_mono"])
+def test_tjes_cjsg_core_pje_aceita_todos_os_filtros(core):
+    inp = InputCJSGTJES(pesquisa="x", core=core, classe="c", assunto="a", jurisdicao="j")
+    assert (inp.classe, inp.assunto, inp.jurisdicao) == ("c", "a", "j")
+
+
+def test_tjes_comarca_so_no_cjpg():
+    assert InputCJPGTJES(pesquisa="x", comarca="Vitória").comarca == "Vitória"
+    with pytest.raises(ValidationError, match="comarca"):
+        InputCJSGTJES.model_validate({"pesquisa": "x", "comarca": "Vitória"})

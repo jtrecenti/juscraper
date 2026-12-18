@@ -24,14 +24,23 @@ DEFAULT_PER_PAGE = 20
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 # Filtro do schema -> parâmetro do Solr. Só vai o que o schema do endpoint tem
-# (``jurisdicao`` só existe no cjsg) e que veio preenchido.
+# (``jurisdicao`` só existe no cjsg, ``comarca`` só no cjpg) e que veio preenchido.
 _PARAMETRO_DO_FILTRO = {
     "relator": "magistrado",
     "orgao_julgador": "orgao_julgador",
     "classe": "classe_judicial",
     "jurisdicao": "jurisdicao",
+    "comarca": "comarca",
     "assunto": "lista_assunto",
     "ordenacao": "sort",
+}
+# Os cores legados guardam o relator em outro campo, como no ``getRealFieldName``
+# do portal (``assets/ConsultasPublicas-*.js``). Com ``magistrado``, o valor
+# virava busca no texto: em 18/12/2026, "ADALTO DIAS TRISTÃO" no ``legado`` deu
+# 7 de 50 linhas dele, e por ``nome_desembargador``, 50 de 50.
+_PARAMETRO_NO_CORE = {
+    "legado": {"relator": "nome_desembargador"},
+    "turma_recursal_legado": {"relator": "nome_juiz"},
 }
 
 
@@ -66,7 +75,7 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         params["dataIni"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         params["dataFim"] = inp.data_julgamento_fim
-    for filtro, parametro in _PARAMETRO_DO_FILTRO.items():
+    for filtro, parametro in (_PARAMETRO_DO_FILTRO | _PARAMETRO_NO_CORE.get(core, {})).items():
         if valor := getattr(inp, filtro, None):
             params[parametro] = valor
     return params

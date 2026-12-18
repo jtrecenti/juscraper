@@ -65,6 +65,25 @@ class TestCJSGTJES(CJSGComum):
         )
         assert len(df) > 0
 
+    @pytest.mark.parametrize(
+        ("core", "relator"),
+        [("legado", "ADALTO DIAS TRISTÃO"), ("turma_recursal_legado", "PAULO ABIGUENEM ABIB")],
+    )
+    def test_filtro_relator_nos_cores_legados(self, scraper: TJESScraper, core, relator):
+        """Nos cores legados, o relator filtra pelo campo do core.
+
+        Com ``magistrado``, o valor virava busca no texto: em 18/12/2026, 7 de
+        50 linhas de ADALTO DIAS TRISTÃO no ``legado``.
+        """
+        sem_filtro = scraper.cjsg_download("dano moral", core=core, paginas=1, tamanho_pagina=1)
+        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator, paginas=1)
+        assert isinstance(sem_filtro, list)
+        assert isinstance(com_filtro, list)
+        assert 0 < com_filtro[0]["total"] < sem_filtro[0]["total"]
+        df = scraper.cjsg_parse(com_filtro)
+        assert len(df) > 0
+        assert set(df["relator"]) == {relator}
+
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
         df = scraper.cjsg("direito", core="pje2g_mono", paginas=1)
@@ -109,3 +128,14 @@ class TestCJPGTJES:
             paginas=1,
         )
         assert len(df) > 0
+
+    def test_filtro_comarca(self, scraper_cjpg: TJESScraper):
+        """``comarca`` restringe o ``cjpg`` à comarca pedida, que a coluna ``comarca`` confere."""
+        sem_filtro = scraper_cjpg.cjpg_download("dano moral", paginas=1, busca_exata=True, tamanho_pagina=1)
+        com_filtro = scraper_cjpg.cjpg_download("dano moral", paginas=1, busca_exata=True, comarca="Vitória")
+        assert isinstance(sem_filtro, list)
+        assert isinstance(com_filtro, list)
+        assert 0 < com_filtro[0]["total"] < sem_filtro[0]["total"]
+        df = scraper_cjpg.cjpg_parse(com_filtro)
+        assert len(df) > 0
+        assert set(df["comarca"]) == {"Vitória"}

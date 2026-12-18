@@ -63,13 +63,23 @@ OrdenacaoCJSG = Literal[
 ]
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
+# Filtros que os cores legados nao tem: o portal so oferece relator e orgao
+# julgador neles (``getFieldOrder`` de ``assets/ConsultasPublicas-*.js``), e o
+# Solr trata o parametro desconhecido como busca no texto. Em 18/12/2026, com
+# "dano moral" no ``legado`` (38.482), ``classe_judicial=Apelação Cível`` deu
+# 12.926 e ``lista_assunto`` 2.629, sem coluna que os conferisse.
+_SEM_CAMPO_NOS_LEGADOS: dict[str, tuple[str, ...]] = dict.fromkeys(
+    ("legado", "turma_recursal_legado"), ("classe", "assunto", "jurisdicao")
+)
+
 
 class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
     Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
-    :class:`InputCJSGTJES` acrescenta ``core`` e ``jurisdicao``, e cada schema
-    declara as ``ordenacao`` do seu core.
+    :class:`InputCJSGTJES` acrescenta ``core`` e ``jurisdicao``,
+    :class:`InputCJPGTJES` acrescenta ``comarca``, e cada schema declara as
+    ``ordenacao`` do seu core.
 
     Apenas filtro de ``data_julgamento_*`` — o backend Solr expoe um unico
     intervalo (``dataIni``/``dataFim``) mapeado para ``dt_juntada``. Nao ha
@@ -101,7 +111,9 @@ class InputCJSGTJES(_InputFiltrosTJES):
 
     ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
     dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por
-    relevancia.
+    relevancia. Nos cores ``legado`` e ``turma_recursal_legado``, ``classe``,
+    ``assunto`` e ``jurisdicao`` levantam ``ValidationError``: o core nao tem
+    o campo.
     """
 
     core: CoreCJSG = "pje2g"
@@ -129,6 +141,16 @@ class InputCJSGTJES(_InputFiltrosTJES):
             raise ValueError(
                 f"ordenacao={self.ordenacao!r} nao existe no core {self.core!r}. "
                 f"Use uma de: {', '.join(aceitas)}."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _filtros_do_core(self) -> InputCJSGTJES:
+        sem_campo = [campo for campo in _SEM_CAMPO_NOS_LEGADOS.get(self.core, ()) if getattr(self, campo)]
+        if sem_campo:
+            raise ValueError(
+                f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
+                "Nesse core, filtre por relator e orgao_julgador."
             )
         return self
 
@@ -180,6 +202,8 @@ class InputCJPGTJES(_InputFiltrosTJES):
     :class:`_InputFiltrosTJES`.
     """
 
+    # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
+    comarca: str | None = None
     # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).
     ordenacao: OrdenacaoCJPG | None = None
 

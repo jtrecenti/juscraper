@@ -73,11 +73,16 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                   (``pje1g``), usar :meth:`cjpg`.
                 * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
                   como na "Busca Exata" do portal.
-                * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas).
+                * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas), como na
+                  coluna ``relator``.
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
                 * ``jurisdicao`` (str | None): Jurisdição.
                 * ``assunto`` (str | None): Assunto.
+
+                  Os cores ``legado`` e ``turma_recursal_legado`` só filtram por
+                  ``relator`` e ``orgao_julgador``; neles, ``classe``, ``assunto``
+                  e ``jurisdicao`` levantam ``ValidationError``.
                 * ``ordenacao`` (OrdenacaoCJSG | None): Ordem dos resultados; ``None`` (default) ordena por
                   relevância. As opções dependem do ``core``: ``"dt_juntada desc"``,
                   ``"dt_juntada asc"``, ``"nr_processo asc"``, ``"nr_processo desc"``
@@ -208,8 +213,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
             tamanho_pagina: Resultados por página (default 20).
             **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
-                :meth:`cjsg` exceto ``core`` e ``jurisdicao``; a semântica de
-                cada um está lá:
+                :meth:`cjsg` exceto ``core`` e ``jurisdicao``, mais ``comarca``;
+                a semântica de cada um está lá:
 
                 * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
                   como na "Busca Exata" do portal.
@@ -218,6 +223,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
                 * ``assunto`` (str | None): Assunto.
+                * ``comarca`` (str | None): Comarca, com acento, como na coluna
+                  ``comarca`` (ex.: ``"Vitória"``).
                 * ``ordenacao`` (OrdenacaoCJPG | None): Ordem dos resultados:
                   ``"dt_juntada desc"``, ``"dt_juntada asc"``,
                   ``"nr_processo asc"`` ou ``"nr_processo desc"``; ``None``

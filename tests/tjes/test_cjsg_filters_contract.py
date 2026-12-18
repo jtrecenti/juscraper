@@ -67,6 +67,7 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         relator="ALCENIR JOSE DEMO",
         orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
         classe="Procedimento do Juizado Especial Cível",
+        comarca="Vitória",
         assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
@@ -81,6 +82,7 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         relator="ALCENIR JOSE DEMO",
         orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
         classe="Procedimento do Juizado Especial Cível",
+        comarca="Vitória",
         assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
@@ -97,6 +99,44 @@ def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
     df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", ordenacao="numero_processo_legado asc")
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize(
+    ("core", "relator", "campo"),
+    [
+        ("pje2g", "BRUNO SILVEIRA DE OLIVEIRA", "magistrado"),
+        ("legado", "ADALTO DIAS TRISTÃO", "nome_desembargador"),
+        ("turma_recursal_legado", "PAULO ABIGUENEM ABIB", "nome_juiz"),
+    ],
+)
+@responses.activate
+def test_cjsg_relator_vai_no_campo_do_core(core, relator, campo):
+    """Os cores legados guardam o relator em outro campo; em ``magistrado``, ele virava busca no texto."""
+    corpo = load_sample("tjes", "cjsg/no_results.json")
+    responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
+
+    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, relator=relator)
+
+    assert params_enviados(responses.calls[0].request) == {
+        "core": core,
+        "q": "dano moral",
+        "page": "1",
+        "per_page": "20",
+        campo: relator,
+    }
+
+
+@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
+@pytest.mark.parametrize(
+    "filtro",
+    [{"classe": "Apelação Cível"}, {"assunto": "Indenização por Dano Moral"}, {"jurisdicao": "Turma Recursal"}],
+)
+@responses.activate
+def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro):
+    """O core legado não tem o campo, e o Solr trataria o valor como busca no texto."""
+    with pytest.raises(ValidationError, match=f"{next(iter(filtro))} nao existe"):
+        jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **filtro)
+    assert len(responses.calls) == 0
 
 
 @responses.activate
