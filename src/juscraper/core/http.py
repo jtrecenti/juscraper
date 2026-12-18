@@ -12,8 +12,6 @@ Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 * :class:`RequestPolicy` — timeout, tentativas, backoff, status retentáveis e
   retry opcional em timeout/erro de conexão, agrupados em perfis nomeados que
   cada scraper declara em ``perfis_http`` e o usuário ajusta com ``politica=``.
-* ``headers_por_perfil`` — os headers que todo pedido de um perfil leva, por
-  cima dos da sessão; o ``headers=`` da chamada vence.
 
 Não exportado em ``juscraper.__init__`` — uso interno (ainda em rollout pelas
 Fases 1-4 do refactor #194).
@@ -320,14 +318,9 @@ class HTTPScraper(BaseScraper):
     escolhem o perfil por chamada com ``_request_with_retry(..., perfil=...)``.
     O usuário ajusta campos de um perfil no construtor com ``politica=``.
 
-    Os headers que todo pedido de um perfil leva vão em ``headers_por_perfil``
-    (por exemplo, ``{"cjsg": {"User-Agent": ...}}``), e não no ``headers=`` de
-    cada chamada nem na sessão: o pedido novo do perfil os recebe sem ter de
-    lembrá-los. O ``headers=`` da chamada fica para o que é daquele pedido
-    (``Referer``, ``Accept`` próprio) e vence o do perfil, chave a chave e sem
-    distinguir maiúsculas. Ficam fora do ``politica=``: são o que o portal
-    exige, e não um ajuste de quem usa (``docs/_dev/falhas.md`` > **Política
-    HTTP por perfil**).
+    Os headers que todo pedido de um perfil leva vão em ``headers_por_perfil``,
+    e o ``headers=`` da chamada vence o do perfil (``docs/_dev/falhas.md`` >
+    **Política HTTP por perfil**).
 
     O raspador que pede com a credencial de quem usa (a chave do DataJud, o
     token da PDPJ e do JusBR) liga ``credencial_de_quem_usa``: o HTTP 401
@@ -526,7 +519,7 @@ class HTTPScraper(BaseScraper):
                 usa :data:`DEFAULT_POLICY`. O perfil fornece ``timeout`` (só
                 quando a chamada não traz ``timeout=``), tentativas, backoff,
                 status retentáveis e retry em timeout/erro de conexão; os
-                headers de ``headers_por_perfil`` entram por baixo dos de ``headers=``.
+                headers, ``headers_por_perfil``.
             max_retries: Número máximo de tentativas (inclusive a primeira).
                 ``None`` usa o valor da política; valor explícito vence.
             base_backoff: Base do backoff exponencial (``base_backoff ** attempt``
@@ -618,9 +611,10 @@ class HTTPScraper(BaseScraper):
 
         O ``None`` da chamada passa adiante: o ``requests`` tira o header do pedido.
         """
-        if perfil is None or perfil not in self.headers_por_perfil:
+        do_perfil = self.headers_por_perfil.get(perfil) if perfil is not None else None
+        if not do_perfil:
             return kwargs
-        headers: CaseInsensitiveDict[str | None] = CaseInsensitiveDict(self.headers_por_perfil[perfil])
+        headers: CaseInsensitiveDict[str | None] = CaseInsensitiveDict(do_perfil)
         headers.update(kwargs.get("headers") or {})
         return {**kwargs, "headers": headers}
 

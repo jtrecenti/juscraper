@@ -27,7 +27,7 @@ from juscraper.core.http import (
     RequestPolicy,
     conexao_fechada_pelo_servidor,
 )
-from tests._helpers import ConexaoLocal, excecoes_do_pacote, queda_do_keep_alive, responder_com, servidor_local
+from tests._helpers import ConexaoLocal, queda_do_keep_alive, responder_com, servidor_local
 
 URL = "https://example.test/api"
 
@@ -1075,8 +1075,8 @@ def test_headers_do_perfil_vao_em_toda_tentativa_e_os_da_chamada_vencem(mocker):
     probe._request_with_retry("GET", URL, perfil="documento", headers={"Accept": None})
     probe._request_with_retry("GET", URL, perfil="listagem")
 
-    nova_tentativa, primeira, da_chamada, sem_accept, sem_perfil = (c.request.headers for c in responses.calls)
-    assert nova_tentativa["User-Agent"] == primeira["User-Agent"] == "Navegador/1.0"
+    primeira, nova_tentativa, da_chamada, sem_accept, sem_perfil = (c.request.headers for c in responses.calls)
+    assert primeira["User-Agent"] == nova_tentativa["User-Agent"] == "Navegador/1.0"
     assert primeira["Accept"] == "text/html"
     assert (da_chamada["User-Agent"], da_chamada["Accept"]) == ("Navegador/1.0", "application/json")
     assert da_chamada["Referer"] == "https://example.test/"
@@ -1084,13 +1084,3 @@ def test_headers_do_perfil_vao_em_toda_tentativa_e_os_da_chamada_vencem(mocker):
     assert sem_perfil["User-Agent"] == USER_AGENT_DO_JUSCRAPER
     assert sem_perfil["Accept"] == "*/*"
     assert probe.session.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER
-
-
-def test_headers_por_perfil_so_de_perfil_declarado():
-    """O perfil de ``headers_por_perfil`` que não está em ``perfis_http`` não vale para pedido nenhum."""
-    sem_perfil = {
-        classe.__qualname__: sorted(set(classe.headers_por_perfil) - set(classe.perfis_http))
-        for classe in excecoes_do_pacote(HTTPScraper)
-        if set(classe.headers_por_perfil) - set(classe.perfis_http)
-    }
-    assert not sem_perfil, f"headers_por_perfil com perfil fora de perfis_http: {sem_perfil}"

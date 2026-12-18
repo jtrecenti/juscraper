@@ -103,12 +103,7 @@ class EprocTJSPMixin(HTTPScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
-        """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``.
-
-        O perfil ``eproc`` leva o ``User-Agent`` do juscraper, qualquer que
-        seja o da sessão (``headers_por_perfil`` do :class:`~juscraper.courts.tjsp.client.TJSPScraper`): o
-        eproc fecha a conexão do de navegador sem responder.
-        """
+        """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._request_with_retry("POST", URL, perfil="eproc", data=corpo).content
 

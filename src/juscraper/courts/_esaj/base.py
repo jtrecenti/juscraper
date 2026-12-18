@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
@@ -292,14 +293,14 @@ def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.D
     return tabela
 
 
-HEADERS_DO_ESAJ: Mapping[str, str] = {
+HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
     "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
     "User-Agent": USER_AGENT_DO_JUSCRAPER,
-}
+})
 """Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
 
 

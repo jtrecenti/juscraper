@@ -4,6 +4,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
@@ -44,14 +45,14 @@ from .schemas import (
     InputCPOSGTJSP,
 )
 
-HEADERS_DE_CHROME: Mapping[str, str] = {
+HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
     **HEADERS_DO_ESAJ,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
     ),
-}
+})
 """Os headers de navegador dos pedidos do TJSP ao eSAJ (``cjsg``, documentos e árvores)."""
 
 
@@ -86,7 +87,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
     headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(
         EsajSearchScraper.headers_por_perfil, HEADERS_DE_CHROME,
-    ) | {"eproc": {"User-Agent": USER_AGENT_DO_JUSCRAPER}}
+    ) | {"eproc": MappingProxyType({"User-Agent": USER_AGENT_DO_JUSCRAPER})}
 
     def __init__(
         self,
