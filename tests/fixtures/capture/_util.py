@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import tempfile
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
@@ -34,7 +34,7 @@ from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
 # TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
-from juscraper.courts._esaj.download import _ESAJ_HEADERS as ESAJ_HEADERS
+from juscraper.courts._esaj.download import HEADERS_DO_ESAJ as ESAJ_HEADERS
 from juscraper.courts._esaj.parse import _total_declarado
 from juscraper.courts._trf.base import TRFConsultaScraper
 from juscraper.courts._trf.download import (
@@ -272,7 +272,7 @@ def make_tjsp_cjpg_params(
 
 def build_session(
     adapters: dict | None = None,
-    headers: dict | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> requests.Session:
     """Build a ``requests.Session`` with eSAJ headers preset.
 
@@ -437,7 +437,7 @@ def capture_cjsg_samples(
     base_url: str,
     *,
     adapters: dict | None = None,
-    headers: dict | None = None,
+    headers: Mapping[str, str] | None = None,
     body_builder=None,
     typical_query: str = "dano moral",
     single_page_query: str = "usucapiao extraordinario predio rural familia",

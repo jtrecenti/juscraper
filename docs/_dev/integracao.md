@@ -118,11 +118,31 @@ O teste ao vivo conta quando chama o método por atributo (`scraper.cjsg(...)`) 
 
 Falha externa aparece como falha. A sobrecarga do DataJud (HTTP 429 com `es_rejected_execution_exception`, timeout ou shards rejeitados) reprova `tests/datajud/test_datajud_integration.py`, sem `xfail`, e a execução completa do workflow `Integração` a registra na issue `tribunal-quebrado`. O `xfail` condicional fica para o bloqueio que depende do IP do cliente (marker `anti_bot`). Antes de tratar a falha do DataJud como regressão, conferir o cluster com `curl` direto no `_search` do índice: em 01/12/2026, o `curl` nos índices do TJRR e do TJAC recebeu 429, e o teste rodado numa cópia da `main` falhou do mesmo jeito.
 
+### Filtros de seleção
+
+O endpoint chamado ao vivo ainda pode ter filtro quebrado: o portal que ignora o campo devolve a busca inteira, e o que não reconhece o valor devolve zero, nos dois casos sem erro. A auditoria de 17/12/2026 ([#1127](https://github.com/jtrecenti/juscraper/pull/1127)) achou dez filtros assim fora do eSAJ, e o [#1121](https://github.com/jtrecenti/juscraper/pull/1121) achou a `comarca` do eSAJ. Por isso a guarda desce ao filtro. Filtro de seleção é o campo próprio do schema `Input*` de um endpoint de busca (o schema com `paginas`, ou um método `contar*`), fora os campos das classes compartilhadas de `juscraper.schemas` (termo, datas, páginas, retomada) e os que não escolhem resultados (o termo, a ordem, o tamanho da página, a forma da saída e as novas tentativas: `_NAO_SELECAO`). A área está pronta quando:
+
+- cada filtro de seleção é passado pelo nome (`scraper.cjsg(relator="...")`, ou a chave literal de `**{"relator": ...}`) por um teste `integration` em `tests/<nome>/`, contado como os endpoints acima. Aqui conta também a etapa `*_download` (`cjsg_download(relator=...)`), que manda o filtro no mesmo pedido;
+- o teste conta a busca sem o filtro e com ele, e confere a página 1 contra a coluna do filtro, com um valor real lido do portal. Na mesma mudança, o teste de contrato exige o campo literal com esse valor (`tests/test_contrato_filtros_pina_corpo.py`), e não um valor inventado;
+- o filtro sem teste ao vivo está em `FILTROS_SEM_INTEGRACAO`, em `tests/test_integracao_por_endpoint.py`, com o motivo. A chave é `"<nome>.<método>.<filtro>"`. A chave `"<nome>.<método>"`, que vale para todos os filtros do endpoint, também os que vierem, fica para o motivo que vale para qualquer filtro dele (eSAJ, PDPJ, TJTO);
+- `tests/test_integracao_por_endpoint.py` passa. Ele reprova o filtro novo sem teste ao vivo e fora da lista, a exceção que não é filtro de busca e a que não cobre mais nada (o filtro ganhou teste ao vivo).
+
+A lista de exceções é a dívida da área, com os motivos agrupados:
+
+- **eSAJ** (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP): a auditoria dos filtros do eSAJ é de outra frente, que começou no #1121.
+- **PDPJ:** o teste ao vivo só roda com o token de quem roda, e a auditoria não tinha token.
+- **TJTO:** o WAF do portal deixa passar só as quatro requisições que a integração já faz.
+- **Conferidos sem teste ao vivo:** o filtro funcionou na auditoria (total com e sem o filtro e a página 1), ou só pelo total, quando a resposta não tem coluna para conferir as linhas. Falta escrever o teste.
+- **Ignorados pelo servidor:** TJBA `tipo_decisoes_monocraticas`, TJPA `buscar_em` e `query_type`, TJRR `especie` e TJES `cjpg` `jurisdicao`. Deprecar ou remover muda a API pública e é decisão do mantenedor.
+- **Não conferidos:** TJPE (pesquisa do portal fora na auditoria) e, no TJRO, `classe`, `instancia` e `termo_exato`, que o WAF não deixou conferir.
+- **Sem campo a conferir:** a `query` do DataJud, consulta crua do Elasticsearch que vai como veio.
+
 ### Limites conhecidos
 
 - Os endpoints sem teste ao vivo que conte, com o motivo de cada um, estão em `SEM_INTEGRACAO`: hoje o JusBR inteiro (o token sai do login no gov.br, com uma pessoa) e o `cjsg_ementa` do TJTO (o WAF do portal deixa passar só as 4 requisições que a integração do TJTO já faz).
 - DataJud: os testes ao vivo e a captura (`tests/fixtures/capture/datajud.py`) usam `JUSCRAPER_DATAJUD_API_KEY` no lugar da `DEFAULT_API_KEY` quando a variável existe, para rodar com a chave vigente da wiki do CNJ enquanto a padrão está recusada (HTTP 401). Sem ela, rodam com a padrão e falham no 401, sem pular.
 - PDPJ: os testes ao vivo pulam sem `JUSCRAPER_PDPJ_TOKEN`, que o workflow `Integração` não recebe; rodam só localmente, com o token de quem roda.
 - A guarda confere que o endpoint é chamado ao vivo, não o que o teste afirma sobre o resultado; a força da asserção fica com a revisão.
+- Na guarda dos filtros, o filtro conta pelo nome do argumento na chamada do método: o valor que vem de uma variável com o dicionário de filtros (`**FILTROS`) não conta, e o teste ao vivo que só passa o filtro assim pede a exceção. Os campos das classes compartilhadas (datas, páginas) ficam fora desta guarda: o `CJSGComum` exercita a data de julgamento, mas nada exige teste ao vivo da data em cada endpoint.
 - A guarda imita o pytest pela árvore sintática, sem coletar os testes. Ficam de fora a fixture do `tests/conftest.py` da raiz, a classe-base importada de módulo que não seja `tests/_*.py`, a marca dada por `pytest.param(..., marks=...)` e a marca acrescentada por hook; o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Coletar com o pytest cobriria esses casos, ao custo de um pytest dentro do teste.
 - O workflow `Integração` dirigido a `jusbr` sai com o código 5 (nada coletado).

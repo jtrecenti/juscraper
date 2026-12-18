@@ -23,6 +23,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
 from juscraper.courts.tjsp.eproc.busca import (
@@ -348,7 +349,7 @@ def test_cjsg_do_esaj_nao_poe_o_user_agent_de_chrome_na_sessao(tjsp):
 
     agentes = [chamada.request.headers["User-Agent"] for chamada in responses.calls]
     assert ["Chrome/" in agente for agente in agentes] == [True, True, False]
-    assert agentes[2].startswith("juscraper/")
+    assert agentes[2] == USER_AGENT_DO_JUSCRAPER
     assert dict(tjsp.session.headers) == sessao
 
 
@@ -358,7 +359,7 @@ def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjs
     _responder("cjsg/eproc_divisao_01.html")
     tjsp.session.headers["User-Agent"] = "Mozilla/5.0 Chrome/143.0.0.0"
     tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
-    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
+    assert responses.calls[0].request.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER
 
 
 # ---------- fonte="ambos" ----------------------------------------------------
