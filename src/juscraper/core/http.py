@@ -38,6 +38,9 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 
 logger = logging.getLogger("juscraper.core.http")
 
+USER_AGENT = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+"""O User-Agent que a sessão de :class:`HTTPScraper` manda por padrão."""
+
 RETRYABLE_STATUSES: frozenset[int] = frozenset({403, 429, 500, 502, 503, 504})
 """Status codes que disparam retry com backoff exponencial.
 
@@ -354,9 +357,7 @@ class HTTPScraper(BaseScraper):
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
         self.session = requests.Session()
-        self.session.headers.update({
-            "User-Agent": f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)",
-        })
+        self.session.headers.update({"User-Agent": USER_AGENT})
         self._configure_session(self.session)
         self.set_verbose(verbose)
         self.set_download_path(download_path)

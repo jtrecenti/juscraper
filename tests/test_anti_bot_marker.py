@@ -23,14 +23,38 @@ from __future__ import annotations
 _CONFTEST = "from tests.conftest import pytest_runtest_makereport  # noqa: F401\n"
 
 _TEST_MODULE = '''
+import pandas as pd
 import pytest
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.core.failures import avisar_falhas
 
 
 @pytest.mark.anti_bot
 def test_block_becomes_xfail():
     raise BotChallengeBlockedError("TRF3", "https://pje1g.trf3.jus.br", reference="18.x")
+
+
+@pytest.mark.anti_bot
+def test_coleta_parcial_por_bloqueio_becomes_xfail():
+    # Busca de várias páginas bloqueada depois da primeira: o bloqueio é a
+    # causa do ColetaParcialError.
+    bloqueio = BotChallengeBlockedError("TJRO", "https://juris-back.tjro.jus.br", bot_manager="WAF")
+    falhas = [("2", None, bloqueio)]
+    raise ColetaParcialError("faltou a página 2", resultado=pd.DataFrame(), falhas=falhas) from bloqueio
+
+
+@pytest.mark.anti_bot
+def test_coleta_parcial_por_outra_falha_still_fails():
+    erro = ValueError("parser")
+    raise ColetaParcialError("faltou a página 2", resultado=pd.DataFrame(), falhas=[("2", None, erro)]) from erro
+
+
+@pytest.mark.anti_bot
+def test_coleta_parcial_com_bloqueio_e_outra_falha_still_fails():
+    # Só a primeira das falhas é bloqueio.
+    bloqueio = BotChallengeBlockedError("TJRO", "https://juris-back.tjro.jus.br", bot_manager="WAF")
+    falhas = [("2", None, bloqueio), ("3", None, KeyError("hits"))]
+    raise ColetaParcialError("faltaram as páginas 2 e 3", resultado=pd.DataFrame(), falhas=falhas)
 
 
 @pytest.mark.anti_bot
@@ -130,9 +154,10 @@ def test_anti_bot_hook_distinguishes_block_from_regression(pytester):
     # o teste desse ruído de terceiros.
     result = pytester.runpytest("-p", "no:asyncio")
 
-    # xfailed: bloqueio+marker-de-função, bloqueio+pytestmark-de-módulo, o
-    # aviso de linha com bloqueio_anti_bot e os dois testes da fixture de
-    # módulo bloqueada.
-    # failed: regressão real (AssertionError), bloqueio sem marker e aviso de
+    # xfailed: bloqueio+marker-de-função, a coleta parcial causada pelo
+    # bloqueio, bloqueio+pytestmark-de-módulo, o aviso de linha com
+    # bloqueio_anti_bot e os dois testes da fixture de módulo bloqueada.
+    # failed: regressão real (AssertionError), as coletas parciais por outra
+    # falha (só ela, e junto de um bloqueio), bloqueio sem marker e aviso de
     # linha com outro motivo. errors: a fixture de módulo com outro erro.
-    result.assert_outcomes(xfailed=5, failed=3, errors=1)
+    result.assert_outcomes(xfailed=6, failed=5, errors=1)
