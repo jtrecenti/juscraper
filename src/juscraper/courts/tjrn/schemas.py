@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import (
     BuscarEm,
@@ -74,6 +74,19 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     # Valores dos radios ``radioGrau`` do portal. Outro valor da 0 resultados.
     grau: Grau | None = None
     buscar_em: BuscarEm = "ementa"
+
+    @field_validator("id_classe", "id_orgao_julgador", "id_relator", "id_colegiado")
+    @classmethod
+    def _nome_e_nao_id(cls, valor: str | None) -> str | None:
+        # Apesar do prefixo ``id_``, o portal filtra pelo nome, como as colunas o
+        # trazem; um id numerico (ou o ``_id`` do Elasticsearch) devolve 0
+        # resultados sem erro (17/12/2026). Nome de uma palavra so nao tem digito.
+        if valor and not any(c.isspace() for c in valor.strip()) and any(c.isdigit() for c in valor):
+            raise ValueError(
+                "o portal filtra pelo nome, como as colunas classe, orgao_julgador, relator e "
+                f"colegiado o trazem, e nao pelo id: {valor!r} devolveria 0 resultados."
+            )
+        return valor
 
     @model_validator(mode="after")
     def _filtros_do_mesmo_grau(self) -> InputCJSGTJRN:

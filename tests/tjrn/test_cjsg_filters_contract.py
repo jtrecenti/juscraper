@@ -154,6 +154,14 @@ def test_cjsg_decisoes_fora_do_portal_levanta_validation_error(valor):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, decisoes=valor)
 
 
+@pytest.mark.parametrize("campo", ["id_classe", "id_orgao_julgador", "id_relator", "id_colegiado"])
+@pytest.mark.parametrize("valor", ["123", "8gq8bpMBAvzXeQJ1MmEr"])
+def test_cjsg_id_em_vez_do_nome_levanta_validation_error(campo, valor):
+    """Os ``id_*`` filtram pelo nome; um id (numérico ou o ``_id`` do Elasticsearch) dava 0 resultados."""
+    with pytest.raises(ValidationError, match=campo):
+        jus.scraper("tjrn").cjsg("dano moral", paginas=1, **{campo: valor})
+
+
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
 @responses.activate
 def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):

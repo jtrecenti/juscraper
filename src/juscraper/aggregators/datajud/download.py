@@ -65,7 +65,7 @@ def build_listar_processos_payload(
        3. ``classe`` -> ``match`` em ``classe.codigo``
        4. ``assunto`` -> ``terms`` em ``assuntos.codigo``
        5. ``movimentos_codigo`` -> ``terms`` em ``movimentos.codigo``
-       6. ``orgao_julgador`` -> ``match`` em ``orgaoJulgador.nome``
+       6. ``orgao_julgador`` -> ``match_phrase`` em ``orgaoJulgador.nome``
 
     2. **Override** (``inp.query`` is not ``None``): bypassa toda a montagem de
        ``must_conditions`` e usa ``inp.query`` literalmente como a chave

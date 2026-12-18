@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
+from pydantic import field_validator
+
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
@@ -52,6 +54,17 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # como ``String`` e responde erro interno para qualquer outro valor.
     ordenado_por: OrdenadoPor = "dataPublicacao"
     tamanho_pagina: TamanhoPagina = 10
+
+    @field_validator("relatores")
+    @classmethod
+    def _relator_pelo_nome(cls, valor: list[str] | None) -> list[str] | None:
+        ids = [nome for nome in valor or [] if nome.strip().isdigit()]
+        if ids:
+            raise ValueError(
+                "relatores leva o nome do relator, como a coluna relator o traz, e nao o id: "
+                f"{ids} devolveria 0 resultados."
+            )
+        return valor
 
 
 class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

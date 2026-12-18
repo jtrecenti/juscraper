@@ -94,7 +94,8 @@ def test_relatores_vao_pelo_nome(mocker):
     assert filtro["relatores"] == ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"]
 
 
-def test_relatores_recusa_id_numerico():
+@pytest.mark.parametrize("relatores", [[10], ["10"], ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA", " 7 "]])
+def test_relatores_recusa_id_numerico(relatores):
     """O id numérico do relator não filtra; o schema o recusa em vez de devolver 0 resultados."""
     with pytest.raises(ValidationError, match="relatores"):
-        jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=[10])
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=relatores)

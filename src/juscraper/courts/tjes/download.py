@@ -37,11 +37,12 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
     Returns:
         Os parâmetros, na ordem em que vão para a URL.
     """
-    pesquisa = inp.pesquisa
+    pesquisa = inp.pesquisa.strip()
     # A "Busca Exata" do portal põe o termo entre aspas; o ``exact_match=true``
     # que o juscraper mandava zerava qualquer busca (17/12/2026: "dano moral"
     # no pje2g, 1712 sem ele e 0 com ele; entre aspas, 1508).
-    if inp.busca_exata and pesquisa and not pesquisa.startswith('"'):
+    # Termo que já traz aspas segue como veio: o usuário escreveu a frase.
+    if inp.busca_exata and pesquisa and '"' not in pesquisa:
         pesquisa = f'"{pesquisa}"'
     params = {
         "core": core,

@@ -182,8 +182,12 @@ def test_busca_exata_poe_o_termo_entre_aspas(metodo):
         content_type="application/json",
     )
 
-    getattr(jus.scraper("tjes"), metodo)("dano moral", paginas=1, busca_exata=True)
+    scraper = jus.scraper("tjes")
+    getattr(scraper, metodo)(" dano moral ", paginas=1, busca_exata=True)
+    getattr(scraper, metodo)('dano "moral" ', paginas=1, busca_exata=True)
 
     params = params_enviados(responses.calls[0].request)
     assert params["q"] == '"dano moral"'
     assert "exact_match" not in params
+    # Termo que já traz aspas segue como o usuário o escreveu.
+    assert params_enviados(responses.calls[1].request)["q"] == 'dano "moral"'
