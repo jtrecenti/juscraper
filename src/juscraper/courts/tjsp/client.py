@@ -235,7 +235,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
                   ``ementa``, ``classe``, ``assunto``, ``comarca`` e
                   ``orgao_julgador``, que só o eSAJ entende, levantam
-                  ``ValueError`` antes de qualquer pedido.
+                  ``ValueError`` antes de qualquer pedido, e também a busca
+                  sem ``pesquisa``, ``numero_recurso`` nem data de julgamento.
                 * ``ementa`` (str | None): Termo buscado especificamente na
                   ementa. Só no eSAJ.
                 * ``numero_recurso`` (str | None): Número do recurso (o
@@ -467,9 +468,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
                   ``classe``, ``assunto`` e ``vara``, que só o eSAJ entende,
-                  levantam ``ValueError`` antes de qualquer pedido. Com
-                  ``"eproc"``, a busca sem ``pesquisa``, ``id_processo`` nem
-                  data de julgamento também levanta ``ValueError``.
+                  levantam ``ValueError`` antes de qualquer pedido, e também
+                  a busca sem ``pesquisa``, ``id_processo`` nem data de
+                  julgamento.
                 * ``classe`` (int | str | list[int | str] | None): ID(s) internos
                   de classe processual. Backend:
                   ``classeTreeSelection.values`` (CSV). Só no eSAJ.

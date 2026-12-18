@@ -87,7 +87,7 @@ class _FonteDaBusca(BaseModel):
     """
 
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
-    NUMERO_NO_EPROC: ClassVar[str] = ""
+    NUMERO_NO_EPROC: ClassVar[str]
     """O campo do número do processo, que basta ao eproc como critério."""
 
     fonte: Fonte = Field(default="esaj", exclude=True)
