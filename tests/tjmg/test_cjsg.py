@@ -1,10 +1,12 @@
 """Integration tests for the TJMG jurisprudence scraper."""
 import importlib.util
+from typing import Any
 
 import pandas as pd
 import pytest
 
 import juscraper as jus
+from tests._filtros_ao_vivo import total_da_retomada
 
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("txtcaptcha") is None,
@@ -87,3 +89,19 @@ def test_cjsg_download_sem_filtro_de_data_levanta_muitos_resultados():
     """
     with pytest.raises(ValueError, match="muitos resultados"):
         jus.scraper("tjmg").cjsg_download(pesquisa="dano moral", paginas=1)
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_pesquisar_por(tmp_path):
+    """Buscar no inteiro teor do acórdão traz mais resultados que só na ementa (2.226 para 4.346, 17/12/2026).
+
+    O termo pode estar só no inteiro teor, que a tabela não traz: a conferência é só pelo total. O
+    ``cjsg_download`` devolve os registros sem o total, que vem da pasta de ``retomada``.
+    """
+    tjmg = jus.scraper("tjmg")
+    busca: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01", "data_julgamento_fim": "2024-03-15"}
+    na_ementa = tjmg.cjsg_download(pesquisa="dano moral", retomada=tmp_path / "ementa", **busca)
+    no_acordao = tjmg.cjsg_download(
+        pesquisa="dano moral", pesquisar_por="acordao", retomada=tmp_path / "acordao", **busca,
+    )
+    assert total_da_retomada(no_acordao) > total_da_retomada(na_ementa) > 0

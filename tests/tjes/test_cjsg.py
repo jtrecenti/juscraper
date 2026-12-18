@@ -2,8 +2,13 @@
 
 Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
 classe, vêm de ``tests/_cjsg_integracao.py``. No cjpg, a página 1 de
-``"direito"`` pelo ``cjpg`` é feita uma vez por módulo, na fixture. Cada teste
+``"direito"`` pelo ``cjpg_download`` é feita uma vez por módulo, na fixture. Cada teste
 com filtro, ``paginas`` ou download próprio faz a sua.
+
+Os filtros de seleção conferidos na auditoria de 17/12/2026 (#1127) vão pelo
+``*_download``, que dá o total (``total`` da resposta crua) e a página 1 no
+mesmo pedido: o total cai em relação ao da página 1 crua de ``"direito"``, e
+a página 1 só traz o valor na coluna.
 """
 import pandas as pd
 import pytest
@@ -11,7 +16,15 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjes.client import TJESScraper
-from tests._cjsg_integracao import CJSGComum
+from juscraper.utils.pagination import contagem_json
+from tests._cjsg_integracao import TERMO, CJSGComum
+
+
+def _total(brutos: list | str) -> int:
+    assert isinstance(brutos, list)
+    total = contagem_json(brutos[0], "total")
+    assert total is not None
+    return total
 
 
 @pytest.fixture(scope="module")
@@ -21,9 +34,15 @@ def scraper_cjpg() -> TJESScraper:
 
 
 @pytest.fixture(scope="module")
-def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
-    """Primeira página de ``"direito"`` pelo ``cjpg``."""
-    return scraper_cjpg.cjpg("direito", paginas=1)
+def cjpg_brutos(scraper_cjpg: TJESScraper) -> list | str:
+    """Primeira página de ``"direito"`` pelo ``cjpg_download``, crua."""
+    return scraper_cjpg.cjpg_download("direito", paginas=1)
+
+
+@pytest.fixture(scope="module")
+def cjpg_pagina_1(scraper_cjpg: TJESScraper, cjpg_brutos: list) -> pd.DataFrame:
+    """Primeira página de ``"direito"``, lida pelo ``cjpg_parse``."""
+    return scraper_cjpg.cjpg_parse(cjpg_brutos)
 
 
 @pytest.mark.integration
@@ -53,6 +72,27 @@ class TestCJSGTJES(CJSGComum):
         )
         assert len(df) > 0
         assert all(df["relator"] == "HELIMAR PINTO")
+
+    def test_filtro_orgao_julgador(self, scraper: TJESScraper, brutos: list):
+        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="Turma Recursal - 1ª Turma")
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Turma Recursal - 1ª Turma"}
+
+    def test_filtro_classe(self, scraper: TJESScraper, brutos: list):
+        com = scraper.cjsg_download(TERMO, paginas=1, classe="Recurso Inominado Cível")
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"RECURSO INOMINADO CÍVEL"}
+
+    def test_filtro_jurisdicao(self, scraper: TJESScraper, brutos: list):
+        com = scraper.cjsg_download(TERMO, paginas=1, jurisdicao="Turma Recursal")
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["jurisdicao"]) == {"Turma Recursal"}
+
+    def test_filtro_assunto(self, scraper: TJESScraper, brutos: list):
+        """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
+        com = scraper.cjsg_download(TERMO, paginas=1, assunto="Indenização por Dano Moral")
+        assert 0 < _total(com) < _total(brutos)
+        assert scraper.cjsg_parse(com)["lista_assunto"].str.contains("Indenização por Dano Moral").all()
 
     def test_busca_exata(self, scraper: TJESScraper):
         """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""
@@ -92,12 +132,33 @@ class TestCJPGTJES:
         colunas_minimas = {"processo", "ementa", "relator"}
         assert colunas_minimas.issubset(set(cjpg_pagina_1.columns))
 
-    def test_download_e_parse(self, scraper_cjpg: TJESScraper):
-        """cjpg_download + cjpg_parse works."""
-        brutos = scraper_cjpg.cjpg_download("direito", paginas=1)
-        df = scraper_cjpg.cjpg_parse(brutos)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+    def test_download_e_parse(self, cjpg_pagina_1):
+        """cjpg_download + cjpg_parse works (a fixture ``cjpg_pagina_1``)."""
+        assert isinstance(cjpg_pagina_1, pd.DataFrame)
+        assert len(cjpg_pagina_1) > 0
+
+    def test_filtro_relator(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
+        com = scraper_cjpg.cjpg_download("direito", paginas=1, relator="ALCENIR JOSE DEMO")
+        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert set(scraper_cjpg.cjpg_parse(com)["relator"]) == {"ALCENIR JOSE DEMO"}
+
+    def test_filtro_orgao_julgador(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
+        orgao = "Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus"
+        com = scraper_cjpg.cjpg_download("direito", paginas=1, orgao_julgador=orgao)
+        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert set(scraper_cjpg.cjpg_parse(com)["orgao_julgador"]) == {orgao}
+
+    def test_filtro_classe(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
+        """A coluna traz a classe em maiúsculas."""
+        com = scraper_cjpg.cjpg_download("direito", paginas=1, classe="Procedimento do Juizado Especial Cível")
+        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert set(scraper_cjpg.cjpg_parse(com)["classe"].str.upper()) == {"PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL"}
+
+    def test_filtro_assunto(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
+        """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
+        com = scraper_cjpg.cjpg_download("direito", paginas=1, assunto="Indenização por Dano Moral")
+        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert scraper_cjpg.cjpg_parse(com)["lista_assunto"].str.contains("Indenização por Dano Moral").all()
 
     def test_busca_exata(self, scraper_cjpg: TJESScraper):
         """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""

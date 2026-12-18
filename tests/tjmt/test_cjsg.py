@@ -2,7 +2,13 @@
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
-from tests._cjsg_integracao import CJSGComum
+from tests._cjsg_integracao import TERMO, CJSGComum
+
+
+def _acordaos(brutos: list | str, contagem: str = "countAcordaoDocumento") -> int:
+    """O total de acórdãos (ou de outra ``contagem`` da resposta) da página 1 crua."""
+    assert isinstance(brutos, list)
+    return int(brutos[0]["value"][contagem])
 
 
 @pytest.mark.integration
@@ -30,6 +36,35 @@ class TestCJSGTJMT(CJSGComum):
         """O ``cjsg_download`` devolve a lista crua, uma resposta por página."""
         assert isinstance(brutos, list)
         assert len(brutos) > 0
+
+    # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação ao da página 1 crua de
+    # ``TERMO`` (fixture ``brutos``), e a página 1 com o filtro só traz o valor na coluna.
+
+    def test_filtro_relator(self, scraper: TJMTScraper, brutos: list) -> None:
+        """O nome como a coluna o mostra, com acento; a API casa também sem ele (a auditoria usou "ALAERCIO")."""
+        com = scraper.cjsg_download(TERMO, paginas=1, relator="VALMIR ALAÉRCIO DOS SANTOS")
+        assert 0 < _acordaos(com) < _acordaos(brutos)
+        assert set(scraper.cjsg_parse(com)["relator"]) == {"VALMIR ALAÉRCIO DOS SANTOS"}
+
+    def test_filtro_tipo_processo(self, scraper: TJMTScraper, brutos: list) -> None:
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_processo="Criminal")
+        assert 0 < _acordaos(com) < _acordaos(brutos)
+        assert set(scraper.cjsg_parse(com)["tipo_processo"]) == {"Criminal"}
+
+    def test_filtro_tipo_consulta(self, scraper: TJMTScraper, brutos: list) -> None:
+        """As decisões monocráticas têm contagem própria (``countDecisaoMonocratica``) e vêm só elas."""
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_consulta="DecisaoMonocratica")
+        assert _acordaos(com, "countDecisaoMonocratica") > 0
+        assert set(scraper.cjsg_parse(com)["tipo"]) == {"DecisaoMonocratica"}
+        assert set(scraper.cjsg_parse(brutos)["tipo"]) == {"Acordao"}
+
+    def test_filtro_thesaurus(self, scraper: TJMTScraper, brutos: list) -> None:
+        """O tesauro soma termos à busca, e o total sobe (2.072 para 2.364 em 17/12/2026).
+
+        A resposta não traz coluna que mostre o efeito, e a conferência é só pelo total.
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, thesaurus=True)
+        assert _acordaos(com) > _acordaos(brutos)
 
 
 @pytest.mark.integration

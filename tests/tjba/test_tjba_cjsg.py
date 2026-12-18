@@ -9,7 +9,16 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
-from tests._cjsg_integracao import CJSGComum
+from juscraper.utils.pagination import contagem_json
+from tests._cjsg_integracao import TERMO, CJSGComum
+
+
+def _total(brutos: list | str) -> int:
+    """O ``itemCount`` da página 1 crua."""
+    assert isinstance(brutos, list)
+    total = contagem_json(brutos[0], "data", "filter", "itemCount")
+    assert total is not None
+    return total
 
 
 @pytest.mark.integration
@@ -54,6 +63,42 @@ class TestCJSGTJBA(CJSGComum):
         df = scraper.cjsg("direito", relatores=[relator], paginas=1)
         assert len(df) > 0
         assert set(df["relator"]) == {relator}
+
+    # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação à página 1 crua de ``TERMO``
+    # (fixture ``brutos``), e a página 1 com o filtro só traz o valor na coluna. O ``cjsg_download`` dá o total e
+    # a página no mesmo pedido.
+
+    def test_filtro_orgaos(self, scraper: TJBAScraper, brutos: list) -> None:
+        """O órgão 5 (5ª Câmara Cível)."""
+        com = scraper.cjsg_download(TERMO, paginas=1, orgaos=[5])
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["orgao_julgador_id"].astype(str)) == {"5"}
+
+    def test_filtro_classe(self, scraper: TJBAScraper, brutos: list) -> None:
+        """A classe 198 (Apelação)."""
+        com = scraper.cjsg_download(TERMO, paginas=1, classe=[198])
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["classe_id"].astype(str)) == {"198"}
+
+    def test_filtro_segundo_grau(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem o segundo grau, só as turmas recursais."""
+        com = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False)
+        assert 0 < _total(com) < _total(brutos)
+        assert scraper.cjsg_parse(com)["orgao_julgador"].str.contains("TURMA RECURSAL", case=False).all()
+
+    def test_filtro_turmas_recursais(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem as turmas recursais, só o segundo grau."""
+        com = scraper.cjsg_download(TERMO, paginas=1, turmas_recursais=False)
+        assert 0 < _total(com) < _total(brutos)
+        df = scraper.cjsg_parse(com)
+        assert len(df) > 0
+        assert not df["orgao_julgador"].str.contains("TURMA RECURSAL", case=False).any()
+
+    def test_filtro_tipo_acordaos(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem os acórdãos, só as decisões monocráticas, que o padrão exclui."""
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_acordaos=False)
+        assert 0 < _total(com) < _total(brutos)
+        assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
 
     def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
         """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
