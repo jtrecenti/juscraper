@@ -12,3 +12,5 @@ class TestCJSGTJMS(CJSGComumEsaj, AcordaoPorCodigoEsaj):
     raspador = TJMSScraper
     colunas_minimas = ("ementa", "processo")
     comarca = (2, "Dourados")
+    relatores = (("72", "Des. Odemilson Roberto Castro Fassa"), ("21292-213", "Juiz Fábio Possik Salamene"))
+    juiz_prolator = ("10672", "Juliano Duailibi Baungart")

@@ -310,6 +310,7 @@ def test_fonte_invalida_e_recusada(tjsp, metodo):
     ("cjpg", {"classe": "8501"}), ("cjpg", {"assunto": "10433"}), ("cjpg", {"vara": "1-1"}),
     ("cjsg", {"classe": "1231"}), ("cjsg", {"assunto": "10433"}), ("cjsg", {"comarca": "100"}),
     ("cjsg", {"orgao_julgador": "0-1"}), ("cjsg", {"ementa": "dano"}),
+    ("cjsg", {"relator": "14563"}), ("cjsg", {"juiz_prolator": "16575"}), ("cjpg", {"relator": "49342"}),
 ])
 def test_filtro_so_do_esaj_e_recusado(tjsp, metodo, filtro, fonte):
     with pytest.raises(ValueError, match="só o eSAJ entende"):

@@ -1,5 +1,5 @@
 """Os cinco portais eSAJ puros recebem o mesmo formulário e selecionam a aba de monocráticas."""
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import pandas as pd
 import pytest
@@ -43,6 +43,27 @@ _ALL_FILTERS = {
 # de integração do cjsg; TJSP: Brodowski), conferidos em 17/12/2026 (#1098).
 COMARCAS = {"tjac": 2, "tjal": 3, "tjam": 1, "tjce": 2, "tjms": 2, "tjsp": 94}
 
+# Ids reais de relator (dois) e de juiz prolator (um), de listar_relatores() e
+# listar_juizes_prolatores(), os mesmos dos testes ao vivo (`relatores` e
+# `juiz_prolator` das classes de integração do cjsg), conferidos em 17/12/2026.
+# Os compostos ("880-1070") são listas de cdAgente que o servidor lê como OU.
+RELATORES = {
+    "tjac": ("2218", "2132"),
+    "tjal": ("TJAL1", "TJAL2"),  # a conferir: o portal do TJAL ficou fora do ar em 17 e 18/12/2026
+    "tjam": ("21348", "131"),
+    "tjce": ("880-1070", "39-1473"),
+    "tjms": ("72", "21292-213"),
+    "tjsp": ("14563", "10145"),
+}
+JUIZES_PROLATORES = {
+    "tjac": "1052",
+    "tjal": "TJAL3",  # a conferir, como os relatores
+    "tjam": "10718",
+    "tjce": "1182",
+    "tjms": "10672",
+    "tjsp": "16575",
+}
+
 
 @pytest.mark.parametrize("sigla", PORTAIS)
 @responses.activate
@@ -50,8 +71,10 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     base = PORTAIS[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     mocker.patch("time.sleep")
-    filtros = {**_ALL_FILTERS, "comarca": str(COMARCAS[sigla])}
-    expected_body = make_esaj_body(pesquisa="dano moral", **filtros)
+    filtros: dict[str, Any] = {**_ALL_FILTERS, "comarca": str(COMARCAS[sigla])}
+    expected_body = make_esaj_body(
+        pesquisa="dano moral", **filtros, relator=RELATORES[sigla], juiz_prolator=(JUIZES_PROLATORES[sigla],),
+    )
     responses.add(
         responses.POST,
         f"{base}/resultadoCompleta.do",
@@ -70,7 +93,7 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     )
 
     df = jus.scraper(sigla, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, **filtros,
+        "dano moral", paginas=1, **filtros, relator=list(RELATORES[sigla]), juiz_prolator=JUIZES_PROLATORES[sigla],
     )
     assert isinstance(df, pd.DataFrame)
 
@@ -92,6 +115,58 @@ def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla, comarca, tmp_p
     indexados = {campo: valor for campo, valor in pedido.items() if campo.startswith("dados.comarcas")}
     assert indexados == ({"dados.comarcas[0].cdComarca": str(COMARCAS[sigla])} if comarca else {})
     assert pedido["cdComarca"] == ""
+
+
+@pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
+@responses.activate
+def test_relator_e_juiz_prolator_vao_nos_campos_indexados_que_o_portal_filtra(sigla, tmp_path):
+    """Uma pessoa por item indexado, com o id nos dois códigos; as caixas de digitação vão vazias.
+
+    É o campo que o formulário monta ao escolher a pessoa no popup
+    (``property="dados.agentes"`` e ``"dados.juizesProlatores"``). Ao vivo, em
+    17/12/2026, no TJSP: o relator em ``dados.agentes[0].codigoTr`` levou a
+    busca de 19.168 a 12 acórdãos, e dois relatores somaram os dois totais.
+    """
+    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
+    responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
+    responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
+    (relator_1, relator_2), juiz = RELATORES[sigla], JUIZES_PROLATORES[sigla]
+
+    # O CSV com espaço depois da vírgula vira os mesmos dois itens.
+    jus.scraper(sigla, sleep_time=0, download_path=str(tmp_path)).cjsg(
+        "dano moral", paginas=1, relator=f"{relator_1}, {relator_2}", juiz_prolator=juiz,
+    )
+
+    (pedido,) = [corpo_form_enviado(r) for r in chamadas_para("resultadoCompleta.do")]
+    indexados = {campo: valor for campo, valor in pedido.items() if "[" in campo}
+    assert indexados == {
+        "dados.agentes[0].codigoCr": relator_1,
+        "dados.agentes[0].codigoTr": relator_1,
+        "dados.agentes[1].codigoCr": relator_2,
+        "dados.agentes[1].codigoTr": relator_2,
+        "dados.juizesProlatores[0].codigoJuizCr": juiz,
+        "dados.juizesProlatores[0].codigoJuizTr": juiz,
+    }
+    caixas = ("codigoCr", "codigoTr", "nmAgente", "codigoJuizCr", "codigoJuizTr", "nmJuiz")
+    assert {campo: pedido[campo] for campo in caixas} == dict.fromkeys(caixas, "")
+    # Os contadores da seleção, como o navegador os manda.
+    contadores = ("contadoragente", "contadorMaioragente", "contadorjuizProlator", "contadorMaiorjuizProlator")
+    assert [pedido[campo] for campo in contadores] == ["2", "2", "1", "1"]
+
+
+@pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
+@responses.activate
+def test_sem_pessoa_nenhum_campo_indexado_de_pessoa(sigla, tmp_path):
+    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
+    responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
+    responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
+
+    jus.scraper(sigla, sleep_time=0, download_path=str(tmp_path)).cjsg("dano moral", paginas=1)
+
+    (pedido,) = [corpo_form_enviado(r) for r in chamadas_para("resultadoCompleta.do")]
+    assert not [campo for campo in pedido if campo.startswith(("dados.agentes", "dados.juizesProlatores"))]
 
 
 class _Janela(TypedDict):

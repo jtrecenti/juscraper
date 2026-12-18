@@ -132,7 +132,9 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     """
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
-    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("ementa", "classe", "assunto", "comarca", "orgao_julgador")
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = (
+        "ementa", "classe", "assunto", "comarca", "orgao_julgador", "relator", "juiz_prolator",
+    )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
     baixar_sg: bool = True
@@ -164,7 +166,7 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
     """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` até 120 caracteres e ``fonte``."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
-    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara")
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara", "relator")
 
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 

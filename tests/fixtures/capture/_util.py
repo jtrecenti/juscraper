@@ -93,6 +93,37 @@ def _comarca_indexada(comarca: str) -> dict[str, str]:
     return {"dados.comarcas[0].cdComarca": comarca} if comarca else {}
 
 
+def _campos_de_pessoa(relator: tuple[str, ...], juiz_prolator: tuple[str, ...]) -> dict[str, str]:
+    """Campos de relator e juiz prolator no ``cjsg`` do eSAJ, um item indexado por id.
+
+    Literal de propósito, como :func:`_comarca_indexada`: o nome do campo é o
+    do formulário (``property`` do popup e os ``bindings`` dele). Os
+    contadores dizem quantas pessoas foram escolhidas, as caixas de digitação
+    vão vazias, e o raspador manda o mesmo id nos dois códigos da pessoa (o do
+    Tribunal e o do Colégio Recursal).
+    """
+    return {
+        "agenteSelectedEntitiesList": "",
+        "contadoragente": str(len(relator)),
+        "contadorMaioragente": str(len(relator)),
+        "codigoCr": "",
+        "codigoTr": "",
+        "nmAgente": "",
+        **{f"dados.agentes[{i}].{c}": id_ for i, id_ in enumerate(relator) for c in ("codigoCr", "codigoTr")},
+        "juizProlatorSelectedEntitiesList": "",
+        "contadorjuizProlator": str(len(juiz_prolator)),
+        "contadorMaiorjuizProlator": str(len(juiz_prolator)),
+        "codigoJuizCr": "",
+        "codigoJuizTr": "",
+        "nmJuiz": "",
+        **{
+            f"dados.juizesProlatores[{i}].{c}": id_
+            for i, id_ in enumerate(juiz_prolator)
+            for c in ("codigoJuizCr", "codigoJuizTr")
+        },
+    }
+
+
 def make_esaj_body(
     pesquisa: str,
     *,
@@ -104,6 +135,8 @@ def make_esaj_body(
     assunto: str = "",
     comarca: str = "",
     orgao_julgador: str = "",
+    relator: tuple[str, ...] = (),
+    juiz_prolator: tuple[str, ...] = (),
     data_julgamento_inicio: str = "",
     data_julgamento_fim: str = "",
     data_publicacao_inicio: str = "",
@@ -125,18 +158,7 @@ def make_esaj_body(
         "dados.buscaEmenta": ementa,
         "dados.nuProcOrigem": numero_recurso,
         "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": "0",
-        "contadorMaioragente": "0",
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": "0",
-        "contadorMaiorjuizProlator": "0",
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
+        **_campos_de_pessoa(relator, juiz_prolator),
         "classesTreeSelection.values": classe,
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
@@ -172,6 +194,8 @@ def make_tjsp_cjsg_body(
     assunto: str = "",
     comarca: str = "",
     orgao_julgador: str = "",
+    relator: tuple[str, ...] = (),
+    juiz_prolator: tuple[str, ...] = (),
     data_inicio: str = "",
     data_fim: str = "",
 ) -> dict:
@@ -191,18 +215,7 @@ def make_tjsp_cjsg_body(
         "dados.buscaEmenta": ementa,
         "dados.nuProcOrigem": numero_recurso,
         "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": "0",
-        "contadorMaioragente": "0",
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": "0",
-        "contadorMaiorjuizProlator": "0",
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
+        **_campos_de_pessoa(relator, juiz_prolator),
         "classesTreeSelection.values": classe,
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
