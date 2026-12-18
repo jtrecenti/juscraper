@@ -164,8 +164,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   Backend: ``varasTreeSelection.values`` (CSV).
                 * ``relator`` (int | str | list[int | str] | None): id(s) do
                   magistrado que deu a sentença, a coluna ``id`` de
-                  ``listar_relatores(grau="1")``; com lista, soma as decisões
-                  de cada um. Backend: ``dadosConsulta.agentes[<i>].cdAgente``.
+                  ``listar_relatores(grau="1")``; com lista, traz as decisões
+                  de qualquer um deles. Backend: ``dadosConsulta.agentes[<i>].cdAgente``.
                 * ``id_processo`` (str | None): Número CNJ formatado para
                   filtrar uma instância especifica. Normalizado via
                   :func:`clean_cnj` antes do envio.

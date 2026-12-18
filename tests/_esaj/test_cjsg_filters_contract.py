@@ -133,8 +133,9 @@ def test_relator_e_juiz_prolator_vao_nos_campos_indexados_que_o_portal_filtra(si
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
     (relator_1, relator_2), juiz = RELATORES[sigla], JUIZES_PROLATORES[sigla]
 
+    # O CSV com espaço depois da vírgula vira os mesmos dois itens.
     jus.scraper(sigla, sleep_time=0, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, relator=[relator_1, relator_2], juiz_prolator=juiz,
+        "dano moral", paginas=1, relator=f"{relator_1}, {relator_2}", juiz_prolator=juiz,
     )
 
     (pedido,) = [corpo_form_enviado(r) for r in chamadas_para("resultadoCompleta.do")]
@@ -149,6 +150,9 @@ def test_relator_e_juiz_prolator_vao_nos_campos_indexados_que_o_portal_filtra(si
     }
     caixas = ("codigoCr", "codigoTr", "nmAgente", "codigoJuizCr", "codigoJuizTr", "nmJuiz")
     assert {campo: pedido[campo] for campo in caixas} == dict.fromkeys(caixas, "")
+    # Os contadores da seleção, como o navegador os manda.
+    contadores = ("contadoragente", "contadorMaioragente", "contadorjuizProlator", "contadorMaiorjuizProlator")
+    assert [pedido[campo] for campo in contadores] == ["2", "2", "1", "1"]
 
 
 @pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])

@@ -121,7 +121,8 @@ No eSAJ, os filtros de pessoa recebem o id interno, e não o nome. A lista
 de ids vem de `listar_relatores()` (no `cjpg` do TJSP e do TJMS,
 `listar_relatores(grau="1")`) e de `listar_juizes_prolatores()`, com as
 colunas `id` e `nome`, como `listar_classes()` para `classe`. Os filtros
-aceitam um id ou uma lista, e a lista soma as decisões de cada pessoa:
+aceitam um id ou uma lista, e a lista traz as decisões de qualquer uma
+das pessoas:
 
 ```python
 tjsp = jus.scraper("tjsp")

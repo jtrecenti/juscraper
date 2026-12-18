@@ -224,7 +224,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   interno(s) do órgão julgador.
                 * ``relator`` (int | str | list[int | str] | None): id(s) do
                   relator, a coluna ``id`` de :meth:`listar_relatores`; com
-                  lista, soma as decisões de cada um. O mesmo id vale em
+                  lista, traz as decisões de qualquer um deles. O mesmo id vale em
                   segundo grau e no colégio recursal.
                 * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
                   do juiz de primeiro grau que deu a decisão recorrida, a

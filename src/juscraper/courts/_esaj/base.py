@@ -576,7 +576,7 @@ class EsajSearchScraper(HTTPScraper):
                   ``secoesTreeSelection.values`` (CSV).
                 * ``relator`` (int | str | list[int | str] | None): id(s) do
                   relator, a coluna ``id`` de :meth:`listar_relatores`; com
-                  lista, soma as decisões de cada um. Backend:
+                  lista, traz as decisões de qualquer um deles. Backend:
                   ``dados.agentes[<i>].codigoTr`` e ``.codigoCr``.
                 * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
                   do juiz de primeiro grau que deu a decisão recorrida, a

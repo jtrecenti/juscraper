@@ -117,7 +117,7 @@ class FiltrosDePessoaEsaj:
         ))
 
     def test_filtro_relator(self, scraper: EsajSearchScraper) -> None:
-        """A página 1 traz só o relator pedido, e dois relatores somam os dois totais."""
+        """A página 1 traz só o relator pedido, e dois relatores (de pessoas diferentes) somam os dois totais."""
         (id_1, nome_1), (id_2, _) = self.relatores
         n_1, n_2 = self._contar(scraper, relator=id_1), self._contar(scraper, relator=id_2)
         assert n_1 > 0

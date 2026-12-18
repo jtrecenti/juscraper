@@ -57,13 +57,20 @@ class PopupDePessoas:
         Cada item leva o id em todos os campos de código (ver o docstring do
         módulo). Sem id, nenhum campo vai, como no navegador.
         """
-        if not ids:
-            return {}
         return {
             f"{self.propriedade}[{i}].{campo}": id_
-            for i, id_ in enumerate(ids.split(","))
+            for i, id_ in enumerate(_itens(ids))
             for campo in self.codigos
         }
+
+    def contador(self, ids: str | None) -> str:
+        """``contador<tag>`` do formulário: quantas pessoas foram escolhidas, como o navegador manda."""
+        return str(len(_itens(ids)))
+
+
+def _itens(ids: str | None) -> list[str]:
+    """Os ids do CSV de :data:`IdFiltro`, sem espaços e sem itens vazios (``"14563, 10145"``)."""
+    return [id_.strip() for id_ in (ids or "").split(",") if id_.strip()]
 
 
 RELATORES_CJSG = PopupDePessoas(
