@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
-from tests.tjes.test_cjsg_contract import _add_page
+from tests.tjes.test_cjsg_contract import BASE, _add_page
 
 
 @responses.activate
@@ -176,7 +176,7 @@ def test_busca_exata_poe_o_termo_entre_aspas(metodo):
     """``busca_exata`` põe o termo entre aspas, como o portal; ``exact_match`` zerava a busca."""
     responses.add(
         responses.GET,
-        "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search",
+        BASE,
         body=load_sample("tjes", f"{metodo}/no_results.json"),
         status=200,
         content_type="application/json",

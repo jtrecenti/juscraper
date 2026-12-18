@@ -15,6 +15,14 @@ RESULTS_PER_PAGE = 10
 _RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
 
 
+def _lista_de_nomes(valor: str | None) -> list[str] | str:
+    # O formulário manda a seleção de classe, órgão, relator e colegiado como
+    # lista de nomes (``converterListas`` do ``index.js`` devolve o ``label`` de
+    # cada opção). O texto solto, nome ou ``_id``, o servidor ignora e devolve a
+    # busca sem o filtro; a lista com o ``_id`` dá 0 (17/12/2026).
+    return [valor] if valor else ""
+
+
 def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
     """Monta o corpo JSON da busca de jurisprudência do TJRN.
 
@@ -32,22 +40,15 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
     """
     pesquisa = inp.pesquisa
 
-    def nomes(valor: str | None) -> list[str] | str:
-        # O formulário manda a seleção destes quatro campos como lista de nomes
-        # (``converterListas`` do ``index.js`` devolve o ``label`` de cada opção).
-        # O texto solto, nome ou ``_id``, o servidor ignora e devolve a busca sem
-        # o filtro; a lista com o ``_id`` dá 0 (17/12/2026).
-        return [valor] if valor else ""
-
     return {
         "jurisprudencia": {
             "ementa": pesquisa if inp.buscar_em == "ementa" else "",
             "inteiro_teor": pesquisa if inp.buscar_em == "inteiro_teor" else "",
             "nr_processo": inp.numero_processo or "",
-            "id_classe_judicial": nomes(inp.id_classe),
-            "id_orgao_julgador": nomes(inp.id_orgao_julgador),
-            "id_relator": nomes(inp.id_relator),
-            "id_colegiado": nomes(inp.id_colegiado),
+            "id_classe_judicial": _lista_de_nomes(inp.id_classe),
+            "id_orgao_julgador": _lista_de_nomes(inp.id_orgao_julgador),
+            "id_relator": _lista_de_nomes(inp.id_relator),
+            "id_colegiado": _lista_de_nomes(inp.id_colegiado),
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": inp.data_julgamento_inicio or "",

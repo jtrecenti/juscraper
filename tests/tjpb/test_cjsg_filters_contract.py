@@ -87,24 +87,3 @@ def test_cjsg_all_filters_land_in_body(mocker):
         },
         "page": 1,
     }
-
-
-@responses.activate
-def test_numero_processo_vai_no_campo_que_o_portal_filtra(mocker):
-    """``numero_processo`` vai em ``nr_processo``; ``nr_rocesso`` o servidor ignora."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=load_sample("tjpb", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-    )
-
-    jus.scraper("tjpb").cjsg("dano moral", paginas=1, numero_processo="0815435-18.2022.8.15.0001")
-
-    busca = next(c for c in responses.calls if c.request.method == "POST")
-    filtros = corpo_json_enviado(busca.request)["jurisprudencia"]
-    assert filtros["nr_processo"] == "0815435-18.2022.8.15.0001"
-    assert "nr_rocesso" not in filtros

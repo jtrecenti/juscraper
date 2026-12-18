@@ -78,9 +78,9 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     @field_validator("id_classe", "id_orgao_julgador", "id_relator", "id_colegiado")
     @classmethod
     def _nome_e_nao_id(cls, valor: str | None) -> str | None:
-        # Apesar do prefixo ``id_``, o portal filtra pelo nome, como as colunas o
-        # trazem; um id numerico (ou o ``_id`` do Elasticsearch) devolve 0
-        # resultados sem erro (17/12/2026). Nome de uma palavra so nao tem digito.
+        # Apesar do prefixo ``id_``, o portal filtra pelo nome (ver
+        # ``download._lista_de_nomes``). Nome de uma palavra so nao tem digito;
+        # o id numerico e o ``_id`` do Elasticsearch, em geral, tem.
         if valor and not any(c.isspace() for c in valor.strip()) and any(c.isdigit() for c in valor):
             raise ValueError(
                 "o portal filtra pelo nome, como as colunas classe, orgao_julgador, relator e "

@@ -108,12 +108,10 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
 def test_aspas_do_valor_vao_escapadas(mocker):
     """As aspas do valor, como a faceta as mostra, vão escapadas; cruas, a busca voltava vazia."""
     mocker.patch("time.sleep")
-    responses.add(
-        responses.GET, BASE_URL, body=load_sample("stm", "processos/single_page.html"),
-        content_type="text/html; charset=UTF-8",
-    )
+    assunto = '"LAVAGEM" OU OCULTAÇÃO DE BENS'
+    _add("single_page.html", assunto=assunto)
 
-    jus.scraper("stm").listar_processos(assunto='"LAVAGEM" OU OCULTAÇÃO DE BENS')
+    jus.scraper("stm").listar_processos(assunto=assunto)
 
     assert params_enviados(responses.calls[0].request)["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
 
