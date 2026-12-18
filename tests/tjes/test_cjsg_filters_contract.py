@@ -129,20 +129,20 @@ def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
 
 
 @pytest.mark.parametrize(
-    ("core", "filtro"),
+    ("core", "filtro", "valor"),
     [
-        ("legado", {"classe": "Apelação Cível"}),
-        ("legado", {"assunto": "Indenização por Dano Moral"}),
-        ("legado", {"jurisdicao": "Turma Recursal"}),
-        ("turma_recursal_legado", {"assunto": "Indenização por Dano Moral"}),
-        ("turma_recursal_legado", {"jurisdicao": "Turma Recursal"}),
+        ("legado", "classe", "Apelação Cível"),
+        ("legado", "assunto", "Indenização por Dano Moral"),
+        ("legado", "jurisdicao", "Turma Recursal"),
+        ("turma_recursal_legado", "assunto", "Indenização por Dano Moral"),
+        ("turma_recursal_legado", "jurisdicao", "Turma Recursal"),
     ],
 )
 @responses.activate
-def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro):
+def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro, valor):
     """O core legado não tem o campo, e o Solr trataria o valor como busca no texto."""
-    with pytest.raises(ValidationError, match=f"{next(iter(filtro))} nao existe"):
-        jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **filtro)
+    with pytest.raises(ValidationError, match=f"{filtro} nao existe"):
+        jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor})
     assert len(responses.calls) == 0
 
 

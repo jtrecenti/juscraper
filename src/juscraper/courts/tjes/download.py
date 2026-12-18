@@ -13,7 +13,7 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse
-from .schemas import InputCJPGTJES, InputCJSGTJES
+from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -22,28 +22,6 @@ DEFAULT_PER_PAGE = 20
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
-
-# Filtro do schema -> parâmetro do Solr. Só vai o que o schema do endpoint tem
-# (``jurisdicao`` só existe no cjsg, ``comarca`` só no cjpg) e que veio preenchido.
-_PARAMETRO_DO_FILTRO = {
-    "relator": "magistrado",
-    "orgao_julgador": "orgao_julgador",
-    "classe": "classe_judicial",
-    "jurisdicao": "jurisdicao",
-    "comarca": "comarca",
-    "assunto": "lista_assunto",
-    "ordenacao": "sort",
-}
-# Os cores legados guardam o relator em outro campo, como no ``getRealFieldName``
-# do portal (``assets/ConsultasPublicas-*.js``), e o ``turma_recursal_legado``,
-# a classe. Com o campo dos cores novos, o valor virava busca no texto: em
-# 18/12/2026, "ADALTO DIAS TRISTÃO" no ``legado`` deu 7 de 50 linhas dele, e
-# por ``nome_desembargador``, 50 de 50; "Embargos de Declaração" no
-# ``turma_recursal_legado`` deu 34, todos da classe, por ``classe_processo``.
-_PARAMETRO_NO_CORE = {
-    "legado": {"relator": "nome_desembargador"},
-    "turma_recursal_legado": {"relator": "nome_juiz", "classe": "classe_processo"},
-}
 
 
 def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
@@ -77,9 +55,12 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         params["dataIni"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         params["dataFim"] = inp.data_julgamento_fim
-    for filtro, parametro in (_PARAMETRO_DO_FILTRO | _PARAMETRO_NO_CORE.get(core, {})).items():
-        if valor := getattr(inp, filtro, None):
-            params[parametro] = valor
+    # Só os filtros do core: o schema recusa o que ele não tem.
+    for filtro, campo in CAMPOS_POR_CORE[core].items():
+        if valor := getattr(inp, filtro):
+            params[campo] = valor
+    if inp.ordenacao:
+        params["sort"] = inp.ordenacao
     return params
 
 

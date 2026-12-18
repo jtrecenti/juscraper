@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from juscraper.courts.tjes.schemas import (
+    CAMPOS_POR_CORE,
     ORDENACOES_POR_CORE,
     InputCJPGTJES,
     InputCJSGTJES,
@@ -47,27 +48,19 @@ def test_tjes_cjsg_core_de_segundo_grau_passa(core):
     assert InputCJSGTJES(pesquisa="x", core=core).core == core
 
 
-def test_tjes_cjsg_core_legado_recusa_os_filtros_que_nao_tem():
-    with pytest.raises(ValidationError, match=r"classe, assunto nao existe\(m\) no core 'legado'"):
-        InputCJSGTJES(pesquisa="x", core="legado", classe="Apelação Cível", assunto="Dano Moral")
-    with pytest.raises(ValidationError, match=r"jurisdicao nao existe\(m\) no core 'turma_recursal_legado'"):
-        InputCJSGTJES(pesquisa="x", core="turma_recursal_legado", classe="Recurso Inominado", jurisdicao="j")
+@pytest.mark.parametrize("core", sorted(CAMPOS_POR_CORE.keys() - {"pje1g"}))
+@pytest.mark.parametrize("filtro", ["relator", "orgao_julgador", "classe", "assunto", "jurisdicao"])
+def test_tjes_cjsg_aceita_so_os_filtros_do_core(core, filtro):
+    """O filtro que o core não tem viraria busca no texto no Solr; o schema o recusa."""
+    if filtro in CAMPOS_POR_CORE[core]:
+        assert getattr(InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, filtro: "v"}), filtro) == "v"
+    else:
+        with pytest.raises(ValidationError, match=rf"{filtro} nao existe\(m\) no core '{core}'"):
+            InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, filtro: "v"})
 
 
-@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
-def test_tjes_cjsg_core_legado_aceita_relator_e_orgao(core):
-    inp = InputCJSGTJES(pesquisa="x", core=core, relator="FULANO", orgao_julgador="SEGUNDA CÂMARA CÍVEL")
-    assert (inp.relator, inp.orgao_julgador) == ("FULANO", "SEGUNDA CÂMARA CÍVEL")
-    assert InputCJSGTJES(pesquisa="x", core="turma_recursal_legado", classe="Recurso Inominado").classe
-
-
-@pytest.mark.parametrize("core", ["pje2g", "pje2g_mono"])
-def test_tjes_cjsg_core_pje_aceita_todos_os_filtros(core):
-    inp = InputCJSGTJES(pesquisa="x", core=core, classe="c", assunto="a", jurisdicao="j")
-    assert (inp.classe, inp.assunto, inp.jurisdicao) == ("c", "a", "j")
-
-
-def test_tjes_comarca_so_no_cjpg():
-    assert InputCJPGTJES(pesquisa="x", comarca="Vitória").comarca == "Vitória"
-    with pytest.raises(ValidationError, match="comarca"):
-        InputCJSGTJES.model_validate({"pesquisa": "x", "comarca": "Vitória"})
+def test_tjes_campos_por_core_sao_campos_do_schema():
+    """Toda chave de ``CAMPOS_POR_CORE`` é campo do schema que consulta o core."""
+    for core, campos in CAMPOS_POR_CORE.items():
+        schema = InputCJPGTJES if core == "pje1g" else InputCJSGTJES
+        assert set(campos) <= set(schema.model_fields), core

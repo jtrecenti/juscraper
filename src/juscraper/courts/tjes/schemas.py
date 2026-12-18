@@ -63,20 +63,30 @@ OrdenacaoCJSG = Literal[
 ]
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
-# Filtros que os cores legados nao tem (o portal so oferece relator e orgao
-# julgador neles, ``getFieldOrder`` de ``assets/ConsultasPublicas-*.js``): o
-# Solr trata o parametro desconhecido como busca no texto. Em 18/12/2026, com
-# "dano moral" no ``legado`` (38.482), ``classe_judicial=Apelação Cível`` deu
-# 12.926 e ``lista_assunto`` 2.629, sem coluna que os conferisse. A classe do
-# ``turma_recursal_legado`` filtra pelo ``classe_processo`` (``tjes.download``).
-_SEM_CAMPO_NOS_LEGADOS: dict[str, tuple[str, ...]] = {
-    "legado": ("classe", "assunto", "jurisdicao"),
-    "turma_recursal_legado": ("assunto", "jurisdicao"),
+# Filtro do schema -> campo do Solr em cada core. O filtro que o core nao tem
+# fica de fora: o Solr trata o parametro desconhecido como busca no texto, e o
+# schema o recusa. Os cores legados guardam o relator (e o
+# ``turma_recursal_legado``, a classe) em outro campo, como no
+# ``getRealFieldName`` do portal (``assets/ConsultasPublicas-*.js``). Em
+# 18/12/2026, com "dano moral" no ``legado`` (38.482), "ADALTO DIAS TRISTÃO" em
+# ``magistrado`` deu 7 de 50 linhas dele, e em ``nome_desembargador``, 50 de
+# 50; ``classe_judicial=Apelação Cível`` deu 12.926, sem filtrar. No
+# ``turma_recursal_legado``, ``classe_processo=Embargos de Declaração`` deu 34,
+# todos da classe. As colunas de cada core estao em ``tjes.parse._CAMPOS_POR_CORE``.
+_CAMPOS_PJE = {
+    "relator": "magistrado",
+    "orgao_julgador": "orgao_julgador",
+    "classe": "classe_judicial",
+    "assunto": "lista_assunto",
 }
-_FILTROS_DOS_LEGADOS = {
-    "legado": ("relator", "orgao_julgador"),
-    "turma_recursal_legado": ("relator", "orgao_julgador", "classe"),
+CAMPOS_POR_CORE: dict[str, dict[str, str]] = {
+    "pje1g": _CAMPOS_PJE | {"comarca": "comarca"},
+    "pje2g": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
+    "pje2g_mono": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
+    "legado": {"relator": "nome_desembargador", "orgao_julgador": "orgao_julgador"},
+    "turma_recursal_legado": {"relator": "nome_juiz", "orgao_julgador": "orgao_julgador", "classe": "classe_processo"},
 }
+_FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto", "jurisdicao")
 
 
 class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -152,11 +162,12 @@ class InputCJSGTJES(_InputFiltrosTJES):
 
     @model_validator(mode="after")
     def _filtros_do_core(self) -> InputCJSGTJES:
-        sem_campo = [campo for campo in _SEM_CAMPO_NOS_LEGADOS.get(self.core, ()) if getattr(self, campo)]
+        campos = CAMPOS_POR_CORE[self.core]
+        sem_campo = [filtro for filtro in _FILTROS_DO_CJSG if getattr(self, filtro) and filtro not in campos]
         if sem_campo:
             raise ValueError(
                 f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
-                f"Filtros do core: {', '.join(_FILTROS_DOS_LEGADOS[self.core])}."
+                f"Filtros do core: {', '.join(campos)}."
             )
         return self
 
