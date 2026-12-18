@@ -54,11 +54,12 @@ class SelecaoMultipla:
         caixas de digitação vazias e, por fim, os campos indexados.
         """
         contador = str(len(_itens(ids)))
+        caixas = dict.fromkeys(self.campos, "")
         return {
             f"{self.tag}SelectedEntitiesList": "",
             f"contador{self.tag}": contador,
             f"contadorMaior{self.tag}": contador,
-            **dict.fromkeys(self.campos, ""),
+            **caixas,
             **self.campos_indexados(ids),
         }
 
