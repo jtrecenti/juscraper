@@ -1,5 +1,5 @@
 """Os cinco portais eSAJ puros recebem o mesmo formulário e selecionam a aba de monocráticas."""
-from typing import Any, TypedDict
+from typing import TypedDict
 
 import pandas as pd
 import pytest
@@ -80,9 +80,8 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     base = PORTAIS[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     mocker.patch("time.sleep")
-    filtros: dict[str, Any] = dict(_ALL_FILTERS)
     expected_body = make_esaj_body(
-        pesquisa="dano moral", **filtros, comarca=COMARCAS[sigla],
+        pesquisa="dano moral", **_ALL_FILTERS, comarca=COMARCAS[sigla],
         relator=RELATORES[sigla], juiz_prolator=(JUIZES_PROLATORES[sigla],),
     )
     responses.add(
@@ -103,7 +102,7 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     )
 
     df = jus.scraper(sigla, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, **filtros, comarca=list(COMARCAS[sigla]),
+        "dano moral", paginas=1, **_ALL_FILTERS, comarca=list(COMARCAS[sigla]),
         relator=list(RELATORES[sigla]), juiz_prolator=JUIZES_PROLATORES[sigla],
     )
     assert isinstance(df, pd.DataFrame)

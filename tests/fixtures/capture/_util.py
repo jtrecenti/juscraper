@@ -97,52 +97,37 @@ def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     return dest
 
 
-def _campos_de_comarca(comarca: tuple[str, ...]) -> dict[str, str]:
-    """Campos de comarca no ``cjsg`` do eSAJ, um item indexado por id (#1098).
+def _selecao(tag: str, propriedade: str, codigos: tuple[str, ...], nome: str, ids: tuple[str, ...]) -> dict[str, str]:
+    """O bloco de um campo de seleção múltipla do ``cjsg`` do eSAJ, um item indexado por id.
 
-    Literal de propósito, e não importado do raspador: o contrato confere o
-    nome do campo contra o formulário do portal. Os contadores dizem quantas
-    comarcas foram escolhidas, como o navegador (``0`` sem comarca), e
-    ``cdComarca``, a caixa de digitação que o servidor ignora, vai vazia.
+    Os nomes vêm escritos por extenso em quem chama, e não importados do
+    raspador: o contrato confere o nome do campo contra o formulário do portal
+    (``id``, ``property`` e ``bindings`` do ``spwInputSelect``). Os contadores
+    dizem quantos itens foram escolhidos, como o navegador (``0`` sem item); as
+    caixas de digitação, que o servidor ignora, vão vazias; cada item leva o id
+    em todos os códigos (na pessoa, o do Tribunal e o do Colégio Recursal).
     """
     return {
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": str(len(comarca)),
-        "contadorMaiorcomarca": str(len(comarca)),
-        "cdComarca": "",
-        "nmComarca": "",
-        **{f"dados.comarcas[{i}].cdComarca": id_ for i, id_ in enumerate(comarca)},
+        f"{tag}SelectedEntitiesList": "",
+        f"contador{tag}": str(len(ids)),
+        f"contadorMaior{tag}": str(len(ids)),
+        **dict.fromkeys((*codigos, nome), ""),
+        **{f"{propriedade}[{i}].{c}": id_ for i, id_ in enumerate(ids) for c in codigos},
     }
 
 
-def _campos_de_pessoa(relator: tuple[str, ...], juiz_prolator: tuple[str, ...]) -> dict[str, str]:
-    """Campos de relator e juiz prolator no ``cjsg`` do eSAJ, um item indexado por id.
+def _campos_de_comarca(comarca: tuple[str, ...]) -> dict[str, str]:
+    """Campos de comarca no ``cjsg`` do eSAJ (#1098)."""
+    return _selecao("comarca", "dados.comarcas", ("cdComarca",), "nmComarca", comarca)
 
-    Literal de propósito, como :func:`_campos_de_comarca`: o nome do campo é o
-    do formulário (``property`` do popup e os ``bindings`` dele). Os
-    contadores dizem quantas pessoas foram escolhidas, as caixas de digitação
-    vão vazias, e o raspador manda o mesmo id nos dois códigos da pessoa (o do
-    Tribunal e o do Colégio Recursal).
-    """
+
+def _campos_de_pessoa(relator: tuple[str, ...], juiz_prolator: tuple[str, ...]) -> dict[str, str]:
+    """Campos de relator e juiz prolator no ``cjsg`` do eSAJ."""
     return {
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": str(len(relator)),
-        "contadorMaioragente": str(len(relator)),
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        **{f"dados.agentes[{i}].{c}": id_ for i, id_ in enumerate(relator) for c in ("codigoCr", "codigoTr")},
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": str(len(juiz_prolator)),
-        "contadorMaiorjuizProlator": str(len(juiz_prolator)),
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
-        **{
-            f"dados.juizesProlatores[{i}].{c}": id_
-            for i, id_ in enumerate(juiz_prolator)
-            for c in ("codigoJuizCr", "codigoJuizTr")
-        },
+        **_selecao("agente", "dados.agentes", ("codigoCr", "codigoTr"), "nmAgente", relator),
+        **_selecao(
+            "juizProlator", "dados.juizesProlatores", ("codigoJuizCr", "codigoJuizTr"), "nmJuiz", juiz_prolator,
+        ),
     }
 
 

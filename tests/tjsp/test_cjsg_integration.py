@@ -8,12 +8,13 @@ módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
 """
 import re
-from typing import Any
+from functools import partial
 
 import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._cjsg_integracao import conferir_filtro_de_lista
 
 NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
@@ -119,33 +120,15 @@ class TestCJSGIntegration:
         assert isinstance(results, pd.DataFrame)
 
     def test_cjsg_comarca_filtra(self):
-        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos).
-
-        A contagem vem antes da busca, e a busca para na página 1: com o defeito
-        de volta, o teste falha sem baixar as ~1.900 páginas do estado.
-        """
-        filtros: dict[str, Any] = {
-            'assunto': 3608,
-            'data_julgamento_inicio': '01/01/2025',
-            'data_julgamento_fim': '31/12/2025',
-        }
-        n_brodowski = self.scraper.cjsg('', comarca=94, count_only=True, **filtros)
-        assert 0 < n_brodowski < 100
-        df = self.scraper.cjsg('', comarca=94, paginas=1, **filtros)
-        assert set(df['comarca']) == {'Brodowski'}
-
-    def test_cjsg_duas_comarcas_somam(self):
-        """Brodowski (94) e Adamantina (1) somam os dois totais, e a página 1 só traz as duas."""
-        filtros: dict[str, Any] = {
-            'assunto': 3608,
-            'data_julgamento_inicio': '01/01/2025',
-            'data_julgamento_fim': '31/12/2025',
-        }
-        totais = [self.scraper.cjsg('', comarca=id_, count_only=True, **filtros) for id_ in (94, 1)]
-        assert all(totais)
-        assert self.scraper.cjsg('', comarca=[94, 1], count_only=True, **filtros) == sum(totais)
-        df = self.scraper.cjsg('', comarca=[94, 1], paginas=1, **filtros)
-        assert set(df['comarca']) <= {'Brodowski', 'Adamantina'}
+        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos); com Adamantina (1), soma."""
+        conferir_filtro_de_lista(
+            partial(
+                self.scraper.cjsg, '', assunto=3608,
+                data_julgamento_inicio='01/01/2025', data_julgamento_fim='31/12/2025',
+            ),
+            'comarca',
+            ((94, 'Brodowski'), (1, 'Adamantina')),
+        )
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):
