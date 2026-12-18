@@ -18,6 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, TxtcaptchaAusenteError
+from juscraper.courts.trf6.download import fetch_form
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
 from tests.trf6._mock import CNJS, GET_URL, POST_URL, busca, form
@@ -411,14 +412,17 @@ def test_cpopg_pagina_desconhecida_na_busca_vira_resposta_inesperada(fake_captch
     assert list(df["motivo_falha"]) == ["resposta_inesperada"]
 
 
+@responses.activate
 def test_desafio_f5_tem_mensagem_propria():
-    """A mensagem fala do desafio JavaScript do F5, não do 403 do Akamai."""
-    from juscraper.courts.trf6.download import DesafioF5Error
+    """A mensagem fala do desafio JavaScript do F5 e do que o provoca no TRF6, não do 403 do Akamai."""
+    form("cpopg/form_desafio_f5.html")
 
-    erro = DesafioF5Error("https://eproc1g.trf6.jus.br/eproc/")
-    assert isinstance(erro, BotChallengeBlockedError)
-    assert "F5" in str(erro) and "desafio JavaScript" in str(erro)
-    assert "403" not in str(erro)
+    with pytest.raises(BotChallengeBlockedError) as erro:
+        fetch_form(requests.Session())
+
+    assert "F5" in str(erro.value) and "desafio JavaScript" in str(erro.value)
+    assert "user agents de navegador" in str(erro.value)
+    assert "403" not in str(erro.value)
 
 
 @responses.activate

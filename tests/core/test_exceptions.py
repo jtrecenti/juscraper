@@ -13,6 +13,7 @@ from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     BuscaRecusadaError,
     ColetaParcialError,
+    DesafioF5Error,
     ExtraAusenteError,
     HtmlForaDosLimitesError,
     InvalidJSONResponseError,
@@ -26,7 +27,6 @@ from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNa
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.tjrs.parse import TJRSBuscaError
-from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
 
@@ -59,9 +59,10 @@ def test_waf_challenge_passa_a_propria_mensagem():
 
 
 def test_desafio_f5_passa_a_propria_mensagem():
-    erro = DesafioF5Error(URL)
+    erro = DesafioF5Error("TRF6", URL, "Confira o User-Agent.")
     (mensagem,) = erro.args
     assert mensagem.startswith(f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {URL}")
+    assert mensagem.endswith("não resolve o desafio. Confira o User-Agent.")
     assert (erro.tribunal, erro.bot_manager) == ("TRF6", "F5")
 
 
@@ -71,7 +72,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         BotChallengeBlockedError("TRF3", URL, reference="18.abc"),
         BotChallengeBlockedError("Falcao", URL, bot_manager="CloudFront", mensagem="bloqueio"),
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
-        DesafioF5Error(URL),
+        DesafioF5Error("TRF6", URL, "dica"),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         InvalidJSONResponseError(URL, 200, 1, "application/json", "[]", forma_errada=True),

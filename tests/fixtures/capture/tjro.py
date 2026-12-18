@@ -11,6 +11,10 @@ user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 ``python -m tests.fixtures.capture.tjro bloqueio`` grava só
 ``bloqueio_robotizacao.html``, a página do WAF que o portal serve com HTTP 200
 ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
+
+``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
+o desafio em JavaScript do F5 (TSPD), que o portal serve com HTTP 200 ao
+pedido com User-Agent de navegador e sem ``Referer``.
 """
 import json
 import logging
@@ -19,7 +23,8 @@ import sys
 import requests
 
 import juscraper as jus
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.anti_bot import BROWSER_HEADERS
+from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
 from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -97,9 +102,41 @@ def capture_bloqueio() -> None:
     )
 
 
+def capture_desafio() -> None:
+    """Grava ``desafio_f5.html``, o desafio em JavaScript do F5 (TSPD) no lugar do JSON.
+
+    Usa a sessão do raspador, com os cabeçalhos do ``cjsg`` menos o
+    ``Referer``: em 16/12/2026 e 18/12/2026, o portal serviu o desafio com
+    HTTP 200 a esse pedido. A página é conferida como no raspador
+    (``conferir_bloqueio``, que levanta :class:`DesafioF5Error`) antes de ser
+    gravada; o desafio não traz dado pessoal.
+
+    Raises:
+        RuntimeError: A resposta não é o desafio (JSON, ou a "Página
+            Bloqueada" do IP que passou do volume); nada é gravado.
+    """
+    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
+    cabecalhos = {"User-Agent": BROWSER_HEADERS["User-Agent"]}
+    resposta = requests.post(BASE_URL, json=payload, headers=cabecalhos, timeout=30)
+    try:
+        conferir_bloqueio(resposta)
+    except DesafioF5Error:
+        dump(samples_dir_for("tjro", "cjsg") / "desafio_f5.html", resposta.content)
+        logger.info("[tjro] wrote desafio_f5.html (bytes=%s)", len(resposta.content))
+        return
+    except BotChallengeBlockedError as erro:
+        raise RuntimeError(f"[tjro] veio a página de bloqueio, não o desafio; nada foi gravado: {erro}") from erro
+    raise RuntimeError(
+        f"[tjro] esperava o desafio do F5, veio HTTP {resposta.status_code} "
+        f"({resposta.headers.get('Content-Type')!r}); nada foi gravado"
+    )
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if sys.argv[1:] == ["bloqueio"]:
         capture_bloqueio()
+    elif sys.argv[1:] == ["desafio"]:
+        capture_desafio()
     else:
         main()

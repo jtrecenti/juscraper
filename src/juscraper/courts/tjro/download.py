@@ -3,7 +3,7 @@ import re
 
 import requests
 
-from juscraper.core.anti_bot import BROWSER_HEADERS
+from juscraper.core.anti_bot import BROWSER_HEADERS, conferir_desafio_f5
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
@@ -64,17 +64,25 @@ _DICA_DO_BLOQUEIO = (
     " pedidos. Espere antes de repetir e use retomada= para continuar a coleta sem pedir de"
     " novo as páginas já baixadas."
 )
+# O desafio em JavaScript do F5 sai para o pedido sem ``Referer`` (ver ``CJSG_HEADERS``).
+_DICA_DO_DESAFIO = (
+    "No TJRO, o desafio sai para o pedido sem o cabeçalho Referer da página do JURIS"
+    " (https://juris.tjro.jus.br/): confira se a sessão do raspador não perdeu esse cabeçalho"
+    " (juscraper.courts.tjro.download.CJSG_HEADERS)."
+)
 
 
 def conferir_bloqueio(resp: requests.Response) -> None:
-    """Levanta :class:`BotChallengeBlockedError` se a resposta for a página "STIC - Página Bloqueada".
+    """Levanta :class:`BotChallengeBlockedError` se a resposta for o desafio do F5 ou a "Página Bloqueada".
 
     Vai em ``on_response=``, para valer antes da política de novas tentativas:
-    o perfil ``cjsg`` exige JSON e repetiria o pedido ao WAF. A mensagem traz
-    o texto da página, que pede um chamado ao suporte do tribunal, o
-    support ID que ela mostra e o que fazer diante do bloqueio por volume de
-    pedidos.
+    o perfil ``cjsg`` exige JSON e repetiria o pedido ao firewall. O desafio em
+    JavaScript sai como :class:`~juscraper.core.exceptions.DesafioF5Error`,
+    com o cabeçalho que falta. A mensagem da "STIC - Página Bloqueada" traz o
+    texto da página, que pede um chamado ao suporte do tribunal, o support ID
+    que ela mostra e o que fazer diante do bloqueio por volume de pedidos.
     """
+    conferir_desafio_f5(resp, "TJRO", _DICA_DO_DESAFIO)
     if _MARCA_DO_BLOQUEIO not in resp.content:
         return
     doc = parse_html(resp.content)
@@ -187,8 +195,9 @@ def cjsg_download_manager(
             pasta e o retorno é vazio.
 
     Raises:
-        BotChallengeBlockedError: O WAF do portal serviu a página "Página
-            Bloqueada" no lugar do JSON; sem nova tentativa.
+        BotChallengeBlockedError: O firewall do portal serviu a página
+            "Página Bloqueada" ou o desafio em JavaScript do F5
+            (``DesafioF5Error``) no lugar do JSON; sem nova tentativa.
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
             janela de data) não traz ``hits.total``, ou quando uma página
             dentro do total vem sem a lista ``hits.hits``, sem decisão ou com

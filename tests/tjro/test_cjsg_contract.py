@@ -12,7 +12,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import corpo_json_enviado, load_sample, load_sample_bytes
@@ -142,3 +142,29 @@ def test_pagina_de_bloqueio_falha_na_primeira_resposta(mocker):
     assert f"Support ID: {erro.value.reference}." in mensagem
     assert "bloqueia o IP inteiro" in mensagem
     assert "retomada=" in mensagem
+
+
+@responses.activate
+def test_desafio_do_f5_falha_na_primeira_resposta(mocker):
+    """O desafio em JavaScript do F5 (HTTP 200, ``text/html``) levanta ``DesafioF5Error`` sem nova tentativa.
+
+    Antes, o perfil ``cjsg`` o tratava como corpo sem JSON, repetia o pedido ao
+    firewall e terminava em ``InvalidJSONResponseError``, que o marker
+    ``anti_bot`` não converte em xfail.
+    """
+    sleep = mocker.patch("time.sleep")
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample_bytes("tjro", "cjsg/desafio_f5.html"),
+        content_type="text/html",
+    )
+
+    with pytest.raises(DesafioF5Error) as erro:
+        jus.scraper("tjro").cjsg("dano moral", paginas=1)
+
+    assert len(responses.calls) == 1
+    sleep.assert_not_called()
+    assert (erro.value.tribunal, erro.value.bot_manager) == ("TJRO", "F5")
+    assert "Referer" in str(erro.value)
+    assert "CJSG_HEADERS" in str(erro.value)

@@ -29,12 +29,32 @@ import re
 import numpy as np
 import requests
 
+from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha
-from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
+from ...core.exceptions import CaptchaEsgotadoError, DesafioF5Error
 from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
+
+# ``DesafioF5Error`` mora em ``core.exceptions`` e continua importável daqui, onde nasceu.
+__all__ = [
+    "BASE_URL",
+    "DETALHE",
+    "GET_PATH",
+    "HEADERS",
+    "POST_PATH",
+    "DesafioF5Error",
+    "build_search_payload",
+    "extract_captcha_b64",
+    "fetch_detail",
+    "fetch_form",
+    "is_captcha_error",
+    "is_detail_page",
+    "is_search_form",
+    "solve_captcha",
+    "submit_search",
+]
 
 BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
 GET_PATH = "externo_controlador.php?acao=processo_consulta_publica"
@@ -64,29 +84,11 @@ _CAPTCHA_RE = re.compile(
     re.DOTALL,
 )
 
-# Página de desafio do F5 (TSPD), servida com HTTP 200 no lugar do formulário.
-_MARCADORES_DESAFIO_F5 = (b"/TSPD/", b'window["bobcmn"]')
-
-
-class DesafioF5Error(BotChallengeBlockedError):
-    """O bot manager F5 do TRF6 serviu, com HTTP 200, um desafio JavaScript no lugar da página.
-
-    Tratado como os demais bloqueios em :meth:`~juscraper.courts.trf6.client.TRF6Scraper.cpopg`.
-    """
-
-    def __init__(self, url: str) -> None:
-        """Guarda ``url``, com a mensagem do desafio do F5 no lugar da do 403."""
-        super().__init__(
-            "TRF6",
-            url,
-            bot_manager="F5",
-            mensagem=(
-                f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {url} no lugar da "
-                "consulta pública. O desafio sai para user agents de navegador: confira se a sessão "
-                "não recebeu um User-Agent desses, ou aguarde alguns minutos antes de tentar de novo."
-            ),
-        )
-
+# O desafio do F5 sai para user agents de navegador (ver ``HEADERS``).
+_DICA_DO_DESAFIO = (
+    "No TRF6, o desafio sai para user agents de navegador: confira se a sessão não recebeu um"
+    " User-Agent desses, ou aguarde alguns minutos antes de tentar de novo."
+)
 
 # eproc echoes captcha validation errors in a hidden textarea that JS would
 # normally pop as an alert. We sniff this on a 200 response to decide whether
@@ -97,8 +99,7 @@ _CAPTCHA_ERROR_RE = re.compile(r"captcha\)\s*incorreto", re.IGNORECASE)
 def _texto(resp: requests.Response) -> str:
     """Corpo latin-1 de ``resp``; levanta no status de erro e no desafio do F5."""
     resp.raise_for_status()
-    if all(marcador in resp.content for marcador in _MARCADORES_DESAFIO_F5):
-        raise DesafioF5Error(resp.url)
+    conferir_desafio_f5(resp, "TRF6", _DICA_DO_DESAFIO)
     return resp.content.decode("latin-1")
 
 

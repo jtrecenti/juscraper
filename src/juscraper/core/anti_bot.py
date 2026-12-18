@@ -1,4 +1,4 @@
-"""Cabeçalhos de navegador e detecção do bloqueio do bot manager da Akamai.
+"""Cabeçalhos de navegador e detecção do bloqueio dos bot managers da Akamai e do F5.
 
 Os portais atrás da Akamai seguram sem resposta, ou bloqueiam, requisições que
 não parecem de navegador. :data:`BROWSER_HEADERS` é o conjunto de cabeçalhos de
@@ -11,6 +11,10 @@ não adianta. :func:`check_bot_challenge` e :func:`guarda_akamai` reconhecem ess
 :meth:`~juscraper.core.http.HTTPScraper._request_with_retry` e levantam
 :class:`~juscraper.core.exceptions.BotChallengeBlockedError` antes das novas
 tentativas. Um 403 com outro corpo segue como erro HTTP comum.
+
+O bot manager do F5 (TSPD) desafia com HTTP 200: :func:`conferir_desafio_f5`
+reconhece a página do desafio, também no ``on_response``, e levanta
+:class:`~juscraper.core.exceptions.DesafioF5Error`.
 """
 from __future__ import annotations
 
@@ -18,7 +22,7 @@ import re
 
 import requests
 
-from .exceptions import BotChallengeBlockedError
+from .exceptions import BotChallengeBlockedError, DesafioF5Error
 
 # O portal JSF antigo do TRF3 ficava atrás do bot manager da Akamai (cookie
 # ``ak_bmsc``), que fechava a conexão das requisições sem estes cabeçalhos; os
@@ -96,3 +100,30 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
     check_bot_challenge(resp, tribunal)
     if resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content:
         raise BotChallengeBlockedError(tribunal, resp.url)
+
+
+# Marcas da página do desafio em JavaScript do F5 (TSPD), servida com HTTP 200
+# e ``text/html`` no TRF6 (15/11/2026) e no TJRO (18/12/2026). As duas juntas:
+# as páginas normais do TRF5, também atrás do F5, carregam o script
+# ``/TSPD/?type=...`` sem o ``window["bobcmn"]`` do desafio.
+MARCAS_DESAFIO_F5 = (b"/TSPD/", b'window["bobcmn"]')
+
+
+def conferir_desafio_f5(resp: requests.Response, tribunal: str, dica: str) -> None:
+    """Levanta :class:`DesafioF5Error` se a resposta for o desafio em JavaScript do F5 (TSPD).
+
+    Vai no ``on_response`` da requisição, para valer antes das novas
+    tentativas: o perfil com ``expect_json=True`` repetiria o pedido ao
+    firewall. O raspador não resolve o desafio.
+
+    Args:
+        resp: Resposta a conferir.
+        tribunal: Sigla usada na mensagem do erro.
+        dica: O que leva o portal do tribunal a desafiar e o que fazer, no fim
+            da mensagem.
+
+    Raises:
+        DesafioF5Error: A resposta é a página do desafio.
+    """
+    if all(marca in resp.content for marca in MARCAS_DESAFIO_F5):
+        raise DesafioF5Error(tribunal, resp.url, dica)
