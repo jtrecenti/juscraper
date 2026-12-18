@@ -680,7 +680,7 @@ def resposta_recusada(
     session: requests.Session,
     rotulo: str,
     chamar: Callable[[], object],
-    erro: type[PaginaInesperadaError] = PaginaInesperadaError,
+    erro: type[Exception] = PaginaInesperadaError,
     descartar: Callable[[requests.Response], bool] = lambda _resp: False,
 ) -> bytes:
     """Os bytes da resposta HTTP 200 que ``chamar`` recebe na ``session``, que o raspador precisa recusar com ``erro``.

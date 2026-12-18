@@ -296,7 +296,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
             "tjro.cjsg.orgao_julgador_colegiado",
             "tjro.cjsg.relator",
             "tjro.cjsg.tipo",
-            "tjrr.cjsg.orgao_julgador",
             "tjrs.cjsg.assunto",
             "tjrs.cjsg.classe",
             "tjrs.cjsg.orgao_julgador",
