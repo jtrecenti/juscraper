@@ -128,6 +128,21 @@ def _ler_meta(conn: sqlite3.Connection) -> dict[str, Any]:
     return {str(chave): json.loads(valor) for chave, valor in linhas}
 
 
+def metodo_da_pasta(pasta: PastaDeRetomada) -> str | None:
+    """O método que gravou a pasta (o ``metodo`` da identidade da busca); ``None`` sem banco legível."""
+    banco = Path(pasta) / BANCO
+    if not banco.is_file():
+        return None
+    try:
+        with contextlib.closing(_conectar_ro(banco)) as conn:
+            linha = conn.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()
+        identidade = json.loads(linha[0]) if linha else {}
+    except (OSError, json.JSONDecodeError, sqlite3.Error):
+        return None
+    metodo = identidade.get("metodo") if isinstance(identidade, dict) else None
+    return metodo if isinstance(metodo, str) else None
+
+
 def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     """Os ``*_fim`` preenchidos com hoje na primeira sessão da ``pasta``; vazio sem banco legível."""
     if pasta is None:

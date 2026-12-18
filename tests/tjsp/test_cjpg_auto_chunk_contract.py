@@ -1,8 +1,8 @@
 """Offline contract tests for ``auto_chunk`` em TJSP cjpg (issue #130).
 
 Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
-``id_processo`` (chave canônica do parser cjpg, vide
-``_esaj/cjpg_parse.py``).
+``cd_documento``, a decisão (#1089). Até #1089 a chave era ``id_processo``, e
+o processo com decisões em janelas diferentes ficava só com a primeira.
 """
 import warnings
 
@@ -62,7 +62,7 @@ def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
 
     def fake_parse(_path):
         counter["i"] += 1
-        return pd.DataFrame({"id_processo": [f"proc-{counter['i']}", "shared"]})
+        return pd.DataFrame({"cd_documento": [f"doc-{counter['i']}", "shared"]})
 
     download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
@@ -75,7 +75,35 @@ def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
 
     assert download.call_count == 3
     assert len(df) == 4
-    assert (df["id_processo"] == "shared").sum() == 1
+    assert (df["cd_documento"] == "shared").sum() == 1
+
+
+def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(tmp_path, mocker):
+    """Sentença num ano e embargos de declaração no outro: duas decisões, o mesmo processo (#1089)."""
+    janelas = iter([
+        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["111"]}),
+        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["222"]}),
+        pd.DataFrame({"id_processo": [], "cd_documento": []}),
+    ])
+    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
+        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+    )
+
+    assert list(df["cd_documento"]) == ["111", "222"]
+
+
+def test_auto_chunk_mantem_linhas_sem_cd_documento(tmp_path, mocker):
+    """A linha sem o identificador não repete outra: as duas ficam."""
+    janelas = iter([pd.DataFrame({"id_processo": ["a"], "cd_documento": [None]})] * 3)
+    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
+        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+    )
+
+    assert len(df) == 3
 
 
 def test_auto_chunk_default_long_window_with_paginas_raises(tmp_path):

@@ -95,7 +95,7 @@ def test_datas_de_quem_chamou_limitam_a_divisao(portal):
 
 
 def test_auto_chunk_false_para_no_teto_com_aviso(portal):
-    with pytest.warns(UserWarning, match="o portal só entrega as 1 primeiras"):
+    with pytest.warns(UserWarning, match="o portal só entrega a primeira página;"):
         df = jus.scraper("tjmt").cjsg("dano moral", auto_chunk=False)
 
     assert len(df) == 10

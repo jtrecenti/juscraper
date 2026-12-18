@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 
 from ...core.avisos import avisar
-from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
+from ...core.exceptions import ColetaParcialError
+from ...utils.params import apply_input_pipeline_search, sem_repetidos, validate_intervalo_datas
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
@@ -27,6 +28,20 @@ from .sentenca import EsajSentencaScraper
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+
+CHAVE_DA_DECISAO = "cd_documento"
+"""A coluna que identifica a decisão do cjpg: o código do documento, do link de inteiro teor (#1089).
+
+O processo (``id_processo``) não serve: um processo tem mais de uma decisão no
+cjpg (sentença e embargos de declaração, réus sentenciados em datas
+diferentes). Na medição de #1089, 530 decisões de 04/09/2023 eram de 523
+processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
+"""
+
+
+def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela do cjpg sem a linha que repete outra decisão (``cd_documento``); a linha sem ele fica."""
+    return sem_repetidos(tabela, CHAVE_DA_DECISAO)
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -129,7 +144,12 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar; se a leitura falha, ou o
+        o diretório temporário antes de retornar. Cada decisão
+        (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
+        de uma página. Sem ``paginas``, as decisões distintas são comparadas
+        com o total anunciado; se faltam, a busca é percorrida de novo (até
+        ``max_passadas``), e um ``UserWarning`` diz quantas ainda faltam depois
+        disso. Veja :meth:`cjpg_download`; se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele. Diferente do CJSG, aqui
         ``pesquisa`` aceita string vazia — o usuário pode buscar só por
@@ -141,8 +161,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a
         16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite
         :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`, uma
-        vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``,
-        e o raspador do eproc, na issue #164.
+        vez por chamada; o ``fonte`` do ``cjpg`` do TJSP busca também no eproc
+        (:meth:`~juscraper.courts.tjsp.client.TJSPScraper.cjpg`). A medição
+        está em ``docs/condutas-dos-sistemas.qmd``.
 
         Args:
             pesquisa: Termo livre buscado na decisão. Default
@@ -176,7 +197,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 * ``auto_chunk`` (bool): Default ``True``. Quando o
                   intervalo ``data_julgamento_*`` excede 1 ano,
                   divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``id_processo``. Veja a seção
+                  concatena com dedup por ``cd_documento``. Veja a seção
                   "Auto-chunking" abaixo.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
                   faz só o GET inicial, extrai o total de resultados via
@@ -184,8 +205,26 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   ``pd.DataFrame``. Útil pra estimar wall-clock antes de
                   coleta longa (issue #92). Com ``auto_chunk=True`` +
                   janela > 1 ano, itera janelas disjuntas e soma —
-                  soma bruta (sem dedup por ``id_processo``). ``paginas``
+                  soma bruta (sem dedup por ``cd_documento``). ``paginas``
                   e ignorado (emite ``UserWarning``).
+                * ``max_passadas`` (int): Default ``3``, de 1 a 10. Na busca
+                  inteira (sem ``paginas``, ``retomada`` nem ``count_only``),
+                  as decisões distintas (``cd_documento``) são comparadas com
+                  o total anunciado; se faltam, a busca é aberta e percorrida
+                  de novo, até chegar ao total, até uma passada inteira não
+                  trazer nada novo ou até ``max_passadas`` passadas, contando
+                  a primeira. Com a conta fechada na primeira, não há nova
+                  passada. ``1`` desliga as novas passadas. O portal embaralha
+                  a ordem das sentenças entre as páginas (#1089).
+                * ``tentativas_no_zero`` (int): Default ``5``, de 1 a 10.
+                  Consultas à busca que volta "Não foi encontrado nenhum
+                  resultado", contando a primeira, em todos os caminhos
+                  (também ``paginas``, ``retomada`` e ``count_only``). A
+                  segunda sai 10 s depois, e as seguintes, com pausas de 30,
+                  60, 90 s, enquanto a busca volta zero. Se o último zero
+                  chega demorado (25 s ou mais, o tempo estourado do
+                  portal), emite ``UserWarning``. ``1`` desliga a
+                  confirmação (#1089).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -238,7 +277,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
             :class:`~juscraper.schemas.AutoChunkMixin`) e o intervalo
             ``data_julgamento_*`` exceder 1 ano, a busca é dividida em
             janelas internas, baixadas e concatenadas com dedup por
-            ``id_processo``. Janela que falha levanta
+            ``cd_documento`` (antes, ``id_processo``, que deixava só a primeira
+            decisão do processo com decisões em janelas diferentes). Janela que falha levanta
             :class:`~juscraper.core.exceptions.ColetaParcialError`, com as
             janelas que passaram em ``.resultado``. ``auto_chunk=True`` + ``paginas != None``
             em janela > 1 ano e :class:`ValueError`.
@@ -248,7 +288,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         return self._run_search(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
-            dedup_key="id_processo",
+            dedup_key=CHAVE_DA_DECISAO,
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
@@ -314,6 +354,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 id_processo=inp.id_processo,
                 data_inicio=win_i,
                 data_fim=win_f,
+                tentativas_no_zero=inp.tentativas_no_zero,
             )
             return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
@@ -397,6 +438,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
             paginas=inp.paginas_normalizadas,
             tribunal=self.tribunal_name,
             retomada=retomada,
+            max_passadas=inp.max_passadas,
+            tentativas_no_zero=inp.tentativas_no_zero,
         )
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
@@ -404,6 +447,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o
         DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+        A decisão repetida (``cd_documento``), que a ordem instável do portal
+        põe em duas páginas e as novas passadas de :meth:`cjpg_download`
+        gravam de novo, sai, no resultado e no ``.resultado`` do erro.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
@@ -411,7 +457,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 que :meth:`cjpg_download` devolve.
 
         Returns:
-            Uma linha por processo; vazio quando o diretório não tem arquivo
+            Uma linha por decisão; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
 
         Raises:
@@ -419,7 +465,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 do portal; num diretório, a falha da página vai para o
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
+            ColetaParcialError: Parte das páginas de um diretório não pôde ser
+                lida; ``.resultado`` traz as demais, sem decisão repetida.
         """
-        return ler_pasta_do_esaj(
-            path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
-        )
+        try:
+            tabela = ler_pasta_do_esaj(
+                path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(sem_decisoes_repetidas)
+            raise
+        return sem_decisoes_repetidas(tabela)

@@ -12,6 +12,8 @@ import responses
 import juscraper as jus
 from tests._helpers import chamadas_para, load_sample_bytes, params_enviados
 
+# O ``no_results.html`` responde todas as buscas; ``tentativas_no_zero=1`` dispensa a
+# nova consulta do zero (#1089), e cada chamada faz um pedido só.
 HOSTS = {"tjsp": "https://esaj.tjsp.jus.br", "tjms": "https://esaj.tjms.jus.br"}
 
 # Ids reais de magistrado, de listar_relatores(grau="1"), conferidos em 17/12/2026.
@@ -35,7 +37,7 @@ def test_relator_vai_no_campo_indexado_do_magistrado(sigla, count_only, tmp_path
 
     paginas = {} if count_only else {"paginas": 1}
     jus.scraper(sigla, download_path=str(tmp_path)).cjpg(
-        "dano moral", relator=[primeiro, int(segundo)], count_only=count_only, **paginas,
+        "dano moral", relator=[primeiro, int(segundo)], count_only=count_only, tentativas_no_zero=1, **paginas,
     )
 
     (pedido,) = chamadas_para("cjpg/pesquisar.do")
@@ -53,7 +55,7 @@ def test_sem_relator_nenhum_campo_de_magistrado(sigla, tmp_path, mocker):
         responses.GET, f"{HOSTS[sigla]}/cjpg/pesquisar.do", body=load_sample_bytes(sigla, "cjpg/no_results.html"),
     )
 
-    jus.scraper(sigla, download_path=str(tmp_path)).cjpg("dano moral", paginas=1)
+    jus.scraper(sigla, download_path=str(tmp_path)).cjpg("dano moral", paginas=1, tentativas_no_zero=1)
 
     (pedido,) = chamadas_para("cjpg/pesquisar.do")
     assert _indexados(params_enviados(pedido)) == {}
@@ -68,6 +70,6 @@ def test_relator_sozinho_basta_para_o_portal(sigla, tmp_path, mocker):
         responses.GET, f"{HOSTS[sigla]}/cjpg/pesquisar.do", body=load_sample_bytes(sigla, "cjpg/no_results.html"),
     )
 
-    jus.scraper(sigla, download_path=str(tmp_path)).cjpg(relator=MAGISTRADOS[sigla][0], paginas=1)
+    jus.scraper(sigla, download_path=str(tmp_path)).cjpg(relator=MAGISTRADOS[sigla][0], paginas=1, tentativas_no_zero=1)
 
     assert len(chamadas_para("cjpg/pesquisar.do")) == 1

@@ -49,11 +49,10 @@ from ...utils.params import (
     validate_intervalo_datas,
 )
 from .download import (
-    _CHROME_HEADERS,
-    _ESAJ_HEADERS,
     citar_pasta,
     download_cjsg_pages,
     fetch_cjsg_first_page,
+    headers_do_esaj,
 )
 from .forms import build_cjsg_form_body
 from .parse import (
@@ -376,9 +375,8 @@ class EsajSearchScraper(HTTPScraper):
         vários pedidos: ``sleep_time`` separa pedidos, não itens. A espera é a
         de :class:`~juscraper.core.intervalo.IntervaloEntrePedidos`, por instância.
         """
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, headers=headers, perfil="documento", **kwargs)
+            return self._request_with_retry("GET", url, headers=headers_do_esaj(self), perfil="documento", **kwargs)
 
     # --- search template ------------------------------------------------
 
@@ -412,7 +410,7 @@ class EsajSearchScraper(HTTPScraper):
             input_cls: Schema pydantic do endpoint (``INPUT_CJSG`` /
                 ``INPUT_CJPG``), repassado ao auto-chunk.
             dedup_key: Coluna usada para deduplicar resultados cross-janela no
-                auto-chunk (``cd_acordao`` no cjsg, ``id_processo`` no cjpg).
+                auto-chunk (``cd_acordao`` no cjsg, ``cd_documento`` no cjpg).
             pesquisa: Termo de busca, repassado ao endpoint.
             paginas: Paginas 1-based; ``None`` busca todas.
             kwargs: Filtros do endpoint, ainda nao validados; com
@@ -868,8 +866,7 @@ class EsajSearchScraper(HTTPScraper):
                 f"{self.tribunal_name} nao expoe a arvore '{tree_key}'. "
                 f"Arvores disponiveis: {disponiveis}."
             )
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
-        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers, perfil="arvore")
+        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers_do_esaj(self), perfil="arvore")
         # Os endpoints *TreeSelect.do mandam UTF-8 no header (diferente das
         # paginas de resultado do cjsg, que sao latin-1). Respeita o header e,
         # se faltar charset, cai no sniff do chardet. Refs #228.
@@ -950,17 +947,12 @@ class EsajSearchScraper(HTTPScraper):
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
-    # --- pessoas (relatores, juizes prolatores, magistrados) -------------
-
     def listar_relatores(self, *, grau: str = "2") -> "pd.DataFrame":
-        """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg`.
-
-        Baixa a lista do popup "Relatores" do formulário do eSAJ; ``grau="1"``
-        lista os magistrados, para o ``relator`` do ``cjpg`` (TJSP e TJMS).
+        """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg` (popup "Relatores").
 
         Args:
-            grau: ``"2"`` (segundo grau / cjsg, default) ou ``"1"`` (primeiro
-                grau / cjpg), só nos tribunais com ``cjpg`` (:class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`).
+            grau: ``"2"`` (cjsg, default) ou ``"1"``, os magistrados do ``relator``
+                do ``cjpg``, só nos tribunais com ``cjpg`` (TJSP e TJMS).
 
         Raises:
             ValueError: Quando ``grau`` não está disponível neste tribunal.
@@ -976,9 +968,7 @@ class EsajSearchScraper(HTTPScraper):
         return listar_pessoas(self, f"relatores_{grau}")
 
     def listar_juizes_prolatores(self) -> "pd.DataFrame":
-        """Lista os juízes prolatores, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
-
-        O juiz de primeiro grau que deu a decisão recorrida, do popup "Magistrado prolator".
+        """Lista os juízes de primeiro grau, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
 
         Returns:
             Uma linha por pessoa, colunas ``id`` e ``nome``.
@@ -988,6 +978,16 @@ class EsajSearchScraper(HTTPScraper):
             >>> juizes = jus.scraper("tjsp").listar_juizes_prolatores()
         """
         return listar_pessoas(self, "juizes_prolatores_2")
+
+    @staticmethod
+    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+        """A tabela que o download em lote (``baixar_acordaos``, ``baixar_sentencas``) recebe, com as ``colunas`` dele.
+
+        Aqui, como veio; o TJSP completa a do eproc, que não tem os códigos do eSAJ
+        (:class:`~juscraper.courts.tjsp.eproc.raspador.EprocTJSPMixin`).
+        """
+        del colunas  # o gancho do TJSP as usa
+        return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.
