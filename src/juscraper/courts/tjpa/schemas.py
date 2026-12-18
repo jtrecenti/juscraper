@@ -15,7 +15,7 @@ from ...schemas import (
     SearchBase,
 )
 
-# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPAScraper``.
+# Valores aceitos em ``sort_by``.
 SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
 
 

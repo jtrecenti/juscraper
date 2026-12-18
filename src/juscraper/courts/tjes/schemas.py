@@ -68,8 +68,8 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
     Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
-    :class:`InputCJSGTJES` acrescenta ``core`` e ``jurisdicao``, que o core
-    ``pje1g`` nao tem, e cada schema declara as ``ordenacao`` do seu core.
+    :class:`InputCJSGTJES` acrescenta ``core`` e ``jurisdicao``, e cada schema
+    declara as ``ordenacao`` do seu core.
 
     Apenas filtro de ``data_julgamento_*`` — o backend Solr expoe um unico
     intervalo (``dataIni``/``dataFim``) mapeado para ``dt_juntada``. Nao ha
