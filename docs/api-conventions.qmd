@@ -68,7 +68,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Every scraper that lets you pick the field uses `buscar_em`: STM, TJSC,
-TJPA, TJRN and TJDFT `cjsg`, and STF `listar_decisoes`/`contar_decisoes`.
+TJRN and TJDFT `cjsg`, and STF `listar_decisoes`/`contar_decisoes`.
 STM also takes `"numero"` (the case number), which only its portal offers.
 In STF and TJDFT, `"inteiro_teor"` adds the full text to the fields of the
 default search, as the portal option does, and that default search already
@@ -358,8 +358,11 @@ df = trf3.cpopg_parse(brutos=brutos, id_cnj_list=cnjs)
 
 ### From `campo`, `query_scope` and `inteiro_teor` to `buscar_em`
 
-STM, TJSC, TJPA, STF e TJDFT aceitam `buscar_em="ementa"` ou
+STM, TJSC, STF e TJDFT aceitam `buscar_em="ementa"` ou
 `buscar_em="inteiro_teor"`. O nome antigo do filtro levanta `TypeError`.
+No TJPA, `buscar_em` também saiu, porque o portal ignora a escolha (ver
+"TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes `id_*` removidos",
+abaixo).
 Um valor antigo passado a `buscar_em` (`"I"`, `"inteiroTeor"`, `True`) levanta
 `ValidationError`.
 
@@ -367,7 +370,7 @@ Um valor antigo passado a `buscar_em` (`"I"`, `"inteiroTeor"`, `True`) levanta
 |----------|--------|-------|
 | STM | `campo="ementa"` / `"inteiro_teor"` / `"numero"` | `buscar_em=` with the same value |
 | TJSC | `campo="E"` / `campo="I"` | `buscar_em="ementa"` / `buscar_em="inteiro_teor"` |
-| TJPA | `query_scope="ementa"` / `"inteiroTeor"` / `"inteiroteor"` | `buscar_em="ementa"` / `"inteiro_teor"` / `"inteiro_teor"` |
+| TJPA | `query_scope="ementa"` / `"inteiroTeor"` / `"inteiroteor"` | retirar: o portal procura na ementa e no inteiro teor |
 | STF, TJDFT | `inteiro_teor=False` / `inteiro_teor=True` | `buscar_em="ementa"` / `buscar_em="inteiro_teor"` |
 
 ```python
@@ -467,7 +470,8 @@ The canonical name sends the same value to the portal.
 | TJES, TJRO | `classe_judicial` | `classe` |
 | TJPE | `classe_cnj` | `classe` |
 | TJPE | `assunto_cnj` | `assunto` |
-| TJPB, TJRN | `id_classe_judicial` | `id_classe` |
+| TJPB | `id_classe_judicial` | `id_classe` |
+| TJRN | `id_classe_judicial` | `classe` (ver a seção seguinte) |
 
 ```python
 # Before
@@ -475,6 +479,43 @@ tjro.cjsg("dano moral", nr_processo="0000000-00.0000.8.22.0000", magistrado="FUL
 
 # After
 tjro.cjsg("dano moral", numero_processo="0000000-00.0000.8.22.0000", relator="FULANO")
+```
+
+### TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes `id_*` removidos
+
+Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
+servidor devolvia o mesmo resultado com qualquer valor (auditoria de
+17/12/2026, #1127). Passá-los levanta `TypeError`.
+
+| Tribunal | Filtro removido | O que fazer |
+| --- | --- | --- |
+| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só as monocráticas; o padrão traz só os acórdãos |
+| TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
+| TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
+| TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
+| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua |
+
+No TJRN, os filtros com prefixo `id_` levam o nome, e não o id, e passam aos
+nomes canônicos. O valor e o pedido ao portal não mudam; o nome antigo levanta
+`TypeError`.
+
+| Nome antigo | Nome novo |
+| --- | --- |
+| `id_classe` | `classe` |
+| `id_orgao_julgador` | `orgao_julgador` |
+| `id_relator` | `relator` |
+| `id_colegiado` | `colegiado` |
+
+```python
+# Antes
+tjba.cjsg("dano moral", tipo_acordaos=False, tipo_decisoes_monocraticas=True)
+tjpa.cjsg("furto roubo", query_type="anywords", buscar_em="inteiro_teor")
+tjrn.cjsg("dano moral", id_relator="NOME DO RELATOR")
+
+# Depois
+tjba.cjsg("dano moral", tipo_acordaos=False)
+tjpa.cjsg("furto E roubo")
+tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
 
 ### TJSP `cpopg`/`cposg`: `method="api"` removed

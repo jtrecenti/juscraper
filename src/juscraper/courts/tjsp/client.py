@@ -10,7 +10,6 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
-from ...core.avisos import avisar
 from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
@@ -29,12 +28,11 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
-from .cobertura import aviso_fora_do_esaj
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
-from .eproc.raspador import EprocTJSPMixin, dentro_do_esaj
-from .exceptions import DecisoesNoEprocWarning, QueryTooLongError
+from .eproc.raspador import EprocTJSPMixin
+from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
     METHOD_API_REMOVIDO,
@@ -384,7 +382,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, super().cjsg_download)
+        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -399,15 +397,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, super().cjsg_parse)
+        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
-
-    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
-        # Com ``fonte="ambos"``, a parte do eSAJ não avisa: o eproc entra na mesma chamada.
-        if not dentro_do_esaj() and (aviso := aviso_fora_do_esaj(endpoint, filtros)):
-            avisar(aviso, DecisoesNoEprocWarning)
 
     # --- cjpg -----------------------------------------------------------
 
@@ -619,7 +612,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, super().cjpg_download)
+        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -635,7 +628,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjpg", path, super().cjpg_parse)
+        return self._ler_por_fonte("cjpg", path, self._cjpg_parse)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);

@@ -24,8 +24,6 @@ MAX_RESULTS = 10_000
 #: O índice tem decisões com o ano errado, como 0015 e 1015 (01/12/2026): o
 #: piso no ano 1 as alcança, ao custo de poucas janelas vazias.
 PISO_DATA_JULGAMENTO = date(1, 1, 1)
-#: ``buscar_em`` -> valor de ``queryScope`` no front do portal.
-QUERY_SCOPE = {"ementa": "ementa", "inteiro_teor": "inteiroTeor"}
 
 CJSG_HEADERS = {
     "Content-Type": "application/json",
@@ -57,8 +55,11 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
 
     payload = {
         "query": inp.pesquisa,
-        "queryType": inp.query_type,
-        "queryScope": QUERY_SCOPE[inp.buscar_em],
+        # O servidor ignora ``queryType`` e ``queryScope``: qualquer valor, até
+        # lixo, dá o mesmo total, e o termo é procurado na ementa e no inteiro
+        # teor (26/11 e 17/12/2026). Vão com os valores padrão do front.
+        "queryType": "free",
+        "queryScope": "ementa",
         "origem": origem,
         "tipo": tipo,
         "page": pagina_0based,

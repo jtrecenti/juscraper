@@ -289,8 +289,6 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
         data[form_fields["submit_name"]] = ""
     if inp.orgao_julgador:
         data["menuinicial:tipoOrgaoList"] = list(inp.orgao_julgador)
-    if inp.especie:
-        data["menuinicial:tipoEspecieList"] = list(inp.especie)
     if inp.relator:
         relatores = _resolve_relator_values(list(inp.relator), form_fields.get("relator_map", {}))
         viewstate = _selecionar_relatores(request_fn, viewstate, relatores)

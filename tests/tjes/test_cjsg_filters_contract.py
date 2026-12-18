@@ -67,7 +67,6 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         relator="ALCENIR JOSE DEMO",
         orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
         classe="Procedimento do Juizado Especial Cível",
-        jurisdicao="VITORIA",
         assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
@@ -82,7 +81,6 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         relator="ALCENIR JOSE DEMO",
         orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
         classe="Procedimento do Juizado Especial Cível",
-        jurisdicao="VITORIA",
         assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )

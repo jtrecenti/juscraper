@@ -30,8 +30,8 @@ def _linhas(*datas: date | None) -> pd.DataFrame:
 
 
 def _patch(mocker, *tabelas: pd.DataFrame):
-    mocker.patch.object(TJSPScraper, "cjsg_download", return_value="/fake/path")
-    parse = mocker.patch.object(TJSPScraper, "cjsg_parse", side_effect=list(tabelas))
+    mocker.patch.object(TJSPScraper, "_cjsg_download", return_value="/fake/path")
+    parse = mocker.patch.object(TJSPScraper, "_cjsg_parse", side_effect=list(tabelas))
     mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
     return parse
 

@@ -70,8 +70,6 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 * ``orgao_julgador`` (list | None): Códigos do órgão julgador
                   (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
                   ``menuinicial:tipoOrgaoList``.
-                * ``especie`` (list | None): Códigos do tipo de decisão
-                  (ex.: ``["ACORDAO"]``). Backend: ``menuinicial:tipoEspecieList``.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.

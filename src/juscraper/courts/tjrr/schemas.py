@@ -29,7 +29,6 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
     relator: list | None = None
     orgao_julgador: list | None = None
-    especie: list | None = None
 
 
 class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

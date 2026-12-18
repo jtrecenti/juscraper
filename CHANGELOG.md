@@ -124,6 +124,21 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Removed
 
+- **BREAKING:** TJRN `cjsg` e `cjsg_download`: os filtros `id_classe`, `id_orgao_julgador`, `id_relator` e `id_colegiado` passam a `classe`, `orgao_julgador`, `relator` e `colegiado`, sem alias. O prefixo `id_` enganava: o portal filtra pelo nome, como as colunas do mesmo nome o trazem, e não pelo id. Os nomes antigos levantam `TypeError`. O valor e o pedido ao portal não mudam.
+
+  | Nome antigo | Nome novo |
+  | --- | --- |
+  | `id_classe` | `classe` |
+  | `id_orgao_julgador` | `orgao_julgador` |
+  | `id_relator` | `relator` |
+  | `id_colegiado` | `colegiado` |
+
+- **BREAKING:** saíram, sem ciclo de deprecação, filtros que nunca filtraram: o servidor os ignora e devolve o mesmo resultado com qualquer valor (auditoria de 17/12/2026, #1127). Passá-los levanta `TypeError`, em vez de prometer um filtro que não acontece.
+  - TJBA `cjsg` e `cjsg_download`: `tipo_decisoes_monocraticas`. Com `False`, vinham os mesmos 7.912 resultados. As monocráticas vêm só com `tipo_acordaos=False`, que traz apenas elas.
+  - TJPA `cjsg` e `cjsg_download`: `buscar_em` e `query_type`. O portal procura o termo na ementa e no inteiro teor, com qualquer `buscar_em`. Palavras soltas trazem as decisões com qualquer uma delas; para exigir todas, ligue-as com `E` no termo (`"furto E roubo"`: 116 em março de 2025, contra 533 de `"furto roubo"`).
+  - TJRR `cjsg` e `cjsg_download`: `especie`. O formulário do portal não tem mais o campo, e a página já traz acórdãos e monocráticas em tabelas separadas: filtre pela coluna `tipo_decisao`.
+  - TJES `cjpg` e `cjpg_download`: `jurisdicao`. O core `pje1g` não tem o campo, e o valor virava busca no texto. No `cjsg`, onde filtra, `jurisdicao` continua.
+
 - **BREAKING:** TJBA, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRN, TJRO, TJRR, TJRS, TJSC e TJTO passaram a aceitar por posição apenas `pesquisa` e `paginas` em `cjsg` e `cjsg_download`. No TJRJ, a mudança vale só para `cjsg_download`. Passe os demais filtros por nome. Por exemplo, no TJSC, use `cjsg("dano moral", 1, buscar_em="inteiro_teor")`. Os filtros ficam em `**kwargs` e estão listados na documentação de `cjsg`, inclusive no TJDFT, onde já eram só nomeados.
 - **BREAKING:** TRF1 `cpopg_parse` aceita `brutos` no lugar de `htmls`. Retire também `max_renovacoes_falhas_seguidas` do construtor e de `jus.scraper("trf1", ...)`, inclusive na quarta posição. A API JSON dispensa a renovação da sessão do portal antigo. Os nomes antigos e a quarta posição levantam `TypeError`.
 - **BREAKING:** TJMT `cjsg` e `cjsg_download`: saiu a leitura da configuração da API (URL e token) nos scripts de `jurisprudencia.tjmt.jus.br`, que a busca fazia depois de um HTTP 401 ou 403 da API para repetir a consulta com o token novo. Desde dezembro de 2026, o portal não publica token, e a API responde sem ele. O 401 e o 403 seguem a política HTTP comum, como os demais status: `requests.HTTPError` no 401 e `RetryExhaustedError` no 403, que tem nova tentativa; depois de uma página baixada, `ColetaParcialError`. Com a leitura saíram o perfil HTTP `configuracao`, e `politica={"configuracao": ...}` levanta `ValueError`, e `juscraper.courts.tjmt.download.TJMTConfigError`, que nada mais levanta: retire-o dos `except`. A mudança vem sem ciclo de aviso porque o portal deixou de publicar a configuração; se o token voltar, a leitura terá de ser refeita para o formato novo.

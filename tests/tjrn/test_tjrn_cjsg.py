@@ -178,22 +178,22 @@ class TestCJSGTJRN(CJSGComum):
     # Os quatro filtros abaixo vão como lista de nomes; até dezembro de 2026 iam como texto solto,
     # que o servidor ignorava: a busca trazia os mesmos 1.185 resultados com e sem o filtro.
 
-    def test_filtro_id_relator_traz_so_o_relator(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", id_relator="PAULO LUCIANO MAIA MARQUES", **MARCO_2025)
+    def test_filtro_relator_traz_so_o_relator(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", relator="PAULO LUCIANO MAIA MARQUES", **MARCO_2025)
         assert len(df) > 0
         assert set(df["relator"]) == {"PAULO LUCIANO MAIA MARQUES"}
 
-    def test_filtro_id_orgao_julgador_traz_so_o_orgao(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", id_orgao_julgador="Gabinete 2 da 3ª Turma Recursal", **MARCO_2025)
+    def test_filtro_orgao_julgador_traz_so_o_orgao(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", orgao_julgador="Gabinete 2 da 3ª Turma Recursal", **MARCO_2025)
         assert len(df) > 0
         assert set(df["orgao_julgador"]) == {"Gabinete 2 da 3ª Turma Recursal"}
 
-    def test_filtro_id_colegiado_traz_so_o_colegiado(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", id_colegiado="Primeira Câmara Cível", **MARCO_2025)
+    def test_filtro_colegiado_traz_so_o_colegiado(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", colegiado="Primeira Câmara Cível", **MARCO_2025)
         assert len(df) > 0
         assert set(df["colegiado"]) == {"Primeira Câmara Cível"}
 
-    def test_filtro_id_classe_traz_so_a_classe(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", id_classe="APELAÇÃO CÍVEL", **MARCO_2025)
+    def test_filtro_classe_traz_so_a_classe(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", classe="APELAÇÃO CÍVEL", **MARCO_2025)
         assert len(df) > 0
         assert set(df["classe"]) == {"APELAÇÃO CÍVEL"}
