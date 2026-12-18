@@ -9,7 +9,7 @@ import datetime
 import pytest
 
 import juscraper as jus
-from juscraper.courts.stm.download import RESULTS_PER_PAGE
+from juscraper.courts.stm.download import RESULTS_PER_PAGE, total_de_documentos
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
@@ -34,6 +34,48 @@ def test_cjsg_filtros_ao_vivo(stm):
 
     assert len(df) > 0
     assert set(df["classe"]) == {"APELAÇÃO"}
+
+
+def _total(brutos: list[str]) -> int:
+    """O contador da página 1 baixada."""
+    total = total_de_documentos(brutos[0])
+    assert total is not None
+    return total
+
+
+MINISTRO = "ARTUR VIDIGAL DE OLIVEIRA"
+"""Ministro dos testes de ``relator``, ``relator_acordao`` e ``revisor`` (auditoria de 17/12/2026, #1127)."""
+
+
+@pytest.fixture(scope="module")
+def total_desercao(stm) -> int:
+    """Total da busca por "deserção" sem filtro, que os testes de filtro cortam."""
+    return _total(stm.cjsg_download("deserção", paginas=1))
+
+
+# Cada filtro de pessoa: o total cai e a página 1 só traz o ministro na coluna do filtro. O ``cjsg_download``
+# dá o total (o contador da página) e a página 1 no mesmo pedido.
+
+
+def test_cjsg_filtro_relator_ao_vivo(stm, total_desercao):
+    brutos = stm.cjsg_download("deserção", paginas=1, relator=MINISTRO)
+
+    assert 0 < _total(brutos) < total_desercao
+    assert set(stm.cjsg_parse(brutos)["relator"]) == {MINISTRO}
+
+
+def test_cjsg_filtro_relator_acordao_ao_vivo(stm, total_desercao):
+    brutos = stm.cjsg_download("deserção", paginas=1, relator_acordao=MINISTRO)
+
+    assert 0 < _total(brutos) < total_desercao
+    assert set(stm.cjsg_parse(brutos)["relator_acordao"]) == {MINISTRO}
+
+
+def test_cjsg_filtro_revisor_ao_vivo(stm, total_desercao):
+    brutos = stm.cjsg_download("deserção", paginas=1, revisor=MINISTRO)
+
+    assert 0 < _total(brutos) < total_desercao
+    assert set(stm.cjsg_parse(brutos)["revisor"]) == {MINISTRO}
 
 
 def test_cjsg_assunto_com_aspas_ao_vivo(stm):
