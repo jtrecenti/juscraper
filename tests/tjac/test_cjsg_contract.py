@@ -5,6 +5,7 @@ Mocks ``resultadoCompleta.do`` + ``trocaDePagina.do`` with captured samples
 contract. Covers typical multi-page, single-page, and zero-result scenarios.
 """
 from datetime import UTC, datetime
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -20,7 +21,7 @@ BASE = "https://esaj.tjac.jus.br/cjsg"
 CJSG_MIN_COLUMNS = {"processo", "cd_acordao", "cd_foro", "ementa"}
 
 
-def _add_post(pesquisa: str, tipo_decisao: str = "acordao", **filtros: str) -> None:
+def _add_post(pesquisa: str, tipo_decisao: str = "acordao", **filtros: Any) -> None:
     responses.add(
         responses.POST,
         f"{BASE}/resultadoCompleta.do",

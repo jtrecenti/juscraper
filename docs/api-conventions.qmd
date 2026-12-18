@@ -90,7 +90,7 @@ would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 
 | Tribunal and method | What the portal requires |
 |---|---|
-| TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
+| TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` or a judgment date |
 | TJMG `cjsg` | `pesquisa` (dates are not enough) |
 | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
@@ -107,6 +107,34 @@ as "Tente novamente mais tarde", come in the text of the
 `BotChallengeBlockedError` on the first response, without retrying; in
 TJRO, the message quotes the portal's page, which asks for a support ticket
 by e-mail and shows a support ID.
+
+### Filtros de pessoa
+
+O filtro pelo julgador se chama `relator` em todo raspador, também onde o
+portal o chama de magistrado: é o nome da coluna em que a pessoa sai no
+resultado (ver "eSAJ `cjsg`, eSAJ `cjpg` and TRF6 `cpopg`" no Migration
+Guide). No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS),
+`juiz_prolator` filtra pelo juiz de primeiro grau que deu a decisão
+recorrida, que não sai em coluna.
+
+No eSAJ, os filtros de pessoa recebem o id interno, e não o nome. A lista
+de ids vem de `listar_relatores()` (no `cjpg` do TJSP e do TJMS,
+`listar_relatores(grau="1")`) e de `listar_juizes_prolatores()`, com as
+colunas `id` e `nome`, como `listar_classes()` para `classe`. Os filtros
+aceitam um id ou uma lista, e a lista traz as decisões de qualquer uma
+das pessoas:
+
+```python
+tjsp = jus.scraper("tjsp")
+relatores = tjsp.listar_relatores()
+ids = relatores.loc[relatores["nome"].str.contains("Lazzarini"), "id"].tolist()
+tjsp.cjsg("dano moral", relator=ids)
+```
+
+O mesmo nome pode aparecer em mais de uma linha da lista. No TJSP, o juiz
+que atuou no Colégio Recursal tem uma linha própria, com o sufixo
+"- Colégio Recursal" no nome. O id de uma linha vale nas duas origens do
+`cjsg` (`baixar_sg` no TJSP, `origem` nos demais).
 
 ### Date Filters
 

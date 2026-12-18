@@ -12,3 +12,5 @@ class TestCJSGTJAM(CJSGComumEsaj):
     raspador = TJAMScraper
     colunas_minimas = ("ementa", "processo")
     comarca = (1, "Manaus")
+    relatores = (("21348", "Délcio Luís Santos"), ("131", "Yedo Simões de Oliveira"))
+    juiz_prolator = ("10718", "Etelvina Lobo Braga")

@@ -233,8 +233,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
-                  ``ementa``, ``classe``, ``assunto``, ``comarca`` e
-                  ``orgao_julgador``, que só o eSAJ entende, levantam
+                  ``ementa``, ``classe``, ``assunto``, ``comarca``,
+                  ``orgao_julgador``, ``relator`` e ``juiz_prolator``, que só o eSAJ entende, levantam
                   ``ValueError`` antes de qualquer pedido, e também a busca
                   sem ``pesquisa``, ``numero_recurso`` nem data de julgamento.
                 * ``ementa`` (str | None): Termo buscado especificamente na
@@ -253,6 +253,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   Backend: ``dados.comarcas[0].cdComarca``. Só no eSAJ.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Só no eSAJ.
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  relator, a coluna ``id`` de :meth:`listar_relatores`; com
+                  lista, traz as decisões de qualquer um deles. O mesmo id vale em
+                  segundo grau e no colégio recursal. Só no eSAJ.
+                * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
+                  do juiz de primeiro grau que deu a decisão recorrida, a
+                  coluna ``id`` de :meth:`listar_juizes_prolatores`. Só no eSAJ.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
@@ -467,7 +474,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
-                  ``classe``, ``assunto`` e ``vara``, que só o eSAJ entende,
+                  ``classe``, ``assunto``, ``vara`` e ``relator``, que só o eSAJ entende,
                   levantam ``ValueError`` antes de qualquer pedido, e também
                   a busca sem ``pesquisa``, ``id_processo`` nem data de
                   julgamento.
@@ -480,6 +487,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
                   vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
                   Backend: ``varasTreeSelection.values`` (CSV). Só no eSAJ.
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  magistrado que deu a sentença, a coluna ``id`` de
+                  ``listar_relatores(grau="1")``; com lista, traz as sentenças
+                  de qualquer um deles. Só no eSAJ.
                 * ``id_processo`` (str | None): Número CNJ, para as decisões
                   de um processo. No eSAJ, normalizado via :func:`clean_cnj`
                   antes do envio; no eproc, vai em ``txtProcesso``.
