@@ -14,13 +14,14 @@ from ._util import capture_acordao_samples, capture_cjsg_samples
 # - apelacao: julgada em 26/05/2025; o acórdão (documento 28) vem depois de
 #   um documento que pede a senha do processo (26).
 # - sem_informacoes: número fora da consulta pública.
-# Falta, de propósito, o caso com o modal de incidentes: as páginas com modal
-# sondadas citam no texto das movimentações nomes que a pseudonimização acusa
-# como sobra, e ``capture_acordao_samples`` não repassa ``ignorar``,
-# ``partes`` nem ``representantes``.
+# - modal_incidentes: a busca cai no modal com a apelação e dois incidentes;
+#   julgada em 26/05/2025, acórdão no documento 74 da apelação. Um dos 8
+#   processos com modal sondados em 17/12/2026 (#1103), todos aceitos pela
+#   pseudonimização sem opções.
 ACORDAO_CASOS = [
     ("apelacao", "0696361-10.2021.8.04.0001", "26/05/2025"),
     ("sem_informacoes", "0700000-00.2026.8.04.0001", "01/01/2026"),
+    ("modal_incidentes", "0627605-27.2013.8.04.0001", "26/05/2025"),
 ]
 
 

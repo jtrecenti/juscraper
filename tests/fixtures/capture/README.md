@@ -11,7 +11,10 @@ Todo script grava pelo `dump` de `_util.py`, que troca os nomes de pessoas
 físicas por fictícios e zera CPF e OAB antes de gravar (`_pseudonimizar.py`).
 Se sobrar palavra de um nome trocado, nada é gravado. A regra e o que fazer
 quando a captura recusa um sample estão em `docs/_dev/testes.md` >
-**Dados pessoais nos samples**.
+**Dados pessoais nos samples**. As opções do CLI do `_pseudonimizar`
+(`--ignorar`, `--parte`, `--representante`) entram na captura pelo
+`lote_pseudonimizado` ou pela `gravacao_conjunta` de fora, que passam aos
+lotes de dentro, e, no acórdão do eSAJ, pelo `CasoDeAcordao` de cada caso.
 
 ## Quando rodar
 

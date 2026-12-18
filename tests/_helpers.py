@@ -504,16 +504,19 @@ PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a grava
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
 
-def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: str) -> None:
+def registrar_rota_acordao(
+    tribunal: str, cenario: str, base_url: str, cposg: str, *, samples: Path = _SAMPLES_ROOT
+) -> None:
     """Registra no ``responses`` as páginas gravadas por ``capture_acordao_samples``.
 
     Cada arquivo de ``tests/<tribunal>/samples/acordao/<cenario>/`` vira a
     resposta da URL que o gerou, com os parâmetros conferidos. Página ``n`` de
     movimentações casa com o cursor gravado na página ``n - 1``. A resposta
     do ``verificarAcessoMovimentacao.do`` com a janela de senha sai com o 403
-    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`.
+    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`. ``samples`` troca a pasta ``tests/`` de onde
+    as páginas saem (o teste que as altera antes).
     """
-    pasta = _SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario
+    pasta = samples / tribunal / "samples" / "acordao" / cenario
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
