@@ -246,11 +246,9 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
     Direct callers must validate ``pesquisa`` upstream.
 
-    ``classe``/``assunto``/``vara``/``relator`` chegam ja como CSV (ou ``None``); a coercao
+    ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
     de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
-    :data:`IdFiltro`. Refs #232. O ``relator`` (o magistrado) vai em
-    ``dadosConsulta.agentes[<i>].cdAgente``, um item por id
-    (:data:`~juscraper.courts._esaj.pessoas.MAGISTRADOS_CJPG`).
+    :data:`IdFiltro`. Refs #232.
 
     Cada página a partir da 2 tem até cinco pedidos. A que falha em todos,
     e a que chega sem ser página de resultados, sem linhas dentro do total ou

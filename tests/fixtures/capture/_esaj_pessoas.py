@@ -32,8 +32,8 @@ import requests
 from bs4 import BeautifulSoup, Tag
 
 import juscraper as jus
-from juscraper.courts._esaj.download import _CHROME_HEADERS, _ESAJ_HEADERS
-from juscraper.courts._esaj.pessoas import PopupDePessoas, corpo_da_busca, url_do_registro
+from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.courts._esaj.pessoas import PopupDePessoas, buscar_pessoas
 
 from ._util import dump, samples_dir_for
 
@@ -76,20 +76,15 @@ def capture_pessoas(sigla: str) -> None:
     as outras seguem.
     """
     scraper = jus.scraper(sigla)
-    headers = _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
     dest = samples_dir_for(sigla, "pessoas")
     hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
     for chave, popup in scraper.POPUPS_DE_PESSOAS.items():
         time.sleep(PAUSA)
         try:
-            scraper.session.get(f"{scraper.BASE_URL}{url_do_registro(popup)}", headers=headers, timeout=60)
-            resposta = scraper.session.post(
-                f"{scraper.BASE_URL}{popup.contexto}/spjGenericSearch.do",
-                data=corpo_da_busca(popup), headers=headers, timeout=120,
-            )
+            resposta = buscar_pessoas(scraper, popup)
             resposta.raise_for_status()
             recorte = recortar_grade(resposta.content.decode("utf-8"), popup)
-        except (requests.RequestException, ValueError) as exc:
+        except (requests.RequestException, RetryExhaustedError, ValueError) as exc:
             logger.warning("[%s] pessoas %s FAILED: %s; sample mantido", sigla, chave, exc)
             continue
         cabecalho = (

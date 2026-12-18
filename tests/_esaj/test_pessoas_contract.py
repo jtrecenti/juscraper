@@ -22,7 +22,7 @@ HOSTS = {
     "tjsp": "https://esaj.tjsp.jus.br",
 }
 
-# (chamada, amostra, contexto, tag do popup, property, códigos, nome)
+# (chamada, contexto, tag do popup, property, códigos, nome)
 LISTAS = {
     "relatores_2": (
         lambda s: s.listar_relatores(), "cjsg", "agente", "dados.agentes", ("codigoCr", "codigoTr"), "nmAgente",

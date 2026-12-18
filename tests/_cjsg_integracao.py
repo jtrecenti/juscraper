@@ -14,6 +14,8 @@ O mypy confere ``raspador`` contra :class:`RaspadorCJSG` (no eSAJ, contra
 ``EsajSearchScraper``), isto é, que a classe do tribunal aceita as chamadas
 dos testes comuns, como conferia as chamadas escritas em cada arquivo.
 """
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
@@ -118,16 +120,13 @@ class FiltrosDePessoaEsaj:
 
     def test_filtro_relator(self, scraper: EsajSearchScraper) -> None:
         """A página 1 traz só o relator pedido, e dois relatores (de pessoas diferentes) somam os dois totais."""
-        (id_1, nome_1), (id_2, _) = self.relatores
-        n_1, n_2 = self._contar(scraper, relator=id_1), self._contar(scraper, relator=id_2)
-        assert n_1 > 0
-        assert n_2 > 0
-        assert self._contar(scraper, relator=[id_1, id_2]) == n_1 + n_2
-        df = scraper.cjsg(
-            "dano moral", relator=id_1, paginas=1,
-            data_julgamento_inicio=INICIO_DE_PESSOAS, data_julgamento_fim=FIM_DE_PESSOAS,
+        _conferir_relator(
+            partial(
+                scraper.cjsg, "dano moral",
+                data_julgamento_inicio=INICIO_DE_PESSOAS, data_julgamento_fim=FIM_DE_PESSOAS,
+            ),
+            self.relatores,
         )
-        assert set(df["relator"]) == {nome_1}
 
     def test_filtro_juiz_prolator(self, scraper: EsajSearchScraper) -> None:
         """O total com o juiz prolator fica entre zero e o total sem ele."""
@@ -143,26 +142,32 @@ class FiltrosDePessoaEsaj:
         assert juizes.loc[juizes["id"] == id_juiz, "nome"].tolist() == [nome_juiz]
 
 
+def _conferir_relator(buscar: Callable[..., Any], relatores: tuple[tuple[str, str], tuple[str, str]]) -> None:
+    """Dois relatores somam os dois totais, e a página 1 traz só o primeiro.
+
+    ``buscar`` é o ``cjsg`` ou o ``cjpg`` com o termo e a janela já postos.
+    Conta antes de buscar, e a busca para na página 1.
+    """
+    (id_1, nome_1), (id_2, _) = relatores
+    n_1, n_2 = int(buscar(relator=id_1, count_only=True)), int(buscar(relator=id_2, count_only=True))
+    assert n_1 > 0
+    assert n_2 > 0
+    assert int(buscar(relator=[id_1, id_2], count_only=True)) == n_1 + n_2
+    df = buscar(relator=id_1, paginas=1)
+    assert set(df["relator"]) == {nome_1}
+
+
 def conferir_relator_do_cjpg(
     scraper: EsajCjpgScraper, relatores: tuple[tuple[str, str], tuple[str, str]], inicio: str, fim: str,
 ) -> None:
-    """O ``relator`` do ``cjpg`` (o magistrado): página 1 só com ele, e dois somam os dois totais.
+    """O ``relator`` do ``cjpg`` (o magistrado), como em :func:`_conferir_relator`, e o id na lista de primeiro grau.
 
-    Conta antes de buscar, e a busca para na página 1. ``relatores`` são dois
-    pares (id de ``listar_relatores(grau="1")``, nome na coluna ``relator``).
+    ``relatores`` são dois pares (id de ``listar_relatores(grau="1")``, nome na coluna ``relator``).
     """
-    def contar(relator: str | list[str]) -> int:
-        return scraper.cjpg(
-            "dano moral", relator=relator, count_only=True, data_julgamento_inicio=inicio, data_julgamento_fim=fim,
-        )
-
-    (id_1, nome_1), (id_2, _) = relatores
-    n_1, n_2 = contar(id_1), contar(id_2)
-    assert n_1 > 0
-    assert n_2 > 0
-    assert contar([id_1, id_2]) == n_1 + n_2
-    df = scraper.cjpg("dano moral", relator=id_1, paginas=1, data_julgamento_inicio=inicio, data_julgamento_fim=fim)
-    assert set(df["relator"]) == {nome_1}
+    _conferir_relator(
+        partial(scraper.cjpg, "dano moral", data_julgamento_inicio=inicio, data_julgamento_fim=fim), relatores,
+    )
+    (id_1, nome_1), _ = relatores
     magistrados = scraper.listar_relatores(grau="1")
     assert magistrados.loc[magistrados["id"] == id_1, "nome"].tolist() == [nome_1]
 

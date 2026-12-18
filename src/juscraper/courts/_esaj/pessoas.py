@@ -23,10 +23,12 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.html import parse_html
+from ...core.html import element_text, parse_html
 from .download import _CHROME_HEADERS, _ESAJ_HEADERS
 
 if TYPE_CHECKING:
+    import requests
+
     from .base import EsajSearchScraper
 
 
@@ -63,9 +65,26 @@ class PopupDePessoas:
             for campo in self.codigos
         }
 
-    def contador(self, ids: str | None) -> str:
-        """``contador<tag>`` do formulário: quantas pessoas foram escolhidas, como o navegador manda."""
-        return str(len(_itens(ids)))
+    def campos_do_formulario(self, ids: str | None) -> dict[str, str]:
+        """O bloco do ``spwInputSelect`` no corpo da busca, na ordem do navegador.
+
+        Os contadores dizem quantas pessoas foram escolhidas; as caixas de
+        digitação vão vazias, porque o servidor as ignora; depois vêm os campos
+        indexados.
+        """
+        contador = str(len(_itens(ids)))
+        return {
+            f"{self.tag}SelectedEntitiesList": "",
+            f"contador{self.tag}": contador,
+            f"contadorMaior{self.tag}": contador,
+            **dict.fromkeys(self.campos, ""),
+            **self.campos_indexados(ids),
+        }
+
+    @property
+    def campos(self) -> tuple[str, ...]:
+        """Os campos de código e o de nome, na ordem dos ``bind_`` do popup."""
+        return (*self.codigos, self.nome)
 
 
 def _itens(ids: str | None) -> list[str]:
@@ -93,7 +112,7 @@ def _juntar_codigos(*codigos: str) -> str:
 
 def corpo_da_busca(popup: PopupDePessoas) -> list[tuple[str, str]]:
     """Campos que o popup manda ao clicar em "Procurar" com o nome vazio (todas as pessoas)."""
-    binds = [(f"bind_{campo}", campo) for campo in (*popup.codigos, popup.nome)]
+    binds = [(f"bind_{campo}", campo) for campo in popup.campos]
     referencia = popup.codigos[0]
     entidade = f"entity.{popup.nome}"
     return [
@@ -146,15 +165,14 @@ def ler_pessoas(html: bytes | str, popup: PopupDePessoas, *, tribunal: str) -> p
     for tr in trs:
         celulas = {td.get("property"): td for td in tr.xpath("td[@property]")}
         codigos = [celulas[c].get("beanvalue") or "" for c in popup.codigos if c in celulas]
-        celula_nome = celulas.get(popup.nome)
-        nome = " ".join(celula_nome.text_content().split()) if celula_nome is not None else ""
+        nome = " ".join(element_text(celulas.get(popup.nome)).split())
         linhas.append({"id": _juntar_codigos(*codigos), "nome": nome})
     return pd.DataFrame(linhas, columns=["id", "nome"])
 
 
 def url_do_registro(popup: PopupDePessoas) -> str:
     """Caminho do ``AjaxServlet.ajax`` que registra a busca do popup na sessão, relativo a ``BASE_URL``."""
-    binds = "".join(f"&bind_{campo}={campo}" for campo in (*popup.codigos, popup.nome))
+    binds = "".join(f"&bind_{campo}={campo}" for campo in popup.campos)
     return (
         f"{popup.contexto}/AjaxServlet.ajax?tagId={popup.tag}&filtroValue=&component=inputSelect{binds}"
         "&useAction=false&SpwInputSelectRequestOrigin=InputSelectSearchGrid"
@@ -178,11 +196,15 @@ def listar_pessoas(scraper: EsajSearchScraper, chave: str) -> pd.DataFrame:
     if popup is None:
         disponiveis = ", ".join(sorted(scraper.POPUPS_DE_PESSOAS))
         raise ValueError(f"{scraper.tribunal_name} não expõe a lista '{chave}'. Listas disponíveis: {disponiveis}.")
+    return ler_pessoas(buscar_pessoas(scraper, popup).content, popup, tribunal=scraper.tribunal_name)
+
+
+def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> requests.Response:
+    """Os dois pedidos do popup: registra a busca na sessão e pede todas as pessoas."""
     headers = _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
     pedir = scraper._request_with_retry  # noqa: SLF001 # pylint: disable=protected-access - API interna do pacote (#201)
     pedir("GET", f"{scraper.BASE_URL}{url_do_registro(popup)}", headers=headers, perfil="arvore")
-    resposta = pedir(
+    return pedir(
         "POST", f"{scraper.BASE_URL}{popup.contexto}/spjGenericSearch.do",
         data=corpo_da_busca(popup), headers=headers, perfil="arvore",
     )
-    return ler_pessoas(resposta.content, popup, tribunal=scraper.tribunal_name)

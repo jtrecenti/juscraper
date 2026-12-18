@@ -29,10 +29,7 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     navegador depois da seleção. Os eSAJ-puros não mostram a caixa de comarca,
     mas o servidor deles filtra pelo mesmo campo indexado (#1098).
 
-    O relator (``dados.agentes``) e o juiz prolator
-    (``dados.juizesProlatores``) seguem o mesmo mecanismo, um item indexado por
-    pessoa; as caixas ``codigoCr``/``codigoTr``/``nmAgente`` e
-    ``codigoJuizCr``/``codigoJuizTr``/``nmJuiz`` vão vazias
+    O relator e o juiz prolator seguem o mesmo mecanismo
     (:mod:`~juscraper.courts._esaj.pessoas`).
     """
     comarca = {"dados.comarcas[0].cdComarca": inp.comarca} if inp.comarca else {}
@@ -42,20 +39,8 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
         "dados.buscaEmenta": inp.ementa or "",
         "dados.nuProcOrigem": inp.numero_recurso or "",
         "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": RELATORES_CJSG.contador(inp.relator),
-        "contadorMaioragente": RELATORES_CJSG.contador(inp.relator),
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        **RELATORES_CJSG.campos_indexados(inp.relator),
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": JUIZES_PROLATORES_CJSG.contador(inp.juiz_prolator),
-        "contadorMaiorjuizProlator": JUIZES_PROLATORES_CJSG.contador(inp.juiz_prolator),
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
-        **JUIZES_PROLATORES_CJSG.campos_indexados(inp.juiz_prolator),
+        **RELATORES_CJSG.campos_do_formulario(inp.relator),
+        **JUIZES_PROLATORES_CJSG.campos_do_formulario(inp.juiz_prolator),
         "classesTreeSelection.values": inp.classe or "",
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": inp.assunto or "",

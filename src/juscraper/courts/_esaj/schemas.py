@@ -44,8 +44,7 @@ class FiltrosComunsEsajMixin(BaseModel):
     """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
 
     Ids de :data:`IdFiltro` (``int``, ``str`` ou lista). ``relator`` é o
-    relator no ``cjsg`` e o magistrado no ``cjpg``, um item indexado por pessoa
-    no formulário (:mod:`~juscraper.courts._esaj.pessoas`).
+    relator no ``cjsg`` e o magistrado no ``cjpg`` (:mod:`~juscraper.courts._esaj.pessoas`).
     """
 
     classe: IdFiltro = None
@@ -66,8 +65,7 @@ class InputCJSGEsajBase(
     ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
     ``int`` ou ``str`` (uma comarca só, backend ``dados.comarcas[0].cdComarca``).
-    ``relator`` e ``juiz_prolator`` também aceitam lista, uma pessoa por item
-    (``dados.agentes[<i>]`` e ``dados.juizesProlatores[<i>]``); o id vem de
+    ``relator`` e ``juiz_prolator`` também aceitam lista; o id vem de
     ``listar_relatores()`` e ``listar_juizes_prolatores()``.
     """
 
