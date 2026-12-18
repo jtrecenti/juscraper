@@ -208,7 +208,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
             tamanho_pagina: Resultados por página (default 20).
             **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
-                :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
+                :meth:`cjsg` exceto ``core`` e ``jurisdicao``; a semântica de
+                cada um está lá:
 
                 * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
                   como na "Busca Exata" do portal.
@@ -216,7 +217,6 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                   maiúsculas).
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
-                * ``jurisdicao`` (str | None): Jurisdição.
                 * ``assunto`` (str | None): Assunto.
                 * ``ordenacao`` (OrdenacaoCJPG | None): Ordem dos resultados:
                   ``"dt_juntada desc"``, ``"dt_juntada asc"``,

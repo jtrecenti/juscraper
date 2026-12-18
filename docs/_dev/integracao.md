@@ -133,7 +133,6 @@ A lista de exceções é a dívida da área, com os motivos agrupados:
 - **PDPJ:** o teste ao vivo só roda com o token de quem roda, e a auditoria não tinha token.
 - **TJTO:** o WAF do portal deixa passar só as quatro requisições que a integração já faz.
 - **Conferidos sem teste ao vivo:** o filtro funcionou na auditoria (total com e sem o filtro e a página 1), ou só pelo total, quando a resposta não tem coluna para conferir as linhas. Falta escrever o teste.
-- **Ignorados pelo servidor:** TJBA `tipo_decisoes_monocraticas`, TJPA `buscar_em` e `query_type`, TJRR `especie` e TJES `cjpg` `jurisdicao`. Deprecar ou remover muda a API pública e é decisão do mantenedor.
 - **Não conferidos:** TJPE (pesquisa do portal fora na auditoria) e, no TJRO, `classe`, `instancia` e `termo_exato`, que o WAF não deixou conferir.
 - **Sem campo a conferir:** a `query` do DataJud, consulta crua do Elasticsearch que vai como veio.
 

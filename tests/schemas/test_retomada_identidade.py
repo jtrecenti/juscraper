@@ -38,7 +38,7 @@ FILTROS_DE_BUSCA: dict[str, str] = {
     "paginas": "a seleção de páginas, gravada na forma canônica (``identificar_selecao``)",
     **dict.fromkeys(
         (
-            "assunto", "classe", "especie", "fase_processual", "id_orgao_julgador", "instancia",
+            "assunto", "classe", "fase_processual", "id_orgao_julgador", "instancia",
             "movimentos_codigo", "orgao_julgador", "orgaos", "origem", "prioridade", "relator", "relatores",
             "tipo", "tipos", "tipos_movimentacao", "tribunais",
         ),

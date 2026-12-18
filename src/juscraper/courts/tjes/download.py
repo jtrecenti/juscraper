@@ -23,6 +23,17 @@ DEFAULT_PER_PAGE = 20
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
+# Filtro do schema -> parâmetro do Solr. Só vai o que o schema do endpoint tem
+# (``jurisdicao`` só existe no cjsg) e que veio preenchido.
+_PARAMETRO_DO_FILTRO = {
+    "relator": "magistrado",
+    "orgao_julgador": "orgao_julgador",
+    "classe": "classe_judicial",
+    "jurisdicao": "jurisdicao",
+    "assunto": "lista_assunto",
+    "ordenacao": "sort",
+}
+
 
 def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
     """Monta os parâmetros da query string do endpoint de busca.
@@ -55,18 +66,9 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         params["dataIni"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         params["dataFim"] = inp.data_julgamento_fim
-    if inp.relator:
-        params["magistrado"] = inp.relator
-    if inp.orgao_julgador:
-        params["orgao_julgador"] = inp.orgao_julgador
-    if inp.classe:
-        params["classe_judicial"] = inp.classe
-    if inp.jurisdicao:
-        params["jurisdicao"] = inp.jurisdicao
-    if inp.assunto:
-        params["lista_assunto"] = inp.assunto
-    if inp.ordenacao:
-        params["sort"] = inp.ordenacao
+    for filtro, parametro in _PARAMETRO_DO_FILTRO.items():
+        if valor := getattr(inp, filtro, None):
+            params[parametro] = valor
     return params
 
 

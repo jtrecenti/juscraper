@@ -1,7 +1,6 @@
 """Filter-propagation contract for TJRR cjsg.
 
-TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes),
-``especie`` (list of decision-type codes), the date range
+TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date range
 ``data_julgamento_inicio/fim`` and ``relator`` (list of regimental
 names resolved via lookup no form GET inicial — refs #158). Match
 case-sensitive exato; nomes desconhecidos levantam ``ValueError``
@@ -48,21 +47,19 @@ def _add_post_initial(expected_body_subset: dict[str, str | list[str]]):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_all_filters_land_in_body(mocker):
-    """Public filters (dates + lista orgao + lista especie) land in the body."""
+    """Public filters (dates + lista orgao) land in the body."""
     mocker.patch("time.sleep")
     add_get_initial()
     _add_post_initial({
         "menuinicial:datainicial_input": "01/01/2024",
         "menuinicial:datafinal_input": "31/03/2024",
         "menuinicial:tipoOrgaoList": "PRIMEIRA_TURMA_CIVEL",
-        "menuinicial:tipoEspecieList": "ACORDAO",
     })
 
     df = jus.scraper("tjrr").cjsg(
         "dano moral",
         paginas=1,
         orgao_julgador=["PRIMEIRA_TURMA_CIVEL"],
-        especie=["ACORDAO"],
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
     )
