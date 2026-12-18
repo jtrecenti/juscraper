@@ -10,6 +10,9 @@ Os filtros de seleção conferidos na auditoria de 17/12/2026 (#1127) vão pelo
 mesmo pedido: o total cai em relação ao da página 1 crua de ``"direito"``, e
 a página 1 só traz o valor na coluna.
 """
+from collections.abc import Callable
+from functools import cache
+
 import pandas as pd
 import pytest
 from pydantic import ValidationError
@@ -37,6 +40,32 @@ def cjpg_brutos(scraper_cjpg: TJESScraper) -> list | str:
 def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
     """Primeira página de ``"direito"`` pelo ``cjpg``."""
     return scraper_cjpg.cjpg("direito", paginas=1)
+
+
+@pytest.fixture(scope="module")
+def total_sem_filtro() -> Callable[[str], int]:
+    """Total de ``"dano moral"`` sem filtro em cada core, contado uma vez por módulo."""
+    scraper = jus.scraper("tjes")
+
+    @cache
+    def total(core: str) -> int:
+        if core == "pje1g":
+            brutos = scraper.cjpg_download("dano moral", paginas=1, tamanho_pagina=1)
+        else:
+            brutos = scraper.cjsg_download("dano moral", core=core, paginas=1, tamanho_pagina=1)
+        assert isinstance(brutos, list)
+        return int(brutos[0]["total"])
+
+    return total
+
+
+def _conferir_filtro(total_sem_filtro: int, com_filtro: list | str, parse, coluna: str, valor: str) -> None:
+    """O filtro reduz o total, e a página 1 traz só ``valor`` na ``coluna``."""
+    assert isinstance(com_filtro, list)
+    assert 0 < com_filtro[0]["total"] < total_sem_filtro
+    df = parse(com_filtro)
+    assert len(df) > 0
+    assert set(df[coluna]) == {valor}
 
 
 @pytest.mark.integration
@@ -100,6 +129,25 @@ class TestCJSGTJES(CJSGComum):
             paginas=1,
         )
         assert len(df) > 0
+
+    @pytest.mark.parametrize(
+        ("core", "relator"),
+        [("legado", "ADALTO DIAS TRISTÃO"), ("turma_recursal_legado", "PAULO ABIGUENEM ABIB")],
+    )
+    def test_filtro_relator_nos_cores_legados(self, scraper: TJESScraper, total_sem_filtro, core, relator):
+        """Nos cores legados, o relator filtra pelo campo do core.
+
+        Com ``magistrado``, o valor virava busca no texto: em 18/12/2026, 7 de
+        50 linhas de ADALTO DIAS TRISTÃO no ``legado``.
+        """
+        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator, paginas=1)
+        _conferir_filtro(total_sem_filtro(core), com_filtro, scraper.cjsg_parse, "relator", relator)
+
+    def test_filtro_classe_na_turma_recursal_legado(self, scraper: TJESScraper, total_sem_filtro):
+        """A classe do ``turma_recursal_legado`` filtra pelo ``classe_processo``; no outro campo, virava texto."""
+        classe = "Embargos de Declaração"
+        com_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", classe=classe, paginas=1)
+        _conferir_filtro(total_sem_filtro("turma_recursal_legado"), com_filtro, scraper.cjsg_parse, "classe", classe)
 
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
@@ -169,3 +217,8 @@ class TestCJPGTJES:
             paginas=1,
         )
         assert len(df) > 0
+
+    def test_filtro_comarca(self, scraper_cjpg: TJESScraper, total_sem_filtro):
+        """``comarca`` restringe o ``cjpg`` à comarca pedida, que a coluna ``comarca`` confere."""
+        com_filtro = scraper_cjpg.cjpg_download("dano moral", paginas=1, comarca="Vitória")
+        _conferir_filtro(total_sem_filtro("pje1g"), com_filtro, scraper_cjpg.cjpg_parse, "comarca", "Vitória")
