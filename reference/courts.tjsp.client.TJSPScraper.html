@@ -202,8 +202,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">0.5</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Raspador principal do TJSP, pelas páginas do eSAJ.</p>
-<p>O inteiro teor do acórdão sai por duas rotas: <code>baixar_acordao</code>, pelo <code>cd_acordao</code> do cjsg, num pedido (<code>juscraper.courts._esaj.acordao_cjsg</code>), e <code>baixar_acordao_por_processo</code>, pela movimentação do processo, para quem só tem o número e a data de julgamento (<code>juscraper.courts._esaj.acordao</code>).</p>
+<p>Raspador principal do TJSP, pelas páginas do eSAJ e, no <code>cjpg</code> e no <code>cjsg</code>, também pelo eproc.</p>
+<p>O inteiro teor do acórdão sai por duas rotas: <code>baixar_acordao</code>, pelo <code>cd_acordao</code> do cjsg, num pedido (<code>juscraper.courts._esaj.acordao_cjsg</code>), e <code>baixar_acordao_por_processo</code>, pela movimentação do processo, para quem só tem o número e a data de julgamento (<code>juscraper.courts._esaj.acordao</code>). O <code>fonte</code> do <code>cjpg</code> e do <code>cjsg</code> escolhe o eSAJ, o eproc (<code>juscraper.courts.tjsp.eproc</code>) ou os dois.</p>
 <section id="attributes" class="level2">
 <h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
 <table class="caption-top table">
@@ -261,19 +261,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg">cjpg</a></td>
-<td>Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).</td>
+<td>Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download">cjpg_download</a></td>
-<td>Baixa as páginas HTML brutas do CJPG (sem parsear).</td>
+<td>Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse">cjpg_parse</a></td>
-<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
+<td>Lê os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg">cjsg</a></td>
-<td>Pesquisa jurisprudência de segundo grau do TJSP (CJSG).</td>
+<td>Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg_download">cjsg_download</a></td>
@@ -281,7 +281,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
+<td>Lê os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsp.client.TJSPScraper.cpopg">cpopg</a></td>
@@ -918,9 +918,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cjpg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cjpg">cjpg</h3>
 <div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cjpg(pesquisa<span class="op">=</span><span class="st">''</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).</p>
-<p>Delega para <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a> + <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse"><code>cjpg_parse</code></a> e remove o diretório temporário antes de retornar; se a leitura falha, ou o download depois de gravar alguma página, o diretório fica, e o erro diz o caminho dele. Diferente do CJSG, aqui <code>pesquisa</code> aceita string vazia — o usuário pode buscar só por filtros (ex.: todas as decisões de uma vara especifica num intervalo de datas).</p>
-<p>No TJSP, a busca traz só o que foi decidido no eSAJ, e não o que o primeiro grau decide no eproc (o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite <code>DecisoesNoEprocWarning</code>, uma vez por chamada. A medição está em <code>docs/condutas-dos-sistemas.qmd</code>, e o raspador do eproc, na issue #164.</p>
+<p>Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).</p>
+<p>Com <code>fonte="esaj"</code> (o default), busca no eSAJ, como <code>EsajCjpgScraper.cjpg</code>. <code>pesquisa</code> aceita string vazia: o usuário pode buscar só por filtros (ex.: todas as decisões de uma vara num intervalo de datas).</p>
+<p>Parte do primeiro grau já decide no eproc, e essas decisões não aparecem no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. <code>fonte="eproc"</code> busca só no eproc, e <code>fonte="ambos"</code>, nos dois, uma fonte depois da outra, sem tirar a decisão que estiver nas duas. No eproc vêm as sentenças e as decisões monocráticas (<code>tipo_documento</code>). Com <code>fonte="esaj"</code>, a busca que chega a 31/03/2025, ou que não tem fim, emite <code>DecisoesNoEprocWarning</code>, uma vez por chamada. A medição está em <code>docs/condutas-dos-sistemas.qmd</code>.</p>
+<p>No eproc, a busca inteira (<code>paginas=None</code> e <code>auto_chunk=True</code>) é partida até cada pedaço caber numa resposta de 100 decisões, como no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; sem <code>data_julgamento_inicio</code>, ela começa em 01/01/2025. <code>paginas</code> acima de 1 levanta <code>ValueError</code> antes de qualquer pedido, e com <code>"ambos"</code> vale para cada fonte.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
 <table class="caption-top table">
@@ -936,7 +937,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code></td>
-<td>Termo livre buscado na decisão. Default <code>""</code> (sem termo). No TJSP, limite de 120 caracteres (raises <code>QueryTooLongError</code>).</td>
+<td>Termo livre buscado na decisão. Default <code>""</code> (sem termo). Limite de 120 caracteres (raises <code>QueryTooLongError</code>).</td>
 <td><code>''</code></td>
 </tr>
 <tr class="even">
@@ -948,7 +949,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJPGEsaj</code> (todos opcionais; <code>None</code> = sem filtro): * <code>classe</code> (int | str | list[int | str] | None): ID(s) internos de classe processual. Backend: <code>classeTreeSelection.values</code> (CSV). * <code>assunto</code> (int | str | list[int | str] | None): ID(s) internos de assunto. Backend: <code>assuntoTreeSelection.values</code> (CSV). * <code>vara</code> (int | str | list[int | str] | None): ID(s) internos de vara, no formato em árvore do eSAJ (ex.: <code>"1-1-1"</code>). Backend: <code>varasTreeSelection.values</code> (CSV). * <code>id_processo</code> (str | None): Número CNJ formatado para filtrar uma instância especifica. Normalizado via <code>clean_cnj</code> antes do envio. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>id_processo</code>. Veja a seção “Auto-chunking” abaixo. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só o GET inicial, extrai o total de resultados via <code>cjpg_n_results</code> e retorna <code>int</code> em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de coleta longa (issue #92). Com <code>auto_chunk=True</code> + janela &gt; 1 ano, itera janelas disjuntas e soma — soma bruta (sem dedup por <code>id_processo</code>). <code>paginas</code> e ignorado (emite <code>UserWarning</code>). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela vai para a sua parte da pasta, e a janela completa não é pedida de novo. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td>Filtros aceitos por <code>InputCJPGTJSP</code> (todos opcionais; <code>None</code> = sem filtro): * <code>fonte</code> (Literal[“esaj”, “eproc”, “ambos”]): Onde buscar. Default <code>"esaj"</code>. Com <code>"eproc"</code> ou <code>"ambos"</code>, <code>classe</code>, <code>assunto</code> e <code>vara</code>, que só o eSAJ entende, levantam <code>ValueError</code> antes de qualquer pedido, e também a busca sem <code>pesquisa</code>, <code>id_processo</code> nem data de julgamento. * <code>classe</code> (int | str | list[int | str] | None): ID(s) internos de classe processual. Backend: <code>classeTreeSelection.values</code> (CSV). Só no eSAJ. * <code>assunto</code> (int | str | list[int | str] | None): ID(s) internos de assunto. Backend: <code>assuntoTreeSelection.values</code> (CSV). Só no eSAJ. * <code>vara</code> (int | str | list[int | str] | None): ID(s) internos de vara, no formato em árvore do eSAJ (ex.: <code>"1-1-1"</code>). Backend: <code>varasTreeSelection.values</code> (CSV). Só no eSAJ. * <code>id_processo</code> (str | None): Número CNJ, para as decisões de um processo. No eSAJ, normalizado via <code>clean_cnj</code> antes do envio; no eproc, vai em <code>txtProcesso</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. No eSAJ, quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas e concatena com dedup por <code>id_processo</code>. No eproc, parte a busca em pedaços de até 100 decisões; com <code>False</code>, traz só a primeira página. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só o pedido inicial e retorna <code>int</code> com o total em vez de <code>pd.DataFrame</code> (issue #92); com <code>"ambos"</code>, a soma das duas fontes. <code>paginas</code> é ignorado (emite <code>UserWarning</code>). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela (no eproc, cada pedaço) vai para a sua parte da pasta. Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, cada fonte grava na sua subpasta, <code>eproc</code> e <code>esaj</code>. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -968,27 +969,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado (via <code>raise_on_extra_kwargs</code>).</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido, ou sem termo nem filtro: o eSAJ recusa a busca com “Preencha ao menos um campo de pesquisa.”.</td>
+<td>Quando um filtro tem formato inválido, um filtro só do eSAJ vem com <code>fonte="eproc"</code> ou <code>"ambos"</code>, ou sem termo nem filtro: o eSAJ recusa a busca com “Preencha ao menos um campo de pesquisa.”.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, quando <code>paginas</code> passa da página 1.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>BuscaRecusadaError</code></td>
 <td>Quando o eSAJ recusa a busca mesmo assim; a mensagem do portal vai no erro.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>QueryTooLongError</code></td>
-<td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>
+<td>Quando <code>pesquisa</code> excede 120 chars.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>PastaRecusadaError</code></td>
+<td>Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, quando <code>retomada</code> é a pasta de uma coleta só do eSAJ.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando parte das páginas baixadas não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas, e a mensagem, a pasta em que os arquivos baixados ficaram. Ver <code>cjpg_parse_manager</code>.</td>
+<td>Quando a coleta para depois de baixar parte do resultado, que vai em <code>.resultado</code>; com <code>"ambos"</code>, também quando o eproc falha depois do eSAJ.</td>
 </tr>
 </tbody>
 </table>
@@ -1007,7 +1018,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>int</code></td>
-<td>Resultados parseados (colunas conforme <code>OutputCJPGEsaj</code> — <code>id_processo</code>, <code>cd_processo</code> e campos extras emitidos pelo parser via <code>extra='allow'</code> — <code>classe</code>, <code>assunto</code>, <code>relator</code>, <code>comarca</code>, <code>foro</code>, <code>vara</code>, <code>data_disponibilizacao</code>, <code>decisao</code>); <code>int</code> com o total de resultados quando <code>count_only=True</code>.</td>
+<td>Resultados parseados (colunas conforme <code>OutputCJPGTJSP</code> — <code>id_processo</code>, <code>classe</code>, <code>relator</code>, <code>vara</code> e <code>decisao</code> nas duas fontes; <code>cd_processo</code>, <code>assunto</code>, <code>comarca</code>, <code>foro</code> e <code>data_disponibilizacao</code> nas do eSAJ; <code>id_jurisprudencia</code>, <code>tipo_documento</code>, <code>data_julgamento</code> e <code>data_publicacao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1015,21 +1026,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="exemplo-6" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-6">Exemplo</h4>
 <div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjsp <span class="op">=</span> jus.scraper(<span class="st">"tjsp"</span>)  <span class="co"># ou o TJMS</span></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Busca textual + filtro de vara:</span></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjpg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>),</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>...                vara<span class="op">=</span><span class="st">"1-1-1"</span>)</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># So filtros (sem termo) — IDs como int ou list:</span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjpg(paginas<span class="op">=</span><span class="dv">1</span>, classe<span class="op">=</span><span class="dv">12728</span>, assunto<span class="op">=</span>[<span class="dv">3607</span>, <span class="dv">5885</span>],</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2024"</span>,</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_fim<span class="op">=</span><span class="st">"31/03/2024"</span>)</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Estimativa pre-scraping (issue #92):</span></span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> n <span class="op">=</span> tjsp.cjpg(<span class="st">"dano moral"</span>, count_only<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjsp <span class="op">=</span> jus.scraper(<span class="st">"tjsp"</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjpg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>), vara<span class="op">=</span><span class="st">"1-1-1"</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># As duas fontes, num dia:</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjpg(<span class="st">"dano moral"</span>, fonte<span class="op">=</span><span class="st">"ambos"</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"25/11/2026"</span>,</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_fim<span class="op">=</span><span class="st">"25/11/2026"</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> n <span class="op">=</span> tjsp.cjpg(<span class="st">"dano moral"</span>, fonte<span class="op">=</span><span class="st">"eproc"</span>, count_only<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJPGEsaj</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
-<p>Auto-chunking (issue #130): Se <code>auto_chunk=True</code> (default herdado de <code>AutoChunkMixin</code>) e o intervalo <code>data_julgamento_*</code> exceder 1 ano, a busca é dividida em janelas internas, baixadas e concatenadas com dedup por <code>id_processo</code>. Janela que falha levanta <code>ColetaParcialError</code>, com as janelas que passaram em <code>.resultado</code>. <code>auto_chunk=True</code> + <code>paginas != None</code> em janela &gt; 1 ano e <code>ValueError</code>.</p>
+<p><code>InputCJPGTJSP</code> — schema pydantic e a fonte da verdade dos filtros aceitos. <code>EsajCjpgScraper.cjpg</code> — o auto-chunking do eSAJ.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cjpg_download" class="level3">
@@ -1040,8 +1047,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as páginas HTML brutas do CJPG (sem parsear).</p>
-<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Se o download falha depois de gravar alguma página, o diretório fica, e o erro leva o caminho dele numa nota. No TJSP, as páginas também não trazem o que foi decidido no eproc, mas o aviso disso sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>.</p>
+<p>Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, as respostas de cada fonte vão para a sua subpasta, <code>eproc</code> e <code>esaj</code>, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse"><code>cjpg_parse</code></a> lê; no eproc, uma resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões que só o eproc tem sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-7">Parameters</h4>
 <table class="caption-top table">
@@ -1057,7 +1064,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code></td>
-<td>Termo livre. Default <code>""</code>. No TJSP, limite de 120 chars.</td>
+<td>Termo livre. Default <code>""</code>. Limite de 120 chars.</td>
 <td><code>''</code></td>
 </tr>
 <tr class="even">
@@ -1075,7 +1082,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Mesmos filtros aceitos por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a> (validados por <code>InputCJPGEsaj</code>).</td>
+<td>Mesmos filtros aceitos por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a> (validados por <code>InputCJPGTJSP</code>).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -1110,7 +1117,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>QueryTooLongError</code></td>
-<td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>
+<td>Quando <code>pesquisa</code> excede 120 chars.</td>
 </tr>
 </tbody>
 </table>
@@ -1138,8 +1145,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse">cjpg_parse</h3>
 <div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cjpg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
-<p>Página que falha num diretório levanta <code>ColetaParcialError</code>, com o DataFrame das demais em <code>.resultado</code>. Ver <code>cjpg_parse_manager</code>.</p>
+<p>Lê os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
+<p>A pasta com as subpastas <code>esaj</code> e <code>eproc</code> (de <code>fonte="eproc"</code> ou <code>"ambos"</code>) é lida fonte a fonte; a sem elas, como a do eSAJ (<code>EsajCjpgScraper.cjpg_parse</code>).</p>
 <section id="parameters-8" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-8">Parameters</h4>
 <table class="caption-top table">
@@ -1155,7 +1162,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>path</td>
 <td><code>str</code> | <code>Path</code></td>
-<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva, ou a pasta de <code>retomada</code> que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download"><code>cjpg_download</code></a> devolve.</td>
+<td>Arquivo HTML ou diretório com os arquivos baixados, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -1175,26 +1182,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo; vazio quando o diretório não tem arquivo HTML ou nenhuma página traz resultados.</td>
-</tr>
-</tbody>
-</table>
-</section>
-<section id="raises-8" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td></td>
-<td><code>BuscaRecusadaError</code></td>
-<td>O arquivo é a recusa do eSAJ, com a mensagem do portal; num diretório, a falha da página vai para o <code>ColetaParcialError</code> ou o <code>ValueError</code> de <code>cjpg_parse_manager</code>.</td>
+<td>Uma linha por decisão, com <code>fonte</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1203,10 +1191,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cjsg(pesquisa<span class="op">=</span><span class="st">''</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência de segundo grau do TJSP (CJSG).</p>
-<p>Override raso de <code>EsajSearchScraper.cjsg</code> só para ancorar a docstring TJSP-especifica: o schema validador e <code>InputCJSGTJSP</code>, que difere do schema default da família (sem <code>data_publicacao_*</code>/<code>origem</code>; com <code>baixar_sg</code>). A lógica de execução continua na base.</p>
-<p>Diferente da família eSAJ pura, <code>pesquisa</code> aceita string vazia — o usuário pode buscar só por filtros (ex.: <code>classe</code>, <code>assunto</code>, <code>data_julgamento_*</code>) sem termo textual. Mesmo comportamento de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a> (issue #229).</p>
-<p>A busca traz só o que foi decidido no eSAJ. Parte do TJSP já decide no eproc, e essas decisões não aparecem aqui: no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026. O processo antigo levado ao eproc fica no eSAJ só com os acórdãos de antes da migração. A busca cujo intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com <code>baixar_sg=False</code>), ou que não tem fim, emite <code>DecisoesNoEprocWarning</code> (subclasse de <code>UserWarning</code>), uma vez por chamada. O juscraper ainda não busca no eproc (issue #164); a medição está em <code>docs/condutas-dos-sistemas.qmd</code>.</p>
+<p>Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).</p>
+<p>Com <code>fonte="esaj"</code> (o default), busca no eSAJ, como <code>EsajSearchScraper.cjsg</code>, com o schema <code>InputCJSGTJSP</code> (sem <code>data_publicacao_*</code>/<code>origem</code>; com <code>baixar_sg</code>). Diferente da família eSAJ pura, <code>pesquisa</code> aceita string vazia: o usuário pode buscar só por filtros (ex.: <code>classe</code>, <code>assunto</code>, <code>data_julgamento_*</code>) sem termo textual, como em <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a> (issue #229).</p>
+<p>Parte do TJSP já decide no eproc, e essas decisões não aparecem no eSAJ: no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026. O processo antigo levado ao eproc fica no eSAJ só com os acórdãos de antes da migração. <code>fonte="eproc"</code> busca só no eproc, e <code>fonte="ambos"</code>, nos dois, uma fonte depois da outra, sem tirar a decisão que estiver nas duas (em 144 decisões do eproc sorteadas, nenhuma estava no eSAJ). Com <code>fonte="esaj"</code>, a busca cujo intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com <code>baixar_sg=False</code>), ou que não tem fim, emite <code>DecisoesNoEprocWarning</code> (subclasse de <code>UserWarning</code>), uma vez por chamada. A medição está em <code>docs/condutas-dos-sistemas.qmd</code>.</p>
+<p>No eproc, a busca inteira (<code>paginas=None</code> e <code>auto_chunk=True</code>) é partida até cada pedaço caber numa resposta de 100 decisões: por data, até o dia, e o dia, pelas facetas do portal (órgão julgador, classe, assunto e relator). Sem <code>data_julgamento_inicio</code>, ela começa em 01/01/2025. O eproc entrega só a primeira página de cada busca (a segunda repete parte dela), então <code>paginas</code> acima de 1 levanta <code>ValueError</code> antes de qualquer pedido, e <code>auto_chunk=False</code> traz as 100 primeiras, com <code>UserWarning</code>. Com <code>"ambos"</code>, <code>paginas</code> vale para cada fonte.</p>
 <section id="parameters-9" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
 <table class="caption-top table">
@@ -1234,14 +1222,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJSGTJSP</code> (todos opcionais; <code>None</code> = sem filtro): * <code>ementa</code> (str | None): Termo buscado especificamente na ementa. * <code>numero_recurso</code> (str | None): Número do recurso (o <code>processo</code> das linhas do resultado), com ou sem máscara. Backend: <code>dados.nuProcOrigem</code>. * <code>classe</code> (int | str | list[int | str] | None): ID(s) interno(s) da classe processual. * <code>assunto</code> (int | str | list[int | str] | None): ID(s) interno(s) do assunto. * <code>comarca</code> (int | str | None): ID interno da comarca (uma só), o <code>id</code> de nível 1 de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.listar_varas"><code>listar_varas</code></a>. Backend: <code>dados.comarcas[0].cdComarca</code>. * <code>orgao_julgador</code> (int | str | list[int | str] | None): ID(s) interno(s) do órgão julgador. * <code>baixar_sg</code> (bool): <code>True</code> (default) busca em segundo grau; <code>False</code> busca em colegio recursal. * <code>tipo_decisao</code> (Literal[“acordao”, “monocratica”]): Default <code>"acordao"</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>cd_acordao</code>. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só a chamada inicial e retorna <code>int</code> com o total de resultados em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de coleta longa (issue #92). Soma bruta cross-janela em <code>auto_chunk=True</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela vai para a sua parte da pasta, e a janela completa não é pedida de novo. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td>Filtros aceitos por <code>InputCJSGTJSP</code> (todos opcionais; <code>None</code> = sem filtro): * <code>fonte</code> (Literal[“esaj”, “eproc”, “ambos”]): Onde buscar. Default <code>"esaj"</code>. Com <code>"eproc"</code> ou <code>"ambos"</code>, <code>ementa</code>, <code>classe</code>, <code>assunto</code>, <code>comarca</code> e <code>orgao_julgador</code>, que só o eSAJ entende, levantam <code>ValueError</code> antes de qualquer pedido, e também a busca sem <code>pesquisa</code>, <code>numero_recurso</code> nem data de julgamento. * <code>ementa</code> (str | None): Termo buscado especificamente na ementa. Só no eSAJ. * <code>numero_recurso</code> (str | None): Número do recurso (o <code>processo</code> das linhas do resultado), com ou sem máscara. Backend: <code>dados.nuProcOrigem</code> no eSAJ e <code>txtProcesso</code> no eproc, em que o recurso guarda o número do processo de origem. * <code>classe</code> (int | str | list[int | str] | None): ID(s) interno(s) da classe processual. Só no eSAJ. * <code>assunto</code> (int | str | list[int | str] | None): ID(s) interno(s) do assunto. Só no eSAJ. * <code>comarca</code> (int | str | None): ID interno da comarca (uma só), o <code>id</code> de nível 1 de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.listar_varas"><code>listar_varas</code></a>. Backend: <code>dados.comarcas[0].cdComarca</code>. Só no eSAJ. * <code>orgao_julgador</code> (int | str | list[int | str] | None): ID(s) interno(s) do órgão julgador. Só no eSAJ. * <code>baixar_sg</code> (bool): <code>True</code> (default) busca em segundo grau; <code>False</code> busca em colegio recursal. * <code>tipo_decisao</code> (Literal[“acordao”, “monocratica”]): Default <code>"acordao"</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. No eSAJ, quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>cd_acordao</code>. No eproc, parte a busca em pedaços de até 100 decisões; com <code>False</code>, traz só a primeira página. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só a chamada inicial e retorna <code>int</code> com o total de resultados em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de coleta longa (issue #92). Soma bruta cross-janela em <code>auto_chunk=True</code>, e das duas fontes com <code>"ambos"</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela (no eproc, cada pedaço) vai para a sua parte da pasta, e a completa não é pedida de novo. Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, cada fonte grava na sua subpasta, <code>eproc</code> e <code>esaj</code>. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
 </section>
-<section id="raises-9" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
+<section id="raises-8" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1259,12 +1247,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Quando um filtro tem formato inválido, ou um filtro só do eSAJ vem com <code>fonte="eproc"</code> ou <code>"ambos"</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
+<td><code>ValueError</code></td>
+<td>Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, quando <code>paginas</code> passa da página 1.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>QueryTooLongError</code></td>
 <td>Quando <code>pesquisa</code> excede 120 chars.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PastaRecusadaError</code></td>
+<td>Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, quando <code>retomada</code> é a pasta de uma coleta só do eSAJ.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando a coleta para depois de baixar parte do resultado, que vai em <code>.resultado</code>; com <code>"ambos"</code>, também quando o eproc falha depois do eSAJ.</td>
 </tr>
 </tbody>
 </table>
@@ -1283,7 +1286,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>int</code></td>
-<td>Resultados parseados (colunas conforme <code>OutputCJSGTJSP</code> — <code>processo</code>, <code>ementa</code>, <code>data_julgamento</code>, <code>cd_acordao</code>, <code>relator</code>, <code>orgao_julgador</code>); <code>int</code> com o total de resultados quando <code>count_only=True</code>.</td>
+<td>Resultados parseados (colunas conforme <code>OutputCJSGTJSP</code> — <code>processo</code>, <code>ementa</code>, <code>data_julgamento</code>, <code>relator</code>, <code>orgao_julgador</code>, mais <code>cd_acordao</code> e <code>classe_assunto</code> nas linhas do eSAJ e <code>id_jurisprudencia</code>, <code>classe</code>, <code>tipo_documento</code>, <code>relator_para_acordao</code> e <code>decisao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1295,8 +1298,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>),</span>
 <span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>...                tipo_decisao<span class="op">=</span><span class="st">"acordao"</span>,</span>
 <span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2024"</span>)</span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Estimativa pre-scraping (issue #92):</span></span>
-<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> n <span class="op">=</span> tjsp.cjsg(<span class="st">"dano moral"</span>, count_only<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># As duas fontes, num mês:</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsp.cjsg(<span class="st">"dano moral"</span>, fonte<span class="op">=</span><span class="st">"ambos"</span>,</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"01/11/2026"</span>,</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_fim<span class="op">=</span><span class="st">"30/11/2026"</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Estimativa pre-scraping (issue #92):</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> n <span class="op">=</span> tjsp.cjsg(<span class="st">"dano moral"</span>, count_only<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
@@ -1312,7 +1319,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa. As páginas também não trazem o que foi decidido no eproc, mas o aviso disso sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa. Com <code>fonte="eproc"</code> ou <code>"ambos"</code>, as respostas de cada fonte vão para a sua subpasta, <code>eproc</code> e <code>esaj</code>, que <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg_parse"><code>cjsg_parse</code></a> lê; no eproc, uma resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões que só o eproc tem sai só de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters-10" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
 <table class="caption-top table">
@@ -1352,8 +1359,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-10" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
+<section id="raises-9" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1404,7 +1411,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjsp.client.TJSPScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.cjsg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
+<p>Lê os arquivos baixados por <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
+<p>A pasta com as subpastas <code>esaj</code> e <code>eproc</code> (de <code>fonte="eproc"</code> ou <code>"ambos"</code>) é lida fonte a fonte; a sem elas, como a do eSAJ.</p>
 <section id="parameters-11" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-11">Parameters</h4>
 <table class="caption-top table">
@@ -1420,7 +1428,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>path</td>
 <td><code>str</code> | <code>Path</code></td>
-<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva; ou a pasta de <code>retomada</code> (com <code>retomada.sqlite</code>), lida na ordem da coleta (<code>ler_pasta_do_esaj</code>). Os acórdãos repetidos entre janelas saem no <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>, e não aqui.</td>
+<td>Arquivo HTML ou diretório com os arquivos baixados, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -1440,36 +1448,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão; vazio quando o diretório não tem arquivo HTML ou nenhuma página traz resultados.</td>
-</tr>
-</tbody>
-</table>
-</section>
-<section id="raises-11" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td></td>
-<td><code>ColetaParcialError</code></td>
-<td>Quando parte dos arquivos de um diretório não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando nenhum arquivo de um diretório pode ser lido.</td>
-</tr>
-<tr class="odd">
-<td></td>
-<td><code>FileNotFoundError</code></td>
-<td>Quando <code>path</code> não existe.</td>
+<td>Uma linha por decisão, com <code>fonte</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1538,8 +1517,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-12" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
+<section id="raises-10" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1686,8 +1665,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-13" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
+<section id="raises-11" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1756,8 +1735,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-14" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
+<section id="raises-12" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1833,8 +1812,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-15" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
+<section id="raises-13" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1942,8 +1921,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-16" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
+<section id="raises-14" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2039,8 +2018,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-17" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-17">Raises</h4>
+<section id="raises-15" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2115,8 +2094,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-18" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-18">Raises</h4>
+<section id="raises-16" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2192,8 +2171,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-19" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-19">Raises</h4>
+<section id="raises-17" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-17">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2268,8 +2247,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-20" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-20">Raises</h4>
+<section id="raises-18" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-18">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2370,8 +2349,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-21" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-21">Raises</h4>
+<section id="raises-19" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-19">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
