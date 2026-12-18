@@ -3,10 +3,12 @@ import re
 
 import requests
 
+from juscraper.core.anti_bot import BROWSER_HEADERS
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
-from juscraper.core.http import RequestFn
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
 from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
@@ -28,11 +30,40 @@ MAX_RESULTS = 10_000
 PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
-# Título da página do WAF do TJRO, servida com HTTP 200 e ``text/html`` no
-# lugar do JSON a todo pedido com o User-Agent do raspador (30/11 e 01/12/2026).
-# Só a parte ASCII do título, que vale em qualquer codificação da página.
+SITE_URL = "https://juris.tjro.jus.br"
+# Os cabeçalhos com que a página do JURIS chama a busca. O firewall (F5, com o
+# desafio "TSPD") decide pelo User-Agent e pelo ``Referer``; medido em
+# 16/12/2026, de IP residencial:
+# - User-Agent que não é de navegador (o ``juscraper/...``, o do ``requests``,
+#   ``Mozilla/5.0`` sozinho): a página "Página Bloqueada", com HTTP 200;
+# - User-Agent de navegador sem ``Referer``: o desafio em JavaScript do F5,
+#   também com HTTP 200 e ``text/html``;
+# - User-Agent de navegador com ``Referer``: o JSON da busca.
+# O User-Agent é o de navegador seguido da identificação do juscraper, que o
+# firewall aceita; ``Origin`` e ``Accept`` são os da página. O raspador os põe
+# na sessão (``TJROScraper._configure_session``).
+CJSG_HEADERS = {
+    "User-Agent": f"{BROWSER_HEADERS['User-Agent']} {USER_AGENT_DO_JUSCRAPER}",
+    "Accept": "application/json, text/plain, */*",
+    "Origin": SITE_URL,
+    "Referer": SITE_URL + "/",
+}
+
+# Título da página "STIC - Página Bloqueada" do WAF, servida com HTTP 200 e
+# ``text/html`` no lugar do JSON. Só a parte ASCII do título, que vale em
+# qualquer codificação da página.
 _MARCA_DO_BLOQUEIO = b"Bloqueada</title>"
 _SUPPORT_ID = re.compile(r"support ID é:\s*<(\d+)>")
+# Com ``CJSG_HEADERS``, a página ainda vem quando o IP passa de um volume de
+# pedidos, e o bloqueio vale para o IP inteiro por alguns minutos. Medido em
+# 18/12/2026, de IP residencial: o 30º pedido seguido com a pausa padrão de
+# 1 s; depois do primeiro bloqueio, 6 pedidos com 3 ou 4 s de pausa, mesmo
+# após 15 minutos parado. O caso está em ``docs/condutas-dos-sistemas.qmd``.
+_DICA_DO_BLOQUEIO = (
+    " O firewall do TJRO bloqueia o IP inteiro, por alguns minutos, depois de uma sequência de"
+    " pedidos. Espere antes de repetir e use retomada= para continuar a coleta sem pedir de"
+    " novo as páginas já baixadas."
+)
 
 
 def conferir_bloqueio(resp: requests.Response) -> None:
@@ -40,8 +71,9 @@ def conferir_bloqueio(resp: requests.Response) -> None:
 
     Vai em ``on_response=``, para valer antes da política de novas tentativas:
     o perfil ``cjsg`` exige JSON e repetiria o pedido ao WAF. A mensagem traz
-    o texto da página, que pede um chamado ao suporte do tribunal, e o
-    support ID que ela mostra.
+    o texto da página, que pede um chamado ao suporte do tribunal, o
+    support ID que ela mostra e o que fazer diante do bloqueio por volume de
+    pedidos.
     """
     if _MARCA_DO_BLOQUEIO not in resp.content:
         return
@@ -51,9 +83,10 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     support_id = _SUPPORT_ID.search(element_text(doc, " "))
     referencia = support_id.group(1) if support_id else None
     mensagem = f'O portal do TJRO bloqueou a requisição em {resp.url} (página "Página Bloqueada", com HTTP 200)'
-    mensagem += f': "{texto}"' if texto else "."
+    mensagem += f': "{texto}".' if texto else "."
     if referencia:
         mensagem += f" Support ID: {referencia}."
+    mensagem += _DICA_DO_BLOQUEIO
     raise BotChallengeBlockedError(
         "TJRO",
         resp.url,
@@ -80,7 +113,9 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
 
     fields: dict = {"tipo.raw": tipo, "query": inp.pesquisa}
     if inp.numero_processo:
-        fields["nr_processo"] = inp.numero_processo
+        # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
+        # sem erro (17/12/2026).
+        fields["nr_processo"] = clean_cnj(inp.numero_processo)
     if inp.relator:
         fields["ds_nome"] = inp.relator
     if inp.orgao_julgador:

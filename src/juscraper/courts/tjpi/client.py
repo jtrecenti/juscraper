@@ -48,8 +48,9 @@ class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
                 todas. Default ``None``.
             **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
-                * ``tipo`` (str | None): Tipo de decisão. Opções: ``"Acordao"``,
-                  ``"Decisao Terminativa"``, ``"Sumula"``.
+                * ``tipo`` (TipoTJPI | None): Tipo de decisão, com os valores do formulário do portal, acentos
+                  inclusive: ``"Acórdão"``, ``"Decisão Terminativa"``, ``"Súmula"`` ou
+                  ``"Tese de Turma de Uniformização"``; vazio busca todos.
                 * ``relator`` (str | None): Nome do relator (deve bater com o valor do dropdown).
                 * ``classe`` (str | None): Classe processual (deve bater com o valor do dropdown).
                 * ``orgao`` (str | None): Órgão julgador (deve bater com o valor do dropdown).

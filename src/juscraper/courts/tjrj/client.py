@@ -119,10 +119,10 @@ class TJRJScraper(CjsgDownloadScraper[InputCJSGTJRJ]):
                 * ``tipo_monocratica`` (bool): Inclui decisões
                   monocráticas. Default ``True``. Backend: ``chkDecMon``.
                 * ``magistrado_codigo`` (str | None): IDs internos do
-                  magistrado, separados por vírgula. Backend:
+                  magistrado, separados por ``";"``. Backend:
                   ``hfCodMags``.
                 * ``orgao_codigo`` (str | None): IDs internos do órgão
-                  julgador, separados por vírgula. Backend:
+                  julgador, separados por ``";"``. Backend:
                   ``hfCodOrgs``.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a

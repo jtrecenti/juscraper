@@ -64,7 +64,9 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                   ``"CRISTÓVÃO SUTER"`` resolvem para o mesmo magistrado.
                   ``ValueError`` se algum nome não bater (a mensagem lista
                   os nomes na forma canônica: UPPERCASE com acento).
-                  Refs #158.
+                  Antes da busca, o scraper marca os relatores no servidor
+                  com o AJAX que o checkbox dispara; sem ele, o servidor
+                  ignora o filtro. Refs #158.
                 * ``orgao_julgador`` (list | None): Códigos do órgão julgador
                   (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
                   ``menuinicial:tipoOrgaoList``.
@@ -84,7 +86,8 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando ``relator`` contém nome não encontrado no form.
-            PaginaInesperadaError: Quando a resposta da busca não é a página
+            PaginaInesperadaError: Quando o servidor não confirma os relatores
+                escolhidos; quando a resposta da busca não é a página
                 de resultados (formulário, página de erro), também com
                 ``paginas=1``; ou, com páginas além da 1: a página de
                 resultados não traz tabela, uma tabela vem sem o elemento dela

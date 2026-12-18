@@ -68,9 +68,11 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             devolve zero resultados sem erro.
         fase_processual: Fase(s) processual(is). Backend: ``faseProcessual`` (CSV).
         prioridade: Marcador(es) de prioridade. Backend: ``prioridade`` (CSV).
-        tem_ementa: Restringe a documentos com/sem ementa. Backend: ``temEmenta``.
+        tem_ementa: Restringe a documentos com (``True``) ou sem (``False``)
+            ementa. Backend: ``temEmenta``, com ``S``/``N``.
         somente_ementa: Busca ``texto`` apenas nas ementas. Backend:
-            ``pesquisaSomenteNasEmentas``.
+            ``pesquisaSomenteNasEmentas``, com ``temEmenta=S``, como no site;
+            não combina com ``tem_ementa=False``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
             ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
             na coleta de todas as paginas e com ``retomada``, salvo em
@@ -157,6 +159,17 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             raise ValueError(
                 f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
                 "o início que a busca envia quando só o limite superior é informado."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _so_ementas_com_ementa(self) -> InputListarDecisoesFalcao:
+        # A busca só nas ementas vai com ``temEmenta=S``, como no site; pedir
+        # também os documentos sem ementa não teria resultado.
+        if self.somente_ementa and self.tem_ementa is False:
+            raise ValueError(
+                "somente_ementa=True busca só nas ementas e já restringe aos documentos com ementa; "
+                "não combina com tem_ementa=False."
             )
         return self
 

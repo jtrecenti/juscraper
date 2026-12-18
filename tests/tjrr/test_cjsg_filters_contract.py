@@ -9,6 +9,7 @@ listando os disponiveis.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -17,8 +18,9 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrr.download import _resolve_relator_values
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests._helpers import corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
@@ -83,23 +85,74 @@ _RELATOR_CRISTOVAO_VALUE = (
 )
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_relator_lands_in_body(mocker):
-    """``relator=[nomeRegimental]`` resolve para o bean opaco no body (refs #158).
+# ViewState que o servidor devolve ao confirmar a seleção; a busca segue com ele.
+[_VIEWSTATE_DO_AJAX] = re.findall(
+    r"ViewState:0\"><!\[CDATA\[(.*?)\]\]>", load_sample("tjrr", "cjsg/relator_ajax.xml")
+)
 
-    O scraper consulta ``relator_map`` (extraido do GET inicial em
-    ``_collect_relator_map``) e injeta o value bean Java em
-    ``menuinicial:relatorList``. Quem chama ``cjsg(relator=["ALMIRO PADILHA"])``
-    nao precisa saber do bean.
+
+def _add_ajax_relator(valores: list[str], body: str | None = None) -> None:
+    """O AJAX do ``change`` de ``menuinicial:relatorList``, que guarda a seleção no servidor."""
+    responses.add(
+        responses.POST,
+        INDEX_URL,
+        body=load_sample("tjrr", "cjsg/relator_ajax.xml") if body is None else body,
+        status=200,
+        content_type="text/xml; charset=UTF-8",
+        match=[urlencoded_body_subset_matcher({
+            "javax.faces.source": "menuinicial:relatorList",
+            "javax.faces.behavior.event": "change",
+            "menuinicial:relatorList": valores,
+        })],
+    )
+
+
+def _add_busca_com_relator(valores: list[str]) -> None:
+    _add_post_initial({"menuinicial:relatorList": valores, "javax.faces.ViewState": _VIEWSTATE_DO_AJAX})
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_relator_marca_a_selecao_no_servidor_antes_da_busca(mocker):
+    """O servidor só guarda o relator pelo AJAX do checkbox; no POST da busca, o campo era ignorado.
+
+    Sem o AJAX, ``ALMIRO PADILHA`` no 1º semestre de 2025 trazia as 54 páginas
+    da busca sem filtro, com 3 de 20 linhas dele; com ele, 20 de 20 (17/12/2026).
     """
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial({"menuinicial:relatorList": _RELATOR_ALMIRO_VALUE})
+    _add_ajax_relator([_RELATOR_ALMIRO_VALUE])
+    _add_busca_com_relator([_RELATOR_ALMIRO_VALUE])
 
-    df = jus.scraper("tjrr").cjsg(
-        "dano moral", paginas=1, relator=["ALMIRO PADILHA"],
-    )
-    assert isinstance(df, pd.DataFrame)
+    jus.scraper("tjrr").cjsg("dano moral", paginas=1, relator=["ALMIRO PADILHA"])
+
+    ajax, busca = responses.calls[1].request, responses.calls[2].request
+    assert ajax.headers["Faces-Request"] == "partial/ajax"
+    corpo = corpo_form_enviado(ajax)
+    assert {campo: corpo[campo] for campo in (
+        "javax.faces.partial.ajax", "javax.faces.source", "javax.faces.partial.execute",
+        "javax.faces.behavior.event", "menuinicial:relatorList",
+    )} == {
+        "javax.faces.partial.ajax": "true",
+        "javax.faces.source": "menuinicial:relatorList",
+        "javax.faces.partial.execute": "menuinicial:relatorList",
+        "javax.faces.behavior.event": "change",
+        "menuinicial:relatorList": _RELATOR_ALMIRO_VALUE,
+    }
+    assert corpo_form_enviado(busca)["javax.faces.ViewState"] == _VIEWSTATE_DO_AJAX
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_relator_sem_confirmacao_do_servidor_levanta_antes_da_busca(mocker):
+    """Sem a confirmação da seleção, a busca viria sem o filtro; o download para antes dela."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    sem_confirmacao = "<?xml version='1.0'?><partial-response><changes/></partial-response>"
+    _add_ajax_relator([_RELATOR_ALMIRO_VALUE], body=sem_confirmacao)
+
+    with pytest.raises(PaginaInesperadaError, match="relator"):
+        jus.scraper("tjrr").cjsg("dano moral", paginas=1, relator=["ALMIRO PADILHA"])
+
+    assert len(responses.calls) == 2
 
 
 @pytest.mark.parametrize(
@@ -122,7 +175,8 @@ def test_cjsg_relator_lookup_ignora_caixa_acento_e_espacos(mocker, user_input):
     """
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial({"menuinicial:relatorList": _RELATOR_CRISTOVAO_VALUE})
+    _add_ajax_relator([_RELATOR_CRISTOVAO_VALUE])
+    _add_busca_com_relator([_RELATOR_CRISTOVAO_VALUE])
 
     df = jus.scraper("tjrr").cjsg(
         "dano moral", paginas=1, relator=[user_input],
@@ -140,9 +194,8 @@ def test_cjsg_relator_multi_lands_in_body(mocker):
     """
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial({
-        "menuinicial:relatorList": [_RELATOR_ALMIRO_VALUE, _RELATOR_ERICK_VALUE],
-    })
+    _add_ajax_relator([_RELATOR_ALMIRO_VALUE, _RELATOR_ERICK_VALUE])
+    _add_busca_com_relator([_RELATOR_ALMIRO_VALUE, _RELATOR_ERICK_VALUE])
 
     df = jus.scraper("tjrr").cjsg(
         "dano moral", paginas=1, relator=["ALMIRO PADILHA", "ERICK LINHARES"],
