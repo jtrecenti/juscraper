@@ -28,6 +28,7 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
+from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg_download import (
     PaginaNaoBaixadaError,
     _consultar_de_novo,
@@ -47,6 +48,11 @@ from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_do
 from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
+from juscraper.courts.tjsp.eproc import coleta as eproc_coleta
+from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
+from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
+from juscraper.courts.tjsp.eproc.parse import PaginaDoEproc
+from juscraper.courts.tjsp.eproc.parse import ler_tabela as eproc_ler_tabela
 from tests._amostras_de_falha import (
     ENCERRA,
     JUNTA,
@@ -372,6 +378,44 @@ def _leitura_do_cposg(exc: BaseException, request: pytest.FixtureRequest, monkey
     return subiu or (LINHA if lidos[0][1] else "sem falha")
 
 
+# ---------- eproc do TJSP (fonte="eproc" e "ambos") -------------------------
+
+
+def _pagina_do_eproc(total: int, ids: list[str]) -> PaginaDoEproc:
+    return PaginaDoEproc(total, [{"id_jurisprudencia": i, "processo": i} for i in ids])
+
+
+def _coleta_do_eproc(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Dois dias de 90 decisões: o 1º sai inteiro, e o pedido do 2º levanta ``exc``."""
+    primeiro, segundo = date(2026, 12, 1), date(2026, 12, 2)
+    paginas = {
+        ("01/12/2026", "02/12/2026"): _pagina_do_eproc(180, [f"a{n}" for n in range(100)]),
+        ("01/12/2026", "01/12/2026"): _pagina_do_eproc(90, [f"a{n}" for n in range(90)]),
+    }
+
+    def pedir(corpo: list[tuple[str, str]]) -> bytes:
+        campos = dict(corpo)
+        chave = (campos["dtDecisaoInicio"], campos["dtDecisaoFim"])
+        if chave not in paginas:
+            raise exc
+        return "|".join(chave).encode()
+
+    monkeypatch.setattr(eproc_coleta, "ler_pagina", lambda bruto, **_: paginas[tuple(bruto.decode().split("|"))])
+    coleta = ColetaNoEproc(pedir, BuscaNoEproc("3"), primeiro, segundo)
+    return sobe_ou(exc, lambda: coleta.coletar(None, eproc_ler_tabela)) or LINHA
+
+
+def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """``fonte="ambos"``: o eSAJ volta com uma linha, e a busca no eproc levanta ``exc``."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    monkeypatch.setattr(EsajSearchScraper, "cjsg", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]}))
+    monkeypatch.setattr(type(scraper), "_buscar_no_eproc", levantar(exc))
+    return sobe_ou(exc, lambda: scraper.cjsg(
+        "dano moral", fonte="ambos", data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026",
+    )) or LINHA
+
+
 PONTOS: dict[str, Ponto] = {
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
@@ -396,4 +440,6 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
+    "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
+    "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),
 }

@@ -164,6 +164,11 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
 
     @model_validator(mode="after")
     def _exige_campo(self) -> InputCJPGEsaj:
+        self._exigir_criterio()
+        return self
+
+    def _exigir_criterio(self) -> None:
+        """Recusa a busca sem campo; o TJSP a troca pela do eproc com ``fonte="eproc"``."""
         # Sondagem de 30/11 e 01/12/2026 no TJSP e no TJMS: sem campo, o
         # formulario volta com "Preencha ao menos um campo de pesquisa." em
         # ``#mensagemRetorno``; so com a data ou so com a classe, a busca roda.
@@ -179,7 +184,6 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
             data_julgamento_inicio=self.data_julgamento_inicio,
             data_julgamento_fim=self.data_julgamento_fim,
         )
-        return self
 
 
 class OutputCJPGEsaj(BaseModel):

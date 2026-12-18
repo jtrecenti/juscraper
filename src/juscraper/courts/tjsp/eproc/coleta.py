@@ -1,0 +1,394 @@
+"""Coleta da busca de jurisprudência do eproc do TJSP em pedaços de até 100 decisões.
+
+O portal entrega 100 decisões por resposta e não tem ordem estável além da
+primeira página (:mod:`.busca`), então a coleta integral parte a busca até
+cada pedaço caber numa resposta, e essa resposta é o pedaço inteiro. A busca
+de vários dias se parte por data, em até oito janelas proporcionais ao total
+(:func:`~juscraper.utils.janelas_de_data.partir_em`), até o dia. O dia acima de
+100 se parte pelas facetas da própria resposta, na ordem de
+:data:`~.parse.CAMPOS_DA_DIVISAO` (órgão julgador, classe, assunto, relator):
+os valores de até 100 se juntam em lotes de até 100 (o filtro com vários
+valores devolve a soma deles), e o valor acima de 100 vira um pedaço só dele,
+partido pelo campo seguinte. O campo cujas contagens não somam o total do
+pedaço (decisão sem o campo, ou contada em dois valores) é pulado. Por isso a
+coleta é própria, e não a divisão por data comum
+(:mod:`juscraper.utils.divisao_por_data`), que só parte até o dia.
+
+Cada pedaço é conferido: a resposta tem de trazer todas as decisões dele, sem
+ID repetido, e o pedaço de faceta tem de trazer o total que a faceta do pai
+contou. Com ``retomada``, cada pedaço é uma parte da pasta, como as janelas do
+STF (:mod:`juscraper.courts.stf._coleta`): a pasta guarda o total contado, os
+pedaços filhos (com os filtros, para refazer a mesma árvore sem contar de novo)
+e a tabela da folha, e o pedaço concluído não é pedido de novo.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ....core.avisos import avisar, listar_com_resto
+from ....core.download import gravar_arquivo
+from ....core.exceptions import PaginaInesperadaError, PastaRecusadaError
+from ....core.failures import descrever_erro
+from ....core.parse_utils import tabela
+from ....utils.busca_com_teto import partes_do_corte
+from ....utils.janelas_de_data import partir_em
+from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
+from ....utils.pagination.chaves import chave_da_janela
+from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, corpo_da_busca
+from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from ....utils.pagination import Contagem, Paginas, Retomada
+
+Pedir = Callable[[list[tuple[str, str]]], bytes]
+"""Faz o ``POST`` do corpo e devolve a resposta em bytes, já espaçada da anterior."""
+
+_ROTULO_DO_CAMPO = {
+    "des_orgao": "órgão julgador",
+    "classe_processo_facet": "classe",
+    "assunto_principal": "assunto",
+    "relator": "relator",
+}
+
+
+class FacetaQueNaoFechaError(PaginaInesperadaError):
+    """O pedaço filtrado por faceta trouxe outro total que o da faceta, contado no mesmo momento."""
+
+
+def dia_da_pasta(texto: object) -> date:
+    """Um dia que a coleta gravou na pasta da retomada (``AAAA-MM-DD``): o limite de um pedaço ou o fim fixado.
+
+    Raises:
+        PastaRecusadaError: Quando o texto gravado não é um dia.
+    """
+    try:
+        return date.fromisoformat(str(texto))
+    except ValueError as exc:
+        raise PastaRecusadaError(
+            f"{TRIBUNAL} eproc: a pasta de retomada guarda um dia ilegível ({texto!r}). Use outra pasta."
+        ) from exc
+
+
+def agrupar(contagens: dict[str, int], capacidade: int = RESULTADOS_POR_PAGINA) -> list[tuple[tuple[str, ...], int]]:
+    """Os valores de uma faceta em lotes que cabem numa resposta, com o total de cada lote.
+
+    O valor acima de ``capacidade`` fica sozinho, e os demais entram no primeiro
+    lote em que cabem, do maior para o menor (*first-fit decreasing*). A ordem é
+    a das contagens, com o nome desempatando, e a mesma faceta dá os mesmos lotes.
+
+    Args:
+        contagens: Valor da faceta -> número de decisões.
+        capacidade: O maior lote.
+
+    Returns:
+        ``(valores, total)`` de cada lote, os grandes primeiro.
+    """
+    ordenados = sorted(((valor, n) for valor, n in contagens.items() if n > 0), key=lambda item: (-item[1], item[0]))
+    lotes: list[list[str]] = []
+    somas: list[int] = []
+    grandes: list[tuple[tuple[str, ...], int]] = []
+    for valor, n in ordenados:
+        if n > capacidade:
+            grandes.append(((valor,), n))
+            continue
+        lote = next((i for i, soma in enumerate(somas) if soma + n <= capacidade), None)
+        if lote is None:
+            lotes.append([valor])
+            somas.append(n)
+        else:
+            lotes[lote].append(valor)
+            somas[lote] += n
+    return grandes + [(tuple(valores), soma) for valores, soma in zip(lotes, somas, strict=True)]
+
+
+@dataclass(frozen=True)
+class Pedaco:
+    """Um pedaço da busca: um intervalo de julgamento, com ou sem filtros de faceta.
+
+    Attributes:
+        inicio: Primeiro dia, inclusive.
+        fim: Último dia, inclusive.
+        filtros: ``(campo, valores)`` de cada faceta filtrada, na ordem da divisão.
+        esperado: O total que a faceta do pai contou; ``None`` no pedaço de datas.
+    """
+
+    inicio: date
+    fim: date
+    filtros: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    esperado: int | None = None
+
+    def descrever(self) -> str:
+        """O pedaço em JSON, para a lista de filhos gravada na pasta."""
+        return json.dumps(
+            {
+                "inicio": self.inicio.isoformat(),
+                "fim": self.fim.isoformat(),
+                "filtros": [[campo, list(valores)] for campo, valores in self.filtros],
+                "esperado": self.esperado,
+            },
+            ensure_ascii=False,
+        )
+
+    @classmethod
+    def ler(cls, descricao: str | None) -> Pedaco:
+        """O pedaço gravado por :meth:`descrever`."""
+        try:
+            dados = json.loads(descricao or "")
+            inicio, fim, esperado = dados["inicio"], dados["fim"], dados["esperado"]
+            filtros = tuple((str(campo), tuple(str(valor) for valor in valores)) for campo, valores in dados["filtros"])
+        except (TypeError, ValueError, KeyError) as exc:
+            raise PastaRecusadaError(
+                f"{TRIBUNAL} eproc: a pasta de retomada guarda um pedaço ilegível ({descricao!r}). Use outra pasta."
+            ) from exc
+        return cls(dia_da_pasta(inicio), dia_da_pasta(fim), filtros, esperado)
+
+    @property
+    def chave(self) -> str:
+        """A parte da pasta: as datas e, com filtros, o resumo deles."""
+        datas = chave_da_janela(self.inicio.isoformat(), self.fim.isoformat())
+        if not self.filtros:
+            return datas
+        resumo = hashlib.sha256(json.dumps(self.filtros, ensure_ascii=False).encode()).hexdigest()[:16]
+        return f"{datas}_{resumo}"
+
+    @property
+    def rotulo(self) -> str:
+        """Como as mensagens o chamam."""
+        datas = f"de {self.inicio:%d/%m/%Y}"
+        if self.fim != self.inicio:
+            datas += f" a {self.fim:%d/%m/%Y}"
+        filtros = "".join(
+            f", {_ROTULO_DO_CAMPO.get(campo, campo)} {valores[0]!r}"
+            + (f" e mais {len(valores) - 1}" if len(valores) > 1 else "")
+            for campo, valores in self.filtros
+        )
+        return f"o pedaço {datas}{filtros}"
+
+
+def _total_gravado(pedaco: Pedaco, parte: Retomada) -> int:
+    """O total do pedaço gravado na pasta, que o grava antes de parti-lo ou concluí-lo."""
+    total = parte.total()
+    if total is None:
+        raise PastaRecusadaError(
+            f"{TRIBUNAL} eproc: a pasta de retomada {parte.pasta} está corrompida: {pedaco.rotulo} foi partido "
+            "ou concluído sem contagem. Use outra pasta."
+        )
+    return total
+
+
+@dataclass
+class ColetaNoEproc:
+    """A coleta integral de uma busca, partida em pedaços de até 100 decisões.
+
+    Attributes:
+        pedir: O ``POST`` da busca (:data:`Pedir`).
+        busca: Os critérios comuns a todos os pedidos.
+        inicio: Primeiro dia do julgamento da busca.
+        fim: Último dia do julgamento da busca.
+        pasta_bruta: Sem ``retomada``, a pasta em que cada resposta de folha é
+            gravada como veio (o ``*_download``); ``None`` guarda as linhas.
+    """
+
+    pedir: Pedir
+    busca: BuscaNoEproc
+    inicio: date
+    fim: date
+    pasta_bruta: Path | None = None
+    linhas: list[dict[str, str | None]] = field(default_factory=list, init=False)
+    _cortados: list[str] = field(default_factory=list, init=False)
+    _divergentes: list[str] = field(default_factory=list, init=False)
+    _n_folhas: int = field(default=0, init=False)
+
+    def coletar(self, retomada: Retomada | None, ler: Callable[[list[dict]], pd.DataFrame]) -> list[dict]:
+        """Coleta a busca inteira; sem ``retomada``, devolve as linhas (vazio com :attr:`pasta_bruta`).
+
+        Sem ``retomada``, a falha depois de alguma folha levanta
+        ``ColetaParcialError`` com ``ler(linhas)`` das folhas já baixadas.
+        """
+        try:
+            self._coletar(Pedaco(self.inicio, self.fim), retomada, contado_agora=False)
+        except Exception as exc:
+            if retomada is None and self.pasta_bruta is None:
+                mensagem = (
+                    f"{TRIBUNAL} eproc: a coleta parou ({descrever_erro(exc)}). As decisões dos {self._n_folhas} "
+                    "pedaços já baixados vão no atributo .resultado; com retomada=, a repetição baixa só o que falta."
+                )
+                levantar_coleta_parcial(ler, self.linhas, exc, lambda: mensagem)
+            raise
+        finally:
+            self._avisar()  # o corte e a divergência das folhas baixadas valem também na coleta parcial
+        return self.linhas
+
+    # ------------------------------------------------------------------ árvore
+
+    def _coletar(self, pedaco: Pedaco, parte: Retomada | None, *, contado_agora: bool) -> int:
+        """Coleta o pedaço, ou o lê da ``parte`` da pasta se concluído; devolve o total dele.
+
+        ``contado_agora`` diz se o :attr:`Pedaco.esperado` foi contado nesta
+        sessão: aí o total diferente levanta; o da sessão anterior só avisa.
+        """
+        if parte is not None and parte.concluida:
+            return _total_gravado(pedaco, parte)
+        if parte is not None and (filhas := parte.filhas()) is not None:
+            return self._coletar_filhos(
+                pedaco, parte, _total_gravado(pedaco, parte), [Pedaco.ler(filha) for filha in filhas],
+                dividido_agora=False,
+            )
+        bruto = self.pedir(corpo_da_busca(self.busca, pedaco.inicio, pedaco.fim, dict(pedaco.filtros)))
+        pagina = ler_pagina(bruto, url=URL)
+        self._conferir_esperado(pedaco, pagina.total, contado_agora=contado_agora)
+        if parte is not None:
+            _, n_descartadas = parte.atualizar_total(pagina.total)
+            if n_descartadas:
+                avisar(
+                    f"{TRIBUNAL} eproc: o total d{pedaco.rotulo[1:]} mudou desde a sessão anterior; ele é baixado "
+                    "de novo."
+                )
+        if pagina.total <= RESULTADOS_POR_PAGINA:
+            return self._folha(pedaco, parte, pagina, bruto)
+        filhos = self._dividir(pedaco, pagina)
+        if not filhos:
+            self._cortados.append(f"{pedaco.rotulo} ({pagina.total} decisões)")
+            return self._folha(pedaco, parte, pagina, bruto)
+        total = pagina.total
+        del bruto, pagina  # a resposta (até 3 MB) não fica viva durante a coleta dos filhos
+        if parte is not None:
+            parte.registrar_filhas([filho.descrever() for filho in filhos])
+        return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
+
+    def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
+        if pedaco.esperado is None or total == pedaco.esperado:
+            return
+        if contado_agora:
+            raise FacetaQueNaoFechaError(
+                f"{TRIBUNAL} eproc: a faceta contou {pedaco.esperado} decisões para {pedaco.rotulo}, e a busca "
+                f"filtrada por ela trouxe {total}. O portal pode ter ignorado o filtro; repita a chamada.",
+                tribunal=TRIBUNAL, etapa="divisão por faceta", url=URL,
+            )
+        self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
+
+    def _coletar_filhos(
+        self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, dividido_agora: bool
+    ) -> int:
+        soma = sum(
+            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=dividido_agora)
+            for filho in filhos
+        )
+        if soma != total:
+            self._divergentes.append(f"{pedaco.rotulo}: {total} decisões, e as partes somam {soma}")
+        if parte is not None:
+            parte.concluir()
+        return total
+
+    def _dividir(self, pedaco: Pedaco, pagina: PaginaDoEproc) -> list[Pedaco]:
+        """Os filhos do pedaço acima de 100: por data, ou pela primeira faceta que soma o total; vazio sem divisão."""
+        if not pedaco.filtros and pedaco.inicio < pedaco.fim:
+            partes = partir_em(pedaco.inicio, pedaco.fim, partes_do_corte(pagina.total, RESULTADOS_POR_PAGINA))
+            return [Pedaco(inicio, fim) for inicio, fim in partes]
+        usados = {campo for campo, _ in pedaco.filtros}
+        for campo in CAMPOS_DA_DIVISAO:
+            contagens = pagina.facetas.get(campo, {})
+            if campo in usados or len(contagens) < 2 or sum(contagens.values()) != pagina.total:
+                continue
+            return [
+                Pedaco(pedaco.inicio, pedaco.fim, (*pedaco.filtros, (campo, valores)), esperado=soma)
+                for valores, soma in agrupar(contagens)
+            ]
+        return []
+
+    # ------------------------------------------------------------------ folhas
+
+    def _folha(self, pedaco: Pedaco, parte: Retomada | None, pagina: PaginaDoEproc, bruto: bytes) -> int:
+        """Confere a resposta da folha e guarda as decisões dela."""
+        esperadas = min(pagina.total, RESULTADOS_POR_PAGINA)
+        ids = pagina.ids
+        if len(ids) != esperadas or len(set(ids)) != len(ids):
+            raise PaginaDoEprocInesperadaError(
+                f"{TRIBUNAL} eproc: {pedaco.rotulo} tem {pagina.total} decisões, e a resposta trouxe {len(ids)} "
+                f"({len(set(ids))} distintas), não {esperadas}.",
+                tribunal=TRIBUNAL, etapa="eproc", pagina=1, url=URL,
+            )
+        self._n_folhas += 1
+        if parte is not None:
+            parte.gravar(1, tabela(pagina.linhas, COLUNAS), (len(ids), ids))
+            parte.concluir()
+        elif self.pasta_bruta is not None:
+            gravar_arquivo(bruto, self.pasta_bruta / f"{pedaco.chave}.html")
+        else:
+            self.linhas += pagina.linhas
+        return pagina.total
+
+    def _avisar(self) -> None:
+        if self._cortados:
+            avisar(
+                f"{TRIBUNAL} eproc: {len(self._cortados)} pedaço(s) passam de {RESULTADOS_POR_PAGINA} decisões "
+                "mesmo depois de partidos pelo dia, pelo órgão julgador, pela classe, pelo assunto e pelo relator, "
+                f"e deles vieram só as {RESULTADOS_POR_PAGINA} primeiras: "
+                f"{listar_com_resto(self._cortados[:5], len(self._cortados))}."
+            )
+        if self._divergentes:
+            avisar(
+                f"{TRIBUNAL} eproc: a soma das partes não fecha com o total em {len(self._divergentes)} pedaço(s), "
+                "porque o índice do portal mudou durante a coleta (decisões publicadas ou retiradas): "
+                f"{listar_com_resto(self._divergentes[:5], len(self._divergentes))}. As decisões que entraram "
+                "depois de o pedaço ser baixado ficam de fora; repita a busca, numa pasta nova, para pegá-las."
+            )
+
+
+def baixar_paginas_do_eproc(  # noqa: PLR0913 - a busca, a seleção e os ganchos do laço comum
+    pedir: Pedir,
+    busca: BuscaNoEproc,
+    inicio: date | None,
+    fim: date | None,
+    paginas: Paginas | None,
+    *,
+    ler: Callable[[list[dict]], pd.DataFrame],
+    retomada: Retomada | None,
+    pasta_bruta: Path | None = None,
+) -> list[dict]:
+    """A busca sem divisão (``paginas`` explícito ou ``auto_chunk=False``), pelo laço de páginas comum.
+
+    O teto é a página 1: a página pedida além dela levanta ``ValueError``
+    antes do pedido, e com ``paginas=None`` a busca acima de 100 decisões
+    traz as 100 primeiras, com ``UserWarning``
+    (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`).
+
+    Com ``pasta_bruta``, cada resposta vai também para ``pagina_<n>.html`` nela (o ``*_download``).
+
+    Returns:
+        As linhas das páginas, na ordem pedida; vazio com ``retomada``, que as grava.
+    """
+
+    def buscar(numero: int) -> PaginaDoEproc:
+        bruto = pedir(corpo_da_busca(busca, inicio, fim, pagina=numero))
+        if pasta_bruta is not None:
+            gravar_arquivo(bruto, pasta_bruta / f"pagina_{numero}.html")
+        return ler_pagina(bruto, pagina=numero, url=URL)
+
+    def contagem(pagina: PaginaDoEproc) -> Contagem:
+        return contagem_pelos_resultados(
+            pagina.total, resultados_por_pagina=RESULTADOS_POR_PAGINA, tribunal=f"{TRIBUNAL} eproc",
+            n_linhas=len(pagina.linhas),
+        )
+
+    paginas_lidas = baixar_paginas_pedidas(
+        paginas,
+        buscar,
+        contagem,
+        tribunal=f"{TRIBUNAL} eproc",
+        teto=1,
+        sleep_time=0,
+        itens_da_pagina=PaginaDoEproc.itens_da_pagina,
+        itens="decisões",
+        ler_parcial=lambda lidas: ler([linha for pagina in lidas for linha in pagina.linhas]),
+        retomada=retomada,
+    )
+    return [linha for pagina in paginas_lidas for linha in pagina.linhas]

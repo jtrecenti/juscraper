@@ -45,6 +45,8 @@ PERMITIDOS = {
     ("courts/stf/_coleta.py", "_bound"),
     # Limites das janelas filhas que a própria coleta gravou na pasta da retomada (``AAAA-MM-DD``).
     ("courts/stf/_coleta.py", "Janela.da_chave"),
+    # Os dias que a coleta do eproc do TJSP gravou na pasta da retomada (``AAAA-MM-DD``): pedaços e fim fixado.
+    ("courts/tjsp/eproc/coleta.py", "dia_da_pasta"),
 }
 
 

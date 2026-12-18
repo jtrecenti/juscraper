@@ -156,8 +156,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a
         16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite
         :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`, uma
-        vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``,
-        e o raspador do eproc, na issue #164.
+        vez por chamada; o ``fonte`` do ``cjpg`` do TJSP busca também no eproc
+        (:meth:`~juscraper.courts.tjsp.client.TJSPScraper.cjpg`). A medição
+        está em ``docs/condutas-dos-sistemas.qmd``.
 
         Args:
             pesquisa: Termo livre buscado na decisão. Default

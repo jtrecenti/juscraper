@@ -4,17 +4,19 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, Literal, cast, overload
+from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
 from ...core.avisos import avisar
+from ...core.http import RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
 )
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
+from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import pasta_da_chamada
@@ -29,6 +31,8 @@ from .._esaj.schemas import InputCJSGEsajBase
 from .cobertura import aviso_fora_do_esaj
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
+from .eproc.parse import Endpoint
+from .eproc.raspador import EprocTJSPMixin, dentro_do_esaj
 from .exceptions import DecisoesNoEprocWarning, QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
@@ -44,14 +48,16 @@ from .schemas import (
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
 # TJSP é o único que tem as quatro, e a soma passa de ``max-parents`` sem ser hierarquia funda.
 class TJSPScraper(  # pylint: disable=too-many-ancestors
-    EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper,
+    EprocTJSPMixin, EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper,
 ):
-    """Raspador principal do TJSP, pelas páginas do eSAJ.
+    """Raspador principal do TJSP, pelas páginas do eSAJ e, no ``cjpg`` e no ``cjsg``, também pelo eproc.
 
     O inteiro teor do acórdão sai por duas rotas: ``baixar_acordao``, pelo
     ``cd_acordao`` do cjsg, num pedido (:mod:`juscraper.courts._esaj.acordao_cjsg`),
     e ``baixar_acordao_por_processo``, pela movimentação do processo, para quem
     só tem o número e a data de julgamento (:mod:`juscraper.courts._esaj.acordao`).
+    O ``fonte`` do ``cjpg`` e do ``cjsg`` escolhe o eSAJ, o eproc
+    (:mod:`juscraper.courts.tjsp.eproc`) ou os dois.
     """
 
     BASE_URL = "https://esaj.tjsp.jus.br/"
@@ -62,6 +68,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJPG = InputCJPGTJSP
     CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
+    # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+        **EsajSearchScraper.perfis_http,
+        "eproc": RequestPolicy(timeout=(15, 180), retry_on_timeout=True, retry_on_connection_error=True),
+    }
 
     def __init__(
         self,
@@ -125,6 +136,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             raise ValueError(f"Método {method} nao suportado. O único método suportado é 'html'.")
         self.method = "html"
 
+    # --- busca por fonte (cjsg e cjpg) ------------------------------------
+
+    def _schema_da_busca(self, endpoint: Endpoint) -> type[InputCJPGTJSP | InputCJSGTJSP]:
+        return self.INPUT_CJPG if endpoint == "cjpg" else self.INPUT_CJSG
+
     # --- cjsg -----------------------------------------------------------
 
     # Repete as overloads de ``EsajSearchScraper.cjsg`` porque aqui ``pesquisa``
@@ -173,31 +189,38 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudência de segundo grau do TJSP (CJSG).
+        """Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
 
-        Override raso de :meth:`EsajSearchScraper.cjsg` só para ancorar a
-        docstring TJSP-especifica: o schema validador e
-        :class:`InputCJSGTJSP`, que difere do schema default da família
-        (sem ``data_publicacao_*``/``origem``; com ``baixar_sg``). A lógica
-        de execução continua na base.
+        Com ``fonte="esaj"`` (o default), busca no eSAJ, como
+        :meth:`EsajSearchScraper.cjsg`, com o schema :class:`InputCJSGTJSP`
+        (sem ``data_publicacao_*``/``origem``; com ``baixar_sg``). Diferente
+        da família eSAJ pura, ``pesquisa`` aceita string vazia: o usuário pode
+        buscar só por filtros (ex.: ``classe``, ``assunto``,
+        ``data_julgamento_*``) sem termo textual, como em :meth:`cjpg` (issue #229).
 
-        Diferente da família eSAJ pura, ``pesquisa`` aceita string vazia
-        — o usuário pode buscar só por filtros (ex.: ``classe``,
-        ``assunto``, ``data_julgamento_*``) sem termo textual. Mesmo
-        comportamento de :meth:`cjpg` (issue #229).
-
-        A busca traz só o que foi decidido no eSAJ. Parte do TJSP já decide no
-        eproc, e essas decisões não aparecem aqui: no Colégio Recursal, as
-        turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde
-        24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o
-        direito público desde 24/08/2026. O processo antigo levado ao eproc fica
-        no eSAJ só com os acórdãos de antes da migração. A busca cujo
-        intervalo de julgamento chega a 21/07/2025 (a 31/03/2025, com
-        ``baixar_sg=False``), ou que não tem fim, emite
-        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
-        (subclasse de ``UserWarning``), uma vez por chamada. O juscraper ainda
-        não busca no eproc (issue #164); a medição está em
+        Parte do TJSP já decide no eproc, e essas decisões não aparecem no
+        eSAJ: no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da
+        Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado
+        desde 21/07/2025 e o direito público desde 24/08/2026. O processo antigo
+        levado ao eproc fica no eSAJ só com os acórdãos de antes da migração.
+        ``fonte="eproc"`` busca só no eproc, e ``fonte="ambos"``, nos dois,
+        uma fonte depois da outra, sem tirar a decisão que estiver nas duas (em
+        144 decisões do eproc sorteadas, nenhuma estava no eSAJ). Com
+        ``fonte="esaj"``, a busca cujo intervalo de julgamento chega a
+        21/07/2025 (a 31/03/2025, com ``baixar_sg=False``), ou que não tem
+        fim, emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
+        (subclasse de ``UserWarning``), uma vez por chamada. A medição está em
         ``docs/condutas-dos-sistemas.qmd``.
+
+        No eproc, a busca inteira (``paginas=None`` e ``auto_chunk=True``) é
+        partida até cada pedaço caber numa resposta de 100 decisões: por data,
+        até o dia, e o dia, pelas facetas do portal (órgão julgador, classe,
+        assunto e relator). Sem ``data_julgamento_inicio``, ela começa em
+        01/01/2025. O eproc entrega só a primeira página de cada busca (a
+        segunda repete parte dela), então ``paginas`` acima de 1 levanta
+        ``ValueError`` antes de qualquer pedido, e ``auto_chunk=False`` traz as
+        100 primeiras, com ``UserWarning``. Com ``"ambos"``, ``paginas`` vale
+        para cada fonte.
 
         Args:
             pesquisa: Termo livre buscado no acórdão/ementa. Default
@@ -208,20 +231,28 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             **kwargs: Filtros aceitos por :class:`InputCJSGTJSP` (todos
                 opcionais; ``None`` = sem filtro):
 
+                * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
+                  Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
+                  ``ementa``, ``classe``, ``assunto``, ``comarca`` e
+                  ``orgao_julgador``, que só o eSAJ entende, levantam
+                  ``ValueError`` antes de qualquer pedido, e também a busca
+                  sem ``pesquisa``, ``numero_recurso`` nem data de julgamento.
                 * ``ementa`` (str | None): Termo buscado especificamente na
-                  ementa.
+                  ementa. Só no eSAJ.
                 * ``numero_recurso`` (str | None): Número do recurso (o
                   ``processo`` das linhas do resultado), com ou sem
-                  máscara. Backend: ``dados.nuProcOrigem``.
+                  máscara. Backend: ``dados.nuProcOrigem`` no eSAJ e
+                  ``txtProcesso`` no eproc, em que o recurso guarda o número
+                  do processo de origem.
                 * ``classe`` (int | str | list[int | str] | None): ID(s) interno(s)
-                  da classe processual.
+                  da classe processual. Só no eSAJ.
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
-                  do assunto.
+                  do assunto. Só no eSAJ.
                 * ``comarca`` (int | str | None): ID interno da comarca (uma
                   só), o ``id`` de nível 1 de :meth:`listar_varas`.
-                  Backend: ``dados.comarcas[0].cdComarca``.
+                  Backend: ``dados.comarcas[0].cdComarca``. Só no eSAJ.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
-                  interno(s) do órgão julgador.
+                  interno(s) do órgão julgador. Só no eSAJ.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
@@ -230,34 +261,50 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   (str | date | None): Intervalo de julgamento.
                   Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                   ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``auto_chunk`` (bool): Default ``True``. Quando o
+                * ``auto_chunk`` (bool): Default ``True``. No eSAJ, quando o
                   intervalo ``data_julgamento_*`` excede 1 ano,
                   divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``cd_acordao``.
+                  concatena com dedup por ``cd_acordao``. No eproc, parte a
+                  busca em pedaços de até 100 decisões; com ``False``, traz
+                  só a primeira página.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
                   faz só a chamada inicial e retorna ``int`` com o total
                   de resultados em vez de ``pd.DataFrame``. Útil pra
                   estimar wall-clock antes de coleta longa (issue #92).
-                  Soma bruta cross-janela em ``auto_chunk=True``.
+                  Soma bruta cross-janela em ``auto_chunk=True``, e das
+                  duas fontes com ``"ambos"``.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam; com ``auto_chunk``, cada janela vai para
-                  a sua parte da pasta, e a janela completa não é pedida de
-                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  páginas que faltam; com ``auto_chunk``, cada janela (no
+                  eproc, cada pedaço) vai para a sua parte da pasta, e a
+                  completa não é pedida de novo. Com ``fonte="eproc"`` ou
+                  ``"ambos"``, cada fonte grava na sua subpasta, ``eproc`` e
+                  ``esaj``. Detalhes em ``docs/api-conventions.qmd``,
                   "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou um
+                filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``.
+            ValueError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
+                ``paginas`` passa da página 1.
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
+            PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
+                ``retomada`` é a pasta de uma coleta só do eSAJ.
+            ColetaParcialError: Quando a coleta para depois de baixar parte
+                do resultado, que vai em ``.resultado``; com ``"ambos"``,
+                também quando o eproc falha depois do eSAJ.
 
         Returns:
             Resultados parseados (colunas conforme
                 :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
-                ``data_julgamento``, ``cd_acordao``, ``relator``,
-                ``orgao_julgador``); ``int`` com o total de resultados quando
-                ``count_only=True``.
+                ``data_julgamento``, ``relator``, ``orgao_julgador``, mais
+                ``cd_acordao`` e ``classe_assunto`` nas linhas do eSAJ e
+                ``id_jurisprudencia``, ``classe``, ``tipo_documento``,
+                ``relator_para_acordao`` e ``decisao`` nas do eproc), com
+                ``fonte`` dizendo de onde veio cada linha; ``int`` com o
+                total de resultados quando ``count_only=True``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -265,6 +312,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> df = tjsp.cjsg("dano moral", paginas=range(1, 3),
             ...                tipo_decisao="acordao",
             ...                data_julgamento_inicio="01/01/2024")
+            >>> # As duas fontes, num mês:
+            >>> df = tjsp.cjsg("dano moral", fonte="ambos",
+            ...                data_julgamento_inicio="01/11/2026",
+            ...                data_julgamento_fim="30/11/2026")
             >>> # Estimativa pre-scraping (issue #92):
             >>> n = tjsp.cjsg("dano moral", count_only=True)
 
@@ -275,9 +326,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        # Com ``**kwargs``, o mypy não escolhe a sobrecarga e o retorno viraria ``Any``.
-        resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        return resultado
+        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, super().cjsg)
 
     def cjsg_download(
         self,
@@ -289,8 +338,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
-        As páginas também não trazem o que foi decidido no eproc, mas o aviso
-        disso sai só de :meth:`cjsg`.
+        Com ``fonte="eproc"`` ou ``"ambos"``, as respostas de cada fonte vão
+        para a sua subpasta, ``eproc`` e ``esaj``, que :meth:`cjsg_parse` lê;
+        no eproc, uma resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso
+        das decisões que só o eproc tem sai só de :meth:`cjsg`.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
@@ -311,16 +362,254 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return super().cjsg_download(
-            pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs,
-        )
+        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, super().cjsg_download)
+
+    def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
+        """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
+
+        A pasta com as subpastas ``esaj`` e ``eproc`` (de ``fonte="eproc"`` ou
+        ``"ambos"``) é lida fonte a fonte; a sem elas, como a do eSAJ.
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados, ou a
+                pasta de ``retomada``.
+
+        Returns:
+            Uma linha por decisão, com ``fonte``.
+        """
+        return self._ler_por_fonte("cjsg", path, super().cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
 
     def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
-        if aviso := aviso_fora_do_esaj(endpoint, filtros):
+        # Com ``fonte="ambos"``, a parte do eSAJ não avisa: o eproc entra na mesma chamada.
+        if not dentro_do_esaj() and (aviso := aviso_fora_do_esaj(endpoint, filtros)):
             avisar(aviso, DecisoesNoEprocWarning)
+
+    # --- cjpg -----------------------------------------------------------
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> int: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[False],
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: bool,
+        **kwargs: Any,
+    ) -> pd.DataFrame | int: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame | int:
+        """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
+
+        Com ``fonte="esaj"`` (o default), busca no eSAJ, como
+        :meth:`EsajCjpgScraper.cjpg`. ``pesquisa`` aceita string vazia: o
+        usuário pode buscar só por filtros (ex.: todas as decisões de uma vara
+        num intervalo de datas).
+
+        Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
+        no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
+        21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. ``fonte="eproc"``
+        busca só no eproc, e ``fonte="ambos"``, nos dois, uma fonte depois da
+        outra, sem tirar a decisão que estiver nas duas. No eproc vêm as
+        sentenças e as decisões monocráticas (``tipo_documento``). Com
+        ``fonte="esaj"``, a busca que chega a 31/03/2025, ou que não tem fim,
+        emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`,
+        uma vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``.
+
+        No eproc, a busca inteira (``paginas=None`` e ``auto_chunk=True``) é
+        partida até cada pedaço caber numa resposta de 100 decisões, como no
+        :meth:`cjsg`; sem ``data_julgamento_inicio``, ela começa em 01/01/2025.
+        ``paginas`` acima de 1 levanta ``ValueError`` antes de qualquer pedido,
+        e com ``"ambos"`` vale para cada fonte.
+
+        Args:
+            pesquisa: Termo livre buscado na decisão. Default
+                ``""`` (sem termo). Limite de 120 caracteres
+                (raises ``QueryTooLongError``).
+            paginas: Páginas 1-based;
+                ``None`` baixa todas. Default ``None``.
+            **kwargs: Filtros aceitos por :class:`InputCJPGTJSP` (todos
+                opcionais; ``None`` = sem filtro):
+
+                * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
+                  Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
+                  ``classe``, ``assunto`` e ``vara``, que só o eSAJ entende,
+                  levantam ``ValueError`` antes de qualquer pedido, e também
+                  a busca sem ``pesquisa``, ``id_processo`` nem data de
+                  julgamento.
+                * ``classe`` (int | str | list[int | str] | None): ID(s) internos
+                  de classe processual. Backend:
+                  ``classeTreeSelection.values`` (CSV). Só no eSAJ.
+                * ``assunto`` (int | str | list[int | str] | None): ID(s) internos
+                  de assunto. Backend: ``assuntoTreeSelection.values``
+                  (CSV). Só no eSAJ.
+                * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
+                  vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
+                  Backend: ``varasTreeSelection.values`` (CSV). Só no eSAJ.
+                * ``id_processo`` (str | None): Número CNJ, para as decisões
+                  de um processo. No eSAJ, normalizado via :func:`clean_cnj`
+                  antes do envio; no eproc, vai em ``txtProcesso``.
+                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
+                  (str | date | None): Intervalo de julgamento.
+                  Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``auto_chunk`` (bool): Default ``True``. No eSAJ, quando o
+                  intervalo ``data_julgamento_*`` excede 1 ano, divide
+                  internamente em janelas e concatena com dedup por
+                  ``cd_documento``. No eproc, parte a busca em pedaços de até
+                  100 decisões; com ``False``, traz só a primeira página.
+                * ``count_only`` (bool): Default ``False``. Se ``True``,
+                  faz só o pedido inicial e retorna ``int`` com o total em
+                  vez de ``pd.DataFrame`` (issue #92); com ``"ambos"``, a
+                  soma das duas fontes. ``paginas`` é ignorado (emite
+                  ``UserWarning``).
+                * ``max_passadas`` (int): Default ``3``, de 1 a 10. Só no
+                  eSAJ: passadas pela busca inteira, contando a primeira,
+                  quando faltam decisões distintas, como em
+                  :meth:`EsajCjpgScraper.cjpg` (#1089).
+                * ``tentativas_no_zero`` (int): Default ``5``, de 1 a 10. Só
+                  no eSAJ: consultas à busca que volta "Não foi encontrado
+                  nenhum resultado", contando a primeira, como em
+                  :meth:`EsajCjpgScraper.cjpg` (#1089, #1099).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela (no
+                  eproc, cada pedaço) vai para a sua parte da pasta. Com
+                  ``fonte="eproc"`` ou ``"ambos"``, cada fonte grava na sua
+                  subpasta, ``eproc`` e ``esaj``. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido, um filtro
+                só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou sem
+                termo nem filtro: o eSAJ recusa a busca com "Preencha ao
+                menos um campo de pesquisa.".
+            ValueError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
+                ``paginas`` passa da página 1.
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
+                mensagem do portal vai no erro.
+            QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
+            PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
+                ``retomada`` é a pasta de uma coleta só do eSAJ.
+            ColetaParcialError: Quando a coleta para depois de baixar parte
+                do resultado, que vai em ``.resultado``; com ``"ambos"``,
+                também quando o eproc falha depois do eSAJ.
+
+        Returns:
+            Resultados parseados (colunas conforme :class:`OutputCJPGTJSP` —
+                ``id_processo``, ``classe``, ``relator``, ``vara`` e
+                ``decisao`` nas duas fontes; ``cd_processo``, ``assunto``,
+                ``comarca``, ``foro`` e ``data_disponibilizacao`` nas do eSAJ;
+                ``id_jurisprudencia``, ``tipo_documento``,
+                ``data_julgamento`` e ``data_publicacao`` nas do eproc), com
+                ``fonte`` dizendo de onde veio cada linha; ``int`` com o
+                total de resultados quando ``count_only=True``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
+            >>> # As duas fontes, num dia:
+            >>> df = tjsp.cjpg("dano moral", fonte="ambos",
+            ...                data_julgamento_inicio="25/11/2026",
+            ...                data_julgamento_fim="25/11/2026")
+            >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
+
+        See Also:
+            :class:`~juscraper.courts.tjsp.schemas.InputCJPGTJSP` —
+            schema pydantic e a fonte da verdade dos filtros aceitos.
+            :meth:`EsajCjpgScraper.cjpg` — o auto-chunking do eSAJ.
+        """
+        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, super().cjpg)
+
+    def cjpg_download(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
+        **kwargs: Any,
+    ) -> str:
+        """Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).
+
+        Aceita os mesmos parâmetros de :meth:`cjpg`; veja lá a lista completa.
+        Com ``fonte="eproc"`` ou ``"ambos"``, as respostas de cada fonte vão
+        para a sua subpasta, ``eproc`` e ``esaj``, que :meth:`cjpg_parse` lê;
+        no eproc, uma resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso
+        das decisões que só o eproc tem sai só de :meth:`cjpg`.
+
+        Args:
+            pesquisa: Termo livre. Default ``""``. Limite de 120 chars.
+            paginas: Páginas 1-based;
+                ``None`` baixa todas. Default ``None``.
+            diretorio: Sobrescreve :attr:`download_path`
+                para esta única chamada. Default ``None``.
+            **kwargs: Mesmos filtros aceitos por :meth:`cjpg` (validados
+                por :class:`InputCJPGTJSP`).
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro, como em :meth:`cjpg`.
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim.
+            QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
+
+        Returns:
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjpg_parse` lê.
+        """
+        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, super().cjpg_download)
+
+    def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
+        """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
+
+        A pasta com as subpastas ``esaj`` e ``eproc`` (de ``fonte="eproc"`` ou
+        ``"ambos"``) é lida fonte a fonte; a sem elas, como a do eSAJ
+        (:meth:`EsajCjpgScraper.cjpg_parse`).
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados, ou a
+                pasta de ``retomada``.
+
+        Returns:
+            Uma linha por decisão, com ``fonte``.
+        """
+        return self._ler_por_fonte("cjpg", path, super().cjpg_parse)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);
