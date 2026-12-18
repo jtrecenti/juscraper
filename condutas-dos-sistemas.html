@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -608,6 +608,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li>O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período.</li>
 <li>O TJPA tem decisões julgadas “no ano 8201” ou “em 2106”, que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.</li>
+<li>O TJPA grava a data que falta como 01/01/1970, e o filtro de data deixa essas decisões de fora. Quase todas as decisões monocráticas julgadas desde 2022 estão assim na data de julgamento: a busca só delas, com julgamento em março de 2024, volta vazia, e nas turmas recursais 2.776 das 2.861 monocráticas que mencionam “dano moral” têm o julgamento em 01/01/1970. A data de publicação falta na maior parte das decisões: dos 1.310 acórdãos do tribunal com “dano moral” julgados em outubro de 2025, nenhum aparece pela data de publicação desse mês. Cada decisão traz também a data do documento, mas a busca não deixa filtrar por ela (sondagem de 18/12/2026).</li>
 <li>O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.</li>
 <li>Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).</li>
 <li>Na busca de jurisprudência do TJAM, agravos internos e apelações aparecem julgados em 01/06/2004, sempre nesse dia, também em processos de 2024. A data vem assim no HTML da busca. Em 17/12/2026, foram 25 dos 150 resultados das três primeiras páginas de cinco buscas: 11 de 30 em “contrato bancário”, 8 em “dano moral”, 5 em “servidor público”, 1 em “plano de saúde” e nenhum em “tráfico”. Quem baixa o acórdão pelo número do processo e pela data de julgamento recebe o primeiro acórdão do processo a partir de 2004, que pode não ser o daquele julgamento quando o processo tem mais de um. Nos 14 processos com essa data baixados na sondagem, o PDF era o acórdão da linha.</li>
@@ -616,7 +617,7 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p><strong>Por que passa despercebido.</strong> “Nenhum resultado” ou “resultados fora do período” parecem respostas legítimas. A data impossível vem num campo preenchido.</p>
 <p><strong>O efeito na pesquisa.</strong> Séries históricas com meses vazios, recortes temporais que não recortam, decisões que somem de qualquer período e perda nas bordas de cada janela.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/496">#496</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/issues/124">#124</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/issues/195">#195</a> (TJPB), <a href="https://github.com/jtrecenti/juscraper/pull/858">#858</a> (TJMT), <a href="https://github.com/jtrecenti/juscraper/pull/878">#878</a> (fuso), <a href="https://github.com/jtrecenti/juscraper/pull/573">#573</a> (TJSC), <a href="https://github.com/jtrecenti/juscraper/pull/459">#459</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/468">#468</a> (TJAM); TJPA em <code>src/juscraper/courts/tjpa/client.py</code>.</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/issues/496">#496</a> (TJRS), <a href="https://github.com/jtrecenti/juscraper/issues/124">#124</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/issues/195">#195</a> (TJPB), <a href="https://github.com/jtrecenti/juscraper/pull/858">#858</a> (TJMT), <a href="https://github.com/jtrecenti/juscraper/pull/878">#878</a> (fuso), <a href="https://github.com/jtrecenti/juscraper/pull/573">#573</a> (TJSC), <a href="https://github.com/jtrecenti/juscraper/pull/459">#459</a> (eSAJ), <a href="https://github.com/jtrecenti/juscraper/issues/468">#468</a> (TJAM); TJPA em <code>src/juscraper/courts/tjpa/client.py</code> e, para a data 01/01/1970, em <a href="https://github.com/jtrecenti/juscraper/pull/1138">#1138</a>, em que o juscraper passou a avisar quando o filtro de data deixa decisões de fora e a recusar a busca só de decisões monocráticas julgadas a partir de 2023.</p>
 </section>
 <section id="quantos-resultados-cabem-numa-página-e-qual-é-a-primeira" class="level3">
 <h3 class="anchored" data-anchor-id="quantos-resultados-cabem-numa-página-e-qual-é-a-primeira">Quantos resultados cabem numa página, e qual é a primeira</h3>
@@ -639,11 +640,12 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Falcão (Justiça do Trabalho).</strong> A classe escrita por extenso, em vez da sigla, dá zero.</li>
 <li><strong>TJRO.</strong> Um campo de filtro deixou de funcionar sem aviso: “alimentos” voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578. O número do processo só encontra o processo escrito só com os dígitos: com pontos e traço, como o número aparece em qualquer lugar, dá zero (17/12/2026).</li>
 <li><strong>TJPI.</strong> O tipo de decisão só filtra com acento: “Decisao Terminativa” dá zero, e “Decisão Terminativa” traz 1.812 de 5.001 (17/12/2026).</li>
+<li><strong>TJPA.</strong> O tipo de decisão e a origem também só filtram com acento, mas aceitam maiúsculas: “decisao monocratica” dá zero, e “Decisão Monocrática” traz as 10.000 decisões que o portal mostra para “dano moral” no tribunal; “turmas recursais”, sem o resto do nome, também dá zero (18/12/2026).</li>
 <li><strong>STM.</strong> A lista de filtros mostra alguns assuntos com aspas, como <code>"LAVAGEM" OU OCULTAÇÃO DE BENS</code>. Escolhido assim, inclusive pelo link da própria lista, o filtro dá zero; o servidor só o entende com as aspas marcadas por uma barra antes de cada uma (17/12/2026: 10 processos e 3 acórdãos).</li>
 </ul>
 <p><strong>Por que passa despercebido.</strong> Zero é uma resposta possível.</p>
 <p><strong>O efeito na pesquisa.</strong> Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO), <a href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJRO, TJPI e STM); TRF3 e Falcão nos schemas e clientes de cada um em <code>src/juscraper/</code>; TJAP no schema do raspador, retirado em dezembro de 2026 (<a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a>).</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO), <a href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJRO, TJPI e STM), <a href="https://github.com/jtrecenti/juscraper/pull/1138">#1138</a> (TJPA); TRF3 e Falcão nos schemas e clientes de cada um em <code>src/juscraper/</code>; TJAP no schema do raspador, retirado em dezembro de 2026 (<a href="https://github.com/jtrecenti/juscraper/issues/279">#279</a>).</p>
 </section>
 <section id="codificação-de-caracteres" class="level3">
 <h3 class="anchored" data-anchor-id="codificação-de-caracteres">Codificação de caracteres</h3>
