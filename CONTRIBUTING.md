@@ -52,8 +52,8 @@ Ao propor uma funcionalidade:
 4. Rode os testes afetados e os hooks antes de concluir:
 
     ```console
-    $ uv run pytest -n 4 tests/<área afetada> tests/test_*.py  # afetados + gates da raiz; a suíte inteira roda no CI
-    $ uv run pre-commit run --files <arquivos>                 # logo depois do primeiro rascunho e antes de concluir
+    $ uv run pytest -n 4 tests/<área afetada> tests/test_*.py tests/core tests/utils  # afetados + gates que varrem o pacote; a suíte inteira roda no CI
+    $ uv run pre-commit run --files <arquivos>                                       # logo depois do primeiro rascunho e antes de concluir
     ```
 
    Em mudança de API ou schema, inclua `tests/schemas/` nos testes afetados, além do `tests/<sigla>/` do tribunal (as regras de um tribunal só ficam em `tests/<sigla>/test_cjsg_schema.py`).

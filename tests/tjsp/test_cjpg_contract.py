@@ -22,6 +22,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts._esaj.cjpg_download import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
@@ -196,14 +197,15 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
     expected_w2 = dict(expected_w1)
     expected_w2["dadosConsulta.dtInicio"] = "02/01/2021"
     expected_w2["dadosConsulta.dtFim"] = "01/01/2022"
-    responses.add(
-        responses.GET,
-        f"{BASE}/pesquisar.do",
-        body=load_sample_bytes("tjsp", "cjpg/no_results.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(expected_w2)],
-    )
+    for _ in range(TENTATIVAS_NO_ZERO):  # a busca vazia é repetida (#1089)
+        responses.add(
+            responses.GET,
+            f"{BASE}/pesquisar.do",
+            body=load_sample_bytes("tjsp", "cjpg/no_results.html"),
+            status=200,
+            content_type="text/html; charset=utf-8",
+            match=[query_param_matcher(expected_w2)],
+        )
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         "dano moral",
@@ -214,7 +216,7 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
 
     assert isinstance(n, int)
     assert n == 3565472 + 0  # soma bruta cross-janela
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1 + TENTATIVAS_NO_ZERO  # a janela vazia é repetida
 
 
 @responses.activate(registry=OrderedRegistry)

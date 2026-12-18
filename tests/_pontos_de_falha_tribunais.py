@@ -29,11 +29,17 @@ from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
 from juscraper.courts._esaj.base import EsajSearchScraper
-from juscraper.courts._esaj.cjpg_download import PaginaNaoBaixadaError, _extract_page_count, _pedir_pagina
+from juscraper.courts._esaj.cjpg_download import (
+    PaginaNaoBaixadaError,
+    _consultar_de_novo,
+    _extract_page_count,
+    _pedir_pagina,
+)
 from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
+from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import com_novas_tentativas
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
@@ -82,6 +88,30 @@ def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
     if falha_propaga(exc) or not isinstance(exc, requests.RequestException):
         return SOBE
     return esperado_na_tentativa_imediata(exc)
+
+
+VALE_O_ZERO = "vale o zero que já chegou"
+"""A nova consulta à busca vazia do ``cjpg`` falhou, e a busca devolve o zero da consulta anterior."""
+
+
+def esperado_na_nova_consulta_do_zero(exc: BaseException) -> str:
+    """A nova consulta à busca que voltou vazia: a falha passageira de transporte mantém o zero; o resto sobe."""
+    if falha_propaga(exc) or not isinstance(exc, requests.RequestException) or not falha_de_transporte_passageira(exc):
+        return SOBE
+    return VALE_O_ZERO
+
+
+def _nova_consulta_do_zero(exc: BaseException, _request: pytest.FixtureRequest, _mp: pytest.MonkeyPatch) -> str:
+    """A nova consulta levanta ``exc``: ``None`` é o zero anterior mantido."""
+    sessao = Mock()
+    sessao.get.side_effect = exc
+    try:
+        resposta = _consultar_de_novo(sessao, "https://esaj.exemplo/cjpg", {}, IntervaloEntrePedidos(), 0.0)
+    except BaseException as erro:
+        if erro is exc:
+            return SOBE
+        raise
+    return VALE_O_ZERO if resposta is None else "voltou sem erro"
 
 
 def _sobe_ou_traduz(exc: BaseException, chamar: Any) -> str:
@@ -389,6 +419,9 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
 PONTOS: dict[str, Ponto] = {
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
+    ),
+    "courts/_esaj/cjpg_download.py:_consultar_de_novo": Ponto(
+        esperado_na_nova_consulta_do_zero, _nova_consulta_do_zero
     ),
     "courts/_esaj/cjpg_download.py:_extract_page_count": Ponto(esperado_sem_encerramento, _contagem_do_cjpg),
     "courts/_esaj/cjpg_download.py:_pedir_pagina": Ponto(esperado_na_pagina_do_cjpg, _pagina_do_cjpg),

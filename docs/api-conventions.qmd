@@ -539,7 +539,9 @@ TJAL, TJAM, TJCE) cap each request at a one-year `data_julgamento_*`
 window. When the user asks for a longer interval, the scraper
 **automatically** splits the request into calendar-year windows, fetches
 each one, and concatenates the results — deduplicating by `cd_acordao`
-(cjsg) or `id_processo` (cjpg).
+(cjsg) or `cd_documento` (cjpg; until #1089 it was `id_processo`, which kept
+only the first decision of a case with decisions in different windows). A
+row without the key is kept.
 
 Each window ends the day before the same date one year later
 (`01/01/2013`–`31/12/2013`, then `01/01/2014`–`31/12/2014`). The eSAJ

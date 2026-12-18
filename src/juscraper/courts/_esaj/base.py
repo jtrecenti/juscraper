@@ -412,7 +412,7 @@ class EsajSearchScraper(HTTPScraper):
             input_cls: Schema pydantic do endpoint (``INPUT_CJSG`` /
                 ``INPUT_CJPG``), repassado ao auto-chunk.
             dedup_key: Coluna usada para deduplicar resultados cross-janela no
-                auto-chunk (``cd_acordao`` no cjsg, ``id_processo`` no cjpg).
+                auto-chunk (``cd_acordao`` no cjsg, ``cd_documento`` no cjpg).
             pesquisa: Termo de busca, repassado ao endpoint.
             paginas: Paginas 1-based; ``None`` busca todas.
             kwargs: Filtros do endpoint, ainda nao validados; com
