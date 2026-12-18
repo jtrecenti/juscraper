@@ -22,7 +22,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.cjpg_download import TENTATIVAS_NO_ZERO
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params

@@ -23,7 +23,10 @@ from ...schemas.mixins import (
 )
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
-from .modais import TIPOS_MODAL, TipoModal
+
+TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
+TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
+"""Os modais do acórdão, na ordem dos botões do portal: referência legislativa, notas e indexação (tesauro)."""
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -198,7 +201,7 @@ class OutputBaixarModaisSTM(BaseModel):
     item por linha; ``html`` é o fragmento bruto. ``vazio`` é ``True`` no modal
     que o portal serve sem texto, também na segunda tentativa, e ``None`` na
     falha, que tem o motivo em ``motivo_falha``. ``tipo`` é um de
-    ``stm.modais.TIPOS_MODAL``. ``id_documento`` vem como na entrada: o id fora
+    :data:`TIPOS_MODAL`. ``id_documento`` vem como na entrada: o id fora
     da forma do portal sai com ``motivo_falha`` ``entrada_invalida``.
     """
 

@@ -18,8 +18,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.cjpg_passadas import MAX_PASSADAS
-from juscraper.courts._esaj.schemas import InputCJPGEsaj
+from juscraper.courts._esaj.schemas import MAX_PASSADAS, InputCJPGEsaj
 from juscraper.utils.pagination import identidade_da_busca
 from tests._esaj._portal_cjpg import SEM_LINK, TRIBUNAIS, N, PortalFalso
 

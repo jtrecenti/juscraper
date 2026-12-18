@@ -37,14 +37,9 @@ from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, parse_html
 from ...utils.pagination import ConferenciaDePaginas
 from .cjpg_parse import _CJPG_PAGE_SIZE, cjpg_chaves, cjpg_n_itens, cjpg_n_pags, pagina_baixada
+from .schemas import MAX_PASSADAS
 
 logger = logging.getLogger("juscraper.cjpg_download")
-
-MAX_PASSADAS = 3
-"""Passadas pela busca, contando a primeira, por padrão (``max_passadas``).
-
-Na medição de #1089, uma de três perdeu decisões.
-"""
 
 PedirPagina = Callable[[int], str]
 """Baixa a página ``n`` da busca aberta na sessão; a falha de todas as tentativas vem com a marca da não baixada."""
@@ -249,4 +244,4 @@ class PassadasDoCjpg:
         )
 
 
-__all__ = ["MAX_PASSADAS", "DecisoesVistas", "PassadasDoCjpg", "pedir_refazendo_a_busca"]
+__all__ = ["DecisoesVistas", "PassadasDoCjpg", "pedir_refazendo_a_busca"]

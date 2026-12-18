@@ -39,13 +39,14 @@ from .cjpg_parse import (
     cjpg_n_results,
     pagina_baixada,
 )
-from .cjpg_passadas import MAX_PASSADAS, PassadasDoCjpg, pedir_refazendo_a_busca
+from .cjpg_passadas import PassadasDoCjpg, pedir_refazendo_a_busca
 from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
 from .pessoas import MAGISTRADOS_CJPG
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
 from .prazos import falha_de_transporte_passageira
+from .schemas import MAX_PASSADAS, TENTATIVAS_NO_ZERO
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
@@ -56,13 +57,6 @@ logger = logging.getLogger("juscraper.cjpg_download")
 
 PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
 """Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero, como no tjsp-criminal (#1089)."""
-
-TENTATIVAS_NO_ZERO = 5
-"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
-
-Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
-até cinco vezes, com pausas crescentes de 30 s.
-"""
 
 PAUSA_DO_ZERO = 30.0
 """Base das pausas depois da segunda consulta à busca vazia: 30, 60, 90 s..., como no pacote ``tjsp``."""
