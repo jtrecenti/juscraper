@@ -66,11 +66,10 @@ _DICA_DO_BLOQUEIO = (
     " pedidos. Espere antes de repetir e use retomada= para continuar a coleta sem pedir de"
     " novo as páginas já baixadas."
 )
-# O desafio em JavaScript do F5 veio ao pedido sem os cabeçalhos da página (ver ``CJSG_HEADERS``).
 _DICA_DO_DESAFIO = (
-    "No TJRO, o desafio veio ao pedido sem os cabeçalhos da página do JURIS, como o Referer"
-    " (juscraper.courts.tjro.download.CJSG_HEADERS): confira se a sessão do raspador os mantém e"
-    " espere alguns minutos antes de repetir."
+    "No TJRO, espere alguns minutos antes de repetir e, se a sessão do raspador foi alterada,"
+    " confira se ela mantém os cabeçalhos da página do JURIS"
+    " (juscraper.courts.tjro.download.CJSG_HEADERS)."
 )
 
 

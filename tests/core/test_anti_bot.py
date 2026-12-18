@@ -70,17 +70,13 @@ DESAFIOS_F5 = [("trf6", "cpopg/form_desafio_f5.html"), ("tjro", "cjsg/desafio_f5
 
 @pytest.mark.parametrize(("tribunal", "sample"), DESAFIOS_F5, ids=[t for t, _ in DESAFIOS_F5])
 def test_conferir_desafio_f5_reconhece_o_desafio_de_cada_portal(tribunal: str, sample: str) -> None:
-    """O desafio sai como ``DesafioF5Error``, com o bot manager, a URL e a dica do tribunal no fim."""
+    """O desafio sai como ``DesafioF5Error``, com o tribunal, a URL e a dica do tribunal no fim da mensagem."""
     resp = _FakeResp(200, load_sample_bytes(tribunal, sample))
     with pytest.raises(DesafioF5Error) as exc_info:
         conferir_desafio_f5(resp, tribunal.upper(), "Dica do tribunal.")  # type: ignore[arg-type]
     erro = exc_info.value
-    assert isinstance(erro, BotChallengeBlockedError)
     assert (erro.tribunal, erro.url, erro.bot_manager) == (tribunal.upper(), resp.url, "F5")
-    mensagem = str(erro)
-    assert mensagem.startswith(f"O bot manager (F5) do {tribunal.upper()} serviu um desafio JavaScript em {resp.url}")
-    assert mensagem.endswith("Dica do tribunal.")
-    assert "403" not in mensagem
+    assert str(erro).endswith("Dica do tribunal.")
 
 
 @pytest.mark.parametrize("sample", ["cpopg/form_initial.html", "cpopg/peca.html"])

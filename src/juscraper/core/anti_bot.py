@@ -106,7 +106,7 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
 # e ``text/html`` no TRF6 (15/11/2026) e no TJRO (18/12/2026). As duas juntas:
 # as páginas normais do TRF5, também atrás do F5, carregam o script
 # ``/TSPD/?type=...`` sem o ``window["bobcmn"]`` do desafio.
-MARCAS_DESAFIO_F5 = (b"/TSPD/", b'window["bobcmn"]')
+_MARCAS_DESAFIO_F5 = (b"/TSPD/", b'window["bobcmn"]')
 
 
 def conferir_desafio_f5(resp: requests.Response, tribunal: str, dica: str) -> None:
@@ -125,5 +125,5 @@ def conferir_desafio_f5(resp: requests.Response, tribunal: str, dica: str) -> No
     Raises:
         DesafioF5Error: A resposta é a página do desafio.
     """
-    if all(marca in resp.content for marca in MARCAS_DESAFIO_F5):
+    if all(marca in resp.content for marca in _MARCAS_DESAFIO_F5):
         raise DesafioF5Error(tribunal, resp.url, dica)

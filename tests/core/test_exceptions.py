@@ -63,6 +63,8 @@ def test_desafio_f5_passa_a_propria_mensagem():
     (mensagem,) = erro.args
     assert mensagem.startswith(f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {URL}")
     assert mensagem.endswith("não resolve o desafio. Confira o User-Agent.")
+    assert "403" not in mensagem
+    assert isinstance(erro, BotChallengeBlockedError)
     assert (erro.tribunal, erro.bot_manager) == ("TRF6", "F5")
 
 

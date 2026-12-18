@@ -30,31 +30,14 @@ import numpy as np
 import requests
 
 from ...core.anti_bot import conferir_desafio_f5
+from ...core.avisos import avisar
 from ...core.captcha import decifrar_captcha
-from ...core.exceptions import CaptchaEsgotadoError, DesafioF5Error
+from ...core.exceptions import CaptchaEsgotadoError
+from ...core.exceptions import DesafioF5Error as _DesafioF5Error  # sem o nome, que é o alias deprecado abaixo
 from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
-
-# ``DesafioF5Error`` mora em ``core.exceptions`` e continua importável daqui, onde nasceu.
-__all__ = [
-    "BASE_URL",
-    "DETALHE",
-    "GET_PATH",
-    "HEADERS",
-    "POST_PATH",
-    "DesafioF5Error",
-    "build_search_payload",
-    "extract_captcha_b64",
-    "fetch_detail",
-    "fetch_form",
-    "is_captcha_error",
-    "is_detail_page",
-    "is_search_form",
-    "solve_captcha",
-    "submit_search",
-]
 
 BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
 GET_PATH = "externo_controlador.php?acao=processo_consulta_publica"
@@ -84,7 +67,6 @@ _CAPTCHA_RE = re.compile(
     re.DOTALL,
 )
 
-# O desafio do F5 sai para user agents de navegador (ver ``HEADERS``).
 _DICA_DO_DESAFIO = (
     "No TRF6, o desafio sai para user agents de navegador: confira se a sessão não recebeu um"
     " User-Agent desses, ou aguarde alguns minutos antes de tentar de novo."
@@ -259,3 +241,15 @@ def fetch_detail(
         f"TRF6: captcha solver failed {max_captcha_attempts} times for "
         f"{numero_processo!r} (last attempt: {last_err})"
     )
+
+
+def __getattr__(nome: str) -> object:
+    """``DesafioF5Error`` importado daqui: alias deprecado, que sai na 0.8.0."""
+    if nome == "DesafioF5Error":
+        avisar(
+            "juscraper.courts.trf6.download.DesafioF5Error está deprecado e sai na 0.8.0:"
+            " importe DesafioF5Error de juscraper.core.exceptions.",
+            DeprecationWarning,
+        )
+        return _DesafioF5Error
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")

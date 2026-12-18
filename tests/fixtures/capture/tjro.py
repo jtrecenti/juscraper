@@ -13,12 +13,10 @@ user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
 
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
-o desafio em JavaScript do F5 (TSPD), que o portal serviu com HTTP 200 ao
-pedido só com User-Agent de navegador em 16/12/2026. O sample atual são os
-3.000 primeiros caracteres desse desafio, como a sessão do #1125 os
-registrou: em 18/12/2026, o mesmo pedido (e as variações sem ``Referer``)
-recebeu o JSON, e o modo ``desafio`` não teve o que gravar. Rodar de novo
-quando o portal voltar a desafiar grava a página inteira.
+o desafio em JavaScript do F5 (TSPD). O sample atual são os 3.000 primeiros
+caracteres do desafio de 16/12/2026, como a sessão do #1125 os registrou: em
+18/12/2026, o portal respondeu JSON ao mesmo pedido, e este modo não teve o que
+gravar. Rodado quando o portal voltar a desafiar, ele grava a página inteira.
 """
 import json
 import logging
@@ -33,7 +31,7 @@ from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 
-from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
+from ._util import build_session, dump, resposta_recusada, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +89,8 @@ def capture_bloqueio() -> None:
     resposta = sessao_de_captura().post(BASE_URL, json=payload, timeout=30)
     try:
         conferir_bloqueio(resposta)
+    except DesafioF5Error:
+        raise
     except BotChallengeBlockedError:
         dump(samples_dir_for("tjro", "cjsg") / "bloqueio_robotizacao.html", resposta.content)
         logger.info("[tjro] wrote bloqueio_robotizacao.html (bytes=%s)", len(resposta.content))
@@ -109,32 +109,24 @@ def capture_bloqueio() -> None:
 def capture_desafio() -> None:
     """Grava ``desafio_f5.html``, o desafio em JavaScript do F5 (TSPD) no lugar do JSON.
 
-    Faz o pedido que recebeu o desafio em 16/12/2026: só com o User-Agent de
-    navegador, sem ``Accept``, ``Origin`` nem ``Referer``. O desafio não
-    depende só dos cabeçalhos: em 18/12/2026, este pedido recebeu o JSON. A
-    página é conferida como no raspador (``conferir_bloqueio``, que levanta
-    :class:`DesafioF5Error`) antes de ser gravada; o desafio não traz dado
-    pessoal.
+    Faz o pedido que recebeu o desafio em 16/12/2026, só com o User-Agent de
+    navegador, e confere a resposta como o raspador (``conferir_bloqueio``)
+    antes de gravar; o desafio não traz dado pessoal.
 
     Raises:
-        RuntimeError: A resposta não é o desafio (JSON, ou a "Página
-            Bloqueada" do IP que passou do volume); nada é gravado.
+        RuntimeError: O portal respondeu sem desafio (o JSON); nada é gravado.
+        BotChallengeBlockedError: Veio a "Página Bloqueada"; nada é gravado.
     """
+    sessao = build_session(headers={"User-Agent": BROWSER_HEADERS["User-Agent"]})
     payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
-    cabecalhos = {"User-Agent": BROWSER_HEADERS["User-Agent"]}
-    resposta = requests.post(BASE_URL, json=payload, headers=cabecalhos, timeout=30)
-    try:
-        conferir_bloqueio(resposta)
-    except DesafioF5Error:
-        dump(samples_dir_for("tjro", "cjsg") / "desafio_f5.html", resposta.content)
-        logger.info("[tjro] wrote desafio_f5.html (bytes=%s)", len(resposta.content))
-        return
-    except BotChallengeBlockedError as erro:
-        raise RuntimeError(f"[tjro] veio a página de bloqueio, não o desafio; nada foi gravado: {erro}") from erro
-    raise RuntimeError(
-        f"[tjro] esperava o desafio do F5, veio HTTP {resposta.status_code} "
-        f"({resposta.headers.get('Content-Type')!r}); nada foi gravado"
+    corpo = resposta_recusada(
+        sessao,
+        "[tjro] desafio",
+        lambda: conferir_bloqueio(sessao.post(BASE_URL, json=payload, timeout=30)),
+        DesafioF5Error,
     )
+    dump(samples_dir_for("tjro", "cjsg") / "desafio_f5.html", corpo)
+    logger.info("[tjro] wrote desafio_f5.html (bytes=%s)", len(corpo))
 
 
 if __name__ == "__main__":

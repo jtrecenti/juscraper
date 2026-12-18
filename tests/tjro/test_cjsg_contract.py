@@ -168,5 +168,5 @@ def test_desafio_do_f5_falha_na_primeira_resposta(mocker):
     assert len(responses.calls) == 1
     sleep.assert_not_called()
     assert (erro.value.tribunal, erro.value.bot_manager) == ("TJRO", "F5")
-    assert "Referer" in str(erro.value)
     assert "CJSG_HEADERS" in str(erro.value)
+    assert "espere alguns minutos" in str(erro.value)
