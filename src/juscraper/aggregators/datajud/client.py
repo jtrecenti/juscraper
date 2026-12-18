@@ -437,7 +437,8 @@ class DatajudScraper(HTTPScraper):
                   movimentação (``"decisao"``, ``"sentenca"``...).
                 * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
                   de movimentos.
-                * ``orgao_julgador`` (str | None): Nome do órgão julgador.
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador, buscado como expressão: as palavras
+                  na ordem dada, sem distinguir maiúsculas.
                 * ``query`` (dict[str, Any] | None): Query Elasticsearch que
                   substitui todos os filtros acima.
 
@@ -630,7 +631,8 @@ class DatajudScraper(HTTPScraper):
                   ``tipos_movimentacao`` (união). Backend: ``terms`` em
                   ``movimentos.codigo``.
                 * ``orgao_julgador`` (str | None): Nome do órgão julgador (ex.:
-                  ``"Vara Civel de Brasilia"``). Backend: ``match`` em
+                  ``"Vara Civel de Brasilia"``), buscado como expressão: as palavras na ordem
+                  dada, sem distinguir maiúsculas. Backend: ``match_phrase`` em
                   ``orgaoJulgador.nome``.
                 * ``query`` (dict[str, Any] | None): **Override total** da query Elasticsearch.
                   Quando fornecido, vira a chave ``query`` do payload

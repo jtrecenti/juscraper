@@ -1,9 +1,10 @@
 """Integração do ``listar_processos`` e do ``contar_processos`` contra a API pública do DataJud.
 
 No índice pequeno do TJRR: a primeira página (10 processos) dos ajuizados em
-2020, a contagem do mesmo filtro, a busca pelo número do primeiro processo,
-com o índice inferido do CNJ, e três páginas coletadas com ``retomada``,
-interrompidas na segunda e retomadas (oito requisições). Rodar com
+2020, a contagem do mesmo filtro, a mesma página filtrada por um órgão julgador
+dela, a busca pelo número do primeiro processo, com o índice inferido do CNJ, e
+três páginas coletadas com ``retomada``, interrompidas na segunda e retomadas
+(nove requisições). Rodar com
 ``uv run pytest tests/datajud -m integration``.
 
 O cluster do DataJud recusa buscas quando a fila enche (HTTP 429 com
@@ -59,6 +60,14 @@ def test_contagem_do_mesmo_filtro(scraper: DatajudScraper):
     assert contagem["error"].isna().all()
     assert contagem["relation"].iloc[0] == "eq"
     assert contagem["count"].iloc[0] >= 10
+
+
+def test_filtro_orgao_julgador_traz_so_o_orgao(scraper: DatajudScraper, processos: pd.DataFrame):
+    """O nome do órgão vai como expressão: com ``match``, qualquer palavra do nome casava (17/12/2026)."""
+    nome = next(o["nome"] for o in processos["orgaoJulgador"] if len(o["nome"].split()) >= 3)
+    df = scraper.listar_processos(paginas=1, tamanho_pagina=10, orgao_julgador=nome, **FILTRO)
+    assert len(df) > 0
+    assert all(nome.lower() in o["nome"].lower() for o in df["orgaoJulgador"])
 
 
 def test_busca_pelo_numero_infere_o_indice(scraper: DatajudScraper, processos: pd.DataFrame):

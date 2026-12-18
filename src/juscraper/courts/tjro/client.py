@@ -56,7 +56,7 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                   e em maiúsculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
                   ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                   devolvem zero resultados.
-                * ``numero_processo`` (str | None): Número CNJ.
+                * ``numero_processo`` (str | None): Número CNJ, com ou sem a máscara.
                 * ``relator`` (str | None): Nome do relator.
                 * ``orgao_julgador`` (int | str | None): ID do órgão julgador.
                 * ``orgao_julgador_colegiado`` (int | str | None): ID do órgão colegiado.

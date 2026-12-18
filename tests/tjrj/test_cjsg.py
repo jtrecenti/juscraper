@@ -52,3 +52,12 @@ def test_cjsg_download_parse_separados(tjrj: TJRJScraper, brutos_1_e_2):
     df = tjrj.cjsg_parse(raw)
     assert not df.empty
     assert df["ementa"].str.len().max() > 0
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
+    """Dois magistrados separados por ";", como o formulário: só eles na página 1 (com vírgula, HTTP 500)."""
+    df = tjrj.cjsg(pesquisa="dano moral", ano_inicio=2025, ano_fim=2025, magistrado_codigo="13772;16602", paginas=1)
+    assert not df.empty
+    relatores = df["relator"].str.upper()
+    assert relatores.str.contains("ANA MARIA PEREIRA DE OLIVEIRA|ANTONIO MARREIROS", regex=True).all(), set(relatores)
