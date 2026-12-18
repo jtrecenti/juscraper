@@ -1,4 +1,4 @@
-"""Campos de seleção múltipla do formulário do eSAJ: comarca, relator e juiz prolator no ``cjsg``.
+"""Campos de seleção múltipla do eSAJ: comarca, relator e juiz prolator no ``cjsg``, magistrado no ``cjpg``.
 
 No formulário, cada um é um ``spwInputSelect`` com ``multiplaSelecao="true"``:
 uma caixa de digitação (os campos de código e o de nome) e a lista dos itens
@@ -9,8 +9,9 @@ indexado filtra (#1098, a comarca), e uma lista de itens dá a soma deles (OU).
 Os contadores ``contador<tag>`` e ``contadorMaior<tag>`` levam a quantidade de
 itens escolhidos, como o navegador: ``0`` sem item, ``1`` com um, ``2`` com
 dois (conferido no ``cjsg/consultaCompleta.do`` do TJSP em 18/12/2026, com a
-comarca). As caixas de digitação vão vazias: o navegador as preenche com o
-último item escolhido, mas o servidor as ignora.
+comarca; no TJAC, no TJAM, no TJCE e no TJMS, o total sem comarca é o
+mesmo com ``0`` e com ``1``). As caixas de digitação vão vazias: o navegador
+as preenche com o último item escolhido, mas o servidor as ignora.
 """
 from __future__ import annotations
 

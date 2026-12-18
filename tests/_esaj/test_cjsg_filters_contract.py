@@ -41,7 +41,8 @@ _ALL_FILTERS = {
 
 # Ids reais de comarca (dois), do popup de comarca do cjsg, os mesmos dos testes
 # ao vivo (`comarcas` das classes de integração do cjsg; TJSP: Brodowski e
-# Adamantina), conferidos em 17 e 18/12/2026 (#1098).
+# Adamantina), conferidos em 17 e 18/12/2026 (#1098). A segunda do TJAL é
+# provisória, como os relatores dele (#1130).
 COMARCAS = {
     "tjac": ("2", "14"),
     "tjal": ("3", "TJAL4"),  # a conferir, como os relatores
