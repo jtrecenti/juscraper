@@ -1,0 +1,5 @@
+﻿.venv-sphinx/
+_build/
+exemplos/
+_build_warnings.txt
+/.venv-sphinx/
