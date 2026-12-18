@@ -147,7 +147,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
 
-*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc, ainda sem raspador no juscraper). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele.
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
 
 ## 3. "Sucesso" que esconde uma falha
 
@@ -174,6 +174,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **TJPI.** A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de "nenhum resultado".
 - **TJPE.** Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive num navegador comum.
 - **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
+- **CJPG do TJSP.** A consulta de sentenças de primeiro grau responde, às vezes, "Não foi encontrado nenhum resultado" a uma busca com centenas de sentenças, com os filtros preenchidos no formulário. Em 16/12/2026, 12 de 20 contagens das ações penais ordinárias de dias de setembro de 2023, com 527 a 590 sentenças cada, voltaram assim; o mesmo dia alternava entre zero e o total de uma rodada para outra, e minutos depois 12 de 12 contagens vieram certas. A pesquisadora do tjsp-criminal já tinha visto esses zeros em novembro de 2026 e passou a confirmar todo zero com uma segunda consulta. O pacote [tjsp](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, registrou o mesmo em novembro de 2026, com e sem login: a busca volta "nenhum resultado" depois de cerca de 30 segundos, ou a página vem sem sentenças, e ele repete a busca e cada página até cinco vezes. Na mesma tarde, a busca por "roubo" voltou zero em três de quatro sessões novas, e em duas delas a segunda consulta deu zero de novo. Numa dessas rajadas, as 16 respostas "nenhum resultado" a buscas com resultados levaram de 31 a 34 segundos, e das 13 novas consultas feitas 10 e 40 segundos depois, na mesma sessão ou em sessão nova, só uma trouxe o total. O tempo não basta para separar os dois zeros: com o portal lento, a resposta certa levou 31 segundos, e uma busca vazia de verdade, 33.
 - **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
 - **eSAJ do TJSP e do TJMS.** O link do inteiro teor do acórdão, aberto sem login, devolve com sinal de sucesso uma página que só manda o navegador conferir o login e voltar; o PDF não vem. O TJMS passou a fazer isso em dezembro de 2026, sem aviso. Um programa que grava o que chegou fica com uma página no lugar do acórdão.
 
@@ -181,7 +182,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** Meses e comarcas aparentemente sem litígio, processos dados como inexistentes e peças substituídas pela tela de login. O efeito no gráfico é o de uma queda brusca do volume, que pode ser lida como fenômeno real.
 
-*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe), [#714](https://github.com/jtrecenti/juscraper/issues/714) (acórdão do TJSP), [#1114](https://github.com/jtrecenti/juscraper/pull/1114) (acórdão do TJMS). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO não se distingue da busca vazia. No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
+*Fontes:* [#436](https://github.com/jtrecenti/juscraper/issues/436) e [#536](https://github.com/jtrecenti/juscraper/pull/536) (TJGO), [#279](https://github.com/jtrecenti/juscraper/issues/279) (TJAP), [#433](https://github.com/jtrecenti/juscraper/issues/433) (TJTO), [#692](https://github.com/jtrecenti/juscraper/pull/692) (TJRS), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG), [#554](https://github.com/jtrecenti/juscraper/pull/554) (TJPE), [#472](https://github.com/jtrecenti/juscraper/issues/472) (eSAJ), [#1088](https://github.com/jtrecenti/juscraper/issues/1088), [#1089](https://github.com/jtrecenti/juscraper/issues/1089), o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal) e o [tjsp](https://github.com/jjesusfilho/tjsp) (CJPG do TJSP), [#859](https://github.com/jtrecenti/juscraper/issues/859) (PJe), [#714](https://github.com/jtrecenti/juscraper/issues/714) (acórdão do TJSP), [#1114](https://github.com/jtrecenti/juscraper/pull/1114) (acórdão do TJMS). O juscraper reconhece cada uma dessas páginas e avisa ou interrompe, guardando o que já foi baixado. A do TJGO e o zero do CJPG não se distinguem da busca vazia; no CJPG, o juscraper confirma o zero com uma segunda consulta, 10 segundos depois, e, enquanto volta zero, repete a busca, como o pacote tjsp, até cinco consultas, com pausas de 30, 60 e 90 segundos; avisa que o zero pode ser falso se a última resposta ainda for um zero demorado (25 segundos ou mais). No TJGO e no TJAP, a verificação pede uma pessoa, e os dois tribunais ficaram sem raspador.
 
 Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada um, o erro que o pacote levanta e a data da verificação, estão na página [Blocked portals](setup.qmd#blocked-portals), em inglês.
 
@@ -219,21 +220,27 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 **O que os sistemas fazem.** No TJRJ e no TJRR, o portal guarda a busca na sessão do navegador. Uma segunda busca, na mesma sessão, recebe o resultado da primeira.
 
+No CJPG do TJSP, o próprio total muda entre duas buscas iguais. Em 16/12/2026, a busca pelas ações penais ordinárias de 05/09/2023 anunciou 530 resultados numa sessão e 552 noutra, com a mesma primeira página; a de 04/09/2023 anunciou 521 e, depois, 531. Uma só busca de 05/09/2023 trouxe 539 sentenças diferentes, mais que os 530 anunciados antes. O mesmo portal lista uma sentença duas vezes na mesma página, e o total a conta duas vezes: em 04/09/2023, 531 resultados eram 530 sentenças.
+
 **Por que passa despercebido.** Os resultados são reais, só que de outra pergunta.
 
 **O efeito na pesquisa.** No TJRJ, 20 consultas com termos, anos e origens diferentes deram todas o mesmo total, **962**. No TJRR, uma busca filtrada para 2024 voltou com julgados de novembro de 2026.
 
-*Fontes:* [#475](https://github.com/jtrecenti/juscraper/pull/475) (TJRJ), [#611](https://github.com/jtrecenti/juscraper/pull/611) (TJRR).
+*Fontes:* [#475](https://github.com/jtrecenti/juscraper/pull/475) (TJRJ), [#611](https://github.com/jtrecenti/juscraper/pull/611) (TJRR), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) (TJSP). Por isso o juscraper não trata como erro a coleta do CJPG que fica abaixo do total: avisa quantas sentenças faltam.
 
 ### Ordem que se embaralha entre as páginas
 
-**O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos.
+**O que os sistemas fazem.** No STF e no Falcão, a ordem por "relevância" muda conforme o servidor que responde. No STF, a mesma página 4, pedida duas vezes, veio em ordem diferente e trouxe uma decisão que já estava nas páginas 1 a 3. No Falcão, saíram três versões diferentes da página 3 de "dano moral" em três minutos. No buscador de jurisprudência do eproc do TJSP, a única ordem é "mais recentes", e as decisões do mesmo dia empatam: numa busca de 1.998 decisões de segundo grau, a página 2 (de 100) repetiu 16 decisões da página 1 (16/12/2026).
+
+Na consulta de sentenças de primeiro grau do TJSP (o CJPG), a lista vem em ordem de data, e as sentenças do mesmo dia não têm ordem fixa entre uma página e outra. Em 16/12/2026, a mesma busca pelas ações penais ordinárias de 04/09/2023 (531 resultados, 54 páginas) foi feita três vezes seguidas. A primeira e a terceira trouxeram 530 sentenças diferentes; a segunda, 517: 13 sentenças apareceram em duas páginas vizinhas, e outras 13 ficaram de fora. As três buscas juntas trouxeram as 530. Na busca pelas de 05/09/2023 (552 resultados anunciados), vieram 539 sentenças diferentes: 13, das páginas 43 a 46, apareceram duas vezes.
+
+No mesmo portal, uma página pode responder com erro em toda tentativa. A página 12 da busca pelas ações penais ordinárias de 28/09/2012, que a pesquisadora do tjsp-criminal encontrou em novembro de 2026, ainda respondia com erro do servidor em 16/12/2026, em três tentativas seguidas, e nas cinco do juscraper. O tjsp-criminal procura as sentenças dessa página na mesma busca em ordem de data crescente. Em 16/12/2026, as páginas 1 a 12 da busca em ordem crescente não trouxeram nenhuma sentença que faltasse às decrescentes, e a página 11 respondeu com erro do servidor: numa busca de um dia, as sentenças empatam na data, a ordem crescente não espelha a decrescente, e a sentença que derruba a página parece levar o erro junto, para a página em que cai.
 
 **Por que passa despercebido.** O total bate, e toda página vem cheia.
 
-**O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta.
+**O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta. Tirar as repetidas não basta: a planilha fica com menos linhas que o total, e quem confere só o total não vê a falta.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão). O juscraper ordena a coleta completa por um critério estável (número do documento ou data).
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no `ColetaParcialError`. Limite conhecido: com `paginas` ou `retomada`, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo `cd_documento`.
 
 ### Página que se repete
 
@@ -266,6 +273,16 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 **O efeito na pesquisa.** Numa coleta de 7.262 acórdãos criminais do TJSP, 52% vieram com o início repetido. Isso distorce a contagem de tamanho, a busca de duplicatas e a classificação automática de resultados.
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
+
+### Linha de sentença sem a sentença
+
+**O que o sistema faz.** Na consulta de sentenças de primeiro grau do TJSP (o CJPG), parte das linhas vem sem o texto da decisão. No piloto do tjsp-criminal (ações penais ordinárias de 04/09/2023, novembro de 2026), 28% das linhas vieram assim, e as que a pesquisadora abriu eram certidões de trânsito em julgado. Em 16/12/2026, foram 151 de 530 linhas (28,5%) nas ações penais ordinárias de 04/09/2023 e 180 de 539 (33,4%) nas de 05/09/2023.
+
+**Por que passa despercebido.** A linha traz processo, classe, assunto, juiz, vara e data, como as demais.
+
+**O efeito na pesquisa.** Quem conta sentenças pelo número de linhas conta também documentos que não são sentença. Quem classifica o resultado pelo texto perde perto de um terço das linhas sem saber o que elas são.
+
+*Fontes:* o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima (README, "O que os testes mostraram"), e [#1089](https://github.com/jtrecenti/juscraper/issues/1089). O juscraper entrega essas linhas como vieram, com o texto vazio; o código do documento (`cd_documento`) abre o arquivo com `baixar_sentenca`.
 
 ### Ementa "pendente de liberação" no lugar do texto
 
@@ -362,7 +379,7 @@ A soma dos dois buscadores volta perto do nível de 2025: quem pesquisa só no e
 
 As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc, de seis dias entre outubro e dezembro de 2026 (72 de primeiro grau, 36 do Colégio Recursal e 36 de segundo grau), nenhuma estava no eSAJ. Dos 25 processos antigos levados ao eproc (com número anterior a ele), 4 ainda tinham no eSAJ alguma decisão anterior à migração, de 2021 a 2025, e nenhuma posterior. Como controle, 45 decisões do eSAJ do mesmo período, buscadas do mesmo modo, foram todas encontradas. Os dois buscadores podem não contar do mesmo modo (o do eproc conta documentos), por isso a comparação de volumes é aproximada.
 
-*Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O juscraper ainda não busca no eproc. O `cjpg` e o `cjsg` do TJSP avisam quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
+*Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
 ### Resposta que pesa mais que o conteúdo
 
