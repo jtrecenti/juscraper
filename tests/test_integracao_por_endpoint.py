@@ -324,7 +324,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
             "tjes.cjpg.orgao_julgador",
             "tjes.cjpg.relator",
             "tjes.cjsg.assunto",
-            "tjes.cjsg.classe",
             "tjes.cjsg.jurisdicao",
             "tjes.cjsg.orgao_julgador",
             "tjmg.cjsg.pesquisar_por",

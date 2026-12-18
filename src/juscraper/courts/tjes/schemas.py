@@ -63,14 +63,20 @@ OrdenacaoCJSG = Literal[
 ]
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
-# Filtros que os cores legados nao tem: o portal so oferece relator e orgao
-# julgador neles (``getFieldOrder`` de ``assets/ConsultasPublicas-*.js``), e o
+# Filtros que os cores legados nao tem (o portal so oferece relator e orgao
+# julgador neles, ``getFieldOrder`` de ``assets/ConsultasPublicas-*.js``): o
 # Solr trata o parametro desconhecido como busca no texto. Em 18/12/2026, com
 # "dano moral" no ``legado`` (38.482), ``classe_judicial=Apelação Cível`` deu
-# 12.926 e ``lista_assunto`` 2.629, sem coluna que os conferisse.
-_SEM_CAMPO_NOS_LEGADOS: dict[str, tuple[str, ...]] = dict.fromkeys(
-    ("legado", "turma_recursal_legado"), ("classe", "assunto", "jurisdicao")
-)
+# 12.926 e ``lista_assunto`` 2.629, sem coluna que os conferisse. A classe do
+# ``turma_recursal_legado`` filtra pelo ``classe_processo`` (``tjes.download``).
+_SEM_CAMPO_NOS_LEGADOS: dict[str, tuple[str, ...]] = {
+    "legado": ("classe", "assunto", "jurisdicao"),
+    "turma_recursal_legado": ("assunto", "jurisdicao"),
+}
+_FILTROS_DOS_LEGADOS = {
+    "legado": ("relator", "orgao_julgador"),
+    "turma_recursal_legado": ("relator", "orgao_julgador", "classe"),
+}
 
 
 class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -111,9 +117,9 @@ class InputCJSGTJES(_InputFiltrosTJES):
 
     ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
     dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por
-    relevancia. Nos cores ``legado`` e ``turma_recursal_legado``, ``classe``,
-    ``assunto`` e ``jurisdicao`` levantam ``ValidationError``: o core nao tem
-    o campo.
+    relevancia. Nos cores ``legado`` e ``turma_recursal_legado``, ``assunto``
+    e ``jurisdicao`` levantam ``ValidationError``, e ``classe`` tambem no
+    ``legado``: o core nao tem o campo.
     """
 
     core: CoreCJSG = "pje2g"
@@ -150,7 +156,7 @@ class InputCJSGTJES(_InputFiltrosTJES):
         if sem_campo:
             raise ValueError(
                 f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
-                "Nesse core, filtre por relator e orgao_julgador."
+                f"Filtros do core: {', '.join(_FILTROS_DOS_LEGADOS[self.core])}."
             )
         return self
 

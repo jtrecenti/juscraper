@@ -102,34 +102,41 @@ def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
 
 
 @pytest.mark.parametrize(
-    ("core", "relator", "campo"),
+    ("core", "filtro", "campo", "valor"),
     [
-        ("pje2g", "BRUNO SILVEIRA DE OLIVEIRA", "magistrado"),
-        ("legado", "ADALTO DIAS TRISTÃO", "nome_desembargador"),
-        ("turma_recursal_legado", "PAULO ABIGUENEM ABIB", "nome_juiz"),
+        ("pje2g", "relator", "magistrado", "BRUNO SILVEIRA DE OLIVEIRA"),
+        ("legado", "relator", "nome_desembargador", "ADALTO DIAS TRISTÃO"),
+        ("turma_recursal_legado", "relator", "nome_juiz", "PAULO ABIGUENEM ABIB"),
+        ("pje2g", "classe", "classe_judicial", "Recurso Inominado Cível"),
+        ("turma_recursal_legado", "classe", "classe_processo", "Embargos de Declaração"),
     ],
 )
 @responses.activate
-def test_cjsg_relator_vai_no_campo_do_core(core, relator, campo):
-    """Os cores legados guardam o relator em outro campo; em ``magistrado``, ele virava busca no texto."""
+def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
+    """Os cores legados guardam relator e classe em outros campos; nos dos cores novos, viravam busca no texto."""
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
-    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, relator=relator)
+    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor})
 
     assert params_enviados(responses.calls[0].request) == {
         "core": core,
         "q": "dano moral",
         "page": "1",
         "per_page": "20",
-        campo: relator,
+        campo: valor,
     }
 
 
-@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
 @pytest.mark.parametrize(
-    "filtro",
-    [{"classe": "Apelação Cível"}, {"assunto": "Indenização por Dano Moral"}, {"jurisdicao": "Turma Recursal"}],
+    ("core", "filtro"),
+    [
+        ("legado", {"classe": "Apelação Cível"}),
+        ("legado", {"assunto": "Indenização por Dano Moral"}),
+        ("legado", {"jurisdicao": "Turma Recursal"}),
+        ("turma_recursal_legado", {"assunto": "Indenização por Dano Moral"}),
+        ("turma_recursal_legado", {"jurisdicao": "Turma Recursal"}),
+    ],
 )
 @responses.activate
 def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro):

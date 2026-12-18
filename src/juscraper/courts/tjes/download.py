@@ -35,12 +35,14 @@ _PARAMETRO_DO_FILTRO = {
     "ordenacao": "sort",
 }
 # Os cores legados guardam o relator em outro campo, como no ``getRealFieldName``
-# do portal (``assets/ConsultasPublicas-*.js``). Com ``magistrado``, o valor
-# virava busca no texto: em 18/12/2026, "ADALTO DIAS TRISTÃO" no ``legado`` deu
-# 7 de 50 linhas dele, e por ``nome_desembargador``, 50 de 50.
+# do portal (``assets/ConsultasPublicas-*.js``), e o ``turma_recursal_legado``,
+# a classe. Com o campo dos cores novos, o valor virava busca no texto: em
+# 18/12/2026, "ADALTO DIAS TRISTÃO" no ``legado`` deu 7 de 50 linhas dele, e
+# por ``nome_desembargador``, 50 de 50; "Embargos de Declaração" no
+# ``turma_recursal_legado`` deu 34, todos da classe, por ``classe_processo``.
 _PARAMETRO_NO_CORE = {
     "legado": {"relator": "nome_desembargador"},
-    "turma_recursal_legado": {"relator": "nome_juiz"},
+    "turma_recursal_legado": {"relator": "nome_juiz", "classe": "classe_processo"},
 }
 
 

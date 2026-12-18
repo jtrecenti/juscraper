@@ -70,7 +70,10 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
 
                 * ``core`` (CoreCJSG): Core do Solr a consultar: ``pje2g`` (default), ``pje2g_mono``,
                   ``legado``, ``turma_recursal_legado``. Para o primeiro grau
-                  (``pje1g``), usar :meth:`cjpg`.
+                  (``pje1g``), usar :meth:`cjpg`. Os cores legados filtram por
+                  ``relator`` e ``orgao_julgador``, e o ``turma_recursal_legado``
+                  também por ``classe``; neles, os demais filtros levantam
+                  ``ValidationError``.
                 * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
                   como na "Busca Exata" do portal.
                 * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas), como na
@@ -79,10 +82,6 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 * ``classe`` (str | None): Classe judicial.
                 * ``jurisdicao`` (str | None): Jurisdição.
                 * ``assunto`` (str | None): Assunto.
-
-                  Os cores ``legado`` e ``turma_recursal_legado`` só filtram por
-                  ``relator`` e ``orgao_julgador``; neles, ``classe``, ``assunto``
-                  e ``jurisdicao`` levantam ``ValidationError``.
                 * ``ordenacao`` (OrdenacaoCJSG | None): Ordem dos resultados; ``None`` (default) ordena por
                   relevância. As opções dependem do ``core``: ``"dt_juntada desc"``,
                   ``"dt_juntada asc"``, ``"nr_processo asc"``, ``"nr_processo desc"``

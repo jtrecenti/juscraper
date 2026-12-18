@@ -47,12 +47,18 @@ def test_tjes_cjsg_core_de_segundo_grau_passa(core):
     assert InputCJSGTJES(pesquisa="x", core=core).core == core
 
 
+def test_tjes_cjsg_core_legado_recusa_os_filtros_que_nao_tem():
+    with pytest.raises(ValidationError, match=r"classe, assunto nao existe\(m\) no core 'legado'"):
+        InputCJSGTJES(pesquisa="x", core="legado", classe="Apelação Cível", assunto="Dano Moral")
+    with pytest.raises(ValidationError, match=r"jurisdicao nao existe\(m\) no core 'turma_recursal_legado'"):
+        InputCJSGTJES(pesquisa="x", core="turma_recursal_legado", classe="Recurso Inominado", jurisdicao="j")
+
+
 @pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
-def test_tjes_cjsg_core_legado_recusa_os_filtros_que_nao_tem(core):
-    with pytest.raises(ValidationError, match=rf"classe, assunto nao existe\(m\) no core '{core}'"):
-        InputCJSGTJES(pesquisa="x", core=core, classe="Apelação Cível", assunto="Dano Moral")
+def test_tjes_cjsg_core_legado_aceita_relator_e_orgao(core):
     inp = InputCJSGTJES(pesquisa="x", core=core, relator="FULANO", orgao_julgador="SEGUNDA CÂMARA CÍVEL")
     assert (inp.relator, inp.orgao_julgador) == ("FULANO", "SEGUNDA CÂMARA CÍVEL")
+    assert InputCJSGTJES(pesquisa="x", core="turma_recursal_legado", classe="Recurso Inominado").classe
 
 
 @pytest.mark.parametrize("core", ["pje2g", "pje2g_mono"])

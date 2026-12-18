@@ -84,6 +84,19 @@ class TestCJSGTJES(CJSGComum):
         assert len(df) > 0
         assert set(df["relator"]) == {relator}
 
+    def test_filtro_classe_na_turma_recursal_legado(self, scraper: TJESScraper):
+        """A classe do ``turma_recursal_legado`` filtra pelo ``classe_processo``; no outro campo, virava texto."""
+        sem_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", paginas=1, tamanho_pagina=1)
+        com_filtro = scraper.cjsg_download(
+            "dano moral", core="turma_recursal_legado", classe="Embargos de Declaração", paginas=1
+        )
+        assert isinstance(sem_filtro, list)
+        assert isinstance(com_filtro, list)
+        assert 0 < com_filtro[0]["total"] < sem_filtro[0]["total"]
+        df = scraper.cjsg_parse(com_filtro)
+        assert len(df) > 0
+        assert set(df["classe"]) == {"Embargos de Declaração"}
+
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
         df = scraper.cjsg("direito", core="pje2g_mono", paginas=1)
