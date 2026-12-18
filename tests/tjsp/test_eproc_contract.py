@@ -260,7 +260,7 @@ def test_sem_divisao_traz_as_100_primeiras_com_aviso(tjsp):
 
 @responses.activate
 def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
-    with pytest.raises(ValueError, match="TJSP eproc"):
+    with pytest.raises(ValueError, match="TJSP eproc: o portal só entrega a primeira página"):
         tjsp.cjsg(fonte="eproc", paginas=2, **DIVISAO)
     assert len(responses.calls) == 0
 
@@ -331,6 +331,33 @@ def test_lote_sobre_tabela_do_esaj_sem_coluna_continua_recusado(tjsp):
     with pytest.raises(ValueError, match="cd_foro"):
         tjsp.baixar_acordaos(tabela)
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_cjsg_do_esaj_nao_poe_o_user_agent_de_chrome_na_sessao(tjsp):
+    """O ``User-Agent`` de Chrome do ``cjsg`` do eSAJ vai só aos pedidos dele; a sessão do raspador não muda."""
+    esaj = "https://esaj.tjsp.jus.br/cjsg"
+    responses.add(responses.POST, f"{esaj}/resultadoCompleta.do", body=_sample("cjsg/post_initial.html"))
+    responses.add(responses.GET, f"{esaj}/trocaDePagina.do", body=_sample("cjsg/results_normal_page_01.html"))
+    _responder("cjsg/eproc_divisao_01.html")
+    sessao = dict(tjsp.session.headers)
+
+    tjsp.cjsg("dano moral", paginas=1)
+    tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
+
+    agentes = [chamada.request.headers["User-Agent"] for chamada in responses.calls]
+    assert ["Chrome/" in agente for agente in agentes] == [True, True, False]
+    assert agentes[2].startswith("juscraper/")
+    assert dict(tjsp.session.headers) == sessao
+
+
+@responses.activate
+def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjsp):
+    """O ``User-Agent`` de navegador posto na sessão por quem usa não chega ao eproc, que fecharia a conexão."""
+    _responder("cjsg/eproc_divisao_01.html")
+    tjsp.session.headers["User-Agent"] = "Mozilla/5.0 Chrome/143.0.0.0"
+    tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
+    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
 
 
 # ---------- fonte="ambos" ----------------------------------------------------

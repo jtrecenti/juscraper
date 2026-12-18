@@ -11,7 +11,6 @@ sem elas como a do eSAJ.
 from __future__ import annotations
 
 import contextlib
-import functools
 from collections.abc import Callable, Iterator
 from contextvars import ContextVar
 from datetime import date
@@ -19,7 +18,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pandas as pd
-import requests
 
 from ....core.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
@@ -104,23 +102,16 @@ _MARCA_DO_EPROC = b'id="frmJurisprudenciaResultado"'
 class EprocTJSPMixin(HTTPScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
 
-    @functools.cached_property
-    def _sessao_do_eproc(self) -> requests.Session:
-        """Sessão própria do eproc, com o ``User-Agent`` do juscraper.
-
-        O ``cjsg`` do eSAJ põe o ``User-Agent`` de navegador na sessão do
-        raspador, e o eproc fecha a conexão desse ``User-Agent`` sem responder
-        (conferido em 16 e 17/12/2026).
-        """
-        sessao = requests.Session()
-        sessao.headers["User-Agent"] = USER_AGENT_DO_JUSCRAPER
-        return sessao
-
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
-        """O ``POST`` da busca, na sessão do eproc, espaçado do pedido anterior por ``sleep_time``."""
+        """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``.
+
+        Com o ``User-Agent`` do juscraper no pedido, qualquer que seja o da
+        sessão: o eproc fecha a conexão do de navegador sem responder
+        (``docs/_dev/falhas.md`` > **Política HTTP por perfil**).
+        """
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._request_with_retry(
-                "POST", URL, session=self._sessao_do_eproc, perfil="eproc", data=corpo,
+                "POST", URL, perfil="eproc", data=corpo, headers={"User-Agent": USER_AGENT_DO_JUSCRAPER},
             ).content
 
     @staticmethod
