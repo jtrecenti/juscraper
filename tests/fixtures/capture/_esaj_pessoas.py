@@ -22,7 +22,6 @@ Run from repo root::
 from __future__ import annotations
 
 import logging
-import re
 import sys
 import time
 from datetime import datetime
@@ -35,7 +34,7 @@ import juscraper as jus
 from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.courts._esaj.pessoas import PopupDePessoas, buscar_pessoas
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, serializar_recorte
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +64,7 @@ def recortar_grade(html: str, popup: PopupDePessoas) -> str:
     if contagem is None:
         raise ValueError("a resposta não tem a grade do popup (textQtLinhasRow)")
     contagem.string = str(len(mantidas))
-    # As linhas tiradas deixam o espaço entre elas; cada sequência de linhas em branco vira uma só.
-    return re.sub(r"\n(?:[ \t\r]*\n)+", "\n", str(soup))
+    return serializar_recorte(soup)
 
 
 def capture_pessoas(sigla: str) -> None:
