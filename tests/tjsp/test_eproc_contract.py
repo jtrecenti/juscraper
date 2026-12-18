@@ -396,10 +396,9 @@ def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
 @pytest.mark.parametrize("fonte", ["esaj", "ambos"])
 def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
     """As janelas, o download e a leitura do eSAJ vão aos ganchos privados da família, e não ao ``fonte`` do TJSP."""
-    codigos = iter(range(100))
     baixar = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
     mocker.patch.object(
-        TJSPScraper, f"_{metodo}_parse", side_effect=lambda _path: pd.DataFrame({chave: [str(next(codigos))]}),
+        TJSPScraper, f"_{metodo}_parse", side_effect=[pd.DataFrame({chave: [codigo]}) for codigo in ("0", "1")],
     )
     eproc = pd.DataFrame({"id_jurisprudencia": ["y"], "fonte": ["eproc"]})
     mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=eproc)
@@ -452,8 +451,8 @@ def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
         Path(diretorio).mkdir(parents=True)
         return str(diretorio)
 
-    mocker.patch.object(EsajCjpgScraper, "cjpg_download", autospec=True, side_effect=baixar_no_esaj)
-    mocker.patch.object(EsajCjpgScraper, "cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_download", autospec=True, side_effect=baixar_no_esaj)
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     _responder("cjpg/eproc_resultados.html")
     pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **DATAS_DO_DIA))
     assert sorted(p.name for p in pasta.iterdir()) == ["eproc", "esaj"]
@@ -474,6 +473,6 @@ def test_parse_da_subpasta_do_eproc_passada_direto(tjsp, tmp_path):
 
 
 def test_parse_da_pasta_do_esaj_continua_como_antes(tjsp, mocker, tmp_path):
-    mocker.patch.object(EsajCjpgScraper, "cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     df = tjsp.cjpg_parse(tmp_path)
     assert df.to_dict("records") == [{"id_processo": "x", "fonte": "esaj"}]

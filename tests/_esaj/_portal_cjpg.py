@@ -101,6 +101,12 @@ def _respostas(pagina: Any) -> Iterator[Pagina]:
 SEM_LINK = 22  # índice, na reserva, da linha sem o link de inteiro teor (depois das 22 dos samples)
 
 
+AVISO_VAZIO = "Não foi encontrado nenhum resultado correspondente à busca realizada."
+"""O aviso de busca vazia de ``no_results.html``."""
+CAPTCHA = '<div class="mensagemErro">Falha na verificação do captcha. Nenhum resultado encontrado.</div>'
+"""A mensagem de captcha do eSAJ, que não tem captura própria do cjpg."""
+
+
 def no_lugar_do_aviso(trecho: str, sigla: str = "tjsp") -> str:
     """A página real da busca vazia (``no_results.html``) com ``trecho`` no lugar do ``div.aviso``.
 

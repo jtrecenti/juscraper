@@ -360,7 +360,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, super().cjsg_download)
+        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -375,7 +375,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, super().cjsg_parse)
+        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
@@ -586,7 +586,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, super().cjpg_download)
+        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -602,7 +602,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjpg", path, super().cjpg_parse)
+        return self._ler_por_fonte("cjpg", path, self._cjpg_parse)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);

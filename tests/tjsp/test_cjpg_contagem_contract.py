@@ -8,11 +8,10 @@ import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_itens, cjpg_n_pags, cjpg_n_results
-from tests._esaj._portal_cjpg import no_lugar_do_aviso
+from tests._esaj._portal_cjpg import AVISO_VAZIO, CAPTCHA, TRIBUNAIS, no_lugar_do_aviso
 from tests._helpers import load_sample, load_sample_bytes
 
-TOTAL = "de 3565472"  # o total de ``results_normal_page_01.html``
-AVISO_VAZIO = "Não foi encontrado nenhum resultado correspondente à busca realizada."
+TOTAL = TRIBUNAIS["tjsp"].decode()  # o total de ``results_normal_page_01.html``
 
 
 def _resultados(total: int) -> str:
@@ -126,6 +125,5 @@ def test_pagina_que_nao_e_de_resultados_nao_conta_linhas(trecho):
 
 
 def test_captcha_vem_antes_do_marcador_de_zero():
-    erro = '<div class="mensagemErro">Falha na verificação do captcha. Nenhum resultado encontrado.</div>'
     with pytest.raises(ValueError, match="Captcha não foi resolvido"):
-        cjpg_n_results(no_lugar_do_aviso(erro))
+        cjpg_n_results(no_lugar_do_aviso(CAPTCHA))

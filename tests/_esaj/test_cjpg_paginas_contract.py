@@ -16,15 +16,13 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from tests._esaj._portal_cjpg import PortalFalso, no_lugar_do_aviso
+from tests._esaj._portal_cjpg import AVISO_VAZIO, CAPTCHA, SEM_LINK, PortalFalso, no_lugar_do_aviso
 from tests._helpers import load_sample, relogio_do_intervalo
-
-AVISO_VAZIO = "Não foi encontrado nenhum resultado correspondente à busca realizada."
 
 
 def _baixar(tmp_path, n_pags: int, *, tribunal: str = "tjsp", sleep_time: float = 0, **kwargs):
     """Os arquivos gravados e o portal de uma busca de ``n_pags`` páginas cheias."""
-    paginas = {pagina: [(pagina - 1 + i) % 22 for i in range(10)] for pagina in range(1, n_pags + 1)}
+    paginas = {pagina: [(pagina - 1 + i) % SEM_LINK for i in range(10)] for pagina in range(1, n_pags + 1)}
     portal = PortalFalso(tribunal, [paginas], total=10 * n_pags)
     scraper = jus.scraper(tribunal, download_path=str(tmp_path), sleep_time=sleep_time)
     pasta = scraper.cjpg_download("dano moral", **kwargs)
@@ -57,13 +55,15 @@ def test_baixa_as_paginas_pedidas(tmp_path, mocker, n_pags, paginas, esperadas):
 
 
 @pytest.mark.parametrize(
-    ("paginas", "esperadas", "pausas_esperadas"),
-    [([1, 3, 99], [1, 3], [0.25]), (range(1, 8, 2), [1, 3, 5], [0.25, 0.25])],
+    ("n_pags", "paginas", "esperadas", "pausas_esperadas"),
+    [(3, [1, 3, 99], [1, 3], [0.25]), (5, range(1, 8, 2), [1, 3, 5], [0.25, 0.25])],
 )
 @responses.activate
-def test_lista_esparsa_e_passo_mantem_a_ordem_e_a_pausa(tmp_path, mocker, paginas, esperadas, pausas_esperadas):
+def test_lista_esparsa_e_passo_mantem_a_ordem_e_a_pausa(  # noqa: PLR0913 - os parâmetros do caso
+    tmp_path, mocker, n_pags, paginas, esperadas, pausas_esperadas
+):
     pausas = relogio_do_intervalo(mocker)
-    arquivos, portal = _baixar(tmp_path, 5 if isinstance(paginas, range) else 3, paginas=paginas, sleep_time=0.25)
+    arquivos, portal = _baixar(tmp_path, n_pags, paginas=paginas, sleep_time=0.25)
     assert arquivos == _arquivos(*esperadas)
     assert _trocas(portal) == esperadas[1:]
     assert pausas == pausas_esperadas
@@ -130,8 +130,7 @@ def _primeira_pagina(html: str) -> None:
 @responses.activate
 def test_contagem_que_falha_grava_a_pagina_1_e_mantem_a_causa(tmp_path, caplog):
     """A página de captcha no lugar da página 1: ``ValueError`` com o HTML salvo, criado com a pasta que não existia."""
-    captcha = '<div class="mensagemErro">Falha na verificação do captcha. Nenhum resultado encontrado.</div>'
-    html = no_lugar_do_aviso(captcha)
+    html = no_lugar_do_aviso(CAPTCHA)
     _primeira_pagina(html)
     pasta = tmp_path / "ainda_nao_existe"
 

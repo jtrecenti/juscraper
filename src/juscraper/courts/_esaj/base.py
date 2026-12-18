@@ -382,19 +382,17 @@ class EsajSearchScraper(HTTPScraper):
         download/parse/count) entra por parametro ou e resolvido por nome via
         ``getattr``, mantendo este metodo agnostico a HTTP e parsing.
 
-        Só os ganchos privados (``_<endpoint>_download``, ``_<endpoint>_parse``,
-        ``_<endpoint>_count_only``, ``_<endpoint>_baixar``) e o próprio template,
-        nas janelas do auto-chunk, são chamados aqui, e nunca os métodos públicos:
-        o raspador que os sobrescreve (o ``fonte`` do TJSP) não é chamado de novo
-        a cada janela, download ou leitura.
+        Só os ganchos privados são chamados aqui, também em cada janela do
+        auto-chunk, e nunca os métodos públicos: o raspador que os sobrescreve
+        (o ``fonte`` do TJSP) não é chamado de novo a cada janela, download ou leitura.
 
         Args:
             endpoint: ``"cjsg"`` ou ``"cjpg"`` — o vocabulario que esta
                 infra sabe orquestrar, nao a capability por tribunal (quais
                 endpoints cada scraper expoe depende da presenca do metodo:
                 ``cjpg`` vem de :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`). Resolve os hooks
-                ``_<endpoint>_download``, ``_<endpoint>_parse`` e
-                ``_<endpoint>_count_only`` por ``getattr(self, ...)``.
+                ``_<endpoint>_download``, ``_<endpoint>_parse``, ``_<endpoint>_count_only``
+                e ``_<endpoint>_baixar`` por ``getattr(self, ...)``.
             input_cls: Schema pydantic do endpoint (``INPUT_CJSG`` /
                 ``INPUT_CJPG``), repassado ao auto-chunk.
             dedup_key: Coluna usada para deduplicar resultados cross-janela no
@@ -428,15 +426,14 @@ class EsajSearchScraper(HTTPScraper):
         download: Callable[..., str] = getattr(self, f"_{endpoint}_download")
         parse: Callable[[str], pd.DataFrame] = getattr(self, f"_{endpoint}_parse")
 
-        def buscar_janela(pesquisa: str, paginas: None, **filtros: Any) -> pd.DataFrame:
-            # A janela volta ao template, e não ao método público; a data se confere uma vez, na busca toda.
-            return cast(pd.DataFrame, self._run_search(
-                endpoint=endpoint, input_cls=input_cls, dedup_key=dedup_key,
-                pesquisa=pesquisa, paginas=paginas, kwargs=filtros,
-            ))
+        def baixar_e_ler(**chamada: Any) -> pd.DataFrame:
+            path = download(**chamada)
+            # A pasta da retomada fica: é ela que a próxima chamada retoma.
+            return parse(path) if chamada.get("retomada") is not None else _ler_e_apagar_pasta(parse, path)
 
+        # Cada janela baixa e lê pelos ganchos, sem a conferência das datas, feita uma vez na busca toda.
         chunked = run_auto_chunk(
-            method=buscar_janela,
+            method=baixar_e_ler,
             method_label=f"{type(self).__name__}.{endpoint}()",
             input_cls=input_cls,
             dedup_key=dedup_key,
@@ -447,12 +444,7 @@ class EsajSearchScraper(HTTPScraper):
                 self.tribunal_name, endpoint, getattr(self, f"_{endpoint}_baixar"), parse, dedup_key
             ),
         )
-        if chunked is not None:
-            resultado = chunked
-        else:
-            path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-            # A pasta da retomada fica: é ela que a próxima chamada retoma.
-            resultado = parse(path) if kwargs.get("retomada") is not None else _ler_e_apagar_pasta(parse, path)
+        resultado = chunked if chunked is not None else baixar_e_ler(pesquisa=pesquisa, paginas=paginas, **kwargs)
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
