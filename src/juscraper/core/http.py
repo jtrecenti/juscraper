@@ -12,6 +12,8 @@ Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 * :class:`RequestPolicy` — timeout, tentativas, backoff, status retentáveis e
   retry opcional em timeout/erro de conexão, agrupados em perfis nomeados que
   cada scraper declara em ``perfis_http`` e o usuário ajusta com ``politica=``.
+* ``headers_por_perfil`` — os headers que todo pedido de um perfil leva, por
+  cima dos da sessão; o ``headers=`` da chamada vence.
 
 Não exportado em ``juscraper.__init__`` — uso interno (ainda em rollout pelas
 Fases 1-4 do refactor #194).
@@ -28,6 +30,7 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
 import requests
+from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
 
 from juscraper import __version__
@@ -317,6 +320,15 @@ class HTTPScraper(BaseScraper):
     escolhem o perfil por chamada com ``_request_with_retry(..., perfil=...)``.
     O usuário ajusta campos de um perfil no construtor com ``politica=``.
 
+    Os headers que todo pedido de um perfil leva vão em ``headers_por_perfil``
+    (por exemplo, ``{"cjsg": {"User-Agent": ...}}``), e não no ``headers=`` de
+    cada chamada nem na sessão: o pedido novo do perfil os recebe sem ter de
+    lembrá-los. O ``headers=`` da chamada fica para o que é daquele pedido
+    (``Referer``, ``Accept`` próprio) e vence o do perfil, chave a chave e sem
+    distinguir maiúsculas. Ficam fora do ``politica=``: são o que o portal
+    exige, e não um ajuste de quem usa (``docs/_dev/falhas.md`` > **Política
+    HTTP por perfil**).
+
     O raspador que pede com a credencial de quem usa (a chave do DataJud, o
     token da PDPJ e do JusBR) liga ``credencial_de_quem_usa``: o HTTP 401
     dele sai :class:`~juscraper.core.exceptions.CredencialRecusadaError`, que
@@ -325,6 +337,7 @@ class HTTPScraper(BaseScraper):
     """
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {}
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = {}
     credencial_de_quem_usa: ClassVar[bool] = False
 
     def __init__(
@@ -512,7 +525,8 @@ class HTTPScraper(BaseScraper):
             perfil: Nome de um perfil declarado em ``perfis_http``. ``None``
                 usa :data:`DEFAULT_POLICY`. O perfil fornece ``timeout`` (só
                 quando a chamada não traz ``timeout=``), tentativas, backoff,
-                status retentáveis e retry em timeout/erro de conexão.
+                status retentáveis e retry em timeout/erro de conexão; os
+                headers de ``headers_por_perfil`` entram por baixo dos de ``headers=``.
             max_retries: Número máximo de tentativas (inclusive a primeira).
                 ``None`` usa o valor da política; valor explícito vence.
             base_backoff: Base do backoff exponencial (``base_backoff ** attempt``
@@ -560,6 +574,7 @@ class HTTPScraper(BaseScraper):
             )
         policy = self._resolve_policy(perfil, max_retries, base_backoff, expect_json=expect_json)
         max_retries = policy.max_retries
+        kwargs = self._com_headers_do_perfil(perfil, kwargs)
 
         sess = session if session is not None else self.session
 
@@ -597,6 +612,17 @@ class HTTPScraper(BaseScraper):
 
         # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
         raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
+
+    def _com_headers_do_perfil(self, perfil: str | None, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Os ``kwargs`` do pedido com os headers do perfil por baixo dos da chamada, sem distinguir maiúsculas.
+
+        O ``None`` da chamada passa adiante: o ``requests`` tira o header do pedido.
+        """
+        if perfil is None or perfil not in self.headers_por_perfil:
+            return kwargs
+        headers: CaseInsensitiveDict[str | None] = CaseInsensitiveDict(self.headers_por_perfil[perfil])
+        headers.update(kwargs.get("headers") or {})
+        return {**kwargs, "headers": headers}
 
     def _levantar_status(self, resp: requests.Response) -> None:
         """O ``raise_for_status`` da resposta; o 401 da credencial de quem usa sai ``CredencialRecusadaError``."""

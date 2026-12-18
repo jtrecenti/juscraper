@@ -246,7 +246,7 @@ def test_cjsg_count_only_returns_int(tmp_path, mocker):
     assert n == 2571077  # totalResultadoAbaRetornoFiltro-A no sample
     # Garante que NAO houve fetch de pagina 2+. POST + 1 GET = 2 chamadas.
     assert len(responses.calls) == 2
-    # O TJSP recebe o UA do Chrome (``CJSG_CHROME_UA``) também no probe.
+    # O TJSP recebe o UA do Chrome (``headers_por_perfil``) também no probe.
     assert "Chrome/" in responses.calls[0].request.headers["User-Agent"]
 
 
