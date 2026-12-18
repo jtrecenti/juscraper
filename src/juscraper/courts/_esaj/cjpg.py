@@ -391,6 +391,16 @@ class EsajCjpgScraper(EsajSentencaScraper):
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
+        return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
+
+    def _cjpg_download(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
+        **kwargs: Any,
+    ) -> str:
+        """O :meth:`cjpg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -457,6 +467,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ColetaParcialError: Parte das páginas de um diretório não pôde ser
                 lida; ``.resultado`` traz as demais, sem decisão repetida.
         """
+        return self._cjpg_parse(path)
+
+    def _cjpg_parse(self, path: str | Path) -> pd.DataFrame:
+        """O :meth:`cjpg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         try:
             tabela = ler_pasta_do_esaj(
                 path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",

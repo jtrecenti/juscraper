@@ -11,8 +11,7 @@ sem elas como a do eSAJ.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Iterator
-from contextvars import ContextVar
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -35,6 +34,8 @@ from ....utils.pagination.retomada import metodo_da_pasta
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.download import pasta_da_chamada
 from ..._esaj.parse import ler_arquivo_ou_diretorio
+from ..cobertura import aviso_fora_do_esaj
+from ..exceptions import DecisoesNoEprocWarning
 from .busca import (
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -60,23 +61,6 @@ if TYPE_CHECKING:
 
 SUBPASTAS = ("esaj", "eproc")
 """As subpastas de cada fonte, no download e na ``retomada`` com ``fonte="eproc"`` ou ``"ambos"``."""
-
-_SO_O_ESAJ: ContextVar[bool] = ContextVar("_SO_O_ESAJ", default=False)
-
-
-@contextlib.contextmanager
-def so_o_esaj() -> Iterator[None]:
-    """A parte do eSAJ de ``fonte="ambos"``, em que o aviso das decisões no eproc não sai (a busca já vai a ele)."""
-    marca = _SO_O_ESAJ.set(True)
-    try:
-        yield
-    finally:
-        _SO_O_ESAJ.reset(marca)
-
-
-def dentro_do_esaj() -> bool:
-    """``True`` durante a parte do eSAJ de ``fonte="ambos"`` (:func:`so_o_esaj`)."""
-    return _SO_O_ESAJ.get()
 
 
 def juntar_fontes(tabelas: list[pd.DataFrame]) -> pd.DataFrame:
@@ -251,8 +235,7 @@ class EprocTJSPMixin(HTTPScraper):
         A falha no eproc depois do eSAJ sai como ``ColetaParcialError``, com as
         linhas do eSAJ (e as do eproc já baixadas) em ``.resultado``.
         """
-        with so_o_esaj():
-            esaj = self._do_esaj(do_esaj)
+        esaj = self._do_esaj(do_esaj)
         if isinstance(esaj, int):
             return esaj + self._contar_no_eproc(endpoint, inp)
         try:
@@ -305,11 +288,11 @@ class EprocTJSPMixin(HTTPScraper):
             f"{type(self).__name__}.{endpoint}()",
             pesquisa=pesquisa,
             paginas=paginas,
-            kwargs={**kwargs, "retomada": subpasta(retomada, "eproc")},
+            kwargs=dict(kwargs),  # o pipeline tira as datas do dict, e a parte do eSAJ de "ambos" ainda as lê
             conferir_pesquisa=True,
             nullable_pesquisa=True,
+            pasta_dos_fins_abertos=subpasta(retomada, "eproc"),
         )
-        inp.retomada = retomada
         if not inp.count_only:
             recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{TRIBUNAL} eproc")
         return inp
@@ -330,8 +313,15 @@ class EprocTJSPMixin(HTTPScraper):
         kwargs: dict,
         do_esaj: Callable[..., pd.DataFrame | int],
     ) -> pd.DataFrame | int:
-        """O ``cjpg``/``cjsg`` público: o eSAJ como antes, o eproc ou os dois, pelo ``fonte``."""
+        """O ``cjpg``/``cjsg`` público: o eSAJ como antes, o eproc ou os dois, pelo ``fonte``.
+
+        Só o eSAJ avisa, uma vez por chamada, que parte das decisões pedidas está
+        no eproc (:class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`):
+        antes da contagem, da divisão em janelas e da validação, que pode recusar a entrada.
+        """
         if kwargs.get("fonte", "esaj") == "esaj":
+            if aviso := aviso_fora_do_esaj(endpoint, kwargs):
+                avisar(aviso, DecisoesNoEprocWarning)
             return self._do_esaj(lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, **kwargs))
         inp = self._entrada_por_fonte(endpoint, pesquisa, paginas, kwargs)
         if inp.fonte == "eproc":
@@ -364,8 +354,7 @@ class EprocTJSPMixin(HTTPScraper):
                 pasta_bruta = pasta / "eproc"
                 no_esaj["diretorio"] = pasta / "esaj"
             if inp.fonte == "ambos":
-                with so_o_esaj():
-                    do_esaj(pesquisa=pesquisa, paginas=paginas, **{"diretorio": diretorio, **no_esaj})
+                do_esaj(pesquisa=pesquisa, paginas=paginas, **{"diretorio": diretorio, **no_esaj})
             self._baixar_no_eproc(endpoint, inp, pasta_bruta=pasta_bruta)
         return str(pasta)
 

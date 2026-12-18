@@ -25,6 +25,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.eproc.busca import (
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -389,6 +390,30 @@ def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
     tjsp.cjsg(fonte="ambos", retomada=str(pasta), **COLEGIO)
     assert esaj.call_args.kwargs["retomada"] == str(pasta / "esaj")
     assert (pasta / "eproc" / BANCO).is_file()
+
+
+@pytest.mark.parametrize(("metodo", "chave"), [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")])
+@pytest.mark.parametrize("fonte", ["esaj", "ambos"])
+def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
+    """As janelas, o download e a leitura do eSAJ vão aos ganchos privados da família, e não ao ``fonte`` do TJSP."""
+    codigos = iter(range(100))
+    baixar = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
+    mocker.patch.object(
+        TJSPScraper, f"_{metodo}_parse", side_effect=lambda _path: pd.DataFrame({chave: [str(next(codigos))]}),
+    )
+    eproc = pd.DataFrame({"id_jurisprudencia": ["y"], "fonte": ["eproc"]})
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=eproc)
+    despacho = mocker.spy(TJSPScraper, "_buscar_por_fonte")
+    publicos = [mocker.spy(TJSPScraper, f"{metodo}_{passo}") for passo in ("download", "parse")]
+
+    df = getattr(tjsp, metodo)(
+        "dano moral", fonte=fonte, data_julgamento_inicio="01/01/2023", data_julgamento_fim="30/06/2024",
+    )
+
+    assert baixar.call_count == 2  # uma por janela
+    assert despacho.call_count == 1
+    assert [publico.call_count for publico in publicos] == [0, 0]
+    assert df["fonte"].value_counts().to_dict() == ({"esaj": 2} if fonte == "esaj" else {"esaj": 2, "eproc": 1})
 
 
 # ---------- download em lote --------------------------------------------------

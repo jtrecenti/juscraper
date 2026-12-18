@@ -16,7 +16,6 @@ import functools
 import logging
 import shutil
 from collections.abc import Callable, Mapping
-from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
@@ -75,12 +74,6 @@ logger = logging.getLogger("juscraper._esaj.base")
 # regra trava ``auto_chunk=False`` e ``data_publicacao_*`` (probe TJAC 2026-10:
 # publicacao 01/01/2013-01/01/2014 tambem da 404).
 ESAJ_JANELA_ANOS = 1
-
-
-# Ligado enquanto :func:`run_auto_chunk` baixa uma de suas janelas: a data de
-# cada linha é conferida contra o intervalo de quem chamou, uma vez, e não
-# contra a janela interna, cujos limites o usuário não pediu.
-_DENTRO_DA_DIVISAO: ContextVar[bool] = ContextVar("_DENTRO_DA_DIVISAO", default=False)
 
 
 def _avisar_datas_fora_do_intervalo(
@@ -259,19 +252,15 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
         return janelas_na_retomada.baixar(inp, windows)
 
     def _fetch(win_i: str | None, win_f: str | None) -> pd.DataFrame:
-        dentro = _DENTRO_DA_DIVISAO.set(True)
-        try:
-            return method(
-                pesquisa=pesquisa,
-                paginas=None,
-                data_julgamento_inicio=win_i,
-                data_julgamento_fim=win_f,
-                auto_chunk=False,
-                **extras,
-                **kwargs,
-            )
-        finally:
-            _DENTRO_DA_DIVISAO.reset(dentro)
+        return method(
+            pesquisa=pesquisa,
+            paginas=None,
+            data_julgamento_inicio=win_i,
+            data_julgamento_fim=win_f,
+            auto_chunk=False,
+            **extras,
+            **kwargs,
+        )
 
     return juntar_janelas(_fetch, windows, dedup_key)
 
@@ -393,12 +382,18 @@ class EsajSearchScraper(HTTPScraper):
         download/parse/count) entra por parametro ou e resolvido por nome via
         ``getattr``, mantendo este metodo agnostico a HTTP e parsing.
 
+        Só os ganchos privados (``_<endpoint>_download``, ``_<endpoint>_parse``,
+        ``_<endpoint>_count_only``, ``_<endpoint>_baixar``) e o próprio template,
+        nas janelas do auto-chunk, são chamados aqui, e nunca os métodos públicos:
+        o raspador que os sobrescreve (o ``fonte`` do TJSP) não é chamado de novo
+        a cada janela, download ou leitura.
+
         Args:
             endpoint: ``"cjsg"`` ou ``"cjpg"`` — o vocabulario que esta
                 infra sabe orquestrar, nao a capability por tribunal (quais
                 endpoints cada scraper expoe depende da presenca do metodo:
                 ``cjpg`` vem de :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`). Resolve os hooks
-                ``<endpoint>_download``, ``<endpoint>_parse`` e
+                ``_<endpoint>_download``, ``_<endpoint>_parse`` e
                 ``_<endpoint>_count_only`` por ``getattr(self, ...)``.
             input_cls: Schema pydantic do endpoint (``INPUT_CJSG`` /
                 ``INPUT_CJPG``), repassado ao auto-chunk.
@@ -411,16 +406,13 @@ class EsajSearchScraper(HTTPScraper):
             coluna_data: Coluna de data filtrada por ``<coluna_data>_inicio``
                 e ``_fim``. A linha que o portal devolve com ela fora do
                 intervalo pedido entra num ``UserWarning``, uma vez por busca
-                (:func:`_avisar_datas_fora_do_intervalo`). ``None`` não confere.
+                (:func:`_avisar_datas_fora_do_intervalo`). ``None`` não confere,
+                como nas janelas do auto-chunk, cujos limites o usuário não pediu.
 
         Returns:
             ``pd.DataFrame`` com os resultados parseados, ou ``int`` quando
                 ``count_only=True``.
         """
-        # As janelas do auto-chunk voltam por aqui: o aviso e a conferência das datas valem para a busca pública.
-        busca_publica = not _DENTRO_DA_DIVISAO.get()
-        if busca_publica:
-            self._avisar_cobertura(endpoint, kwargs)
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
         if kwargs.get("count_only", False):
@@ -430,13 +422,21 @@ class EsajSearchScraper(HTTPScraper):
         # Lido antes de ``run_auto_chunk``, que tira as datas de ``kwargs``.
         intervalo = (
             (ler_data_usuario(kwargs.get(f"{coluna_data}_inicio")), ler_data_usuario(kwargs.get(f"{coluna_data}_fim")))
-            if coluna_data and busca_publica
+            if coluna_data
             else None
         )
-        download: Callable[..., str] = getattr(self, f"{endpoint}_download")
-        parse: Callable[[str], pd.DataFrame] = getattr(self, f"{endpoint}_parse")
+        download: Callable[..., str] = getattr(self, f"_{endpoint}_download")
+        parse: Callable[[str], pd.DataFrame] = getattr(self, f"_{endpoint}_parse")
+
+        def buscar_janela(pesquisa: str, paginas: None, **filtros: Any) -> pd.DataFrame:
+            # A janela volta ao template, e não ao método público; a data se confere uma vez, na busca toda.
+            return cast(pd.DataFrame, self._run_search(
+                endpoint=endpoint, input_cls=input_cls, dedup_key=dedup_key,
+                pesquisa=pesquisa, paginas=paginas, kwargs=filtros,
+            ))
+
         chunked = run_auto_chunk(
-            method=getattr(self, endpoint),
+            method=buscar_janela,
             method_label=f"{type(self).__name__}.{endpoint}()",
             input_cls=input_cls,
             dedup_key=dedup_key,
@@ -456,15 +456,6 @@ class EsajSearchScraper(HTTPScraper):
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
-
-    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
-        """Gancho: avisa quando parte das decisões pedidas não está no eSAJ; na família, não avisa.
-
-        Chamado por :meth:`_run_search` uma vez por busca, antes da contagem e da
-        divisão em janelas, com os filtros ainda sem validação: o aviso sai no
-        começo da coleta longa, e também antes do erro da entrada que o schema
-        recusa. O TJSP o usa para as decisões dadas no eproc.
-        """
 
     # --- cjsg -----------------------------------------------------------
 
@@ -771,6 +762,16 @@ class EsajSearchScraper(HTTPScraper):
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
+        return self._cjsg_download(pesquisa, paginas, diretorio, **kwargs)
+
+    def _cjsg_download(
+        self,
+        pesquisa: str,
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
+        **kwargs: Any,
+    ) -> str:
+        """O :meth:`cjsg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         pesquisa = normalize_pesquisa(pesquisa)
 
         input_model = apply_input_pipeline_search(
@@ -818,6 +819,10 @@ class EsajSearchScraper(HTTPScraper):
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
+        return self._cjsg_parse(path)
+
+    def _cjsg_parse(self, path: str | Path) -> pd.DataFrame:
+        """O :meth:`cjsg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         return ler_pasta_do_esaj(
             path, cjsg_ler_paginas, cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
         )
