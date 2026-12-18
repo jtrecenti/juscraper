@@ -8,6 +8,10 @@ ser chamado por algum teste ``integration`` de ``tests/<nome>/`` ou estar em
 :data:`SEM_INTEGRACAO`, com o motivo. A regra está em ``docs/_dev/integracao.md`` >
 **Estado-alvo da integração e definição de pronto**.
 
+Cada filtro de seleção dos endpoints de busca também precisa de um teste ``integration`` que o passe por nome
+(``scraper.cjsg(relator=...)``) ou estar em :data:`FILTROS_SEM_INTEGRACAO`, com o motivo: o filtro que o portal
+ignora sem erro só aparece ao vivo (#1127). A regra está em ``docs/_dev/integracao.md`` > **Filtros de seleção**.
+
 A leitura é pela árvore sintática, como em ``tests/test_codigo_morto.py``: conta
 a chamada do método por atributo (``scraper.cjsg(...)``) dentro de um teste
 marcado ``integration`` (no próprio teste, na classe ou no ``pytestmark`` do
@@ -28,9 +32,12 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
+from juscraper.schemas import DataJulgamentoMixin, SearchBase
 from tests._ast_do_pacote import Funcao
 from tests._tooling import carregar_script
+from tests.schemas._registro import INPUT_SCHEMAS, resolve
 
 RAIZ = Path(__file__).resolve().parents[1]
 TESTES = RAIZ / "tests"
@@ -143,8 +150,21 @@ def _classes_auxiliares(raiz_testes: Path) -> dict[str, ast.ClassDef]:
     }
 
 
-def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
-    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
+def _argumentos_nomeados(chamada: ast.Call) -> Iterator[str]:
+    """Nomes dos argumentos de ``chamada``: ``campo=...`` e as chaves literais de ``**{"campo": ...}``."""
+    for argumento in chamada.keywords:
+        if argumento.arg is not None:
+            yield argumento.arg
+        elif isinstance(argumento.value, ast.Dict):
+            chaves = argumento.value.keys
+            yield from (c.value for c in chaves if isinstance(c, ast.Constant) and isinstance(c.value, str))
+
+
+def chamadas_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[tuple[str, str | None]]:
+    """``(método, argumento)`` das chamadas por atributo que os testes ``integration`` de ``pasta`` executam.
+
+    Cada chamada entra como ``(método, None)`` e, para cada argumento nomeado, como ``(método, argumento)``.
+    """
     auxiliares = _classes_auxiliares(raiz_testes)
     modulos = {arquivo: _Modulo(arquivo) for arquivo in sorted(pasta.rglob("*.py"))}
     pendentes: list[tuple[ast.AST, _Escopo]] = []
@@ -159,7 +179,7 @@ def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str
             if isinstance(no, ast.ClassDef):
                 pendentes += _testes_da_classe(no, modulo.marcas, modulo, auxiliares)
         pendentes += [(teste, modulo.funcoes) for teste in _testes_ao_vivo(modulo.arvore.body, modulo.marcas, modulo)]
-    chamados: set[str] = set()
+    chamadas: set[tuple[str, str | None]] = set()
     vistos: set[ast.AST] = set()
     while pendentes:
         atual, escopo = pendentes.pop()
@@ -168,14 +188,24 @@ def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str
         vistos.add(atual)
         for filho in ast.walk(atual):
             if isinstance(filho, ast.Call) and isinstance(filho.func, ast.Attribute):
-                chamados.add(filho.func.attr)
+                chamadas.add((filho.func.attr, None))
+                chamadas |= {(filho.func.attr, argumento) for argumento in _argumentos_nomeados(filho)}
         pendentes += [(funcao, escopo) for nome in _nomes_usados(atual) for funcao in escopo.get(nome, [])]
-    return chamados
+    return chamadas
+
+
+def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
+    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
+    return {metodo for metodo, _ in chamadas_ao_vivo(pasta, raiz_testes)}
 
 
 @cache
+def _chamadas(nome: str) -> set[tuple[str, str | None]]:
+    return chamadas_ao_vivo(TESTES / nome)
+
+
 def _chamados(nome: str) -> set[str]:
-    return metodos_chamados_ao_vivo(TESTES / nome)
+    return {metodo for metodo, argumento in _chamadas(nome) if argumento is None}
 
 
 @cache
@@ -216,6 +246,175 @@ def test_excecoes_existem_e_continuam_sem_integracao():
         assert not cobertos, f"SEM_INTEGRACAO[{chave!r}]: {cobertos} já têm teste ao vivo; tire a exceção"
 
 
+# Filtros de seleção: cada um passado por um teste ao vivo, ou na lista de exceções.
+
+_NAO_SELECAO = frozenset({
+    "pesquisa",
+    "campo_ordenacao", "order_by", "ordenacao", "ordenado_por", "sort_by", "sort_order",
+    "itens_por_pagina", "tamanho_pagina",
+    "max_passadas", "mostrar_movs", "tentativas_no_zero",
+})
+"""Campos próprios dos schemas de busca que não são filtro de seleção: o termo, a ordem, o tamanho da página, a forma
+da saída e as novas tentativas."""
+
+_ESAJ = "eSAJ: a auditoria dos filtros do eSAJ é da sessão do #1121, que escreve os testes ao vivo deles"
+_PDPJ = (
+    "sem JUSCRAPER_PDPJ_TOKEN, a auditoria de 17/12/2026 não conferiu estes filtros ao vivo, e o teste ao vivo "
+    "do PDPJ só roda com o token de quem roda"
+)
+_TJTO = (
+    "conferido ao vivo em 17/12/2026 (#1127), mas o AWS WAF do TJTO bloqueia a 5ª requisição do mesmo IP, "
+    "e a integração do TJTO já faz as 4 que cabem"
+)
+_CONFERIDO = (
+    "conferido ao vivo na auditoria de 17/12/2026 (#1127): total com e sem o filtro e a página 1 contra a coluna; "
+    "falta o teste ao vivo"
+)
+_SO_TOTAL = (
+    "conferido ao vivo na auditoria de 17/12/2026 (#1127) só pelo total, porque a resposta não traz coluna para "
+    "conferir as linhas; falta o teste ao vivo"
+)
+_IGNORADO = "o servidor ignora o filtro (#1127); remover ou deprecar é decisão pendente (P4)"
+
+FILTROS_SEM_INTEGRACAO: dict[str, str] = {
+    **dict.fromkeys(
+        ("tjac.cjsg", "tjal.cjsg", "tjam.cjsg", "tjce.cjsg", "tjms.cjsg", "tjms.cjpg", "tjsp.cjsg", "tjsp.cjpg"), _ESAJ
+    ),
+    **dict.fromkeys(("pdpj.pesquisa", "pdpj.contar"), _PDPJ),
+    **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
+    "datajud.listar_processos": _CONFERIDO,
+    "datajud.contar_processos": _CONFERIDO,
+    "datajud.listar_processos.tipos_movimentacao": _SO_TOTAL,
+    "datajud.contar_processos.tipos_movimentacao": _SO_TOTAL,
+    **dict.fromkeys(
+        ("datajud.listar_processos.query", "datajud.contar_processos.query"),
+        "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
+    ),
+    "falcao.listar_decisoes": _CONFERIDO,
+    "stf.listar_decisoes": _CONFERIDO,
+    "stf.contar_decisoes": _CONFERIDO,
+    "stm.cjsg": _CONFERIDO,
+    "stm.listar_processos": _CONFERIDO,
+    "stm.listar_processos.cjm": _SO_TOTAL,
+    "tjba.cjsg": _CONFERIDO,
+    "tjba.cjsg.tipo_decisoes_monocraticas": _IGNORADO,
+    "tjdft.cjsg": _SO_TOTAL,
+    "tjes.cjsg": _CONFERIDO,
+    "tjes.cjpg": _CONFERIDO,
+    "tjes.cjpg.jurisdicao": (
+        "o core pje1g não tem o campo, e o valor vira busca no texto (#1127); deprecar e expor `comarca` "
+        "é decisão pendente (P4)"
+    ),
+    "tjmg.cjsg": _CONFERIDO,
+    "tjmt.cjsg": _CONFERIDO,
+    "tjmt.cjsg.thesaurus": _SO_TOTAL,
+    "tjpa.cjsg": _CONFERIDO,
+    "tjpa.cjsg.buscar_em": _IGNORADO,
+    "tjpa.cjsg.query_type": _IGNORADO,
+    "tjpb.cjsg": _SO_TOTAL,
+    "tjpe.cjsg": (
+        "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
+        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido"
+    ),
+    "tjpi.cjsg": _CONFERIDO,
+    "tjpr.cjsg": "filtra no parse, sem ir ao portal; conferido ao vivo em 17/12/2026 (#1127); falta o teste ao vivo",
+    "tjrj.cjsg": _CONFERIDO,
+    "tjrn.cjsg": _CONFERIDO,
+    "tjro.cjsg": _CONFERIDO,
+    "tjro.cjsg.classe": (
+        "suspeito na auditoria de 17/12/2026 (#1127): 1.944 de 2.029 com o filtro, como se casasse uma palavra só; "
+        "o WAF do TJRO impediu conferir a cauda"
+    ),
+    "tjro.cjsg.instancia": "o WAF do TJRO impediu conferir na auditoria de 17/12/2026 (#1127)",
+    "tjro.cjsg.termo_exato": (
+        "dá 0 resultados na auditoria de 17/12/2026 (#1127), sem diagnóstico: o WAF do TJRO impediu ler o formulário"
+    ),
+    "tjrr.cjsg": _CONFERIDO,
+    "tjrr.cjsg.especie": (
+        "o formulário do portal não tem mais o campo, e o servidor o ignora (#1127); decisão pendente (P4)"
+    ),
+    "tjrs.cjsg": _CONFERIDO,
+    "tjsc.cjsg": _CONFERIDO,
+    "trf3.cjsg": _CONFERIDO,
+    "trf3.cjsg.indexacao": _SO_TOTAL,
+    "trf3.cjsg.sistema_interamericano": _SO_TOTAL,
+}
+"""Filtros de seleção sem teste ao vivo, com o motivo: ``"<nome>.<método>"`` vale para os filtros do endpoint que
+faltam, ``"<nome>.<método>.<filtro>"`` para um filtro, e prevalece sobre a chave do endpoint."""
+
+
+def _e_busca(metodo: str, schema: type[BaseModel]) -> bool:
+    return "paginas" in schema.model_fields or metodo.startswith("contar")
+
+
+def _campos_proprios(schema: type[BaseModel]) -> list[str]:
+    """Campos do schema fora das classes compartilhadas de ``juscraper.schemas`` (busca, datas, paginação)."""
+    compartilhados = {
+        campo
+        for base in schema.__mro__[1:]
+        if base.__module__.startswith("juscraper.schemas") and issubclass(base, BaseModel)
+        for campo in base.model_fields
+    }
+    return [campo for campo in schema.model_fields if campo not in compartilhados and campo not in _NAO_SELECAO]
+
+
+@cache
+def _filtros_de_selecao() -> list[tuple[str, str, str]]:
+    """``(nome, método, filtro)`` de cada filtro de seleção dos endpoints de busca."""
+    endpoints = set(_endpoints())
+    filtros = []
+    for (nome, metodo), (modulo, classe) in sorted(INPUT_SCHEMAS.items()):
+        schema = resolve(modulo, classe)
+        if (nome, metodo) in endpoints and not _isento(nome, metodo) and _e_busca(metodo, schema):
+            filtros += [(nome, metodo, campo) for campo in _campos_proprios(schema)]
+    return filtros
+
+
+def _chave_da_excecao(nome: str, metodo: str, filtro: str) -> str | None:
+    """A chave de :data:`FILTROS_SEM_INTEGRACAO` que cobre o filtro: a do filtro, senão a do endpoint."""
+    return next(
+        (chave for chave in (f"{nome}.{metodo}.{filtro}", f"{nome}.{metodo}") if chave in FILTROS_SEM_INTEGRACAO),
+        None,
+    )
+
+
+def _filtros_sem_integracao() -> list[tuple[str, str, str]]:
+    return [
+        (nome, metodo, filtro)
+        for nome, metodo, filtro in _filtros_de_selecao()
+        if (metodo, filtro) not in _chamadas(nome)
+    ]
+
+
+def test_todo_filtro_de_selecao_tem_integracao_ou_esta_nas_excecoes():
+    """O filtro que o portal ignora sem erro só aparece ao vivo: cada um precisa de teste que o passe (#1127)."""
+    faltando = [".".join(filtro) for filtro in _filtros_sem_integracao() if _chave_da_excecao(*filtro) is None]
+    assert not faltando, (
+        f"filtros de seleção sem teste `integration` que os passe em tests/<nome>/: {faltando}. Escreva o teste "
+        "ao vivo (conte sem e com o filtro, confira a página 1 contra a coluna) ou ponha o filtro em "
+        "FILTROS_SEM_INTEGRACAO, com o motivo; ver docs/_dev/integracao.md > Filtros de seleção."
+    )
+
+
+def test_excecoes_de_filtro_existem_e_continuam_sem_integracao():
+    """Exceção de filtro que saiu ou que ganhou teste ao vivo sai da lista."""
+    filtros = {".".join(filtro) for filtro in _filtros_de_selecao()}
+    endpoints = {chave.rsplit(".", 1)[0] for chave in filtros}
+    usadas = {_chave_da_excecao(*filtro) for filtro in _filtros_sem_integracao()}
+    for chave in FILTROS_SEM_INTEGRACAO:
+        assert chave in filtros or chave in endpoints, (
+            f"FILTROS_SEM_INTEGRACAO[{chave!r}] não é filtro de seleção de endpoint de busca"
+        )
+        assert chave in usadas, (
+            f"FILTROS_SEM_INTEGRACAO[{chave!r}]: o que ela cobre já tem teste ao vivo; tire a exceção"
+        )
+
+
+def test_campos_que_nao_sao_de_selecao_existem():
+    campos = {campo for mapeado in INPUT_SCHEMAS.values() for campo in resolve(*mapeado).model_fields}
+    assert not _NAO_SELECAO - campos, f"_NAO_SELECAO cita campos que nenhum schema tem: {_NAO_SELECAO - campos}"
+
+
 # Prova do detector, em diretórios montados no tmp_path.
 
 _AUXILIAR = '''
@@ -225,13 +424,17 @@ class ComumAoVivo:
 '''
 
 
-def _detectar(tmp_path: Path, **arquivos: str) -> set[str]:
+def _detectar_chamadas(tmp_path: Path, **arquivos: str) -> set[tuple[str, str | None]]:
     (tmp_path / "_auxiliar.py").write_text(_AUXILIAR, encoding="utf-8")
     pasta = tmp_path / "sigla"
     pasta.mkdir()
     for nome, fonte in arquivos.items():
         (pasta / f"{nome}.py").write_text(fonte, encoding="utf-8")
-    return metodos_chamados_ao_vivo(pasta, raiz_testes=tmp_path)
+    return chamadas_ao_vivo(pasta, raiz_testes=tmp_path)
+
+
+def _detectar(tmp_path: Path, **arquivos: str) -> set[str]:
+    return {metodo for metodo, _ in _detectar_chamadas(tmp_path, **arquivos)}
 
 
 _MARCA = "@pytest.mark.integration\n"
@@ -306,3 +509,24 @@ def test_detector_segue_a_classe_base_auxiliar_e_a_fixture_do_conftest(tmp_path)
         ),
     )
     assert {"metodo_herdado", "metodo_da_fixture"} <= chamados
+
+
+def test_detector_conta_os_filtros_passados_ao_vivo(tmp_path):
+    """O filtro conta pelo nome do argumento, também na chave literal de ``**{...}``; o do teste offline não."""
+    chamadas = _detectar_chamadas(
+        tmp_path,
+        test_a=_MARCADO + "def test_a(s):\n    s.alvo(relator='X', **{'classe': 1}, **DATAS)\n"
+        "def test_b(s):\n    s.alvo(orgao='Y')\n",
+    )
+    assert {("alvo", None), ("alvo", "relator"), ("alvo", "classe")} <= chamadas
+    assert ("alvo", "orgao") not in chamadas
+
+
+def test_filtro_de_selecao_e_o_campo_proprio_do_schema():
+    """Os campos das classes compartilhadas (termo, datas, páginas) e os de ordem e tamanho não são filtro."""
+
+    class InputFicticio(SearchBase, DataJulgamentoMixin):
+        relator: str | None = None
+        tamanho_pagina: int = 10
+
+    assert _campos_proprios(InputFicticio) == ["relator"]
