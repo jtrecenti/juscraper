@@ -1,17 +1,11 @@
 """Integração do ``cjsg`` do TJMT."""
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
-from juscraper.utils.pagination import contagem_json
+from juscraper.courts.tjmt.download import _RESPOSTAS
 from tests._cjsg_integracao import TERMO, CJSGComum
-
-
-def _acordaos(brutos: list | str) -> int:
-    """O total de acórdãos da página 1 crua."""
-    assert isinstance(brutos, list)
-    total = contagem_json(brutos[0], "value", "countAcordaoDocumento")
-    assert total is not None
-    return total
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 
 @pytest.mark.integration
@@ -46,22 +40,22 @@ class TestCJSGTJMT(CJSGComum):
     def test_filtro_relator(self, scraper: TJMTScraper, brutos: list) -> None:
         """O nome como a coluna o mostra, com acento; a API casa também sem ele (a auditoria usou "ALAERCIO")."""
         com = scraper.cjsg_download(TERMO, paginas=1, relator="VALMIR ALAÉRCIO DOS SANTOS")
-        assert 0 < _acordaos(com) < _acordaos(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTAS["Acordao"], com) < total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
         assert set(scraper.cjsg_parse(com)["relator"]) == {"VALMIR ALAÉRCIO DOS SANTOS"}
 
     def test_filtro_tipo_processo(self, scraper: TJMTScraper, brutos: list) -> None:
         com = scraper.cjsg_download(TERMO, paginas=1, tipo_processo="Criminal")
-        assert 0 < _acordaos(com) < _acordaos(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTAS["Acordao"], com) < total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
         assert set(scraper.cjsg_parse(com)["tipo_processo"]) == {"Criminal"}
 
-    def test_filtro_tipo_consulta(self, scraper: TJMTScraper, brutos: list) -> None:
+    def test_filtro_tipo_consulta(self, scraper: TJMTScraper, paginas_1_e_2: pd.DataFrame) -> None:
         """O filtro escolhe a lista, e a conferência é pela coluna ``tipo``, contra a da página sem o filtro.
 
         Toda resposta traz as duas contagens (acórdãos e monocráticas), com ou sem o filtro (18/12/2026).
         """
         com = scraper.cjsg_download(TERMO, paginas=1, tipo_consulta="DecisaoMonocratica")
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"DecisaoMonocratica"}
-        assert set(scraper.cjsg_parse(brutos)["tipo"]) == {"Acordao"}
+        assert set(paginas_1_e_2["tipo"]) == {"Acordao"}
 
     def test_filtro_thesaurus(self, scraper: TJMTScraper, brutos: list) -> None:
         """O tesauro soma termos à busca, e o total sobe (2.072 para 2.364 em 17/12/2026).
@@ -69,7 +63,7 @@ class TestCJSGTJMT(CJSGComum):
         A resposta não traz coluna que mostre o efeito, e a conferência é só pelo total.
         """
         com = scraper.cjsg_download(TERMO, paginas=1, thesaurus=True)
-        assert _acordaos(com) > _acordaos(brutos)
+        assert total_da_pagina_1(_RESPOSTAS["Acordao"], com) > total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
 
 
 @pytest.mark.integration
@@ -91,7 +85,8 @@ def test_cjsg_filtro_classe(tipo_consulta, total):
 
 
 def _total_acordaos(scraper, pesquisa, **filtros):
-    return scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=1, **filtros)[0]["value"]["countAcordaoDocumento"]
+    brutos = scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=1, **filtros)
+    return total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
 
 
 @pytest.mark.integration

@@ -95,8 +95,8 @@ def test_cjsg_download_sem_filtro_de_data_levanta_muitos_resultados():
 def test_cjsg_filtro_pesquisar_por(tmp_path):
     """Buscar no inteiro teor do acórdão traz mais resultados que só na ementa (2.226 para 4.346, 17/12/2026).
 
-    O termo pode estar só no inteiro teor, que a tabela não traz: a conferência é só pelo total. O
-    ``cjsg_download`` devolve os registros sem o total, que vem da pasta de ``retomada``.
+    O termo pode estar só no inteiro teor, que a tabela não traz: a conferência é só pelo total. A busca
+    categorizada divide o total entre listas, e a soma delas vem da pasta de ``retomada``.
     """
     tjmg = jus.scraper("tjmg")
     busca: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01", "data_julgamento_fim": "2024-03-15"}

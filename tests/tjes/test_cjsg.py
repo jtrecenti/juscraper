@@ -16,15 +16,9 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjes.client import TJESScraper
-from juscraper.utils.pagination import contagem_json
+from juscraper.courts.tjes.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
-
-
-def _total(brutos: list | str) -> int:
-    assert isinstance(brutos, list)
-    total = contagem_json(brutos[0], "total")
-    assert total is not None
-    return total
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 
 @pytest.fixture(scope="module")
@@ -75,23 +69,23 @@ class TestCJSGTJES(CJSGComum):
 
     def test_filtro_orgao_julgador(self, scraper: TJESScraper, brutos: list):
         com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="Turma Recursal - 1ª Turma")
-        assert 0 < _total(com) < _total(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Turma Recursal - 1ª Turma"}
 
     def test_filtro_classe(self, scraper: TJESScraper, brutos: list):
         com = scraper.cjsg_download(TERMO, paginas=1, classe="Recurso Inominado Cível")
-        assert 0 < _total(com) < _total(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"RECURSO INOMINADO CÍVEL"}
 
     def test_filtro_jurisdicao(self, scraper: TJESScraper, brutos: list):
         com = scraper.cjsg_download(TERMO, paginas=1, jurisdicao="Turma Recursal")
-        assert 0 < _total(com) < _total(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["jurisdicao"]) == {"Turma Recursal"}
 
     def test_filtro_assunto(self, scraper: TJESScraper, brutos: list):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
         com = scraper.cjsg_download(TERMO, paginas=1, assunto="Indenização por Dano Moral")
-        assert 0 < _total(com) < _total(brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assuntos = scraper.cjsg_parse(com)["lista_assunto"]
         assert len(assuntos) > 0
         assert assuntos.str.contains("Indenização por Dano Moral", na=False).all()
@@ -142,25 +136,25 @@ class TestCJPGTJES:
 
     def test_filtro_relator(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
         com = scraper_cjpg.cjpg_download("direito", paginas=1, relator="ALCENIR JOSE DEMO")
-        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, cjpg_brutos)
         assert set(scraper_cjpg.cjpg_parse(com)["relator"]) == {"ALCENIR JOSE DEMO"}
 
     def test_filtro_orgao_julgador(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
         orgao = "Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus"
         com = scraper_cjpg.cjpg_download("direito", paginas=1, orgao_julgador=orgao)
-        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, cjpg_brutos)
         assert set(scraper_cjpg.cjpg_parse(com)["orgao_julgador"]) == {orgao}
 
     def test_filtro_classe(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
         """A coluna traz a classe em maiúsculas."""
         com = scraper_cjpg.cjpg_download("direito", paginas=1, classe="Procedimento do Juizado Especial Cível")
-        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, cjpg_brutos)
         assert set(scraper_cjpg.cjpg_parse(com)["classe"].str.upper()) == {"PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL"}
 
     def test_filtro_assunto(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
         com = scraper_cjpg.cjpg_download("direito", paginas=1, assunto="Indenização por Dano Moral")
-        assert 0 < _total(com) < _total(cjpg_brutos)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, cjpg_brutos)
         assuntos = scraper_cjpg.cjpg_parse(com)["lista_assunto"]
         assert len(assuntos) > 0
         assert assuntos.str.contains("Indenização por Dano Moral", na=False).all()

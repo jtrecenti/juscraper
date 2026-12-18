@@ -2,8 +2,9 @@
 import pytest
 
 from juscraper.courts.tjpb.client import TJPBScraper
-from juscraper.utils.pagination import contagem_json
+from juscraper.courts.tjpb.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 PROCESSO = "0815435-18.2022.8.15.0001"
 """Processo com acórdão na busca por "dano moral" (conferido em 17/12/2026)."""
@@ -31,26 +32,24 @@ class TestCJSGTJPB(CJSGComum):
 
     def test_filtro_id_classe(self, scraper: TJPBScraper, brutos: list) -> None:
         """Classe 50, Apelação Cível."""
-        assert 0 < _total(scraper.cjsg_download(TERMO, paginas=1, id_classe="50")) < _total(brutos)
+        com = scraper.cjsg_download(TERMO, paginas=1, id_classe="50")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
     def test_filtro_id_orgao_julgador(self, scraper: TJPBScraper, brutos: list) -> None:
         """Órgão 6, 1ª Câmara Cível."""
-        assert 0 < _total(scraper.cjsg_download(TERMO, paginas=1, id_orgao_julgador="6")) < _total(brutos)
+        com = scraper.cjsg_download(TERMO, paginas=1, id_orgao_julgador="6")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
     def test_filtro_id_relator(self, scraper: TJPBScraper, brutos: list) -> None:
-        assert 0 < _total(scraper.cjsg_download(TERMO, paginas=1, id_relator="18")) < _total(brutos)
+        com = scraper.cjsg_download(TERMO, paginas=1, id_relator="18")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
     def test_filtro_id_origem(self, scraper: TJPBScraper, brutos: list) -> None:
         """O padrão é ``"8,2"``; só ``"8"`` deixa poucos resultados (13 de 49.764 sem data, em 17/12/2026)."""
-        assert 0 < _total(scraper.cjsg_download(TERMO, paginas=1, id_origem="8")) < _total(brutos)
+        com = scraper.cjsg_download(TERMO, paginas=1, id_origem="8")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
     def test_filtro_decisoes(self, scraper: TJPBScraper, brutos: list) -> None:
         """``decisoes=True`` traz só as decisões monocráticas (140 de 744 em "dano moral", 17/12/2026)."""
-        assert 0 < _total(scraper.cjsg_download(TERMO, paginas=1, decisoes=True)) < _total(brutos)
-
-
-def _total(brutos: list | str) -> int:
-    assert isinstance(brutos, list)
-    total = contagem_json(brutos[0], "total")
-    assert total is not None
-    return total
+        com = scraper.cjsg_download(TERMO, paginas=1, decisoes=True)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)

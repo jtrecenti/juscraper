@@ -310,12 +310,7 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         ),
         _CONFERIDO,
     ),
-    **dict.fromkeys(
-        (
-            "trf3.cjsg.indexacao",
-        ),
-        _SO_TOTAL,
-    ),
+    "trf3.cjsg.indexacao": _SO_TOTAL,
     **dict.fromkeys(
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",

@@ -3,8 +3,9 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjpa.client import TJPAScraper
-from juscraper.utils.pagination import contagem_json
+from juscraper.courts.tjpa.download import _RESPOSTA
 from tests._cjsg_integracao import CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 
 @pytest.mark.integration
@@ -32,35 +33,35 @@ class TestCJSGTJPA(CJSGComum):
     @pytest.fixture(scope="class")
     @classmethod
     def total_pix(cls, scraper: TJPAScraper) -> int:
-        return _total(scraper.cjsg_download("pix", paginas=1))
+        return total_da_pagina_1(_RESPOSTA, scraper.cjsg_download("pix", paginas=1))
 
     def test_filtro_relator(self, scraper: TJPAScraper, total_pix: int):
         relator = "LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES"
         com = scraper.cjsg_download("pix", paginas=1, relator=relator)
-        assert 0 < _total(com) < total_pix
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["relator"].str.upper()) == {relator}
 
     def test_filtro_orgao_julgador_colegiado(self, scraper: TJPAScraper, total_pix: int):
         com = scraper.cjsg_download("pix", paginas=1, orgao_julgador_colegiado="2ª Turma de Direito Privado")
-        assert 0 < _total(com) < total_pix
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["orgao_julgador_colegiado"]) == {"2ª Turma de Direito Privado"}
 
     def test_filtro_classe(self, scraper: TJPAScraper, total_pix: int):
         com = scraper.cjsg_download("pix", paginas=1, classe="APELAÇÃO CÍVEL")
-        assert 0 < _total(com) < total_pix
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"APELAÇÃO CÍVEL"}
 
     def test_filtro_assunto(self, scraper: TJPAScraper, total_pix: int):
         """O processo tem vários assuntos; o pedido é um deles."""
         com = scraper.cjsg_download("pix", paginas=1, assunto="Perdas e Danos")
-        assert 0 < _total(com) < total_pix
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assuntos = scraper.cjsg_parse(com)["assunto"]
         assert len(assuntos) > 0
         assert assuntos.str.contains("Perdas e Danos", na=False).all()
 
     def test_filtro_tipo(self, scraper: TJPAScraper, total_pix: int):
         com = scraper.cjsg_download("pix", paginas=1, tipo=["decisão monocrática"])
-        assert 0 < _total(com) < total_pix
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"Decisão Monocrática"}
 
     def test_filtro_origem(self, scraper: TJPAScraper, total_pix: int):
@@ -71,14 +72,7 @@ class TestCJSGTJPA(CJSGComum):
         """
         origens = ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"]
         com = scraper.cjsg_download("pix", paginas=1, origem=origens)
-        assert _total(com) > total_pix
+        assert total_da_pagina_1(_RESPOSTA, com) > total_pix
         origens_da_pagina = scraper.cjsg_parse(com)["origem"]
         assert len(origens_da_pagina) > 0
         assert set(origens_da_pagina.str.lower()) <= set(origens)
-
-
-def _total(brutos: list | str) -> int:
-    assert isinstance(brutos, list)
-    total = contagem_json(brutos[0], "data", "totalElements")
-    assert total is not None
-    return total

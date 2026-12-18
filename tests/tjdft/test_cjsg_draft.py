@@ -66,7 +66,7 @@ def test_cjsg_retomada_com_total_que_mudou_recomeca_e_da_a_coleta_de_agora(tmp_p
 
 # Filtros conferidos na auditoria de 17/12/2026 (#1127). A resposta não traz coluna que mostre o efeito deles
 # (sinônimos do tesauro, espelho do acórdão, campos buscados), e a conferência é só pelo total, contra o da mesma
-# busca sem o filtro. O ``cjsg_download`` devolve os registros sem o total, que vem da pasta de ``retomada``.
+# busca sem o filtro, lido da pasta de ``retomada`` (``tests/_filtros_ao_vivo.py``).
 
 
 @pytest.fixture(scope="module")
@@ -87,9 +87,9 @@ def test_filtro_sinonimos(scraper_tjdft: TJDFTScraper, tmp_path):
 
     O termo é outro porque "dano moral" não tem sinônimo no tesauro: dá o mesmo total com e sem.
     """
-    com_sinonimos = total_da_retomada(scraper_tjdft.cjsg_download("CDC", paginas=1, retomada=tmp_path / "com"))
+    com = scraper_tjdft.cjsg_download("CDC", paginas=1, retomada=tmp_path / "com")
     sem = scraper_tjdft.cjsg_download("CDC", paginas=1, sinonimos=False, retomada=tmp_path / "sem")
-    assert 0 < total_da_retomada(sem) < com_sinonimos
+    assert 0 < total_da_retomada(sem) < total_da_retomada(com)
 
 
 @pytest.mark.integration
