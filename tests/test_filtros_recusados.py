@@ -57,6 +57,7 @@ _FILTROS_RECUSADOS = [
     ("cjsg", "kwarg_inventado", "tjba tjdft tjes tjmg tjmt tjpa tjpe tjpi tjpr tjrj tjrn tjro tjrr tjrs tjsc trf3"),
     ("cjsg_download", "kwarg_inventado", "tjmg tjpa tjpi tjpr tjrj tjrn tjro tjrr tjsc trf3"),
     ("cjpg", "kwarg_inventado", "tjes"),
+    ("cjsg", "comarca", "tjes"),
     ("cjsg", "data_julgamento_inicio", "tjba tjrj"),
     ("cjsg", "data_publicacao_inicio", "tjes tjpb tjpi tjrj tjrn tjro tjto"),
     ("cjpg", "data_publicacao_inicio", "tjes tjto"),

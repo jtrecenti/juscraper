@@ -182,7 +182,10 @@ def test_janela_abaixo_do_teto_nao_divide(recwarn, mocker):
     assert corpo["data"]["excedeuLimiteTecnico"] is None
     responses.add(responses.POST, download.BASE_URL, json=corpo)
 
-    df = jus.scraper("tjpa").cjsg("", paginas=1, data_julgamento_inicio="2024-03-05", data_julgamento_fim="2024-03-05")
+    # Só acórdãos: com monocráticas, o filtro de julgamento avisa das que não têm a data (outro teste).
+    df = jus.scraper("tjpa").cjsg(
+        "", paginas=1, tipo=["acórdão"], data_julgamento_inicio="2024-03-05", data_julgamento_fim="2024-03-05"
+    )
 
     assert len(df) == 25
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, UserWarning)]

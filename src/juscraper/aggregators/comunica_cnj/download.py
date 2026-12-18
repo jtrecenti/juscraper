@@ -23,7 +23,6 @@ BASE_URL = "https://comunicaapi.pje.jus.br/api/v1/comunicacao"
 
 DEFAULT_HEADERS: dict[str, str] = {
     "Accept": "application/json, text/plain, */*",
-    "Accept-Encoding": "gzip, deflate, br",
     "Accept-Language": "pt-BR,en-US;q=0.7,en;q=0.3",
     "Connection": "keep-alive",
     "Origin": "https://comunica.pje.jus.br",
