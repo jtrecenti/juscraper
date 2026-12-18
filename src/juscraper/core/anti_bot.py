@@ -22,9 +22,11 @@ from .exceptions import BotChallengeBlockedError
 
 # O portal JSF antigo do TRF3 ficava atrás do bot manager da Akamai (cookie
 # ``ak_bmsc``), que fechava a conexão das requisições sem estes cabeçalhos; os
-# Sec-Fetch-* e o ``Accept-Encoding: br`` fizeram o desafio devolver a página
-# em vez de ficar pendurado. O TRF1 e o TRF5 são mais tolerantes, mas os mesmos
-# cabeçalhos deixam a abertura da sessão previsível.
+# Sec-Fetch-* (e, na época, um ``Accept-Encoding`` com ``br``) fizeram o desafio
+# devolver a página em vez de ficar pendurado. O TRF1 e o TRF5 são mais
+# tolerantes, mas os mesmos cabeçalhos deixam a abertura da sessão previsível.
+# Sem ``Accept-Encoding``: fica o do ``requests`` (``falhas.md`` > **Política
+# HTTP por perfil**).
 BROWSER_HEADERS: dict[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -33,7 +35,6 @@ BROWSER_HEADERS: dict[str, str] = {
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
     "Sec-Fetch-Dest": "document",
