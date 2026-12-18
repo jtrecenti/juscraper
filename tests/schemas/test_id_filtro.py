@@ -52,7 +52,7 @@ class TestIdFiltroCoercion:
 
 
 class TestIdFiltroUnicoRejeita:
-    """``IdFiltroUnico`` (usado em ``comarca``) rejeita ``list``."""
+    """``IdFiltroUnico`` rejeita ``list``."""
 
     def test_int(self):
         assert ID_FILTRO_UNICO.validate_python(1) == "1"
@@ -78,9 +78,10 @@ class TestWiringNosSchemas:
         m = InputCJSGTJSP.model_validate({"pesquisa": "x", "classe": 417, "assunto": [1, "2"], "orgao_julgador": "0-5"})
         assert (m.classe, m.assunto, m.orgao_julgador) == ("417", "1,2", "0-5")
 
-    def test_cjsg_comarca_lista_rejeita(self):
-        with pytest.raises(ValidationError):
-            InputCJSGTJSP.model_validate({"pesquisa": "x", "comarca": [1, 2]})
+    def test_cjsg_comarca_aceita_lista(self):
+        """Uma comarca por item, como o formulário do eSAJ (seleção múltipla)."""
+        m = InputCJSGTJSP.model_validate({"pesquisa": "x", "comarca": [94, "1"]})
+        assert m.comarca == "94,1"
 
     def test_cjpg_classe_int(self):
         m = InputCJPGEsaj.model_validate({"classe": 12728})
