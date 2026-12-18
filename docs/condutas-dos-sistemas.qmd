@@ -110,7 +110,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O efeito na pesquisa.** Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.
 
-*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), a auditoria dos filtros de dezembro de 2026 (TJRO, TJPI e STM); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
+*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
 ### Codificação de caracteres
 
@@ -212,7 +212,7 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 - **Falcão (Justiça do Trabalho):** o filtro "tem ementa" só aceita `S` ou `N`; "verdadeiro" (`true`) dá zero. A busca só nas ementas também dá zero se não vier junto com "tem ementa = S", como o site a envia (17/12/2026: 0 contra 6.282). O juscraper envia os dois como o site.
 - **DataJud:** o nome do órgão julgador casa com qualquer palavra do nome. "Vara Unica de Rodrigues Alves", no TJAC, em março de 2024, trazia 4.629 dos 5.595 processos do mês, de vários órgãos; pedido como expressão, 60, todos do órgão (17/12/2026). O juscraper pede o nome como expressão.
 
-*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098); TJPB, TJRN, TJBA, TJES, Falcão e DataJud na auditoria dos filtros de dezembro de 2026.
+*Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098); [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJPB, TJRN, TJBA, TJES, Falcão e DataJud).
 
 ## 5. Respostas que mudam
 
