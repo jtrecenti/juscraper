@@ -490,13 +490,21 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 * ``auto_chunk`` (bool): Default ``True``. No eSAJ, quando o
                   intervalo ``data_julgamento_*`` excede 1 ano, divide
                   internamente em janelas e concatena com dedup por
-                  ``id_processo``. No eproc, parte a busca em pedaços de até
+                  ``cd_documento``. No eproc, parte a busca em pedaços de até
                   100 decisões; com ``False``, traz só a primeira página.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
                   faz só o pedido inicial e retorna ``int`` com o total em
                   vez de ``pd.DataFrame`` (issue #92); com ``"ambos"``, a
                   soma das duas fontes. ``paginas`` é ignorado (emite
                   ``UserWarning``).
+                * ``max_passadas`` (int): Default ``3``, de 1 a 10. Só no
+                  eSAJ: passadas pela busca inteira, contando a primeira,
+                  quando faltam decisões distintas, como em
+                  :meth:`EsajCjpgScraper.cjpg` (#1089).
+                * ``tentativas_no_zero`` (int): Default ``5``, de 1 a 10. Só
+                  no eSAJ: consultas à busca que volta "Não foi encontrado
+                  nenhum resultado", contando a primeira, como em
+                  :meth:`EsajCjpgScraper.cjpg` (#1089, #1099).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as

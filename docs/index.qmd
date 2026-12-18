@@ -669,3 +669,12 @@ R solutions for these scrapers already exist, such as the `tjsp` and `stj` packa
 ### Credits
 
 `juscraper` was created with [`cookiecutter`](https://cookiecutter.readthedocs.io/en/latest/) and the `py-pkgs-cookiecutter` [template](https://github.com/py-pkgs/py-pkgs-cookiecutter).
+
+Besides those who contribute directly to this repository, `juscraper` builds on code, ideas and measurements from other projects:
+
+- [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), by Thaís Lima ([@thaislimaf](https://github.com/thaislimaf)): in the TJSP and TJMS `cjpg`, checking the distinct decisions against the announced total, the new passes over the search, the new query when the portal loses the session's search and the confirmation of the false zero, plus the measurements of the unstable order and of the page with a fixed error in [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.qmd) ([#1089](https://github.com/jtrecenti/juscraper/issues/1089));
+- [tjsp](https://github.com/jjesusfilho/tjsp), by José de Jesus Filho: in the TJSP and TJMS `cjpg`, repeating the search that comes back with no results, up to five queries with growing pauses, and the account of the false zero that arrives after about 30 seconds ([#1089](https://github.com/jtrecenti/juscraper/issues/1089));
+- [superjurista-dev](https://github.com/georgemarmelstein/superjurista-dev), by George Marmelstein: the reverse-engineering notes on the TSE full-text service ([#378](https://github.com/jtrecenti/juscraper/issues/378));
+- [garimpo-mcp](https://github.com/leorochasf/garimpo-mcp), by leorochasf: the interval between requests to the TSE full-text service ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+
+Each `CHANGELOG.md` entry says what came from each project.
