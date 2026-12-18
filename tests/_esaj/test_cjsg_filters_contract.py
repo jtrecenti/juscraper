@@ -49,16 +49,16 @@ COMARCAS = {"tjac": 2, "tjal": 3, "tjam": 1, "tjce": 2, "tjms": 2, "tjsp": 94}
 # Os compostos ("880-1070") são listas de cdAgente que o servidor lê como OU.
 RELATORES = {
     "tjac": ("2218", "2132"),
-    "tjal": ("TJAL1", "TJAL2"),
-    "tjam": ("TJAM1", "TJAM2"),
+    "tjal": ("TJAL1", "TJAL2"),  # a conferir: o portal do TJAL ficou fora do ar em 17 e 18/12/2026
+    "tjam": ("21348", "131"),
     "tjce": ("880-1070", "39-1473"),
     "tjms": ("72", "21292-213"),
     "tjsp": ("14563", "10145"),
 }
 JUIZES_PROLATORES = {
     "tjac": "1052",
-    "tjal": "TJAL3",
-    "tjam": "TJAM3",
+    "tjal": "TJAL3",  # a conferir, como os relatores
+    "tjam": "10718",
     "tjce": "1182",
     "tjms": "10672",
     "tjsp": "16575",

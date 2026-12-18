@@ -17,6 +17,7 @@ from tests._helpers import load_sample_bytes, url_enviada
 
 HOSTS = {
     "tjac": "https://esaj.tjac.jus.br",
+    "tjam": "https://consultasaj.tjam.jus.br",
     "tjce": "https://esaj.tjce.jus.br",
     "tjms": "https://esaj.tjms.jus.br",
     "tjsp": "https://esaj.tjsp.jus.br",
@@ -40,6 +41,8 @@ LISTAS = {
 PRIMEIRA = {
     ("tjac", "relatores_2"): ("2227", "Anderson Siqueira"),
     ("tjac", "juizes_prolatores_2"): ("1015", "Juiz de Direito Adair Jose Longuini"),
+    ("tjam", "relatores_2"): ("10063-21416", "Abraham Peixoto Campos Filho"),
+    ("tjam", "juizes_prolatores_2"): ("10063", "Abraham Peixoto Campos Filho"),
     ("tjce", "relatores_2"): ("822", "ABELMAR RIBEIRO DA CUNHA"),
     ("tjce", "juizes_prolatores_2"): ("1087", "ADAYDE MONTEIRO PIMENTEL"),
     ("tjms", "relatores_2"): ("10033", "Abdala Abi Faraj"),
