@@ -141,7 +141,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            inp.cjsg,
+            self._tabela_do_lote(inp.cjsg, _LOTE_ACORDAO_CJSG.colunas),
             lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
             _LOTE_ACORDAO_CJSG,
             f"{type(self).__name__}.baixar_acordaos",

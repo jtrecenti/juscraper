@@ -220,15 +220,13 @@ class Leitura:
     ``parser``, vale o público ``<endpoint>_parse`` do raspador. O resultado é
     DataFrame, lista de dicts ou dict de DataFrames (o ``cpopg`` do TJSP).
     ``ignorar`` mapeia padrões ``fnmatch`` do nome do arquivo ao motivo de
-    ficarem de fora; ``ignorar_no_lote``, os que o endpoint lê e o download em
-    lote sobre as linhas dele (:func:`_lote`) recusa.
+    ficarem de fora.
     """
 
     entrada: Callable[[Path], tuple] = _paginas
     parser: Callable[..., Any] | None = None
     pasta: str | None = None
     ignorar: Mapping[str, str] = field(default_factory=dict)
-    ignorar_no_lote: Mapping[str, str] = field(default_factory=dict)
 
 
 #: Fim do motivo da página de recusa, bloqueio ou erro que o parser levanta
@@ -237,10 +235,6 @@ PARSER_LEVANTA = "que o parser levanta de propósito"
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
 
 _ESAJ_CJSG = Leitura(_caminho)
-_EPROC_NO_LOTE = (
-    'resposta do eproc (fonte="eproc"): o download em lote é do eSAJ e só aceita a tabela com as colunas '
-    "dele (cd_acordao, cd_foro)"
-)
 _PAGINAS = Leitura()
 _MOTIVO_PJE_PIVOT = "o Output cobre só o pivot (id_cnj); o detalhe do PJe vem descrito no docstring"
 _PJE_CPOPG_BUSCA = {
@@ -262,14 +256,13 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjam", "cjsg"): _ESAJ_CJSG,
     ("tjce", "cjsg"): _ESAJ_CJSG,
     ("tjms", "cjsg"): _ESAJ_CJSG,
-    ("tjsp", "cjsg"): Leitura(_caminho, ignorar_no_lote={"eproc_*.html": _EPROC_NO_LOTE}),
+    ("tjsp", "cjsg"): _ESAJ_CJSG,
     ("tjsp", "cjpg"): Leitura(
         _caminho,
         ignorar={
             "results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal",
             "sem_campo.html": _RECUSA_SEM_CRITERIO,
         },
-        ignorar_no_lote={"eproc_*.html": _EPROC_NO_LOTE},
     ),
     ("tjms", "cjpg"): Leitura(
         _caminho,
@@ -491,7 +484,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
 
-    return Leitura(leitura.entrada, baixar, pasta=origem, ignorar={**leitura.ignorar, **leitura.ignorar_no_lote})
+    return Leitura(leitura.entrada, baixar, pasta=origem, ignorar=leitura.ignorar)
 
 
 # Download em lote cuja tabela de entrada sai de um endpoint lido aqui (cjsg,

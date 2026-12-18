@@ -26,6 +26,7 @@ from typing import Any, ClassVar, Literal, Self
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...schemas import OutputCnjConsultaBase
+from ...utils.params import exigir_algum_criterio
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     InputCJPGEsaj,
@@ -135,7 +136,8 @@ class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
 class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`.
 
-    As do :class:`OutputCJSGTJSP`, mais as da base.
+    As do :class:`OutputCJSGTJSP`, mais as da base. O acórdão sai pelo ``cd_acordao`` do
+    eSAJ; a linha do eproc, que não o tem, volta com ``motivo_falha``.
     """
 
 
@@ -145,6 +147,24 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara")
+
+    def _exigir_criterio(self) -> None:
+        """Com o eSAJ (também a parte dele de ``"ambos"``), a recusa do portal sem campo.
+
+        Só no eproc, a recusa da coleta de todo o 1º grau desde 2025 (cerca de
+        200 mil decisões por mês, medido em 17/12/2026).
+        """
+        if self.fonte != "eproc":
+            super()._exigir_criterio()
+            return
+        exigir_algum_criterio(
+            "TJSP eproc cjpg",
+            "Sem eles, a busca traria todas as decisões do 1º grau desde 01/01/2025, cerca de 200 mil por mês.",
+            pesquisa=self.pesquisa,
+            id_processo=self.id_processo,
+            data_julgamento_inicio=self.data_julgamento_inicio,
+            data_julgamento_fim=self.data_julgamento_fim,
+        )
 
 
 class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):

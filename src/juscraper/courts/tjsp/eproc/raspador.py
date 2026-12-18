@@ -278,6 +278,18 @@ class EprocTJSPMixin(HTTPScraper):
             raise
         return juntar_fontes([esaj, eproc])
 
+    @staticmethod
+    def _tabela_do_lote(tabela: pd.DataFrame, _colunas: tuple[str, ...]) -> pd.DataFrame:
+        """A tabela do ``cjsg``/``cjpg`` (com ``fonte``) com os códigos do eSAJ que faltam, vazios.
+
+        A tabela só do eproc não os tem, e o download em lote do eSAJ a
+        recusaria inteira; com eles vazios, cada linha do eproc volta com
+        ``motivo_falha``, sem pedido, como em ``fonte="ambos"``.
+        """
+        if "fonte" not in tabela.columns:
+            return tabela
+        return tabela.assign(**{coluna: None for coluna in _colunas if coluna not in tabela.columns})
+
     def _schema_da_busca(self, endpoint: Endpoint) -> type[InputCJPGTJSP | InputCJSGTJSP]:
         """O schema público do ``endpoint`` (o ``INPUT_CJPG`` ou o ``INPUT_CJSG`` do raspador)."""
         raise NotImplementedError

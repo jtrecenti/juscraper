@@ -467,7 +467,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
                   ``classe``, ``assunto`` e ``vara``, que só o eSAJ entende,
-                  levantam ``ValueError`` antes de qualquer pedido.
+                  levantam ``ValueError`` antes de qualquer pedido. Com
+                  ``"eproc"``, a busca sem ``pesquisa``, ``id_processo`` nem
+                  data de julgamento também levanta ``ValueError``.
                 * ``classe`` (int | str | list[int | str] | None): ID(s) internos
                   de classe processual. Backend:
                   ``classeTreeSelection.values`` (CSV). Só no eSAJ.

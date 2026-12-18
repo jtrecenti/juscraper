@@ -316,6 +316,13 @@ def test_filtro_so_do_esaj_e_recusado(tjsp, metodo, filtro, fonte):
     assert len(responses.calls) == 0
 
 
+@responses.activate
+def test_cjpg_no_eproc_sem_criterio_e_recusado_antes_do_pedido(tjsp):
+    with pytest.raises(ValueError, match=r"TJSP eproc cjpg: informe ao menos um de: pesquisa.*desde 01/01/2025"):
+        tjsp.cjpg(fonte="eproc")
+    assert len(responses.calls) == 0
+
+
 # ---------- fonte="ambos" ----------------------------------------------------
 
 
@@ -345,6 +352,23 @@ def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
     tjsp.cjsg(fonte="ambos", retomada=str(pasta), **COLEGIO)
     assert esaj.call_args.kwargs["retomada"] == str(pasta / "esaj")
     assert (pasta / "eproc" / BANCO).is_file()
+
+
+# ---------- download em lote --------------------------------------------------
+
+
+@pytest.mark.parametrize(("metodo", "busca", "sample", "n"), [
+    ("baixar_acordaos", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
+    ("baixar_sentencas", "cjpg", "cjpg/eproc_resultados.html", 49),
+])
+@responses.activate
+def test_lote_sobre_a_tabela_do_eproc_marca_cada_linha(tjsp, metodo, busca, sample, n):
+    _responder(sample)
+    tabela = getattr(tjsp, busca)("x", fonte="eproc", **DATAS_DO_DIA)
+    with pytest.warns(UserWarning, match=f"{n} download"):
+        lote = getattr(tjsp, metodo)(tabela)
+    assert lote["motivo_falha"].tolist() == ["entrada_invalida"] * n
+    assert len(responses.calls) == 1
 
 
 # ---------- download e parse --------------------------------------------------
