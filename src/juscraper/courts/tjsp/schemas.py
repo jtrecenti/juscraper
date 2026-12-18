@@ -26,6 +26,7 @@ from typing import Any, ClassVar, Literal, Self
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...schemas import OutputCnjConsultaBase
+from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
@@ -76,13 +77,18 @@ class _PesquisaAte120(BaseModel):
 
 
 class _FonteDaBusca(BaseModel):
-    """``fonte`` da busca e a recusa, antes da rede, do filtro que só o eSAJ entende quando ela vai ao eproc.
+    """``fonte`` da busca e, quando ela vai ao eproc, as recusas antes da rede.
 
-    ``fonte`` fica fora da identidade da pasta de ``retomada`` (``exclude=True``):
-    a pasta do eSAJ gravada antes dele continua a mesma busca.
+    O filtro que só o eSAJ entende é recusado, e também a busca sem termo, sem
+    número e sem data, que traria todas as decisões do eproc desde 2025 (no 1º
+    grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
+    da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
+    gravada antes dele continua a mesma busca.
     """
 
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
+    NUMERO_NO_EPROC: ClassVar[str] = ""
+    """O campo do número do processo, que basta ao eproc como critério."""
 
     fonte: Fonte = Field(default="esaj", exclude=True)
 
@@ -96,6 +102,17 @@ class _FonteDaBusca(BaseModel):
                 f"{', '.join(usados)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
                 f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro."
             )
+        numero = getattr(self, self.NUMERO_NO_EPROC, None)
+        exigir_algum_criterio(
+            "TJSP eproc",
+            "Sem eles, a busca traria todas as decisões do eproc desde 01/01/2025 (no 1º grau, cerca de 200 mil "
+            "por mês).",
+            pesquisa=getattr(self, "pesquisa", None),
+            # O número só com máscara não filtra: sem dígitos, o campo não conta.
+            **{self.NUMERO_NO_EPROC: clean_cnj(numero) if numero else None},
+            data_julgamento_inicio=getattr(self, "data_julgamento_inicio", None),
+            data_julgamento_fim=getattr(self, "data_julgamento_fim", None),
+        )
         return self
 
 
@@ -116,6 +133,7 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("ementa", "classe", "assunto", "comarca", "orgao_julgador")
+    NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
     baixar_sg: bool = True
 
@@ -148,23 +166,12 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara")
 
-    def _exigir_criterio(self) -> None:
-        """Com o eSAJ (também a parte dele de ``"ambos"``), a recusa do portal sem campo.
+    NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 
-        Só no eproc, a recusa da coleta de todo o 1º grau desde 2025 (cerca de
-        200 mil decisões por mês, medido em 17/12/2026).
-        """
+    def _exigir_criterio(self) -> None:
+        """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""
         if self.fonte != "eproc":
             super()._exigir_criterio()
-            return
-        exigir_algum_criterio(
-            "TJSP eproc cjpg",
-            "Sem eles, a busca traria todas as decisões do 1º grau desde 01/01/2025, cerca de 200 mil por mês.",
-            pesquisa=self.pesquisa,
-            id_processo=self.id_processo,
-            data_julgamento_inicio=self.data_julgamento_inicio,
-            data_julgamento_fim=self.data_julgamento_fim,
-        )
 
 
 class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):

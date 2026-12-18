@@ -317,9 +317,19 @@ def test_filtro_so_do_esaj_e_recusado(tjsp, metodo, filtro, fonte):
 
 
 @responses.activate
-def test_cjpg_no_eproc_sem_criterio_e_recusado_antes_do_pedido(tjsp):
-    with pytest.raises(ValueError, match=r"TJSP eproc cjpg: informe ao menos um de: pesquisa.*desde 01/01/2025"):
-        tjsp.cjpg(fonte="eproc")
+@pytest.mark.parametrize(("metodo", "numero"), [("cjpg", "id_processo"), ("cjsg", "numero_recurso")])
+def test_busca_no_eproc_sem_criterio_e_recusada_antes_do_pedido(tjsp, metodo, numero):
+    for argumentos in ({}, {numero: "-"}):
+        with pytest.raises(ValueError, match=rf"informe ao menos um de: pesquisa, {numero}.*desde 01/01/2025"):
+            getattr(tjsp, metodo)("", fonte="eproc", **argumentos)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_lote_sobre_tabela_do_esaj_sem_coluna_continua_recusado(tjsp):
+    tabela = pd.DataFrame({"processo": ["1"], "cd_acordao": ["1"], "fonte": ["esaj"]})
+    with pytest.raises(ValueError, match="cd_foro"):
+        tjsp.baixar_acordaos(tabela)
     assert len(responses.calls) == 0
 
 
