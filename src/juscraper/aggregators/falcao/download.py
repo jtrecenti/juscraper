@@ -284,8 +284,9 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
             do backend (:data:`_FILTROS_CSV`); ``classe`` vai para
             ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``), e o
             nome por extenso devolve zero resultados sem erro. ``tem_ementa``
-            vai em ``temEmenta``, ``somente_ementa`` em
-            ``pesquisaSomenteNasEmentas`` e ``ordenacao`` em ``ordenacao``.
+            vai em ``temEmenta`` (``S``/``N``), ``somente_ementa`` em
+            ``pesquisaSomenteNasEmentas``, com ``temEmenta=S`` quando
+            ``True``, e ``ordenacao`` em ``ordenacao``.
             ``data_juntada_inicio``/``_fim`` (ISO ``AAAA-MM-DD``) vao em
             ``dataInicio``/``dataFim``; o backend rejeita ``dataFim`` sozinho,
             e sem ``data_juntada_inicio`` ``dataInicio`` vai com
@@ -307,8 +308,12 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
         if valor is not None and valor != []:
             params[chave] = _as_csv(valor)
 
-    if inp.tem_ementa is not None:
-        params["temEmenta"] = str(inp.tem_ementa).lower()
+    # ``temEmenta`` é a faceta ``possui_ementa``, de valores ``S``/``N``; com
+    # ``true``, o backend devolvia 0 documentos. A busca só nas ementas manda
+    # também ``temEmenta=S``, como o site; sem ele, 0 (17/12/2026).
+    tem_ementa = True if inp.somente_ementa else inp.tem_ementa
+    if tem_ementa is not None:
+        params["temEmenta"] = "S" if tem_ementa else "N"
     if inp.somente_ementa is not None:
         params["pesquisaSomenteNasEmentas"] = str(inp.somente_ementa).lower()
     if inp.ordenacao is not None:

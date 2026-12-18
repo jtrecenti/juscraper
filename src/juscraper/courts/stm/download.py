@@ -34,6 +34,18 @@ _FILTROS = {
     "assunto": "fq_assunto_pesquisa",
 }
 
+
+def valor_do_filtro(valor: str) -> str:
+    """O valor de um ``fq_*`` com as aspas escapadas, como o Solr do portal as lê.
+
+    Com as aspas cruas, como a faceta as mostra (o assunto ``"LAVAGEM" OU
+    OCULTAÇÃO DE BENS``), a busca volta vazia, também pelo link da própria
+    faceta; escapadas, traz os documentos do assunto (17/12/2026: 0 contra 3
+    no ``cjsg`` e 0 contra 10 no ``listar_processos``).
+    """
+    return valor.replace('"', '\\"')
+
+
 # Pesquisa avançada do portal, a única que filtra por intervalo de datas. O
 # formulário monta a consulta no navegador (``processAdvsearch``, em
 # ``js/util.js``) e a manda pronta em ``q``.
@@ -165,7 +177,7 @@ def build_cjsg_params(
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
     for nome, valor in filtros.items():
         if valor:
-            params[_FILTROS[nome]] = valor
+            params[_FILTROS[nome]] = valor_do_filtro(valor)
     return params
 
 

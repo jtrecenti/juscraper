@@ -7,6 +7,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
@@ -80,7 +81,9 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
 
     fields: dict = {"tipo.raw": tipo, "query": inp.pesquisa}
     if inp.numero_processo:
-        fields["nr_processo"] = inp.numero_processo
+        # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
+        # sem erro (17/12/2026).
+        fields["nr_processo"] = clean_cnj(inp.numero_processo)
     if inp.relator:
         fields["ds_nome"] = inp.relator
     if inp.orgao_julgador:

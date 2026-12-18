@@ -53,6 +53,16 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
             return str(value)
         return value
 
+    @field_validator("magistrado_codigo", "orgao_codigo")
+    @classmethod
+    def _codigos_separados_por_ponto_e_virgula(cls, value: str | None) -> str | None:
+        # O JS do formulario junta os codigos escolhidos com ";" (``join(";")``)
+        # e o servidor os separa do mesmo jeito; com virgula, responde HTTP 500
+        # em toda tentativa (17/12/2026).
+        if value is not None and "," in value:
+            raise ValueError(f'separe os codigos com ";", como o formulario do portal, e nao com virgula: {value!r}')
+        return value
+
     @model_validator(mode="after")
     def _exige_termo(self) -> InputCJSGTJRJ:
         # O JS do formulario (``ValidarPreenchimento``) nao deixa submeter sem

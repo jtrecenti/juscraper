@@ -71,7 +71,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 * ``core`` (CoreCJSG): Core do Solr a consultar: ``pje2g`` (default), ``pje2g_mono``,
                   ``legado``, ``turma_recursal_legado``. Para o primeiro grau
                   (``pje1g``), usar :meth:`cjpg`.
-                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
+                * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
+                  como na "Busca Exata" do portal.
                 * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas).
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
@@ -209,7 +210,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
                 :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
 
-                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
+                * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
+                  como na "Busca Exata" do portal.
                 * ``relator`` (str | None): Nome do magistrado (exato, em
                   maiúsculas).
                 * ``orgao_julgador`` (str | None): Órgão julgador.
