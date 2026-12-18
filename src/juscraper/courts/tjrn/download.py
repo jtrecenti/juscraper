@@ -31,15 +31,23 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
         page: Página pedida (1-based).
     """
     pesquisa = inp.pesquisa
+
+    def nomes(valor: str | None) -> list[str] | str:
+        # O formulário manda a seleção destes quatro campos como lista de nomes
+        # (``converterListas`` do ``index.js`` devolve o ``label`` de cada opção).
+        # O texto solto, nome ou ``_id``, o servidor ignora e devolve a busca sem
+        # o filtro; a lista com o ``_id`` dá 0 (17/12/2026).
+        return [valor] if valor else ""
+
     return {
         "jurisprudencia": {
             "ementa": pesquisa if inp.buscar_em == "ementa" else "",
             "inteiro_teor": pesquisa if inp.buscar_em == "inteiro_teor" else "",
             "nr_processo": inp.numero_processo or "",
-            "id_classe_judicial": inp.id_classe or "",
-            "id_orgao_julgador": inp.id_orgao_julgador or "",
-            "id_relator": inp.id_relator or "",
-            "id_colegiado": inp.id_colegiado or "",
+            "id_classe_judicial": nomes(inp.id_classe),
+            "id_orgao_julgador": nomes(inp.id_orgao_julgador),
+            "id_relator": nomes(inp.id_relator),
+            "id_colegiado": nomes(inp.id_colegiado),
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": inp.data_julgamento_inicio or "",

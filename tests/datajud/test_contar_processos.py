@@ -302,7 +302,7 @@ class TestFiltrosNovos176:
         scraper.contar_processos(tribunal="TJSP", orgao_julgador="Vara X")
 
         must = captured_payloads[0]["payload"]["query"]["bool"]["must"]
-        assert {"match": {"orgaoJulgador.nome": "Vara X"}} in must
+        assert {"match_phrase": {"orgaoJulgador.nome": "Vara X"}} in must
 
     def test_query_override_propaga(self, captured_payloads):
         custom = {

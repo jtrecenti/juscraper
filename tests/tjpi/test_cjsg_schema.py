@@ -27,3 +27,10 @@ def test_tjpi_exige_termo_mesmo_com_filtros(pesquisa, filtros):
 
 def test_tjpi_aceita_termo():
     assert InputCJSGTJPI(pesquisa="dano").pesquisa == "dano"
+
+
+@pytest.mark.parametrize("tipo", ["Acordao", "Decisao Terminativa", "Sumula", "acórdão"])
+def test_tjpi_recusa_tipo_fora_das_opcoes_do_portal(tipo):
+    """O portal compara o valor exato: "Acordao" sem acento dava 0 resultados sem erro (17/12/2026)."""
+    with pytest.raises(ValidationError, match="tipo"):
+        InputCJSGTJPI(pesquisa="dano moral", tipo=tipo)

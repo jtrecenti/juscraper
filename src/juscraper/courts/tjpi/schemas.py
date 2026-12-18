@@ -1,13 +1,16 @@
 """Pydantic schemas for TJPI scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
 from ...utils.params import exigir_algum_criterio
+
+TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
+"""Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -30,7 +33,10 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: str | None = None
+    # Opções do ``<select name="tipo">`` do formulário. O portal compara o
+    # valor exato: sem acento ("Acordao", "Decisao Terminativa") devolve 0
+    # resultados sem erro (17/12/2026).
+    tipo: TipoTJPI | None = None
     relator: str | None = None
     classe: str | None = None
     orgao: str | None = None

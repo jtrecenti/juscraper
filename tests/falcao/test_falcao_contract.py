@@ -323,12 +323,12 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
     _register(
         "acordaos",
         tribunais="TST,TRT3",
-        nomeRelator="FULANO",
+        nomeRelator="DULCE MARIA SOLER GOMES RIJO",
         orgaoJulgador="1ª Turma,2ª Turma",
         classeProcesso="ROT",
-        faseProcessual="CONHECIMENTO",
-        prioridade="IDOSO",
-        temEmenta="true",
+        faseProcessual="EX",
+        prioridade="Acidente de Trabalho",
+        temEmenta="S",
         pesquisaSomenteNasEmentas="false",
         ordenacao="mais_recente",
         dataInicio="2024-01-01",
@@ -342,11 +342,11 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         colecao="acordaos",
         tamanho_pagina=10,
         tribunais=["TST", "TRT3"],
-        relator="FULANO",
+        relator="DULCE MARIA SOLER GOMES RIJO",
         orgao_julgador=["1ª Turma", "2ª Turma"],
         classe=["ROT"],
-        fase_processual="CONHECIMENTO",
-        prioridade=["IDOSO"],
+        fase_processual="EX",
+        prioridade=["Acidente de Trabalho"],
         tem_ementa=True,
         somente_ementa=False,
         ordenacao="mais_recente",
@@ -354,6 +354,28 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         data_juntada_fim="2024-06-30",
     )
     assert len(responses.calls) == 1
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtros", "esperado"),
+    [
+        ({"tem_ementa": True}, {"temEmenta": "S"}),
+        ({"tem_ementa": False}, {"temEmenta": "N"}),
+        ({"somente_ementa": True}, {"temEmenta": "S", "pesquisaSomenteNasEmentas": "true"}),
+    ],
+    ids=["com-ementa", "sem-ementa", "so-nas-ementas"],
+)
+def test_filtros_de_ementa_vao_como_o_site_os_manda(falcao, filtros, esperado):
+    """``temEmenta`` leva ``S``/``N``; com ``true``, e na busca só nas ementas sem ele, o backend dava 0."""
+    _register("acordaos", **esperado)
+    falcao.listar_decisoes("dano moral", paginas=1, **filtros)
+    assert len(responses.calls) == 1
+
+
+def test_somente_ementa_nao_combina_com_tem_ementa_false(falcao):
+    with pytest.raises(ValidationError, match="somente_ementa=True"):
+        falcao.listar_decisoes("dano moral", paginas=1, somente_ementa=True, tem_ementa=False)
 
 
 @responses.activate

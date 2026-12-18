@@ -54,6 +54,17 @@ class TestCJSGTJES(CJSGComum):
         assert len(df) > 0
         assert all(df["relator"] == "HELIMAR PINTO")
 
+    def test_busca_exata(self, scraper: TJESScraper):
+        """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""
+        df = scraper.cjsg(
+            "dano moral",
+            busca_exata=True,
+            data_julgamento_inicio="2024-03-01",
+            data_julgamento_fim="2024-03-31",
+            paginas=1,
+        )
+        assert len(df) > 0
+
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
         df = scraper.cjsg("direito", core="pje2g_mono", paginas=1)
@@ -86,4 +97,15 @@ class TestCJPGTJES:
         brutos = scraper_cjpg.cjpg_download("direito", paginas=1)
         df = scraper_cjpg.cjpg_parse(brutos)
         assert isinstance(df, pd.DataFrame)
+        assert len(df) > 0
+
+    def test_busca_exata(self, scraper_cjpg: TJESScraper):
+        """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""
+        df = scraper_cjpg.cjpg(
+            "dano moral",
+            busca_exata=True,
+            data_julgamento_inicio="2024-03-01",
+            data_julgamento_fim="2024-03-31",
+            paginas=1,
+        )
         assert len(df) > 0

@@ -7,6 +7,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
+from tests._helpers import load_sample, params_enviados
 from tests.tjes.test_cjsg_contract import _add_page
 
 
@@ -23,11 +24,11 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         busca_exata=True,
         data_inicio="2024-01-01",
         data_fim="2024-03-31",
-        relator="FULANO DE TAL",
-        orgao_julgador="PRIMEIRA CAMARA",
-        classe="APELACAO",
-        jurisdicao="VITORIA",
-        assunto="DANO MORAL",
+        relator="BRUNO SILVEIRA DE OLIVEIRA",
+        orgao_julgador="Turma Recursal - 1ª Turma",
+        classe="Recurso Inominado Cível",
+        jurisdicao="Turma Recursal",
+        assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
 
@@ -39,11 +40,11 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         busca_exata=True,
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
-        relator="FULANO DE TAL",
-        orgao_julgador="PRIMEIRA CAMARA",
-        classe="APELACAO",
-        jurisdicao="VITORIA",
-        assunto="DANO MORAL",
+        relator="BRUNO SILVEIRA DE OLIVEIRA",
+        orgao_julgador="Turma Recursal - 1ª Turma",
+        classe="Recurso Inominado Cível",
+        jurisdicao="Turma Recursal",
+        assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
 
@@ -63,11 +64,11 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         busca_exata=True,
         data_inicio="2024-01-01",
         data_fim="2024-03-31",
-        relator="JUIZ FULANO",
-        orgao_julgador="1A VARA CIVEL",
-        classe="PROCEDIMENTO COMUM",
+        relator="ALCENIR JOSE DEMO",
+        orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
+        classe="Procedimento do Juizado Especial Cível",
         jurisdicao="VITORIA",
-        assunto="OBRIGACAO DE FAZER",
+        assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
 
@@ -78,11 +79,11 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         busca_exata=True,
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
-        relator="JUIZ FULANO",
-        orgao_julgador="1A VARA CIVEL",
-        classe="PROCEDIMENTO COMUM",
+        relator="ALCENIR JOSE DEMO",
+        orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
+        classe="Procedimento do Juizado Especial Cível",
         jurisdicao="VITORIA",
-        assunto="OBRIGACAO DE FAZER",
+        assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )
 
@@ -167,3 +168,22 @@ def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core):
         "dano moral", paginas=1, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024",
     )
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjpg"])
+@responses.activate
+def test_busca_exata_poe_o_termo_entre_aspas(metodo):
+    """``busca_exata`` põe o termo entre aspas, como o portal; ``exact_match`` zerava a busca."""
+    responses.add(
+        responses.GET,
+        "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search",
+        body=load_sample("tjes", f"{metodo}/no_results.json"),
+        status=200,
+        content_type="application/json",
+    )
+
+    getattr(jus.scraper("tjes"), metodo)("dano moral", paginas=1, busca_exata=True)
+
+    params = params_enviados(responses.calls[0].request)
+    assert params["q"] == '"dano moral"'
+    assert "exact_match" not in params

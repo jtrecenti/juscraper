@@ -89,6 +89,18 @@ class TestFalcaoIntegration:
         assert len(df) > 0
         assert (df["tribunal"] == "TST").all()
 
+    def test_filtro_tem_ementa(self):
+        """``tem_ementa=True`` traz só documentos com ementa (com ``temEmenta=true``, o backend dava 0)."""
+        df = self.scraper.listar_decisoes("dano moral", paginas=1, tem_ementa=True)
+        assert len(df) > 0
+        assert df["ementa"].notna().all()
+
+    def test_filtro_somente_ementa(self):
+        """A busca só nas ementas traz resultados com ementa (sem ``temEmenta=S``, o backend dava 0)."""
+        df = self.scraper.listar_decisoes("dano moral", paginas=1, somente_ementa=True)
+        assert len(df) > 0
+        assert df["ementa"].notna().all()
+
     def test_filtro_data_juntada(self):
         df = self.scraper.listar_decisoes(
             "trabalho",

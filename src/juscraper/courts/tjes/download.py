@@ -37,14 +37,18 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
     Returns:
         Os parâmetros, na ordem em que vão para a URL.
     """
+    pesquisa = inp.pesquisa
+    # A "Busca Exata" do portal põe o termo entre aspas; o ``exact_match=true``
+    # que o juscraper mandava zerava qualquer busca (17/12/2026: "dano moral"
+    # no pje2g, 1712 sem ele e 0 com ele; entre aspas, 1508).
+    if inp.busca_exata and pesquisa and not pesquisa.startswith('"'):
+        pesquisa = f'"{pesquisa}"'
     params = {
         "core": core,
-        "q": inp.pesquisa or "*",
+        "q": pesquisa or "*",
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }
-    if inp.busca_exata:
-        params["exact_match"] = "true"
     # O TJES só tem um intervalo de datas: dataIni/dataFim, sobre o dt_juntada.
     if inp.data_julgamento_inicio:
         params["dataIni"] = inp.data_julgamento_inicio

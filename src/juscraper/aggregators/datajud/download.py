@@ -197,7 +197,10 @@ def _build_query_amigavel(
     if movimentos_codigo := _resolve_movimentos_codigo(inp):
         must_conditions.append({"terms": {"movimentos.codigo": movimentos_codigo}})
     if inp.orgao_julgador:
-        must_conditions.append({"match": {"orgaoJulgador.nome": inp.orgao_julgador}})
+        # ``match`` casava qualquer palavra do nome: "Vara Unica de Rodrigues Alves"
+        # trazia 4.629 dos 5.595 processos do TJAC em março de 2024, 15 de 100 do
+        # órgão; ``match_phrase``, 60, todos do órgão (17/12/2026).
+        must_conditions.append({"match_phrase": {"orgaoJulgador.nome": inp.orgao_julgador}})
 
     if must_conditions:
         return {"bool": {"must": must_conditions}}
