@@ -43,6 +43,8 @@ FORA_DO_REGISTRO: dict[str, str] = {
     "EsajSearchScraper.listar_assuntos": _LOOKUP,
     "EsajSearchScraper.listar_orgaos": _LOOKUP,
     "EsajCjpgScraper.listar_varas": _LOOKUP,
+    "EsajSearchScraper.listar_relatores": _LOOKUP,
+    "EsajSearchScraper.listar_juizes_prolatores": _LOOKUP,
     "TSEScraper.listar_classes": _LOOKUP,
     "TSEScraper.listar_eleicoes": _LOOKUP,
     "TSEScraper.listar_normas": _LOOKUP,

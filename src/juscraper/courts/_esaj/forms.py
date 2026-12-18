@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .pessoas import JUIZES_PROLATORES_CJSG, RELATORES_CJSG
+
 if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
@@ -26,6 +28,12 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     a caixa de digitação, que o servidor ignora, e vai vazia, como no
     navegador depois da seleção. Os eSAJ-puros não mostram a caixa de comarca,
     mas o servidor deles filtra pelo mesmo campo indexado (#1098).
+
+    O relator (``dados.agentes``) e o juiz prolator
+    (``dados.juizesProlatores``) seguem o mesmo mecanismo, um item indexado por
+    pessoa; as caixas ``codigoCr``/``codigoTr``/``nmAgente`` e
+    ``codigoJuizCr``/``codigoJuizTr``/``nmJuiz`` vão vazias
+    (:mod:`~juscraper.courts._esaj.pessoas`).
     """
     comarca = {"dados.comarcas[0].cdComarca": inp.comarca} if inp.comarca else {}
     return {
@@ -40,12 +48,14 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
         "codigoCr": "",
         "codigoTr": "",
         "nmAgente": "",
+        **RELATORES_CJSG.campos_indexados(inp.relator),
         "juizProlatorSelectedEntitiesList": "",
         "contadorjuizProlator": "0",
         "contadorMaiorjuizProlator": "0",
         "codigoJuizCr": "",
         "codigoJuizTr": "",
         "nmJuiz": "",
+        **JUIZES_PROLATORES_CJSG.campos_indexados(inp.juiz_prolator),
         "classesTreeSelection.values": inp.classe or "",
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": inp.assunto or "",

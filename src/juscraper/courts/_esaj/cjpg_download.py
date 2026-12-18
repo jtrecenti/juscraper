@@ -38,6 +38,7 @@ from .cjpg_parse import (
 )
 from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
+from .pessoas import MAGISTRADOS_CJPG
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
 from .prazos import falha_de_transporte_passageira
@@ -188,6 +189,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     id_processo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
+    relator: str | None = None,
 ) -> requests.Response:
     """Run the CJPG initial GET and return the raw :class:`requests.Response`.
 
@@ -213,6 +215,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
         'dadosConsulta.dtInicio': data_inicio,
         'dadosConsulta.dtFim': data_fim,
         'varasTreeSelection.values': vara,
+        **MAGISTRADOS_CJPG.campos_indexados(relator),
         'dadosConsulta.ordenacao': 'DESC'
     }
 
@@ -234,6 +237,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     paginas: Paginas | None = None,
     tribunal: str | None = None,
     retomada: Retomada | None = None,
+    relator: str | None = None,
 ) -> str:
     """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
 
@@ -242,9 +246,11 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
     Direct callers must validate ``pesquisa`` upstream.
 
-    ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
+    ``classe``/``assunto``/``vara``/``relator`` chegam ja como CSV (ou ``None``); a coercao
     de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
-    :data:`IdFiltro`. Refs #232.
+    :data:`IdFiltro`. Refs #232. O ``relator`` (o magistrado) vai em
+    ``dadosConsulta.agentes[<i>].cdAgente``, um item por id
+    (:data:`~juscraper.courts._esaj.pessoas.MAGISTRADOS_CJPG`).
 
     Cada página a partir da 2 tem até cinco pedidos. A que falha em todos,
     e a que chega sem ser página de resultados, sem linhas dentro do total ou
@@ -272,6 +278,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         id_processo=id_processo,
         data_inicio=data_inicio,
         data_fim=data_fim,
+        relator=relator,
     )
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
     intervalo = IntervaloEntrePedidos()

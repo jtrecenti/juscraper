@@ -63,6 +63,7 @@ from .parse import (
     cjsg_parse_manager,
     parse_arvore,
 )
+from .pessoas import JUIZES_PROLATORES_CJSG, RELATORES_CJSG, PopupDePessoas, listar_pessoas
 from .retomada import JanelasNaRetomada, baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
@@ -337,6 +338,12 @@ class EsajSearchScraper(HTTPScraper):
         "orgaos_2": "cjsg/secaoTreeSelect.do?campoId=secoes",
     }
 
+    # Popups de pessoa do formulario, no padrao de TREE_ENDPOINTS (o cjpg acrescenta o de 1o grau).
+    POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
+        "relatores_2": RELATORES_CJSG,
+        "juizes_prolatores_2": JUIZES_PROLATORES_CJSG,
+    }
+
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30),
         "documento": RequestPolicy(timeout=60),
@@ -567,6 +574,15 @@ class EsajSearchScraper(HTTPScraper):
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Backend:
                   ``secoesTreeSelection.values`` (CSV).
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  relator, a coluna ``id`` de :meth:`listar_relatores`; com
+                  lista, soma as decisões de cada um. Backend:
+                  ``dados.agentes[<i>].codigoTr`` e ``.codigoCr``.
+                * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
+                  do juiz de primeiro grau que deu a decisão recorrida, a
+                  coluna ``id`` de :meth:`listar_juizes_prolatores`. Backend:
+                  ``dados.juizesProlatores[<i>].codigoJuizTr`` e
+                  ``.codigoJuizCr``.
                 * ``origem`` (Literal["T", "R"]): ``"T"`` (segundo grau,
                   default) ou ``"R"`` (colegio recursal).
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
@@ -933,6 +949,45 @@ class EsajSearchScraper(HTTPScraper):
             >>> orgaos = tjac.listar_orgaos(grau="2")
         """
         return self._listar_arvore(f"orgaos_{grau}")
+
+    # --- pessoas (relatores, juizes prolatores, magistrados) -------------
+
+    def listar_relatores(self, *, grau: str = "2") -> "pd.DataFrame":
+        """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg`.
+
+        Baixa a lista do popup "Relatores" do formulário do eSAJ; ``grau="1"``
+        lista os magistrados, para o ``relator`` do ``cjpg`` (TJSP e TJMS).
+
+        Args:
+            grau: ``"2"`` (segundo grau / cjsg, default) ou ``"1"`` (primeiro
+                grau / cjpg), só nos tribunais com ``cjpg`` (:class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`).
+
+        Raises:
+            ValueError: Quando ``grau`` não está disponível neste tribunal.
+
+        Returns:
+            Uma linha por pessoa, colunas ``id`` e ``nome``. No TJSP, o juiz
+                do Colégio Recursal tem linha própria ("- Colégio Recursal").
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> relatores = jus.scraper("tjsp").listar_relatores()
+        """
+        return listar_pessoas(self, f"relatores_{grau}")
+
+    def listar_juizes_prolatores(self) -> "pd.DataFrame":
+        """Lista os juízes prolatores, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
+
+        O juiz de primeiro grau que deu a decisão recorrida, do popup "Magistrado prolator".
+
+        Returns:
+            Uma linha por pessoa, colunas ``id`` e ``nome``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> juizes = jus.scraper("tjsp").listar_juizes_prolatores()
+        """
+        return listar_pessoas(self, "juizes_prolatores_2")
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.

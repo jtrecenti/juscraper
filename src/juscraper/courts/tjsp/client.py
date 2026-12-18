@@ -222,6 +222,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   Backend: ``dados.comarcas[0].cdComarca``.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador.
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  relator, a coluna ``id`` de :meth:`listar_relatores`; com
+                  lista, soma as decisões de cada um. O mesmo id vale em
+                  segundo grau e no colégio recursal.
+                * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
+                  do juiz de primeiro grau que deu a decisão recorrida, a
+                  coluna ``id`` de :meth:`listar_juizes_prolatores`.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):

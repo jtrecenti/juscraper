@@ -22,6 +22,7 @@ import pytest
 
 from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
+from juscraper.courts._esaj.cjpg import EsajCjpgScraper
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""
@@ -90,7 +91,83 @@ class CJSGComum:
         assert len(df_int) == len(paginas_1_e_2)
 
 
-class CJSGComumEsaj(CJSGComum):
+INICIO_DE_PESSOAS, FIM_DE_PESSOAS = "01/01/2025", "30/06/2025"
+"""Janela de julgamento dos testes de :class:`FiltrosDePessoaEsaj`."""
+
+
+class FiltrosDePessoaEsaj:
+    """Testes ao vivo de ``relator`` e ``juiz_prolator`` no ``cjsg`` do eSAJ e das listas de ids.
+
+    O relator sai na coluna ``relator``, e a página 1 confere o filtro. O juiz
+    prolator não sai em coluna: a conferência é pelo total, menor que o da
+    busca sem ele. As contagens vêm antes da busca, que para na página 1. A
+    janela vai de :data:`INICIO_DE_PESSOAS` a :data:`FIM_DE_PESSOAS`.
+    """
+
+    relatores: ClassVar[tuple[tuple[str, str], tuple[str, str]]]
+    """Dois relatores com acórdãos na janela: (id de ``listar_relatores()``, nome)."""
+    juiz_prolator: ClassVar[tuple[str, str]]
+    """Um juiz prolator com acórdãos na janela: (id de ``listar_juizes_prolatores()``, nome)."""
+
+    @staticmethod
+    def _contar(scraper: EsajSearchScraper, **filtros: Any) -> int:
+        return int(scraper.cjsg(
+            "dano moral", count_only=True,
+            data_julgamento_inicio=INICIO_DE_PESSOAS, data_julgamento_fim=FIM_DE_PESSOAS, **filtros,
+        ))
+
+    def test_filtro_relator(self, scraper: EsajSearchScraper) -> None:
+        """A página 1 traz só o relator pedido, e dois relatores somam os dois totais."""
+        (id_1, nome_1), (id_2, _) = self.relatores
+        n_1, n_2 = self._contar(scraper, relator=id_1), self._contar(scraper, relator=id_2)
+        assert n_1 > 0
+        assert n_2 > 0
+        assert self._contar(scraper, relator=[id_1, id_2]) == n_1 + n_2
+        df = scraper.cjsg(
+            "dano moral", relator=id_1, paginas=1,
+            data_julgamento_inicio=INICIO_DE_PESSOAS, data_julgamento_fim=FIM_DE_PESSOAS,
+        )
+        assert set(df["relator"]) == {nome_1}
+
+    def test_filtro_juiz_prolator(self, scraper: EsajSearchScraper) -> None:
+        """O total com o juiz prolator fica entre zero e o total sem ele."""
+        assert 0 < self._contar(scraper, juiz_prolator=self.juiz_prolator[0]) < self._contar(scraper)
+
+    def test_listas_de_pessoas(self, scraper: EsajSearchScraper) -> None:
+        """Os ids dos testes de filtro saem das listas, com o nome da pessoa."""
+        relatores = scraper.listar_relatores()
+        juizes = scraper.listar_juizes_prolatores()
+        for id_, nome in self.relatores:
+            assert relatores.loc[relatores["id"] == id_, "nome"].tolist() == [nome]
+        id_juiz, nome_juiz = self.juiz_prolator
+        assert juizes.loc[juizes["id"] == id_juiz, "nome"].tolist() == [nome_juiz]
+
+
+def conferir_relator_do_cjpg(
+    scraper: EsajCjpgScraper, relatores: tuple[tuple[str, str], tuple[str, str]], inicio: str, fim: str,
+) -> None:
+    """O ``relator`` do ``cjpg`` (o magistrado): página 1 só com ele, e dois somam os dois totais.
+
+    Conta antes de buscar, e a busca para na página 1. ``relatores`` são dois
+    pares (id de ``listar_relatores(grau="1")``, nome na coluna ``relator``).
+    """
+    def contar(relator: str | list[str]) -> int:
+        return scraper.cjpg(
+            "dano moral", relator=relator, count_only=True, data_julgamento_inicio=inicio, data_julgamento_fim=fim,
+        )
+
+    (id_1, nome_1), (id_2, _) = relatores
+    n_1, n_2 = contar(id_1), contar(id_2)
+    assert n_1 > 0
+    assert n_2 > 0
+    assert contar([id_1, id_2]) == n_1 + n_2
+    df = scraper.cjpg("dano moral", relator=id_1, paginas=1, data_julgamento_inicio=inicio, data_julgamento_fim=fim)
+    assert set(df["relator"]) == {nome_1}
+    magistrados = scraper.listar_relatores(grau="1")
+    assert magistrados.loc[magistrados["id"] == id_1, "nome"].tolist() == [nome_1]
+
+
+class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
     """Testes comuns do ``cjsg`` de um tribunal eSAJ.
 
     O ``cjsg_download`` grava num diretório temporário, e o filtro de data de

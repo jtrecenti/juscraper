@@ -93,6 +93,17 @@ def _comarca_indexada(comarca: str) -> dict[str, str]:
     return {"dados.comarcas[0].cdComarca": comarca} if comarca else {}
 
 
+def _pessoas_indexadas(ids: tuple[str, ...], propriedade: str, *codigos: str) -> dict[str, str]:
+    """Campos de relator e juiz prolator no ``cjsg`` do eSAJ, um item indexado por id.
+
+    Literal de propósito, como :func:`_comarca_indexada`: o nome do campo é o
+    do formulário (``property`` do popup e os ``bindings`` dele), e o raspador
+    manda o mesmo id nos dois códigos da pessoa (o do Tribunal e o do Colégio
+    Recursal).
+    """
+    return {f"{propriedade}[{i}].{codigo}": id_ for i, id_ in enumerate(ids) for codigo in codigos}
+
+
 def make_esaj_body(
     pesquisa: str,
     *,
@@ -104,6 +115,8 @@ def make_esaj_body(
     assunto: str = "",
     comarca: str = "",
     orgao_julgador: str = "",
+    relator: tuple[str, ...] = (),
+    juiz_prolator: tuple[str, ...] = (),
     data_julgamento_inicio: str = "",
     data_julgamento_fim: str = "",
     data_publicacao_inicio: str = "",
@@ -131,12 +144,14 @@ def make_esaj_body(
         "codigoCr": "",
         "codigoTr": "",
         "nmAgente": "",
+        **_pessoas_indexadas(relator, "dados.agentes", "codigoCr", "codigoTr"),
         "juizProlatorSelectedEntitiesList": "",
         "contadorjuizProlator": "0",
         "contadorMaiorjuizProlator": "0",
         "codigoJuizCr": "",
         "codigoJuizTr": "",
         "nmJuiz": "",
+        **_pessoas_indexadas(juiz_prolator, "dados.juizesProlatores", "codigoJuizCr", "codigoJuizTr"),
         "classesTreeSelection.values": classe,
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
@@ -172,6 +187,8 @@ def make_tjsp_cjsg_body(
     assunto: str = "",
     comarca: str = "",
     orgao_julgador: str = "",
+    relator: tuple[str, ...] = (),
+    juiz_prolator: tuple[str, ...] = (),
     data_inicio: str = "",
     data_fim: str = "",
 ) -> dict:
@@ -197,12 +214,14 @@ def make_tjsp_cjsg_body(
         "codigoCr": "",
         "codigoTr": "",
         "nmAgente": "",
+        **_pessoas_indexadas(relator, "dados.agentes", "codigoCr", "codigoTr"),
         "juizProlatorSelectedEntitiesList": "",
         "contadorjuizProlator": "0",
         "contadorMaiorjuizProlator": "0",
         "codigoJuizCr": "",
         "codigoJuizTr": "",
         "nmJuiz": "",
+        **_pessoas_indexadas(juiz_prolator, "dados.juizesProlatores", "codigoJuizCr", "codigoJuizTr"),
         "classesTreeSelection.values": classe,
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": assunto,
