@@ -60,6 +60,7 @@ SEM_PESSOAS = {
     "tests/tjmg/samples/*/*.png": "imagem do captcha",
     "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
     "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",
+    "tests/tj[a-z][a-z]/samples/pessoas/*.html": "listas de relatores e juízes do eSAJ, agentes públicos",
     "tests/tse/samples/catalogos*/*.json": "catálogos de classes, normas e relatores",
     "tests/tse/samples/inteiro_teor/*.txt": "mensagens de erro do serviço",
 }
