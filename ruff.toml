@@ -60,7 +60,6 @@ extend = "pyproject.toml"
 "tests/tjrr/test_cjsg_wiring_contract.py" = ["D205", "D209"]
 "tests/tjrs/test_cjsg_contract.py" = ["PLR0913"]
 "tests/tjsp/test_arvore_contract.py" = ["PT006"]
-"tests/tjsp/test_cjpg.py" = ["D205", "D209", "D212", "PT006"]
 "tests/tjsp/test_cjpg_filters_contract.py" = ["D403", "PLC0415"]
 "tests/tjsp/test_cjsg_integration.py" = ["D205", "D212"]
 "tests/tjsp/test_path_traversal_contract.py" = ["D403"]

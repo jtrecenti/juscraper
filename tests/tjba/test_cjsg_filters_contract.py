@@ -26,7 +26,6 @@ def test_cjsg_all_filters_land_in_graphql_body(mocker):
         "segundo_grau": False,
         "turmas_recursais": True,
         "tipo_acordaos": False,
-        "tipo_decisoes_monocraticas": True,
         "ordenado_por": "relevancia",
         "tamanho_pagina": 5,
     }

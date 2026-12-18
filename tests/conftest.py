@@ -14,6 +14,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -216,6 +217,33 @@ def _loopback(host: object) -> bool:
     except ValueError:
         return False
     return (getattr(endereco, "ipv4_mapped", None) or endereco).is_loopback
+
+
+ESPERA_MAXIMA_OFFLINE = 5.0
+"""Segundos de ``time.sleep`` de verdade que um teste offline pode pedir numa chamada."""
+
+
+@pytest.fixture(autouse=True)
+def _sem_espera_longa(monkeypatch, request):
+    """Nos testes offline, recusa o ``time.sleep`` de verdade de ``ESPERA_MAXIMA_OFFLINE`` segundos ou mais.
+
+    As pausas do código (as de ``tentativas_no_zero`` do cjpg vão de 10 a 90 s)
+    passariam no ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em
+    18/12/2026, um teste novo dormiu 190 s. O teste troca a espera por
+    ``mocker.patch("time.sleep")`` ou :func:`~tests._helpers.relogio_do_intervalo`.
+    """
+    if request.node.get_closest_marker("integration") is None:
+        dormir = time.sleep
+
+        def dormir_pouco(segundos: float) -> None:
+            if segundos >= ESPERA_MAXIMA_OFFLINE:
+                raise RuntimeError(
+                    f"teste offline pediu time.sleep({segundos}) de verdade; troque a espera por "
+                    'mocker.patch("time.sleep") ou relogio_do_intervalo(mocker)'
+                )
+            dormir(segundos)
+
+        monkeypatch.setattr(time, "sleep", dormir_pouco)
 
 
 @pytest.fixture(autouse=True)
