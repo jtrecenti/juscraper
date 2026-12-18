@@ -4,12 +4,13 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
-from ...core.http import RequestPolicy
+from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
 )
@@ -18,7 +19,7 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
-from .._esaj.download import pasta_da_chamada
+from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
     TabelaDoProcesso,
     avisar_falhas_da_pasta,
@@ -42,6 +43,16 @@ from .schemas import (
     InputCPOSGTJSP,
 )
 
+HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
+    **HEADERS_DO_ESAJ,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    ),
+})
+"""Os headers de navegador dos pedidos do TJSP ao eSAJ (``cjsg``, documentos e árvores)."""
+
 
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
 # TJSP é o único que tem as quatro, e a soma passa de ``max-parents`` sem ser hierarquia funda.
@@ -64,13 +75,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     MOVIMENTACOES_AJAX = True
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
-    CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(timeout=(15, 180), retry_on_timeout=True, retry_on_connection_error=True),
     }
+    # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão
+    # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(
+        EsajSearchScraper.headers_por_perfil, HEADERS_DE_CHROME,
+    ) | {"eproc": MappingProxyType({"User-Agent": USER_AGENT_DO_JUSCRAPER})}
 
     def __init__(
         self,

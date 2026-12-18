@@ -21,7 +21,7 @@ import pandas as pd
 from ....core.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro
-from ....core.http import USER_AGENT_DO_JUSCRAPER, HTTPScraper
+from ....core.http import HTTPScraper
 from ....utils.divisao_por_data import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
@@ -87,16 +87,9 @@ class EprocTJSPMixin(HTTPScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
-        """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``.
-
-        Com o ``User-Agent`` do juscraper no pedido, qualquer que seja o da
-        sessão: o eproc fecha a conexão do de navegador sem responder
-        (``docs/_dev/falhas.md`` > **Política HTTP por perfil**).
-        """
+        """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry(
-                "POST", URL, perfil="eproc", data=corpo, headers={"User-Agent": USER_AGENT_DO_JUSCRAPER},
-            ).content
+            return self._request_with_retry("POST", URL, perfil="eproc", data=corpo).content
 
     @staticmethod
     def _entrada_do_eproc(endpoint: Endpoint, inp: BaseModel) -> InputCJPGEprocTJSP | InputCJSGEprocTJSP:

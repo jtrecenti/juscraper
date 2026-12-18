@@ -2,7 +2,7 @@
 
 Absorbs the constructor + ``cjsg``/``cjsg_download``/``cjsg_parse`` template
 shared by TJAC/TJAL/TJAM/TJCE/TJMS. Subclasses set ``BASE_URL`` and the
-pydantic input schema; TJSP adds a Chrome UA via class attribute.
+pydantic input schema; TJSP swaps the headers of the eSAJ requests for Chrome's (``headers_por_perfil``).
 
 Hooks a subclass may override:
 
@@ -48,10 +48,10 @@ from ...utils.params import (
     validate_intervalo_datas,
 )
 from .download import (
+    HEADERS_DO_ESAJ,
     citar_pasta,
     download_cjsg_pages,
     fetch_cjsg_first_page,
-    headers_do_esaj,
 )
 from .forms import build_cjsg_form_body
 from .parse import (
@@ -293,8 +293,6 @@ class EsajSearchScraper(HTTPScraper):
         INPUT_CJSG: Pydantic model validating ``cjsg`` inputs (subclasse de
             :class:`InputCJSGEsajBase`). Defaults to
             :class:`InputCJSGEsajPuro`. TJSP overrides with its own model.
-        CJSG_CHROME_UA: TJSP only — sends the Chrome-flavoured UA that the
-            eSAJ form expects from browsers.
         CJSG_RESULTADOS_POR_PAGINA: Decisões por página do cjsg do tribunal,
             que dividem a contagem no total de páginas: 20 na maioria, 10 no
             TJAM e 100 no TJMS, iguais nas abas de acórdãos e de monocráticas
@@ -312,7 +310,6 @@ class EsajSearchScraper(HTTPScraper):
     BASE_URL: str = ""
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
-    CJSG_CHROME_UA: bool = False
     CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
@@ -337,6 +334,8 @@ class EsajSearchScraper(HTTPScraper):
         "documento": RequestPolicy(timeout=60),
         "arvore": RequestPolicy(timeout=60),
     }
+    # Os pedidos ao eSAJ levam estes headers, por cima dos da sessão; o TJSP os troca pelos de Chrome.
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(perfis_http, HEADERS_DO_ESAJ)
 
     def __init__(
         self,
@@ -365,7 +364,7 @@ class EsajSearchScraper(HTTPScraper):
         de :class:`~juscraper.core.intervalo.IntervaloEntrePedidos`, por instância.
         """
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, headers=headers_do_esaj(self), perfil="documento", **kwargs)
+            return self._request_with_retry("GET", url, perfil="documento", **kwargs)
 
     # --- search template ------------------------------------------------
 
@@ -864,7 +863,7 @@ class EsajSearchScraper(HTTPScraper):
                 f"{self.tribunal_name} nao expoe a arvore '{tree_key}'. "
                 f"Arvores disponiveis: {disponiveis}."
             )
-        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers_do_esaj(self), perfil="arvore")
+        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", perfil="arvore")
         # Os endpoints *TreeSelect.do mandam UTF-8 no header (diferente das
         # paginas de resultado do cjsg, que sao latin-1). Respeita o header e,
         # se faltar charset, cai no sniff do chardet. Refs #228.
