@@ -260,7 +260,8 @@ def test_sem_divisao_traz_as_100_primeiras_com_aviso(tjsp):
 
 @responses.activate
 def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
-    with pytest.raises(ValueError, match="TJSP eproc"):
+    mensagem = "TJSP eproc: o portal só entrega a primeira página de uma busca, e foi pedida a página 2."
+    with pytest.raises(ValueError, match=mensagem):
         tjsp.cjsg(fonte="eproc", paginas=2, **DIVISAO)
     assert len(responses.calls) == 0
 
@@ -331,6 +332,29 @@ def test_lote_sobre_tabela_do_esaj_sem_coluna_continua_recusado(tjsp):
     with pytest.raises(ValueError, match="cd_foro"):
         tjsp.baixar_acordaos(tabela)
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_cjsg_do_esaj_nao_poe_o_user_agent_de_chrome_na_sessao(tjsp):
+    """O ``User-Agent`` de Chrome do ``cjsg`` do eSAJ vai só aos pedidos dele; o eproc, depois, recebe o do juscraper.
+
+    O eproc fecha a conexão do ``User-Agent`` de navegador sem responder (16 e
+    17/12/2026). Antes, o ``cjsg`` o punha na sessão do raspador, e o ``cpopg``,
+    o ``cposg`` e o ``cjpg`` chamados depois também o mandavam.
+    """
+    esaj = "https://esaj.tjsp.jus.br/cjsg"
+    responses.add(responses.POST, f"{esaj}/resultadoCompleta.do", body=_sample("cjsg/post_initial.html"))
+    responses.add(responses.GET, f"{esaj}/trocaDePagina.do", body=_sample("cjsg/results_normal_page_01.html"))
+    _responder("cjsg/eproc_divisao_01.html")
+    sessao = dict(tjsp.session.headers)
+
+    tjsp.cjsg("dano moral", paginas=1)
+    tjsp.cjsg(fonte="eproc", paginas=1, **DIVISAO)
+
+    agentes = [chamada.request.headers["User-Agent"] for chamada in responses.calls]
+    assert ["Chrome/" in agente for agente in agentes] == [True, True, False]
+    assert agentes[2].startswith("juscraper/")
+    assert dict(tjsp.session.headers) == sessao
 
 
 # ---------- fonte="ambos" ----------------------------------------------------

@@ -49,11 +49,10 @@ from ...utils.params import (
     validate_intervalo_datas,
 )
 from .download import (
-    _CHROME_HEADERS,
-    _ESAJ_HEADERS,
     citar_pasta,
     download_cjsg_pages,
     fetch_cjsg_first_page,
+    headers_do_esaj,
 )
 from .forms import build_cjsg_form_body
 from .parse import (
@@ -369,9 +368,8 @@ class EsajSearchScraper(HTTPScraper):
         vários pedidos: ``sleep_time`` separa pedidos, não itens. A espera é a
         de :class:`~juscraper.core.intervalo.IntervaloEntrePedidos`, por instância.
         """
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, headers=headers, perfil="documento", **kwargs)
+            return self._request_with_retry("GET", url, headers=headers_do_esaj(self), perfil="documento", **kwargs)
 
     # --- search template ------------------------------------------------
 
@@ -852,8 +850,7 @@ class EsajSearchScraper(HTTPScraper):
                 f"{self.tribunal_name} nao expoe a arvore '{tree_key}'. "
                 f"Arvores disponiveis: {disponiveis}."
             )
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
-        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers, perfil="arvore")
+        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers_do_esaj(self), perfil="arvore")
         # Os endpoints *TreeSelect.do mandam UTF-8 no header (diferente das
         # paginas de resultado do cjsg, que sao latin-1). Respeita o header e,
         # se faltar charset, cai no sniff do chardet. Refs #228.

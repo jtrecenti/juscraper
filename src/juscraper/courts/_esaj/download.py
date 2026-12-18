@@ -59,6 +59,19 @@ _CHROME_HEADERS = {
 }
 
 
+def headers_do_esaj(scraper: EsajSearchScraper) -> dict[str, str]:
+    """Os headers de navegador dos pedidos ao eSAJ, mandados em cada pedido (``headers=``).
+
+    O de Chrome no TJSP (``CJSG_CHROME_UA``). Vão por pedido, e não na sessão
+    do raspador: posto na sessão pelo ``cjsg``, o ``User-Agent`` de Chrome
+    valia também para o ``cpopg``, o ``cposg`` e o ``cjpg`` chamados depois,
+    e o eproc do TJSP fecha a conexão desse ``User-Agent`` sem responder
+    (conferido em 16 e 17/12/2026). Os headers da sessão ficam os do
+    ``_configure_session`` (``docs/_dev/falhas.md`` > **Política HTTP por perfil**).
+    """
+    return _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
+
+
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
     """Põe no ``erro`` uma nota com o caminho absoluto de ``pasta``, se a mensagem ainda não o traz."""
     caminho = str(Path(pasta).resolve())
@@ -94,12 +107,11 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
 
 def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
     """Abre a busca pelo POST e lê a primeira página, também usada na contagem sem download."""
-    scraper.session.headers.update(_CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS)
     link_cjsg = f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"
     intervalo = scraper.intervalo_entre_pedidos
     with intervalo.pedido(scraper.sleep_time):
         scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
+            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True, headers=headers_do_esaj(scraper),
         )
     return _pedir_pagina_cjsg(scraper, tipo_decisao, 1).text
 
@@ -172,7 +184,9 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
             params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
             perfil="cjsg",
             headers={
-                "Accept": "text/html; charset=latin1;", "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
+                **headers_do_esaj(scraper),
+                "Accept": "text/html; charset=latin1;",
+                "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
             },
         )
     resp.encoding = "latin1"
@@ -197,4 +211,4 @@ def itens_da_pagina_esaj(
     return itens
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]
+__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page", "headers_do_esaj"]
