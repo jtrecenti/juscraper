@@ -223,13 +223,16 @@ def _resolve_relator_values(
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
+_HEADERS_DO_PORTAL = {
+    "Origin": "https://jurisprudencia.tjrr.jus.br",
+    "Referer": "https://jurisprudencia.tjrr.jus.br/",
+}
 _HEADERS_AJAX = {
+    **_HEADERS_DO_PORTAL,
     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     "Faces-Request": "partial/ajax",
     "X-Requested-With": "XMLHttpRequest",
     "Accept": "application/xml, text/xml, */*; q=0.01",
-    "Origin": "https://jurisprudencia.tjrr.jus.br",
-    "Referer": "https://jurisprudencia.tjrr.jus.br/",
 }
 
 
@@ -260,6 +263,8 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, valores: list[s
     resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="formulario")
     resp.encoding = "utf-8"
     exigir_pagina(resp.text, _RELATORES_SELECIONADOS, url=BASE_URL)
+    # A seleção fica no servidor: a busca com o ViewState de antes do AJAX
+    # também vem filtrada (17/12/2026). O novo vale quando vem, como no navegador.
     novo = _VIEWSTATE_RE.search(resp.text)
     return novo.group(1) if novo else viewstate
 
@@ -293,11 +298,7 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
         data["menuinicial:relatorList"] = relatores
     data["javax.faces.ViewState"] = viewstate
 
-    headers = {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Origin": "https://jurisprudencia.tjrr.jus.br",
-        "Referer": "https://jurisprudencia.tjrr.jus.br/",
-    }
+    headers = {**_HEADERS_DO_PORTAL, "Content-Type": "application/x-www-form-urlencoded"}
     resp = request_fn("POST", BASE_URL, data=data, headers=headers, perfil="cjsg")
     resp.encoding = "utf-8"
     return resp.text

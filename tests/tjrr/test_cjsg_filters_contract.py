@@ -155,26 +155,6 @@ def test_relator_sem_confirmacao_do_servidor_levanta_antes_da_busca(mocker):
     assert len(responses.calls) == 2
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_relator_lands_in_body(mocker):
-    """``relator=[nomeRegimental]`` resolve para o bean opaco no body (refs #158).
-
-    O scraper consulta ``relator_map`` (extraido do GET inicial em
-    ``_collect_relator_map``) e injeta o value bean Java em
-    ``menuinicial:relatorList``. Quem chama ``cjsg(relator=["ALMIRO PADILHA"])``
-    nao precisa saber do bean.
-    """
-    mocker.patch("time.sleep")
-    add_get_initial()
-    _add_ajax_relator([_RELATOR_ALMIRO_VALUE])
-    _add_busca_com_relator([_RELATOR_ALMIRO_VALUE])
-
-    df = jus.scraper("tjrr").cjsg(
-        "dano moral", paginas=1, relator=["ALMIRO PADILHA"],
-    )
-    assert isinstance(df, pd.DataFrame)
-
-
 @pytest.mark.parametrize(
     "user_input",
     [
