@@ -24,7 +24,7 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html
-from .download import _CHROME_HEADERS, _ESAJ_HEADERS
+from .download import headers_do_esaj
 
 if TYPE_CHECKING:
     import requests
@@ -202,7 +202,7 @@ def listar_pessoas(scraper: EsajSearchScraper, chave: str) -> pd.DataFrame:
 
 def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> requests.Response:
     """Os dois pedidos do popup: registra a busca na sessão e pede todas as pessoas."""
-    headers = _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
+    headers = headers_do_esaj(scraper)
     pedir = scraper._request_with_retry  # noqa: SLF001 # pylint: disable=protected-access - API interna do pacote (#201)
     pedir("GET", f"{scraper.BASE_URL}{url_do_registro(popup)}", headers=headers, perfil="arvore")
     return pedir(
