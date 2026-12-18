@@ -39,6 +39,8 @@ SITE_URL = "https://juris.tjro.jus.br"
 # - User-Agent de navegador sem ``Referer``: o desafio em JavaScript do F5,
 #   também com HTTP 200 e ``text/html``;
 # - User-Agent de navegador com ``Referer``: o JSON da busca.
+# O desafio não depende só dos cabeçalhos: em 18/12/2026, o pedido só com o
+# User-Agent de navegador, e os sem ``Referer``, receberam o JSON.
 # O User-Agent é o de navegador seguido da identificação do juscraper, que o
 # firewall aceita; ``Origin`` e ``Accept`` são os da página. O raspador os põe
 # na sessão (``TJROScraper._configure_session``).
@@ -64,11 +66,11 @@ _DICA_DO_BLOQUEIO = (
     " pedidos. Espere antes de repetir e use retomada= para continuar a coleta sem pedir de"
     " novo as páginas já baixadas."
 )
-# O desafio em JavaScript do F5 sai para o pedido sem ``Referer`` (ver ``CJSG_HEADERS``).
+# O desafio em JavaScript do F5 veio ao pedido sem os cabeçalhos da página (ver ``CJSG_HEADERS``).
 _DICA_DO_DESAFIO = (
-    "No TJRO, o desafio sai para o pedido sem o cabeçalho Referer da página do JURIS"
-    " (https://juris.tjro.jus.br/): confira se a sessão do raspador não perdeu esse cabeçalho"
-    " (juscraper.courts.tjro.download.CJSG_HEADERS)."
+    "No TJRO, o desafio veio ao pedido sem os cabeçalhos da página do JURIS, como o Referer"
+    " (juscraper.courts.tjro.download.CJSG_HEADERS): confira se a sessão do raspador os mantém e"
+    " espere alguns minutos antes de repetir."
 )
 
 

@@ -13,8 +13,12 @@ user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
 
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
-o desafio em JavaScript do F5 (TSPD), que o portal serve com HTTP 200 ao
-pedido com User-Agent de navegador e sem ``Referer``.
+o desafio em JavaScript do F5 (TSPD), que o portal serviu com HTTP 200 ao
+pedido só com User-Agent de navegador em 16/12/2026. O sample atual são os
+3.000 primeiros caracteres desse desafio, como a sessão do #1125 os
+registrou: em 18/12/2026, o mesmo pedido (e as variações sem ``Referer``)
+recebeu o JSON, e o modo ``desafio`` não teve o que gravar. Rodar de novo
+quando o portal voltar a desafiar grava a página inteira.
 """
 import json
 import logging
@@ -105,11 +109,12 @@ def capture_bloqueio() -> None:
 def capture_desafio() -> None:
     """Grava ``desafio_f5.html``, o desafio em JavaScript do F5 (TSPD) no lugar do JSON.
 
-    Usa a sessão do raspador, com os cabeçalhos do ``cjsg`` menos o
-    ``Referer``: em 16/12/2026 e 18/12/2026, o portal serviu o desafio com
-    HTTP 200 a esse pedido. A página é conferida como no raspador
-    (``conferir_bloqueio``, que levanta :class:`DesafioF5Error`) antes de ser
-    gravada; o desafio não traz dado pessoal.
+    Faz o pedido que recebeu o desafio em 16/12/2026: só com o User-Agent de
+    navegador, sem ``Accept``, ``Origin`` nem ``Referer``. O desafio não
+    depende só dos cabeçalhos: em 18/12/2026, este pedido recebeu o JSON. A
+    página é conferida como no raspador (``conferir_bloqueio``, que levanta
+    :class:`DesafioF5Error`) antes de ser gravada; o desafio não traz dado
+    pessoal.
 
     Raises:
         RuntimeError: A resposta não é o desafio (JSON, ou a "Página

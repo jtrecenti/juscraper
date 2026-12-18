@@ -150,7 +150,9 @@ def test_desafio_do_f5_falha_na_primeira_resposta(mocker):
 
     Antes, o perfil ``cjsg`` o tratava como corpo sem JSON, repetia o pedido ao
     firewall e terminava em ``InvalidJSONResponseError``, que o marker
-    ``anti_bot`` não converte em xfail.
+    ``anti_bot`` não converte em xfail. O sample são os 3.000 primeiros
+    caracteres do desafio de 16/12/2026 (ver o modo ``desafio`` de
+    ``tests/fixtures/capture/tjro.py``).
     """
     sleep = mocker.patch("time.sleep")
     responses.add(
