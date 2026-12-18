@@ -10,7 +10,7 @@ import requests
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
 
-from .download import CJSG_HEADERS, cjsg_download_manager
+from .download import CJSG_HEADERS, SITE_URL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
@@ -28,7 +28,7 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
-    BASE_URL = "https://juris.tjro.jus.br"
+    BASE_URL = SITE_URL  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
 
     def _configure_session(self, session: requests.Session) -> None:
         """Os cabeçalhos da página do JURIS, sem os quais o WAF bloqueia a busca (ver ``CJSG_HEADERS``)."""
