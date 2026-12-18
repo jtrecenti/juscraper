@@ -72,7 +72,10 @@ class InputCJPGTJTO(_InputFiltrosTJTO):
 
 
 class OutputCJPGTJTO(_OutputCJSGTJTOBase):
-    """Output do cjpg (1o grau) do TJTO. Mesmas colunas do cjsg — so muda ``instancia=1``."""
+    """Output do cjpg (1o grau) do TJTO. Mesmas colunas do cjsg — so muda ``instancia=1``.
+
+    ``relator`` traz o juiz da sentenca, que o portal rotula "Juiz" no 1o grau.
+    """
 
 
 class InputCjsgEmentaTJTO(BaseModel):

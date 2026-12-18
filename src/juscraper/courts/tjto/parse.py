@@ -3,6 +3,7 @@ import re
 
 import pandas as pd
 
+from juscraper.core.avisos import avisar
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns
 
@@ -72,28 +73,41 @@ _COLUNAS = [
     "relator", "data_autuacao", "data_julgamento", "processo_link",
 ]
 
+#: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
+#: como "Relator"; no 1º grau (``cjpg``), como "Juiz" (17/12/2026).
+_ROTULOS = {
+    "Classe": "classe",
+    "Tipo Julgamento": "tipo_julgamento",
+    "Assunto(s)": "assunto",
+    "Competência": "competencia",
+    "Relator": "relator",
+    "Juiz": "relator",
+    "Data Autuação": "data_autuacao",
+    "Data Julgamento": "data_julgamento",
+}
 
-def _parse_single_page(html: str) -> list[dict]:
-    """Parse a single page of TJTO results into a list of dicts."""
+
+def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
+    """Parse a single page of TJTO results into a list of dicts.
+
+    Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
+    cujo valor não vai para nenhuma coluna.
+    """
     containers = _documentos(parse_html(html)) or []
     results = []
     for container in containers:
-        fields = _extract_table_fields(container)
-        processo = _extract_processo(container)
-        uuid = _extract_uuid(container)
-
-        resultado = {
-            "processo": processo,
-            "uuid": uuid,
-            "classe": fields.get("Classe", ""),
-            "tipo_julgamento": fields.get("Tipo Julgamento", ""),
-            "assunto": fields.get("Assunto(s)", ""),
-            "competencia": fields.get("Competência", ""),
-            "relator": fields.get("Relator", "").strip(),
-            "data_autuacao": fields.get("Data Autuação", ""),
-            "data_julgamento": fields.get("Data Julgamento", ""),
-            "processo_link": _extract_processo_link(container),
-        }
+        resultado = dict.fromkeys(_ROTULOS.values(), "")
+        for rotulo, valor in _extract_table_fields(container).items():
+            coluna = _ROTULOS.get(rotulo)
+            if coluna is None:
+                desconhecidos.add(rotulo)
+            else:
+                resultado[coluna] = valor
+        resultado.update(
+            processo=_extract_processo(container),
+            uuid=_extract_uuid(container),
+            processo_link=_extract_processo_link(container),
+        )
         results.append(resultado)
     return results
 
@@ -106,10 +120,21 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     Returns:
         DataFrame with the parsed results.
+
+    Avisos:
+        ``UserWarning``: Quando a tabela de um documento traz rótulo fora de
+        :data:`_ROTULOS` (o portal renomeou ou acrescentou um campo).
     """
     all_results = []
+    desconhecidos: set[str] = set()
     for html in resultados_brutos:
-        all_results.extend(_parse_single_page(html))
+        all_results.extend(_parse_single_page(html, desconhecidos))
+    if desconhecidos:
+        avisar(
+            f"TJTO: rótulo(s) da tabela de resultados que o juscraper não reconhece: "
+            f"{', '.join(sorted(desconhecidos))}. O valor deles fica fora do DataFrame, "
+            "e a coluna correspondente pode ter vindo vazia."
+        )
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
     return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])

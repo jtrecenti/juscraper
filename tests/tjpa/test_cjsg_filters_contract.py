@@ -1,5 +1,7 @@
 """Filter-propagation contract for TJPA cjsg."""
 
+import warnings
+
 import pandas as pd
 import pytest
 import responses
@@ -8,6 +10,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjpa.exceptions import FiltroDeDataIncompletoWarning
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._helpers import corpo_json_enviado, load_sample
 
@@ -29,8 +32,8 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
                 orgao_julgador_colegiado="1a Turma",
                 classe="Apelacao",
                 assunto="Dano moral",
-                origem=["tribunal de justica"],
-                tipo=["acordao"],
+                origem=["turmas recursais dos juizados especiais"],
+                tipo=["acórdão"],
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
                 data_publicacao_inicio="2024-02-01",
@@ -51,8 +54,8 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         orgao_julgador_colegiado="1a Turma",
         classe="Apelacao",
         assunto="Dano moral",
-        origem=["tribunal de justica"],
-        tipo=["acordao"],
+        origem=["turmas recursais dos juizados especiais"],
+        tipo=["acórdão"],
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         data_publicacao_inicio="2024-02-01",
@@ -69,8 +72,8 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "query": "dano moral",
         "queryType": "anywords",
         "queryScope": "inteiroTeor",
-        "origem": ["tribunal de justica"],
-        "tipo": ["acordao"],
+        "origem": ["turmas recursais dos juizados especiais"],
+        "tipo": ["acórdão"],
         "page": 0,
         "size": 25,
         "sortBy": "datapublicacao",
@@ -155,3 +158,111 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
     """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.7.0."""
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, buscar_em=valor)
+
+
+def _responder_vazio() -> None:
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample("tjpa", "cjsg/no_results.json"),
+        status=200,
+        content_type="application/json",
+    )
+
+
+@responses.activate
+def test_cjsg_tipo_e_origem_sem_acento_viram_os_do_catalogo(mocker):
+    """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026), que a docstring indicava como padrão."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+
+    with pytest.warns(DeprecationWarning, match="com acento"):
+        jus.scraper("tjpa").cjsg(
+            "dano moral", paginas=1, tipo=["acordao", "decisao monocratica"],
+            origem=["tribunal de justica do estado do para"],
+        )
+
+    corpo = corpo_json_enviado(responses.calls[0].request)
+    assert corpo["tipo"] == ["acórdão", "decisão monocrática"]
+    assert corpo["origem"] == ["tribunal de justiça do estado do pará"]
+
+
+@responses.activate
+def test_cjsg_tipo_e_origem_com_maiusculas_passam_sem_aviso(mocker):
+    """O portal ignora maiúsculas; o valor vai como o catálogo o escreve, sem aviso."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+
+    jus.scraper("tjpa").cjsg(
+        "dano moral", paginas=1, tipo=["Decisão Monocrática"], origem=["Turmas Recursais dos Juizados Especiais"],
+    )
+
+    corpo = corpo_json_enviado(responses.calls[0].request)
+    assert corpo["tipo"] == ["decisão monocrática"]
+    assert corpo["origem"] == ["turmas recursais dos juizados especiais"]
+
+
+@pytest.mark.parametrize(("campo", "valor"), [("tipo", ["sentença"]), ("origem", ["turmas recursais"])])
+@responses.activate
+def test_cjsg_tipo_e_origem_fora_do_catalogo_levantam(campo, valor):
+    """Valor fora do catálogo dá 0 resultados sem erro no portal: levanta antes do pedido."""
+    with pytest.raises(ValidationError, match="Valores aceitos"):
+        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_cjsg_so_monocraticas_julgadas_desde_2023_levanta(metodo):
+    """No índice, as monocráticas desde 2022 têm julgamento em 01/01/1970: a busca volta vazia (18/12/2026)."""
+    with pytest.raises(ValidationError, match="data_documento"):
+        getattr(jus.scraper("tjpa"), metodo)(
+            "dano moral", paginas=1, tipo=["decisão monocrática"], data_julgamento_inicio="01/03/2024",
+            data_julgamento_fim="31/03/2024",
+        )
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("tipo", [None, ["acórdão", "decisão monocrática"], ["decisão monocrática"]])
+@responses.activate
+def test_cjsg_julgamento_com_monocraticas_avisa(mocker, tipo):
+    """Com monocráticas no ``tipo``, o filtro de julgamento deixa de fora as que o índice guarda sem a data."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+    filtros = {} if tipo is None else {"tipo": tipo}
+
+    with pytest.warns(FiltroDeDataIncompletoWarning, match="monocráticas"):
+        jus.scraper("tjpa").cjsg(
+            "dano moral", paginas=1, data_julgamento_inicio="01/03/2018", data_julgamento_fim="31/03/2018", **filtros
+        )
+
+
+@responses.activate
+def test_cjsg_julgamento_so_de_acordaos_nao_avisa(mocker):
+    """Os acórdãos têm a data de julgamento no índice: o filtro não deixa nenhum de fora."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        jus.scraper("tjpa").cjsg(
+            "dano moral", paginas=1, tipo=["acórdão"], data_julgamento_inicio="01/03/2024",
+            data_julgamento_fim="31/03/2024",
+        )
+
+    assert not [a for a in avisos if issubclass(a.category, FiltroDeDataIncompletoWarning)]
+
+
+@responses.activate
+def test_cjsg_filtro_de_publicacao_avisa(mocker):
+    """A maior parte das decisões não tem data de publicação no índice, também nos acórdãos."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+
+    with pytest.warns(FiltroDeDataIncompletoWarning, match="publicação"):
+        jus.scraper("tjpa").cjsg(
+            "dano moral", paginas=1, tipo=["acórdão"], data_publicacao_inicio="01/03/2024",
+            data_publicacao_fim="31/03/2024",
+        )

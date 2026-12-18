@@ -19,6 +19,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpa import download
+from juscraper.courts.tjpa.exceptions import FiltroDeDataIncompletoWarning
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from juscraper.utils.janelas_de_data import partir_ao_meio
 from tests._helpers import PortalComTeto, load_sample
@@ -185,7 +186,11 @@ def test_janela_abaixo_do_teto_nao_divide(recwarn, mocker):
     df = jus.scraper("tjpa").cjsg("", paginas=1, data_julgamento_inicio="2024-03-05", data_julgamento_fim="2024-03-05")
 
     assert len(df) == 25
-    assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, UserWarning)]
+    # O aviso das monocráticas sem data de julgamento vem de todo filtro de julgamento, sem relação com a divisão.
+    assert not [
+        aviso for aviso in recwarn.list
+        if issubclass(aviso.category, UserWarning) and not issubclass(aviso.category, FiltroDeDataIncompletoWarning)
+    ]
 
 
 @pytest.mark.parametrize("limite", [5000, None])
