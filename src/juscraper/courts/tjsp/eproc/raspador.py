@@ -105,10 +105,9 @@ class EprocTJSPMixin(HTTPScraper):
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``.
 
-        Vai na sessão do raspador (com o que se configura nela, como proxies),
-        e o ``User-Agent`` do juscraper vai no pedido, qualquer que seja o da
-        sessão: o eproc fecha a conexão do ``User-Agent`` de navegador sem
-        responder (conferido em 16 e 17/12/2026).
+        Com o ``User-Agent`` do juscraper no pedido, qualquer que seja o da
+        sessão: o eproc fecha a conexão do de navegador sem responder
+        (``docs/_dev/falhas.md`` > **Política HTTP por perfil**).
         """
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._request_with_retry(

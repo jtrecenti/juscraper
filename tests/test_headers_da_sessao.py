@@ -1,15 +1,7 @@
 """Gate dos headers da sessão: o header de um endpoint vai por pedido, não na sessão do raspador.
 
-Regra (``docs/_dev/falhas.md`` > **Política HTTP por perfil**): os headers da
-sessão do raspador são postos ao criá-la (``HTTPScraper.__init__`` e o gancho
-``_configure_session``) e valem para todos os pedidos dela. O header que um
-endpoint precisa (o ``User-Agent`` de Chrome do ``cjsg`` do eSAJ do TJSP) vai
-no pedido, com ``headers=``. Antes, o ``cjsg`` do eSAJ punha esse
-``User-Agent`` na sessão, e ele valia também para o ``cpopg``, o ``cposg`` e o
-``cjpg`` chamados depois; o eproc do TJSP fecha a conexão desse
-``User-Agent`` sem responder (16 e 17/12/2026).
-
-O gate reprova, em todo o pacote, a mudança de ``<objeto>.session.headers``
+Regra e motivo: ``docs/_dev/falhas.md`` > **Política HTTP por perfil**. O gate
+reprova, em todo o pacote, a mudança de ``<objeto>.session.headers``
 (``update``, ``setdefault``, ``pop``, ``popitem``, ``clear``, atribuição ou
 ``del`` de uma chave, ou a troca do dicionário inteiro) fora de ``__init__`` e
 de ``_configure_session``. As exceções ficam em ``EXCECOES``, com o número de
@@ -26,7 +18,7 @@ from __future__ import annotations
 import ast
 from typing import TypeGuard
 
-from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import achados_no_pacote, fora_das_excecoes, nos_com_escopo
 
 ONDE_SE_MONTA = {"__init__", "_configure_session"}
 METODOS_QUE_MUDAM = {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
@@ -80,12 +72,7 @@ def _linhas_que_mudam(arvore: ast.Module) -> list[int]:
 
 def test_headers_da_sessao_so_ao_cria_la():
     """O header de um endpoint vai no pedido (``headers=``); a sessão do raspador fica com os de quando foi criada."""
-    contagem = {rel: linhas for rel, arvore in arvores_do_pacote().items() if (linhas := _linhas_que_mudam(arvore))}
-    reprovados = {
-        rel: contagem.get(rel, [])
-        for rel in contagem.keys() | EXCECOES.keys()
-        if len(contagem.get(rel, [])) != EXCECOES.get(rel, (0, ""))[0]
-    }
+    reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_mudam), EXCECOES)
     assert not reprovados, (
         f"Headers da sessão do raspador mudados no meio da vida dele, ou exceção que não vale mais: {reprovados}. "
         "Mande o header do endpoint no pedido (headers=); o da sessão inteira vai em _configure_session. "

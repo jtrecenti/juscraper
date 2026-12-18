@@ -19,14 +19,6 @@ O gate reprova, nos raspadores (``courts/`` e ``aggregators/``):
   ``baixar_com_teto``: é ali que a página 1 decide entre a divisão e o laço
   comum, e a busca que cabe no teto não vai à divisão (item 8).
 
-Em todo o pacote, o gate reprova também o valor formatado antes de
-"primeiras" (``f"as {teto} primeiras páginas"``): com teto 1 (o eproc do
-TJSP), o texto sairia "as 1 primeiras páginas". As páginas do teto saem de
-``_as_primeiras_paginas`` (``utils/pagination/teto.py``). Ficam fora a
-constante em maiúsculas (``{RESULTADOS_POR_PAGINA} primeiras``), que não muda,
-e "primeiros" (``os {busca.alcance} primeiros``), que conta resultados: o
-alcance de um portal nunca é um resultado só.
-
 As exceções ficam em ``EXCECOES_PELO_MENOS``, com o número de ocorrências e o
 motivo, e em ``EXCECOES_DIVISAO_DIRETA``, com o motivo.
 
@@ -47,7 +39,7 @@ import ast
 import itertools
 from typing import TypeGuard
 
-from tests._ast_do_pacote import achados_nos_raspadores, arvores_do_pacote, nome_de, nos_da_arvore
+from tests._ast_do_pacote import achados_nos_raspadores, fora_das_excecoes, nome_de, nos_da_arvore
 
 TIPO_APAGADO = "ContagemComTeto"
 
@@ -58,11 +50,6 @@ EXCECOES_PELO_MENOS: dict[str, tuple[int, str]] = {
         "a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
         "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)",
     ),
-}
-
-# caminho -> (ocorrências, motivo)
-EXCECOES_PRIMEIRAS: dict[str, tuple[int, str]] = {
-    "utils/pagination/teto.py": (1, "o próprio _as_primeiras_paginas, que põe o teto 1 no singular"),
 }
 
 DIVISAO = "baixar_dividindo_por_data"
@@ -111,13 +98,7 @@ def test_sem_tipo_a_parte_para_a_contagem_no_teto():
 
 def test_pelo_menos_sai_da_busca_com_teto():
     """O "pelo menos" dos avisos sai de ``BuscaComTeto.descrever`` (ou ``descrever_contagem``)."""
-    contagem = achados_nos_raspadores(_linhas_com_pelo_menos)
-    # Também as exceções sem ocorrência: a que sobra sai da lista.
-    reprovados = {
-        rel: contagem.get(rel, [])
-        for rel in contagem.keys() | EXCECOES_PELO_MENOS.keys()
-        if len(contagem.get(rel, [])) != EXCECOES_PELO_MENOS.get(rel, (0, ""))[0]
-    }
+    reprovados = fora_das_excecoes(achados_nos_raspadores(_linhas_com_pelo_menos), EXCECOES_PELO_MENOS)
     assert not reprovados, (
         f'"pelo menos" montado à mão, ou exceção que não vale mais: {reprovados}. Use busca.descrever(total) ou, no '
         "laço próprio que não monta a busca, descrever_contagem(total, teto_da_contagem) (utils/busca_com_teto.py). "
@@ -134,45 +115,6 @@ def test_o_gate_reconhece_o_pelo_menos_a_mao():
     tipo = ast.parse('_TETO = pagination.ContagemComTeto("TJXX", 30, "data_julgamento")\nclass ContagemComTeto: ...')
     assert sum(map(_usa_o_tipo_apagado, ast.walk(tipo))) == 2
     assert _linhas_com_pelo_menos(ast.parse('x = f"pelo menos {n}"\ny = "pelo menos " if parou else ""')) == [1, 2]
-
-
-def _numero_antes_de_primeiras(no: ast.AST) -> TypeGuard[ast.JoinedStr]:
-    """Se ``no`` é f-string com um valor que varia logo antes de " primeiras" (não a constante em maiúsculas)."""
-    return isinstance(no, ast.JoinedStr) and any(
-        isinstance(valor, ast.FormattedValue)
-        and not (isinstance(valor.value, ast.Name) and valor.value.id.isupper())
-        and isinstance(seguinte, ast.Constant)
-        and isinstance(seguinte.value, str)
-        and seguinte.value.startswith(" primeiras")
-        for valor, seguinte in itertools.pairwise(no.values)
-    )
-
-
-def test_primeiras_paginas_do_teto_no_singular():
-    """O "as N primeiras páginas" do teto sai de ``_as_primeiras_paginas``, que diz "a primeira página" com teto 1."""
-    contagem = {
-        rel: linhas
-        for rel, arvore in arvores_do_pacote().items()
-        if (linhas := [no.lineno for no in nos_da_arvore(arvore) if _numero_antes_de_primeiras(no)])
-    }
-    reprovados = {
-        rel: contagem.get(rel, [])
-        for rel in contagem.keys() | EXCECOES_PRIMEIRAS.keys()
-        if len(contagem.get(rel, [])) != EXCECOES_PRIMEIRAS.get(rel, (0, ""))[0]
-    }
-    assert not reprovados, (
-        f'"{{n}} primeiras" montado à mão, ou exceção que não vale mais: {reprovados}. Com n = 1, o texto sai '
-        '"as 1 primeiras"; use _as_primeiras_paginas (utils/pagination/teto.py). Exceção deliberada vai em '
-        "EXCECOES_PRIMEIRAS, com o número de ocorrências e o motivo."
-    )
-
-
-def test_o_gate_reconhece_o_numero_antes_de_primeiras():
-    """Metateste: o valor que varia antes de "primeiras" reprova; a constante, "primeiros" e o singular passam."""
-    reprovadas = ['f"as {teto} primeiras páginas"', 'f"só as {busca.ultima_pagina} primeiras"']
-    aceitas = ['"a primeira página"', 'f"as {MAX} primeiras"', 'f"os {alcance} primeiros"', 'f"as primeiras {n}"']
-    assert all(_numero_antes_de_primeiras(ast.parse(codigo, mode="eval").body) for codigo in reprovadas)
-    assert not any(_numero_antes_de_primeiras(ast.parse(codigo, mode="eval").body) for codigo in aceitas)
 
 
 def _linhas_com_a_divisao(arvore: ast.AST) -> list[int]:

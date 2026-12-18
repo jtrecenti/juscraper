@@ -60,14 +60,10 @@ _CHROME_HEADERS = {
 
 
 def headers_do_esaj(scraper: EsajSearchScraper) -> dict[str, str]:
-    """Os headers de navegador dos pedidos ao eSAJ, mandados em cada pedido (``headers=``).
+    """Os headers dos pedidos ao eSAJ, para o ``headers=`` de cada um; os de Chrome com ``CJSG_CHROME_UA`` (TJSP).
 
-    O de Chrome no TJSP (``CJSG_CHROME_UA``). Vão por pedido, e não na sessão
-    do raspador: posto na sessão pelo ``cjsg``, o ``User-Agent`` de Chrome
-    valia também para o ``cpopg``, o ``cposg`` e o ``cjpg`` chamados depois,
-    e o eproc do TJSP fecha a conexão desse ``User-Agent`` sem responder
-    (conferido em 16 e 17/12/2026). Os headers da sessão ficam os do
-    ``_configure_session`` (``docs/_dev/falhas.md`` > **Política HTTP por perfil**).
+    Vão no pedido, e não na sessão do raspador (``docs/_dev/falhas.md`` >
+    **Política HTTP por perfil**).
     """
     return _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
 
