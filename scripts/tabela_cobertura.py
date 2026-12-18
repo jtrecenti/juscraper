@@ -68,6 +68,7 @@ AUXILIARES = frozenset(
         "listar_assuntos",
         "listar_classes",
         "listar_eleicoes",
+        "listar_juizes_prolatores",
         "listar_normas",
         "listar_orgaos",
         "listar_relatores",

@@ -5,6 +5,7 @@ Mocks ``resultadoCompleta.do`` + ``trocaDePagina.do`` with captured samples
 contract. Covers typical multi-page, single-page, and zero-result scenarios.
 """
 from datetime import UTC, datetime
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -13,6 +14,7 @@ from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests.fixtures.capture._util import make_esaj_body
 
@@ -20,7 +22,7 @@ BASE = "https://esaj.tjac.jus.br/cjsg"
 CJSG_MIN_COLUMNS = {"processo", "cd_acordao", "cd_foro", "ementa"}
 
 
-def _add_post(pesquisa: str, tipo_decisao: str = "acordao", **filtros: str) -> None:
+def _add_post(pesquisa: str, tipo_decisao: str = "acordao", **filtros: Any) -> None:
     responses.add(
         responses.POST,
         f"{BASE}/resultadoCompleta.do",
@@ -131,9 +133,9 @@ def test_cjsg_count_only_via_esaj_base(tmp_path, mocker):
     assert isinstance(n, int)
     assert n == 13929  # totalResultadoAbaRetornoFiltro-A no sample
     assert len(responses.calls) == 2  # POST + 1 GET, sem pagina 2
-    # Entre o POST e o GET, a pausa configurada; o UA educado, não o do Chrome (só TJSP).
+    # Entre o POST e o GET, a pausa configurada; o UA do juscraper, com a versão, e não o do Chrome (só TJSP).
     assert pausas == [scraper.sleep_time]
-    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
+    assert responses.calls[0].request.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER
 
 
 @responses.activate

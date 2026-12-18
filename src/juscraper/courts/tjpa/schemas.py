@@ -6,7 +6,6 @@ from typing import ClassVar, Literal
 
 from ...schemas import (
     AutoChunkMixin,
-    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
@@ -16,9 +15,8 @@ from ...schemas import (
     SearchBase,
 )
 
-# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPAScraper``.
+# Valores aceitos em ``sort_by``.
 SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
-QueryType = Literal["free", "anywords"]
 
 
 class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
@@ -44,9 +42,6 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     tipo: list | None = None
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = "datajulgamento"
-    query_type: QueryType = "free"
-    # O portal recebe "ementa" ou "inteiroTeor" em ``queryScope``.
-    buscar_em: BuscarEm = "ementa"
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

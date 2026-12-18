@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .pessoas import JUIZES_PROLATORES_CJSG, RELATORES_CJSG
+from .selecao import COMARCAS_CJSG
+
 if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
@@ -20,42 +23,25 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     Devolve os campos na ordem em que os dois corpos os enviam; cada builder
     acrescenta antes e depois os campos que só ele manda.
 
-    A comarca é de seleção múltipla no formulário do TJSP
-    (``property="dados.comarcas"``): cada item escolhido vai como
-    ``dados.comarcas[<i>].cdComarca``, e só esse campo filtra. ``cdComarca`` é
-    a caixa de digitação, que o servidor ignora, e vai vazia, como no
-    navegador depois da seleção. Os eSAJ-puros não mostram a caixa de comarca,
-    mas o servidor deles filtra pelo mesmo campo indexado (#1098).
+    A comarca, o relator e o juiz prolator são campos de seleção múltipla
+    (:mod:`~juscraper.courts._esaj.selecao`): cada item escolhido vai como
+    ``<property>[<i>].<campo>``, e só esse campo filtra. Os eSAJ-puros não
+    mostram a caixa de comarca, mas o servidor deles filtra pelo mesmo campo
+    indexado (#1098).
     """
-    comarca = {"dados.comarcas[0].cdComarca": inp.comarca} if inp.comarca else {}
     return {
         "dados.buscaInteiroTeor": inp.pesquisa,
         "dados.pesquisarComSinonimos": "S",
         "dados.buscaEmenta": inp.ementa or "",
         "dados.nuProcOrigem": inp.numero_recurso or "",
         "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": "0",
-        "contadorMaioragente": "0",
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": "0",
-        "contadorMaiorjuizProlator": "0",
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
+        **RELATORES_CJSG.campos_do_formulario(inp.relator),
+        **JUIZES_PROLATORES_CJSG.campos_do_formulario(inp.juiz_prolator),
         "classesTreeSelection.values": inp.classe or "",
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": inp.assunto or "",
         "assuntosTreeSelection.text": "",
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": "1",
-        "contadorMaiorcomarca": "1",
-        "cdComarca": "",
-        "nmComarca": "",
-        **comarca,
+        **COMARCAS_CJSG.campos_do_formulario(inp.comarca),
         "secoesTreeSelection.values": inp.orgao_julgador or "",
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": inp.data_julgamento_inicio or "",

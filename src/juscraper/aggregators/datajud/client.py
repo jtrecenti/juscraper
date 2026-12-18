@@ -273,9 +273,9 @@ class DatajudScraper(HTTPScraper):
 
     # Chave pública oficial da API Pública do Datajud (CNJ): documentada e
     # idêntica para todos os usuários — não é um segredo vazado. O CNJ a troca
-    # de tempos em tempos (``chave.WIKI_DA_CHAVE``). Em 09/12/2026 ele a invalidou
-    # (HTTP 401), e a wiki ainda publicava esta mesma chave.
-    DEFAULT_API_KEY = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
+    # de tempos em tempos (``chave.WIKI_DA_CHAVE``): esta é a da wiki em 18/12/2026,
+    # e a anterior volta HTTP 401 desde 09/12/2026.
+    DEFAULT_API_KEY = "TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw=="
     BASE_API_URL = "https://api-publica.datajud.cnj.jus.br"
 
     # Schema pydantic da API publica (``extra="forbid"``) de ``listar_processos``.

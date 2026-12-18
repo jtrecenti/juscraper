@@ -339,21 +339,23 @@ def test_chave_padrao_invalidada_diz_o_que_fazer():
     assert _notas(exc_info.value).endswith(
         f"A chave padrão do juscraper foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA}). O CNJ troca a "
         f"chave pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
-        "jus.scraper('datajud', api_key='<chave>')."
+        "jus.scraper('datajud', api_key='<chave>'). Ou atualize o juscraper, cuja versão mais recente pode já "
+        "trazer a chave vigente."
     )
 
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
 def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
+    """Com a chave de quem usa, atualizar o juscraper não resolve: a nota não o sugere."""
     _responder_chave_invalidada()
 
     with pytest.raises(requests.HTTPError) as exc_info:
         DatajudScraper(verbose=0, sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
 
-    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in _notas(
-        exc_info.value
-    )
+    notas = _notas(exc_info.value)
+    assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in notas
+    assert notas.endswith("jus.scraper('datajud', api_key='<chave>').")
 
 
 @responses.activate

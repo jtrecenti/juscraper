@@ -11,4 +11,6 @@ class TestCJSGTJCE(CJSGComumEsaj, AcordaoPorCodigoEsaj):
 
     raspador = TJCEScraper
     colunas_minimas = ("ementa", "processo")
-    comarca = (2, "Aracati")
+    comarcas = ((2, "Aracati"), (1, "Acopiara"))
+    relatores = (("880-1070", "LISETE DE SOUSA GADELHA"), ("39-1473", "WASHINGTON LUIS BEZERRA DE ARAUJO"))
+    juiz_prolator = ("1182", "EPITACIO QUEZADO CRUZ JUNIOR")

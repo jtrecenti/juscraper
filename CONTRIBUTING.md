@@ -64,7 +64,7 @@ Ao propor uma funcionalidade:
 Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam com a revisão.
 
 1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Estrutura e samples**).
-2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([docs/_dev/integracao.md](docs/_dev/integracao.md) > **Integração local**).
+2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([docs/_dev/integracao.md](docs/_dev/integracao.md) > **Integração local**).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up ([docs/_dev/schemas.md](docs/_dev/schemas.md) > **Registro, paridade e wiring**).
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
 5. **Lint e tipos.** `# noqa` só para exceção deliberada, com código completo e justificativa; dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate ([docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md)).
@@ -82,7 +82,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Área | Documento |
 | --- | --- |
 | Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
-| Família eSAJ: tribunal eSAJ novo, hooks, download do `cpopg` e do `cposg` (área fechada) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
+| Família eSAJ: tribunal eSAJ novo, hooks, filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
 | Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
@@ -104,7 +104,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Estrutura dos testes, samples, ferramentas, rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
 | Gravar, regravar ou editar sample, script de captura, nome em teste (pseudonimização) | [docs/_dev/testes.md](docs/_dev/testes.md) > **Dados pessoais nos samples** |
-| Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
+| Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO`, `FILTROS_SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
 | CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |
 | Teste de mutação (`mutmut`) | [docs/_dev/mutacao.md](docs/_dev/mutacao.md) |
 | Lint (Ruff, dispensas, `# noqa`), gate de tipos (mypy), pylint | [docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md) |
@@ -151,7 +151,7 @@ O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar 
 
 ### Limpeza da 0.7.0
 
-Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Pela mesma decisão, saíram nela, sem versão publicada com aviso, o `JusbrScraper.auth_firefox()`, deprecado na própria 0.7.0, com o extra `firefox`, e os extras `waf`, `govbr`, `stf` e `tjmg`, trocados por um extra por recurso (`navegador` e `captcha`): um extra não tem como emitir `DeprecationWarning`, e esperar uma versão não avisaria ninguém. Deprecações novas seguem o fluxo acima.
+Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Pela mesma decisão, saíram nela, sem versão publicada com aviso, o `JusbrScraper.auth_firefox()`, deprecado na própria 0.7.0, com o extra `firefox`, e os extras `waf`, `govbr`, `stf` e `tjmg`, trocados por um extra por recurso (`navegador` e `captcha`): um extra não tem como emitir `DeprecationWarning`, e esperar uma versão não avisaria ninguém. Pela mesma decisão, saíram nela, sem aviso, os nomes `id_*` dos filtros do TJRN, trocados pelos canônicos, e os filtros que o servidor ignora, achados na auditoria de 17/12/2026 (#1127): TJBA `tipo_decisoes_monocraticas`, TJPA `buscar_em` e `query_type`, TJRR `especie` e TJES `cjpg` `jurisdicao`. Também saíram os valores sem acento do `tipo` do TJPI (`"Acordao"`, `"Decisao Terminativa"`, `"Sumula"`), que a mesma auditoria tinha mantido com aviso. Deprecações novas seguem o fluxo acima.
 
 ## Changelog
 

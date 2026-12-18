@@ -28,7 +28,6 @@ from ...schemas import (
     DiretorioMixin,
     DownloadPecasMixin,
     IdFiltro,
-    IdFiltroUnico,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -44,7 +43,21 @@ from .cjpg_download import TENTATIVAS_NO_ZERO
 from .cjpg_passadas import MAX_PASSADAS
 
 
-class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
+class FiltrosComunsEsajMixin(BaseModel):
+    """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
+
+    Ids de :data:`IdFiltro` (``int``, ``str`` ou lista). ``relator`` é o
+    relator no ``cjsg`` e o magistrado no ``cjpg`` (:mod:`~juscraper.courts._esaj.pessoas`).
+    """
+
+    classe: IdFiltro = None
+    assunto: IdFiltro = None
+    relator: IdFiltro = None
+
+
+class InputCJSGEsajBase(
+    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+):
     """Campos do ``cjsg`` que a base eSAJ le em todo tribunal.
 
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
@@ -52,18 +65,18 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
     ``data_julgamento_*``, ``auto_chunk``, ``tipo_decisao``, ``paginas`` e
     os filtros do formulario sem depender do schema concreto.
 
-    ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (uma comarca só, backend ``dados.comarcas[0].cdComarca``).
+    ``classe``/``assunto``/``comarca``/``orgao_julgador`` aceitam ``int``, ``str`` ou
+    ``list[int | str]`` via :data:`IdFiltro` (refs #232); a lista de comarcas vai
+    como ``dados.comarcas[<i>].cdComarca``. ``relator`` e ``juiz_prolator``
+    também aceitam lista; o id vem de ``listar_relatores()`` e ``listar_juizes_prolatores()``.
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
     ementa: str | None = None
     numero_recurso: str | None = None
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
-    comarca: IdFiltroUnico = None
+    comarca: IdFiltro = None
     orgao_julgador: IdFiltro = None
+    juiz_prolator: IdFiltro = None
 
 
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
@@ -110,7 +123,9 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     classe: str | None = None
 
 
-class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
+class InputCJPGEsaj(
+    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+):
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar
@@ -137,8 +152,6 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     """
 
     pesquisa: str = ""
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
     max_passadas: Annotated[int, Field(ge=1, le=10, exclude=True)] = MAX_PASSADAS
@@ -179,6 +192,8 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
             classe=self.classe,
             assunto=self.assunto,
             vara=self.vara,
+            # 17/12/2026, TJMS: só com o magistrado, a busca roda (7.249 sentenças).
+            relator=self.relator,
             # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
             id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
             data_julgamento_inicio=self.data_julgamento_inicio,

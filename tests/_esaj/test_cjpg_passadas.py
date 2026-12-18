@@ -1,8 +1,7 @@
 """Decisões distintas do ``cjpg`` do eSAJ contra o total anunciado, com novas passadas (#1089).
 
-O portal falso monta cada página com as linhas reais dos samples
-``cjpg/results_normal_page_0{1,2}.html`` e ``single_page.html`` de cada
-tribunal (22 decisões distintas), na ordem que o roteiro de cada busca manda:
+O portal falso (``tests/_esaj/_portal_cjpg.py``) monta cada página com as
+linhas reais dos samples de cada tribunal, na ordem que o roteiro de cada busca manda:
 a ordem instável do portal põe uma decisão em duas páginas vizinhas e deixa
 outra de fora, com o número de linhas igual ao total (medição de 16/12/2026
 em #1089, 04/09/2023, ação penal ordinária: 13 de 531 decisões de fora numa
@@ -10,13 +9,8 @@ de três passadas).
 """
 from __future__ import annotations
 
-import copy
 import warnings
-from collections.abc import Iterator
-from dataclasses import dataclass, field
-from typing import Any
 
-import lxml.html
 import pandas as pd
 import pytest
 import responses
@@ -27,87 +21,8 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts._esaj.cjpg_passadas import MAX_PASSADAS
 from juscraper.courts._esaj.schemas import InputCJPGEsaj
 from juscraper.utils.pagination import identidade_da_busca
-from tests._helpers import load_sample_bytes, params_enviados
+from tests._esaj._portal_cjpg import SEM_LINK, TRIBUNAIS, N, PortalFalso
 
-TRIBUNAIS = {"tjsp": b"de 3565472", "tjms": b"de 230245"}
-N = 21  # três páginas: 10, 10 e 1
-
-Pagina = list[int] | str
-"""As decisões da página (índices na reserva de linhas), ``"500"`` (erro do servidor) ou ``"vazia"``."""
-
-
-def _linhas(tribunal: str) -> list[lxml.html.HtmlElement]:
-    linhas = []
-    for sample in ("results_normal_page_01", "results_normal_page_02", "single_page"):
-        doc = lxml.html.fromstring(load_sample_bytes(tribunal, f"cjpg/{sample}.html"))
-        linhas += doc.cssselect("#divDadosResultado tr.fundocinza1")
-    return linhas
-
-
-@dataclass
-class PortalFalso:
-    """O ``pesquisar.do`` e o ``trocarDePagina.do`` do cjpg, com as buscas na ordem do ``roteiro``.
-
-    Cada busca do roteiro dá as páginas dela; a página com uma lista de
-    respostas devolve uma a cada pedido (a última se repete).
-    """
-
-    tribunal: str
-    roteiro: list[dict[int, Any]]  # página -> Pagina, ou a lista de respostas dela
-    total: int = N
-    buscas: int = 0
-    paginas_pedidas: list[tuple[int, int]] = field(default_factory=list)
-    _atual: dict[int, Iterator[Pagina]] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        self._reserva = _linhas(self.tribunal)
-        # A linha SEM_LINK: a primeira, sem o ``name`` do link de inteiro teor.
-        sem_link = copy.deepcopy(self._reserva[0])
-        for link in sem_link.cssselect("a[name]"):
-            del link.attrib["name"]
-        self._reserva.append(sem_link)
-        self._modelo = load_sample_bytes(self.tribunal, "cjpg/results_normal_page_01.html")
-        self._vazia = load_sample_bytes(self.tribunal, "cjpg/no_results.html")
-        base = jus.scraper(self.tribunal).BASE_URL
-        responses.add_callback(responses.GET, f"{base}cjpg/pesquisar.do", callback=self._pesquisar)
-        responses.add_callback(responses.GET, f"{base}cjpg/trocarDePagina.do", callback=self._trocar)
-
-    def _html(self, pagina: Pagina) -> tuple[int, dict[str, str], bytes]:
-        cabecalho = {"Content-Type": "text/html; charset=utf-8"}
-        if pagina == "500":
-            return 500, {}, b"erro"
-        if pagina == "vazia":
-            return 200, cabecalho, self._vazia
-        assert isinstance(pagina, list)
-        doc = lxml.html.fromstring(self._modelo.replace(TRIBUNAIS[self.tribunal], f"de {self.total}".encode()))
-        linhas = doc.cssselect("#divDadosResultado tr.fundocinza1")
-        mae = linhas[0].getparent()
-        assert mae is not None
-        for linha in linhas:
-            mae.remove(linha)
-        for i in pagina:
-            mae.append(copy.deepcopy(self._reserva[i]))
-        return 200, cabecalho, lxml.html.tostring(doc)
-
-    def _pesquisar(self, _request):
-        self._atual = {n: _respostas(p) for n, p in self.roteiro[self.buscas].items()}
-        self.buscas += 1
-        return self._html(next(self._atual[1]))
-
-    def _trocar(self, request):
-        pagina = int(str(params_enviados(request)["pagina"]))
-        self.paginas_pedidas.append((self.buscas, pagina))
-        return self._html(next(self._atual[pagina]))
-
-
-def _respostas(pagina: Any) -> Iterator[Pagina]:
-    lista: list[Pagina] = pagina if isinstance(pagina, list) and pagina and not isinstance(pagina[0], int) else [pagina]
-    yield from lista
-    while True:
-        yield lista[-1]
-
-
-SEM_LINK = 22  # índice, na reserva, da linha sem o link de inteiro teor (depois das 22 dos samples)
 ESTAVEL = {1: list(range(10)), 2: list(range(10, 20)), 3: [20]}
 # A decisão 9 aparece também na página 2, e a 19 fica de fora: 21 linhas, 20 distintas.
 EMBARALHADA = {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]}

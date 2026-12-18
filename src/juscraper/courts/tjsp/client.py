@@ -4,13 +4,13 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
 
-from ...core.avisos import avisar
-from ...core.http import RequestPolicy
+from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
 )
@@ -19,7 +19,7 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
-from .._esaj.download import pasta_da_chamada
+from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
     TabelaDoProcesso,
     avisar_falhas_da_pasta,
@@ -28,12 +28,11 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
-from .cobertura import aviso_fora_do_esaj
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
-from .eproc.raspador import EprocTJSPMixin, dentro_do_esaj
-from .exceptions import DecisoesNoEprocWarning, QueryTooLongError
+from .eproc.raspador import EprocTJSPMixin
+from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
     METHOD_API_REMOVIDO,
@@ -43,6 +42,16 @@ from .schemas import (
     InputCPOPGTJSP,
     InputCPOSGTJSP,
 )
+
+HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
+    **HEADERS_DO_ESAJ,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    ),
+})
+"""Os headers de navegador dos pedidos do TJSP ao eSAJ (``cjsg``, documentos e árvores)."""
 
 
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
@@ -66,13 +75,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     MOVIMENTACOES_AJAX = True
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
-    CJSG_CHROME_UA = True
     INPUT_CPOPG = InputCPOPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(timeout=(15, 180), retry_on_timeout=True, retry_on_connection_error=True),
     }
+    # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão
+    # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(
+        EsajSearchScraper.headers_por_perfil, HEADERS_DE_CHROME,
+    ) | {"eproc": MappingProxyType({"User-Agent": USER_AGENT_DO_JUSCRAPER})}
 
     def __init__(
         self,
@@ -233,8 +246,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
-                  ``ementa``, ``classe``, ``assunto``, ``comarca`` e
-                  ``orgao_julgador``, que só o eSAJ entende, levantam
+                  ``ementa``, ``classe``, ``assunto``, ``comarca``,
+                  ``orgao_julgador``, ``relator`` e ``juiz_prolator``, que só o eSAJ entende, levantam
                   ``ValueError`` antes de qualquer pedido, e também a busca
                   sem ``pesquisa``, ``numero_recurso`` nem data de julgamento.
                 * ``ementa`` (str | None): Termo buscado especificamente na
@@ -248,11 +261,18 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                   da classe processual. Só no eSAJ.
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto. Só no eSAJ.
-                * ``comarca`` (int | str | None): ID interno da comarca (uma
-                  só), o ``id`` de nível 1 de :meth:`listar_varas`.
-                  Backend: ``dados.comarcas[0].cdComarca``. Só no eSAJ.
+                * ``comarca`` (int | str | list[int | str] | None): ID(s) da(s) comarca(s), o ``id``
+                  de nível 1 de :meth:`listar_varas`; com lista, as de qualquer uma.
+                  Backend: ``dados.comarcas[<i>].cdComarca``. Só no eSAJ.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Só no eSAJ.
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  relator, a coluna ``id`` de :meth:`listar_relatores`; com
+                  lista, traz as decisões de qualquer um deles. O mesmo id vale em
+                  segundo grau e no colégio recursal. Só no eSAJ.
+                * ``juiz_prolator`` (int | str | list[int | str] | None): id(s)
+                  do juiz de primeiro grau que deu a decisão recorrida, a
+                  coluna ``id`` de :meth:`listar_juizes_prolatores`. Só no eSAJ.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
@@ -362,7 +382,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, super().cjsg_download)
+        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -377,15 +397,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, super().cjsg_parse)
+        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
-
-    def _avisar_cobertura(self, endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> None:
-        # Com ``fonte="ambos"``, a parte do eSAJ não avisa: o eproc entra na mesma chamada.
-        if not dentro_do_esaj() and (aviso := aviso_fora_do_esaj(endpoint, filtros)):
-            avisar(aviso, DecisoesNoEprocWarning)
 
     # --- cjpg -----------------------------------------------------------
 
@@ -467,7 +482,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
                 * ``fonte`` (Literal["esaj", "eproc", "ambos"]): Onde buscar.
                   Default ``"esaj"``. Com ``"eproc"`` ou ``"ambos"``,
-                  ``classe``, ``assunto`` e ``vara``, que só o eSAJ entende,
+                  ``classe``, ``assunto``, ``vara`` e ``relator``, que só o eSAJ entende,
                   levantam ``ValueError`` antes de qualquer pedido, e também
                   a busca sem ``pesquisa``, ``id_processo`` nem data de
                   julgamento.
@@ -480,6 +495,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
                   vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
                   Backend: ``varasTreeSelection.values`` (CSV). Só no eSAJ.
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  magistrado que deu a sentença, a coluna ``id`` de
+                  ``listar_relatores(grau="1")``; com lista, traz as sentenças
+                  de qualquer um deles. Só no eSAJ.
                 * ``id_processo`` (str | None): Número CNJ, para as decisões
                   de um processo. No eSAJ, normalizado via :func:`clean_cnj`
                   antes do envio; no eproc, vai em ``txtProcesso``.
@@ -593,7 +612,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, super().cjpg_download)
+        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -609,7 +628,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjpg", path, super().cjpg_parse)
+        return self._ler_por_fonte("cjpg", path, self._cjpg_parse)
 
     # --- cpopg ----------------------------------------------------------
     # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);

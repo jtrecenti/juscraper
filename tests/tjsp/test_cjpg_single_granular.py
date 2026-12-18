@@ -144,6 +144,17 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
     pd.testing.assert_frame_equal(resultado, esperado)
 
 
+def test_pagina_unica_sem_a_linha_da_classe():
+    """``single_page.html`` ("jurimétrica"): duas sentenças, e a segunda vem sem a linha "Classe:"."""
+    df = cjpg_parse_single(_SAMPLES / "single_page.html")
+    assert df["id_processo"].tolist()[0] == "0003880-96.2022.8.26.0529"
+    assert df.iloc[0]["cd_processo"] == "EP0005URT0000"
+    assert df.iloc[0]["classe"] == "Cumprimento de sentença"
+    assert len(df) == 2
+    assert pd.isna(df.iloc[1]["classe"])
+    assert df["decisao"].str.startswith("SENTENÇA").all()
+
+
 def test_ausencia_de_resultados(tmp_path):
     caminho = tmp_path / "vazio.html"
     caminho.write_text('<div id="divDadosResultado"></div>', encoding="utf-8")

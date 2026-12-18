@@ -21,6 +21,7 @@ from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janel
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
+from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
 from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
@@ -58,6 +59,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
         "classes_1": "cjpg/classeTreeSelect.do?campoId=classes",
         "assuntos_1": "cjpg/assuntoTreeSelect.do?campoId=assuntos",
         "varas_1": "cjpg/varasTreeSelect.do?campoId=varas",
+    }
+    POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
+        **EsajSearchScraper.POPUPS_DE_PESSOAS,
+        "relatores_1": MAGISTRADOS_CJPG,
     }
 
     def listar_varas(self, *, grau: str = "1") -> pd.DataFrame:
@@ -138,7 +143,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
-        Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
+        Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse`, pelos ganchos
+        privados da família (``_cjpg_download`` e ``_cjpg_parse``), e remove
         o diretório temporário antes de retornar. Cada decisão
         (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
         de uma página. Sem ``paginas``, as decisões distintas são comparadas
@@ -178,6 +184,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
                   vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
                   Backend: ``varasTreeSelection.values`` (CSV).
+                * ``relator`` (int | str | list[int | str] | None): id(s) do
+                  magistrado que deu a sentença, a coluna ``id`` de
+                  ``listar_relatores(grau="1")``; com lista, traz as decisões
+                  de qualquer um deles. Backend: ``dadosConsulta.agentes[<i>].cdAgente``.
                 * ``id_processo`` (str | None): Número CNJ formatado para
                   filtrar uma instância especifica. Normalizado via
                   :func:`clean_cnj` antes do envio.
@@ -341,6 +351,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 classe=inp.classe,
                 assunto=inp.assunto,
                 vara=inp.vara,
+                relator=inp.relator,
                 id_processo=inp.id_processo,
                 data_inicio=win_i,
                 data_fim=win_f,
@@ -391,6 +402,16 @@ class EsajCjpgScraper(EsajSentencaScraper):
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
+        return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
+
+    def _cjpg_download(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
+        **kwargs: Any,
+    ) -> str:
+        """O :meth:`cjpg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -421,6 +442,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             classe=inp.classe,
             assunto=inp.assunto,
             vara=inp.vara,
+            relator=inp.relator,
             id_processo=inp.id_processo,
             data_inicio=inp.data_julgamento_inicio,
             data_fim=inp.data_julgamento_fim,
@@ -457,6 +479,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ColetaParcialError: Parte das páginas de um diretório não pôde ser
                 lida; ``.resultado`` traz as demais, sem decisão repetida.
         """
+        return self._cjpg_parse(path)
+
+    def _cjpg_parse(self, path: str | Path) -> pd.DataFrame:
+        """O :meth:`cjpg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         try:
             tabela = ler_pasta_do_esaj(
                 path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
