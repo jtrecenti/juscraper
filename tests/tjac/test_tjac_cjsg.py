@@ -14,7 +14,7 @@ class TestCJSGTJAC(CJSGComumEsaj):
 
     raspador = TJACScraper
     colunas_minimas = ("ementa", "processo")
-    comarca = (2, "Cruzeiro do Sul")
+    comarcas = ((2, "Cruzeiro do Sul"), (14, "Tarauacá"))
     relatores = (("2218", "Des. Elcio Mendes"), ("2132", "Desª. Waldirene Cordeiro"))
     juiz_prolator = ("1052", "Juiz de Direito Cloves Augusto Alves Cabral Ferreira")
 

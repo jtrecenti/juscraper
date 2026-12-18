@@ -12,7 +12,8 @@ class TestCJSGTJAL(CJSGComumEsaj):
 
     raspador = TJALScraper
     colunas_minimas = ("ementa", "processo")
-    comarca = (3, "Anadia")
+    # Uma comarca só: a segunda fica para quando o portal voltar (#1130).
+    comarcas = ((3, "Anadia"),)
 
     # Os ids de pessoa ainda não foram conferidos: o portal do TJAL ficou fora
     # do ar (503 e tempo esgotado) de 17 a 18/12/2026.
