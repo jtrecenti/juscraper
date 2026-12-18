@@ -380,6 +380,8 @@ filterwarnings = [
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
     # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
+    # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
 ]
 # Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
 timeout = 300
