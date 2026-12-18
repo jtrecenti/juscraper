@@ -13,7 +13,7 @@ from tests.tjmt.test_cjsg_contract import _add_page
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_all_supported_filters_land_in_query_params(mocker):
-    """Supported TJMT filters must reach the API query string."""
+    """Supported TJMT filters must reach the API query string, com valores reais (auditoria de 17/12/2026, #1127)."""
     mocker.patch("time.sleep")
     _add_page(
         "dano moral",
@@ -23,10 +23,10 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         tipo_consulta="Acordao",
         data_publicacao_inicio="2024-01-01",
         data_publicacao_fim="2024-03-31T23:59:59.9999999",
-        relator="Relator Teste",
-        orgao_julgador="Camara Teste",
-        tipo_processo="Cível",
-        classe="Classe Teste",
+        relator="VALMIR ALAERCIO DOS SANTOS",
+        orgao_julgador="TERCEIRA TURMA RECURSAL",
+        tipo_processo="Criminal",
+        classe="RECURSO INOMINADO",
         thesaurus=True,
     )
 
@@ -37,10 +37,10 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         tipo_consulta="Acordao",
         data_publicacao_inicio="2024-01-01",
         data_publicacao_fim="2024-03-31",
-        relator="Relator Teste",
-        orgao_julgador="Camara Teste",
-        tipo_processo="Cível",
-        classe="Classe Teste",
+        relator="VALMIR ALAERCIO DOS SANTOS",
+        orgao_julgador="TERCEIRA TURMA RECURSAL",
+        tipo_processo="Criminal",
+        classe="RECURSO INOMINADO",
         thesaurus=True,
     )
 
