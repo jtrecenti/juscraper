@@ -84,7 +84,9 @@ class TestCJSGTJBA(CJSGComum):
         """Sem o segundo grau, só as turmas recursais."""
         com = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False)
         assert 0 < _total(com) < _total(brutos)
-        assert scraper.cjsg_parse(com)["orgao_julgador"].str.contains("TURMA RECURSAL", case=False).all()
+        orgaos = scraper.cjsg_parse(com)["orgao_julgador"]
+        assert len(orgaos) > 0
+        assert orgaos.str.contains("TURMA RECURSAL", case=False, na=False).all()
 
     def test_filtro_turmas_recursais(self, scraper: TJBAScraper, brutos: list) -> None:
         """Sem as turmas recursais, só o segundo grau."""

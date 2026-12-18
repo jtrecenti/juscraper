@@ -2,13 +2,16 @@
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
+from juscraper.utils.pagination import contagem_json
 from tests._cjsg_integracao import TERMO, CJSGComum
 
 
-def _acordaos(brutos: list | str, contagem: str = "countAcordaoDocumento") -> int:
-    """O total de acórdãos (ou de outra ``contagem`` da resposta) da página 1 crua."""
+def _acordaos(brutos: list | str) -> int:
+    """O total de acórdãos da página 1 crua."""
     assert isinstance(brutos, list)
-    return int(brutos[0]["value"][contagem])
+    total = contagem_json(brutos[0], "value", "countAcordaoDocumento")
+    assert total is not None
+    return total
 
 
 @pytest.mark.integration
@@ -52,9 +55,11 @@ class TestCJSGTJMT(CJSGComum):
         assert set(scraper.cjsg_parse(com)["tipo_processo"]) == {"Criminal"}
 
     def test_filtro_tipo_consulta(self, scraper: TJMTScraper, brutos: list) -> None:
-        """As decisões monocráticas têm contagem própria (``countDecisaoMonocratica``) e vêm só elas."""
+        """O filtro escolhe a lista, e a conferência é pela coluna ``tipo``, contra a da página sem o filtro.
+
+        Toda resposta traz as duas contagens (acórdãos e monocráticas), com ou sem o filtro (18/12/2026).
+        """
         com = scraper.cjsg_download(TERMO, paginas=1, tipo_consulta="DecisaoMonocratica")
-        assert _acordaos(com, "countDecisaoMonocratica") > 0
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"DecisaoMonocratica"}
         assert set(scraper.cjsg_parse(brutos)["tipo"]) == {"Acordao"}
 

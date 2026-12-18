@@ -2,7 +2,7 @@
 
 Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
 classe, vêm de ``tests/_cjsg_integracao.py``. No cjpg, a página 1 de
-``"direito"`` pelo ``cjpg_download`` é feita uma vez por módulo, na fixture. Cada teste
+``"direito"`` pelo ``cjpg`` e pelo ``cjpg_download`` é feita uma vez por módulo, nas fixtures. Cada teste
 com filtro, ``paginas`` ou download próprio faz a sua.
 
 Os filtros de seleção conferidos na auditoria de 17/12/2026 (#1127) vão pelo
@@ -40,9 +40,9 @@ def cjpg_brutos(scraper_cjpg: TJESScraper) -> list | str:
 
 
 @pytest.fixture(scope="module")
-def cjpg_pagina_1(scraper_cjpg: TJESScraper, cjpg_brutos: list) -> pd.DataFrame:
-    """Primeira página de ``"direito"``, lida pelo ``cjpg_parse``."""
-    return scraper_cjpg.cjpg_parse(cjpg_brutos)
+def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
+    """Primeira página de ``"direito"`` pelo ``cjpg``."""
+    return scraper_cjpg.cjpg("direito", paginas=1)
 
 
 @pytest.mark.integration
@@ -92,7 +92,9 @@ class TestCJSGTJES(CJSGComum):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
         com = scraper.cjsg_download(TERMO, paginas=1, assunto="Indenização por Dano Moral")
         assert 0 < _total(com) < _total(brutos)
-        assert scraper.cjsg_parse(com)["lista_assunto"].str.contains("Indenização por Dano Moral").all()
+        assuntos = scraper.cjsg_parse(com)["lista_assunto"]
+        assert len(assuntos) > 0
+        assert assuntos.str.contains("Indenização por Dano Moral", na=False).all()
 
     def test_busca_exata(self, scraper: TJESScraper):
         """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""
@@ -132,10 +134,11 @@ class TestCJPGTJES:
         colunas_minimas = {"processo", "ementa", "relator"}
         assert colunas_minimas.issubset(set(cjpg_pagina_1.columns))
 
-    def test_download_e_parse(self, cjpg_pagina_1):
-        """cjpg_download + cjpg_parse works (a fixture ``cjpg_pagina_1``)."""
-        assert isinstance(cjpg_pagina_1, pd.DataFrame)
-        assert len(cjpg_pagina_1) > 0
+    def test_download_e_parse(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
+        """cjpg_download + cjpg_parse works (a página crua da fixture ``cjpg_brutos``)."""
+        df = scraper_cjpg.cjpg_parse(cjpg_brutos)
+        assert isinstance(df, pd.DataFrame)
+        assert len(df) > 0
 
     def test_filtro_relator(self, scraper_cjpg: TJESScraper, cjpg_brutos: list):
         com = scraper_cjpg.cjpg_download("direito", paginas=1, relator="ALCENIR JOSE DEMO")
@@ -158,7 +161,9 @@ class TestCJPGTJES:
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
         com = scraper_cjpg.cjpg_download("direito", paginas=1, assunto="Indenização por Dano Moral")
         assert 0 < _total(com) < _total(cjpg_brutos)
-        assert scraper_cjpg.cjpg_parse(com)["lista_assunto"].str.contains("Indenização por Dano Moral").all()
+        assuntos = scraper_cjpg.cjpg_parse(com)["lista_assunto"]
+        assert len(assuntos) > 0
+        assert assuntos.str.contains("Indenização por Dano Moral", na=False).all()
 
     def test_busca_exata(self, scraper_cjpg: TJESScraper):
         """A busca exata traz resultados (com ``exact_match=true``, o portal devolvia 0)."""

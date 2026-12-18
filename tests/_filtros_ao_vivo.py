@@ -2,7 +2,10 @@
 
 Para o raspador cujo ``*_download`` devolve os registros sem a resposta crua (e sem o total dela): com
 ``retomada=``, o laço comum grava o total da busca na tabela ``partes`` do banco
-(``utils/pagination/retomada.py``). A busca de uma página, sem divisão por data, tem uma parte só.
+(``utils/pagination/retomada.py``). A busca de uma página, sem divisão por data, tem uma parte só, ou uma por
+lista quando o portal divide a resposta em listas que não se repetem (a busca categorizada do TJMG, com os
+repetitivos e os demais acórdãos), e o total é a soma delas. Não serve à busca dividida por data, em que a
+parte da busca e as das janelas contam os mesmos resultados.
 """
 import contextlib
 import sqlite3
@@ -16,5 +19,5 @@ def total_da_retomada(pasta: object) -> int:
     assert isinstance(pasta, (str, Path)), pasta
     with contextlib.closing(sqlite3.connect(Path(pasta) / BANCO)) as con:
         totais = [n for (n,) in con.execute("SELECT n_resultados FROM partes WHERE n_resultados IS NOT NULL")]
-    assert len(totais) == 1, f"esperava uma parte com total em {pasta}, achei {totais}"
-    return int(totais[0])
+    assert totais, f"nenhuma parte com total em {pasta}"
+    return sum(totais)
