@@ -1,9 +1,8 @@
 """Matriz de falhas: a decisão pelo tipo da exceção sai só de ``core/failures.py``, e cada ponto a segue.
 
-Regra e tabela em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e
-coleta parcial** > **Matriz de falhas**. As guardas:
+Regra e tabela em ``docs/_dev/falhas.md`` > **Matriz de falhas**. As guardas:
 
-- a tabela do ``CONTRIBUTING.md`` é lida e conferida contra
+- a tabela de ``docs/_dev/falhas.md`` é lida e conferida contra
   :func:`~juscraper.core.failures.destino_da_falha` e
   :func:`~juscraper.core.failures.repetir_resolve`, com uma amostra de cada
   classe (``tests/_amostras_de_falha.py``);
@@ -58,7 +57,7 @@ from tests._ast_do_pacote import (
     nos_da_arvore,
 )
 
-CONTRIBUTING = Path(__file__).resolve().parents[1] / "CONTRIBUTING.md"
+GUIA_DE_FALHAS = Path(__file__).resolve().parents[1] / "docs" / "_dev" / "falhas.md"
 
 HARNESSES = (_pontos_de_falha_core, _pontos_de_falha_agregadores, _pontos_de_falha_tribunais)
 PONTOS: dict[str, Ponto] = {nome: ponto for modulo in HARNESSES for nome, ponto in modulo.PONTOS.items()}
@@ -98,7 +97,7 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# A tabela do CONTRIBUTING
+# A tabela de docs/_dev/falhas.md
 # ---------------------------------------------------------------------------
 
 _REPETIR = {"sim": True, "não": False}
@@ -106,8 +105,8 @@ _REPETIR = {"sim": True, "não": False}
 
 def _linhas_da_matriz() -> list[tuple[list[str], str, str]]:
     """``(classes, destino, repetir)`` de cada linha da tabela de **Matriz de falhas**, como escritas."""
-    texto = CONTRIBUTING.read_text(encoding="utf-8")
-    secao = texto.split("### Matriz de falhas", 1)[1]
+    texto = GUIA_DE_FALHAS.read_text(encoding="utf-8")
+    secao = texto.split("## Matriz de falhas", 1)[1]
     linhas: list[tuple[list[str], str, str]] = []
     for linha in secao.splitlines():
         if not linha.startswith("|"):
@@ -125,13 +124,13 @@ def _primeira_palavra(celula: str) -> str:
     return celula.split(maxsplit=1)[0].strip(".,;:").lower()
 
 
-def test_tabela_do_contributing_cobre_cada_amostra_uma_vez():
+def test_tabela_da_matriz_cobre_cada_amostra_uma_vez():
     classes = [nome for nomes, _, _ in _linhas_da_matriz() for nome in nomes]
     assert sorted(classes) == sorted(AMOSTRAS)
 
 
 @pytest.mark.parametrize("linha", _linhas_da_matriz(), ids=lambda linha: ", ".join(linha[0]))
-def test_tabela_do_contributing_e_a_do_codigo(linha):
+def test_tabela_da_matriz_e_a_do_codigo(linha):
     """Cada linha da tabela vale para a amostra de cada classe dela: o destino e se repetir resolve."""
     nomes, destino, repetir = linha
     for nome in nomes:
@@ -321,6 +320,10 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
     ),
     "courts/_esaj/cjpg_download.py:_conferida": (
         "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
+    ),
+    "courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._abrir": (
+        "a página 1 de uma nova passada que não é lida faz a passada não contar; a seguinte tenta de novo, "
+        "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
     ),
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
 }

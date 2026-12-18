@@ -31,7 +31,7 @@ import requests
 
 from ...core.captcha import decifrar_captcha
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
-from ...core.http import USER_AGENT
+from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
@@ -48,7 +48,7 @@ POST_PATH = (
 # user agent ``Mozilla/...`` (Chrome, Firefox), e o formulário com o captcha a
 # ``juscraper/...`` e ao padrão do ``requests``.
 HEADERS: dict[str, str] = {
-    "User-Agent": USER_AGENT,
+    "User-Agent": USER_AGENT_DO_JUSCRAPER,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
     "Accept-Encoding": "gzip, deflate, br",

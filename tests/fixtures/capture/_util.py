@@ -13,16 +13,18 @@ Usage (from repo root)::
 from __future__ import annotations
 
 import logging
+import tempfile
 import warnings
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
@@ -50,7 +52,13 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
-from tests.fixtures.capture._pseudonimizar import REPO_ROOT, gravacao_conjunta, gravar, lote_pseudonimizado
+from tests.fixtures.capture._pseudonimizar import (
+    REPO_ROOT,
+    apagar_ao_gravar,
+    gravacao_conjunta,
+    gravar,
+    lote_pseudonimizado,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +81,16 @@ def samples_dir_for(tribunal: str, endpoint: str = "cjsg") -> Path:
     dest = REPO_ROOT / "tests" / tribunal / "samples" / endpoint
     dest.mkdir(parents=True, exist_ok=True)
     return dest
+
+
+def _comarca_indexada(comarca: str) -> dict[str, str]:
+    """Campo que filtra a comarca no ``cjsg`` do eSAJ (#1098).
+
+    Literal de propósito, e não importado do raspador: o contrato confere o
+    nome do campo contra o formulário do portal. ``cdComarca`` é a caixa de
+    digitação, que o servidor ignora.
+    """
+    return {"dados.comarcas[0].cdComarca": comarca} if comarca else {}
 
 
 def make_esaj_body(
@@ -126,8 +144,9 @@ def make_esaj_body(
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": comarca,
+        "cdComarca": "",
         "nmComarca": "",
+        **_comarca_indexada(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_julgamento_inicio,
@@ -191,8 +210,9 @@ def make_tjsp_cjsg_body(
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": comarca,
+        "cdComarca": "",
         "nmComarca": "",
+        **_comarca_indexada(comarca),
         "secoesTreeSelection.values": orgao_julgador,
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": data_inicio,
@@ -296,6 +316,41 @@ def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: s
             f"[{tribunal}] cjpg sem campo: nem a recusa nem a contagem ({erro}); nada foi gravado"
         ) from erro
     logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
+
+
+def capture_getarquivo_sem_caschecked(
+    tribunal: str, session: requests.Session, base_url: str, cd_acordao: str
+) -> None:
+    """Grava ``acordao/getarquivo_sem_caschecked.html``: o desvio ao CAS em ``cjsg/getArquivo.do``.
+
+    Com ``casChecked=true`` a rota serve o PDF (``baixar_acordao``); sem ele,
+    uma página que carrega ``sajcas/verificarLogin.js`` e redireciona por
+    JavaScript (TJSP desde 2026-11 e TJMS desde 2026-12). Se vier o PDF, avisa
+    e o sample gravado fica como está.
+
+    Args:
+        tribunal: Sigla do tribunal, minúscula.
+        session: Sessão nova, sem login.
+        base_url: Raiz do eSAJ do tribunal, terminada em ``/``.
+        cd_acordao: Código da primeira linha de ``cjsg/single_page.html``.
+
+    Raises:
+        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
+    """
+    r = session.get(f"{base_url}cjsg/getArquivo.do", params={"cdAcordao": cd_acordao, "cdForo": "0"}, timeout=60)
+    if tem_cabecalho_pdf(r.content):
+        logger.warning(
+            "[%s] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está", tribunal
+        )
+        return
+    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
+    if b"casChecked=true" not in r.content:
+        raise RuntimeError(
+            f"[{tribunal}] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
+            "sem ela; nada foi gravado"
+        )
+    dump(samples_dir_for(tribunal, "acordao") / "getarquivo_sem_caschecked.html", r.content)
+    logger.info("[%s] acordao: getArquivo.do sem casChecked → saved", tribunal)
 
 
 def fetch_cjsg_pages(
@@ -458,36 +513,56 @@ def capture_cjsg_monocratica_sample(
     logger.info("[%s] cjsg monocratica_single_page (%r, %s resultados) → saved", tribunal, pesquisa, n_results)
 
 
+class CasoDeAcordao(NamedTuple):
+    """Um caso de :func:`capture_acordao_samples`.
+
+    ``ignorar``, ``partes`` e ``representantes`` vão ao ``lote_pseudonimizado``
+    das páginas do processo, como as opções do CLI do ``_pseudonimizar``
+    (``--ignorar``, ``--parte``, ``--representante``): a palavra de nome usada
+    em outro sentido e o nome que o extrator não acha.
+    """
+
+    cenario: str
+    cnj: str
+    data_julgamento: str
+    ignorar: tuple[str, ...] = ()
+    partes: tuple[str, ...] = ()
+    representantes: tuple[str, ...] = ()
+
+
 def capture_acordao_samples(
     tribunal: str,
-    casos: Iterable[tuple[str, str, str]],
+    casos: Iterable[tuple[str, str, str] | CasoDeAcordao],
 ) -> None:
     """Capture the movimentação route of ``baixar_acordao_por_processo`` for each case.
 
     Runs the real ``jus.scraper(tribunal).baixar_acordao_por_processo`` with a response
     hook that dumps every page to ``tests/<tribunal>/samples/acordao/<cenario>/``
     under a deterministic name, so the contract tests can register the same
-    URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)``. The PDF
-    itself is not saved: the tests only need a body starting with ``%PDF``.
-    Expected failures (``AcordaoIndisponivelError``) are printed, since some
-    cases exist to capture the error pages. Each scenario folder is emptied
-    once every case is captured and pseudonymized, right before the new files
-    are written: a document or page the portal renumbered would otherwise stay
-    registered in the contracts next to the new capture.
+    URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)`` or a
+    :class:`CasoDeAcordao`, with the pseudonymization options of that case;
+    options of an enclosing ``lote_pseudonimizado``/``gravacao_conjunta``
+    apply to every case. The PDF itself is not saved: the tests only need a
+    body starting with ``%PDF``. Expected failures (``AcordaoIndisponivelError``)
+    are printed, since some cases exist to capture the error pages. Each
+    scenario folder is emptied once every case is captured and pseudonymized,
+    right before the outermost block writes the new files
+    (``apagar_ao_gravar``): a document or page the portal renumbered would
+    otherwise stay registered in the contracts next to the new capture.
     """
-    casos = list(casos)
+    lista = [CasoDeAcordao(*caso) for caso in casos]
     # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
     # até lá, os samples antigos ficam.
     with gravacao_conjunta():
-        for cenario, cnj, data_julgamento in casos:
-            _capturar_caso_de_acordao(tribunal, cenario, cnj, data_julgamento)
-        for cenario in dict.fromkeys(c for c, _, _ in casos):
-            for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
-                antigo.unlink()
+        for caso in lista:
+            _capturar_caso_de_acordao(tribunal, caso)
+        for cenario in dict.fromkeys(caso.cenario for caso in lista):
+            apagar_ao_gravar(samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"))
 
 
-def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgamento: str) -> None:
+def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
     """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
+    cenario, cnj, data_julgamento = caso[:3]
     dest = samples_dir_for(tribunal, f"acordao/{cenario}")
     paginas: dict[str, int] = {}
     ultimo_documento: list[str] = []
@@ -513,10 +588,14 @@ def _capturar_caso_de_acordao(tribunal: str, cenario: str, cnj: str, data_julgam
             return
         dump(dest / nome, resposta.content)
 
-    scraper = jus.scraper(tribunal)
-    scraper.session.hooks["response"].append(_gravar)
+    # O PDF baixado não vira sample: vai para uma pasta temporária, apagada no fim.
     # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
-    with lote_pseudonimizado():
+    with (
+        tempfile.TemporaryDirectory() as pasta,
+        lote_pseudonimizado(caso.ignorar, caso.partes, caso.representantes),
+    ):
+        scraper = jus.scraper(tribunal, download_path=pasta)
+        scraper.session.hooks["response"].append(_gravar)
         try:
             caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)

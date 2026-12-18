@@ -12,8 +12,8 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, DEFAULT_PER_PAGE, cjsg_download
-from .parse import cjsg_parse
+from .download import DEFAULT_PER_PAGE, cjsg_download
+from .parse import CJPG_CORE, cjpg_parse, cjsg_parse
 from .schemas import InputCJPGTJES, InputCJSGTJES
 
 
@@ -188,7 +188,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")
+        return tabela_da_retomada(resultados_brutos, cjpg_parse, tribunal="TJES", metodo="cjpg")
 
     def cjpg(
         self,
@@ -242,4 +242,4 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
-        return tabela_da_retomada(brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")
+        return tabela_da_retomada(brutos, cjpg_parse, tribunal="TJES", metodo="cjpg")

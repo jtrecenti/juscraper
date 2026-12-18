@@ -230,7 +230,7 @@ class Leitura:
 
 
 #: Fim do motivo da página de recusa, bloqueio ou erro que o parser levanta
-#: (CONTRIBUTING.md > Recusa e bloqueio do portal).
+#: (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
 PARSER_LEVANTA = "que o parser levanta de propósito"
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
 
@@ -547,7 +547,7 @@ _COLUNAS_CODIGO_TJRS = (
 )
 AUXILIARES_NAO_DECLARADAS: dict[tuple[str, str], dict[str, str]] = {
     ("tjes", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
-    ("tjes", "cjpg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
+    ("tjes", "cjpg"): dict.fromkeys((*_COLUNAS_CODIGO_TJES, "id_comarca"), _CODIGOS_TJES),
     ("tjrs", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJRS, _CODIGOS_TJRS),
 }
 
@@ -654,7 +654,7 @@ def test_colunas_entregues_sem_nome_deprecado(tribunal, endpoint):
         f"{tribunal}.{endpoint} entrega coluna com nome deprecado:\n * "
         + "\n * ".join(proibidas)
         + "\nRenomeie no parser (breaking change, com entrada no CHANGELOG). "
-        "CONTRIBUTING.md > Schemas pydantic > Colunas entregues."
+        "docs/_dev/schemas.md > Colunas entregues."
     )
 
 
@@ -689,7 +689,7 @@ def test_colunas_entregues_estao_declaradas(tribunal, endpoint):
         + "\n * ".join(fora)
         + "\nSe o nome é canônico, declare o campo no Output; se é sinônimo de um "
         "nome canônico, renomeie no parser; se é auxiliar do backend, registre em "
-        "AUXILIARES_NAO_DECLARADAS com o motivo. CONTRIBUTING.md > Schemas pydantic > "
+        "AUXILIARES_NAO_DECLARADAS com o motivo. docs/_dev/schemas.md > "
         "Colunas entregues."
     )
 
@@ -775,7 +775,7 @@ def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
     """A página de recusa, bloqueio ou erro não vira busca vazia no parser público.
 
     O download do raspador já a reconhece; o parser, chamado sozinho sobre o
-    que se salvou, tem de levantar também (CONTRIBUTING.md > Recusa e bloqueio
+    que se salvou, tem de levantar também (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio
     do portal).
     """
     leitura = LEITURAS[(tribunal, endpoint)]

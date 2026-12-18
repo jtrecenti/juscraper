@@ -19,7 +19,7 @@ import logging
 import math
 import shutil
 import tempfile
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
@@ -28,7 +28,6 @@ import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm.auto import tqdm
 
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
@@ -39,15 +38,14 @@ from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
     PaginaEsperada,
-    Paginas,
     Retomada,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     e_pasta_de_retomada,
     exigir_pagina,
-    exigir_pagina_cheia,
+    menor_pagina,
     paginas_no_intervalo,
-    paginas_unicas,
+    paginas_restantes,
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
@@ -80,7 +78,7 @@ _TETO_DA_CONTAGEM = 10000
 
 # Documentos que o backend entrega de uma busca ao usuário não autenticado. Desde 05/12/2026, a página que
 # começa depois do 200º recebe HTTP 403 JSON (``tests/falcao/samples/pesquisa/erro_403_alem_de_200_documentos.json``):
-# com 10 por página, a 21ª; com 5, a 41ª. Ver CONTRIBUTING > Divisão por data e retomada do Falcão.
+# com 10 por página, a 21ª; com 5, a 41ª. Ver docs/_dev/falcao.md > Divisão por data e retomada do Falcão.
 _ALCANCE = 200
 
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
@@ -471,11 +469,11 @@ class FalcaoScraper(HTTPScraper):
             :meth:`listar_decisoes` -- lista completa de filtros aceitos.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
-        if inp.retomada is not None:
-            if diretorio is not None:
-                raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
-            return self._baixar(inp, None)
-        return self._baixar(inp, self.download_path if diretorio is None else diretorio)
+        if inp.retomada is None:
+            return self._baixar(inp, diretorio)
+        if diretorio is not None:
+            raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
+        return self._baixar(inp, None)
 
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
         """Le as páginas baixadas por :meth:`listar_decisoes_download`.
@@ -519,28 +517,17 @@ class FalcaoScraper(HTTPScraper):
             )
             return cast(str, pasta)
         if base is None:
-            # Os métodos públicos só omitem ``base`` com retomada; Path(None) levantaria o mesmo TypeError.
-            raise TypeError("_baixar sem retomada exige base.")
+            base = self.download_path
         Path(base).mkdir(parents=True, exist_ok=True)
         destino = Path(tempfile.mkdtemp(prefix=f"falcao_{inp.colecao}_", dir=base))
-        if self._coletar(inp, destino, dividir=dividir):
-            self._coletar_dividindo(inp, destino)
+        self._baixar_json(inp, destino, dividir=dividir)
         return str(destino)
 
     def _coletar_na_pasta(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None, *, dividir: bool) -> list:
-        """A coleta com ``retomada`` pelo motor comum: as páginas vão para a pasta, e a lista volta vazia.
-
-        A busca integral que pode passar do alcance vai a ``baixar_com_teto``,
-        em que a página 1 decide: só a que passa do alcance é dividida por
-        data, e a que cabe nele vai ao laço comum, com os pedidos e a pasta
-        de ``auto_chunk=False``. As demais vão ao laço de páginas comum. O
-        aviso da ordem instável sai depois de a pasta ser aberta: a pasta
-        recusada levanta antes dele.
-        """
+        """Avisa só depois de abrir a pasta. A retomada completa não precisa da página inicial."""
         avisar_ordem_instavel(inp)
         if dividir:
-            busca = self._busca_com_teto(inp, self._buscar_na_janela(inp), partial(_tabela_da_colecao, inp.colecao))
-            return self._baixar_integral(inp, busca, inp.data_juntada_fim, retomada=retomada)
+            return self._baixar_integral(inp, retomada=retomada)
         return self._baixar_paginas(inp, retomada)
 
     def _baixar_paginas(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None) -> list[dict]:
@@ -590,66 +577,78 @@ class FalcaoScraper(HTTPScraper):
             )
         avisar_alcance(inp, total, total_paginas, _limites())
 
-    def _coletar(self, inp: InputListarDecisoesFalcao, destino: Path, *, dividir: bool = False) -> bool:
-        """Requisita as páginas pedidas em ``destino`` (download sem ``retomada``).
+    def _baixar_json(self, inp: InputListarDecisoesFalcao, destino: Path, *, dividir: bool) -> None:
+        """Grava a menor página pedida antes de planejar a busca, para não a perder se faltar a contagem."""
+        paginas = inp.paginas_normalizadas
+        primeira = menor_pagina(paginas)
+        dados = self._buscar_pagina(inp, primeira)
+        arquivo = destino / f"{inp.colecao}_{primeira:04d}.json"
+        gravar_json(arquivo, dados)
+        total, n_pags = self._total_da_resposta(dados, inp.tamanho_pagina)
+        conferencia = ConferenciaDePaginas(
+            "Falcao", n_pags=n_pags, n_resultados=total, itens="documentos", resultados_por_pagina=inp.tamanho_pagina,
+        )
+        validas = paginas_no_intervalo(paginas, n_pags, tribunal="Falcao")
+        if not validas:
+            arquivo.unlink()
+            self._registrar_total(inp, total, n_pags)
+            return
+        try:
+            conferencia.conferir_itens(primeira, RESPOSTA.itens_da_pagina(dados))
+        except PaginaInesperadaError:
+            arquivo.unlink()
+            raise
 
-        Com ``dividir``, se a busca passa do alcance (``_ALCANCE``), para depois da
-        primeira página, já gravada, e devolve ``True``: a busca vai ser dividida por data.
-        """
-        alcancaveis = inp.paginas_normalizadas
-        primeira = self._primeira_pendente(alcancaveis, inp.tamanho_pagina)
-        if primeira is None:
-            return False
-        arquivo_inicial = destino / f"{inp.colecao}_{primeira:04d}.json"
-        total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial)
         if dividir and total > _ALCANCE:
-            return True
-        self._registrar_total(inp, total, total_paginas)
-
-        pendentes = paginas_no_intervalo(alcancaveis, total_paginas, tribunal="Falcao")
-        if primeira not in pendentes:
-            arquivo_inicial.unlink()
-        if len(pendentes) > 1:
             avisar_ordem_instavel(inp)
-        self._baixar_restantes(inp, destino, [p for p in pendentes if p != primeira], conferencia)
-        return False
+            resultado = self._baixar_integral(inp, destino=destino, primeira=dados)
+            _gravar_paginas(destino, inp.colecao, resultado)
+            return
 
-    def _baixar_restantes(
-        self, inp: InputListarDecisoesFalcao, destino: Path, paginas: list[int], conferencia: ConferenciaDePaginas,
-    ) -> None:
-        """Requisita, confere e grava em ``destino`` as ``paginas``, depois da primeira da coleta."""
-        for pagina in tqdm(paginas, desc=f"Falcao/{inp.colecao}", disable=not self.verbose):
+        self._registrar_total(inp, total, n_pags)
+        if len(validas) > 1:
+            avisar_ordem_instavel(inp)
+
+        descricao = f"Falcao/{inp.colecao}" if self.verbose else None
+        for pagina in paginas_restantes(validas, primeira, descricao=descricao):
             conteudo = self._buscar_pagina(inp, pagina)
-            _conferir(conferencia, pagina, conteudo)
+            conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(conteudo))
             gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
 
-    def _coletar_dividindo(self, inp: InputListarDecisoesFalcao, destino: Path) -> None:
-        """Baixa em ``destino`` a busca que passa do alcance, dividida por data de juntada (sem ``retomada``)."""
-        avisar_ordem_instavel(inp)
-        buscar = self._buscar_gravando(inp, destino)
+    def _baixar_integral(
+        self, inp: InputListarDecisoesFalcao, *, retomada: Retomada | None = None,
+        destino: Path | None = None, primeira: dict | None = None,
+    ) -> list[dict]:
+        """Divide por data com a mesma busca nos dois destinos.
+
+        Sem retomada, a página inicial já está no disco. As seguintes são
+        preservadas na chegada, inclusive em interrupção manual. No sucesso
+        ou na coleta parcial ficam só as páginas deduplicadas, na ordem final.
+        """
+        if destino is not None:
+            # A ordem alfabética é a de chegada, também na pasta interrompida.
+            (destino / f"{inp.colecao}_0001.json").rename(destino / f"{inp.colecao}_000001.json")
+        recebidas = 1
+
+        def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
+            nonlocal recebidas
+            dados = self._buscar_pagina(janela_da_busca(inp, inicio, fim), pagina)
+            if destino is not None:
+                recebidas += 1
+                gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
+            return dados
 
         def parse(paginas: list[dict]) -> pd.DataFrame:
-            _gravar_paginas(destino, inp.colecao, paginas)
+            if destino is not None:
+                _gravar_paginas(destino, inp.colecao, paginas)
             return _tabela_da_colecao(inp.colecao, paginas)
 
-        busca = self._busca_com_teto(inp, buscar, parse)
-        paginas = self._baixar_integral(inp, busca, inp.data_juntada_fim)
-        _gravar_paginas(destino, inp.colecao, paginas)
-
-    @staticmethod
-    def _busca_com_teto(
-        inp: InputListarDecisoesFalcao,
-        buscar: Callable[[str | None, str | None, int], dict],
-        parse: Callable[[list[dict]], pd.DataFrame],
-    ) -> BuscaComTeto[dict]:
-        """A busca de ``inp`` para a divisão por data de juntada, com os limites do backend."""
-        return BuscaComTeto(
+        busca = BuscaComTeto(
             tribunal="Falcao",
             rotulo="data_juntada",
             teto=_ALCANCE,
             teto_da_contagem=_TETO_DA_CONTAGEM,
             por_pagina=inp.tamanho_pagina,
-            # O mesmo ``dataInicio`` da busca só com o fim: as janelas cobrem o que ela cobre.
             piso=DATA_INICIO_PISO_DATE,
             buscar=buscar,
             **leitores_json(RESPOSTA),
@@ -658,80 +657,14 @@ class FalcaoScraper(HTTPScraper):
             data_do_item=data_juntada,
             nota_da_divisao=NOTA_DO_BLOQUEIO,
         )
-
-    @staticmethod
-    def _baixar_integral(
-        inp: InputListarDecisoesFalcao, busca: BuscaComTeto[dict], fim: str | None, *, retomada: Retomada | None = None,
-    ) -> list[dict]:
-        """A ``busca`` inteira, de ``data_juntada_inicio`` a ``fim``, por ``baixar_com_teto``.
-
-        A página 1 decide entre a divisão e o laço comum. Com ``retomada``, na
-        pasta do motor comum, pelo caminho da sessão que a começou.
-        """
-        return baixar_com_teto(busca, None, inp.data_juntada_inicio, fim, auto_chunk=True, retomada=retomada)
-
-    def _buscar_na_janela(self, inp: InputListarDecisoesFalcao) -> Callable[[str | None, str | None, int], dict]:
-        """``buscar`` da divisão: a página da busca restrita à janela, requisitada."""
-        return lambda inicio, fim, pagina: self._buscar_pagina(janela_da_busca(inp, inicio, fim), pagina)
-
-    def _buscar_gravando(
-        self, inp: InputListarDecisoesFalcao, destino: Path,
-    ) -> Callable[[str | None, str | None, int], dict]:
-        """``buscar`` da divisão sem checkpoint: a página 1 sai do disco, e cada página vai para ``destino``."""
-        arquivo_inicial = destino / f"{inp.colecao}_0001.json"
-        reaproveitada: dict | None = json.loads(arquivo_inicial.read_text(encoding="utf-8"))
-        arquivo_inicial.unlink()
-        recebidas = 0
-
-        def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
-            nonlocal recebidas, reaproveitada
-            if reaproveitada is not None:
-                # A divisão começa pela página 1 da busca como veio: ``inicio`` e ``fim`` de ``inp``.
-                dados, reaproveitada = reaproveitada, None
-            else:
-                dados = self._buscar_pagina(janela_da_busca(inp, inicio, fim), pagina)
-            recebidas += 1
-            # Seis dígitos mantêm a ordem dos nomes na ordem de chegada; ``_gravar_paginas`` os troca no fim.
-            gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
-            return dados
-
-        return buscar
-
-    def _abrir_coleta(
-        self, inp: InputListarDecisoesFalcao, primeira: int, arquivo: Path,
-    ) -> tuple[int, int, ConferenciaDePaginas]:
-        """Requisita e grava a primeira página e lê nela o total da busca."""
-        dados = self._buscar_pagina(inp, primeira)
-        # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
-        gravar_json(arquivo, dados)
-        total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
-        conferencia = ConferenciaDePaginas("Falcao", n_pags=total_paginas, n_resultados=total, itens="documentos")
-        if primeira <= total_paginas:
-            try:
-                _conferir(conferencia, primeira, dados)
-                if primeira == 1:
-                    exigir_pagina_cheia(
-                        total_paginas,
-                        RESPOSTA.n_itens(dados),
-                        resultados_por_pagina=inp.tamanho_pagina,
-                        tribunal="Falcao",
-                    )
-            except PaginaInesperadaError:
-                arquivo.unlink()
-                raise
-        return total, total_paginas, conferencia
-
-    def _primeira_pendente(self, alcancaveis: Paginas | None, tamanho_pagina: int) -> int | None:
-        """Menor página a requisitar, ou ``None`` se nenhuma das pedidas cabe no alcance."""
-        ultima = self._total_paginas(_ALCANCE, tamanho_pagina)
-        candidatas = range(1, ultima + 1) if alcancaveis is None else paginas_unicas(alcancaveis)
-        return min((p for p in candidatas if p <= ultima), default=None)
-
-    def _params(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        return build_pesquisa_params(inp, session_id=self.session_id, pagina=pagina)
+        return baixar_com_teto(
+            busca, None, inp.data_juntada_inicio, inp.data_juntada_fim,
+            auto_chunk=True, primeira=primeira, retomada=retomada,
+        )
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        resp = self._pedir_repetindo_a_falha_passageira(self._params(inp, pagina), pagina)
+        params = build_pesquisa_params(inp, session_id=self.session_id, pagina=pagina)
+        resp = self._pedir_repetindo_a_falha_passageira(params, pagina)
         # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
         # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
         return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
@@ -839,8 +772,3 @@ def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
     largura = max(4, len(str(len(paginas))))
     for numero, dados in enumerate(paginas, start=1):
         gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)
-
-
-def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
-    """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
-    conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(dados))

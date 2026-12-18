@@ -38,29 +38,26 @@ from ...utils.params import (
     converter_intervalo_usuario,
     fill_open_ended_dates,
     iter_date_windows,
+    juntar_janelas,
     ler_data_usuario,
     normalize_datas,
     normalize_pesquisa,
     pop_datas_canonicas,
     raise_on_extra_kwargs,
     recusar_paginas_na_divisao,
-    run_chunked_search,
     to_br_date,
     validate_intervalo_datas,
 )
 from .download import (
-    _CHROME_HEADERS,
-    _ESAJ_HEADERS,
-    baixar_cjsg_na_retomada,
     citar_pasta,
     download_cjsg_pages,
     fetch_cjsg_first_page,
+    headers_do_esaj,
 )
 from .forms import build_cjsg_form_body
 from .parse import (
     CJSG_RESULTADOS_POR_PAGINA,
     cjsg_ler_paginas,
-    cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
     parse_arvore,
@@ -209,39 +206,12 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     kwargs: dict,
     janelas_na_retomada: JanelasNaRetomada | None = None,
 ) -> pd.DataFrame | None:
-    """Orquestra a busca auto-chunked pelo limite de janela do eSAJ (#130).
+    """Divide a busca do eSAJ em janelas anuais, depois de validar os filtros uma única vez antes da divisão.
 
-    Consolida o boilerplate compartilhado entre :meth:`EsajSearchScraper.cjsg`
-    e :meth:`EsajCjpgScraper.cjpg`:
-
-    1. Pop ``auto_chunk`` (default ``True``) — se ``False``, retorna ``None``.
-    2. Normaliza as datas canonicas.
-    3. Se a janela cabe em :data:`ESAJ_JANELA_ANOS`, retorna ``None`` (caller cai no
-       caminho noop).
-    4. Pop das datas canonicas, monta ``extras`` (dates
-       nao-julgamento sniffadas) e valida o schema antes de qualquer janela:
-       ``extra_forbidden`` vira ``TypeError`` cedo, e a recusa do schema (o
-       limite de ``pesquisa`` do TJSP) chega ao usuario. Levantada dentro de
-       uma janela, seria engolida por :func:`run_chunked_search` como falha de
-       janela, e o usuario receberia ``ColetaParcialError`` "N de N janelas".
-    5. Constroi ``_fetch`` que delega de volta para ``method`` com
-       ``auto_chunk=False`` e os ``extras`` re-injetados em cada janela
-       (probe TJAC 2026-04: backend AND'a julgamento + publicacao).
-    6. Com ``retomada``, as janelas vão para as partes da pasta por
-       ``janelas_na_retomada`` (:class:`JanelasNaRetomada`), no lugar de
-       :func:`run_chunked_search`. O fim aberto (busca só com início) é o da
-       primeira sessão da pasta, e não hoje, e vai para o manifesto dela.
-
-    Returns:
-        ``None`` quando o chunking nao se aplica (auto_chunk=False ou
-            janela curta) — caller deve seguir o caminho noop. Caso contrario,
-            retorna o ``pd.DataFrame`` deduplicado.
-
-    Side effects:
-        Sempre remove ``auto_chunk`` de ``kwargs``. No caminho noop,
-        canonicaliza datas no proprio dicionario; quando o chunking dispara,
-        remove as datas ja absorvidas e os reinjeta nas chamadas
-        internas.
+    Remove ``auto_chunk`` de ``kwargs``. Se não houver divisão, devolve ``None``
+    e deixa as datas normalizadas para o download. Senão, cada janela recebe
+    os mesmos filtros de publicação. Com retomada, o fim aberto é o da
+    primeira sessão e cada janela grava numa parte da mesma pasta.
     """
     auto_chunk = kwargs.pop("auto_chunk", True)
     if not auto_chunk:
@@ -283,8 +253,8 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
         raise_on_extra_kwargs(exc, method_label)
         raise
 
+    recusar_paginas_na_divisao(paginas, max_anos=ESAJ_JANELA_ANOS)
     if janelas_na_retomada is not None and getattr(inp, "retomada", None) is not None:
-        recusar_paginas_na_divisao(paginas, max_anos=ESAJ_JANELA_ANOS)
         inp.registrar_fins_abertos({fim: sniff[fim] for fim in abertos})  # type: ignore[attr-defined]
         return janelas_na_retomada.baixar(inp, windows)
 
@@ -303,16 +273,7 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
         finally:
             _DENTRO_DA_DIVISAO.reset(dentro)
 
-    return run_chunked_search(
-        _fetch,
-        data_inicio=dj_i,
-        data_fim=dj_f,
-        dedup_key=dedup_key,
-        max_anos=ESAJ_JANELA_ANOS,
-        paginas=paginas,
-        rotulo="data_julgamento",
-        origem="O eSAJ",
-    )
+    return juntar_janelas(_fetch, windows, dedup_key)
 
 
 def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
@@ -323,16 +284,13 @@ def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.D
     de :func:`~juscraper.courts._esaj.parse.ler_diretorio` já traz o caminho
     absoluto dela; os demais o recebem numa nota.
     """
-    manter = False
     try:
-        return parse(path)
+        tabela = parse(path)
     except BaseException as erro:
-        manter = True
         citar_pasta(erro, path)
         raise
-    finally:
-        if not manter:
-            shutil.rmtree(path, ignore_errors=True)
+    shutil.rmtree(path, ignore_errors=True)
+    return tabela
 
 
 class EsajSearchScraper(HTTPScraper):
@@ -410,9 +368,8 @@ class EsajSearchScraper(HTTPScraper):
         vários pedidos: ``sleep_time`` separa pedidos, não itens. A espera é a
         de :class:`~juscraper.core.intervalo.IntervaloEntrePedidos`, por instância.
         """
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, headers=headers, perfil="documento", **kwargs)
+            return self._request_with_retry("GET", url, headers=headers_do_esaj(self), perfil="documento", **kwargs)
 
     # --- search template ------------------------------------------------
 
@@ -446,7 +403,7 @@ class EsajSearchScraper(HTTPScraper):
             input_cls: Schema pydantic do endpoint (``INPUT_CJSG`` /
                 ``INPUT_CJPG``), repassado ao auto-chunk.
             dedup_key: Coluna usada para deduplicar resultados cross-janela no
-                auto-chunk (``cd_acordao`` no cjsg, ``id_processo`` no cjpg).
+                auto-chunk (``cd_acordao`` no cjsg, ``cd_documento`` no cjpg).
             pesquisa: Termo de busca, repassado ao endpoint.
             paginas: Paginas 1-based; ``None`` busca todas.
             kwargs: Filtros do endpoint, ainda nao validados; com
@@ -601,8 +558,10 @@ class EsajSearchScraper(HTTPScraper):
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto. Backend: ``assuntosTreeSelection.values``
                   (CSV).
-                * ``comarca`` (int | str | None): ID interno da comarca. Backend:
-                  ``cdComarca`` (single-value, não aceita lista).
+                * ``comarca`` (int | str | None): ID interno da comarca (uma
+                  só, não aceita lista). No TJMS e no TJSP, é o ``id`` de
+                  nível 1 de ``listar_varas()``. Backend:
+                  ``dados.comarcas[0].cdComarca``.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Backend:
                   ``secoesTreeSelection.values`` (CSV).
@@ -835,17 +794,8 @@ class EsajSearchScraper(HTTPScraper):
         self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None
     ) -> str:
         """O download do cjsg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
-        body = self._build_cjsg_body(inp)
-        if retomada is not None:
-            return baixar_cjsg_na_retomada(scraper=self, inp=inp, body=body, retomada=retomada)
         return download_cjsg_pages(
-            scraper=self,
-            inp=inp,
-            body=body,
-            download_path=str(diretorio or self.download_path),
-            get_n_pags_callback=functools.partial(
-                cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
-            ),
+            scraper=self, inp=inp, body=self._build_cjsg_body(inp), diretorio=diretorio, retomada=retomada,
         )
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
@@ -900,8 +850,7 @@ class EsajSearchScraper(HTTPScraper):
                 f"{self.tribunal_name} nao expoe a arvore '{tree_key}'. "
                 f"Arvores disponiveis: {disponiveis}."
             )
-        headers = _CHROME_HEADERS if self.CJSG_CHROME_UA else _ESAJ_HEADERS
-        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers, perfil="arvore")
+        resp = self._request_with_retry("GET", f"{self.BASE_URL}{rel}", headers=headers_do_esaj(self), perfil="arvore")
         # Os endpoints *TreeSelect.do mandam UTF-8 no header (diferente das
         # paginas de resultado do cjsg, que sao latin-1). Respeita o header e,
         # se faltar charset, cai no sniff do chardet. Refs #228.
@@ -981,6 +930,16 @@ class EsajSearchScraper(HTTPScraper):
             >>> orgaos = tjac.listar_orgaos(grau="2")
         """
         return self._listar_arvore(f"orgaos_{grau}")
+
+    @staticmethod
+    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+        """A tabela que o download em lote (``baixar_acordaos``, ``baixar_sentencas``) recebe, com as ``colunas`` dele.
+
+        Aqui, como veio; o TJSP completa a do eproc, que não tem os códigos do eSAJ
+        (:class:`~juscraper.courts.tjsp.eproc.raspador.EprocTJSPMixin`).
+        """
+        del colunas  # o gancho do TJSP as usa
+        return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.

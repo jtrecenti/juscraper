@@ -3,7 +3,7 @@
 Ementas e sentenças citam as frases do aviso ("nenhum documento encontrado
 nos autos"). Um check que procura a frase no HTML inteiro lê a página de
 resultados como busca vazia, e o download para na primeira página sem aviso
-(CONTRIBUTING > Contagem de páginas e resultados em HTML). ``AvisoVazio``
+(docs/_dev/contagem-e-conferencia.md). ``AvisoVazio``
 restringe a frase ao contêiner do aviso; :meth:`AvisoVazio.presente` faz a
 checagem fora da contagem.
 

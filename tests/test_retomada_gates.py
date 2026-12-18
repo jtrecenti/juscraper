@@ -71,7 +71,7 @@ def test_todo_laco_comum_recebe_retomada():
     chamadas = {caminho: len(linhas) for caminho, linhas in achados_nos_raspadores(_sem_retomada).items()}
     esperadas = {caminho: n for caminho, (n, _) in EXCECOES.items()}
     assert chamadas == esperadas, (
-        "Laço comum sem retomada=: ligue a retomada no raspador (CONTRIBUTING > Retomada) "
+        "Laço comum sem retomada=: ligue a retomada no raspador (docs/_dev/retomada.md) "
         f"ou registre o motivo em EXCECOES. Chamadas sem retomada=: {chamadas}; em EXCECOES: {esperadas}"
     )
 
@@ -89,7 +89,7 @@ def test_todo_endpoint_que_faz_mais_de_uma_requisicao_aceita_retomada():
     )
     assert not sem, (
         "Endpoint sem retomada=: herde RetomadaMixin no schema e ligue o download por baixar_com_retomada "
-        f"(CONTRIBUTING > Retomada), ou registre o motivo em SEM_RETOMADA. {sem}"
+        f"(docs/_dev/retomada.md), ou registre o motivo em SEM_RETOMADA. {sem}"
     )
     ligados = sorted(
         f"{sigla}.{endpoint}"

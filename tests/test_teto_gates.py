@@ -1,6 +1,6 @@
 """Gate do teto de resultados: o que diz que a contagem parou sai da ``BuscaComTeto``.
 
-Regra (CONTRIBUTING > **Seleção de páginas** > **Definição de pronto da
+Regra (docs/_dev/paginacao.md > **Definição de pronto da
 paginação**, item 8, **Teto e divisão por data**): onde a contagem do portal
 para é o campo ``BuscaComTeto.teto_da_contagem``, e dele saem o texto "pelo
 menos N" (``BuscaComTeto.descrever``, ou ``descrever_contagem`` no laço próprio
@@ -29,7 +29,7 @@ não é contagem de resultados (``f"Aguarde pelo menos {minutos} minutos"``)
 também reprova: vai para ``EXCECOES_PELO_MENOS``, com o motivo. O gate do tipo
 apagado vê só o nome ``ContagemComTeto``: um tipo com os mesmos campos sob
 outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
-do CONTRIBUTING. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
+de docs/_dev/paginacao.md. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
 importado ou usado no módulo: a divisão chamada por outro nome (um
 ``getattr``, um alias de outro módulo) passa, e a revisão a recusa pelo item 8.
 """
@@ -39,7 +39,7 @@ import ast
 import itertools
 from typing import TypeGuard
 
-from tests._ast_do_pacote import achados_nos_raspadores, nome_de, nos_da_arvore
+from tests._ast_do_pacote import achados_nos_raspadores, fora_das_excecoes, nome_de, nos_da_arvore
 
 TIPO_APAGADO = "ContagemComTeto"
 
@@ -98,13 +98,7 @@ def test_sem_tipo_a_parte_para_a_contagem_no_teto():
 
 def test_pelo_menos_sai_da_busca_com_teto():
     """O "pelo menos" dos avisos sai de ``BuscaComTeto.descrever`` (ou ``descrever_contagem``)."""
-    contagem = achados_nos_raspadores(_linhas_com_pelo_menos)
-    # Também as exceções sem ocorrência: a que sobra sai da lista.
-    reprovados = {
-        rel: contagem.get(rel, [])
-        for rel in contagem.keys() | EXCECOES_PELO_MENOS.keys()
-        if len(contagem.get(rel, [])) != EXCECOES_PELO_MENOS.get(rel, (0, ""))[0]
-    }
+    reprovados = fora_das_excecoes(achados_nos_raspadores(_linhas_com_pelo_menos), EXCECOES_PELO_MENOS)
     assert not reprovados, (
         f'"pelo menos" montado à mão, ou exceção que não vale mais: {reprovados}. Use busca.descrever(total) ou, no '
         "laço próprio que não monta a busca, descrever_contagem(total, teto_da_contagem) (utils/busca_com_teto.py). "

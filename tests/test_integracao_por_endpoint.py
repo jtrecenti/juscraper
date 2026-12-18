@@ -5,7 +5,7 @@ Endpoint público é o que a tabela de cobertura lista para o raspador
 registrado em ``jus.scraper()``, sem os auxiliares (``auth``, ``listar_classes``
 e afins), sem as etapas ``*_download``/``*_parse`` e sem stub. Cada um precisa
 ser chamado por algum teste ``integration`` de ``tests/<nome>/`` ou estar em
-:data:`SEM_INTEGRACAO`, com o motivo. A regra está em ``CONTRIBUTING.md`` >
+:data:`SEM_INTEGRACAO`, com o motivo. A regra está em ``docs/_dev/integracao.md`` >
 **Estado-alvo da integração e definição de pronto**.
 
 A leitura é pela árvore sintática, como em ``tests/test_codigo_morto.py``: conta
@@ -201,7 +201,7 @@ def test_todo_endpoint_publico_tem_integracao_ou_esta_nas_excecoes():
     assert not faltando, (
         f"endpoints sem teste `integration` em tests/<nome>/: {faltando}. Escreva o teste ao vivo "
         "(uma página, filtro estreito, `paginas` explícito) ou ponha o endpoint em SEM_INTEGRACAO, com o motivo; "
-        "ver CONTRIBUTING.md > Estado-alvo da integração e definição de pronto."
+        "ver docs/_dev/integracao.md > Estado-alvo da integração e definição de pronto."
     )
 
 

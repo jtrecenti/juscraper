@@ -291,7 +291,7 @@ def _get_total_pages(html: str | HtmlElement) -> int:
 # component that no longer exists and the backend replies with an opaque,
 # unparseable partial-response, so every page past the first yields zero rows.
 # Discover it from the rendered results page instead, in cascade, as
-# ``CONTRIBUTING.md`` > **Contagem de páginas e resultados em HTML** asks for
+# ``docs/_dev/contagem-e-conferencia.md`` asks for
 # counts. The ``(?!\w)``
 # lookahead stops the match before ``dataTablePesquisa2`` (the second, distinct
 # results table) and ``dataTablePesquisa_data`` (the tbody), pinning the base id.

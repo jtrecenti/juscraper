@@ -53,7 +53,19 @@ def test_avisa_uma_vez_a_busca_que_chega_ao_primeiro_dia_de_eproc(tjsp, metodo, 
     mensagem = str(aviso.message)
     assert f"desde {inicio_do_eproc:%d/%m/%Y}" in mensagem
     assert f"o {metodo} do eSAJ não as traz" in mensagem
-    assert "#164" in mensagem
+    assert f'{metodo}(..., fonte="ambos")' in mensagem
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
+@pytest.mark.parametrize("fonte", ["eproc", "ambos"])
+@pytest.mark.parametrize("count_only", [False, True])
+def test_busca_que_vai_ao_eproc_nao_avisa(tjsp, mocker, metodo, fonte, count_only):
+    """Com ``fonte="eproc"`` ou ``"ambos"``, as decisões do eproc estão no resultado, e o aviso não sai."""
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=3)
+    assert _avisos(lambda: getattr(tjsp, metodo)(
+        data_julgamento_inicio="01/01/2025", data_julgamento_fim="30/11/2026", fonte=fonte, count_only=count_only,
+    )) == []
 
 
 @pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])

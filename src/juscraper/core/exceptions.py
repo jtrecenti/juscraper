@@ -6,9 +6,8 @@ quando todas as tentativas de retry esgotaram em status retryable (429/5xx).
 `HTTPSemanticError` é a base abstrata para casos de "HTTP-200 com página de erro"
 (captcha expirado, sessão inválida, formulário não submetido). Subclasses concretas
 ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** de
-``CLAUDE.md`` > **Arquitetura**. Página de erro não vira busca vazia: ver
-``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** >
-**Falha por linha**.
+``CONTRIBUTING.md`` > **Regras de todo PR**. Página de erro não vira busca vazia: ver
+``docs/_dev/falhas.md`` > **Falha por linha**.
 """
 from __future__ import annotations
 
@@ -492,8 +491,8 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
     pegando. Propaga em todo laço, como toda
     :class:`FalhaDeAutenticacaoError`: o token recusado vale para todo pedido
     seguinte. O 401 dos demais raspadores é a sessão que o portal abre (o
-    captcha do TJMG, a configuração da API do TJMT): vira a linha do item
-    (``http_401``) ou a coleta parcial, porque a chamada repetida abre outra.
+    captcha do TJMG): vira a linha do item (``http_401``) ou a coleta
+    parcial, porque a chamada repetida abre outra.
     """
 
     interrupcao = "do 401"

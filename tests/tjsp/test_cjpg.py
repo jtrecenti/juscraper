@@ -14,7 +14,7 @@ import pytest
 import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
-from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
+from juscraper.courts._esaj.cjpg_download import _TIMEOUT, cjpg_download
 from juscraper.courts._esaj.cjpg_parse import (
     cjpg_n_itens,
     cjpg_n_pags,
@@ -23,7 +23,6 @@ from juscraper.courts._esaj.cjpg_parse import (
     cjpg_parse_single,
 )
 from juscraper.courts.tjsp.client import TJSPScraper
-from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, load_sample_bytes, relogio_do_intervalo
 
 
@@ -62,8 +61,19 @@ _FORA_DE_RESULTADOS = {nome: corpo for nome, corpo in _SEM_CONTAGEM.items() if "
 
 @pytest.fixture(scope="module")
 def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
-    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
-    return tjsp.cjpg('direito', paginas=range(1, 3))
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura.
+
+    A busca tem milhões de sentenças: vazia, é o zero falso do portal, que
+    sobreviveu às consultas de ``tentativas_no_zero`` (#1089), e não um
+    defeito do teste que a usa.
+    """
+    resultado = tjsp.cjpg('direito', paginas=range(1, 3))
+    if resultado.empty:
+        pytest.fail(
+            "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.qmd, "
+            "\"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\"); repita mais tarde"
+        )
+    return resultado
 
 
 @pytest.mark.integration
@@ -308,7 +318,7 @@ class TestCJPGDownload1Based:
         mock.content = text.encode('utf-8')
         return mock
 
-    def _download_with_mocks(self, tmp_path, mocker, *, n_pags, paginas=None, sleep_time=0):
+    def _download_with_mocks(self, tmp_path, mocker, *, n_pags, sigla="tjsp", **opcoes):
         """Run the internal downloader while retaining its collaborators."""
         mock_session = MagicMock()
         r0_response = self._make_mock_response("<html>page1</html>")
@@ -320,15 +330,19 @@ class TestCJPGDownload1Based:
         )
         # Páginas falsas: a conferência de cada uma é testada com samples reais no contrato.
         mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_n_itens", return_value=10)
+        mocker.patch("juscraper.courts._esaj.cjpg_passadas.cjpg_n_itens", return_value=10)
         mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_chaves", return_value=[])
+        # As passadas contra o total anunciado têm contrato próprio (tests/_esaj/test_cjpg_passadas.py).
+        mocker.patch("juscraper.courts._esaj.cjpg_download.cjpg_n_results", return_value=n_pags * 10)
+        mocker.patch("juscraper.courts._esaj.cjpg_download.PassadasDoCjpg")
 
         path = cjpg_download(
             pesquisa="teste",
             session=mock_session,
-            u_base="https://esaj.tjsp.jus.br/",
+            u_base=f"https://esaj.{sigla}.jus.br/",
             download_path=str(tmp_path),
-            sleep_time=sleep_time,
-            paginas=paginas,
+            sleep_time=opcoes.pop("sleep_time", 0),
+            **opcoes,
         )
 
         saved_files = sorted(file.name for file in Path(path).iterdir())
@@ -452,9 +466,10 @@ class TestCJPGDownload1Based:
             ("juscraper.tjsp", "TJSP: páginas 0, 99 fora do intervalo 1-3"),
         ]
 
-    def test_aviso_sai_no_logger_do_tribunal_de_u_base(self, caplog):
+    def test_aviso_sai_no_logger_do_tribunal_de_u_base(self, tmp_path, mocker, caplog):
         with caplog.at_level(logging.WARNING, logger="juscraper.tjms"):
-            assert _normalize_pages(selecao_de_paginas([1, 5]), 2, "https://esaj.tjms.jus.br/") == [1]
+            _, files, *_ = self._download_with_mocks(tmp_path, mocker, n_pags=2, paginas=[1, 5], sigla="tjms")
+        assert files == ["cjpg_00001.html"]
 
         assert [(r.name, r.getMessage()) for r in caplog.records] == [
             ("juscraper.tjms", "TJMS: página 5 fora do intervalo 1-2"),

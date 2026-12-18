@@ -101,6 +101,11 @@ def cjpg_chaves(page_source: str | bytes | HtmlElement) -> list[str]:
     return [str(link.get("name")) for link in links if link is not None]
 
 
+def pagina_baixada(page_source: str | bytes | HtmlElement) -> bool:
+    """A página que chegou, e não a marca da que falhou em todas as tentativas (:data:`MARCA_PAGINA_NAO_BAIXADA`)."""
+    return css_first(parse_html(page_source), f"#{MARCA_PAGINA_NAO_BAIXADA}") is None
+
+
 def _codigos_inteiro_teor(nome: str | None) -> dict:
     """Os códigos do ``name`` do link de inteiro teor, ``cdProcesso-cdForo-nmAlias-cdDocumento``.
 

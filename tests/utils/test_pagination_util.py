@@ -27,6 +27,7 @@ from juscraper.utils.pagination import (
     menor_pagina,
     pagina_pedida,
     paginas_no_intervalo,
+    paginas_restantes,
     paginas_unicas,
     parse_page_number,
     recusar_alem_do_teto,
@@ -36,6 +37,17 @@ from juscraper.utils.pagination import (
 from tests._helpers import com_nota, relogio_do_intervalo
 
 P = selecao_de_paginas
+
+
+@pytest.mark.parametrize(("validas", "inicial", "esperadas"), [
+    ([3, 1, 2], 1, [3, 2]),
+    ([4, 2], 1, [4, 2]),
+    ([4, 2], 2, [4]),
+    ([1], 1, []),
+    ([], 1, []),
+])
+def test_download_em_arquivos_preserva_ordem_sem_repetir_a_inicial(validas, inicial, esperadas):
+    assert list(paginas_restantes(validas, inicial, descricao=None)) == esperadas
 
 
 def test_selector_and_regex_match():
@@ -573,6 +585,13 @@ class TestTeto:
         assert len(recwarn) == 0
         with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega as 3 primeiras"):
             assert _baixar_com(None, 5, teto=3)[1] == [1, 2, 3]
+
+    def test_teto_1_no_singular(self):
+        """O teto de uma página (o eproc do TJSP) não sai "as 1 primeiras páginas"."""
+        with pytest.raises(ValueError, match=r"TJXX: o portal só entrega a primeira página de uma busca, e foi pedida"):
+            recusar_alem_do_teto(P([2]), 1, tribunal="TJXX")
+        with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega a primeira página;"):
+            assert _baixar_com(None, 5, teto=1)[1] == [1]
 
     def test_recusar_alem_do_teto_aceita_none(self):
         recusar_alem_do_teto(None, 3, tribunal="TJXX")

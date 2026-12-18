@@ -6,7 +6,7 @@ import requests
 from juscraper.core.anti_bot import BROWSER_HEADERS
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
-from juscraper.core.http import USER_AGENT, RequestFn
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
@@ -42,7 +42,7 @@ SITE_URL = "https://juris.tjro.jus.br"
 # firewall aceita; ``Origin`` e ``Accept`` são os da página. O raspador os põe
 # na sessão (``TJROScraper._configure_session``).
 CJSG_HEADERS = {
-    "User-Agent": f"{BROWSER_HEADERS['User-Agent']} {USER_AGENT}",
+    "User-Agent": f"{BROWSER_HEADERS['User-Agent']} {USER_AGENT_DO_JUSCRAPER}",
     "Accept": "application/json, text/plain, */*",
     "Origin": SITE_URL,
     "Referer": SITE_URL + "/",

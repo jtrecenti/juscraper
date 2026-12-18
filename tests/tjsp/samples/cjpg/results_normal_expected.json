@@ -30,8 +30,8 @@
         "vara": "2ª Vara Cível",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "6159ae9f2e6a4ad931d8e6775459aef26521912963e0ef109c0e635a1626bff2",
-          "tamanho": 10742
+          "sha256": "013ee57a1a8dd9f5ed35c6a9aed672c25514d3fce374528a2816cd67c06ab6ab",
+          "tamanho": 10712
         }
       },
       {
@@ -48,8 +48,8 @@
         "vara": "5ª Vara Cível",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "9e0a1e98e6df4983f41d9a20c335f110d55b4fd74972d7eb67afd29b3d6f0741",
-          "tamanho": 5601
+          "sha256": "2063c15b115a5fde611a18d5c7728f247d0933276e171338b89c1f371306197d",
+          "tamanho": 5551
         }
       },
       {
@@ -66,8 +66,8 @@
         "vara": "2ª Vara",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "6679812939068237f32b4bac85771e784691e4088292f55cd69da35b0f9dc89f",
-          "tamanho": 1350
+          "sha256": "c8b22b187cd2815f12067bde3461da7deb4cc1dba46bbe2f684c74aca9629d42",
+          "tamanho": 1355
         }
       },
       {
@@ -84,8 +84,8 @@
         "vara": "2ª Vara Cível",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "3e296d00cb05fbd802b9118bf8974644120eb2f20e85cc7117cea6e704be4233",
-          "tamanho": 10922
+          "sha256": "efd350cc41750492483bfd48d5b63aa3116f2927abba3ab023fc10a58c0548a1",
+          "tamanho": 10898
         }
       },
       {
@@ -102,8 +102,8 @@
         "vara": "2ª Vara Cível",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "cd82a5a86377cf641baff48f572f32c97767fe90c6fc982281cc46e3e6757cee",
-          "tamanho": 10551
+          "sha256": "aa1e8878635fea53dbfb4da932dd5328d2715595c3a91118b693a521ec2aed69",
+          "tamanho": 10525
         }
       },
       {
@@ -120,8 +120,8 @@
         "vara": "Vara Única",
         "data_disponibilizacao": "21/04/2026",
         "decisao": {
-          "sha256": "1bf647bb0529a2090322fed41289e4bae7c94f0c7de55e3dd1c70c62c91f1e2b",
-          "tamanho": 5171
+          "sha256": "cb235ee151581bfd657233752207798149b737d2794af13f63d9023888b1177e",
+          "tamanho": 5141
         }
       },
       {
@@ -138,8 +138,8 @@
         "vara": "Vara Única",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "7f63df7e02165cb91fab999f507940b78757e40cac170db0ac741d2ee4987929",
-          "tamanho": 8419
+          "sha256": "c2117d79be583aa47aafbd8b446ce716b88d4a6da467ed1c5db65eb88ca63919",
+          "tamanho": 8427
         }
       },
       {
@@ -156,8 +156,8 @@
         "vara": "4ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "8cf7594e2ecd3308e090d0d26c993d12b00c82c372157704d8c4110575bef40b",
-          "tamanho": 10593
+          "sha256": "f18c0d7eb0b71b76dcea685fee8c43494207d653d4f3836813a3b152f8c4a3c7",
+          "tamanho": 10585
         }
       },
       {
@@ -174,8 +174,8 @@
         "vara": "Vara Única",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "e9cbc013778c9be20fd520e528091fcf1ab76555d4452f5778f1c2bf15151711",
-          "tamanho": 10877
+          "sha256": "f46a6842281719c35fa43bcdc74c34006d8f758fbd0ea2e806da138ea633174d",
+          "tamanho": 10849
         }
       },
       {
@@ -192,8 +192,8 @@
         "vara": "2ª Vara",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "0b0fcdbafd0b278547a832fc0e1e18341f635038ae4b836a45224c9183b60df4",
-          "tamanho": 11895
+          "sha256": "fb816c2a60c3872446b76c35be2eac61c90ce6d27df2edcbd95770010b0ca60c",
+          "tamanho": 11883
         }
       }
     ]
@@ -229,8 +229,8 @@
         "vara": "1ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "cbf2ca843446123ea535b468898830eccd6eaa7a63352f6bc25d923d7515177b",
-          "tamanho": 11359
+          "sha256": "98618d5d526dea7ab779ab81e75b1ebb6eeca721debcf6695a87284a4c204036",
+          "tamanho": 11309
         }
       },
       {
@@ -247,8 +247,8 @@
         "vara": "1ª Vara",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "542cd0b283d93fe86ec5e6fa24152f17a7ed35154b97e4d7e8c8df8b2b76c9ea",
-          "tamanho": 12436
+          "sha256": "7c27e85384099555ccf6378e307cfeb506208c36fe0bd50e8af2f89fa096907f",
+          "tamanho": 12426
         }
       },
       {
@@ -265,8 +265,8 @@
         "vara": "1ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "2519942baab1b61a28e9d7c911b8889046631b63cf71ded87a5b97f5b442186e",
-          "tamanho": 5380
+          "sha256": "990ca842c91b8c52a416ac695428b43a46516b49f78831f5a6ab2a664fcd691e",
+          "tamanho": 5347
         }
       },
       {
@@ -283,8 +283,8 @@
         "vara": "1ª Vara",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "4c54ee9527eb8bffd47beaa76943577e1dad413c6b61a3d8065cf252cdea66f6",
-          "tamanho": 26328
+          "sha256": "f3d873372ec217088ebf9c6e1a5445ba159d8bccebda50d6f1968d6e7657eaa5",
+          "tamanho": 26288
         }
       },
       {
@@ -301,8 +301,8 @@
         "vara": "2ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "ce877b9323b8647de7904050691a6d376611eab9385e91e8af00f024d792d5a2",
-          "tamanho": 5958
+          "sha256": "c3e9e9543b7fb5bdb733dc0f3d8c345a6b80f989409e81852b4b0d67bdb312cd",
+          "tamanho": 5942
         }
       },
       {
@@ -319,8 +319,8 @@
         "vara": "2ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "bcd81bdad8a1685c1e264358b669bba3e38c37662cc1f2536830094b4de13d21",
-          "tamanho": 9424
+          "sha256": "20b4029ef8e1b11aaf62a5ca53d239d1bd9816315ddfe2838cf2f0ac81b6f4d4",
+          "tamanho": 9406
         }
       },
       {
@@ -337,8 +337,8 @@
         "vara": "1ª Vara da Fazenda Pública",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "e76437de20b756ef0e325f36df7fb7fe04965e5f7741db25ad1597061c455aa5",
-          "tamanho": 4458
+          "sha256": "a1e79f8de59ad9fa8be4384a1c47f54d65191797b25092fdc23515e700334a04",
+          "tamanho": 4448
         }
       },
       {
@@ -355,8 +355,8 @@
         "vara": "2ª Vara da Fazenda Pública",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "2fc85463b55a67f4d18df0310b722ed456b636575541ee2df8ef4210b1e50f18",
-          "tamanho": 16628
+          "sha256": "588d953de224d3c79db192521d1cba1ad256924b450cfc4eae1cd92114635681",
+          "tamanho": 16754
         }
       },
       {
@@ -373,8 +373,8 @@
         "vara": "1ª Vara Cível",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "192cf0860fa503c0788d958d8e115e309c161a2a8cbaf6c974b1f92241b02d6f",
-          "tamanho": 14192
+          "sha256": "4bb89b8e5c3ba945f08efefbbdc47c15b8568bb4de8596aae4379e8e564e1e8a",
+          "tamanho": 14178
         }
       },
       {
@@ -391,8 +391,8 @@
         "vara": "2ª Vara da Fazenda Pública",
         "data_disponibilizacao": "20/04/2026",
         "decisao": {
-          "sha256": "f5a125d81341cdb03e0fb168953ceee023d6f3a556b0b4be2a9c5537b1e69901",
-          "tamanho": 16335
+          "sha256": "06001ebe7454c55f2e334ab5dac76234efc16a458898f55fb91a9f135da5d148",
+          "tamanho": 16311
         }
       }
     ]
