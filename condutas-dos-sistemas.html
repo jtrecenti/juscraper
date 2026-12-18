@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -729,9 +729,10 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>TJES:</strong> a opção “busca exata” do formulário põe o termo entre aspas. O campo próprio de busca exata que o servidor também aceita zera qualquer busca, inclusive de uma palavra só: “dano moral” dava 0, contra 1.508 entre aspas (17/12/2026). O juscraper põe o termo entre aspas.</li>
 <li><strong>Falcão (Justiça do Trabalho):</strong> o filtro “tem ementa” só aceita <code>S</code> ou <code>N</code>; “verdadeiro” (<code>true</code>) dá zero. A busca só nas ementas também dá zero se não vier junto com “tem ementa = S”, como o site a envia (17/12/2026: 0 contra 6.282). O juscraper envia os dois como o site.</li>
 <li><strong>DataJud:</strong> o nome do órgão julgador casa com qualquer palavra do nome. “Vara Unica de Rodrigues Alves”, no TJAC, em março de 2024, trazia 4.629 dos 5.595 processos do mês, de vários órgãos; pedido como expressão, 60, todos do órgão (17/12/2026). O juscraper pede o nome como expressão.</li>
+<li><strong>Campos que o servidor ignora:</strong> no TJBA, o campo das decisões monocráticas (com ele desligado, vinham os mesmos 7.912 resultados; as monocráticas só vêm desligando os acórdãos); no TJPA, o tipo de busca e o campo onde procurar (qualquer valor, até um inventado, dá o mesmo total, e o termo é procurado na ementa e no inteiro teor); no TJRR, a espécie da decisão, que o formulário não tem mais; e, no TJES, a jurisdição na busca de 1º grau, que o core das sentenças não tem e que vira busca no texto (17/12/2026). O juscraper não oferece esses filtros.</li>
 <li><strong>TJRR:</strong> o servidor só guarda o relator escolhido quando a escolha chega pela chamada que o formulário faz a cada clique na caixa do relator, antes da busca. O relator enviado só com a busca é ignorado: em 17/12/2026, “dano moral” no 1º semestre de 2025 trazia as mesmas 54 páginas de acórdãos com e sem o relator, 3 de 20 linhas dele na primeira página; com a chamada antes, 7 páginas, 20 de 20 linhas dele. O juscraper faz essa chamada antes da busca.</li>
 </ul>
-<p><em>Fontes:</em> <code>src/juscraper/courts/tjrn/schemas.py</code>, <code>src/juscraper/courts/trf3/cjsg_download.py</code>, <a href="https://github.com/jtrecenti/juscraper/pull/475">#475</a>, <a href="https://github.com/jtrecenti/juscraper/issues/1098">#1098</a>, <code>src/juscraper/courts/_esaj/pessoas.py</code>; <a href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJPB, TJRN, TJBA, TJES, Falcão e DataJud); <a href="https://github.com/jtrecenti/juscraper/pull/1129">#1129</a> (TJRR).</p>
+<p><em>Fontes:</em> <code>src/juscraper/courts/tjrn/schemas.py</code>, <code>src/juscraper/courts/trf3/cjsg_download.py</code>, <a href="https://github.com/jtrecenti/juscraper/pull/475">#475</a>, <a href="https://github.com/jtrecenti/juscraper/issues/1098">#1098</a>, <code>src/juscraper/courts/_esaj/pessoas.py</code>; <a href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJPB, TJRN, TJBA, TJPA, TJES, TJRR, Falcão e DataJud); <a href="https://github.com/jtrecenti/juscraper/pull/1129">#1129</a> (TJRR).</p>
 </section>
 </section>
 <section id="respostas-que-mudam" class="level2">
