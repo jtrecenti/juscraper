@@ -196,9 +196,9 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
 
 
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
-# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
-# id de cada documento (TJSC, TJPI e STM).
-_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA, ``chave`` do TJPE) e, nos HTML,
+# o trecho antes do id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash", "chave"})
 _ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
 
 
