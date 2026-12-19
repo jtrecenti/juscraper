@@ -27,13 +27,11 @@ pytestmark = pytest.mark.parametrize("metodo", list(CHAVE))
 
 
 def _patch_pipeline(mocker, metodo, parse_side_effect=None):
-    """Mock do download (path) + parse (DataFrame) + ``shutil.rmtree`` do ``metodo``.
+    """Mock de ``_<metodo>_baixar`` (path), do parse (DataFrame) e de ``shutil.rmtree``.
 
-    O mesmo mock faz o ``_<metodo>_download`` da busca numa janela só e o
-    ``_<metodo>_baixar`` de cada janela da busca dividida.
+    O ``_<metodo>_baixar`` baixa a janela única e cada janela da busca dividida, com a entrada validada.
     """
-    download = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
-    mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", new=download)
+    download = mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value="/fake/path")
     if parse_side_effect is None:
         mocker.patch.object(TJSPScraper, f"_{metodo}_parse", return_value=pd.DataFrame({CHAVE[metodo]: ["x"]}))
     else:
@@ -55,13 +53,15 @@ def test_auto_chunk_false_long_window_raises(tmp_path, metodo):
 
 def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker, metodo):
     download = _patch_pipeline(mocker, metodo)
+    publico = mocker.spy(TJSPScraper, f"_{metodo}_download")  # a janela única não volta ao pipeline do download
 
     df = _consultar(tmp_path, metodo, data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-12-31")
 
     assert download.call_count == 1
-    assert download.call_args.kwargs["data_julgamento_inicio"] == "01/01/2024"
-    assert download.call_args.kwargs["data_julgamento_fim"] == "31/12/2024"
-    assert "auto_chunk" not in download.call_args.kwargs
+    assert publico.call_count == 0
+    inp = download.call_args.args[0]
+    assert (inp.data_julgamento_inicio, inp.data_julgamento_fim) == ("01/01/2024", "31/12/2024")
+    assert inp.auto_chunk is True  # sai de kwargs antes do schema: a identidade da retomada não muda com ele
     assert list(df[CHAVE[metodo]]) == ["x"]
 
 
@@ -98,7 +98,7 @@ def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker, metod
     )
 
     download.assert_called_once()
-    assert download.call_args.kwargs["paginas"] == range(1, 3)
+    assert download.call_args.args[0].paginas == range(1, 3)
     assert list(df[CHAVE[metodo]]) == ["x"]
 
 

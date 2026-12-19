@@ -271,7 +271,7 @@ def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
 
 @responses.activate
 def test_ambos_com_paginas_alem_da_primeira_e_recusado_antes_do_esaj(tjsp, mocker):
-    esaj = mocker.patch.object(EsajSearchScraper, "_run_search")
+    esaj = mocker.patch.object(EsajSearchScraper, "_executar_busca")
     with pytest.raises(ValueError, match="TJSP eproc"):
         tjsp.cjsg(fonte="ambos", paginas=2, **DIVISAO)
     esaj.assert_not_called()
@@ -371,7 +371,7 @@ def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjs
 @responses.activate
 def test_ambos_junta_as_duas_fontes_sem_tirar_repetidas(tjsp, mocker):
     do_esaj = pd.DataFrame({"processo": ["1000000-00.2026.8.26.0100"], "cd_acordao": ["1"]})
-    mocker.patch.object(EsajSearchScraper, "_run_search", return_value=do_esaj)
+    mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=do_esaj)
     _responder("cjsg/eproc_colegio_recursal.html")
     df = tjsp.cjsg(fonte="ambos", **COLEGIO)
     assert len(df) == 39
@@ -381,18 +381,20 @@ def test_ambos_junta_as_duas_fontes_sem_tirar_repetidas(tjsp, mocker):
 
 @responses.activate
 def test_ambos_soma_as_contagens(tjsp, mocker):
-    mocker.patch.object(EsajSearchScraper, "_run_search", return_value=5)
+    mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=5)
     _responder("cjsg/eproc_colegio_recursal.html")
     assert tjsp.cjsg(fonte="ambos", count_only=True, **COLEGIO) == 43
 
 
 @responses.activate
 def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
-    esaj = mocker.patch.object(EsajSearchScraper, "_run_search", return_value=pd.DataFrame({"cd_acordao": ["1"]}))
+    esaj = mocker.patch.object(
+        EsajSearchScraper, "_executar_busca", return_value=pd.DataFrame({"cd_acordao": ["1"]}),
+    )
     _responder("cjsg/eproc_colegio_recursal.html")
     pasta = tmp_path / "coleta"
     tjsp.cjsg(fonte="ambos", retomada=str(pasta), **COLEGIO)
-    assert esaj.call_args.kwargs["kwargs"]["retomada"] == str(pasta / "esaj")
+    assert esaj.call_args.args[1].retomada == pasta / "esaj"
     assert (pasta / "eproc" / BANCO).is_file()
 
 
@@ -438,6 +440,99 @@ def test_ambos_com_retomada_em_outro_dia_cobre_o_mesmo_intervalo_nas_duas_fontes
     assert all("01%2F12%2F2026" in corpo for corpo in no_esaj)
     assert parse_qs(str(no_eproc[0].request.body), keep_blank_values=True)["dtDecisaoFim"] == ["01/12/2026"]
     assert set(df["fonte"]) == {"esaj", "eproc"}
+
+
+@pytest.mark.parametrize("busca", [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")], ids=["cjpg", "cjsg"])
+@pytest.mark.parametrize("com_retomada", [False, True], ids=["sem-retomada", "com-retomada"])
+def test_ambos_sem_data_fim_emite_aviso_do_fim_aberto_uma_vez(tjsp, mocker, tmp_path, busca, com_retomada):
+    """TJSP ``fonte="ambos"`` sem ``data_julgamento_fim`` valida uma vez e emite um único aviso do fim aberto."""
+    metodo, chave = busca
+    _no_dia(mocker, datetime(2026, 12, 1, 12, tzinfo=UTC))
+    mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value=str(tmp_path / "esaj"))
+    mocker.patch.object(TJSPScraper, f"_{metodo}_parse", return_value=pd.DataFrame({chave: ["0"]}))
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
+    extras: dict[str, Any] = {"retomada": str(tmp_path / "coleta")} if com_retomada else {}
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        getattr(tjsp, metodo)("plano de saúde", fonte="ambos", data_julgamento_inicio="01/11/2026", **extras)
+
+    abertos = [str(aviso.message) for aviso in avisos if "data_julgamento_fim" in str(aviso.message)]
+    assert len(abertos) == 1
+    assert "01/12/2026" in abertos[0]
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
+def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, tmp_path, metodo):
+    """``count_only=True`` e ``*_download`` com ``fonte="ambos"`` sem fim também validam e avisam uma única vez."""
+    _no_dia(mocker, datetime(2026, 12, 1, 12, tzinfo=UTC))
+    mocker.patch.object(TJSPScraper, f"_{metodo}_count_only", return_value=2)
+    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=3)
+    mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value=str(tmp_path / "esaj"))
+    mocker.patch.object(TJSPScraper, "_baixar_no_eproc", return_value=[])
+
+    with warnings.catch_warnings(record=True) as avisos_count:
+        warnings.simplefilter("always")
+        total = getattr(tjsp, metodo)(
+            "plano de saúde", fonte="ambos", paginas=1, count_only=True, data_julgamento_inicio="01/11/2026",
+        )
+    assert total == 5
+    abertos_count = [str(a.message) for a in avisos_count if "data_julgamento_fim" in str(a.message)]
+    assert len(abertos_count) == 1
+    assert sum("paginas e ignorado" in str(a.message) for a in avisos_count) == 1
+
+    with warnings.catch_warnings(record=True) as avisos_dl:
+        warnings.simplefilter("always")
+        getattr(tjsp, f"{metodo}_download")(
+            "plano de saúde", fonte="ambos", diretorio=tmp_path, data_julgamento_inicio="01/11/2026",
+        )
+    abertos_dl = [str(a.message) for a in avisos_dl if "data_julgamento_fim" in str(a.message)]
+    assert len(abertos_dl) == 1
+
+
+@pytest.mark.parametrize("fonte", ["esaj", "ambos"])
+def test_auto_chunk_nao_muda_a_identidade_da_pasta_do_esaj(tjsp, mocker, tmp_path, fonte):
+    """A mesma busca, com e sem ``auto_chunk=False``, retoma a mesma pasta: o eSAJ tira o flag antes do schema."""
+    baixar = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value=str(tmp_path / "esaj"))
+    mocker.patch.object(TJSPScraper, "_cjpg_parse", return_value=pd.DataFrame({"cd_documento": ["0"]}))
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    pasta = str(tmp_path / "coleta")
+
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, auto_chunk=False, **DATAS_DO_DIA)
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, **DATAS_DO_DIA)  # sem PastaRecusadaError
+
+    assert [chamada.args[0].auto_chunk for chamada in baixar.call_args_list] == [True, True]
+
+
+def test_ambos_preserva_max_passadas_e_recusa_janela_longa_sem_auto_chunk(tjsp, mocker, tmp_path):
+    """``_entrada_do_esaj`` preserva campos ``exclude=True`` e o limite de 1 ano sem ``auto_chunk`` segue valendo."""
+    baixar = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value=str(tmp_path / "esaj"))
+    mocker.patch.object(TJSPScraper, "_cjpg_parse", return_value=pd.DataFrame({"cd_documento": ["0"]}))
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
+
+    tjsp.cjpg("usucapião", fonte="ambos", max_passadas=5, tentativas_no_zero=2, **DATAS_DO_DIA)
+    inp = baixar.call_args.args[0]
+    assert inp.max_passadas == 5
+    assert inp.tentativas_no_zero == 2
+
+    with pytest.raises(ValueError, match="no máximo 1 ano"):
+        tjsp.cjsg(
+            "dano moral",
+            fonte="ambos",
+            auto_chunk=False,
+            data_julgamento_inicio="01/01/2022",
+            data_julgamento_fim="31/12/2024",
+        )
+    with pytest.raises(ValueError, match="no máximo 1 ano"):
+        tjsp.cjsg_download(
+            "dano moral",
+            fonte="ambos",
+            diretorio=tmp_path,
+            data_julgamento_inicio="01/01/2022",
+            data_julgamento_fim="31/12/2024",
+        )
 
 
 @pytest.mark.parametrize(("metodo", "chave"), [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")])
@@ -495,11 +590,11 @@ def test_download_e_parse_do_eproc(tjsp, tmp_path):
 
 @responses.activate
 def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
-    def baixar_no_esaj(_self, *_args, diretorio, **_kwargs):
+    def baixar_no_esaj(_self, _inp, _retomada, diretorio=None):
         Path(diretorio).mkdir(parents=True)
         return str(diretorio)
 
-    mocker.patch.object(EsajCjpgScraper, "_cjpg_download", autospec=True, side_effect=baixar_no_esaj)
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_baixar", autospec=True, side_effect=baixar_no_esaj)
     mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     _responder("cjpg/eproc_resultados.html")
     pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **DATAS_DO_DIA))

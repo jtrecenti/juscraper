@@ -12,7 +12,6 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 from tests.tjsp.test_cjsg_auto_chunk_contract import _patch_pipeline
 
 
@@ -76,26 +75,25 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 # ``_inicio=01/01/1990``) e emite ``UserWarning``.
 
 
-def test_cjpg_so_data_inicio_deixa_o_fim_aberto_para_o_download(tmp_path, mocker):
-    """Só ``data_julgamento_inicio`` numa janela só: ``cjpg_download`` recebe o fim aberto.
+def test_cjpg_so_data_inicio_completa_o_fim_e_avisa_uma_vez(tmp_path, mocker):
+    """Só ``data_julgamento_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez.
 
-    O pipeline do download o completa com hoje (ou com o fim da primeira
-    sessão da pasta de ``retomada``), avisa uma vez e o leva ao manifesto da
-    pasta. O auto-chunk só o completa para decidir as janelas, sem aviso.
+    O fim completado vai ao ``fins_abertos`` da entrada, que o leva ao manifesto da pasta de ``retomada``.
     """
     download = _patch_pipeline(mocker, "cjpg")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)
-        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
-        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
+    abertos = [aviso for aviso in avisos if "'data_julgamento_fim' não foi informada" in str(aviso.message)]
+    assert len(abertos) == 1
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert kwargs["data_julgamento_inicio"] == "01/04/2026"
-    assert kwargs["data_julgamento_fim"] is None
+    inp = download.call_args.args[0]
+    assert inp.data_julgamento_inicio == "01/04/2026"
+    assert inp.data_julgamento_fim is not None
+    assert inp.fins_abertos == {"data_julgamento_fim": inp.data_julgamento_fim}
 
 
 def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):
