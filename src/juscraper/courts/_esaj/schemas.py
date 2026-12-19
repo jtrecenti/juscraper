@@ -39,8 +39,20 @@ from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
-from .cjpg_download import TENTATIVAS_NO_ZERO
-from .cjpg_passadas import MAX_PASSADAS
+
+# Os defaults do cjpg moram aqui, no schema que os confere; o download os importa daqui.
+MAX_PASSADAS = 3
+"""Passadas pela busca, contando a primeira, por padrão (``max_passadas``).
+
+Na medição de #1089, uma de três perdeu decisões.
+"""
+
+TENTATIVAS_NO_ZERO = 5
+"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
+
+Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
+até cinco vezes, com pausas crescentes de 30 s.
+"""
 
 
 class FiltrosComunsEsajMixin(BaseModel):

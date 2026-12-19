@@ -21,7 +21,9 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
-from .download import MAX_TAMANHO_PAGINA
+
+# Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
+MAX_TAMANHO_PAGINA = 40
 
 
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
