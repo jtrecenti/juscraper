@@ -20,7 +20,7 @@ from juscraper.courts.tjpe.schemas import InputCJSGTJPE
     ids=lambda criterio: next(iter(criterio)),
 )
 def test_tjpe_aceita_cada_criterio_sozinho(criterio):
-    """Cada critério sozinho trouxe acórdãos no portal (01/12/2026; ``relator`` e ``assunto`` com valores do dropdown).
+    """Cada critério sozinho basta ao schema; os valores de ``relator``, ``classe`` e ``assunto`` o download confere.
 
     Uma data só basta ao schema: o pipeline completa a outra antes da requisição.
     """
@@ -33,9 +33,17 @@ def test_tjpe_aceita_cada_criterio_sozinho(criterio):
     ids=["nada", "espacos", "tipo", "meio_tramitacao"],
 )
 def test_tjpe_recusa_a_busca_sem_criterio(kwargs):
-    """Sem termo nem filtro, ou só com o meio de tramitação, o portal responde "Nenhum documento encontrado".
-
-    Medido em 30/11 e 01/12/2026; o meio de tramitação sozinho, também no navegador.
-    """
+    """Sem termo nem filtro, ou só com o tipo ou o meio, a busca traz o acervo inteiro (a contagem para no teto)."""
     with pytest.raises(ValidationError, match="TJPE cjsg: informe ao menos um de"):
         InputCJSGTJPE(**{"pesquisa": "", **kwargs})
+
+
+def test_tjpe_pesquisa_de_100_caracteres_passa_e_de_101_nao():
+    """A API responde HTTP 500 à pesquisa de 101 caracteres (18/12/2026)."""
+    InputCJSGTJPE(pesquisa="a" * 100)
+    with pytest.raises(ValidationError, match="até 100 caracteres"):
+        InputCJSGTJPE(pesquisa="a" * 101)
+
+
+def test_tjpe_meio_em_branco_e_os_dois_meios():
+    assert InputCJSGTJPE.model_validate({"pesquisa": "dano", "meio_tramitacao": "  "}).meio_tramitacao is None

@@ -43,8 +43,6 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import com_novas_tentativas
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjpe import download as tjpe_download
-from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_dos_meios
 from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
@@ -55,10 +53,8 @@ from juscraper.courts.tjsp.eproc.parse import PaginaDoEproc
 from juscraper.courts.tjsp.eproc.parse import ler_tabela as eproc_ler_tabela
 from tests._amostras_de_falha import (
     ENCERRA,
-    JUNTA,
     LINHA,
     NOVA_TENTATIVA,
-    PARCIAL,
     SOBE,
     UMA_TENTATIVA,
     Ponto,
@@ -72,11 +68,6 @@ from tests._amostras_de_falha import (
 )
 
 LOG = logging.getLogger("juscraper.testes.matriz")
-
-
-def esperado_nos_meios(exc: BaseException) -> str:
-    """Os meios do TJPE: o ``ColetaParcialError`` de um meio é juntado ao do laço (linha da tabela); o resto, página."""
-    return JUNTA if isinstance(exc, ColetaParcialError) else esperado_na_pagina(exc)
 
 
 def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
@@ -264,40 +255,6 @@ def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 
-class _InputDosMeios:
-    meio_tramitacao = None
-    tipo_decisao = "acordaos"
-    pesquisa = "dano"
-
-    def model_copy(self, update: dict[str, Any]) -> SimpleNamespace:
-        return SimpleNamespace(**{"tipo_decisao": self.tipo_decisao, "pesquisa": self.pesquisa, **update})
-
-
-def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A busca do 1º meio traz uma página; a do 2º levanta ``exc``."""
-    primeiro = MEIOS_DE_TRAMITACAO[0]
-
-    def cjsg_download(inp: Any, **_kwargs: object) -> list[str]:
-        if inp.meio_tramitacao == primeiro:
-            return ["<html>pagina</html>"]
-        raise exc
-
-    monkeypatch.setattr(tjpe_download, "cjsg_download", cjsg_download)
-    monkeypatch.setattr(tjpe_download, "cjsg_parse", lambda *_args, **_kwargs: pd.DataFrame({"x": [1]}))
-    try:
-        cjsg_download_dos_meios(_InputDosMeios(), request_fn=Mock(), sleep_time=0)  # type: ignore[arg-type]
-    except BaseException as erro:
-        if erro is exc:
-            return SOBE
-        # Antes do PARCIAL: o de dentro também é a causa do novo, e o JUNTA diz mais.
-        if isinstance(exc, ColetaParcialError) and isinstance(erro, ColetaParcialError):
-            return JUNTA
-        if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:
-            return PARCIAL
-        raise
-    return "voltou sem erro"
-
-
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
     celula = css_first(parse_html('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>'), "td")
@@ -431,7 +388,6 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
-    "courts/tjpe/download.py:cjsg_download_dos_meios": Ponto(esperado_nos_meios, _meios_do_tjpe),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),

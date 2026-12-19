@@ -399,11 +399,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         "o core pje1g não tem o campo, e o valor vira busca no texto (#1127); deprecar e expor `comarca` "
         "é decisão pendente (P4)"
     ),
-    **dict.fromkeys(
-        ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
-        "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
-        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
-    ),
     "tjpr.cjsg.incluir_corte_idh": (
         "filtra no parse, sem ir ao portal; conferido ao vivo em 17/12/2026 (#1127); falta o teste ao vivo"
     ),

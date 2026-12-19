@@ -22,7 +22,7 @@ def recusar_alem_do_teto(paginas: Paginas | None, teto: int, *, tribunal: str) -
     """Levanta se alguma página pedida passa de ``teto``, a última que o portal entrega.
 
     É o significado único de "página além do teto do portal" (TJBA, TJMT,
-    TJPA, TJPB, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
+    TJPA, TJPB, TJPE, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
     responde com erro ou repete a última página. ``range`` crescente não é
     percorrido. Com ``paginas=None``, quem baixa avisa e para no teto (ver o
     ``teto`` de :func:`baixar_paginas_pedidas`).
