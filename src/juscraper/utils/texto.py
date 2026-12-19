@@ -1,7 +1,7 @@
 """Remoção de acentos, transliteração para ASCII e chave de comparação de texto, sem dependência externa."""
 
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import TypeVar
 
 _V = TypeVar("_V")
@@ -210,7 +210,7 @@ def chave_de_comparacao(texto: str) -> str:
 
 
 def valores_da_lista(
-    digitados: list[str],
+    digitados: Sequence[str],
     opcoes: Mapping[str, _V],
     *,
     ausentes: Callable[[list[str]], str],

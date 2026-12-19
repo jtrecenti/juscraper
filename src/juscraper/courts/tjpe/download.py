@@ -76,7 +76,7 @@ _ORDEM = "dataJulgamento,desc"
 _RESPOSTA = RespostaJson(("total",), ("jurisprudencias",), "chave")
 # Na página remontada decisão por decisão (:func:`remontar_pagina`), as
 # posições na busca (1-based) das decisões que a API não serve.
-PULADAS = "puladas"
+_PULADAS = "puladas"
 
 # Filtros conferidos na lista de opções do formulário: com um valor fora dela,
 # a API responde zero decisões sem erro (relator "Fulano de Tal", 18/12/2026).
@@ -160,7 +160,7 @@ def remontar_pagina(
     decisão (``size=1``, a ``sleep_time`` uma da outra), até a última posição
     dela ou até a primeira posição além do total. A decisão que falha fica de
     fora, com ``UserWarning`` que diz a posição dela na busca, e entra em
-    :data:`PULADAS`; a conferência da página a conta como decisão da página
+    :data:`_PULADAS`; a conferência da página a conta como decisão da página
     (:class:`_BuscaTJPE`).
 
     Args:
@@ -172,14 +172,15 @@ def remontar_pagina(
         janela: A janela de datas da busca, para o aviso.
 
     Returns:
-        A página, com as decisões que vieram, o ``total`` da última delas e as posições puladas.
+        A página, com as decisões que vieram, o ``total`` da última delas e a posição pulada.
 
     Raises:
         RetryExhaustedError: Uma segunda decisão da página falha (a API fora
-            do ar, e não uma decisão), ou nenhuma falha (``falha``, que então
-            não se explica por uma decisão).
+            do ar, e não uma decisão), uma decisão falha fora de HTTP 500, ou
+            nenhuma falha (``falha``, que então não se explica por uma decisão).
     """
-    remontada: dict = {"jurisprudencias": [], PULADAS: []}
+    remontada: dict = {"jurisprudencias": []}
+    pulada: int | None = None
     intervalo = IntervaloEntrePedidos()
     intervalo.marcar_pedido()
     inicio = (pagina - 1) * RESULTS_PER_PAGE + 1
@@ -188,23 +189,29 @@ def remontar_pagina(
             with intervalo.pedido(sleep_time):
                 avulsa = pedir_decisao(posicao)
         except RetryExhaustedError as exc:
-            if exc.status_code != 500 or remontada[PULADAS]:
+            if exc.status_code != 500 or pulada is not None:
                 raise
-            remontada[PULADAS].append(posicao)
+            pulada = posicao
             continue
         if "total" in avulsa:
             remontada["total"] = avulsa["total"]
         if not avulsa["jurisprudencias"]:
             break
         remontada["jurisprudencias"] += avulsa["jurisprudencias"]
-    if not remontada[PULADAS]:
+    if pulada is None:
         raise falha
-    for posicao in remontada[PULADAS]:
-        avisar(
-            f"TJPE cjsg: a API não serve a decisão {posicao} da busca{janela} (página {pagina}): toda página que a "
-            "contém responde HTTP 500 (\"Erro ao processar a consulta.\"), também pedida sozinha. Ela ficou de fora, "
-            f"e as outras {len(remontada['jurisprudencias'])} decisões da página vieram uma por vez."
-        )
+    remontada[_PULADAS] = [pulada]
+    n_outras = len(remontada["jurisprudencias"])
+    outras = (
+        f"as outras {n_outras} decisões da página vieram uma por vez"
+        if n_outras
+        else "a página não tinha outras decisões"
+    )
+    avisar(
+        f"TJPE cjsg: a API não serve a decisão {pulada} da busca{janela} (página {pagina}): toda página que a "
+        f'contém responde HTTP 500 ("Erro ao processar a consulta."), também pedida sozinha. Ela ficou de fora, '
+        f"e {outras}."
+    )
     return remontada
 
 
@@ -218,12 +225,12 @@ class _BuscaTJPE(BuscaComTeto[dict]):
     def n_itens(self, pagina: dict) -> int | None:
         """As decisões da página, com as puladas."""
         n_itens = super().n_itens(pagina)
-        return None if n_itens is None else n_itens + len(pagina.get(PULADAS, ()))
+        return None if n_itens is None else n_itens + len(pagina.get(_PULADAS, ()))
 
     def itens_da_pagina(self, pagina: dict) -> tuple[int, list[Hashable]] | None:
         """As decisões da página, com as puladas, e as chaves das que vieram."""
         lidos = super().itens_da_pagina(pagina)
-        return None if lidos is None else (lidos[0] + len(pagina.get(PULADAS, ())), lidos[1])
+        return None if lidos is None else (lidos[0] + len(pagina.get(_PULADAS, ())), lidos[1])
 
 
 def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> InputCJSGTJPE:
