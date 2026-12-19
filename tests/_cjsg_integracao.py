@@ -120,11 +120,12 @@ class FiltrosDePessoaEsaj:
 
     def test_filtro_relator(self, scraper: EsajSearchScraper) -> None:
         """A página 1 traz só o relator pedido, e dois relatores (de pessoas diferentes) somam os dois totais."""
-        _conferir_relator(
+        conferir_filtro_de_lista(
             partial(
                 scraper.cjsg, "dano moral",
                 data_julgamento_inicio=INICIO_DE_PESSOAS, data_julgamento_fim=FIM_DE_PESSOAS,
             ),
+            "relator",
             self.relatores,
         )
 
@@ -142,30 +143,34 @@ class FiltrosDePessoaEsaj:
         assert juizes.loc[juizes["id"] == id_juiz, "nome"].tolist() == [nome_juiz]
 
 
-def _conferir_relator(buscar: Callable[..., Any], relatores: tuple[tuple[str, str], tuple[str, str]]) -> None:
-    """Dois relatores somam os dois totais, e a página 1 traz só o primeiro.
+def conferir_filtro_de_lista(buscar: Callable[..., Any], filtro: str, itens: tuple[tuple[Any, str], ...]) -> None:
+    """Dois itens do ``filtro`` somam os dois totais, e a página 1 do primeiro traz só ele.
 
-    ``buscar`` é o ``cjsg`` ou o ``cjpg`` com o termo e a janela já postos.
-    Conta antes de buscar, e a busca para na página 1.
+    ``buscar`` é o ``cjsg`` ou o ``cjpg`` com o termo e a janela já postos;
+    ``itens`` são pares (id, nome na coluna de mesmo nome que o filtro). Com
+    um item só, não há soma a conferir. Conta antes de buscar, e a busca para
+    na página 1: com o filtro ignorado, a soma falha sem baixar o tribunal inteiro.
     """
-    (id_1, nome_1), (id_2, _) = relatores
-    n_1, n_2 = int(buscar(relator=id_1, count_only=True)), int(buscar(relator=id_2, count_only=True))
-    assert n_1 > 0
-    assert n_2 > 0
-    assert int(buscar(relator=[id_1, id_2], count_only=True)) == n_1 + n_2
-    df = buscar(relator=id_1, paginas=1)
-    assert set(df["relator"]) == {nome_1}
+    ids = [id_ for id_, _ in itens]
+    totais = [int(buscar(**{filtro: id_}, count_only=True)) for id_ in ids]
+    assert all(totais)
+    if len(ids) > 1:
+        assert int(buscar(**{filtro: ids}, count_only=True)) == sum(totais)
+    (id_1, nome_1), *_ = itens
+    assert set(buscar(**{filtro: id_1}, paginas=1)[filtro].dropna()) == {nome_1}
 
 
 def conferir_relator_do_cjpg(
     scraper: EsajCjpgScraper, relatores: tuple[tuple[str, str], tuple[str, str]], inicio: str, fim: str,
 ) -> None:
-    """O ``relator`` do ``cjpg`` (o magistrado), como em :func:`_conferir_relator`, e o id na lista de primeiro grau.
+    """O ``relator`` do ``cjpg`` (o magistrado), por :func:`conferir_filtro_de_lista`, e o id na lista de primeiro grau.
 
     ``relatores`` são dois pares (id de ``listar_relatores(grau="1")``, nome na coluna ``relator``).
     """
-    _conferir_relator(
-        partial(scraper.cjpg, "dano moral", data_julgamento_inicio=inicio, data_julgamento_fim=fim), relatores,
+    conferir_filtro_de_lista(
+        partial(scraper.cjpg, "dano moral", data_julgamento_inicio=inicio, data_julgamento_fim=fim),
+        "relator",
+        relatores,
     )
     (id_1, nome_1), _ = relatores
     magistrados = scraper.listar_relatores(grau="1")
@@ -180,8 +185,8 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
     """
 
     raspador: ClassVar[type[EsajSearchScraper]]
-    comarca: ClassVar[tuple[int, str]]
-    """Id de uma comarca no ``cjsg`` e o nome que a coluna ``comarca`` traz."""
+    comarcas: ClassVar[tuple[tuple[int, str], ...]]
+    """Uma ou duas comarcas com acórdãos na janela: (id do popup de comarca do ``cjsg``, nome na coluna ``comarca``)."""
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -202,16 +207,12 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
         assert len(df) > 0
 
     def test_filtro_comarca(self, scraper: EsajSearchScraper) -> None:
-        """A busca com ``comarca`` traz só essa comarca (#1098: ia o estado inteiro)."""
-        id_comarca, nome = self.comarca
-        df = scraper.cjsg(
-            "dano moral",
-            comarca=id_comarca,
-            data_julgamento_inicio="01/01/2025",
-            data_julgamento_fim="31/03/2025",
-            paginas=1,
+        """Uma comarca traz só ela (#1098: ia o estado inteiro), e duas somam os dois totais."""
+        conferir_filtro_de_lista(
+            partial(scraper.cjsg, "dano moral", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/03/2025"),
+            "comarca",
+            self.comarcas,
         )
-        assert set(df["comarca"].dropna()) == {nome}
 
 
 class AcordaoPorCodigoEsaj:

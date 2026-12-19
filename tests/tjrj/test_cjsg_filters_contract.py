@@ -96,3 +96,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     busca = corpo_form_enviado(responses.calls[1].request)
     assert "ctl00$ContentPlaceHolder1$chkAcordao" not in busca
     assert "ctl00$ContentPlaceHolder1$chkEmentario" not in busca
+    # Os campos dos filtros conferidos ao vivo (#1127), com os valores dos testes de integração.
+    assert busca["ctl00$ContentPlaceHolder1$chkDecMon"] == "on"
+    assert busca["ctl00$ContentPlaceHolder1$cmbCompetencia"] == "2"
+    assert busca["ctl00$ContentPlaceHolder1$hfCodOrgs"] == "12290"

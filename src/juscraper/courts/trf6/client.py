@@ -15,7 +15,6 @@ from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
-import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
@@ -31,7 +30,7 @@ from ...core.failures import (
     linha_com_colunas,
     linhas_de_processos,
 )
-from ...core.http import timeout_em_tupla, timeout_valido
+from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination import exigir_pagina
@@ -122,7 +121,7 @@ class TRF6Scraper(BaseScraper):
                 f"recebido {timeout!r}"
             )
         super().__init__("TRF6")
-        self.session = requests.Session()
+        self.session = nova_sessao()
         self.session.headers.update(HEADERS)
         self.set_verbose(verbose)
         self.set_download_path(download_path)

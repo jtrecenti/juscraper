@@ -6,21 +6,12 @@ from typing import ClassVar, Literal
 
 from pydantic import field_validator, model_validator
 
-from ...core.avisos import avisar
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
 from ...utils.params import exigir_algum_criterio
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
 """Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
-
-# Valores sem acento que a docstring do ``tipo`` indicava até dezembro de 2026 e
-# que o portal não reconhece: mapeados para o valor do formulário, com aviso.
-_TIPO_SEM_ACENTO = {
-    "Acordao": "Acórdão",
-    "Decisao Terminativa": "Decisão Terminativa",
-    "Sumula": "Súmula",
-}
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -44,7 +35,7 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     # O portal compara o valor exato: sem acento, devolve 0 resultados sem
-    # erro (17/12/2026). Ver ``_TIPO_SEM_ACENTO``.
+    # erro (17/12/2026). Por isso o ``Literal`` recusa os valores sem acento.
     tipo: TipoTJPI | None = None
     relator: str | None = None
     classe: str | None = None
@@ -53,17 +44,7 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     @field_validator("tipo", mode="before")
     @classmethod
     def _tipo_do_formulario(cls, valor: object) -> object:
-        if not isinstance(valor, str):
-            return valor
-        valor = unicodedata.normalize("NFC", valor)
-        if novo := _TIPO_SEM_ACENTO.get(valor):
-            avisar(
-                f'tipo="{valor}" está obsoleto: o portal só reconhece o valor com acento, '
-                f'tipo="{novo}". O juscraper o troca por ora; passe o valor com acento.',
-                DeprecationWarning,
-            )
-            return novo
-        return valor
+        return unicodedata.normalize("NFC", valor) if isinstance(valor, str) else valor
 
     @model_validator(mode="after")
     def _exige_termo(self) -> InputCJSGTJPI:

@@ -43,6 +43,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
     repetir_resolve,
 )
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.courts._trf.download import SessaoRenovadaExpiradaError
 
 
@@ -74,6 +75,7 @@ AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "Timeout": lambda: requests.ReadTimeout("sem resposta"),
     "ConnectionError": lambda: requests.ConnectionError("conexão recusada"),
     "PaginaInesperadaError": lambda: PaginaInesperadaError("outra página", tribunal="TJXX", etapa="busca"),
+    "CompressaoNaoSuportadaError": lambda: CompressaoNaoSuportadaError("https://portal.exemplo/c", "br", ("br",)),
     "EntradaInvalidaError": lambda: EntradaInvalidaError("número fora do formato"),
     "JSONDecodeError": lambda: requests.JSONDecodeError("Expecting value", "<html>", 0),
     "KeyError": lambda: KeyError("campo"),

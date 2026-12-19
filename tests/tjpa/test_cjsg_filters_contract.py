@@ -1,11 +1,14 @@
 """Filter-propagation contract for TJPA cjsg."""
 
 import pandas as pd
+import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjpa.exceptions import FiltroDeDataIncompletoWarning
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._helpers import corpo_json_enviado, load_sample
 
@@ -23,12 +26,12 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         match=[json_params_matcher(build_cjsg_payload(
             InputCJSGTJPA(
                 pesquisa="dano moral",
-                relator="FULANO DE TAL",
-                orgao_julgador_colegiado="1a Turma",
-                classe="Apelacao",
-                assunto="Dano moral",
-                origem=["tribunal de justica"],
-                tipo=["acordao"],
+                relator="LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
+                orgao_julgador_colegiado="2ª Turma de Direito Privado",
+                classe="APELAÇÃO CÍVEL",
+                assunto="Perdas e Danos",
+                origem=["turmas recursais dos juizados especiais"],
+                tipo=["acórdão"],
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
                 data_publicacao_inicio="2024-02-01",
@@ -43,12 +46,12 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     df = jus.scraper("tjpa").cjsg(
         "dano moral",
         paginas=1,
-        relator="FULANO DE TAL",
-        orgao_julgador_colegiado="1a Turma",
-        classe="Apelacao",
-        assunto="Dano moral",
-        origem=["tribunal de justica"],
-        tipo=["acordao"],
+        relator="LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
+        orgao_julgador_colegiado="2ª Turma de Direito Privado",
+        classe="APELAÇÃO CÍVEL",
+        assunto="Perdas e Danos",
+        origem=["turmas recursais dos juizados especiais"],
+        tipo=["acórdão"],
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         data_publicacao_inicio="2024-02-01",
@@ -64,16 +67,16 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         # O servidor ignora os dois; vão com os valores padrão do front.
         "queryType": "free",
         "queryScope": "ementa",
-        "origem": ["tribunal de justica"],
-        "tipo": ["acordao"],
+        "origem": ["turmas recursais dos juizados especiais"],
+        "tipo": ["acórdão"],
         "page": 0,
         "size": 25,
         "sortBy": "datapublicacao",
         "sortOrder": "asc",
-        "relator": "FULANO DE TAL",
-        "orgaoJulgadorColegiado": "1a Turma",
-        "classe": "Apelacao",
-        "assunto": "Dano moral",
+        "relator": "LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
+        "orgaoJulgadorColegiado": "2ª Turma de Direito Privado",
+        "classe": "APELAÇÃO CÍVEL",
+        "assunto": "Perdas e Danos",
         "dataJulgamentoInicio": "2024-01-01",
         "dataJulgamentoFim": "2024-03-31",
         "dataPublicacaoInicio": "2024-02-01",
@@ -121,3 +124,90 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+def _responder_vazio() -> None:
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample("tjpa", "cjsg/no_results.json"),
+        status=200,
+        content_type="application/json",
+    )
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor", "com_acento"),
+    [
+        ("tipo", ["acordao"], "acórdão"),
+        ("tipo", ["decisao monocratica"], "decisão monocrática"),
+        ("origem", ["tribunal de justica do estado do para"], "tribunal de justiça do estado do pará"),
+    ],
+)
+@responses.activate
+def test_cjsg_tipo_e_origem_sem_acento_levantam_com_o_valor_do_portal(campo, valor, com_acento):
+    """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026), que a docstring indicava como padrão."""
+    with pytest.raises(ValidationError, match=f'com acento: "{com_acento}"'):
+        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
+
+    assert not responses.calls
+
+
+@responses.activate
+def test_cjsg_tipo_e_origem_com_maiusculas_passam_sem_aviso(mocker):
+    """O portal ignora maiúsculas; o valor vai como o catálogo o escreve, sem aviso."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
+
+    jus.scraper("tjpa").cjsg(
+        "dano moral", paginas=1, tipo=["Decisão Monocrática"], origem=["Turmas Recursais dos Juizados Especiais"],
+    )
+
+    corpo = corpo_json_enviado(responses.calls[0].request)
+    assert corpo["tipo"] == ["decisão monocrática"]
+    assert corpo["origem"] == ["turmas recursais dos juizados especiais"]
+
+
+@pytest.mark.parametrize(("campo", "valor"), [("tipo", ["sentença"]), ("origem", ["turmas recursais"])])
+@responses.activate
+def test_cjsg_tipo_e_origem_fora_do_catalogo_levantam(campo, valor):
+    """Valor fora do catálogo dá 0 resultados sem erro no portal: levanta antes do pedido."""
+    with pytest.raises(ValidationError, match="Valores aceitos"):
+        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_cjsg_so_monocraticas_julgadas_desde_2023_levanta(metodo):
+    """No índice, as monocráticas desde 2022 têm julgamento em 01/01/1970: a busca volta vazia (18/12/2026)."""
+    with pytest.raises(ValidationError, match="data_documento"):
+        getattr(jus.scraper("tjpa"), metodo)(
+            "dano moral", paginas=1, tipo=["decisão monocrática"], data_julgamento_inicio="01/03/2024",
+            data_julgamento_fim="31/03/2024",
+        )
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize(
+    ("filtros", "trecho"),
+    [
+        ({"data_julgamento_inicio": "2018-03-01"}, "monocráticas"),
+        ({"tipo": ["acórdão", "decisão monocrática"], "data_julgamento_fim": "2018-03-31"}, "monocráticas"),
+        ({"tipo": ["decisão monocrática"], "data_julgamento_inicio": "2022-12-31"}, "monocráticas"),
+        ({"tipo": ["acórdão"], "data_publicacao_inicio": "2024-03-01"}, "publicação"),
+    ],
+)
+def test_filtro_de_data_que_deixa_decisoes_de_fora_avisa(filtros, trecho):
+    """O filtro de julgamento deixa de fora as monocráticas sem a data no índice; o de publicação, a maior parte."""
+    with pytest.warns(FiltroDeDataIncompletoWarning, match=trecho):
+        InputCJSGTJPA(pesquisa="dano moral", **filtros)
+
+
+def test_filtro_de_julgamento_so_de_acordaos_nao_avisa(recwarn):
+    """Os acórdãos têm a data de julgamento no índice: o filtro não deixa nenhum de fora."""
+    InputCJSGTJPA(pesquisa="dano moral", tipo=["acórdão"], data_julgamento_inicio="2024-03-01")
+
+    assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, FiltroDeDataIncompletoWarning)]
