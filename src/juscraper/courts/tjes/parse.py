@@ -4,6 +4,7 @@ from typing import Final
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
+from juscraper.utils.cnj import format_cnj
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -92,6 +93,38 @@ _CAMPOS_POR_CORE = {
 }
 
 
+# Segmento ``J.TR`` do CNJ do TJES (Justiça Estadual, tribunal 08).
+_SEGMENTO_TJES: Final = "808"
+
+
+def _digito_verificador_confere(cnj: str) -> bool:
+    """Diz se o CNJ de 20 dígitos tem o dígito verificador certo (módulo 97, Resolução CNJ 65/2008)."""
+    return 98 - int(cnj[:7] + cnj[9:] + "00") % 97 == int(cnj[7:9])
+
+
+def _cnj_sem_zeros_a_esquerda(numero: object) -> object:
+    """Formata o CNJ que a base da Turma Recursal manda sem os zeros à esquerda.
+
+    ``145275020158080545`` sai ``0014527-50.2015.8.08.0545``. Completar com
+    zeros só vale quando o número completado é do TJES (``J.TR`` ``8.08``) e o
+    dígito verificador confere: o número antigo dos Juizados (``17320118831275``)
+    completado passa no dígito, mas cai no ``J.TR`` ``8.83``. Fora disso, e no
+    número com o dígito errado na própria fonte, o valor segue como veio.
+    """
+    if not isinstance(numero, str) or not numero.isdigit() or len(numero) > 20:
+        return numero
+    completo = numero.zfill(20)
+    if completo[13:16] != _SEGMENTO_TJES or not _digito_verificador_confere(completo):
+        return numero
+    return format_cnj(completo)
+
+
+# Coluna -> normalização do valor, nos cores cujo campo não vem no formato das outras bases.
+_NORMALIZACAO_POR_CORE = {
+    "turma_recursal_legado": {"processo": _cnj_sem_zeros_a_esquerda},
+}
+
+
 def _campos_do_core(core: str) -> dict[str, str]:
     """Campo de origem -> coluna canônica nas páginas do ``core``."""
     return _CAMPOS_POR_CORE.get(core, _CAMPOS_PADRAO)
@@ -108,7 +141,10 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
         Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
             as colunas canônicas vêm dos campos próprios do core (ver
             ``_CAMPOS_POR_CORE``), e a data é ``data_julgamento`` (mais
-            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
+            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. No
+            ``turma_recursal_legado``, ``processo`` vem no formato CNJ
+            (``0014527-50.2015.8.08.0545``), completado com os zeros à esquerda
+            que o portal tira; o número que não é CNJ do TJES sai como veio. A
             busca sem resultado traz as colunas do core consultado.
     """
     linhas: list[dict] = []
@@ -116,10 +152,15 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     # a busca vazia também as trazer; sem página, valem as de ``core_sem_pagina``.
     colunas: dict[str, None] = {}
     for pagina in resultados_brutos:
-        campos = _campos_do_core(pagina.get("core_used"))
+        core = pagina.get("core_used")
+        campos = _campos_do_core(core)
         colunas |= dict.fromkeys(campos.values())
-        documentos = pagina.get("docs", [])
-        linhas.extend(_normalizar_documento(documento, campos) for documento in documentos)
+        normalizacoes = _NORMALIZACAO_POR_CORE.get(core, {})
+        for documento in pagina.get("docs", []):
+            linha = _normalizar_documento(documento, campos)
+            for coluna, normalizar in normalizacoes.items():
+                linha[coluna] = normalizar(linha.get(coluna))
+            linhas.append(linha)
     colunas = colunas or dict.fromkeys(_campos_do_core(core_sem_pagina).values())
 
     principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]

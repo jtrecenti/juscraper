@@ -114,7 +114,10 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 ``pje1g``, usar :meth:`cjpg`).
 
         Returns:
-            Uma linha por decisão.
+            Uma linha por decisão. No core ``turma_recursal_legado``, o portal
+                manda ``processo`` sem os zeros à esquerda; ele sai no formato
+                CNJ, completado, quando o número completado é do TJES e o dígito
+                verificador confere, e como veio nos demais casos.
 
         Examples: Exemplo
             >>> import juscraper as jus
