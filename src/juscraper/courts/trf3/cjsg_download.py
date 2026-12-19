@@ -30,7 +30,7 @@ import requests
 
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.http import RequestFn
+from ...core.http import RequestFn, nova_sessao
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
@@ -80,17 +80,9 @@ DATA_TIPO = {"publicacao": "0", "julgamento": "1"}
 # com a conexão pendurada, sem resposta; com User-Agent e Accept de navegador,
 # mesmo sem os Sec-Fetch-*, a aba respondeu em 0,2 s. Os Sec-Fetch-* completam
 # o perfil de navegador, sem efeito medido isoladamente. São os de
-# :data:`~juscraper.core.anti_bot.BROWSER_HEADERS`, menos ``Accept-Encoding`` e
-# ``Connection`` (ficam os do ``requests``) e com a navegação vinda do próprio
-# portal (``Sec-Fetch-Site: same-origin``).
-CJSG_HEADERS: dict[str, str] = {
-    **{
-        chave: valor
-        for chave, valor in BROWSER_HEADERS.items()
-        if chave not in ("Accept-Encoding", "Connection")
-    },
-    "Sec-Fetch-Site": "same-origin",
-}
+# :data:`~juscraper.core.anti_bot.BROWSER_HEADERS`, com a navegação vinda do
+# próprio portal (``Sec-Fetch-Site: same-origin``).
+CJSG_HEADERS: dict[str, str] = {**BROWSER_HEADERS, "Sec-Fetch-Site": "same-origin"}
 
 
 #: Nota do timeout na abertura da busca (``GET`` da aba ou ``POST``) feita sem o TLS de navegador.
@@ -112,7 +104,7 @@ def build_cjsg_session() -> requests.Session:
     O timeout da abertura da busca sem o extra leva :data:`NOTA_SEM_TLS`
     (:func:`cjsg_download_manager`).
     """
-    session = requests.Session()
+    session = nova_sessao()
     session.headers.update(CJSG_HEADERS)
     if tls_navegador_disponivel():
         montar_tls_navegador(session, [BASE_URL])

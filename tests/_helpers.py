@@ -35,6 +35,7 @@ import pytest
 import requests
 import responses
 import yaml
+from pydantic import ValidationError
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -195,9 +196,9 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
 
 
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
-# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
-# id de cada documento (TJSC, TJPI e STM).
-_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA, ``chave`` do TJPE) e, nos HTML,
+# o trecho antes do id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash", "chave"})
 _ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
 
 
@@ -504,16 +505,19 @@ PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a grava
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
 
-def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: str) -> None:
+def registrar_rota_acordao(
+    tribunal: str, cenario: str, base_url: str, cposg: str, *, samples: Path = _SAMPLES_ROOT
+) -> None:
     """Registra no ``responses`` as páginas gravadas por ``capture_acordao_samples``.
 
     Cada arquivo de ``tests/<tribunal>/samples/acordao/<cenario>/`` vira a
     resposta da URL que o gerou, com os parâmetros conferidos. Página ``n`` de
     movimentações casa com o cursor gravado na página ``n - 1``. A resposta
     do ``verificarAcessoMovimentacao.do`` com a janela de senha sai com o 403
-    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`.
+    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`. ``samples`` troca a pasta ``tests/`` de onde
+    as páginas saem (o teste que as altera antes).
     """
-    pasta = _SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario
+    pasta = samples / tribunal / "samples" / "acordao" / cenario
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
@@ -552,6 +556,27 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
                     content_type=html,
                 )
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
+
+
+def registrar_rotas_acordao_por_numero(tribunal: str, base_url: str, cposg: str, cenarios: dict[str, str]) -> None:
+    """Registra vários cenários de :func:`registrar_rota_acordao`, com a busca escolhida pelo número.
+
+    ``cenarios`` leva cada número CNJ ao seu cenário. Cada cenário registra o
+    próprio ``search.do``; aqui eles dão lugar a um por número, que devolve o
+    ``search.html`` do cenário daquele número.
+    """
+    for cenario in cenarios.values():
+        registrar_rota_acordao(tribunal, cenario, base_url, cposg)
+    busca = f"{base_url}{cposg}search.do"
+    for resposta in [r for r in responses.mock.registered() if r.url == busca]:
+        responses.mock.remove(resposta)
+    for cnj, cenario in cenarios.items():
+        responses.add(
+            responses.GET, busca,
+            body=(_SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario / "search.html").read_bytes(),
+            content_type="text/html;charset=UTF-8",
+            match=[matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
+        )
 
 
 class PortalComTeto:
@@ -798,8 +823,8 @@ def servidor_local(
 ) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
-    É o servidor de socket local da suíte (regra em CONTRIBUTING.md > **Tests**
-    > **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
+    É o servidor de socket local da suíte (regra em docs/_dev/testes.md >
+    **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
     lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura
@@ -937,14 +962,20 @@ _DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DAT
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
     """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
 
-    Se todas as buscas aceitas vierem vazias, devolve a última. Se o tribunal
-    recusar todos os filtros, propaga o último TypeError para o xfail do release.
+    Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
+    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte, e também o
+    que recusa as duas datas juntas (``ValidationError``) porque o portal tem
+    um intervalo de datas só, como o TJRR. Se recusar todos, propaga o último
+    erro para o xfail do release.
     """
     resultado = None
     for filtros in _DATE_FILTER_SETS:
         try:
             tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
-        except TypeError as exc:
+        except (TypeError, ValidationError) as exc:
+            # A recusa de valor só vale para o conjunto com as duas datas; nos outros, é regressão.
+            if isinstance(exc, ValidationError) and filtros is not _DATE_FILTER_SETS[0]:
+                raise
             erro = exc
             continue
         resultado = filtros, tabelas

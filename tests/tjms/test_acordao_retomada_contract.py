@@ -21,7 +21,7 @@ from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _c
 
 def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
     """O PDF do acórdão; com uma exceção no ``body``, o pedido dele a levanta."""
-    match = [query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO})]
+    match = [query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO, "casChecked": "true"})]
     if isinstance(body, BaseException):
         responses.add_callback(responses.GET, GET_ARQUIVO, callback=levantar(body), match=match)
     else:

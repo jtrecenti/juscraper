@@ -1,0 +1,140 @@
+# Schemas pydantic
+
+Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md` > **Antes de mexer em**.
+
+## Onde ficam os modelos
+
+- `src/juscraper/schemas/cjsg.py`: `SearchBase` para busca textual e `OutputCJSGBase` para o resultado. `SearchBase` herda paginação e não inclui filtros de data, pois nem todo tribunal os suporta.
+- `src/juscraper/schemas/mixins.py`: contratos compartilhados de paginação, datas e relatoria. Compor apenas os mixins aplicáveis ao endpoint; filtros não suportados devem ser rejeitados por `extra="forbid"`, e não por `NotImplementedError` no downloader, que `tests/test_notimplemented_so_em_stub.py` só aceita em stub.
+- `src/juscraper/schemas/consulta.py` — `CnjInputBase` (`id_cnj: str | list[str]`), `OutputCnjConsultaBase` para cpopg/cposg/JusBR.
+- `src/juscraper/courts/_<familia>/schemas.py`: schemas compartilhados pela família, sujeitos à **Regra de generalização** de `CONTRIBUTING.md` > **Regras de todo PR**.
+- `src/juscraper/courts/<xx>/schemas.py` / `aggregators/<yy>/schemas.py` — um arquivo por tribunal/agregador com Input/Output de todos os endpoints.
+
+## Campos comuns entre endpoints da mesma família
+
+Quando dois endpoints da mesma família aceitam os mesmos filtros (`listar`/`contar`, `cjsg`/`cjpg`, eSAJ puro/TJSP), os filtros e os validators que valem para os dois ficam numa base comum, e cada schema concreto declara só o que é dele. A base fica no `schemas.py` do pacote quando os dois endpoints são do mesmo tribunal ou agregador (`_InputFiltrosDataJud`, `_InputFiltrosSTF`, `_InputFiltrosTJTO`), ou em `_<familia>/schemas.py` quando atravessa tribunais (`InputCJSGEsajBase`). Isso aplica a **Regra de generalização**: dois schemas que repetem o bloco já são as 2 ocorrências concretas.
+
+`tests/schemas/test_campos_repetidos.py` cobra a regra; a docstring dele diz o que conta como família, repetição e exceção.
+
+## Registro, paridade e wiring
+
+`tests/schemas/_registro.py` mantém os registros de endpoints: `EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS` para os modelos Input, `EXPECTED_COURT_OUTPUT_SCHEMAS` e `EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS` para os Output. Os testes de `tests/schemas/` derivam os casos desses mapas e dos helpers do mesmo módulo, que falham alto quando um raspador não importa ou um schema não resolve. `tests/schemas/test_schema_coverage.py` reprova método público implementado sem entrada e entrada sem método. Os candidatos saem das próprias classes: todo método público do raspador que não vem de `juscraper.core` precisa de entrada, salvo os `<endpoint>_download`/`_parse` e os nomes de `FORA_DO_REGISTRO` (tabelas de códigos, download de documento de uma linha, configuração), cada um com o motivo. A chave é o nome do método, e não a classe que o define: mover o método para um mixin da família não muda o registro. As tabelas de códigos e a configuração vêm da lista única de auxiliares de `scripts/tabela_cobertura.py` (`LISTAS_DE_VALORES` e `CONFIGURACAO`); um `listar_*` novo entra lá, e não aqui. O mesmo arquivo reprova atributo `INPUT_<ENDPOINT>` que diverge do mapa e `Input*`/`Output*` público que não está mapeado nem é base de um mapeado. `tests/schemas/test_output_parity.py` exige Output mapeado para todo endpoint mapeado cujo retorno anotado contém `pd.DataFrame`, e só para eles. No download em lote (`juscraper.core.lote.baixar_em_lote`), o Output declara a coluna do caminho e `motivo_falha` e, quando a entrada é o DataFrame de outro endpoint (`cjsg`, `cjpg`), herda o Output dele; a paridade confere só o que o lote acrescenta, contra o `DownloadEmLote` que o método usa. Métodos stub com `NotImplementedError` ficam fora desse contrato.
+
+`tests/schemas/test_signature_parity.py` compara campos e parâmetros explícitos, descontando só `self` e `diretorio` (infraestrutura). Em métodos com `**kwargs`, verifica se os parâmetros explícitos estão no schema, permitindo filtros adicionais no modelo. Vale também para endpoints que validam pelo atributo `INPUT_<ENDPOINT>`. A presença no registro não comprova wiring: conferir o método e seus contratos de validação.
+
+`tests/schemas/test_signature_types.py` compara a anotação de cada parâmetro explícito com a do campo no schema. A assinatura só difere quando o pipeline converte o valor antes do pydantic; essas diferenças ficam nas regras por categoria do arquivo (`REGRAS`). Os filtros de `**kwargs` são conferidos em `test_docstring_parity.py`. Ao divergir, usar na assinatura o tipo do schema; regra ou exceção nova só quando o runtime aceita mais do que o schema declara.
+
+O campo que recebe um id ou uma coleção de ids de um lote (a coluna de outro método, em que o id inválido vira linha `entrada_invalida` sem recusar o lote) declara o tipo guardado com `IdsDoLote` (`src/juscraper/schemas/lote.py`) no `Annotated`; no schema com `retomada`, a marca da busca da pasta segue `tests/schemas/test_retomada_identidade.py` (em geral `ImpressaoNaIdentidade` no mesmo `Annotated`). As diferenças entre campos (aceitar um id solto, ler o DataFrame inteiro, normalizar cada id, o texto da recusa) são parâmetros dele, e não `field_validator` próprio. A área está fechada; campo novo de lote está pronto quando:
+
+- Declara o tipo guardado com `IdsDoLote` no `Annotated`, sem `field_validator` próprio, e o schema está em `tests/schemas/_registro.py`.
+- Recusa o que se percorre mas não é coleção de ids (`NAO_SAO_COLECAO`: o DataFrame, quando o campo não o lê por `tabela`, o dicionário, `bytes`, `bytearray` e `memoryview`), sem parâmetro para mudar: levanta o `TypeError` da `recusa` ou, com `recusa=None`, `ValidationError`. Confere: `test_campo_do_registro_nao_percorre_o_que_nao_e_colecao`.
+- Com `recusa`, passa um `Recusa` com o texto do campo, começando pelo nome do parâmetro, e a coluna de origem; a mensagem (`<texto>, não <tipo>`, mais `; passe só a coluna, como df["<coluna>"]` para o DataFrame e o dicionário) sai do `Recusa.mensagem`, e a dica própria de outros valores vai em `Recusa.dica` (o código solto do TSE aponta `baixar_inteiro_teor()`). Confere: `test_recusa_do_registro_diz_o_campo_o_tipo_e_a_coluna`.
+- A assinatura do método anota `IdsDoLote.assinatura`. Confere: a regra `ids_do_lote` de `test_signature_types.py`; `test_canonical_types.py` dispensa o campo do tipo canônico sem exceção por classe.
+
+Os testes acima ficam em `tests/schemas/test_ids_do_lote.py` e percorrem todo campo dos schemas mapeados; o comportamento de cada campo (o que vira `entrada_invalida`, a coluna lida) fica nos testes do tribunal. Limites conhecidos:
+
+- Os campos `str | list[str]` que conferem cada item (`CnjInputBase`, PDPJ, DataJud) não são lote neste sentido, porque o item inválido recusa a chamada inteira, e ficam fora do `IdsDoLote`.
+- `acordaos` do `baixar_modais` (STM) tem `recusa=None`: lê o DataFrame por `tabela` e levanta `ValidationError`, como a docstring do método promete, sem a dica da coluna. Passar a `TypeError` trocaria o tipo da exceção pública só por uniformidade.
+
+O wiring do schema (conectar o schema ao método) vai em PR separado do PR de contratos, que não muda o runtime; se a issue de contratos deixar o wiring em aberto, abrir um follow-up. Antes de refatorar um tribunal, seus contratos devem passar (`testes.md` > **Convergência com a refatoração #84**).
+
+## Nomes e tipos canônicos
+
+As bases e os mixins em `src/juscraper/schemas/` definem os tipos compartilhados. `tests/schemas/test_canonical_types.py::DEPRECATED_SYNONYMS` mapeia os nomes substituídos; `TYPE_GRACE_PERIOD` registra exceções com justificativa. Consultar essas fontes ao criar campos, sem copiar suas listas para documentação.
+
+O Output reflete o shape real do parser e usa `extra="allow"` para campos auxiliares do backend. Renomear chaves brutas para os nomes canônicos antes de construir o DataFrame; não preencher lacunas com valores provisórios. Campos específicos, como texto integral ou datas próprias do tribunal, continuam no schema concreto quando não representam o mesmo conceito de um campo compartilhado.
+
+## Colunas entregues
+
+`extra="allow"` deixa passar qualquer coluna, inclusive um sinônimo que o parser gera sem declarar: assim escaparam `relatora` no `cjsg` do eSAJ (#717) e `magistrado` no `cjpg`. `tests/schemas/test_output_columns.py` roda o parser público de cada endpoint de `EXPECTED_*_OUTPUT_SCHEMAS` sobre os samples de `tests/<sigla>/samples/` e confere as colunas efetivamente entregues:
+
+1. Nenhuma coluna tem nome de `DEPRECATED_SYNONYMS`, em todos os endpoints.
+2. Toda coluna está declarada no `Output*` do endpoint. Ficam só com a conferência 1 os endpoints de `SO_NOMES_DEPRECADOS`, que repassam o JSON do backend ou cujo Output cobre só o pivot.
+
+Quando o teste reprovar:
+
+- Coluna com nome canônico (conteúdo para quem usa o DataFrame): declarar o campo no `Output*`.
+- Sinônimo de um nome canônico: renomear no parser, como breaking change no `CHANGELOG.md`. Se a renomeação vier em outro PR, ou se o nome tiver outro sentido naquela saída (como `assuntos`, a lista de assuntos do processo, ao lado do `assunto` em texto), registrar `(tribunal, endpoint, coluna)` em `SINONIMOS_TOLERADOS` com o PR ou o motivo.
+- Código interno do backend, ao lado de um nome já declarado: registrar em `AUXILIARES_NAO_DECLARADAS` com o motivo.
+- Sample novo que não é página de resultado (formulário, captcha, script, README, erro que o parser levanta de propósito) ou que foi escrito à mão com rótulos inventados: pôr em `Leitura.ignorar` com o motivo. O teste lê todo arquivo da pasta, qualquer que seja a extensão; arquivo que o parser não lê e não está ali reprova o teste.
+- Endpoint novo em `EXPECTED_*_OUTPUT_SCHEMAS`: incluir em `LEITURAS` ou, sem sample que o parser leia sozinho, em `SEM_LEITURA` com o motivo.
+
+Exceção cuja coluna sumiu dos samples reprova `test_excecoes_ainda_sao_necessarias`: remover a entrada no PR que faz a correção.
+
+A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, para que `df["processo"]` não levante `KeyError`. Parser de colunas fixas monta o DataFrame com a lista delas (`pd.DataFrame(linhas, columns=_COLUNAS)`); o que monta as colunas pelos rótulos do portal devolve essa lista só quando não há linha; o que repassa as chaves do backend devolve, sem linha, as colunas canônicas que garante (`core.parse_utils.tabela`). `tests/test_contrato_colunas_busca_vazia.py` confere sobre os samples de `LEITURAS`: todo sample lido sem linhas é uma busca vazia. Endpoint sem sample assim vai em `SEM_BUSCA_VAZIA` com o motivo; quando o `*_parse` devolve lista de dicts, `Leitura.parser` aponta a função que monta o DataFrame do método público.
+
+## Modelos são irmãos de `SearchBase`
+
+Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de outro modelo concreto. Por exemplo, `InputCJSGEsajPuro` e `InputCJSGTJSP` são irmãos porque suas APIs divergem. Para extrair campos compartilhados, aplicar a **Regra de generalização** de `CONTRIBUTING.md` > **Regras de todo PR**.
+
+## `paginas`: contrato único, redeclaração é drift
+
+`PaginasMixin` em `src/juscraper/schemas/mixins.py` declara o campo e seus validadores; `SearchBase` o herda. Schemas concretos herdam esse contrato sem redeclarar `paginas`, evitando divergências de tipo, default e validação. `tests/schemas/test_paginas_acceptance.py` verifica as formas aceitas em todo schema mapeado com `PaginasMixin` e exige que o método exponha `paginas` se e somente se o schema herda o mixin; limitações de runtime devem ser tratadas no contrato do endpoint.
+
+## Tratamento de divergências de nome
+
+- **Output**: divergências são corrigidas no parser via renomeação. Isso é **breaking change** declarado em `CHANGELOG.md`. Output bate o nome canônico após a renomeação.
+- **Input**: divergências viram **alias deprecado**, emitindo `DeprecationWarning`. O campo canônico não é removido do Input ao deprecar um alias.
+
+## Pipeline canônico (wiring)
+
+Usar `juscraper.utils.params.apply_input_pipeline_search` como referência para buscas: resolver aliases e validações específicas antes de instanciar o pydantic; construir o payload a partir do modelo validado. Essa ordem preserva os avisos de deprecação e as exceções específicas, em vez de transformá-los em erros genéricos do schema. `raise_on_extra_kwargs` converte a exceção em `TypeError` apenas quando todos os erros são `extra_forbidden`; nos demais casos, o chamador relança o `ValidationError` original. Os contratos de filtros de eSAJ exercitam essa ordem. Para limites de janela e coerção de datas, consultar a implementação do pipeline e a configuração do scraper.
+
+## A validação de entrada fica no schema
+
+O client, o download e os builders de payload recebem o `inp` já validado pelo método público e não conferem a entrada de novo: validação de entrada fica só no schema. Tipo, faixa (`Field(ge=..., le=...)`), domínio (`Literal` ou `field_validator`) e regra entre campos (`model_validator`) vão no modelo, e a recusa sai como `ValidationError`, subclasse de `ValueError`. A recusa que já era `TypeError` continua `TypeError`: o validator `mode="before"` a levanta, e o pydantic não a converte em `ValidationError` (`incluir_corte_idh` do TJPR, `codigos_decisao` do TSE). A exceção pública própria, subclasse de `ValueError`, também fica com o tipo: o validator a levanta, e o `__init__` do modelo a tira do `ValidationError` (`_PesquisaAte120` em `courts/tjsp/schemas.py`, com o `QueryTooLongError` dos 120 caracteres de `pesquisa` do TJSP). O `model_validate` não passa pelo `__init__` e devolve o `ValidationError`, com a exceção em `ctx["error"]`. A mensagem que orienta (o `cjpg` para quem pede `core="pje1g"` no TJES) vai no próprio validator, com `mode="before"` quando precisa vir antes do erro de tipo; entre validadores do mesmo modelo, o que diz o que falta num caso específico vem antes do genérico (no DataJud, `query` sem `tribunal` antes de "informe `tribunal` ou `numero_processo`"). O client só lê os kwargs, monta o `inp` e despacha; o download só leva o valor validado à forma do portal (maiúsculas, código da API, data no formato do backend).
+
+O aviso sobre a entrada segue a mesma regra: a combinação aceita, mas sem efeito, que vira `UserWarning` em vez de erro, sai do validator do schema com `avisar` (que pula os quadros do juscraper e do pydantic e atribui o aviso à linha de quem chamou), e não do client. É o `diretorio` sem `download_pecas=True` de `DownloadPecasMixin`. A mensagem que cita o método público recebe o rótulo pelo `context` da validação (`schema.model_validate(..., context={"metodo": rotulo})`), e sem `context` sai sem o prefixo. O `cpopg` do TJSP sobrescreve o validador, com o mesmo nome, pela recusa (`ValidationError`), porque apaga a pasta em que baixou; `tests/schemas/test_download_pecas_no_schema.py` confere a herança e as duas regras.
+
+Ficam fora do schema, cada um com o motivo:
+
+- **Resposta do portal:** envelope com erro, opção que o formulário não tem, nome ambíguo entre as opções lidas (TRF3), o teto de páginas da paginação (`recusar_alem_do_teto`) e o limite de registros por busca da API do STF. São erros da resposta ou do portal, não da entrada.
+- **Argumento que o método não aceita:** `TypeError` de nome desconhecido com dica de onde o argumento vale, como `incluir_corte_idh` em `TJPRScraper.cjsg_download`, `diretorio` em `FalcaoScraper.listar_decisoes` e `recusar_kwargs_sem_efeito`. Segue a regra do kwarg desconhecido.
+- **Argumento sem schema:** construtor (`timeout`, `max_captcha_*`, `politica`), setter (`TJSPScraper.set_method`), método de parse (`htmls` e `id_cnj_list` do mesmo tamanho, `incluir_corte_idh` em `TJPRScraper.cjsg_parse`, que chama a mesma função do validator do schema), catálogo sem schema (`tribunal` dos catálogos do TSE, `tree_key` das árvores do eSAJ).
+- **Estado do raspador ou do disco:** checkpoint gravado com a busca dividida no Falcão, `retomada` com `diretorio` no Falcão (o `diretorio` é destino do download, fora do schema, como o `session=`).
+- **Colunas da tabela dos downloads em lote:** `baixar_em_lote` confere a tabela contra `DownloadEmLote.colunas`, a lista que também identifica as linhas na pasta da retomada. O mesmo schema serve rotas que leem colunas diferentes (`InputBaixarAcordaosEsaj`, de `baixar_acordaos` e `baixar_acordaos_por_processo`), e a lista no schema seria uma segunda cópia.
+- **Datas do usuário:** o caminho de `converter_intervalo_usuario` e `validate_intervalo_datas`, inclusive a conferência antes de o auto-chunk do eSAJ dividir a busca (ver **`BACKEND_DATE_FORMAT` é só formato de saída**).
+
+Pendente, ainda fora do estado-alvo:
+
+- **STM:** `_clausula_do_termo`, tratado no PR do campo `tudo` (#702).
+
+Pronto, para cada regra de entrada nova ou movida:
+
+1. A regra está num validator do schema, e nenhum `raise ValueError`, `raise TypeError` ou `avisar` do client ou do download a repete.
+2. `tests/<sigla>/test_<endpoint>_schema.py` testa a recusa e a aceitação pelo schema.
+3. O contrato do tribunal testa a recusa pelo método público sem rede: `_request_with_retry` trocado por mock e `assert_not_called()`, ou `len(responses.calls) == 0`.
+4. A troca de tipo de exceção ou de mensagem visível está no `CHANGELOG.md`, em `[Unreleased]` > **Changed**.
+
+Duas guardas seguram a regra. `tests/test_entrada_validada_no_schema.py` reprova, em `courts/` e `aggregators/`, o `if` que lê `inp.<campo>` (ou um nome atribuído a partir dele, também na função aninhada) e levanta `ValueError` ou `TypeError` ou chama `avisar` (`warnings.warn` direto já é proibido fora de `core/avisos.py`); o valor que volta de uma requisição não conta como derivado do `inp`, e a exceção deliberada fica em `PERMITIDOS`, com o motivo (o aviso sobre a coleta, como a ordem instável do Falcão, e o da pasta de retomada no formato antigo, que é estado do disco). Escapam dela a regra sobre o argumento cru, antes do schema (o `core` do TJES e o `tribunal` do DataJud eram assim), e o ajudante que recebe o campo com outro nome (o `_pasta_das_pecas` de `core/base.py` avisava assim do `diretorio` sem `download_pecas`); a revisão cobre esses casos, e o aviso movido para o schema tem no contrato do método um teste de que sai um aviso só.
+
+`tests/test_download_confia_no_schema.py` reprova o teste que monta o `inp` com `model_construct` (que pula o schema) e espera `TypeError`, `ValueError` ou `ValidationError`: essa recusa o usuário nunca alcança, e o teste mantinha viva a validação duplicada no download (TJMT, até o PR que trouxe esta regra). `model_construct` continua válido para montar payload sem validação ou para provocar erro do portal com outro tipo de exceção; o erro que o download levanta com `ValueError` (teto de páginas, opção ambígua) se testa com o `inp` montado pelo construtor, que valida. Limites das duas guardas estão nas docstrings delas.
+
+## `session=` fica fora do schema pydantic (decisão #185)
+
+Métodos públicos que aceitam `session: requests.Session | None = None` (caminho de transporte para reuso de cookies/TLS) **não declaram esse parâmetro no schema pydantic**. O parâmetro é detalhe de transporte, não filtro de backend, e a validação `isinstance(session, requests.Session)` fica centralizada em `juscraper.core.http.HTTPScraper._request_with_retry` — que levanta `TypeError` na fronteira quando recebe valor inválido. Tribunais ainda não migrados para `HTTPScraper` chamam essa mesma validação assim que migrarem (Fases 1-4 do refactor #194). Resolve #185.
+
+## `BACKEND_DATE_FORMAT` é só formato de saída
+
+Cada `Input*` declara um `BACKEND_DATE_FORMAT: ClassVar[str]` (default `"%d/%m/%Y"` para eSAJ; tribunais com backend ISO declaram `"%Y-%m-%d"`). Esse formato governa **apenas** o que sai para o backend — o que o pydantic guarda no campo e o que `validate_intervalo_datas` usa para parsear. Na **entrada** (kwargs vindos do usuário), o pipeline aceita as quatro variações de string (`DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD`, `AAAA/MM/DD`) e também `datetime.date` / `datetime.datetime`, e coage para `BACKEND_DATE_FORMAT` antes da validação (refs #173). O autor de schema só precisa escolher o formato de saída e declarar; a tolerância de entrada é gratuita.
+
+A data do usuário segue um caminho só, em `juscraper.utils.params`:
+
+- **Conversão:** `coerce_brazilian_date` (ou `to_br_date`, que a embrulha para `DD/MM/AAAA`) para texto no formato do backend; `ler_data_usuario` quando o raspador precisa de `date` (pós-filtro local, como no TJPB e no TJMT).
+- **Validação:** `validate_intervalo_datas`, que confere o formato de cada limite informado, também do limite sozinho, e, com os dois, a ordem e a janela. O valor ilegível levanta `ValueError` antes da requisição, em vez de ir ao backend.
+- **Par de datas:** `converter_intervalo_usuario(datas, rotulo, BACKEND_DATE_FORMAT)` converte e confere o par sem completar o limite aberto; o limite ilegível levanta `ValueError` com os formatos aceitos na mensagem. Devolve os limites lidos, `(inicio, fim)` em `date`, para quem divide o intervalo sem reler o texto convertido (STF). Chamam-no o método que não passa por `apply_input_pipeline_search` (ComunicaCNJ, Falcão, STF), o próprio pipeline e o auto-chunk do eSAJ (`_normalize_auto_chunk_dates`), os dois antes de completar o limite aberto e só nos pares que o schema declara; o par que o schema não declara sai como `TypeError` de campo desconhecido.
+- **Sem reconversão:** depois do pipeline, a data já está no `BACKEND_DATE_FORMAT`, e o cliente a repassa como está; `to_br_date(inp.x)` ou `coerce_brazilian_date(inp.x, ...)` sobre ela não faz nada e esconde de quem lê qual é o formato do portal. Se o portal recebe outro formato, o schema declara esse formato (TJRN com `"%d-%m-%Y"`, TJTO). A exceção é o raspador com divisão por data (`baixar_com_teto` lê os limites em `AAAA-MM-DD`): o schema fica em ISO e o payload converte, como no `build_cjsg_payload` do TJPB.
+- **Validador de schema:** o schema que recebe a data direto do usuário, sem o pipeline, a converte num `model_validator(mode="before")` que chama `converter_intervalo_usuario` com o `BACKEND_DATE_FORMAT` dele (DataJud, `data_ajuizamento_*`); o `ValueError` sai como `ValidationError`, subclasse dele.
+- **Guarda:** `tests/core/test_datas_usuario.py` reprova, em `courts/` e `aggregators/` (validadores de schema incluídos), `strftime("%d/%m/%Y")` e a reescrita de `AAAA-MM-DD` por fatias, toda leitura de data com `strptime` ou `fromisoformat`, o conversor aplicado a um campo de `inp` (a reconversão) e a função que chama `coerce_brazilian_date` e `validate_intervalo_datas` juntas. A data do usuário é lida por `ler_data_usuario` ou `converter_intervalo_usuario`, e a do portal, por `ler_data_br` (parágrafo abaixo). Ficam em `PERMITIDOS`, com a justificativa, só as leituras que não são da data do usuário: a data ISO de resposta (TRF3, ComunicaCNJ, a agregação do STF) e os limites das janelas que a coleta do STF gravou na pasta (`Janela.da_chave`). As janelas da divisão do STF guardam `date` (na pasta, pela chave `AAAA-MM-DD_AAAA-MM-DD`), e o limite do usuário chega a elas em `date`, devolvido por `converter_intervalo_usuario`.
+- **Pronto:** a data nova do usuário entra pelo pipeline ou por `converter_intervalo_usuario`, e um teste de contrato confere que o limite sozinho ilegível levanta sem requisição.
+- **Limites conhecidos:** instantes com hora passados pelo usuário (PDPJ, `data_atualizacao_*`) não passam por esse caminho e vão à API como vieram (ver `datas.md`). A guarda só vê a reconversão escrita sobre `inp.<campo>`; um conversor próprio do raspador sobre a data do schema escapa dela.
+
+Na **saída** (datas `DD/MM/AAAA` lidas do portal), a leitura é estrita e passa por `ler_data_br` (valor solto, com `com_hora=True` para aceitar `DD/MM/AAAA HH:MM[:SS]` e descartar a hora), `ler_data_hora_br` (a data com hora, que guarda a hora: a autuação e as movimentações do STM) ou `coerce_br_date_columns` (colunas do DataFrame), de `juscraper.core.parse_utils`: dia e mês com dois dígitos, ano com quatro e data possível. `strptime` ou `pd.to_datetime` com `"%d/%m/%Y"` escrito na chamada, tupla de formatos com ele e `dayfirst=True` fora deles reprovam (o formato passado por constante escapa da guarda, mas segue a mesma regra) em `tests/core/test_datas_br.py`; a coerção da entrada do usuário em `utils/params.py` é a exceção. A trava de documento fora da janela (`data_do_item` em `utils/divisao_por_data.py`) depende dessa leitura.
+
+## Checklist ao adicionar um tribunal novo
+
+1. Criar `courts/<xx>/schemas.py` com Input+Output para cada método **implementado**.
+2. Herdar `SearchBase` + mixins aplicáveis; Output herda `OutputCJSGBase` + `OutputRelatoriaMixin`/`OutputDataPublicacaoMixin` conforme o parser entregue. Campos não-herdados do Output são declarados Optional.
+3. Se o parser usa nomes divergentes do canônico (`classe_cnj`, `magistrado`, `nr_processo`, ...), renomear no parser antes de commitar — Output fica com o nome canônico.
+4. Registrar em `tests/schemas/_registro.py`, em `EXPECTED_COURT_SCHEMAS` **e** `EXPECTED_COURT_OUTPUT_SCHEMAS`, e rodar `pytest tests/schemas/`.
+5. Se já refatorado, wirar o schema no método público seguindo o pipeline canônico de `_esaj/base.py`.

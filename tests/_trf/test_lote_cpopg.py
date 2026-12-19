@@ -1,7 +1,7 @@
 """Lote do ``cpopg`` da família ``_trf``: conta das renovações, pausas, pedidos de cada processo e validação.
 
 Os cenários usam as respostas reais do TRF5 (``tests/trf5/samples/cpopg/``)
-e os mocks de ``tests/trf5/test_cpopg_contract.py``.
+e os mocks de ``tests/trf5/_cpopg.py``.
 """
 
 from __future__ import annotations
@@ -19,8 +19,7 @@ from juscraper.courts._trf.download import extract_ca_token
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
 from tests._trf.test_pecas_cpopg import CNJ, OUTRO_CNJ
-from tests.trf5.test_cpopg_contract import CNJ_PAGINADO, DETAIL_URL, _buscas, _pedidos
-from tests.trf5.test_cpopg_pecas_contract import _busca, _detalhe_paginado, _formulario
+from tests.trf5._cpopg import CNJ_PAGINADO, DETAIL_URL, _busca, _buscas, _detalhe_paginado, _formulario, _pedidos
 
 
 @responses.activate

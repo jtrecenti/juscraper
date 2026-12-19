@@ -95,8 +95,11 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
                 * ``id_orgao_julgador`` (str | None): ID do órgão julgador.
                 * ``id_relator`` (str | None): ID do relator.
                 * ``id_origem`` (Literal["8", "2", "8,2"]): Filtro de origem. ``"8,2"`` para todos (default),
-                  ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Câmaras.
-                * ``decisoes`` (bool): Se ``True``, inclui decisões monocráticas.
+                  ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Câmaras. O índice do portal
+                  quase não marca a origem das turmas: em 17/12/2026, ``"8"`` trazia 13 decisões em todo o
+                  acervo. Para as turmas recursais, filtre por ``id_orgao_julgador``.
+                * ``decisoes`` (bool): Se ``True``, traz só as decisões monocráticas, sem os
+                  acórdãos (é o seletor "Decisões Monocráticas" do portal). Default ``False``: a busca padrão do portal.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
                   com mais de 10.000 resultados é dividida em janelas da data
                   que o backend filtra em ``data_julgamento_*`` (a de

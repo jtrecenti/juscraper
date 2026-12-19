@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_pags
+from juscraper.courts.tjsp.eproc.parse import ler_pagina as ler_pagina_do_eproc
 from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar
 from tests._esaj.conferencia import caso_da_pagina_cheia, cjsg_n_pags_do_tribunal, sem_input_de_total
+from tests._helpers import load_sample_bytes
 
 CASOS = (
     CasoDeConferencia(
@@ -18,5 +20,11 @@ CASOS = (
         texto_do_sample("tjsp", "cjpg/results_normal_page_01.html"),
         trocar("Resultados", "Itens"),
         lambda html: cjpg_n_pags(html, tribunal="TJSP"),
+    ),
+    CasoDeConferencia(
+        "eproc: sem o título com o total de documentos",
+        lambda: load_sample_bytes("tjsp", "cjsg/eproc_segundo_grau.html"),
+        trocar(b"documentos encontrados", b"itens"),
+        ler_pagina_do_eproc,
     ),
 )

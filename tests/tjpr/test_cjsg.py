@@ -2,14 +2,11 @@ import pandas as pd
 import pytest
 from bs4 import BeautifulSoup
 
+from juscraper.courts.tjpr import parse as tjpr_parse
 from juscraper.courts.tjpr.client import TJPRScraper
-
-# Quantas decisões vêm sem a ementa liberada depende do dia; o aviso é conferido offline.
-_SEM_EMENTA_LIBERADA = pytest.mark.filterwarnings("ignore:TJPR.*sem ementa liberada:UserWarning")
 
 
 @pytest.mark.integration
-@_SEM_EMENTA_LIBERADA
 def test_cjsg_download_and_parse():
     scraper = TJPRScraper()
     htmls = scraper.cjsg_download(pesquisa="direito civil", paginas=1)
@@ -29,7 +26,6 @@ def test_cjsg_download_and_parse():
 
 
 @pytest.mark.integration
-@_SEM_EMENTA_LIBERADA
 def test_cjsg_interface():
     scraper = TJPRScraper()
     df = scraper.cjsg(pesquisa="direito civil", paginas=1)
@@ -37,3 +33,26 @@ def test_cjsg_interface():
     assert not df.empty, "DataFrame vazio na interface cjsg."
     assert "ementa" in df.columns
     assert df["ementa"].str.len().max() > 0
+
+
+@pytest.mark.integration
+def test_cjsg_incluir_corte_idh():
+    """``incluir_corte_idh`` só põe de volta as linhas da Corte IDH, que o portal mistura à página do TJ.
+
+    O filtro é aplicado no parse, sem mudar o pedido, e a conferência é pelas linhas da página 1. Na auditoria
+    de 17/12/2026 (#1127), 40 linhas sem e 50 com, 10 delas "Corte IDH"; em 18/12/2026, "dano moral" deu o
+    mesmo. O lado sem o filtro é a página crua lida pelo ``cjsg_parse`` do módulo, sem ``request_fn``: o padrão
+    é ``False``, e o parse não busca as ementas completas, que este teste não confere.
+    """
+    scraper = TJPRScraper()
+    brutos = scraper.cjsg_download("dano moral", paginas=1)
+    assert isinstance(brutos, list)
+    sem = tjpr_parse.cjsg_parse(brutos)
+    com = scraper.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
+
+    assert len(sem) > 0
+    assert "fonte" not in sem.columns
+    corte_idh = com["fonte"] == "Corte IDH"
+    assert corte_idh.sum() > 0
+    assert set(com.loc[~corte_idh, "fonte"]) == {"TJPR"}
+    assert (~corte_idh).sum() == len(sem)

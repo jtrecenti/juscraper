@@ -21,10 +21,22 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
-# O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
-# 8 partes.
+# O corte proporcional (:func:`partes_do_corte`): cada parte mira 80% do alcance, e um corte faz no máximo 8 partes.
 _OCUPACAO_DO_CORTE = 0.8
 _MAXIMO_DE_PARTES = 8
+
+
+def partes_do_corte(total: int, alcance: int) -> int:
+    """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima de ``alcance``.
+
+    Cada parte fica, na distribuição uniforme, com cerca de 80% do
+    alcance: a margem absorve a desigualdade entre os dias, e a parte que
+    ainda passa dele é cortada de novo. De duas a oito partes: o máximo
+    limita as partes vazias quando os resultados ocupam só um trecho da
+    janela (a busca sem data inicial, fechada em ``piso``). Serve à
+    :class:`BuscaComTeto` e à coleta do eproc do TJSP.
+    """
+    return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * alcance))))
 
 
 @dataclass(frozen=True)
@@ -170,7 +182,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     @property
     def ultima_pagina(self) -> int:
-        """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
+        """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
@@ -206,15 +218,8 @@ class BuscaComTeto(Generic[_Pagina]):
         return True
 
     def partes_do_corte(self, total: int) -> int:
-        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima do alcance.
-
-        Cada parte fica, na distribuição uniforme, com cerca de 80% do
-        alcance: a margem absorve a desigualdade entre os dias, e a parte que
-        ainda passa dele é cortada de novo. De duas a oito partes: o máximo
-        limita as partes vazias quando os resultados ocupam só um trecho da
-        janela (a busca sem data inicial, fechada em ``piso``).
-        """
-        return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance))))
+        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados (:func:`partes_do_corte`)."""
+        return partes_do_corte(total, self.alcance)
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""

@@ -683,7 +683,7 @@ def _laco(retomada, portal: _Portal, parse=_parse) -> None:
 
 
 def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
-    """Cada parte (lista do índice, meio de tramitação) tem os seus totais e páginas; a pasta as junta na ordem."""
+    """Cada parte (lista do índice) tem os seus totais e páginas; a pasta as junta na ordem."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None

@@ -157,8 +157,7 @@ class AutoChunkMixin(BaseModel):
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
     ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJPE tambem,
-    com o teto de 1.000 documentos, somados acordaos e monocraticas. O cjsg
-    do TJMG tambem: o
+    com a contagem parada em 10.000. O cjsg do TJMG tambem: o
     portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
     resultados"), que e dividida por data de julgamento; com
     ``auto_chunk=False``, ela levanta ``ValueError``.
@@ -262,13 +261,13 @@ class CountOnlyMixin(BaseModel):
     Multi-janela: se ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
     excede o teto do tribunal (eSAJ: 1 ano), o metodo itera as janelas
     disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e **soma
-    as contagens**. Soma bruta — sem dedup por ``cd_acordao``/``id_processo``.
+    as contagens**. Soma bruta — sem dedup por ``cd_acordao``/``cd_documento``.
     Util para estimativa de wall-clock; pode divergir de ``len(cjsg(...))``
     no caminho normal quando ha documentos republicados (mesma chave em
     janelas distintas).
 
     **Fail-fast no auto-chunk** (divergencia deliberada do caminho normal):
-    o caminho normal (:func:`juscraper.courts._esaj.base.run_auto_chunk`)
+    o caminho normal (:func:`juscraper.courts._esaj.janelas.baixar_janelas`)
     tenta todas as janelas e levanta ``ColetaParcialError`` com o parcial.
     ``count_only`` para na primeira janela que falha e propaga o erro com
     uma nota que diz qual janela foi. Contagem parcial nao tem uso, entao

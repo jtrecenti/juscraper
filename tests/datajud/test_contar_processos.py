@@ -299,10 +299,11 @@ class TestFiltrosNovos176:
 
     def test_orgao_julgador_propaga(self, captured_payloads):
         scraper = jus.scraper("datajud")
-        scraper.contar_processos(tribunal="TJSP", orgao_julgador="Vara X")
+        # Órgão real do índice do TJRR (sonda de 18/12/2026).
+        scraper.contar_processos(tribunal="TJRR", orgao_julgador="VARA DA FAZENDA PÚBLICA")
 
         must = captured_payloads[0]["payload"]["query"]["bool"]["must"]
-        assert {"match": {"orgaoJulgador.nome": "Vara X"}} in must
+        assert {"match_phrase": {"orgaoJulgador.nome": "VARA DA FAZENDA PÚBLICA"}} in must
 
     def test_query_override_propaga(self, captured_payloads):
         custom = {

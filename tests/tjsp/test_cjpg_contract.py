@@ -22,6 +22,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
@@ -129,6 +130,24 @@ def test_cjpg_no_results(tmp_path, mocker):
     assert df.empty
 
 
+@pytest.mark.parametrize(
+    ("inicio", "fim", "mensagem"),
+    [
+        ("01/01/2020", "31/12/2021", "no máximo 1 ano"),
+        ("01.01.2020", "31.12.2020", "Formato esperado"),
+        ("31/12/2023", "01/01/2023", "posterior"),
+    ],
+)
+@responses.activate
+def test_cjpg_download_recusa_o_intervalo_antes_do_pedido(tmp_path, inicio, fim, mensagem):
+    """O limite de 1 ano do eSAJ (#91), o formato e a ordem das datas são conferidos sem pedido ao portal."""
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjsp", download_path=str(tmp_path)).cjpg_download(
+            "direito", data_julgamento_inicio=inicio, data_julgamento_fim=fim
+        )
+    assert len(responses.calls) == 0
+
+
 def test_cjpg_query_too_long_raises(tmp_path):
     """Pre-request guard: a pesquisa > 120 chars must raise before any HTTP."""
     pesquisa = "a" * 121
@@ -196,14 +215,15 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
     expected_w2 = dict(expected_w1)
     expected_w2["dadosConsulta.dtInicio"] = "02/01/2021"
     expected_w2["dadosConsulta.dtFim"] = "01/01/2022"
-    responses.add(
-        responses.GET,
-        f"{BASE}/pesquisar.do",
-        body=load_sample_bytes("tjsp", "cjpg/no_results.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(expected_w2)],
-    )
+    for _ in range(TENTATIVAS_NO_ZERO):  # a busca vazia é repetida (#1089)
+        responses.add(
+            responses.GET,
+            f"{BASE}/pesquisar.do",
+            body=load_sample_bytes("tjsp", "cjpg/no_results.html"),
+            status=200,
+            content_type="text/html; charset=utf-8",
+            match=[query_param_matcher(expected_w2)],
+        )
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         "dano moral",
@@ -214,7 +234,7 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
 
     assert isinstance(n, int)
     assert n == 3565472 + 0  # soma bruta cross-janela
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1 + TENTATIVAS_NO_ZERO  # a janela vazia é repetida
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -348,12 +368,22 @@ def test_cjpg_pagina_que_falha_em_todas_as_tentativas_levanta_coleta_parcial(tmp
     assert len(responses.calls) == 1 + 5
 
 
-@pytest.mark.parametrize("resposta", [{"status": 404, "body": ""}, {"body": requests.TooManyRedirects("laço")}])
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        {"status": 404, "body": ""},
+        {"body": requests.TooManyRedirects("laço")},
+        {"body": b"\x8b\x00", "headers": {"Content-Encoding": "br"}},
+    ],
+    ids=["404", "redirecionamentos", "br"],
+)
 @responses.activate
+@pytest.mark.usefixtures("sem_brotli")
 def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_path, mocker, resposta):
-    """404 e ``TooManyRedirects`` dariam o mesmo a cada pedido: a página sai na primeira, como no cpopg e no cposg.
+    """404, ``TooManyRedirects`` e o ``br`` sem o brotli dariam o mesmo a cada pedido: a página sai na primeira.
 
-    Antes, o cjpg repetia todo ``RequestException`` cinco vezes.
+    Como no cpopg e no cposg. Antes, o cjpg repetia todo ``RequestException``
+    cinco vezes; e a página em ``br`` derrubava a coleta, sem a página 1 lida.
     """
     mocker.patch("time.sleep")
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")

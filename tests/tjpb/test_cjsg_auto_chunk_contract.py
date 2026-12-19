@@ -73,7 +73,7 @@ AUTO_CHUNK = CasoAutoChunk(
     "tjpb", _portal, "data_julgamento",
     datas=lambda payload: (_data(payload["jurisprudencia"]["dt_inicio"]), _data(payload["jurisprudencia"]["dt_fim"])),
     janela=({"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "31/12/2025"}, 14),
-    teto=({}, "o portal só entrega as 1 primeiras", 10, 1),
+    teto=({}, "o portal só entrega a primeira página;", 10, 1),
     falha=(
         lambda filtro: filtro["dt_inicio"] == "01/01/2022" and filtro["dt_fim"] != "31/12/2025",
         {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2025"},

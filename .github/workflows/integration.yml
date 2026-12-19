@@ -4,7 +4,7 @@ name: Integração
 # com frequência (conexão sem resposta, desafio de WAF, HTTP 403), e a
 # execução automática, agendada ou em PR, mostrava o bloqueio e não a quebra
 # do raspador. A conferência de rotina roda localmente, de IP residencial: ver
-# "Integração local" no CONTRIBUTING.md.
+# docs/_dev/integracao.md > Integração local.
 on:
   workflow_dispatch:
     inputs:

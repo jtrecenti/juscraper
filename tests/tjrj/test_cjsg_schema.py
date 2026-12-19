@@ -43,3 +43,12 @@ def test_tjrj_exige_pesquisa_livre(pesquisa, filtros):
     """Sem "Pesquisa Livre", o servidor devolve o formulário sem registrar a busca (30/11/2026)."""
     with pytest.raises(ValidationError, match=r'TJRJ cjsg: informe pesquisa\..*"Pesquisa Livre"'):
         InputCJSGTJRJ(pesquisa=pesquisa, **filtros)
+
+
+@pytest.mark.parametrize("campo", ["magistrado_codigo", "orgao_codigo"])
+def test_tjrj_recusa_codigos_separados_por_virgula(campo):
+    """O portal separa os códigos com ";"; com vírgula, responde HTTP 500 em toda tentativa (17/12/2026)."""
+    with pytest.raises(ValidationError, match='separe os codigos com ";"'):
+        InputCJSGTJRJ.model_validate({"pesquisa": "dano moral", campo: "13772,16602"})
+    aceito = InputCJSGTJRJ.model_validate({"pesquisa": "dano moral", campo: "13772;16602"})
+    assert getattr(aceito, campo) == "13772;16602"

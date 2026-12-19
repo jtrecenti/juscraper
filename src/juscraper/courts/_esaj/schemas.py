@@ -12,11 +12,13 @@ TJCE e TJSP); o TJSP acrescenta ``method``.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
+from ...core.avisos import avisar
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -26,7 +28,6 @@ from ...schemas import (
     DiretorioMixin,
     DownloadPecasMixin,
     IdFiltro,
-    IdFiltroUnico,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -39,8 +40,36 @@ from ...utils.cnj import clean_cnj
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
 
+# Os defaults do cjpg moram aqui, no schema que os confere; o download os importa daqui.
+MAX_PASSADAS = 3
+"""Passadas pela busca, contando a primeira, por padrão (``max_passadas``).
 
-class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
+Na medição de #1089, uma de três perdeu decisões.
+"""
+
+TENTATIVAS_NO_ZERO = 5
+"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
+
+Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
+até cinco vezes, com pausas crescentes de 30 s.
+"""
+
+
+class FiltrosComunsEsajMixin(BaseModel):
+    """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
+
+    Ids de :data:`IdFiltro` (``int``, ``str`` ou lista). ``relator`` é o
+    relator no ``cjsg`` e o magistrado no ``cjpg`` (:mod:`~juscraper.courts._esaj.pessoas`).
+    """
+
+    classe: IdFiltro = None
+    assunto: IdFiltro = None
+    relator: IdFiltro = None
+
+
+class InputCJSGEsajBase(
+    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+):
     """Campos do ``cjsg`` que a base eSAJ le em todo tribunal.
 
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
@@ -48,18 +77,18 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
     ``data_julgamento_*``, ``auto_chunk``, ``tipo_decisao``, ``paginas`` e
     os filtros do formulario sem depender do schema concreto.
 
-    ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (single-value, backend ``cdComarca``).
+    ``classe``/``assunto``/``comarca``/``orgao_julgador`` aceitam ``int``, ``str`` ou
+    ``list[int | str]`` via :data:`IdFiltro` (refs #232); a lista de comarcas vai
+    como ``dados.comarcas[<i>].cdComarca``. ``relator`` e ``juiz_prolator``
+    também aceitam lista; o id vem de ``listar_relatores()`` e ``listar_juizes_prolatores()``.
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
     ementa: str | None = None
     numero_recurso: str | None = None
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
-    comarca: IdFiltroUnico = None
+    comarca: IdFiltro = None
     orgao_julgador: IdFiltro = None
+    juiz_prolator: IdFiltro = None
 
 
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
@@ -106,7 +135,9 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     classe: str | None = None
 
 
-class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
+class InputCJPGEsaj(
+    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+):
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar
@@ -118,16 +149,51 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
     seguem o singular do projeto; os plurais ``classes``/``assuntos``/``varas``
     falham por ``extra='forbid'``.
+
+    ``max_passadas`` limita as passadas pela busca inteira, contando a
+    primeira; a nova passada só sai quando faltam decisões distintas
+    (:class:`~juscraper.courts._esaj.cjpg_passadas.PassadasDoCjpg`, #1089).
+    Fica fora da busca guardada na pasta de ``retomada`` (``exclude``): não
+    muda o que a busca pede, e com ``retomada`` não há novas passadas. O
+    teto de 10 poupa o portal: cada passada pede a busca inteira de novo.
+
+    ``tentativas_no_zero`` limita as consultas à busca que volta sem
+    resultados, contando a primeira (:func:`~juscraper.courts._esaj.cjpg_download.fetch_cjpg_first_page`,
+    #1089); vale em todos os caminhos e também fica fora da busca guardada.
+    ``1`` desliga a confirmação do zero.
     """
 
     pesquisa: str = ""
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
+    max_passadas: Annotated[int, Field(ge=1, le=10, exclude=True)] = MAX_PASSADAS
+    tentativas_no_zero: Annotated[int, Field(ge=1, le=10, exclude=True)] = TENTATIVAS_NO_ZERO
+
+    @model_validator(mode="after")
+    def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:
+        sem_efeito = [
+            nome for nome, ligado in (
+                ("paginas", self.paginas is not None),
+                ("retomada", self.retomada is not None),
+                ("count_only=True", self.count_only),
+            ) if ligado
+        ]
+        if "max_passadas" in self.model_fields_set and sem_efeito:
+            metodo = info.context.get("metodo") if isinstance(info.context, Mapping) else None
+            prefixo = f"{metodo}: " if metodo else ""
+            avisar(
+                f"{prefixo}max_passadas={self.max_passadas} não tem efeito com {' e '.join(sem_efeito)}: "
+                "as novas passadas só correm na busca inteira, sem paginas, retomada nem count_only."
+            )
+        return self
 
     @model_validator(mode="after")
     def _exige_campo(self) -> InputCJPGEsaj:
+        self._exigir_criterio()
+        return self
+
+    def _exigir_criterio(self) -> None:
+        """Recusa a busca sem campo; o TJSP a troca pela do eproc com ``fonte="eproc"``."""
         # Sondagem de 30/11 e 01/12/2026 no TJSP e no TJMS: sem campo, o
         # formulario volta com "Preencha ao menos um campo de pesquisa." em
         # ``#mensagemRetorno``; so com a data ou so com a classe, a busca roda.
@@ -138,12 +204,13 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
             classe=self.classe,
             assunto=self.assunto,
             vara=self.vara,
+            # 17/12/2026, TJMS: só com o magistrado, a busca roda (7.249 sentenças).
+            relator=self.relator,
             # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
             id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
             data_julgamento_inicio=self.data_julgamento_inicio,
             data_julgamento_fim=self.data_julgamento_fim,
         )
-        return self
 
 
 class OutputCJPGEsaj(BaseModel):
@@ -183,7 +250,7 @@ class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
-    ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJSP) segue a movimentação do
+    ``baixar_acordaos_por_processo`` (TJAC, TJAL, TJAM e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
     assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
     valida a entrada por este schema antes do primeiro pedido.
@@ -208,7 +275,7 @@ class OutputBaixarAcordaosBase(BaseModel):
 
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
-    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC e TJAL).
+    """Colunas de ``baixar_acordaos`` (TJCE, TJMS) e ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJAM).
 
     As do :class:`OutputCJSGEsaj`, mais as da base.
     """

@@ -20,9 +20,9 @@ def test_data_publicacao_reinjected_in_each_window(tmp_path, mocker):
     silenciosamente descartado quando o usuario combina janela longa de
     julgamento com filtro curto de publicacao.
     """
-    download = mocker.patch.object(TJACScraper, "cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJACScraper, "cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
-    mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
+    download = mocker.patch.object(TJACScraper, "_cjsg_baixar", return_value="/fake/path")
+    mocker.patch.object(TJACScraper, "_cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
 
     scraper = jus.scraper("tjac", download_path=str(tmp_path))
     scraper.cjsg(
@@ -36,6 +36,6 @@ def test_data_publicacao_reinjected_in_each_window(tmp_path, mocker):
     assert download.call_count == 3
     # As 3 chamadas preservam os filtros de publicacao na integra.
     for call in download.call_args_list:
-        kwargs = call.kwargs
-        assert kwargs.get("data_publicacao_inicio") == "01/03/2023"
-        assert kwargs.get("data_publicacao_fim") == "30/06/2023"
+        janela = call.args[0]  # a entrada de cada janela
+        assert janela.data_publicacao_inicio == "01/03/2023"
+        assert janela.data_publicacao_fim == "30/06/2023"

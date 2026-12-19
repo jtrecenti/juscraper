@@ -25,47 +25,63 @@ import re
 import tempfile
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from bs4 import BeautifulSoup, Comment
+from bs4 import BeautifulSoup
 from lxml.html import tostring
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
-
-# Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
-# (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
-# navegador, e os matchers de payload dos contratos dependem disso.
-from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
 from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
+
+# Mesmos headers que o raspador do TJSP manda ao eSAJ (``headers_por_perfil``), com o UA de
+# Chrome: o eSAJ responde diferente a UAs que não são de navegador, e os matchers de payload
+# dos contratos dependem disso.
+from juscraper.courts.tjsp.client import HEADERS_DE_CHROME as TJSP_CHROME_HEADERS
+from juscraper.courts.tjsp.eproc.busca import (
+    ORIGEM_COLEGIO_RECURSAL,
+    ORIGEM_PRIMEIRO_GRAU,
+    ORIGEM_SEGUNDO_GRAU,
+    TIPO_ACORDAO,
+    BuscaNoEproc,
+    corpo_da_busca,
+)
+from juscraper.courts.tjsp.eproc.busca import URL as EPROC_URL
+from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
+from juscraper.courts.tjsp.eproc.parse import ler_pagina as ler_pagina_do_eproc
+from juscraper.courts.tjsp.eproc.parse import ler_tabela as ler_tabela_do_eproc
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
 from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
-from ._pseudonimizar import lote_pseudonimizado
+from ._pseudonimizar import TEXTO_OMITIDO, lote_pseudonimizado, zerar_documentos
 from ._util import (
     build_session,
     capture_acordao_samples,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
+    capture_getarquivo_sem_caschecked,
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
     make_tjsp_cjsg_body,
     samples_dir_for,
+    serializar_recorte,
 )
 
 logger = logging.getLogger(__name__)
 
 ESAJ_BASE = "https://esaj.tjsp.jus.br/"
+# O ``cd_acordao`` da primeira linha de cjsg/single_page.html, para a página do CAS de getArquivo.do.
+ACORDAO_SEM_CASCHECKED = "20401626"
 # Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
 OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
-# CNJ used by the existing integration tests (tests/tjsp/test_cpopg.py).
+# CNJ used by the existing integration tests (tests/tjsp/test_cpopg_integration.py).
 # If it disappears from the TJSP index, pass --cnj to override.
 DEFAULT_CNJ = "1000149-71.2024.8.26.0346"
 
@@ -542,7 +558,9 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked()
+    capture_getarquivo_sem_caschecked(
+        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED
+    )
 
 
 def capture_verificar_acesso_nao_listado() -> None:
@@ -578,36 +596,6 @@ def capture_verificar_acesso_nao_listado() -> None:
         )
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
-
-
-def capture_getarquivo_sem_caschecked() -> None:
-    """Capture the CAS redirect page ``cjsg/getArquivo.do`` serves without ``casChecked``.
-
-    With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
-    without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
-    JavaScript. The code is the first row of ``cjsg/single_page.html``. Se
-    vier o PDF, avisa e o sample gravado fica como está.
-
-    Raises:
-        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
-    """
-    session = build_session(headers=TJSP_CHROME_HEADERS)
-    r = session.get(
-        f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
-    )
-    if tem_cabecalho_pdf(r.content):
-        logger.warning(
-            "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
-        )
-        return
-    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
-    if b"casChecked=true" not in r.content:
-        raise RuntimeError(
-            f"[tjsp] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
-            "sem ela; nada foi gravado"
-        )
-    dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
-    logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
 
 # ---------- documentos públicos (peças do cpopg e sentença do cjpg) -------
@@ -722,8 +710,7 @@ def recortar_arvore(html: str, nos_extras: tuple[str, ...]) -> str:
     """Recorta a árvore: os primeiros ``<li>`` de cada ``<ul>``, mais os que levam a ``nos_extras``.
 
     Os nós mantidos saem com textos e atributos intactos; o HTML é
-    reserializado pelo BeautifulSoup, e o espaço em branco entre as tags, que
-    o JSP do eSAJ deixa aos montes, vira uma quebra de linha.
+    reserializado por :func:`~tests.fixtures.capture._util.serializar_recorte`.
     """
     soup = BeautifulSoup(html, "html.parser")
     caminhos: set[int] = set()  # id() dos <li> que levam a um nó extra
@@ -738,12 +725,7 @@ def recortar_arvore(html: str, nos_extras: tuple[str, ...]) -> str:
         for posicao, item in enumerate(lista.find_all("li", recursive=False)):
             if posicao >= ARVORE_ITENS_POR_LISTA and id(item) not in caminhos:
                 item.decompose()
-    # Depois do recorte, que deixa poucos nós de texto. Só espaço ASCII: o
-    # &nbsp; (\xa0) dos <span class="ie"> fica.
-    for texto in soup.find_all(string=True):
-        if not texto.strip(" \t\r\n") and not isinstance(texto, Comment):
-            texto.replace_with("\n")
-    return str(soup)
+    return serializar_recorte(soup)
 
 
 def capture_arvores() -> None:
@@ -776,6 +758,127 @@ def capture_arvores() -> None:
         logger.info("[tjsp] árvore %s: %s → %s bytes", arvore, len(resposta.content), len(recorte.encode()))
 
 
+# ---------- eproc (cjpg e cjsg com fonte="eproc") ------------------------
+
+# O texto da decisão (a sentença vem inteira) cita as partes e sai do sample,
+# como no STM; o campo longo que fica (a ementa) é cortado neste tamanho. A
+# resposta de 100 decisões do 1º grau chega a 3 MB.
+EPROC_TEXTO_MAXIMO = 300
+EPROC_TEXTO_CORTADO = " [texto cortado no sample]"
+# As listas do formulário de busca avançada (classes, relatores, órgãos; no
+# 1º grau, 400 KB) ficam com as primeiras opções: o parser não as lê.
+EPROC_OPCOES_MANTIDAS = 3
+
+
+def _so_uma_quebra(texto: str | None) -> str | None:
+    """O texto só de espaços (a indentação da página) reduzido a uma quebra ou a um espaço."""
+    if texto is None or texto.strip():
+        return texto
+    return "\n" if "\n" in texto else (" " if texto else texto)
+
+
+def _encurtar_eproc(conteudo: bytes) -> bytes:
+    """A resposta do eproc sem o texto das decisões, sem o menu de ações e com as listas curtas.
+
+    O parser não lê o menu de cada decisão (inteiro teor, citação, PDF) nem as
+    listas do formulário. O texto da decisão vira :data:`TEXTO_OMITIDO`, o
+    campo longo cortado guarda a abertura, com o aviso no fim, e os CPFs e as
+    OABs saem zerados (:func:`zerar_documentos`). A indentação vira uma quebra só. O resto da página fica como veio, e
+    a leitura do sample tem de dar o mesmo total, as mesmas facetas e as
+    mesmas decisões que a da resposta.
+    """
+    doc = parse_html(conteudo)
+    for menu in css_select(doc, "span.menu-actions-responsive"):
+        menu.drop_tree()
+    for lista in css_select(doc, "#divPesquisaAvancada select"):
+        for opcao in list(lista)[EPROC_OPCOES_MANTIDAS:]:
+            lista.remove(opcao)
+    for elemento in doc.iter():
+        if elemento.tag != "script":
+            elemento.text = _so_uma_quebra(elemento.text)
+        elemento.tail = _so_uma_quebra(elemento.tail)
+    for valor in css_select(doc, "div.resValue"):
+        pai = valor.getparent()
+        rotulo = css_first(pai, "div.resLabel") if pai is not None else None
+        texto = element_text(valor)
+        if rotulo is not None and element_text(rotulo) == "DECISÃO":
+            novo = TEXTO_OMITIDO
+        # O campo com link ou bloco dentro (o número do processo) fica inteiro.
+        elif len(texto) > EPROC_TEXTO_MAXIMO and not css_select(valor, "a, div"):
+            novo = texto[:EPROC_TEXTO_MAXIMO] + EPROC_TEXTO_CORTADO
+        else:
+            continue
+        for filho in list(valor):
+            valor.remove(filho)
+        valor.text = novo
+    # Em texto, e não com ``encoding=``, que tira o ``<meta>`` do charset; sem ele, a libxml2 lê em ISO-8859-1.
+    html = tostring(doc, encoding="unicode", doctype="<!DOCTYPE html>", method="html")
+    encurtado = zerar_documentos(html).encode("iso-8859-1", "xmlcharrefreplace")
+    antes, depois = ler_pagina_do_eproc(conteudo), ler_pagina_do_eproc(encurtado)
+    if (antes.total, antes.facetas, antes.ids) != (depois.total, depois.facetas, depois.ids):
+        raise RuntimeError("eproc: o corte do sample mudou o total, as facetas ou as decisões da página")
+    return encurtado
+
+
+def _pedir_ao_eproc(sessao: requests.Session, respostas: list[bytes]) -> Callable[[list[tuple[str, str]]], bytes]:
+    """O ``POST`` da busca, como o raspador o faz, guardando cada resposta em ``respostas``, na ordem."""
+
+    def pedir(corpo: list[tuple[str, str]]) -> bytes:
+        time.sleep(1)
+        resposta = sessao.post(EPROC_URL, data=corpo, timeout=180)
+        resposta.raise_for_status()
+        respostas.append(resposta.content)
+        return resposta.content
+
+    return pedir
+
+
+def capture_eproc() -> None:
+    """Respostas da busca de jurisprudência do eproc do TJSP (``fonte="eproc"``).
+
+    Cada cenário é um pedido com o corpo e o ``User-Agent`` do raspador (no
+    ``cjsg``, o acórdão, o ``tipo_decisao`` padrão), gravado sem o texto das
+    decisões (:func:`_encurtar_eproc`). A divisão grava a coleta inteira de
+    uma busca de dois dias com mais de 100 decisões, na ordem dos pedidos: a
+    busca, o dia de até 100, o dia acima de 100 e os lotes do órgão julgador dele.
+    """
+    respostas: list[bytes] = []
+    pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER}), respostas)
+    dia = date(2026, 12, 1)
+    cenarios = {
+        ("cjpg", "eproc_resultados.html"): (BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião"), dia, dia),
+        # Processo do Juizado da Fazenda Pública: o número vem em texto, sem o link da consulta.
+        ("cjpg", "eproc_numero_sem_link.html"): (
+            BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404"), None, None
+        ),
+        ("cjpg", "eproc_sem_resultados.html"): (BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "xyzzyqwertyuiop"), dia, dia),
+        ("cjsg", "eproc_segundo_grau.html"): (
+            BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, "usucapião", tipo_documento=TIPO_ACORDAO), dia, dia
+        ),
+        ("cjsg", "eproc_colegio_recursal.html"): (
+            BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "plano de saúde", tipo_documento=TIPO_ACORDAO),
+            dia,
+            date(2026, 12, 5),
+        ),
+    }
+    for (endpoint, nome), (busca, inicio, fim) in cenarios.items():
+        bruto = pedir(corpo_da_busca(busca, inicio, fim))
+        dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
+        logger.info("[tjsp] eproc %s %s salvo", endpoint, nome)
+
+    respostas.clear()
+    ColetaNoEproc(
+        pedir,
+        BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "dano moral", tipo_documento=TIPO_ACORDAO),
+        date(2026, 12, 1),
+        date(2026, 12, 2),
+    ).coletar(None, ler_tabela_do_eproc)
+    destino = samples_dir_for("tjsp", "cjsg")
+    for numero, bruto in enumerate(respostas, start=1):
+        dump(destino / f"eproc_divisao_{numero:02d}.html", _encurtar_eproc(bruto))
+    logger.info("[tjsp] eproc divisão: %d respostas salvas", len(respostas))
+
+
 # ---------- orchestrator -------------------------------------------------
 
 def main() -> None:
@@ -787,7 +890,7 @@ def main() -> None:
         default=[],
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
-            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores",
+            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores", "eproc",
         ],
         help="Flows to skip",
     )
@@ -805,6 +908,7 @@ def main() -> None:
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),
         ("arvores", capture_arvores),
+        ("eproc", capture_eproc),
     ]
     for name, fn in flows:
         if name in args.skip:

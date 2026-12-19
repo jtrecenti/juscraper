@@ -1,5 +1,6 @@
 """Downloads raw results from the TJES jurisprudence search."""
-from typing import Any, Final
+from functools import partial
+from typing import Any
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
@@ -12,12 +13,10 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse
-from .schemas import InputCJPGTJES, InputCJSGTJES
+from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
-DEFAULT_CORE: Final = "pje2g"
-CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20
 
 
@@ -33,34 +32,33 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
             julgamento já vêm no formato do backend.
         pagina: Página pedida, 1-based.
         core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`CJPG_CORE` no cjpg).
+            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
 
     Returns:
         Os parâmetros, na ordem em que vão para a URL.
     """
+    pesquisa = inp.pesquisa.strip()
+    # A "Busca Exata" do portal põe o termo entre aspas; o ``exact_match=true``
+    # que o juscraper mandava zerava qualquer busca (17/12/2026: "dano moral"
+    # no pje2g, 1712 sem ele e 0 com ele; entre aspas, 1508).
+    # Termo que já traz aspas segue como veio: o usuário escreveu a frase.
+    if inp.busca_exata and pesquisa and '"' not in pesquisa:
+        pesquisa = f'"{pesquisa}"'
     params = {
         "core": core,
-        "q": inp.pesquisa or "*",
+        "q": pesquisa or "*",
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }
-    if inp.busca_exata:
-        params["exact_match"] = "true"
     # O TJES só tem um intervalo de datas: dataIni/dataFim, sobre o dt_juntada.
     if inp.data_julgamento_inicio:
         params["dataIni"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         params["dataFim"] = inp.data_julgamento_fim
-    if inp.relator:
-        params["magistrado"] = inp.relator
-    if inp.orgao_julgador:
-        params["orgao_julgador"] = inp.orgao_julgador
-    if inp.classe:
-        params["classe_judicial"] = inp.classe
-    if inp.jurisdicao:
-        params["jurisdicao"] = inp.jurisdicao
-    if inp.assunto:
-        params["lista_assunto"] = inp.assunto
+    # Só os filtros do core: o schema recusa o que ele não tem.
+    for filtro, campo in CAMPOS_POR_CORE[core].items():
+        if valor := getattr(inp, filtro):
+            params[campo] = valor
     if inp.ordenacao:
         params["sort"] = inp.ordenacao
     return params
@@ -86,7 +84,7 @@ def cjsg_download(
             ``inp.paginas_normalizadas`` (``None`` baixa todas), e
             ``inp.tamanho_pagina`` é o número de resultados por página.
         core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`CJPG_CORE` no cjpg).
+            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
@@ -124,7 +122,7 @@ def cjsg_download(
         _get_page,
         _contagem,
         tribunal="TJES",
-        ler_parcial=cjsg_parse,
+        ler_parcial=partial(cjsg_parse, core_sem_pagina=core),
         sleep_time=sleep_time,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",

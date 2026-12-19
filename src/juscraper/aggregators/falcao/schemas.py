@@ -17,12 +17,23 @@ Particularidades do backend refletidas aqui:
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import ClassVar
 
 from pydantic import ConfigDict, field_validator, model_validator
 
 from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase
-from .download import DATA_INICIO_PISO
+
+# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
+# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
+# superior e pedido, este piso vai como ``dataInicio``.
+#
+# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
+# tambem preenche o fim com a data de hoje, que mudaria a identidade do
+# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
+# conferido ao vivo. Mora no schema, que o confere; o download o importa daqui.
+DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
+DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -68,9 +79,11 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             devolve zero resultados sem erro.
         fase_processual: Fase(s) processual(is). Backend: ``faseProcessual`` (CSV).
         prioridade: Marcador(es) de prioridade. Backend: ``prioridade`` (CSV).
-        tem_ementa: Restringe a documentos com/sem ementa. Backend: ``temEmenta``.
+        tem_ementa: Restringe a documentos com (``True``) ou sem (``False``)
+            ementa. Backend: ``temEmenta``, com ``S``/``N``.
         somente_ementa: Busca ``texto`` apenas nas ementas. Backend:
-            ``pesquisaSomenteNasEmentas``.
+            ``pesquisaSomenteNasEmentas``, com ``temEmenta=S``, como no site;
+            não combina com ``tem_ementa=False``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
             ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
             na coleta de todas as paginas e com ``retomada``, salvo em
@@ -157,6 +170,17 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             raise ValueError(
                 f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
                 "o início que a busca envia quando só o limite superior é informado."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _so_ementas_com_ementa(self) -> InputListarDecisoesFalcao:
+        # A busca só nas ementas vai com ``temEmenta=S``, como no site; pedir
+        # também os documentos sem ementa não teria resultado.
+        if self.somente_ementa and self.tem_ementa is False:
+            raise ValueError(
+                "somente_ementa=True busca só nas ementas e já restringe aos documentos com ementa; "
+                "não combina com tem_ementa=False."
             )
         return self
 

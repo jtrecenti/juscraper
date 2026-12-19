@@ -1,24 +1,26 @@
-"""Coercao dos tipos IdFiltro / IdFiltroUnico (refs #232).
+"""Coercao do tipo IdFiltro (refs #232).
 
-Cobre a forma como os Annotated+BeforeValidator convertem entradas
-``int``/``str``/``list`` em ``str | None`` (CSV) — ou rejeitam, no caso de
-``IdFiltroUnico`` recebendo lista.
+Cobre a forma como o Annotated+BeforeValidator converte entradas
+``int``/``str``/``list`` em ``str | None`` (CSV) — ou rejeita, no caso de id
+vazio ou so de espacos.
 
-Os tipos sao validados isolados por :class:`pydantic.TypeAdapter`, que aplica
-o ``BeforeValidator`` como um campo de ``BaseModel`` aplicaria. A ligacao dos
-tipos aos campos dos schemas fica em :class:`TestWiringNosSchemas`.
+O tipo e validado isolado por :class:`pydantic.TypeAdapter`, que aplica
+o ``BeforeValidator`` como um campo de ``BaseModel`` aplicaria. A ligacao do
+tipo aos campos dos schemas fica em :class:`TestWiringNosSchemas`.
 """
 from __future__ import annotations
 
+import numpy as np
+import pandas as pd
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+import juscraper.schemas
 from juscraper.courts._esaj.schemas import InputCJPGEsaj
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
-from juscraper.schemas import IdFiltro, IdFiltroUnico
+from juscraper.schemas import IdFiltro
 
 ID_FILTRO: TypeAdapter[str | None] = TypeAdapter(IdFiltro)
-ID_FILTRO_UNICO: TypeAdapter[str | None] = TypeAdapter(IdFiltroUnico)
 
 
 class TestIdFiltroCoercion:
@@ -50,23 +52,75 @@ class TestIdFiltroCoercion:
         """Lista vazia equivale a 'sem filtro' (==None), nao a CSV vazio."""
         assert ID_FILTRO.validate_python([]) is None
 
+    def test_espacos_em_volta_de_cada_id_saem(self):
+        assert ID_FILTRO.validate_python(" 94 , 1 ") == "94,1"
+        assert ID_FILTRO.validate_python([" 94", "1 "]) == "94,1"
 
-class TestIdFiltroUnicoRejeita:
-    """``IdFiltroUnico`` (usado em ``comarca``) rejeita ``list``."""
+    def test_espacos_dentro_do_id_ficam(self):
+        """So os espacos em volta saem; o id com espaco no meio passa inteiro."""
+        assert ID_FILTRO.validate_python(["0-5", "1 2"]) == "0-5,1 2"
 
-    def test_int(self):
-        assert ID_FILTRO_UNICO.validate_python(1) == "1"
+    def test_texto_vazio_continua_sem_filtro(self):
+        """``""`` e "sem filtro", como hoje: os builders do eSAJ o mandam vazio."""
+        assert ID_FILTRO.validate_python("") == ""
 
-    def test_str(self):
-        assert ID_FILTRO_UNICO.validate_python("100") == "100"
+    def test_int_numpy_vale_solto_e_na_lista(self):
+        """``list(serie)`` de inteiros traz ``numpy.int64``; ``serie.iloc[0]`` tambem."""
+        assert ID_FILTRO.validate_python([np.int64(3607), np.int32(5885)]) == "3607,5885"
+        assert ID_FILTRO.validate_python(np.int64(3607)) == "3607"
 
-    def test_lista_rejeita(self):
-        with pytest.raises(ValidationError):
-            ID_FILTRO_UNICO.validate_python([1, 2])
+
+class TestIdFiltroRejeitaIdVazio:
+    """Id vazio ou so de espacos e recusado, em vez de virar busca com menos filtros.
+
+    Os raspadores separam o CSV em itens (``_esaj/selecao.py:_itens``), e o
+    item vazio era descartado: ``relator=["", ""]`` buscava sem filtro.
+    """
+
+    @pytest.mark.parametrize(
+        "valor",
+        [
+            ["", "94"],
+            ("94", " "),
+            [94, None],
+            [94, np.nan],
+            [94, pd.NA],
+            ["94,"],
+            " , ",
+            "94,,1",
+        ],
+    )
+    def test_rejeita(self, valor):
+        with pytest.raises(ValidationError, match=r"id vazio ou só de espaços \(recebeu .*passe None"):
+            ID_FILTRO.validate_python(valor)
+
+
+class TestIdFiltroRejeitaTipo:
+    """Tipos fora de ``int``/``str``/``list`` sao recusados, soltos ou como item da lista.
+
+    Inclui ``bool`` e o ``float`` de coluna com valor faltando (``[94.0, nan]``),
+    que viravam ``"True"`` e ``"94.0"`` e iam ao portal como id.
+    """
+
+    @pytest.mark.parametrize("valor", [True, np.True_, 1.5, {"a": 1}, [1, np.False_], [94.0], [[14876, 12181]]])
+    def test_rejeita(self, valor):
+        with pytest.raises(ValidationError, match="IdFiltro aceita int, str, list ou None"):
+            ID_FILTRO.validate_python(valor)
+
+
+def test_id_filtro_unico_saiu_da_api():
+    """``IdFiltroUnico`` saiu: nenhum campo o usava desde que ``comarca`` virou lista (#1135)."""
+    assert not hasattr(juscraper.schemas, "IdFiltroUnico")
+    assert "IdFiltroUnico" not in juscraper.schemas.__all__
 
 
 class TestWiringNosSchemas:
-    """Os campos de filtro do ``cjsg`` e do ``cjpg`` (TJSP) usam os tipos acima."""
+    """Os campos de filtro do ``cjsg`` e do ``cjpg`` (TJSP) usam o tipo acima."""
+
+    def test_cjsg_rejeita_relator_so_de_vazios(self):
+        """O caso do relato: ``relator=["", ""]`` virava ``","`` e o eSAJ buscava sem relator."""
+        with pytest.raises(ValidationError, match="id vazio"):
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "relator": ["", ""]})
 
     def test_cjsg_default_e_none(self):
         m = InputCJSGTJSP(pesquisa="x")
@@ -78,9 +132,10 @@ class TestWiringNosSchemas:
         m = InputCJSGTJSP.model_validate({"pesquisa": "x", "classe": 417, "assunto": [1, "2"], "orgao_julgador": "0-5"})
         assert (m.classe, m.assunto, m.orgao_julgador) == ("417", "1,2", "0-5")
 
-    def test_cjsg_comarca_lista_rejeita(self):
-        with pytest.raises(ValidationError):
-            InputCJSGTJSP.model_validate({"pesquisa": "x", "comarca": [1, 2]})
+    def test_cjsg_comarca_aceita_lista(self):
+        """Uma comarca por item, como o formulário do eSAJ (seleção múltipla)."""
+        m = InputCJSGTJSP.model_validate({"pesquisa": "x", "comarca": [94, "1"]})
+        assert m.comarca == "94,1"
 
     def test_cjpg_classe_int(self):
         m = InputCJPGEsaj.model_validate({"classe": 12728})
@@ -115,11 +170,5 @@ class TestJsonSchemaIdFiltro:
             {"type": "null"},
         ]
 
-    def test_entrada_unico_sem_lista(self):
-        assert ID_FILTRO_UNICO.json_schema(mode="validation")["anyOf"] == [
-            {"type": "integer"}, {"type": "string"}, {"type": "null"},
-        ]
-
     def test_saida_e_str_ou_none(self):
-        for adapter in (ID_FILTRO, ID_FILTRO_UNICO):
-            assert adapter.json_schema(mode="serialization")["anyOf"] == [{"type": "string"}, {"type": "null"}]
+        assert ID_FILTRO.json_schema(mode="serialization")["anyOf"] == [{"type": "string"}, {"type": "null"}]

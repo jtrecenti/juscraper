@@ -168,7 +168,7 @@ class EsajSentencaScraper(EsajSearchScraper):
         """
         inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            inp.cjpg,
+            self._tabela_do_lote(inp.cjpg, _LOTE_SENTENCA.colunas),
             lambda linha: self.baixar_sentenca(
                 linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
             ),

@@ -62,7 +62,7 @@ AUTO_CHUNK = CasoAutoChunk(
         date.fromisoformat(payload["fields"]["dtjulgamento_fim"]),
     ),
     janela=({"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}, 15),
-    teto=({}, "o portal só entrega as 1 primeiras", 10, 1),
+    teto=({}, "o portal só entrega a primeira página;", 10, 1),
     falha=(
         lambda payload: (
             payload["fields"]["dtjulgamento_inicio"] == "2024-01-01" and payload["fields"]["dtjulgamento_fim"] < "2026"

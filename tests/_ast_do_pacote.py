@@ -70,12 +70,31 @@ def arvores_do_pacote() -> dict[str, ast.Module]:
 _Achado = TypeVar("_Achado")
 
 
+def achados_no_pacote(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
+    """Aplica a regra a todo o pacote e devolve só os arquivos com ocorrências."""
+    return {caminho: achados for caminho, arvore in arvores_do_pacote().items() if (achados := regra(arvore))}
+
+
 def achados_nos_raspadores(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
     """Aplica a regra aos tribunais e agregadores e devolve só os arquivos com ocorrências."""
     return {
         caminho: achados
-        for caminho, arvore in arvores_do_pacote().items()
-        if caminho.startswith(("courts/", "aggregators/")) and (achados := regra(arvore))
+        for caminho, achados in achados_no_pacote(regra).items()
+        if caminho.startswith(("courts/", "aggregators/"))
+    }
+
+
+def fora_das_excecoes(
+    achados: dict[str, list[_Achado]], excecoes: dict[str, tuple[int, str]]
+) -> dict[str, list[_Achado]]:
+    """Os arquivos cujo número de achados difere do das ``excecoes`` (caminho -> (ocorrências, motivo)).
+
+    Também a exceção sem achado, que não vale mais e sai da lista.
+    """
+    return {
+        caminho: achados.get(caminho, [])
+        for caminho in achados.keys() | excecoes.keys()
+        if len(achados.get(caminho, [])) != excecoes.get(caminho, (0, ""))[0]
     }
 
 

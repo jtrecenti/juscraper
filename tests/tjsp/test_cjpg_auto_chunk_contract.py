@@ -1,8 +1,8 @@
 """Offline contract tests for ``auto_chunk`` em TJSP cjpg (issue #130).
 
 Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
-``id_processo`` (chave canônica do parser cjpg, vide
-``_esaj/cjpg_parse.py``).
+``cd_documento``, a decisão (#1089). Até #1089 a chave era ``id_processo``, e
+o processo com decisões em janelas diferentes ficava só com a primeira.
 """
 import warnings
 
@@ -16,17 +16,19 @@ from tests._helpers import assert_unknown_kwarg_raises
 
 
 def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
-    download = mocker.patch.object(TJSPScraper, "cjpg_download", return_value="/fake/path")
+    # O mesmo mock faz o ``_cjpg_download`` da busca numa janela só e o ``_cjpg_baixar`` de cada janela.
+    download = mocker.patch.object(TJSPScraper, "_cjpg_download", return_value="/fake/path")
+    mocker.patch.object(TJSPScraper, "_cjpg_baixar", new=download)
     if parse_side_effect is not None:
-        parse = mocker.patch.object(TJSPScraper, "cjpg_parse", side_effect=parse_side_effect)
+        parse = mocker.patch.object(TJSPScraper, "_cjpg_parse", side_effect=parse_side_effect)
     else:
         parse = mocker.patch.object(
             TJSPScraper,
-            "cjpg_parse",
+            "_cjpg_parse",
             return_value=parse_return if parse_return is not None
             else pd.DataFrame({"id_processo": ["x"]}),
         )
-    mocker.patch("juscraper.courts.tjsp.client.shutil.rmtree")
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
     return download, parse
 
 
@@ -62,7 +64,7 @@ def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
 
     def fake_parse(_path):
         counter["i"] += 1
-        return pd.DataFrame({"id_processo": [f"proc-{counter['i']}", "shared"]})
+        return pd.DataFrame({"cd_documento": [f"doc-{counter['i']}", "shared"]})
 
     download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
@@ -75,7 +77,35 @@ def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
 
     assert download.call_count == 3
     assert len(df) == 4
-    assert (df["id_processo"] == "shared").sum() == 1
+    assert (df["cd_documento"] == "shared").sum() == 1
+
+
+def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(tmp_path, mocker):
+    """Sentença num ano e embargos de declaração no outro: duas decisões, o mesmo processo (#1089)."""
+    janelas = iter([
+        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["111"]}),
+        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["222"]}),
+        pd.DataFrame({"id_processo": [], "cd_documento": []}),
+    ])
+    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
+        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+    )
+
+    assert list(df["cd_documento"]) == ["111", "222"]
+
+
+def test_auto_chunk_mantem_linhas_sem_cd_documento(tmp_path, mocker):
+    """A linha sem o identificador não repete outra: as duas ficam."""
+    janelas = iter([pd.DataFrame({"id_processo": ["a"], "cd_documento": [None]})] * 3)
+    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
+        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+    )
+
+    assert len(df) == 3
 
 
 def test_auto_chunk_default_long_window_with_paginas_raises(tmp_path):
@@ -163,9 +193,9 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 
     # 01/01/2022 -> 31/12/2024 = 1096 dias = 3 janelas de até 366 dias.
     assert download.call_count == 3
-    pesquisas = [call.kwargs["pesquisa"] for call in download.call_args_list]
-    assert pesquisas == [pesquisa] * 3
-    assert all(call.kwargs["classe"] == "12728" for call in download.call_args_list)
+    janelas = [call.args[0] for call in download.call_args_list]  # a entrada de cada janela
+    assert [janela.pesquisa for janela in janelas] == [pesquisa] * 3
+    assert all(janela.classe == "12728" for janela in janelas)
 
 
 # --- Auto-fill de data parcial (refs bug TJSP cjpg) --------------------------

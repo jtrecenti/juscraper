@@ -112,6 +112,8 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
     - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, so no pacote do raspador
       (``stm.modais``, de ``baixar_modais``)
+    - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
+      ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
 
@@ -124,6 +126,8 @@ def _parser_sources(par: SchemaMapeado) -> str:
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     for cls in par.raspador.__mro__:
         familia = cls.__module__.rpartition(".")[0]
+        if familia.startswith(f"{pacote}."):
+            candidatos.append(f"{familia}.parse")
         if familia.rpartition(".")[2].startswith("_"):
             nome = familia.rpartition(".")[2]
             candidatos += [f"{familia}.parse", f"{familia}.{par.endpoint}_parse"]

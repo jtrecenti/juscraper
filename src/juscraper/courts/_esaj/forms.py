@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .pessoas import COMARCAS_CJSG, JUIZES_PROLATORES_CJSG, RELATORES_CJSG
+
 if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
@@ -19,6 +21,12 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
 
     Devolve os campos na ordem em que os dois corpos os enviam; cada builder
     acrescenta antes e depois os campos que só ele manda.
+
+    A comarca, o relator e o juiz prolator são campos de seleção múltipla
+    (:mod:`~juscraper.courts._esaj.selecao`): cada item escolhido vai como
+    ``<property>[<i>].<campo>``, e só esse campo filtra. Os eSAJ-puros não
+    mostram a caixa de comarca, mas o servidor deles filtra pelo mesmo campo
+    indexado (#1098).
     """
     return {
         "dados.buscaInteiroTeor": inp.pesquisa,
@@ -26,27 +34,13 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
         "dados.buscaEmenta": inp.ementa or "",
         "dados.nuProcOrigem": inp.numero_recurso or "",
         "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": "0",
-        "contadorMaioragente": "0",
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": "0",
-        "contadorMaiorjuizProlator": "0",
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
+        **RELATORES_CJSG.campos_do_formulario(inp.relator),
+        **JUIZES_PROLATORES_CJSG.campos_do_formulario(inp.juiz_prolator),
         "classesTreeSelection.values": inp.classe or "",
         "classesTreeSelection.text": "",
         "assuntosTreeSelection.values": inp.assunto or "",
         "assuntosTreeSelection.text": "",
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": "1",
-        "contadorMaiorcomarca": "1",
-        "cdComarca": inp.comarca or "",
-        "nmComarca": "",
+        **COMARCAS_CJSG.campos_do_formulario(inp.comarca),
         "secoesTreeSelection.values": inp.orgao_julgador or "",
         "secoesTreeSelection.text": "",
         "dados.dtJulgamentoInicio": inp.data_julgamento_inicio or "",

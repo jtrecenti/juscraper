@@ -3,7 +3,17 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjrr.client import TJRRScraper
+from juscraper.courts.tjrr.download import _get_total_pages
 from tests._cjsg_integracao import CJSGComum
+
+# A busca vazia do 1º semestre de 2025 tinha 307 páginas de acórdãos (18/12/2026).
+_SEMESTRE = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "30/06/2025"}
+_DESDE_2006 = {"data_julgamento_inicio": "01/01/2006", "data_julgamento_fim": "30/06/2026"}
+
+
+def _paginas_de_acordaos(brutos: list | str) -> int:
+    assert isinstance(brutos, list)
+    return _get_total_pages(brutos[0])
 
 
 @pytest.mark.integration
@@ -55,3 +65,80 @@ class TestCJSGTJRR(CJSGComum):
         datas = pd.to_datetime(df["data_julgamento"]).dropna()
         assert len(datas) > 0
         assert datas.between("2024-01-01", "2024-06-30").all()
+
+    def test_filtro_relator_traz_so_o_relator(self, scraper: TJRRScraper):
+        """O relator vale só com o AJAX do checkbox; sem ele, vinham 3 de 20 linhas dele (17/12/2026)."""
+        df = scraper.cjsg(
+            "dano moral",
+            relator=["ALMIRO PADILHA"],
+            data_julgamento_inicio="01/01/2025",
+            data_julgamento_fim="30/06/2025",
+            paginas=1,
+        )
+        assert len(df) > 0
+        assert set(df["relator"]) == {"ALMIRO PADILHA"}
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def paginas_do_semestre(cls, scraper: TJRRScraper) -> int:
+        return _paginas_de_acordaos(scraper.cjsg_download("", paginas=1, **_SEMESTRE))
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def paginas_desde_2006(cls, scraper: TJRRScraper) -> int:
+        return _paginas_de_acordaos(scraper.cjsg_download("", paginas=1, **_DESDE_2006))
+
+    @staticmethod
+    def _conferir(scraper: TJRRScraper, sem_filtro: int, brutos: list | str) -> pd.DataFrame:
+        """A busca com o filtro tem menos páginas que sem ele e traz linhas na página 1."""
+        assert _paginas_de_acordaos(brutos) < sem_filtro
+        df = scraper.cjsg_parse(brutos)
+        assert len(df) > 0
+        return df
+
+    @pytest.mark.parametrize(
+        "nome",
+        [
+            "CÉSAR HENRIQUE ALVES",  # Turma Recursal, ``relatorList2``
+            "BRUNO FERNANDO ALVES COSTA",  # aposentados e ex-convocados, ``relatorList3``
+        ],
+    )
+    def test_filtro_relator_das_outras_listas(self, scraper: TJRRScraper, paginas_desde_2006: int, nome: str):
+        """Cada lista de relatores tem o próprio AJAX; sem ele, o servidor ignorava o nome.
+
+        Sem o AJAX de ``relatorList3``, ``BRUNO FERNANDO ALVES COSTA`` no 1º
+        semestre de 2025 trazia todas as páginas da busca sem filtro (292, com
+        o "Procedimento" padrão); com ele, 1 página, 8 de 8 linhas dele (18/12/2026).
+        ``CÉSAR HENRIQUE ALVES`` vai de 2006 a 2026: no semestre, 0 linha.
+        """
+        brutos = scraper.cjsg_download("", paginas=1, relator=[nome], **_DESDE_2006)
+        df = self._conferir(scraper, paginas_desde_2006, brutos)
+        assert set(df["relator"]) == {nome}
+
+    def test_filtro_classe(self, scraper: TJRRScraper, paginas_do_semestre: int):
+        """A "Espécie de Recurso": 83 das 307 páginas, 20 de 20 linhas da classe (18/12/2026)."""
+        brutos = scraper.cjsg_download("", paginas=1, classe="Apelação Cível", **_SEMESTRE)
+        df = self._conferir(scraper, paginas_do_semestre, brutos)
+        assert set(df["classe"]) == {"AC - Apelação Cível"}
+
+    def test_filtro_numero_processo(self, scraper: TJRRScraper, paginas_do_semestre: int):
+        brutos = scraper.cjsg_download("", paginas=1, numero_processo="0854582-31.2024.8.23.0010")
+        df = self._conferir(scraper, paginas_do_semestre, brutos)
+        assert set(df["processo"]) == {"0854582-31.2024.8.23.0010"}
+
+    def test_filtro_data_publicacao(self, scraper: TJRRScraper, paginas_do_semestre: int):
+        """``PUBLICACAO`` vale para a data de publicação; ``JULGAMENTO``, para a de julgamento.
+
+        Com o "Procedimento" padrão, o intervalo valia para as duas datas:
+        junho de 2025 trazia 58 páginas, contra 70 com ``PUBLICACAO`` (18/12/2026).
+        """
+        brutos = scraper.cjsg_download(
+            "", paginas=1, data_publicacao_inicio="01/06/2025", data_publicacao_fim="30/06/2025",
+        )
+        df = self._conferir(scraper, paginas_do_semestre, brutos)
+        assert pd.to_datetime(df["data_publicacao"]).between("2025-06-01", "2025-06-30").all()
+
+    def test_filtro_orgao_julgador(self, scraper: TJRRScraper, paginas_do_semestre: int):
+        brutos = scraper.cjsg_download("", paginas=1, orgao_julgador=["CAMARA_CRIMINAL"], **_SEMESTRE)
+        df = self._conferir(scraper, paginas_do_semestre, brutos)
+        assert set(df["orgao_julgador"]) == {"Câmara Criminal"}

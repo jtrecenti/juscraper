@@ -29,7 +29,6 @@ import json
 import logging
 import secrets
 import string
-from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +37,7 @@ import requests
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from ...core.parse_utils import corpo_json_objeto
+from .schemas import DATA_INICIO_PISO
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -73,17 +73,6 @@ FALHA_PASSAGEIRA = "Request execution cancelled"
 # Espera acima da qual um 429 deixa de ser retentado: o retry do
 # ``HTTPScraper`` espera segundos, e o bloqueio do Falcao dura horas.
 _ESPERA_MAXIMA_RETRY = 60
-
-# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
-# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
-# superior e pedido, este piso vai como ``dataInicio``.
-#
-# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
-# tambem preenche o fim com a data de hoje, que mudaria a identidade do
-# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
-# conferido ao vivo.
-DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
-DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 # Mapeamento nome-canonico (juscraper) -> parametro do backend. Cada valor e
 # uma lista no schema; a querystring espera CSV.
@@ -284,8 +273,9 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
             do backend (:data:`_FILTROS_CSV`); ``classe`` vai para
             ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``), e o
             nome por extenso devolve zero resultados sem erro. ``tem_ementa``
-            vai em ``temEmenta``, ``somente_ementa`` em
-            ``pesquisaSomenteNasEmentas`` e ``ordenacao`` em ``ordenacao``.
+            vai em ``temEmenta`` (``S``/``N``), ``somente_ementa`` em
+            ``pesquisaSomenteNasEmentas``, com ``temEmenta=S`` quando
+            ``True``, e ``ordenacao`` em ``ordenacao``.
             ``data_juntada_inicio``/``_fim`` (ISO ``AAAA-MM-DD``) vao em
             ``dataInicio``/``dataFim``; o backend rejeita ``dataFim`` sozinho,
             e sem ``data_juntada_inicio`` ``dataInicio`` vai com
@@ -307,8 +297,12 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
         if valor is not None and valor != []:
             params[chave] = _as_csv(valor)
 
-    if inp.tem_ementa is not None:
-        params["temEmenta"] = str(inp.tem_ementa).lower()
+    # ``temEmenta`` é a faceta ``possui_ementa``, de valores ``S``/``N``; com
+    # ``true``, o backend devolvia 0 documentos. A busca só nas ementas manda
+    # também ``temEmenta=S``, como o site; sem ele, 0 (17/12/2026).
+    tem_ementa = True if inp.somente_ementa else inp.tem_ementa
+    if tem_ementa is not None:
+        params["temEmenta"] = "S" if tem_ementa else "N"
     if inp.somente_ementa is not None:
         params["pesquisaSomenteNasEmentas"] = str(inp.somente_ementa).lower()
     if inp.ordenacao is not None:

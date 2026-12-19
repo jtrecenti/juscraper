@@ -21,7 +21,6 @@ import pytest
 import requests
 import responses
 
-import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, levantar_parcial_da_pesquisa
@@ -34,27 +33,7 @@ from juscraper.core.exceptions import (
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
 from tests._helpers import load_sample, timeout_enviado, urls_enviadas
-
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
-OUTRO = "00000011120248260100"
-
-# Método -> (sufixo do endpoint, sample do processo que responde bem).
-METODOS_DE_LISTA = {
-    "cpopg": ("", "cpopg/processo_encontrado.json"),
-    "documentos": ("/documentos", "documentos/lista_normal.json"),
-    "movimentos": ("/movimentos", "movimentos/lista_normal.json"),
-    "partes": ("/partes", "partes/lista_normal.json"),
-}
-
-
-def _mk_scraper(**kwargs):
-    s = jus.scraper("pdpj", sleep_time=0, **kwargs)
-    s.auth(FAKE_TOKEN)
-    return s
+from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
 
 def _mock(path: str, status: int = 200, body: str | bytes | Exception = "", content_type: str = "application/json"):

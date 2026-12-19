@@ -22,6 +22,7 @@ from juscraper.core.failures import motivo_falha
 from juscraper.core.http import (
     DEFAULT_POLICY,
     RETRYABLE_STATUSES,
+    USER_AGENT_DO_JUSCRAPER,
     HTTPScraper,
     RequestPolicy,
     conexao_fechada_pelo_servidor,
@@ -443,9 +444,10 @@ def probe_perfis(mocker):
     return _ProbeComPerfis()
 
 
-def test_default_policy_matches_previous_behavior():
+def test_default_policy_values():
+    """Default da chamada sem perfil: timeout de 60 s, que dá prazo total ao pedido (falhas.md > Prazo total)."""
     assert RequestPolicy(
-        timeout=None,
+        timeout=60.0,
         max_retries=3,
         base_backoff=2.0,
         retryable_statuses=RETRYABLE_STATUSES,
@@ -616,13 +618,13 @@ def test_profile_timeout_reaches_session_request(probe_perfis, mocker):
 
 
 @responses.activate
-def test_no_profile_injects_no_timeout(probe_perfis, mocker):
+def test_no_profile_injects_default_timeout(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
     probe_perfis._request_with_retry("GET", URL)
 
-    assert "timeout" not in spy.call_args.kwargs
+    assert spy.call_args.kwargs["timeout"] == 60.0
 
 
 @responses.activate
@@ -1045,3 +1047,41 @@ def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
     with pytest.raises(requests.HTTPError):
         probe._request_with_retry("GET", URL)
     assert len(responses.calls) == 1
+
+
+# --- Headers por perfil ----------------------------------------------------
+
+
+class _ProbeComHeaders(_ProbeComPerfis):
+    """Perfil ``documento`` com headers próprios; ``listagem`` sem."""
+
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = {
+        "documento": {"User-Agent": "Navegador/1.0", "Accept": "text/html"},
+    }
+
+
+@responses.activate
+def test_headers_do_perfil_vao_em_toda_tentativa_e_os_da_chamada_vencem(mocker):
+    """O perfil põe os headers dele; a chamada vence chave a chave, sem distinguir maiúsculas, e ``None`` tira."""
+    mocker.patch("juscraper.core.http.time.sleep")
+    probe = _ProbeComHeaders()
+    responses.add(responses.GET, URL, status=503)
+    for _ in range(4):
+        responses.add(responses.GET, URL, status=200)
+
+    probe._request_with_retry("GET", URL, perfil="documento")
+    probe._request_with_retry(
+        "GET", URL, perfil="documento", headers={"accept": "application/json", "Referer": "https://example.test/"},
+    )
+    probe._request_with_retry("GET", URL, perfil="documento", headers={"Accept": None})
+    probe._request_with_retry("GET", URL, perfil="listagem")
+
+    primeira, nova_tentativa, da_chamada, sem_accept, sem_perfil = (c.request.headers for c in responses.calls)
+    assert primeira["User-Agent"] == nova_tentativa["User-Agent"] == "Navegador/1.0"
+    assert primeira["Accept"] == "text/html"
+    assert (da_chamada["User-Agent"], da_chamada["Accept"]) == ("Navegador/1.0", "application/json")
+    assert da_chamada["Referer"] == "https://example.test/"
+    assert "Accept" not in sem_accept
+    assert sem_perfil["User-Agent"] == USER_AGENT_DO_JUSCRAPER
+    assert sem_perfil["Accept"] == "*/*"
+    assert probe.session.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER

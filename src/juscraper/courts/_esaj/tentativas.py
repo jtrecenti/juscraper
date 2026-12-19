@@ -2,8 +2,7 @@
 
 Os dois graus refazem o processo pelo mesmo laço, :func:`com_novas_tentativas`,
 e pelo mesmo critério, :func:`falha_passageira`. A regra e a definição de
-pronto da área estão em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha
-e coleta parcial** > **Download cpopg e cposg do eSAJ**.
+pronto da área estão em ``docs/_dev/esaj.md`` > **Download cpopg e cposg do eSAJ**.
 """
 from __future__ import annotations
 
