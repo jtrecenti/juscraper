@@ -28,7 +28,7 @@ import importlib
 import io
 from http.client import RemoteDisconnected
 from types import ModuleType
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -92,6 +92,11 @@ class TLSNavegadorAdapter(HTTPAdapter):
     conhecidos (timeout da transferência inteira, proxy, HTTP/2, sessão entre
     threads) estão em ``docs/_dev/tls-navegador.md``.
     """
+
+    #: O ``curl_cffi`` já limita a transferência inteira pela soma do ``timeout`` (conexão mais
+    #: leitura), menor que o prazo total da ``SessaoComPrazo``: o pedido sai na thread de quem chama,
+    #: e a sessão do curl, que não é thread-safe, não é usada por uma thread que ficou para trás.
+    limita_o_pedido_inteiro: ClassVar[bool] = True
 
     def __init__(self, tribunal: str | None = None) -> None:
         """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição.

@@ -29,6 +29,34 @@ O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.
 
 Definição de pronto: nenhum `time.sleep` com `sleep_time` em `src/` fora de `core/intervalo.py`; o intervalo da instância criado só em `HTTPScraper` e lido de fora da classe só por `intervalo_entre_pedidos`, sem `noqa: SLF001` para isso; nenhum teste troca `monotonic` ou `time.sleep` pelo nome em `core.intervalo` fora de `relogio_do_intervalo` (os três pelo gate); e o laço que mudou tem teste com o relógio parado do número de pausas e, no laço comum (`tests/utils/test_pagination_util.py::TestBaixarPaginasPedidas`), do desconto.
 
+## Prazo total do pedido
+
+Regra: **todo pedido HTTP do pacote sai por uma `SessaoComPrazo` (`core/http.py`), com `timeout`.** O `timeout` do `requests` limita cada leitura do socket, e não o pedido: o servidor que segura a conexão ou manda a resposta a conta-gotas, abaixo dele, prende o pedido o quanto quiser. Em 18/12/2026, um POST ao `cjsg` do TJRO com `timeout=30` ficou 5 min 48 s preso na leitura do socket antes do `ReadTimeout` (`integracao.md`, nota do TJRO). A `SessaoComPrazo` dá ao pedido inteiro, da conexão ao fim do corpo e com os redirecionamentos, o prazo de `prazo_total(timeout)`: a conexão mais quatro leituras (`LEITURAS_NO_PRAZO_TOTAL`). `timeout=30` dá 150 s, e `(10, 120)`, 490 s. Esgotado, o pedido levanta `PrazoTotalEsgotadoError` (`core/exceptions.py`), subclasse de `requests.Timeout`: `retry_on_timeout`, o motivo `timeout` e a matriz de falhas o tratam como qualquer timeout.
+
+- **Como funciona.** Durante o `send` com prazo, `SessaoComPrazo.get_adapter` embrulha o adapter montado, qualquer que seja (o padrão, os de `core/tls.py` do TJCE e do STF), e o `send` dele roda, com a leitura do corpo, numa thread de `rodar_em_thread_interrompivel` (`extras-e-navegador.md` > **Espera interrompível pelo navegador**), que quem chama espera até o prazo. O `requests` não tem como interromper a leitura em curso; a thread é o jeito de devolver o controle no prazo em qualquer adapter, com ou sem proxy. Os cookies e o redirecionamento ficam com o `Session.send`, na thread de quem chama. Fora do `send`, `session.get_adapter(url)` devolve o adapter montado, como antes.
+- **TLS de navegador.** O `curl_cffi` já limita a transferência inteira pela soma do `timeout` (`tls-navegador.md` > **Limites conhecidos**), menor que o prazo total. O `TLSNavegadorAdapter` declara `limita_o_pedido_inteiro` e pede na thread de quem chama, sem thread nova: a sessão do curl não é thread-safe, e a thread que ficasse para trás a usaria junto com o pedido seguinte.
+- **Sessão nova.** Raspador que cria sessão própria usa `SessaoComPrazo()` (o `cjsg` do TRF3, o TRF6, a renovação do token da PDPJ); a de `HTTPScraper` já é uma. Sem `requests.Session()`, `requests.get/post/...` nem `stream=True` em `src/`: o pacote não baixa em streaming, e com ele o corpo seria lido fora do prazo.
+- **Por que sem teto e sem parâmetro.** O prazo sai do `timeout` que o perfil e o `politica=` já ajustam: quem aumenta a leitura para um portal lento aumenta o prazo junto, e um teto fixo cortaria o pedido abaixo de uma leitura que quem usa pediu (decisão do PR de fechamento, por P1 e P5 dos princípios de sessão).
+
+Definição de pronto da área (conferida em 19/12/2026, depois de #1074, #1083, #1139 e do PR desta seção):
+
+- [x] **Todo pedido do pacote sai pela sessão com prazo.** Gate `test_pedidos_do_pacote_so_pela_sessao_com_prazo` (`tests/core/test_prazo_total.py`): `src/` não chama `requests.Session()` nem `requests.<verbo>()`, não os importa de `requests` e não passa `stream=True`.
+- [x] **O prazo vale no cabeçalho e no corpo, por `_request_with_retry` e pelo pedido direto na sessão** (o `_texto` do TRF6, o `cjpg` do eSAJ, o `cposg` do TJSP). Confere `test_resposta_a_conta_gotas_estoura_o_prazo_total`, com servidor local que manda um byte a cada 0,02 s contra leitura de 0,2 s: o pedido sai em 1 s. Na `main` de antes, o mesmo teste ficava preso até o servidor parar e saía `ConnectionError` (cabeçalho) ou `ChunkedEncodingError` (corpo).
+- [x] **Sai como timeout.** `PrazoTotalEsgotadoError` é `requests.Timeout`, com motivo `timeout` e repetido só com `retry_on_timeout` (`test_prazo_total_e_timeout_para_a_politica_e_o_motivo`).
+- [x] **Todo pedido tem `timeout`.** Todo perfil de `perfis_http` tem prazo total (`test_todo_perfil_http_tem_prazo_total`), e a política sem `timeout` declarado (a chamada sem `perfil=`, o perfil que não o declara) injeta 60 s (`test_politica_sem_timeout_declarado_injeta_60_segundos`). Em 18/12/2026, a suíte offline instrumentada não teve nenhum pedido do pacote sem `timeout`.
+- [x] **O adapter que já limita o pedido inteiro não ganha thread** (`test_adapter_roda_numa_thread_so_quando_nao_limita_o_pedido_inteiro`).
+- [x] **O Ctrl-C devolve o controle na hora**, pela espera de `rodar_em_thread_interrompivel`, que tem os testes dela.
+
+### Limites conhecidos do prazo total
+
+O que fica fora da definição de pronto por decisão, com o motivo. A revisão não o reabre sem fato novo.
+
+- **O pedido que estoura fica para trás.** A thread dele segue até o servidor terminar a resposta ou uma leitura vencer o `timeout`, com a conexão aberta; a resposta que ainda chegar é fechada e não toca na sessão. Com `retry_on_timeout`, cada tentativa que estoura deixa uma. A thread é daemon e não segura a saída do interpretador.
+- **O prazo é de cada pedido, não da chamada.** `_request_with_retry` com várias tentativas pode durar as tentativas vezes o prazo, mais as esperas do backoff.
+- **Sem `timeout`, sem prazo.** O `timeout=None` que quem usa passa em `politica=` desliga também o prazo total, como no `requests`. O pedido direto pela sessão (`session.get(...)`) sem `timeout=` também ficaria sem prazo; o gate não o vê, e a revisão o recusa por esta regra.
+- **O `curl_cffi` com a soma.** No `TLSNavegadorAdapter`, o pedido inteiro tem a soma do `timeout`, e não o prazo total (`tls-navegador.md`).
+- **Navegador fora.** O Playwright do WAF e do login gov.br e o Selenium não são pedidos da sessão e têm prazos próprios.
+
 ## Corpo JSON
 
 Área fechada em 01/12/2026, depois de #843, #844, #851, #936 e do PR que distinguiu o JSON fora da forma. Mudança nela confere a lista abaixo, e cada item diz o que o confere. O que não está na lista nem em **Limites conhecidos do corpo JSON** não é pendência da área, e a revisão não abre sessão nova nela, salvo por bug.

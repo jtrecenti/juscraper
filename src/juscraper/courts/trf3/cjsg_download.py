@@ -30,7 +30,7 @@ import requests
 
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.http import RequestFn
+from ...core.http import RequestFn, SessaoComPrazo
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
@@ -104,7 +104,7 @@ def build_cjsg_session() -> requests.Session:
     O timeout da abertura da busca sem o extra leva :data:`NOTA_SEM_TLS`
     (:func:`cjsg_download_manager`).
     """
-    session = requests.Session()
+    session = SessaoComPrazo()
     session.headers.update(CJSG_HEADERS)
     if tls_navegador_disponivel():
         montar_tls_navegador(session, [BASE_URL])

@@ -5,8 +5,10 @@ Playwright sincrono, que nao aceita a thread com o loop ativo do Jupyter.
 """
 from __future__ import annotations
 
+import math
 import threading
 from collections.abc import Callable
+from time import monotonic
 from typing import TypeVar
 
 T = TypeVar("T")
@@ -18,8 +20,12 @@ PREFIXO_WORKER = "juscraper-"
 _INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
 
+class PrazoDoWorkerEsgotadoError(Exception):
+    """O worker passou do ``prazo`` de :func:`rodar_em_thread_interrompivel` e ficou para tras."""
+
+
 def rodar_em_thread_interrompivel(
-    funcao: Callable[[], T], *, nome: str, ao_interromper: Callable[[], None]
+    funcao: Callable[[], T], *, nome: str, ao_interromper: Callable[[], None], prazo: float | None = None
 ) -> T:
     """Roda ``funcao`` numa thread daemon e espera o resultado sem perder o Ctrl-C.
 
@@ -32,13 +38,17 @@ def rodar_em_thread_interrompivel(
         funcao: O trabalho do worker, sem argumentos.
         nome: Nome da thread do worker, depois de :data:`PREFIXO_WORKER`.
         ao_interromper: Chamado quando a espera sai sem o worker ter terminado
-            (Ctrl-C, ou outra excecao na thread de quem chama). Pede ao worker
-            que pare; nao espera por ele, para devolver o controle na hora.
+            (Ctrl-C, o ``prazo`` esgotado, ou outra excecao na thread de quem
+            chama). Pede ao worker que pare; nao espera por ele, para devolver
+            o controle na hora.
+        prazo: Segundos de relogio que quem chama espera o worker; ``None``
+            espera ate ele terminar.
 
     Returns:
         O que ``funcao`` devolveu.
 
     Raises:
+        PrazoDoWorkerEsgotadoError: O worker seguia rodando ao fim do ``prazo``.
         BaseException: O erro de ``funcao``, inclusive ``SystemExit``, relancado
             como veio na thread de quem chama; ou a excecao que interrompeu a
             espera, depois de ``ao_interromper``.
@@ -54,13 +64,17 @@ def rodar_em_thread_interrompivel(
             erro.append(exc)
 
     worker = threading.Thread(target=trabalhar, name=PREFIXO_WORKER + nome, daemon=True)
+    limite = math.inf if prazo is None else monotonic() + prazo
     try:
         worker.start()
-        while worker.is_alive():
-            worker.join(_INTERVALO_CONFERENCIA_CTRL_C)
+        while worker.is_alive() and (restante := limite - monotonic()) > 0:
+            worker.join(min(_INTERVALO_CONFERENCIA_CTRL_C, restante))
     except BaseException:
         ao_interromper()
         raise
+    if worker.is_alive():
+        ao_interromper()
+        raise PrazoDoWorkerEsgotadoError(f"o worker {worker.name} passou de {prazo} s")
     if erro:
         raise erro[0]
     return resultado[0]
