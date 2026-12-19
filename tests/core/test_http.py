@@ -444,9 +444,10 @@ def probe_perfis(mocker):
     return _ProbeComPerfis()
 
 
-def test_default_policy_matches_previous_behavior():
+def test_default_policy_values():
+    """Default da chamada sem perfil: timeout de 60 s, que dá prazo total ao pedido (falhas.md > Prazo total)."""
     assert RequestPolicy(
-        timeout=None,
+        timeout=60.0,
         max_retries=3,
         base_backoff=2.0,
         retryable_statuses=RETRYABLE_STATUSES,
@@ -617,13 +618,13 @@ def test_profile_timeout_reaches_session_request(probe_perfis, mocker):
 
 
 @responses.activate
-def test_no_profile_injects_no_timeout(probe_perfis, mocker):
+def test_no_profile_injects_default_timeout(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
     probe_perfis._request_with_retry("GET", URL)
 
-    assert "timeout" not in spy.call_args.kwargs
+    assert spy.call_args.kwargs["timeout"] == 60.0
 
 
 @responses.activate
