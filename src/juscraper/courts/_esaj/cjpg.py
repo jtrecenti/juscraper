@@ -8,6 +8,7 @@ schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
 from __future__ import annotations
 
 import functools
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
@@ -17,10 +18,11 @@ import pandas as pd
 from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...utils.params import apply_input_pipeline_search, sem_repetidos, validate_intervalo_datas
-from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
+from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
+from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj, somar_contagens_por_janela
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
 from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
@@ -92,9 +94,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
     # --- cjpg -----------------------------------------------------------
     # A orquestracao (probe count_only -> auto-chunk -> download -> parse)
     # e compartilhada com ``cjsg`` via ``EsajSearchScraper._run_search``
-    # (Template Method, #205). Os internals de download/parse
-    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram em
-    # ``_run_search`` como hooks resolvidos por nome.
+    # (Template Method, #205). Os ganchos privados de download/parse
+    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram nele pela
+    # ``BuscaDoEsaj`` de :meth:`_busca_cjpg`.
 
     # Mesmas overloads de ``EsajSearchScraper.cjsg``, pelo ``count_only``.
     @overload
@@ -286,13 +288,18 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        return self._run_search(
+        return self._run_search(self._busca_cjpg(), pesquisa=pesquisa, paginas=paginas, kwargs=kwargs)
+
+    def _busca_cjpg(self) -> BuscaDoEsaj:
+        """O ``cjpg`` para o :meth:`_run_search`, pelos ganchos privados da família."""
+        return BuscaDoEsaj(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
             dedup_key=CHAVE_DA_DECISAO,
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
+            download=self._cjpg_download,
+            baixar=self._cjpg_baixar,
+            parse=self._cjpg_parse,
+            contar=self._cjpg_count_only,
         )
 
     def _cjpg_count_only(
@@ -311,7 +318,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         :func:`iter_date_windows`. ``auto_chunk=False`` + janela > 1 ano
         levanta :class:`ValueError` (consistencia com caminho normal).
 
-        **Fail-fast no auto-chunk**: o caminho normal (:func:`run_auto_chunk`)
+        **Fail-fast no auto-chunk**: o caminho normal (:func:`~.janelas.baixar_janelas`)
         tenta todas as janelas e levanta
         :class:`~juscraper.core.exceptions.ColetaParcialError` com o parcial;
         este probe usa ``sum()``, e a primeira janela que falha aborta a
@@ -402,16 +409,22 @@ class EsajCjpgScraper(EsajSentencaScraper):
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
+        # ``fins_da_retomada=None`` explícito: o mesmo nome em ``kwargs`` sai como ``TypeError``, e não passa calado.
+        return self._cjpg_download(pesquisa, paginas, diretorio, fins_da_retomada=None, **kwargs)
 
     def _cjpg_download(
         self,
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         diretorio: str | Path | None = None,
+        *,
+        fins_da_retomada: Mapping[str, str] | None = None,
         **kwargs: Any,
     ) -> str:
-        """O :meth:`cjpg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
+        """O :meth:`cjpg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público.
+
+        ``fins_da_retomada`` é o do :meth:`_run_search`: ``None`` lê o fim aberto da pasta de ``retomada``.
+        """
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -422,6 +435,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             nullable_pesquisa=True,
             max_anos=ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
+            fins_da_retomada=fins_da_retomada,
         )
 
         return baixar_no_esaj(

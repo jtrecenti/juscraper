@@ -10,6 +10,7 @@ julgador do dia 02/12 (99 e 23). A árvore da coleta está em
 """
 from __future__ import annotations
 
+import warnings
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -38,8 +39,9 @@ from juscraper.courts.tjsp.eproc.busca import (
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
 from juscraper.utils.pagination.retomada import BANCO
-from tests._helpers import load_sample_bytes
+from tests._helpers import corpo_enviado, load_sample_bytes
 
+CJSG_DO_ESAJ = "https://esaj.tjsp.jus.br/cjsg"
 DIA = date(2026, 12, 1)
 DATAS_DO_DIA: dict[str, Any] = {"data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "01/12/2026"}
 COLEGIO: dict[str, Any] = {
@@ -269,7 +271,7 @@ def test_paginas_alem_da_primeira_e_recusada_antes_do_pedido(tjsp):
 
 @responses.activate
 def test_ambos_com_paginas_alem_da_primeira_e_recusado_antes_do_esaj(tjsp, mocker):
-    esaj = mocker.patch.object(EsajSearchScraper, "cjsg")
+    esaj = mocker.patch.object(EsajSearchScraper, "_run_search")
     with pytest.raises(ValueError, match="TJSP eproc"):
         tjsp.cjsg(fonte="ambos", paginas=2, **DIVISAO)
     esaj.assert_not_called()
@@ -369,7 +371,7 @@ def test_eproc_manda_o_user_agent_do_juscraper_qualquer_que_seja_o_da_sessao(tjs
 @responses.activate
 def test_ambos_junta_as_duas_fontes_sem_tirar_repetidas(tjsp, mocker):
     do_esaj = pd.DataFrame({"processo": ["1000000-00.2026.8.26.0100"], "cd_acordao": ["1"]})
-    mocker.patch.object(EsajSearchScraper, "cjsg", return_value=do_esaj)
+    mocker.patch.object(EsajSearchScraper, "_run_search", return_value=do_esaj)
     _responder("cjsg/eproc_colegio_recursal.html")
     df = tjsp.cjsg(fonte="ambos", **COLEGIO)
     assert len(df) == 39
@@ -379,26 +381,70 @@ def test_ambos_junta_as_duas_fontes_sem_tirar_repetidas(tjsp, mocker):
 
 @responses.activate
 def test_ambos_soma_as_contagens(tjsp, mocker):
-    mocker.patch.object(EsajSearchScraper, "cjsg", return_value=5)
+    mocker.patch.object(EsajSearchScraper, "_run_search", return_value=5)
     _responder("cjsg/eproc_colegio_recursal.html")
     assert tjsp.cjsg(fonte="ambos", count_only=True, **COLEGIO) == 43
 
 
 @responses.activate
 def test_ambos_com_retomada_usa_as_subpastas(tjsp, mocker, tmp_path):
-    esaj = mocker.patch.object(EsajSearchScraper, "cjsg", return_value=pd.DataFrame({"cd_acordao": ["1"]}))
+    esaj = mocker.patch.object(EsajSearchScraper, "_run_search", return_value=pd.DataFrame({"cd_acordao": ["1"]}))
     _responder("cjsg/eproc_colegio_recursal.html")
     pasta = tmp_path / "coleta"
     tjsp.cjsg(fonte="ambos", retomada=str(pasta), **COLEGIO)
-    assert esaj.call_args.kwargs["retomada"] == str(pasta / "esaj")
+    assert esaj.call_args.kwargs["kwargs"]["retomada"] == str(pasta / "esaj")
     assert (pasta / "eproc" / BANCO).is_file()
+
+
+def _responder_ao_esaj(get: str | None, *, status: int = 200) -> None:
+    """O ``POST`` da busca do cjsg do eSAJ e o ``GET`` da página 1 (``get=None``: corpo vazio)."""
+    responses.add(
+        responses.POST, f"{CJSG_DO_ESAJ}/resultadoCompleta.do",
+        body=_sample("cjsg/post_initial.html"), content_type="text/html; charset=latin-1",
+    )
+    responses.add(
+        responses.GET, f"{CJSG_DO_ESAJ}/trocaDePagina.do", body=b"" if get is None else _sample(get),
+        status=status, content_type="text/html; charset=latin-1",
+    )
+
+
+@responses.activate
+def test_ambos_com_retomada_em_outro_dia_cobre_o_mesmo_intervalo_nas_duas_fontes(tjsp, mocker, tmp_path):
+    """O fim aberto é um só: o da subpasta ``esaj``, também na parte do eproc que a primeira sessão não alcançou."""
+    pasta = tmp_path / "coleta"
+    busca: dict[str, Any] = {"pesquisa": "plano de saúde", "baixar_sg": False, "data_julgamento_inicio": "01/11/2026"}
+    _no_dia(mocker, datetime(2026, 12, 1, 12, tzinfo=UTC))
+    _responder_ao_esaj(None, status=404)
+    with pytest.warns(UserWarning, match="01/12/2026"), pytest.raises(Exception):  # noqa: B017, PT011 - a falha do eSAJ sobe como veio
+        tjsp.cjsg(fonte="ambos", retomada=str(pasta), **busca)
+    assert (pasta / "esaj" / BANCO).is_file()
+    assert not (pasta / "eproc").exists()  # o eproc não começou: a parte do eSAJ parou antes
+    responses.reset()
+
+    _no_dia(mocker, datetime(2026, 12, 2, 12, tzinfo=UTC))
+    _responder_ao_esaj("cjsg/numero_recurso.html")
+    _responder("cjsg/eproc_colegio_recursal.html")
+    with warnings.catch_warnings(record=True) as avisos:  # também o da data mostrada fora do intervalo, do sample
+        warnings.simplefilter("always")
+        df = tjsp.cjsg(fonte="ambos", retomada=str(pasta), **busca)
+    assert any("primeira sessão desta retomada" in str(aviso.message) for aviso in avisos)
+
+    no_esaj = [
+        corpo_enviado(call.request) for call in responses.calls
+        if call.request.method == "POST" and str(call.request.url).startswith(CJSG_DO_ESAJ)
+    ]
+    no_eproc = [call for call in responses.calls if call.request.url == URL]
+    assert no_esaj
+    assert all("01%2F12%2F2026" in corpo for corpo in no_esaj)
+    assert parse_qs(str(no_eproc[0].request.body), keep_blank_values=True)["dtDecisaoFim"] == ["01/12/2026"]
+    assert set(df["fonte"]) == {"esaj", "eproc"}
 
 
 @pytest.mark.parametrize(("metodo", "chave"), [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")])
 @pytest.mark.parametrize("fonte", ["esaj", "ambos"])
 def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
     """As janelas, o download e a leitura do eSAJ vão aos ganchos privados da família, e não ao ``fonte`` do TJSP."""
-    baixar = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
+    baixar = mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value="/fake/path")
     mocker.patch.object(
         TJSPScraper, f"_{metodo}_parse", side_effect=[pd.DataFrame({chave: [codigo]}) for codigo in ("0", "1")],
     )

@@ -107,7 +107,7 @@ def test_cjsg_ordenacao_de_outro_core_falha_antes_da_rede():
     assert len(responses.calls) == 0
 
 
-# --- Auto-fill de data parcial (TJES não passa por run_auto_chunk) -----------
+# --- Auto-fill de data parcial (TJES não passa por dividir_em_janelas) -----------
 # Refs bug TJSP cjpg: o pipeline canônico (``apply_input_pipeline_search``)
 # autopreenche a data faltante, garantindo que TJES (backend Solr, formato
 # ISO) também receba ambas as datas no query param.

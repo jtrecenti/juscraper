@@ -1,6 +1,7 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
+import functools
 import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -346,7 +347,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, super().cjsg)
+        do_esaj = functools.partial(self._run_search, self._busca_cjsg())
+        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, do_esaj)
 
     def cjsg_download(
         self,
@@ -575,7 +577,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             schema pydantic e a fonte da verdade dos filtros aceitos.
             :meth:`EsajCjpgScraper.cjpg` — o auto-chunking do eSAJ.
         """
-        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, super().cjpg)
+        do_esaj = functools.partial(self._run_search, self._busca_cjpg())
+        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, do_esaj)
 
     def cjpg_download(
         self,

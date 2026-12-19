@@ -268,7 +268,7 @@ class CountOnlyMixin(BaseModel):
     janelas distintas).
 
     **Fail-fast no auto-chunk** (divergencia deliberada do caminho normal):
-    o caminho normal (:func:`juscraper.courts._esaj.base.run_auto_chunk`)
+    o caminho normal (:func:`juscraper.courts._esaj.janelas.baixar_janelas`)
     tenta todas as janelas e levanta ``ColetaParcialError`` com o parcial.
     ``count_only`` para na primeira janela que falha e propaga o erro com
     uma nota que diz qual janela foi. Contagem parcial nao tem uso, entao
