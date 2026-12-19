@@ -162,10 +162,12 @@ class AutoChunkMixin(BaseModel):
     resultados"), que e dividida por data de julgamento; com
     ``auto_chunk=False``, ela levanta ``ValueError``.
 
-    Nota: na familia eSAJ o flag ``auto_chunk`` e popado pelos metodos
-    publicos (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em
-    runtime o mixin nao bloqueia nada — ele serve como **documentacao
-    executavel** (cobertura via
+    Nota: na familia eSAJ o flag ``auto_chunk`` e popado por
+    ``dividir_em_janelas`` (``courts/_esaj/janelas.py``) **antes** da validacao
+    do schema, e a entrada fica com o default (a identidade da pasta de
+    ``retomada`` nao muda com ele); so o TJSP com ``fonte="eproc"`` ou
+    ``"ambos"`` o le do schema. Na busca do eSAJ, o mixin nao bloqueia
+    nada — ele serve como **documentacao executavel** (cobertura via
     ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
     seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
     TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e

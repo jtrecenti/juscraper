@@ -82,8 +82,8 @@ def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     """Confere o limite de 1 ano do eSAJ na entrada validada e devolve as janelas.
 
     ``data_publicacao`` não se divide e passa sempre pelo limite de 1 ano.
-    ``data_julgamento`` divide em janelas quando ``dividir=True`` e
-    ``inp.auto_chunk`` é verdadeiro; senão, passa pelo mesmo limite. Com mais
+    ``data_julgamento`` divide em janelas com ``dividir`` (o ``auto_chunk`` da
+    chamada); sem ele, passa pelo mesmo limite, como no ``*_download``. Com mais
     de uma janela (fora de ``count_only``), ``paginas`` explícito é recusado
     (:func:`~juscraper.utils.params.recusar_paginas_na_divisao`).
     """
@@ -95,12 +95,12 @@ def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     validate_intervalo_datas(
         dp_i, dp_f, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
     )
-    if not dividir or not getattr(inp, "auto_chunk", True):
+    if not dividir:
         validate_intervalo_datas(
             di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_julgamento", origem="O eSAJ",
         )
         return [(di, df_)]
-    janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS))
+    janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format))
     if len(janelas) > 1 and not getattr(inp, "count_only", False):
         recusar_paginas_na_divisao(getattr(inp, "paginas", None), max_anos=ESAJ_JANELA_ANOS)
     return janelas
@@ -121,7 +121,10 @@ def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem
     ``auto_chunk=False`` — para que o download da janela única use ``inp`` sem
     passar pelo pipeline outra vez. Com ``count_only=True``, avisa se
     ``paginas`` foi informado e o ignora antes da validação do schema.
+    ``auto_chunk`` sai de ``kwargs`` antes do schema, como antes: a entrada
+    fica com o default, e a identidade da pasta de ``retomada`` não muda com ele.
     """
+    auto_chunk = kwargs.pop("auto_chunk", True)
     if kwargs.get("count_only", False):
         if paginas is not None:
             avisar(
@@ -140,7 +143,7 @@ def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem
         nullable_pesquisa=nullable_pesquisa,
         origem_mensagem="O eSAJ",
     )
-    return inp, validar_intervalo_do_esaj(inp, dividir=True)
+    return inp, validar_intervalo_do_esaj(inp, dividir=bool(auto_chunk))
 
 
 def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela]) -> int:

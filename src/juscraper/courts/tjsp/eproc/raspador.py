@@ -274,7 +274,7 @@ class EprocTJSPMixin(HTTPScraper):
             self,
             busca: BuscaDoEsaj,
             inp: BaseModel,
-            janelas: list[Janela] | None = None,
+            janelas: list[Janela],
             *,
             intervalo: tuple[date | None, date | None] | None = None,
         ) -> pd.DataFrame | int: ...
@@ -316,9 +316,13 @@ class EprocTJSPMixin(HTTPScraper):
         avisos como o de ``max_passadas``) e preservar os campos com
         ``exclude=True`` (``max_passadas``, ``tentativas_no_zero``). A
         ``retomada`` passa à subpasta ``esaj``, e ``fins_abertos`` vai só com
-        ela.
+        ela. ``auto_chunk`` volta ao default, como na busca só do eSAJ, que o
+        tira antes do schema: a identidade da subpasta não muda com ele, e a
+        divisão segue o da chamada (:meth:`_buscar_por_fonte`).
         """
-        entrada = inp.model_copy(update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj"})
+        entrada = inp.model_copy(
+            update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj", "auto_chunk": True},
+        )
         entrada.registrar_fins_abertos(inp.fins_abertos if inp.retomada is not None else {})
         return entrada
 
@@ -357,7 +361,9 @@ class EprocTJSPMixin(HTTPScraper):
         return self._juntar_com_o_esaj(
             busca.endpoint,
             inp,
-            lambda: self._executar_busca(busca, entrada_esaj, intervalo=intervalo),
+            lambda: self._executar_busca(
+                busca, entrada_esaj, validar_intervalo_do_esaj(entrada_esaj, dividir=inp.auto_chunk), intervalo=intervalo,
+            ),
         )
 
     def _baixar_por_fonte(  # noqa: PLR0913 - a chamada pública e o download do eSAJ

@@ -48,7 +48,6 @@ from .janelas import (
     dividir_em_janelas,
     ler_e_apagar_pasta,
     somar_contagens_por_janela,
-    validar_intervalo_do_esaj,
 )
 from .parse import (
     CJSG_RESULTADOS_POR_PAGINA,
@@ -221,7 +220,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         self,
         busca: BuscaDoEsaj,
         inp: BaseModel,
-        janelas: list[Janela] | None = None,
+        janelas: list[Janela],
         *,
         intervalo: tuple[date | None, date | None] | None = None,
     ) -> pd.DataFrame | int:
@@ -229,9 +228,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
 
         Usado por :meth:`_run_search` e pela parte do eSAJ de ``fonte="ambos"``
         no TJSP, que já validou a entrada pública antes de despachar às fontes.
+        As ``janelas`` vêm de :func:`~juscraper.courts._esaj.janelas.validar_intervalo_do_esaj`.
         """
-        if janelas is None:
-            janelas = validar_intervalo_do_esaj(inp, dividir=True)
         if getattr(inp, "count_only", False):
             if getattr(inp, "paginas", None) is not None:
                 avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
@@ -317,7 +315,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
 
         Baixa e lê como :meth:`cjsg_download` e :meth:`cjsg_parse`, pelos ganchos
-        privados da família (``_cjsg_download`` e ``_cjsg_parse``), e remove o
+        privados da família (``_cjsg_baixar`` e ``_cjsg_parse``), e remove o
         diretório temporário antes de retornar. Se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele.

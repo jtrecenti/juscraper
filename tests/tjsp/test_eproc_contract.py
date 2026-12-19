@@ -491,6 +491,20 @@ def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, t
     assert len(abertos_dl) == 1
 
 
+@pytest.mark.parametrize("fonte", ["esaj", "ambos"])
+def test_auto_chunk_nao_muda_a_identidade_da_pasta_do_esaj(tjsp, mocker, tmp_path, fonte):
+    """A mesma busca, com e sem ``auto_chunk=False``, retoma a mesma pasta: o eSAJ tira o flag antes do schema."""
+    baixar = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value=str(tmp_path / "esaj"))
+    mocker.patch.object(TJSPScraper, "_cjpg_parse", return_value=pd.DataFrame({"cd_documento": ["0"]}))
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    pasta = str(tmp_path / "coleta")
+
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, auto_chunk=False, **DATAS_DO_DIA)
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, **DATAS_DO_DIA)  # sem PastaRecusadaError
+
+    assert [chamada.args[0].auto_chunk for chamada in baixar.call_args_list] == [True, True]
+
+
 def test_ambos_preserva_max_passadas_e_recusa_janela_longa_sem_auto_chunk(tjsp, mocker, tmp_path):
     """``_entrada_do_esaj`` preserva campos ``exclude=True`` e o limite de 1 ano sem ``auto_chunk`` segue valendo."""
     baixar = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value=str(tmp_path / "esaj"))
