@@ -368,12 +368,22 @@ def test_cjpg_pagina_que_falha_em_todas_as_tentativas_levanta_coleta_parcial(tmp
     assert len(responses.calls) == 1 + 5
 
 
-@pytest.mark.parametrize("resposta", [{"status": 404, "body": ""}, {"body": requests.TooManyRedirects("laço")}])
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        {"status": 404, "body": ""},
+        {"body": requests.TooManyRedirects("laço")},
+        {"body": b"\x8b\x00", "headers": {"Content-Encoding": "br"}},
+    ],
+    ids=["404", "redirecionamentos", "br"],
+)
 @responses.activate
+@pytest.mark.usefixtures("sem_brotli")
 def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_path, mocker, resposta):
-    """404 e ``TooManyRedirects`` dariam o mesmo a cada pedido: a página sai na primeira, como no cpopg e no cposg.
+    """404, ``TooManyRedirects`` e o ``br`` sem o brotli dariam o mesmo a cada pedido: a página sai na primeira.
 
-    Antes, o cjpg repetia todo ``RequestException`` cinco vezes.
+    Como no cpopg e no cposg. Antes, o cjpg repetia todo ``RequestException``
+    cinco vezes; e a página em ``br`` derrubava a coleta, sem a página 1 lida.
     """
     mocker.patch("time.sleep")
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
