@@ -5,6 +5,7 @@ endpoint entra, sai ou vira stub, ``test_documentacao_em_dia`` reprova até o
 script ser rodado de novo.
 """
 
+import importlib
 import json
 from pathlib import Path
 
@@ -109,6 +110,16 @@ class _Exemplos:
 )
 def test_e_stub(nome, esperado):
     assert tabela_cobertura.e_stub(getattr(_Exemplos, nome)) is esperado
+
+
+def test_auxiliares_existem():
+    """Nome da lista única de auxiliares que nenhum raspador registrado tem mais sai da lista."""
+    raspadores = [
+        getattr(importlib.import_module(modulo), nome)
+        for modulo, nome in (caminho.split(":") for caminho in tabela_cobertura.REGISTRO.values())
+    ]
+    sobram = {nome for nome in tabela_cobertura.AUXILIARES if not any(hasattr(r, nome) for r in raspadores)}
+    assert not sobram, f"AUXILIARES cita métodos que nenhum raspador tem (remover): {sorted(sobram)}"
 
 
 def test_heranca_e_stubs_na_cobertura():

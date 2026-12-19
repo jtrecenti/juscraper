@@ -19,13 +19,13 @@ from juscraper import _SCRAPERS
 RAIZ = Path(__file__).resolve().parents[1]
 GERADOR = RAIZ / "scripts/gerar_status.py"
 MODULO = runpy.run_path(str(GERADOR))
+TABELA_COBERTURA = runpy.run_path(str(RAIZ / "scripts/tabela_cobertura.py"))
 # Mesmo critério de stub da tabela de cobertura, para os dois inventários não divergirem nisso.
-e_stub = runpy.run_path(str(RAIZ / "scripts/tabela_cobertura.py"))["e_stub"]
-# Métodos públicos que o registro deixa de fora por desenho: configuração, autenticação,
-# descoberta de filtros e detalhe de um documento já listado.
-AUXILIARES = re.compile(
-    r"set_.+|auth(_.+)?|listar_(assuntos|classes|comarcas|orgaos|varas|relatores|juizes_prolatores|eleicoes|normas)|cjsg_ementa"
-)
+e_stub = TABELA_COBERTURA["e_stub"]
+# Métodos públicos que o registro deixa de fora por desenho: os auxiliares da tabela de
+# cobertura (configuração, autenticação, listas de valores dos filtros) e, só aqui, o
+# ``cjsg_ementa`` do TJTO, detalhe de um acórdão que o ``cjsg`` já listou.
+AUXILIARES = TABELA_COBERTURA["AUXILIARES"] | {"cjsg_ementa"}
 ETAPA = re.compile(r"(.+)_(download|parse)")
 
 
@@ -64,7 +64,7 @@ def test_inventario_cobre_factory_e_metodos_reais():
         # Etapa de download ou parsing só é auxiliar quando o endpoint que ela compõe existe na mesma classe.
         coleta = {
             metodo for metodo in reais
-            if not AUXILIARES.fullmatch(metodo)
+            if metodo not in AUXILIARES
             and not ((etapa := ETAPA.fullmatch(metodo)) and etapa[1] in reais)
         }
         assert coleta == set(fonte.endpoints), fonte.sigla
