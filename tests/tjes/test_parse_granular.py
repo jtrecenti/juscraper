@@ -3,6 +3,7 @@
 import copy
 import datetime
 import json
+import re
 from functools import cache
 
 import pytest
@@ -139,3 +140,63 @@ def test_parse_sem_documentos_traz_as_colunas_do_core_legado(core):
 def test_parse_normaliza_listas_sem_descartar_escalares(valor, esperado):
     resultado = cjsg_parse([{"docs": [{"ementa": valor}]}])
     assert resultado.loc[0, "ementa"] == esperado
+
+
+_CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
+
+
+@pytest.mark.parametrize(
+    ("sample", "fora_do_cnj"),
+    [
+        # Os números antigos dos Juizados (14 dígitos) não são CNJ.
+        ("cjsg/results_turma_recursal_legado_page_01.json", {"17320118831275", "34720118913941"}),
+        # O dígito verificador já vem errado no texto da própria decisão.
+        ("cjsg/results_turma_recursal_numeros_curtos.json", {"9598820148080545"}),
+    ],
+)
+def test_parse_turma_recursal_completa_os_zeros_do_cnj(sample, fora_do_cnj):
+    """O portal tira os zeros à esquerda do CNJ; ``processo`` sai formatado, com os mesmos dígitos."""
+    pagina = json.loads(load_sample("tjes", sample))
+    brutos = [documento["num_processo"] for documento in pagina["docs"]]
+
+    processos = cjsg_parse([pagina])["processo"].tolist()
+
+    for bruto, processo in zip(brutos, processos, strict=True):
+        if bruto in fora_do_cnj:
+            assert processo == bruto
+        else:
+            assert re.fullmatch(_CNJ_FORMATADO, processo), processo
+            assert re.sub(r"\D", "", processo) == bruto.zfill(20)
+
+
+@pytest.mark.parametrize(
+    ("num_processo", "esperado"),
+    [
+        ("145275020158080545", "0014527-50.2015.8.08.0545"),  # 18 dígitos
+        ("5006194620128080035", "0500619-46.2012.8.08.0035"),  # 19 dígitos
+        ("1020220148080012", "0000102-02.2014.8.08.0012"),  # 16 dígitos
+        ("518820148080012", "0000051-88.2014.8.08.0012"),  # 15 dígitos
+        ("47820148080024", "0000004-78.2014.8.08.0024"),  # CNJ de 14 dígitos: sequencial 4
+        ("00145275020158080545", "0014527-50.2015.8.08.0545"),  # 20 dígitos
+        ("17320118831275", "17320118831275"),  # antigo: o dígito confere, mas o J.TR seria 8.83
+        ("145275120158080545", "145275120158080545"),  # dígito verificador errado
+        ("145275020158260545", "145275020158260545"),  # outro tribunal (8.26)
+        ("1452750201580805450", "1452750201580805450"),  # 19 dígitos que não são CNJ do TJES
+        ("001452750201580805450", "001452750201580805450"),  # mais de 20 dígitos
+        ("0014527-50.2015.8.08.0545", "0014527-50.2015.8.08.0545"),  # já formatado
+        ("", ""),
+        (None, None),
+    ],
+)
+def test_parse_turma_recursal_so_formata_o_cnj_do_tjes(num_processo, esperado):
+    """Completar com zeros só vale quando o número completado é do TJES e o dígito confere."""
+    pagina = {"core_used": "turma_recursal_legado", "docs": [{"num_processo": num_processo}]}
+
+    assert cjsg_parse([pagina]).loc[0, "processo"] == esperado
+
+
+def test_parse_so_completa_os_zeros_na_turma_recursal():
+    """Nos outros cores, ``processo`` segue como o portal o manda."""
+    pagina = {"core_used": "pje2g", "docs": [{"nr_processo": "145275020158080545"}]}
+
+    assert cjsg_parse([pagina]).loc[0, "processo"] == "145275020158080545"
