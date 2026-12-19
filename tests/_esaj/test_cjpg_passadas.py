@@ -17,7 +17,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts._esaj.schemas import MAX_PASSADAS, InputCJPGEsaj
 from juscraper.utils.pagination import identidade_da_busca
 from tests._esaj._portal_cjpg import SEM_LINK, TRIBUNAIS, N, PortalFalso
@@ -248,6 +248,37 @@ def test_pagina_recusada_na_primeira_passada_e_pedida_de_novo(tmp_path):
     assert portal.buscas == 2
     assert len(df) == N
     assert df["cd_documento"].is_unique
+
+
+@responses.activate
+def test_pagina_recusada_alem_da_busca_reaberta_nao_encerra_as_passadas(tmp_path):
+    """A busca reaberta com menos páginas não pede a recusada, e a passada sem nada novo não encerra as passadas."""
+    portal = PortalFalso(
+        "tjsp", [{**ESTAVEL, 3: ("captcha", [20])}, {1: ESTAVEL[1], 2: ESTAVEL[2]}, ESTAVEL], totais={2: N - 1},
+    )
+
+    df = _sem_aviso("tjsp", tmp_path)
+
+    assert portal.buscas == 3
+    assert len(df) == N
+
+
+@pytest.mark.parametrize("caminho", [{}, {"retomada": "coleta"}], ids=["sem-retomada", "retomada"])
+@responses.activate
+def test_pagina_1_sem_as_linhas_anunciadas_para_a_busca(caminho, tmp_path):
+    """A página 1 abre a busca: sem as linhas que o total anuncia, ``PaginaInesperadaError`` sobe antes de tudo.
+
+    Quem a confere é a contagem (``paginas_da_busca``), antes do laço de
+    páginas; por isso o laço das passadas nunca a transforma em marca.
+    """
+    if caminho:
+        caminho = {"retomada": str(tmp_path / caminho["retomada"])}
+    portal = PortalFalso("tjsp", [{**ESTAVEL, 1: []}])
+
+    with pytest.raises(PaginaInesperadaError):
+        _cjpg("tjsp", tmp_path, **caminho)
+
+    assert portal.paginas_pedidas == []
 
 
 @responses.activate

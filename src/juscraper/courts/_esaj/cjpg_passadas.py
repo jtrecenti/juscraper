@@ -246,8 +246,10 @@ class PassadasDoCjpg:
                 "%s cjpg: passada %s trouxe %s decisão(ões) nova(s); %s de %s",
                 self.tribunal, self.passadas, novas, len(self.vistas.chaves), self.esperadas,
             )
-            if not novas and inteira:
-                break  # passada inteira sem nada novo: o portal lista decisões repetidas
+            # Passada inteira sem nada novo: o portal lista decisões repetidas. A recusada que a busca
+            # reaberta não alcançou (com menos páginas) não foi pedida, e fica para a passada seguinte.
+            if not novas and inteira and not self.recusadas:
+                break
         self._avisar_se_faltam()
 
     def _abrir(self, rotulo: str) -> tuple[tuple[str, ItensLidos], int] | None:
