@@ -1,7 +1,7 @@
 """Utility functions for normalizing public API parameters across all scrapers."""
 import contextlib
 import difflib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from numbers import Integral
 from typing import Any, TypeVar, cast
@@ -14,7 +14,7 @@ from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
-from .pagination.retomada import PastaDeRetomada, fins_abertos_da_pasta
+from .pagination.retomada import fins_abertos_da_pasta
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
@@ -472,7 +472,7 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
 
     A regra da divisão em janelas do eSAJ, com e sem ``retomada``
-    (:func:`run_chunked_search` e ``_esaj/retomada.py::JanelasNaRetomada``), e
+    (:func:`run_chunked_search` e ``_esaj/janelas.py::baixar_janelas``), e
     das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
     fica: sem o identificador, nada diz que ela repete outra, como na
     conferência de páginas (``ConferenciaDePaginas``).
@@ -670,12 +670,13 @@ def _validate_pipeline_schema(
     return modelo
 
 
-def _fins_da_retomada(pasta: PastaDeRetomada | None, kwargs: dict) -> dict[str, str]:
+def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
     """Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
 
-    A pasta é ``pasta`` quando dada, senão a ``retomada`` de ``kwargs``.
+    ``fins`` quando dado (o eSAJ, que o lê uma vez por chamada, e o TJSP com ``fonte="eproc"`` ou ``"ambos"``),
+    senão o da pasta de ``retomada`` de ``kwargs``.
     """
-    return fins_abertos_da_pasta(pasta if pasta is not None else kwargs.get("retomada"))
+    return fins if fins is not None else fins_abertos_da_pasta(kwargs.get("retomada"))
 
 
 def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais da API e opções do tribunal
@@ -694,7 +695,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     origem_mensagem: str | None = None,
     conferir_pesquisa: bool = False,
     nullable_pesquisa: bool = False,
-    pasta_dos_fins_abertos: PastaDeRetomada | None = None,
+    fins_da_retomada: Mapping[str, str] | None = None,
     **canonical_filters: Any,
 ) -> _Modelo:
     """Run the canonical input-validation pipeline for search endpoints (cjsg/cjpg).
@@ -782,10 +783,10 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         nullable_pesquisa: When ``True``, a missing ``pesquisa`` becomes
             ``""`` (open search) instead of :class:`TypeError`. Used by TJSP
             cjpg, whose default is ``pesquisa=""``.
-        pasta_dos_fins_abertos: A pasta de retomada de onde vem o fim aberto
-            que a primeira sessão preencheu. ``None`` (default) usa a
-            ``retomada`` de ``kwargs``; o TJSP com ``fonte="eproc"`` ou
-            ``"ambos"`` passa a subpasta ``eproc``, onde o grava.
+        fins_da_retomada: O ``*_fim`` aberto que a primeira sessão da
+            retomada preencheu, por campo. ``None`` (default) o lê da pasta
+            de ``retomada`` de ``kwargs``; o TJSP com ``fonte="eproc"`` ou
+            ``"ambos"`` passa o das subpastas, um só para as duas fontes.
         **canonical_filters: Tribunal-specific filters already extracted from
             the public method signature (e.g. ``numero_processo=...``,
             ``relator=...``). They are forwarded to the schema as-is. **A key
@@ -828,10 +829,10 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
     # e confere a janela. Na família eSAJ, a busca de uma janela só chega aqui com o fim aberto:
-    # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``run_auto_chunk``
+    # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``dividir_em_janelas``
     # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
     schema_field_names = set(schema_cls.model_fields.keys())
-    fins_da_retomada = _fins_da_retomada(pasta_dos_fins_abertos, kwargs)
+    fins_da_retomada = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
     fins_abertos: dict[str, str] = {}
     for rotulo in ("data_julgamento", "data_publicacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
@@ -876,6 +877,7 @@ __all__ = [
     "data_usuario_iso",
     "exigir_algum_criterio",
     "fill_open_ended_dates",
+    "fins_da_retomada_ou_da_pasta",
     "informado",
     "iter_date_windows",
     "juntar_janelas",
