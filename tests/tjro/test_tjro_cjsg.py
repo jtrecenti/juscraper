@@ -6,6 +6,7 @@ que ele pediu antes, em xfail; qualquer outra falha continua vermelha.
 """
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjro.client import TJROScraper
@@ -18,6 +19,12 @@ pytestmark = pytest.mark.anti_bot
 
 # A busca da auditoria de 17/12/2026 (#1127): "dano moral" em março de 2025, 2.029 ementas em 19/12/2026.
 MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1}
+
+
+def _so_o_filtro(scraper: TJROScraper, sem: Any, com: Any, coluna: str, valores: set[Any]) -> None:
+    """O total com o filtro cai, e a página 1 só traz ``valores`` na ``coluna``."""
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
+    assert set(scraper.cjsg_parse(com)[coluna]) == valores
 
 
 @pytest.mark.integration
@@ -33,9 +40,8 @@ class TestCJSGTJRO(CJSGComum):
         assert len(df) > 0
         assert {clean_cnj(p) for p in df["processo"]} == {"70038406720248220001"}
 
-    # Filtros conferidos ao vivo: o total (``hits.total``) cai em relação ao da busca da auditoria sem o filtro
-    # (fixture ``marco_2025``), e a página 1 com o filtro só traz o valor na coluna. São cerca de 10 pedidos,
-    # abaixo do volume que o firewall bloqueia num IP parado (``docs/_dev/integracao.md``).
+    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 15 pedidos:
+    # passa de um IP parado havia horas, numa rodada só; depois de um bloqueio, esperar (``docs/_dev/integracao.md``).
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -56,31 +62,28 @@ class TestCJSGTJRO(CJSGComum):
         """221 de 2.029 em 19/12/2026."""
         relator = "ROBERTO GIL DE OLIVEIRA"
         com = scraper.cjsg_download("dano moral", relator=relator, **MARCO_2025)
-        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
-        assert set(scraper.cjsg_parse(com)["relator"]) == {relator}
+        _so_o_filtro(scraper, marco_2025, com, "relator", {relator})
 
     def test_filtro_orgao_julgador(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """O órgão 12, o gabinete do Des. Torres Ferreira: 81 de 2.029 em 19/12/2026."""
         com = scraper.cjsg_download("dano moral", orgao_julgador=12, **MARCO_2025)
-        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
-        assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Gabinete Des. Torres Ferreira"}
+        _so_o_filtro(scraper, marco_2025, com, "orgao_julgador", {"Gabinete Des. Torres Ferreira"})
 
     def test_filtro_orgao_julgador_colegiado(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """O colegiado 22, a 3ª Câmara Cível: 198 de 2.029 em 19/12/2026."""
         com = scraper.cjsg_download("dano moral", orgao_julgador_colegiado=22, **MARCO_2025)
-        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
-        assert set(scraper.cjsg_parse(com)["orgao_julgador_colegiado"]) == {"3ª Câmara Cível"}
+        _so_o_filtro(scraper, marco_2025, com, "orgao_julgador_colegiado", {"3ª Câmara Cível"})
 
     def test_filtro_classe(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """A classe inteira, e não cada palavra dela: 683 apelações de 2.029 em 19/12/2026.
 
         A página 1 não basta: quando a busca casava cada palavra, "APELAÇÃO CÍVEL" trazia 1.944, com as
         apelações primeiro e o "RECURSO INOMINADO CÍVEL" depois, e este, 1.918. Duas classes diferentes não
-        somam mais que a busca sem filtro. O valor em minúsculas confere que vai em maiúsculas, como o índice o
-        guarda.
+        somam mais que a busca sem filtro. O valor em minúsculas e com espaço sobrando confere que vai como o
+        índice o guarda.
         """
         sem = total_da_pagina_1(_RESPOSTA, marco_2025)
-        apelacao = scraper.cjsg_download("dano moral", classe="Apelação Cível", **MARCO_2025)
+        apelacao = scraper.cjsg_download("dano moral", classe=" apelação cível ", **MARCO_2025)
         recurso = scraper.cjsg_download("dano moral", classe="RECURSO INOMINADO CÍVEL", **MARCO_2025)
         n_apelacao = total_da_pagina_1(_RESPOSTA, apelacao)
         n_recurso = total_da_pagina_1(_RESPOSTA, recurso)
@@ -99,4 +102,4 @@ class TestCJSGTJRO(CJSGComum):
         sem = scraper.cjsg_download("dano moral", tipo=tipos, **MARCO_2025)
         com = scraper.cjsg_download("dano moral", tipo=tipos, instancia=[1], **MARCO_2025)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
-        assert set(scraper.cjsg_parse(com)["grau_jurisdicao"].astype(str)) == {"1"}
+        assert set(pd.to_numeric(scraper.cjsg_parse(com)["grau_jurisdicao"])) == {1}

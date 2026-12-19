@@ -132,12 +132,9 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     if inp.orgao_julgador_colegiado:
         fields["id_orgao_julgador_colegiado"] = str(inp.orgao_julgador_colegiado)
     if inp.classe:
-        # O campo exato (``.raw``), em maiúsculas como o índice guarda a classe. Em
-        # ``ds_classe_judicial`` a busca casava cada palavra: "APELAÇÃO CÍVEL" trazia
-        # também o "RECURSO INOMINADO CÍVEL", 1.944 de 2.029 em "dano moral" em
-        # março de 2025, contra 683 no campo exato; e o ``.raw`` com minúsculas dá 0
-        # (19/12/2026).
-        fields["ds_classe_judicial.raw"] = inp.classe.upper()
+        # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
+        # O schema já a deixou como o índice a guarda.
+        fields["ds_classe_judicial.raw"] = inp.classe
     if inp.data_julgamento_inicio:
         fields["dtjulgamento_inicio"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:

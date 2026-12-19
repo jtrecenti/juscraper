@@ -82,15 +82,22 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "ds_nome": "ROBERTO GIL DE OLIVEIRA",
         "id_orgao_julgador": "12",
         "id_orgao_julgador_colegiado": "22",
-        # A classe vai ao campo exato (``.raw``), em maiúsculas como o índice a guarda: em
-        # ``ds_classe_judicial`` a busca casava cada palavra, e "APELAÇÃO CÍVEL" trazia o
-        # "RECURSO INOMINADO CÍVEL" (1.944 de 2.029 contra 683 no campo exato, 19/12/2026).
         "ds_classe_judicial.raw": "APELAÇÃO CÍVEL",
         "dtjulgamento_inicio": "2024-01-01",
         "dtjulgamento_fim": "2024-03-31",
         "grau_jurisdicao": [2],
         "termoExato": True,
     }
+
+
+def test_cjsg_classe_normaliza_para_o_campo_exato():
+    """Espaço sobrando e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
+    nfd = " apelac\u0327a\u0303o  ci\u0301vel "
+    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral", classe=nfd), offset=0)
+    assert payload["fields"]["ds_classe_judicial.raw"] == "APELAÇÃO CÍVEL"
+    assert "ds_classe_judicial.raw" not in build_cjsg_payload(
+        InputCJSGTJRO(pesquisa="dano moral", classe="   "), offset=0
+    )["fields"]
 
 
 def test_cjsg_unknown_kwarg_suggests_close_match():
