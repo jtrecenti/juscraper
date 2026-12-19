@@ -456,7 +456,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#basic-search" id="toc-basic-search" class="nav-link active" data-scroll-target="#basic-search">Basic search</a></li>
   <li><a href="#available-columns" id="toc-available-columns" class="nav-link" data-scroll-target="#available-columns">Available columns</a></li>
-  <li><a href="#preview-ementa" id="toc-preview-ementa" class="nav-link" data-scroll-target="#preview-ementa">Preview ementa</a></li>
+  <li><a href="#preview-the-decision-text" id="toc-preview-the-decision-text" class="nav-link" data-scroll-target="#preview-the-decision-text">Preview the decision text</a></li>
   <li><a href="#using-date-filters" id="toc-using-date-filters" class="nav-link" data-scroll-target="#using-date-filters">Using date filters</a></li>
   <li><a href="#download-and-parse-separately" id="toc-download-and-parse-separately" class="nav-link" data-scroll-target="#download-and-parse-separately">Download and parse separately</a></li>
   </ul>
@@ -484,7 +484,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>Scraper for jurisprudence searches on the TJPE website.</p>
+<p>Scraper for the TJPE jurisprudence search (+Jurisprudência, <code>consultajurisprudencia.app.tjpe.jus.br</code>) and for the 1st-degree public case lookup.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -517,11 +517,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> tjpe.cjsg(<span class="st">'dano moral'</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df.shape)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>df.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Downloading TJPE Acórdãos: 100%|██████████| 1/1 [00:00&lt;00:00, 11983.73it/s]</code></pre>
-</div>
 <div class="cell-output cell-output-stdout">
-<pre><code>(5, 11)</code></pre>
+<pre><code>(100, 14)</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -532,6 +529,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="header">
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th">processo</th>
+<th data-quarto-table-cell-role="th">numero_antigo</th>
 <th data-quarto-table-cell-role="th">classe</th>
 <th data-quarto-table-cell-role="th">assunto</th>
 <th data-quarto-table-cell-role="th">relator</th>
@@ -540,52 +538,63 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">data_publicacao</th>
 <th data-quarto-table-cell-role="th">ementa</th>
 <th data-quarto-table-cell-role="th">acordao</th>
+<th data-quarto-table-cell-role="th">decisao</th>
 <th data-quarto-table-cell-role="th">meio_tramitacao</th>
-<th data-quarto-table-cell-role="th">url_inteiro_teor</th>
+<th data-quarto-table-cell-role="th">tipo_decisao</th>
+<th data-quarto-table-cell-role="th">id_documento</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">0</td>
-<td>Apelação Cível 417348-4 0007413-46.2014.8.17.0480</td>
-<td>Apelação Cível</td>
-<td>Seguro</td>
-<td>LUCIANO DE CASTRO CAMPOS</td>
-<td>1ª Câmara Regional de Caruaru - 1ª Turma</td>
-<td>2023-10-31</td>
-<td>2023-11-22</td>
-<td>DIREITO CIVIL. AÇÃO DE COBRANÇA DE SEGURO C/C ...</td>
-<td>1ª Câmara Regional de Caruaru - 1ª Turma Apela...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0127770-36.2023.8.17.2001</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Contratos Bancários</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>2730355</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">1</td>
-<td>Apelação Cível 541063-3 0009194-74.2012.8.17.0480</td>
-<td>Apelação Cível</td>
-<td>Indenização por Dano Material</td>
-<td>LUCIANO DE CASTRO CAMPOS</td>
-<td>1ª Câmara Regional de Caruaru - 1ª Turma</td>
-<td>2023-11-14</td>
-<td>2023-11-22</td>
-<td>DIREITO DO CONSUMIDOR. APELAÇÃO CÍVEL. AÇÃO DE...</td>
-<td>1ª Câmara Regional de Caruaru - 1ª Turma Apela...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0003322-08.2023.8.17.3030</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Obrigação de Fazer / Não Fazer</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>2686303</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">2</td>
-<td>Apelação Cível 549004-6 0000859-52.2012.8.17.1390</td>
-<td>Apelação Cível</td>
-<td>Acidente de Trânsito</td>
-<td>LUCIANO DE CASTRO CAMPOS</td>
-<td>1ª Câmara Regional de Caruaru - 1ª Turma</td>
-<td>2023-10-31</td>
-<td>2023-11-22</td>
-<td>APELAÇÃO CÍVEL. ACIDENTE DE TRÂNSITO. AÇÃO DE ...</td>
-<td>Gabinete do Des. Luciano de Castro Campos PRIM...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0008379-63.2018.8.17.2001</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Tutela de Urgência</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>21058842</td>
 </tr>
 </tbody>
 </table>
@@ -597,9 +606,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="available-columns" class="level2">
 <h2 class="anchored" data-anchor-id="available-columns">Available columns</h2>
 <div id="18bed310" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df.columns.tolist()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>df.columns.tolist()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>['processo',
+ 'numero_antigo',
  'classe',
  'assunto',
  'relator',
@@ -608,37 +618,48 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'data_publicacao',
  'ementa',
  'acordao',
+ 'decisao',
  'meio_tramitacao',
- 'url_inteiro_teor']</code></pre>
+ 'tipo_decisao',
+ 'id_documento']</code></pre>
 </div>
 </div>
 </section>
-<section id="preview-ementa" class="level2">
-<h2 class="anchored" data-anchor-id="preview-ementa">Preview ementa</h2>
+<section id="preview-the-decision-text" class="level2">
+<h2 class="anchored" data-anchor-id="preview-the-decision-text">Preview the decision text</h2>
+<p>Physical-record acórdãos bring <code>ementa</code>; electronic ones bring the full text in <code>acordao</code>; monocratic decisions bring it in <code>decisao</code>.</p>
 <div id="dc0ebd20" class="cell" data-execution_count="3">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df[<span class="st">'ementa'</span>].iloc[<span class="dv">0</span>][:<span class="dv">300</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The first decision with an ementa (physical-record acórdãos)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>com_ementa <span class="op">=</span> df.dropna(subset<span class="op">=</span>[<span class="st">'ementa'</span>])</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(com_ementa[<span class="st">'meio_tramitacao'</span>].value_counts().to_dict())</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(com_ementa[<span class="st">'ementa'</span>].iloc[<span class="dv">0</span>][:<span class="dv">300</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>DIREITO CIVIL. AÇÃO DE COBRANÇA DE SEGURO C/C INDENIZAÇÃO POR DANO MORAL. INSTITUIÇÃO DE INDENIZAÇÃO SECURITÁRIA EM FAVOR DE CONCUBINA COMO BENEFICIÁRIA. FALHA NO DEVER DE CUIDADO DA SEGURADORA. INDENIZAÇÃO NOS TERMOS DO ART. 792 DO CÓDIGO CIVIL. DANO MORAL NÃO CONFIGURADO. AUSÊNCIA AFRONTA AO DIREI</code></pre>
+<pre><code>{'ELETRONICO': 100}
+Tribunal de Justiça de Pernambuco
+Poder Judiciário
+ 
+Des. Luiz Gustavo - 3º Gabinete da 5ª CC
+QUINTA CÂMARA CÍVEL
+Apelação Cível nº 0127770-36.2023.8.17.2001
+Apelantes: Maria José Pereira da Mota e Crefisa S.A. Crédito, Financiamento e Investimentos
+Apelados: Maria José Pereira da Mota e Crefisa S.A</code></pre>
 </div>
 </div>
 </section>
 <section id="using-date-filters" class="level2">
 <h2 class="anchored" data-anchor-id="using-date-filters">Using date filters</h2>
 <div id="2689f35b" class="cell" data-execution_count="4">
-<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Date filters use DD/MM/YYYY format</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>df_filtered <span class="op">=</span> tjpe.cjsg(</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">'direito'</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="st">'01/01/2024'</span>,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="st">'30/06/2024'</span>,</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_filtered.shape)</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>df_filtered.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Downloading TJPE Acórdãos: 100%|██████████| 1/1 [00:00&lt;00:00, 24966.10it/s]</code></pre>
-</div>
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Date filters use DD/MM/YYYY format</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>df_filtered <span class="op">=</span> tjpe.cjsg(</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">'direito'</span>,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="st">'01/01/2024'</span>,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="st">'30/06/2024'</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df_filtered.shape)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>df_filtered.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>(5, 11)</code></pre>
+<pre><code>(100, 14)</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="4">
 <div>
@@ -649,6 +670,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="header">
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th">processo</th>
+<th data-quarto-table-cell-role="th">numero_antigo</th>
 <th data-quarto-table-cell-role="th">classe</th>
 <th data-quarto-table-cell-role="th">assunto</th>
 <th data-quarto-table-cell-role="th">relator</th>
@@ -657,52 +679,63 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">data_publicacao</th>
 <th data-quarto-table-cell-role="th">ementa</th>
 <th data-quarto-table-cell-role="th">acordao</th>
+<th data-quarto-table-cell-role="th">decisao</th>
 <th data-quarto-table-cell-role="th">meio_tramitacao</th>
-<th data-quarto-table-cell-role="th">url_inteiro_teor</th>
+<th data-quarto-table-cell-role="th">tipo_decisao</th>
+<th data-quarto-table-cell-role="th">id_documento</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">0</td>
-<td>APELAÇÃO / REMESSA NECESSÁRIA 0022224-26.2022....</td>
-<td>APELAÇÃO / REMESSA NECESSÁRIA</td>
-<td>Adidos, Agregados e Adjuntos</td>
-<td>ITAMAR PEREIRA DA SILVA JUNIOR</td>
-<td>4ª Câmara de Direito Público - 3º Gabinete</td>
-<td>2024-05-28</td>
-<td>NaT</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
+<td>0003083-82.2018.8.17.8234</td>
+<td>None</td>
+<td>RECURSO INOMINADO CÍVEL</td>
+<td>Direito de Imagem</td>
+<td>ANA CAROLINA FERNANDES PAIVA</td>
+<td>1º Gabinete da 1ª Turma Recursal do I Colégio ...</td>
+<td>2024-06-30</td>
+<td>2024-06-30</td>
+<td>None</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
 <td>ELETRONICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>acordao</td>
+<td>2447394</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">1</td>
-<td>AGRAVO DE INSTRUMENTO 0002275-97.2024.8.17.9000</td>
-<td>AGRAVO DE INSTRUMENTO</td>
-<td>Classificação e/ou Preterição</td>
-<td>ITAMAR PEREIRA DA SILVA JUNIOR</td>
-<td>4ª Câmara de Direito Público - 3º Gabinete</td>
-<td>2024-05-28</td>
-<td>NaT</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
+<td>0001042-40.2021.8.17.8234</td>
+<td>None</td>
+<td>RECURSO INOMINADO CÍVEL</td>
+<td>Abatimento proporcional do preço</td>
+<td>ANA CAROLINA FERNANDES PAIVA</td>
+<td>1º Gabinete da 1ª Turma Recursal do I Colégio ...</td>
+<td>2024-06-30</td>
+<td>2024-06-30</td>
+<td>None</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
 <td>ELETRONICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>acordao</td>
+<td>2500315</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">2</td>
-<td>APELAÇÃO CÍVEL 0000083-14.2019.8.17.2940</td>
-<td>APELAÇÃO CÍVEL</td>
-<td>Enquadramento</td>
-<td>ITAMAR PEREIRA DA SILVA JUNIOR</td>
-<td>4ª Câmara de Direito Público - 3º Gabinete</td>
-<td>2024-05-28</td>
-<td>NaT</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
-<td>Tribunal de Justiça de Pernambuco Poder Judici...</td>
+<td>0000895-14.2021.8.17.8234</td>
+<td>None</td>
+<td>RECURSO INOMINADO CÍVEL</td>
+<td>Abatimento proporcional do preço</td>
+<td>ANA CAROLINA FERNANDES PAIVA</td>
+<td>1º Gabinete da 1ª Turma Recursal do I Colégio ...</td>
+<td>2024-06-30</td>
+<td>2024-06-30</td>
+<td>None</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
 <td>ELETRONICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>acordao</td>
+<td>2476536</td>
 </tr>
 </tbody>
 </table>
@@ -714,23 +747,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="download-and-parse-separately" class="level2">
 <h2 class="anchored" data-anchor-id="download-and-parse-separately">Download and parse separately</h2>
 <div id="af13a05d" class="cell" data-execution_count="5">
-<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Download raw HTML pages</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>raw <span class="op">=</span> tjpe.cjsg_download(<span class="st">'direito'</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Downloaded </span><span class="sc">{</span><span class="bu">len</span>(raw)<span class="sc">}</span><span class="ss"> page(s)"</span>)</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> raw:</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"Raw HTML size: </span><span class="sc">{</span><span class="bu">len</span>(raw[<span class="dv">0</span>])<span class="sc">}</span><span class="ss"> bytes"</span>)</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Parse into DataFrame</span></span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>df_parsed <span class="op">=</span> tjpe.cjsg_parse(raw)</span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Parsed </span><span class="sc">{</span><span class="bu">len</span>(df_parsed)<span class="sc">}</span><span class="ss"> results"</span>)</span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>df_parsed.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Downloading TJPE Acórdãos: 100%|██████████| 1/1 [00:00&lt;00:00, 14413.42it/s]</code></pre>
-</div>
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Download the raw pages: one dict per page, with the decisions under 'jurisprudencias'</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>raw <span class="op">=</span> tjpe.cjsg_download(<span class="st">'direito'</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Downloaded </span><span class="sc">{</span><span class="bu">len</span>(raw)<span class="sc">}</span><span class="ss"> page(s)"</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> raw:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"Total reported by the API: </span><span class="sc">{</span>raw[<span class="dv">0</span>]<span class="sc">.</span>get(<span class="st">'total'</span>)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"Decisions on page 1: </span><span class="sc">{</span><span class="bu">len</span>(raw[<span class="dv">0</span>][<span class="st">'jurisprudencias'</span>])<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Parse into DataFrame</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>df_parsed <span class="op">=</span> tjpe.cjsg_parse(raw)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Parsed </span><span class="sc">{</span><span class="bu">len</span>(df_parsed)<span class="sc">}</span><span class="ss"> results"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>df_parsed.head(<span class="dv">3</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Downloaded 1 page(s)
-Raw HTML size: 117705 bytes
-Parsed 5 results</code></pre>
+Total reported by the API: 10000
+Decisions on page 1: 100
+Parsed 100 results</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="5">
 <div>
@@ -741,6 +773,7 @@ Parsed 5 results</code></pre>
 <tr class="header">
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th">processo</th>
+<th data-quarto-table-cell-role="th">numero_antigo</th>
 <th data-quarto-table-cell-role="th">classe</th>
 <th data-quarto-table-cell-role="th">assunto</th>
 <th data-quarto-table-cell-role="th">relator</th>
@@ -749,52 +782,63 @@ Parsed 5 results</code></pre>
 <th data-quarto-table-cell-role="th">data_publicacao</th>
 <th data-quarto-table-cell-role="th">ementa</th>
 <th data-quarto-table-cell-role="th">acordao</th>
+<th data-quarto-table-cell-role="th">decisao</th>
 <th data-quarto-table-cell-role="th">meio_tramitacao</th>
-<th data-quarto-table-cell-role="th">url_inteiro_teor</th>
+<th data-quarto-table-cell-role="th">tipo_decisao</th>
+<th data-quarto-table-cell-role="th">id_documento</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">0</td>
-<td>Apelação Cível 572014-3 0062519-19.2007.8.17.0001</td>
-<td>Apelação Cível</td>
-<td>Inventário e Partilha</td>
-<td>Francisco Eduardo Goncalves Sertorio Canto</td>
-<td>3ª Câmara Cível</td>
-<td>2024-02-29</td>
-<td>2024-03-22</td>
-<td>PROCESSUAL CIVIL. INVENTÁRIO. PRÉVIO ACORDO DE...</td>
-<td>ÓRGÃO JULGADOR: TERCEIRA CÂMARA CÍVEL TIPO: AP...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0017056-30.2002.8.17.0001</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Obrigação de Fazer / Não Fazer</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>None</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>2682936</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">1</td>
-<td>Apelação Cível 574533-1 0002563-02.2015.8.17.1130</td>
-<td>Apelação Cível</td>
-<td>Indenização por Dano Material</td>
-<td>Paulo Romero de Sá Araújo</td>
-<td>2ª Câmara de Direito Público</td>
-<td>2024-02-29</td>
-<td>2024-03-14</td>
-<td>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÃO CÍV...</td>
-<td>Apelação Cível n° 0574533-1 Apelante: Silvio R...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0127770-36.2023.8.17.2001</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Contratos Bancários</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>2730355</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">2</td>
-<td>Apelação Criminal 559338-0 0001516-20.2018.8.1...</td>
-<td>Apelação Criminal</td>
-<td>Tráfico de Drogas e Condutas Afins</td>
-<td>Cláudio Jean Nogueira Virgínio</td>
-<td>3ª Câmara Criminal</td>
-<td>2023-11-29</td>
-<td>2024-03-01</td>
-<td>PENAL. PROCESSUAL PENAL. TRÁFICO DE ENTORPECEN...</td>
-<td>APELAÇÃO Nº: 0001516-20.2018.8.17.0990 (055933...</td>
-<td>FISICO</td>
-<td>https://www.tjpe.jus.br/consultajurisprudencia...</td>
+<td>0006811-63.2025.8.17.2810</td>
+<td>None</td>
+<td>APELAÇÃO CÍVEL</td>
+<td>Alienação Fiduciária</td>
+<td>FABIO EUGENIO DANTAS DE OLIVEIRA LIMA</td>
+<td>5ª Câmara Cível - 3º Gabinete</td>
+<td>2026-12-12</td>
+<td>2026-12-12</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>Tribunal de Justiça de Pernambuco\nPoder Judic...</td>
+<td>None</td>
+<td>ELETRONICO</td>
+<td>acordao</td>
+<td>21059287</td>
 </tr>
 </tbody>
 </table>
