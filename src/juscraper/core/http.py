@@ -2,7 +2,8 @@
 
 Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 
-* Criação de ``requests.Session`` com User-Agent padrão.
+* Criação de ``requests.Session`` com User-Agent padrão, por :func:`nova_sessao`,
+  que recusa a resposta comprimida que o urllib3 não descomprime.
 * Hook ``_configure_session(session)`` (mesmo nome/contrato de
   ``courts/_esaj/base.py``).
 * ``_request_with_retry`` com backoff exponencial ``base_backoff ** attempt``
@@ -30,11 +31,17 @@ import numpy as np
 import requests
 from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
+from urllib3.response import HTTPResponse
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
-from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
-from juscraper.core.failures import STATUS_TOKEN_INVALIDO
+from juscraper.core.exceptions import (
+    CredencialRecusadaError,
+    InvalidJSONResponseError,
+    RetryExhaustedError,
+    _RecriaSemInit,
+)
+from juscraper.core.failures import MOTIVO_COMPRESSAO_NAO_SUPORTADA, STATUS_TOKEN_INVALIDO, ErroComMotivo
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
 logger = logging.getLogger("juscraper.core.http")
@@ -162,6 +169,116 @@ def _pedir_de_novo_se_a_conexao_caiu(
             raise
         logger.info("Conexão fechada pelo servidor em %s %s (%s). Repetindo o pedido.", method, url, exc)
     return sess.request(method, url, **kwargs)
+
+
+_COMO_DESCOMPRIMIR: dict[str, str] = {
+    "br": "pip install 'urllib3[brotli]'",
+    "zstd": "pip install -U 'urllib3[zstd]'",
+}
+"""O pacote que faz o urllib3 descomprimir cada codificação, pelo extra do próprio urllib3, que escolhe o da versão.
+
+O ``-U`` do ``zstd``: o urllib3 1.x não tem o extra nem descomprime ``zstd``.
+"""
+
+_COMPRESSOES: frozenset[str] = frozenset({
+    "aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip", "pack200-gzip", "x-compress", "x-gzip",
+    "zstd",
+})
+"""As codificações do registro de *content codings* da IANA, menos ``identity``: as que comprimem (ou cifram) o corpo.
+
+O valor fora delas (``UTF-8``, ``none``, ``binary``) é cabeçalho mal
+configurado do servidor, com o corpo sem compressão, que o urllib3 entrega
+como veio: recusá-lo trocaria a página legível por um erro.
+"""
+
+
+class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
+    """A resposta veio comprimida numa codificação que o urllib3 instalado não descomprime.
+
+    O urllib3 entrega cru, sem aviso, o corpo cujo ``Content-Encoding`` ele
+    não conhece (``br`` sem o brotli, ``zstd`` sem o suporte a ele): o parser
+    leria o corpo comprimido como texto e levantaria
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`, ou devolveria
+    vazio, sem dizer a causa. Levantada por :func:`conferir_compressao`, o
+    gancho de resposta de toda sessão do pacote (:func:`nova_sessao`), antes
+    de o corpo ser lido. Vira a linha
+    :data:`~juscraper.core.failures.MOTIVO_COMPRESSAO_NAO_SUPORTADA`. Não é
+    ``requests.RequestException``: repetir o pedido na hora traria a mesma
+    codificação, e os laços que repetem a falha de transporte não a repetem.
+
+    Attributes:
+        url: Endereço da resposta.
+        content_encoding: O cabeçalho ``Content-Encoding`` como veio.
+        nao_suportadas: As codificações do cabeçalho que o urllib3 instalado
+            não descomprime, em minúsculas.
+    """
+
+    motivo = MOTIVO_COMPRESSAO_NAO_SUPORTADA
+
+    def __init__(self, url: str, content_encoding: str, nao_suportadas: tuple[str, ...]) -> None:
+        """Guarda a resposta recusada e diz, na mensagem, o que instalar.
+
+        Args:
+            url: Endereço da resposta.
+            content_encoding: O cabeçalho ``Content-Encoding`` como veio.
+            nao_suportadas: As codificações que o urllib3 não descomprime.
+        """
+        self.url = url
+        self.content_encoding = content_encoding
+        self.nao_suportadas = nao_suportadas
+        como = [
+            f"{codificacao}: {_COMO_DESCOMPRIMIR.get(codificacao, 'nenhum pacote do urllib3 a descomprime')}"
+            for codificacao in nao_suportadas
+        ]
+        super().__init__(
+            f"A resposta de {url} veio comprimida (Content-Encoding {content_encoding!r}) numa codificação que "
+            f"o urllib3 instalado não descomprime; o corpo não foi lido. {'; '.join(como)}."
+        )
+
+
+def conferir_compressao(resp: requests.Response, *_args: object, **_kwargs: object) -> None:
+    """Gancho ``response`` da sessão: recusa a resposta cuja compressão o urllib3 instalado não descomprime.
+
+    Compara cada compressão do ``Content-Encoding`` (``"gzip, br"`` traz
+    duas; ver :data:`_COMPRESSOES`) com
+    ``urllib3.response.HTTPResponse.CONTENT_DECODERS``, que só lista ``br`` e
+    ``zstd`` com a biblioteca que os descomprime instalada. Só confere a
+    resposta 2xx com corpo, a que o raspador lê: a de ``HEAD``, a 204, o
+    redirecionamento e o 304 não têm corpo, e o status de erro (4xx, 5xx)
+    fica com quem trata o status (a repetição do 429 e do 5xx, o 401 da
+    credencial, o 404 do processo não encontrado). O pedido pelo
+    ``curl_cffi`` (``core/tls_navegador.py``) chega já descomprimido e sem
+    ``Content-Encoding``.
+
+    Raises:
+        CompressaoNaoSuportadaError: Alguma codificação do cabeçalho não é
+            descomprimida; a resposta é fechada sem ler o corpo.
+    """
+    content_encoding = resp.headers.get("Content-Encoding")
+    if not content_encoding:
+        return
+    if resp.request.method == "HEAD" or resp.status_code == 204 or not 200 <= resp.status_code < 300:
+        return
+    codificacoes = (parte.strip() for parte in content_encoding.lower().split(","))
+    nao_suportadas = tuple(
+        codificacao for codificacao in codificacoes
+        if codificacao in _COMPRESSOES and codificacao not in HTTPResponse.CONTENT_DECODERS
+    )
+    if nao_suportadas:
+        resp.close()
+        raise CompressaoNaoSuportadaError(resp.url, content_encoding, nao_suportadas)
+
+
+def nova_sessao() -> requests.Session:
+    """Uma ``requests.Session`` com o gancho :func:`conferir_compressao`: toda sessão do pacote nasce aqui.
+
+    O gancho vale para todo pedido da sessão, também os que não passam por
+    ``HTTPScraper._request_with_retry``. Confere:
+    ``test_sessao_so_por_nova_sessao`` (``tests/test_headers_da_sessao.py``).
+    """
+    sessao = requests.Session()
+    sessao.hooks["response"].append(conferir_compressao)
+    return sessao
 
 
 @dataclass(frozen=True)
@@ -362,7 +479,7 @@ class HTTPScraper(BaseScraper):
         )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
-        self.session = requests.Session()
+        self.session = nova_sessao()
         self.session.headers.update({
             "User-Agent": USER_AGENT_DO_JUSCRAPER,
         })

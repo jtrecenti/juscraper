@@ -1,4 +1,4 @@
-"""Gates dos headers: o do perfil vai em ``headers_por_perfil``, a sessão não muda, sem ``Accept-Encoding``.
+"""Gates da sessão: header do perfil no perfil, sessão sem mudança nem ``Accept-Encoding``, criada por ``nova_sessao``.
 
 Regra e motivo: ``docs/_dev/falhas.md`` > **Política HTTP por perfil**. O gate
 reprova, em todo o pacote, a mudança de ``<objeto>.session.headers``
@@ -15,6 +15,11 @@ função própria, como a do ``cjsg`` do TRF3) não é a do raspador e fica fora
 
 O gate do ``Accept-Encoding`` reprova a chave literal, em dicionário ou
 atribuída, qualquer que seja o valor. A chave guardada em variável passa.
+
+O gate da sessão reprova a sessão do ``requests`` criada fora de
+``core/http.py::nova_sessao`` (a classe, o pedido avulso e o import desses
+nomes), que ficaria sem o gancho ``conferir_compressao``. A classe guardada
+em variável ou recebida de fora passa.
 """
 from __future__ import annotations
 
@@ -162,3 +167,67 @@ OUTROS = {"User-Agent": "br", CHAVE: "br"}
 headers["Accept"] = "br"
 '''
     assert _linhas_com_accept_encoding(ast.parse(codigo)) == [2, 3, 4]
+
+
+CRIAM_SESSAO = {"Session", "session", "request", "get", "post", "put", "patch", "delete", "head", "options"}
+"""Os nomes do ``requests`` que criam uma sessão: a classe e o pedido avulso, que cria uma por dentro."""
+
+# caminho -> (ocorrências, motivo)
+SESSOES_CRIADAS: dict[str, tuple[int, str]] = {
+    "core/http.py": (1, "nova_sessao, que põe em toda sessão do pacote o gancho conferir_compressao"),
+}
+
+
+_MODULOS_QUE_CRIAM_SESSAO = {"requests", "requests.api", "requests.sessions"}
+
+
+def _cria_sessao(no: ast.expr) -> bool:
+    """``no`` cria uma sessão: ``requests.post``, ``requests.sessions.Session``; ``requests.codes.get``, não."""
+    modulo, _, nome = ast.unparse(no).rpartition(".")
+    return modulo in _MODULOS_QUE_CRIAM_SESSAO and nome in CRIAM_SESSAO
+
+
+def _linhas_que_criam_sessao(arvore: ast.Module) -> list[int]:
+    """As linhas de ``arvore`` que criam uma sessão do ``requests``, herdam dela ou importam o nome que a cria."""
+    linhas: list[int] = []
+    for no in nos_da_arvore(arvore):
+        if isinstance(no, ast.Call) and _cria_sessao(no.func):
+            linhas.append(no.lineno)
+        elif isinstance(no, ast.ClassDef):
+            linhas += [no.lineno for base in no.bases if _cria_sessao(base)]
+        elif isinstance(no, ast.ImportFrom) and no.module in _MODULOS_QUE_CRIAM_SESSAO:
+            linhas += [no.lineno for alias in no.names if alias.name in CRIAM_SESSAO]
+    return sorted(linhas)
+
+
+def test_sessao_so_por_nova_sessao():
+    """Toda sessão do pacote sai de ``nova_sessao``, com o gancho que recusa a compressão que o urllib3 não descomprime.
+
+    O ``requests.post`` avulso também conta: ele cria uma sessão sem o gancho.
+    """
+    reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_criam_sessao), SESSOES_CRIADAS)
+    assert not reprovados, (
+        f"Sessão do requests criada fora de core/http.py::nova_sessao: {reprovados}. Use nova_sessao(), que põe o "
+        "gancho conferir_compressao (falhas.md > Política HTTP por perfil); o pedido avulso vai por "
+        "`with nova_sessao() as sessao:`."
+    )
+
+
+def test_o_gate_reconhece_a_sessao_criada_fora_de_nova_sessao():
+    """Metateste: a classe, a herança, o pedido avulso e o import reprovam; o resto do ``requests`` passa."""
+    codigo = '''
+sessao = requests.Session()
+outra = requests.sessions.Session()
+resposta = requests.post(URL, data=dados)
+from requests import Session, get
+from requests.sessions import session
+class MinhaSessao(requests.Session): ...
+def criar() -> requests.Session:
+    return nova_sessao()
+sessao.post(URL)
+isinstance(x, requests.Session)
+ok = requests.codes.get("ok")
+from requests.adapters import HTTPAdapter
+class Adaptador(requests.adapters.HTTPAdapter): ...
+'''
+    assert _linhas_que_criam_sessao(ast.parse(codigo)) == [2, 3, 4, 5, 5, 6, 7]  # um por nome importado
