@@ -91,7 +91,7 @@ would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 | Tribunal and method | What the portal requires |
 |---|---|
 | TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` or a judgment date |
-| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJMG `cjsg` | `pesquisa`, `orgao_julgador` or `relator` (dates, `classe` and `assunto` are not enough) |
 | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
 | TJRJ `cjsg` | `pesquisa` |
