@@ -119,8 +119,14 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
     """
     tipo = inp.tipo if inp.tipo is not None else ["EMENTA"]
+    pesquisa = inp.pesquisa
+    # A busca exata é o termo entre aspas. O campo ``termoExato`` que o juscraper mandava zerava qualquer busca
+    # (19/12/2026: "dano moral" em março de 2025, 2.029 ementas sem ele, 0 com ele e 1.198 entre aspas).
+    # Termo que já traz aspas segue como veio: o usuário escreveu a frase.
+    if inp.termo_exato and (termo := pesquisa.strip()) and '"' not in termo:
+        pesquisa = f'"{termo}"'
 
-    fields: dict = {"tipo.raw": tipo, "query": inp.pesquisa}
+    fields: dict = {"tipo.raw": tipo, "query": pesquisa}
     if inp.numero_processo:
         # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
         # sem erro (17/12/2026).
@@ -141,8 +147,6 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         fields["dtjulgamento_fim"] = inp.data_julgamento_fim
     if inp.instancia:
         fields["grau_jurisdicao"] = inp.instancia
-    if inp.termo_exato:
-        fields["termoExato"] = True
 
     return {
         "from": offset,

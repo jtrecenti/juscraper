@@ -77,7 +77,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     campos = corpo_json_enviado(responses.calls[0].request)["fields"]
     assert campos == {
         "tipo.raw": ["ACÓRDÃO"],
-        "query": "dano moral",
+        "query": '"dano moral"',
         "nr_processo": "70038406720248220001",
         "ds_nome": "ROBERTO GIL DE OLIVEIRA",
         "id_orgao_julgador": "12",
@@ -86,7 +86,6 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "dtjulgamento_inicio": "2024-01-01",
         "dtjulgamento_fim": "2024-03-31",
         "grau_jurisdicao": [2],
-        "termoExato": True,
     }
 
 
@@ -98,6 +97,32 @@ def test_cjsg_classe_normaliza_para_o_campo_exato():
     assert "ds_classe_judicial.raw" not in build_cjsg_payload(
         InputCJSGTJRO(pesquisa="dano moral", classe="   "), offset=0
     )["fields"]
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "query"),
+    [
+        ("dano moral", '"dano moral"'),
+        ("  dano moral ", '"dano moral"'),
+        ('"dano moral"', '"dano moral"'),
+        ('"dano moral" e "lucros cessantes"', '"dano moral" e "lucros cessantes"'),
+    ],
+)
+def test_cjsg_termo_exato_poe_o_termo_entre_aspas(pesquisa, query):
+    """O termo vai entre aspas, a busca exata; o campo ``termoExato``, que zera qualquer busca, não vai.
+
+    Em 19/12/2026, "dano moral" em março de 2025: 2.029 ementas sem filtro, 0 com ``termoExato`` e 1.198 com o
+    termo entre aspas. A pesquisa que já traz aspas vai como veio.
+    """
+    campos = build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa, termo_exato=True), offset=0)["fields"]
+    assert campos["query"] == query
+    assert "termoExato" not in campos
+
+
+def test_cjsg_sem_termo_exato_a_pesquisa_vai_como_veio():
+    campos = build_cjsg_payload(InputCJSGTJRO(pesquisa=" dano moral "), offset=0)["fields"]
+    assert campos["query"] == " dano moral "
+    assert "termoExato" not in campos
 
 
 def test_cjsg_unknown_kwarg_suggests_close_match():

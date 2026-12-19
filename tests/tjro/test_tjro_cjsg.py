@@ -40,7 +40,7 @@ class TestCJSGTJRO(CJSGComum):
         assert len(df) > 0
         assert {clean_cnj(p) for p in df["processo"]} == {"70038406720248220001"}
 
-    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 15 pedidos:
+    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 17 pedidos:
     # passa de um IP parado havia horas, numa rodada só; depois de um bloqueio, esperar (``docs/_dev/integracao.md``).
 
     @pytest.fixture(scope="class")
@@ -59,10 +59,21 @@ class TestCJSGTJRO(CJSGComum):
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"ACÓRDÃO"}
 
     def test_filtro_relator(self, scraper: TJROScraper, marco_2025: Any) -> None:
-        """221 de 2.029 em 19/12/2026."""
+        """O nome inteiro: 221 de 2.029 em 19/12/2026.
+
+        A página 1 não basta para ver que o campo não casa cada palavra do nome, porque os casamentos exatos viriam
+        primeiro. Dois relatores diferentes não somam mais que a busca sem filtro.
+        """
+        sem = total_da_pagina_1(_RESPOSTA, marco_2025)
         relator = "ROBERTO GIL DE OLIVEIRA"
-        com = scraper.cjsg_download("dano moral", relator=relator, **MARCO_2025)
-        _so_o_filtro(scraper, marco_2025, com, "relator", {relator})
+        roberto = scraper.cjsg_download("dano moral", relator=relator, **MARCO_2025)
+        enio = scraper.cjsg_download("dano moral", relator="ENIO SALVADOR VAZ", **MARCO_2025)
+        n_roberto = total_da_pagina_1(_RESPOSTA, roberto)
+        n_enio = total_da_pagina_1(_RESPOSTA, enio)
+        assert 0 < n_roberto < sem
+        assert n_enio > 0
+        assert n_roberto + n_enio <= sem
+        assert set(scraper.cjsg_parse(roberto)["relator"]) == {relator}
 
     def test_filtro_orgao_julgador(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """O órgão 12, o gabinete do Des. Torres Ferreira: 81 de 2.029 em 19/12/2026."""
@@ -91,6 +102,11 @@ class TestCJSGTJRO(CJSGComum):
         assert n_recurso > 0
         assert n_apelacao + n_recurso <= sem
         assert set(scraper.cjsg_parse(apelacao)["classe"]) == {"APELAÇÃO CÍVEL"}
+
+    def test_filtro_termo_exato(self, scraper: TJROScraper, marco_2025: Any) -> None:
+        """A expressão exata, o termo entre aspas: 1.198 de 2.029 em 19/12/2026 (com o campo ``termoExato``, 0)."""
+        com = scraper.cjsg_download("dano moral", termo_exato=True, **MARCO_2025)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
 
     def test_filtro_instancia(self, scraper: TJROScraper) -> None:
         """As ementas são todas de 2º grau e as sentenças, de 1º: a busca das duas é a base.

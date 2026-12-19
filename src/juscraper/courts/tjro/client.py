@@ -68,7 +68,8 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                 * ``classe`` (str | None): Nome da classe judicial, inteiro e com acento, como
                   na coluna ``classe`` (``"APELAÇÃO CÍVEL"``); maiúsculas ou minúsculas.
                 * ``instancia`` (list | None): Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
-                * ``termo_exato`` (bool): Busca por termo exato.
+                * ``termo_exato`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas.
+                  Termo que já traz aspas vai como veio. Default ``False``.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
                   com mais de 10.000 resultados é dividida em janelas de data de
                   julgamento que cabem no teto do portal, da mais recente para a
