@@ -27,6 +27,24 @@ def _so_o_filtro(scraper: TJROScraper, sem: Any, com: Any, coluna: str, valores:
     assert set(scraper.cjsg_parse(com)[coluna]) == valores
 
 
+def _dois_valores(
+    scraper: TJROScraper,
+    sem: Any,
+    coluna: str,
+    primeiro: tuple[Any, str],
+    segundo: tuple[Any, str],
+) -> None:
+    """Dois valores distintos têm resultados, não somam mais que ``sem`` e cada página 1 só traz o seu."""
+    bruto_1, valor_1 = primeiro
+    bruto_2, valor_2 = segundo
+    _so_o_filtro(scraper, sem, bruto_1, coluna, {valor_1})
+    _so_o_filtro(scraper, sem, bruto_2, coluna, {valor_2})
+    assert (
+        total_da_pagina_1(_RESPOSTA, bruto_1) + total_da_pagina_1(_RESPOSTA, bruto_2)
+        <= total_da_pagina_1(_RESPOSTA, sem)
+    )
+
+
 @pytest.mark.integration
 class TestCJSGTJRO(CJSGComum):
     """Tests for cjsg of TJRO."""
@@ -59,21 +77,21 @@ class TestCJSGTJRO(CJSGComum):
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"ACÓRDÃO"}
 
     def test_filtro_relator(self, scraper: TJROScraper, marco_2025: Any) -> None:
-        """O nome inteiro: 221 de 2.029 em 19/12/2026.
+        """O nome inteiro, e não cada palavra: 207 de 2.029 em 19/12/2026 (em ``ds_nome``, 221 com outro OLIVEIRA).
 
-        A página 1 não basta para ver que o campo não casa cada palavra do nome, porque os casamentos exatos viriam
-        primeiro. Dois relatores diferentes não somam mais que a busca sem filtro.
+        A página 1 não basta: quando a busca casava cada palavra, "ROBERTO GIL DE OLIVEIRA" trazia 221, com o
+        relator primeiro e "OSNY CLARO DE OLIVEIRA JUNIOR" depois. Dois relatores diferentes não somam mais que
+        a busca sem filtro. O valor em minúsculas e com espaço sobrando confere que vai como o índice o guarda.
         """
-        sem = total_da_pagina_1(_RESPOSTA, marco_2025)
-        relator = "ROBERTO GIL DE OLIVEIRA"
-        roberto = scraper.cjsg_download("dano moral", relator=relator, **MARCO_2025)
-        enio = scraper.cjsg_download("dano moral", relator="ENIO SALVADOR VAZ", **MARCO_2025)
-        n_roberto = total_da_pagina_1(_RESPOSTA, roberto)
-        n_enio = total_da_pagina_1(_RESPOSTA, enio)
-        assert 0 < n_roberto < sem
-        assert n_enio > 0
-        assert n_roberto + n_enio <= sem
-        assert set(scraper.cjsg_parse(roberto)["relator"]) == {relator}
+        roberto = scraper.cjsg_download("dano moral", relator=" roberto gil de oliveira ", **MARCO_2025)
+        osny = scraper.cjsg_download("dano moral", relator="OSNY CLARO DE OLIVEIRA JUNIOR", **MARCO_2025)
+        _dois_valores(
+            scraper,
+            marco_2025,
+            "relator",
+            (roberto, "ROBERTO GIL DE OLIVEIRA"),
+            (osny, "OSNY CLARO DE OLIVEIRA JUNIOR"),
+        )
 
     def test_filtro_orgao_julgador(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """O órgão 12, o gabinete do Des. Torres Ferreira: 81 de 2.029 em 19/12/2026."""
@@ -93,20 +111,22 @@ class TestCJSGTJRO(CJSGComum):
         somam mais que a busca sem filtro. O valor em minúsculas e com espaço sobrando confere que vai como o
         índice o guarda.
         """
-        sem = total_da_pagina_1(_RESPOSTA, marco_2025)
         apelacao = scraper.cjsg_download("dano moral", classe=" apelação cível ", **MARCO_2025)
         recurso = scraper.cjsg_download("dano moral", classe="RECURSO INOMINADO CÍVEL", **MARCO_2025)
-        n_apelacao = total_da_pagina_1(_RESPOSTA, apelacao)
-        n_recurso = total_da_pagina_1(_RESPOSTA, recurso)
-        assert n_apelacao > 0
-        assert n_recurso > 0
-        assert n_apelacao + n_recurso <= sem
-        assert set(scraper.cjsg_parse(apelacao)["classe"]) == {"APELAÇÃO CÍVEL"}
+        _dois_valores(
+            scraper,
+            marco_2025,
+            "classe",
+            (apelacao, "APELAÇÃO CÍVEL"),
+            (recurso, "RECURSO INOMINADO CÍVEL"),
+        )
 
     def test_filtro_termo_exato(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """A expressão exata, o termo entre aspas: 1.198 de 2.029 em 19/12/2026 (com o campo ``termoExato``, 0)."""
         com = scraper.cjsg_download("dano moral", termo_exato=True, **MARCO_2025)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
+        ementas = scraper.cjsg_parse(com)["ementa"].fillna("").str.lower()
+        assert ementas.str.contains(r"dano\s+moral", regex=True).all()
 
     def test_filtro_instancia(self, scraper: TJROScraper) -> None:
         """As ementas são todas de 2º grau e as sentenças, de 1º: a busca das duas é a base.

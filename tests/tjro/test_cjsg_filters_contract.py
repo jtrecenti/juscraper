@@ -4,7 +4,7 @@
 (refs #129). The legacy ``magistrado`` / ``classe_judicial`` aliases were
 removed in 0.7.0 and raise ``TypeError``. The
 backend Elasticsearch payload keeps the original field names
-(``ds_nome``, ``ds_classe_judicial.raw``) — that is an internal detail of
+(``ds_nome.raw``, ``ds_classe_judicial.raw``) — that is an internal detail of
 the JURIS API and not exposed in the public signature.
 """
 
@@ -26,7 +26,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 
     Public filters are passed in canonical form (``relator``, ``classe``).
     The matcher only checks that the request matches ``build_cjsg_payload``;
-    the backend field names (``tipo.raw``, ``ds_nome``, ``ds_classe_judicial.raw``)
+    the backend field names (``tipo.raw``, ``ds_nome.raw``, ``ds_classe_judicial.raw``)
     are pinned by the literal ``fields`` dict asserted against the sent body.
 
     Note: ``TJROScraper.cjsg`` exposes only ``data_julgamento_inicio``/``fim``;
@@ -45,7 +45,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
                 pesquisa="dano moral",
                 tipo=["ACÓRDÃO"],
                 numero_processo="7003840-67.2024.8.22.0001",
-                relator="ROBERTO GIL DE OLIVEIRA",
+                relator="Roberto Gil de Oliveira",
                 orgao_julgador=12,
                 orgao_julgador_colegiado=22,
                 classe="Apelação Cível",
@@ -63,7 +63,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         paginas=1,
         tipo=["ACÓRDÃO"],
         numero_processo="7003840-67.2024.8.22.0001",
-        relator="ROBERTO GIL DE OLIVEIRA",
+        relator="Roberto Gil de Oliveira",
         orgao_julgador=12,
         orgao_julgador_colegiado=22,
         classe="Apelação Cível",
@@ -79,7 +79,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "tipo.raw": ["ACÓRDÃO"],
         "query": '"dano moral"',
         "nr_processo": "70038406720248220001",
-        "ds_nome": "ROBERTO GIL DE OLIVEIRA",
+        "ds_nome.raw": "ROBERTO GIL DE OLIVEIRA",
         "id_orgao_julgador": "12",
         "id_orgao_julgador_colegiado": "22",
         "ds_classe_judicial.raw": "APELAÇÃO CÍVEL",
@@ -89,14 +89,19 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     }
 
 
-def test_cjsg_classe_normaliza_para_o_campo_exato():
-    """Espaço sobrando e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
-    nfd = " apelac\u0327a\u0303o  ci\u0301vel "
-    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral", classe=nfd), offset=0)
-    assert payload["fields"]["ds_classe_judicial.raw"] == "APELAÇÃO CÍVEL"
-    assert "ds_classe_judicial.raw" not in build_cjsg_payload(
-        InputCJSGTJRO(pesquisa="dano moral", classe="   "), offset=0
-    )["fields"]
+@pytest.mark.parametrize(
+    ("filtro", "campo", "entrada", "esperado"),
+    [
+        ("classe", "ds_classe_judicial.raw", " apelac\u0327a\u0303o  ci\u0301vel ", "APELAÇÃO CÍVEL"),
+        ("relator", "ds_nome.raw", "  roberto   gil de oliveira ", "ROBERTO GIL DE OLIVEIRA"),
+    ],
+)
+def test_cjsg_campo_exato_normaliza_valor(filtro, campo, entrada, esperado):
+    """Espaço sobrando, caixa e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
+    payload = build_cjsg_payload(InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: entrada}), offset=0)
+    assert payload["fields"][campo] == esperado
+    vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: "   "})
+    assert campo not in build_cjsg_payload(vazio, offset=0)["fields"]
 
 
 @pytest.mark.parametrize(

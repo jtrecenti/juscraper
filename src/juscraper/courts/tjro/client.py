@@ -62,7 +62,10 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                   ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                   devolvem zero resultados.
                 * ``numero_processo`` (str | None): Número CNJ, com ou sem a máscara.
-                * ``relator`` (str | None): Nome do relator.
+                * ``relator`` (str | None): Nome inteiro do relator, como na coluna
+                  ``relator`` (``"ROBERTO GIL DE OLIVEIRA"``; no índice os nomes
+                  aparecem em maiúsculas e, nos casos medidos, sem acento, como
+                  ``"JOSE TORRES FERREIRA"``); maiúsculas ou minúsculas.
                 * ``orgao_julgador`` (int | str | None): ID do órgão julgador.
                 * ``orgao_julgador_colegiado`` (int | str | None): ID do órgão colegiado.
                 * ``classe`` (str | None): Nome da classe judicial, inteiro e com acento, como
