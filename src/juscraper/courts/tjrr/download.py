@@ -3,11 +3,13 @@ import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
+from typing import TypeVar
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -26,6 +28,7 @@ BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
 
 _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+_V = TypeVar("_V")
 
 _FORMULARIO = PaginaEsperada(
     "TJRR",
@@ -123,13 +126,16 @@ def _collect_form_defaults(doc: HtmlElement, form_id: str = "menuinicial") -> di
 
 
 _RELATOR_NOME_RE = re.compile(r"nomeRegimental:(.+?)\)\s*$")
+# As três listas de relatores do formulário: segundo grau, Turma Recursal e
+# magistrados aposentados e ex-convocados. Cada uma tem o próprio AJAX ``change``.
+_LISTAS_DE_RELATORES = ("relatorList", "relatorList2", "relatorList3")
 
 
-def _collect_relator_map(doc: HtmlElement) -> dict[str, str]:
-    """Map each magistrado's ``nomeRegimental`` to its opaque form value.
+def _collect_relator_map(doc: HtmlElement) -> dict[str, tuple[str, str]]:
+    """Map each magistrado's ``nomeRegimental`` to its list and opaque form value.
 
-    O backend TJRR expoe o filtro de relator como um PrimeFaces
-    ``SelectManyCheckbox`` (``menuinicial:relatorList``). Cada option
+    O backend TJRR expoe o filtro de relator em três PrimeFaces
+    ``SelectManyCheckbox`` (:data:`_LISTAS_DE_RELATORES`). Cada option
     tem como ``value`` um entity bean Java serializado, por exemplo::
 
         br.jus.tjrr.bpu.domain.model.MagistradoBPU(matricula:3010559, nomeRegimental:ALMIRO PADILHA)
@@ -137,15 +143,29 @@ def _collect_relator_map(doc: HtmlElement) -> dict[str, str]:
     Para a API publica aceitar o nome regimental ("ALMIRO PADILHA") em
     vez do bean opaco, parseamos o GET inicial (ja baixado para
     descoberta de ViewState) e entregamos o mapa para ``_search`` via
-    ``form_fields["relator_map"]``.
+    ``form_fields["relator_map"]``. O nome que aparecesse em duas listas
+    (nenhum em 18/12/2026) fica com a primeira.
     """
-    mapping: dict[str, str] = {}
-    for tag in css_select(doc, 'input[name="menuinicial:relatorList"]'):
-        value = tag.get("value") or ""
-        match = _RELATOR_NOME_RE.search(value)
-        if match:
-            mapping[match.group(1).strip()] = value
+    mapping: dict[str, tuple[str, str]] = {}
+    for lista in _LISTAS_DE_RELATORES:
+        for tag in css_select(doc, f'input[name="menuinicial:{lista}"]'):
+            value = tag.get("value") or ""
+            match = _RELATOR_NOME_RE.search(value)
+            if match:
+                mapping.setdefault(match.group(1).strip(), (lista, value))
     return mapping
+
+
+def _collect_classe_map(doc: HtmlElement) -> dict[str, str]:
+    """O nome de cada "Espécie de Recurso" (``menuinicial:tipoClasseList``) ao seu código.
+
+    A opção ``0``, em branco, é a do formulário sem classe e fica de fora.
+    """
+    return {
+        element_text(opt, " ", strip=True): opt.get("value", "")
+        for opt in css_select(doc, 'select[name="menuinicial:tipoClasseList"] option')
+        if opt.get("value") not in (None, "", "0")
+    }
 
 
 def _get_form_fields(request_fn: RequestFn) -> dict:
@@ -177,13 +197,16 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         "submit_name": submit_name,
         "defaults": _collect_form_defaults(doc),
         "relator_map": _collect_relator_map(doc),
+        "classe_map": _collect_classe_map(doc),
     }
 
 
-def _resolve_relator_values(
-    relator: list[str], relator_map: dict[str, str]
-) -> list[str]:
-    """Resolve regimental names to the opaque bean values expected by the form.
+def _resolver_nomes(nomes: list[str], mapa: dict[str, _V], rotulo: str) -> list[_V]:
+    """Resolve os nomes digitados pelo usuário nos valores que o formulário espera.
+
+    Serve ao relator (nome regimental -> lista e bean serializado) e à classe
+    (nome da espécie de recurso -> código da opção). ``rotulo`` nomeia o
+    filtro nas mensagens.
 
     Match e exato entre as chaves de
     :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
@@ -191,35 +214,34 @@ def _resolve_relator_values(
     ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
     igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
     nomes pelo primeiro componente. ``ValueError`` lista os nomes
-    **canonicos** (UPPERCASE com acento) para o usuario corrigir.
+    **canonicos** (como no formulário) para o usuario corrigir.
 
     Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
     como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
     vez de escolher um em silencio.
     """
     por_chave: dict[str, list[str]] = {}
-    for nome in relator_map:
+    for nome in mapa:
         por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
-    resolved: list[str] = []
-    unknown: list[str] = []
-    for name in relator:
-        candidatos = [name] if name in relator_map else por_chave.get(chave_de_comparacao(name), [])
+    resolvidos: list[_V] = []
+    desconhecidos: list[str] = []
+    for nome in nomes:
+        candidatos = [nome] if nome in mapa else por_chave.get(chave_de_comparacao(nome), [])
         if len(candidatos) > 1:
             raise ValueError(
-                f"Relator {name!r} ambiguo no TJRR: corresponde a {candidatos}. "
+                f"{rotulo} {nome!r} ambiguo no TJRR: corresponde a {candidatos}. "
                 "Passe o nome exatamente como no form."
             )
         if candidatos:
-            resolved.append(relator_map[candidatos[0]])
+            resolvidos.append(mapa[candidatos[0]])
         else:
-            unknown.append(name)
-    if unknown:
-        available = ", ".join(sorted(relator_map)) or "(nenhum encontrado no form)"
+            desconhecidos.append(nome)
+    if desconhecidos:
+        disponiveis = ", ".join(sorted(mapa)) or "(nenhum encontrado no form)"
         raise ValueError(
-            f"Relator(es) desconhecido(s) no TJRR: {unknown}. "
-            f"Nomes disponiveis (nomeRegimental): {available}."
+            f"{rotulo} desconhecido(s) no TJRR: {desconhecidos}. Nomes disponiveis: {disponiveis}."
         )
-    return resolved
+    return resolvidos
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
@@ -236,14 +258,17 @@ _HEADERS_AJAX = {
 }
 
 
-def _selecionar_relatores(request_fn: RequestFn, viewstate: str, valores: list[str]) -> str:
-    """Marca os relatores no servidor, como o ``change`` do checkbox, e devolve o ViewState novo.
+def _selecionar_relatores(request_fn: RequestFn, viewstate: str, lista: str, valores: list[str]) -> str:
+    """Marca os relatores de ``lista`` no servidor, como o ``change`` do checkbox, e devolve o ViewState novo.
 
-    O servidor guarda a seleção de ``menuinicial:relatorList`` só pelo AJAX
-    que o PrimeFaces dispara a cada clique no checkbox, e ignora o campo no
-    POST da busca. Sem ele, ``ALMIRO PADILHA`` no 1º semestre de 2025 trazia
-    as 54 e 13 páginas da busca sem filtro, com 3 de 20 linhas dele; com ele,
-    7 e 5 páginas, 20 de 20 linhas (17 e 18/12/2026).
+    O servidor guarda a seleção de cada lista de relatores
+    (:data:`_LISTAS_DE_RELATORES`) só pelo AJAX que o PrimeFaces dispara a
+    cada clique no checkbox dela, e ignora o campo no POST da busca. Sem ele,
+    ``ALMIRO PADILHA`` no 1º semestre de 2025 trazia as 54 e 13 páginas da
+    busca sem filtro, com 3 de 20 linhas dele; com ele, 7 e 5 páginas, 20 de
+    20 linhas (17 e 18/12/2026). O mesmo vale para as listas da Turma
+    Recursal e dos aposentados e ex-convocados, e a seleção de uma lista
+    soma-se à das outras ("ALMIRO PADILHA OU CÉSAR HENRIQUE ALVES", 18/12/2026).
 
     Raises:
         PaginaInesperadaError: A resposta não confirma a seleção (sem o
@@ -251,13 +276,13 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, valores: list[s
     """
     data = {
         "javax.faces.partial.ajax": "true",
-        "javax.faces.source": "menuinicial:relatorList",
-        "javax.faces.partial.execute": "menuinicial:relatorList",
+        "javax.faces.source": f"menuinicial:{lista}",
+        "javax.faces.partial.execute": f"menuinicial:{lista}",
         "javax.faces.partial.render": "menuinicial:labelListaRelator",
         "javax.faces.behavior.event": "change",
         "javax.faces.partial.event": "change",
         "menuinicial": "menuinicial",
-        "menuinicial:relatorList": valores,
+        f"menuinicial:{lista}": valores,
         "javax.faces.ViewState": viewstate,
     }
     resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="formulario")
@@ -269,33 +294,65 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, valores: list[s
     return novo.group(1) if novo else viewstate
 
 
+def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
+    """O intervalo de datas e o "Procedimento", que diz a que data ele se aplica.
+
+    Com o "Procedimento" padrão ("TODOS"), o intervalo valia para as duas
+    datas: em junho de 2025 vinham 58 páginas de acórdãos, contra 73 com
+    ``JULGAMENTO`` e 70 com ``PUBLICACAO`` (18/12/2026), e
+    ``data_julgamento_*`` perdia o que foi julgado no intervalo e publicado
+    depois. O schema não deixa as duas datas juntas.
+    """
+    publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
+    inicio = (inp.data_publicacao_inicio if publicacao else inp.data_julgamento_inicio) or ""
+    fim = (inp.data_publicacao_fim if publicacao else inp.data_julgamento_fim) or ""
+    campos = {"menuinicial:datainicial_input": inicio, "menuinicial:datafinal_input": fim}
+    if inicio or fim:
+        campos["menuinicial:tipoProcedimento"] = "PUBLICACAO" if publicacao else "JULGAMENTO"
+    return campos
+
+
+def _marcar_relatores(request_fn: RequestFn, viewstate: str, relator: list[str], relator_map: dict) -> tuple[str, dict]:
+    """Marca os relatores no servidor, lista por lista, e devolve o ViewState e os campos da busca.
+
+    O navegador manda também os checkboxes marcados; o servidor vale-se da seleção do AJAX.
+    """
+    resolvidos = _resolver_nomes(relator, relator_map, "Relator")
+    campos: dict[str, list[str]] = {}
+    for lista in _LISTAS_DE_RELATORES:
+        valores = [valor for lista_do_nome, valor in resolvidos if lista_do_nome == lista]
+        if valores:
+            viewstate = _selecionar_relatores(request_fn, viewstate, lista, valores)
+            campos[f"menuinicial:{lista}"] = valores
+    return viewstate, campos
+
+
 def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str:
     """Submit the search form and return the HTML response.
 
     Args:
         request_fn: HTTP callable que faz retry + raise_for_status.
         form_fields: Campos descobertos por :func:`_get_form_fields`.
-        inp: Entrada validada da busca; as datas de julgamento já no formato
-            do backend.
+        inp: Entrada validada da busca; as datas já no formato do backend.
     """
     data: dict = dict(form_fields.get("defaults", {}))
     data["menuinicial"] = "menuinicial"
     data[form_fields["pesquisa_name"]] = inp.pesquisa
-    data["menuinicial:numProcesso"] = ""
-    data["menuinicial:datainicial_input"] = inp.data_julgamento_inicio or ""
-    data["menuinicial:datafinal_input"] = inp.data_julgamento_fim or ""
+    # O campo aceita o número com ou sem máscara (18/12/2026); vai só com os dígitos.
+    data["menuinicial:numProcesso"] = clean_cnj(inp.numero_processo or "")
+    data.update(_campos_de_data(inp))
     viewstate = form_fields["viewstate"]
     if form_fields.get("submit_name"):
         data[form_fields["submit_name"]] = ""
     if inp.orgao_julgador:
         data["menuinicial:tipoOrgaoList"] = list(inp.orgao_julgador)
-    if inp.especie:
-        data["menuinicial:tipoEspecieList"] = list(inp.especie)
+    if inp.classe:
+        # A "Espécie de Recurso" vai pelo código da opção, sem AJAX: "Apelação Cível" (44)
+        # levou o 1º semestre de 2025 de 307 a 83 páginas, 20 de 20 linhas da classe (18/12/2026).
+        data["menuinicial:tipoClasseList"] = _resolver_nomes([inp.classe], form_fields["classe_map"], "Classe")[0]
     if inp.relator:
-        relatores = _resolve_relator_values(list(inp.relator), form_fields.get("relator_map", {}))
-        viewstate = _selecionar_relatores(request_fn, viewstate, relatores)
-        # O navegador manda também os checkboxes marcados; o servidor vale-se da seleção do AJAX.
-        data["menuinicial:relatorList"] = relatores
+        viewstate, campos = _marcar_relatores(request_fn, viewstate, list(inp.relator), form_fields["relator_map"])
+        data.update(campos)
     data["javax.faces.ViewState"] = viewstate
 
     headers = {**_HEADERS_DO_PORTAL, "Content-Type": "application/x-www-form-urlencoded"}

@@ -10,7 +10,9 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.courts.trf6.download import DesafioF5Error, fetch_form, solve_captcha
+from juscraper.core.exceptions import DesafioF5Error
+from juscraper.courts.trf6 import download as trf6_download
+from juscraper.courts.trf6.download import fetch_form, solve_captcha
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.trf6._mock import GET_URL, busca, form
 
@@ -53,6 +55,14 @@ def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
         fetch_form(requests.Session())
 
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("TRF6", URL_DO_FORMULARIO, "F5")
+    assert "user agents de navegador" in str(erro.value)
+
+
+def test_desafio_f5_importado_do_trf6_e_alias_deprecado() -> None:
+    """O nome antigo continua importável até a 0.8.0, com ``DeprecationWarning``, e é a classe do core."""
+    with pytest.warns(DeprecationWarning, match="juscraper.core.exceptions"):
+        antigo = trf6_download.DesafioF5Error
+    assert antigo is DesafioF5Error
 
 
 def test_solve_captcha_decodifica_o_base64_e_le_com_o_prefixo_do_trf6(txtcaptcha_falso: TxtcaptchaFalso) -> None:

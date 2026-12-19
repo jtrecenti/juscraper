@@ -26,8 +26,9 @@ def _lista_de_nomes(valor: str | None) -> list[str] | str:
 def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
     """Monta o corpo JSON da busca de jurisprudência do TJRN.
 
-    O parâmetro público ``id_classe`` é o nome canônico; o campo do PJe no
-    backend continua ``id_classe_judicial``. ``pesquisa`` vai no campo que
+    ``classe``, ``orgao_julgador``, ``relator`` e ``colegiado`` vão aos campos
+    ``id_classe_judicial``, ``id_orgao_julgador``, ``id_relator`` e
+    ``id_colegiado`` do corpo, que levam o nome, e não o id. ``pesquisa`` vai no campo que
     ``buscar_em`` indica (``"ementa"`` ou ``"inteiro_teor"``), e o outro vai
     vazio. ``id_juiz``, ``id_vara`` e ``origem`` não têm filtro público e vão
     vazios.
@@ -45,10 +46,10 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
             "ementa": pesquisa if inp.buscar_em == "ementa" else "",
             "inteiro_teor": pesquisa if inp.buscar_em == "inteiro_teor" else "",
             "nr_processo": inp.numero_processo or "",
-            "id_classe_judicial": _lista_de_nomes(inp.id_classe),
-            "id_orgao_julgador": _lista_de_nomes(inp.id_orgao_julgador),
-            "id_relator": _lista_de_nomes(inp.id_relator),
-            "id_colegiado": _lista_de_nomes(inp.id_colegiado),
+            "id_classe_judicial": _lista_de_nomes(inp.classe),
+            "id_orgao_julgador": _lista_de_nomes(inp.orgao_julgador),
+            "id_relator": _lista_de_nomes(inp.relator),
+            "id_colegiado": _lista_de_nomes(inp.colegiado),
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": inp.data_julgamento_inicio or "",

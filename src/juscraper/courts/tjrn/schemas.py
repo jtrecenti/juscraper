@@ -56,10 +56,10 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
 
     numero_processo: str | None = None
-    id_classe: str | None = None
-    id_orgao_julgador: str | None = None
-    id_relator: str | None = None
-    id_colegiado: str | None = None
+    classe: str | None = None
+    orgao_julgador: str | None = None
+    relator: str | None = None
+    colegiado: str | None = None
     # Valores do seletor "Sistema" do portal (``field-sistema.js``). O backend
     # diferencia maiusculas: "pje" ou outro valor da 0 resultados sem aviso.
     sistema: Sistema | None = None
@@ -75,11 +75,11 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     grau: Grau | None = None
     buscar_em: BuscarEm = "ementa"
 
-    @field_validator("id_classe", "id_orgao_julgador", "id_relator", "id_colegiado")
+    @field_validator("classe", "orgao_julgador", "relator", "colegiado")
     @classmethod
     def _nome_e_nao_id(cls, valor: str | None) -> str | None:
-        # Apesar do prefixo ``id_``, o portal filtra pelo nome (ver
-        # ``download._lista_de_nomes``). Nome de uma palavra so nao tem digito;
+        # O portal filtra pelo nome (ver ``download._lista_de_nomes``), embora os
+        # campos do corpo se chamem ``id_*``. Nome de uma palavra so nao tem digito;
         # o id numerico e o ``_id`` do Elasticsearch, em geral, tem.
         if valor and not any(c.isspace() for c in valor.strip()) and any(c.isdigit() for c in valor):
             raise ValueError(

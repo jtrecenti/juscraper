@@ -82,7 +82,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Área | Documento |
 | --- | --- |
 | Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
-| Família eSAJ: tribunal eSAJ novo, hooks, download do `cpopg` e do `cposg` (área fechada) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
+| Família eSAJ: tribunal eSAJ novo, hooks, filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
 | Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
@@ -98,6 +98,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
+| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970, valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
 | `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
@@ -151,7 +152,7 @@ O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar 
 
 ### Limpeza da 0.7.0
 
-Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Pela mesma decisão, saíram nela, sem versão publicada com aviso, o `JusbrScraper.auth_firefox()`, deprecado na própria 0.7.0, com o extra `firefox`, e os extras `waf`, `govbr`, `stf` e `tjmg`, trocados por um extra por recurso (`navegador` e `captcha`): um extra não tem como emitir `DeprecationWarning`, e esperar uma versão não avisaria ninguém. Deprecações novas seguem o fluxo acima.
+Na 0.7.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.7.0, no `CHANGELOG.md`. Pela mesma decisão, saíram nela, sem versão publicada com aviso, o `JusbrScraper.auth_firefox()`, deprecado na própria 0.7.0, com o extra `firefox`, e os extras `waf`, `govbr`, `stf` e `tjmg`, trocados por um extra por recurso (`navegador` e `captcha`): um extra não tem como emitir `DeprecationWarning`, e esperar uma versão não avisaria ninguém. Pela mesma decisão, saíram nela, sem aviso, os nomes `id_*` dos filtros do TJRN, trocados pelos canônicos, e os filtros que o servidor ignora, achados na auditoria de 17/12/2026 (#1127): TJBA `tipo_decisoes_monocraticas`, TJPA `buscar_em` e `query_type`, TJRR `especie` e TJES `cjpg` `jurisdicao`. Também saíram os valores sem acento do `tipo` do TJPI (`"Acordao"`, `"Decisao Terminativa"`, `"Sumula"`), que a mesma auditoria tinha mantido com aviso. Deprecações novas seguem o fluxo acima.
 
 ## Changelog
 

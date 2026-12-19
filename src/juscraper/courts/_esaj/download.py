@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
+from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -40,32 +42,14 @@ if TYPE_CHECKING:
     from .base import EsajSearchScraper
     from .schemas import InputCJSGEsajBase
 
-_ESAJ_HEADERS = {
+HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
-    "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-}
-
-_CHROME_HEADERS = {
-    **_ESAJ_HEADERS,
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
-    ),
-}
-
-
-def headers_do_esaj(scraper: EsajSearchScraper) -> dict[str, str]:
-    """Os headers dos pedidos ao eSAJ, para o ``headers=`` de cada um; os de Chrome com ``CJSG_CHROME_UA`` (TJSP).
-
-    Vão no pedido, e não na sessão do raspador (``docs/_dev/falhas.md`` >
-    **Política HTTP por perfil**).
-    """
-    return _CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS
+    "User-Agent": USER_AGENT_DO_JUSCRAPER,
+})
+"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
 
 
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
@@ -107,7 +91,7 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
     intervalo = scraper.intervalo_entre_pedidos
     with intervalo.pedido(scraper.sleep_time):
         scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True, headers=headers_do_esaj(scraper),
+            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True
         )
     return _pedir_pagina_cjsg(scraper, tipo_decisao, 1).text
 
@@ -180,7 +164,6 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
             params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
             perfil="cjsg",
             headers={
-                **headers_do_esaj(scraper),
                 "Accept": "text/html; charset=latin1;",
                 "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
             },
@@ -207,4 +190,4 @@ def itens_da_pagina_esaj(
     return itens
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page", "headers_do_esaj"]
+__all__ = ["HEADERS_DO_ESAJ", "download_cjsg_pages", "fetch_cjsg_first_page"]

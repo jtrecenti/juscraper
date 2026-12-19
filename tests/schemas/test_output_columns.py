@@ -386,6 +386,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
                 "página de bloqueio do WAF em HTML, que não chega ao parser: o download a levanta "
                 "antes de decodificar o JSON, a única entrada do parser"
             ),
+            "desafio_f5.html": (
+                "desafio em JavaScript do F5 em HTML, que não chega ao parser: o download o levanta "
+                "antes de decodificar o JSON, a única entrada do parser"
+            ),
         },
     ),
     ("tjrr", "cjsg"): Leitura(

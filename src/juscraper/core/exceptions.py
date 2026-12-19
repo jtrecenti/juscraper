@@ -461,6 +461,30 @@ class WafChallengeError(BotChallengeBlockedError):
         super().__init__(tribunal, url, bot_manager="AWS WAF", mensagem=mensagem)
 
 
+class DesafioF5Error(BotChallengeBlockedError):
+    """O bot manager F5 (TSPD) serviu, com HTTP 200, um desafio JavaScript no lugar da resposta.
+
+    O raspador não executa nem resolve o desafio: reconhece a página
+    (:func:`juscraper.core.anti_bot.conferir_desafio_f5`) e levanta, sem nova
+    tentativa. Herda de :class:`BotChallengeBlockedError` para ser tratada
+    pelos mesmos ``try/except`` por item e pelo marker ``anti_bot``.
+    """
+
+    def __init__(self, tribunal: str, url: str, dica: str) -> None:
+        """Monta a mensagem do desafio com o que fazer no tribunal.
+
+        Args:
+            tribunal: Sigla do tribunal.
+            url: Endereço desafiado.
+            dica: O que leva o portal do tribunal a desafiar e o que fazer.
+        """
+        mensagem = (
+            f"O bot manager (F5) do {tribunal} serviu um desafio JavaScript em {url} no lugar da "
+            f"resposta, e o juscraper não resolve o desafio. {dica}"
+        )
+        super().__init__(tribunal, url, bot_manager="F5", mensagem=mensagem)
+
+
 class FalhaDeAutenticacaoError(Exception):
     """Base da falha de autenticação que vale para todo pedido seguinte: o token ou a sessão de login.
 

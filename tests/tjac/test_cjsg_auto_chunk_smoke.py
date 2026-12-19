@@ -14,8 +14,8 @@ from juscraper.courts.tjac.client import TJACScraper
 
 
 def _patch_pipeline(mocker):
-    download = mocker.patch.object(TJACScraper, "cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJACScraper, "cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
+    download = mocker.patch.object(TJACScraper, "_cjsg_download", return_value="/fake/path")
+    mocker.patch.object(TJACScraper, "_cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
     mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
     return download
 
@@ -28,8 +28,8 @@ def test_auto_chunk_default_long_window_chunks(tmp_path, mocker):
         counter["i"] += 1
         return pd.DataFrame({"cd_acordao": [f"only-{counter['i']}", "shared"]})
 
-    download = mocker.patch.object(TJACScraper, "cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJACScraper, "cjsg_parse", side_effect=fake_parse)
+    download = mocker.patch.object(TJACScraper, "_cjsg_download", return_value="/fake/path")
+    mocker.patch.object(TJACScraper, "_cjsg_parse", side_effect=fake_parse)
     mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
 
     scraper = jus.scraper("tjac", download_path=str(tmp_path))
@@ -65,8 +65,8 @@ def test_data_publicacao_reinjected_in_each_window(tmp_path, mocker):
     silenciosamente descartado quando o usuario combina janela longa de
     julgamento com filtro curto de publicacao.
     """
-    download = mocker.patch.object(TJACScraper, "cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJACScraper, "cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
+    download = mocker.patch.object(TJACScraper, "_cjsg_download", return_value="/fake/path")
+    mocker.patch.object(TJACScraper, "_cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
     mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
 
     scraper = jus.scraper("tjac", download_path=str(tmp_path))

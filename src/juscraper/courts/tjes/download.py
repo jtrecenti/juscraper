@@ -13,7 +13,7 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse
-from .schemas import InputCJPGTJES, InputCJSGTJES
+from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -55,16 +55,10 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         params["dataIni"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         params["dataFim"] = inp.data_julgamento_fim
-    if inp.relator:
-        params["magistrado"] = inp.relator
-    if inp.orgao_julgador:
-        params["orgao_julgador"] = inp.orgao_julgador
-    if inp.classe:
-        params["classe_judicial"] = inp.classe
-    if inp.jurisdicao:
-        params["jurisdicao"] = inp.jurisdicao
-    if inp.assunto:
-        params["lista_assunto"] = inp.assunto
+    # Só os filtros do core: o schema recusa o que ele não tem.
+    for filtro, campo in CAMPOS_POR_CORE[core].items():
+        if valor := getattr(inp, filtro):
+            params[campo] = valor
     if inp.ordenacao:
         params["sort"] = inp.ordenacao
     return params

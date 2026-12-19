@@ -1,5 +1,5 @@
 """Os cinco portais eSAJ puros recebem o mesmo formulário e selecionam a aba de monocráticas."""
-from typing import Any, TypedDict
+from typing import TypedDict
 
 import pandas as pd
 import pytest
@@ -39,9 +39,18 @@ _ALL_FILTERS = {
     "tipo_decisao": "monocratica",
 }
 
-# Ids reais de comarca, os mesmos dos testes ao vivo (`comarca` das classes
-# de integração do cjsg; TJSP: Brodowski), conferidos em 17/12/2026 (#1098).
-COMARCAS = {"tjac": 2, "tjal": 3, "tjam": 1, "tjce": 2, "tjms": 2, "tjsp": 94}
+# Ids reais de comarca (dois), do popup de comarca do cjsg, os mesmos dos testes
+# ao vivo (`comarcas` das classes de integração do cjsg; TJSP: Brodowski e
+# Adamantina), conferidos em 17 e 18/12/2026 (#1098). A segunda do TJAL é
+# provisória, como os relatores dele (#1130).
+COMARCAS = {
+    "tjac": ("2", "14"),
+    "tjal": ("3", "TJAL4"),  # a conferir, como os relatores
+    "tjam": ("1", "30"),
+    "tjce": ("2", "1"),
+    "tjms": ("2", "8"),
+    "tjsp": ("94", "1"),
+}
 
 # Ids reais de relator (dois) e de juiz prolator (um), de listar_relatores() e
 # listar_juizes_prolatores(), os mesmos dos testes ao vivo (`relatores` e
@@ -71,9 +80,9 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     base = PORTAIS[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     mocker.patch("time.sleep")
-    filtros: dict[str, Any] = {**_ALL_FILTERS, "comarca": str(COMARCAS[sigla])}
     expected_body = make_esaj_body(
-        pesquisa="dano moral", **filtros, relator=RELATORES[sigla], juiz_prolator=(JUIZES_PROLATORES[sigla],),
+        pesquisa="dano moral", **_ALL_FILTERS, comarca=COMARCAS[sigla],
+        relator=RELATORES[sigla], juiz_prolator=(JUIZES_PROLATORES[sigla],),
     )
     responses.add(
         responses.POST,
@@ -93,27 +102,38 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     )
 
     df = jus.scraper(sigla, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, **filtros, relator=list(RELATORES[sigla]), juiz_prolator=JUIZES_PROLATORES[sigla],
+        "dano moral", paginas=1, **_ALL_FILTERS, comarca=list(COMARCAS[sigla]),
+        relator=list(RELATORES[sigla]), juiz_prolator=JUIZES_PROLATORES[sigla],
     )
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize("comarca", [True, False])
+@pytest.mark.parametrize("n_comarcas", [0, 1, 2])
 @pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
 @responses.activate
-def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla, comarca, tmp_path):
-    """``dados.comarcas[0].cdComarca`` filtra; ``cdComarca``, a caixa de digitação, não (#1098)."""
+def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla, n_comarcas, tmp_path):
+    """Uma comarca por item indexado, e o contador com a quantidade delas, como o navegador.
+
+    ``dados.comarcas[<i>].cdComarca`` filtra; ``cdComarca``, a caixa de
+    digitação, não (#1098). No formulário do TJSP, em 18/12/2026, o navegador
+    mandou ``contadorcomarca`` ``0``, ``1`` e ``2`` com nenhuma, uma e duas
+    comarcas. Ao vivo, duas comarcas somaram os dois totais no TJSP, no TJAC,
+    no TJAM, no TJCE e no TJMS.
+    """
     base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
-    filtro = {"comarca": COMARCAS[sigla]} if comarca else {}
+    comarcas = COMARCAS[sigla][:n_comarcas]
+    # O CSV com espaço depois da vírgula vira os mesmos itens.
+    filtro = {"comarca": ", ".join(comarcas)} if comarcas else {}
 
     jus.scraper(sigla, sleep_time=0, download_path=str(tmp_path)).cjsg("dano moral", paginas=1, **filtro)
 
     (pedido,) = [corpo_form_enviado(r) for r in chamadas_para("resultadoCompleta.do")]
     indexados = {campo: valor for campo, valor in pedido.items() if campo.startswith("dados.comarcas")}
-    assert indexados == ({"dados.comarcas[0].cdComarca": str(COMARCAS[sigla])} if comarca else {})
+    assert indexados == {f"dados.comarcas[{i}].cdComarca": id_ for i, id_ in enumerate(comarcas)}
+    assert pedido["contadorcomarca"] == pedido["contadorMaiorcomarca"] == str(n_comarcas)
     assert pedido["cdComarca"] == ""
 
 

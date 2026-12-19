@@ -55,7 +55,7 @@ class TJXXScraper(EsajSearchScraper):
     BASE_URL = "..."
     TRIBUNAL_NAME = "..."
     INPUT_CJSG = InputCJSGTJXX        # pydantic próprio quando a API diverge
-    CJSG_CHROME_UA = True              # quando o eSAJ precisa de UA browser
+    headers_por_perfil = {...}         # quando o eSAJ precisa de outros headers (TJSP: os de Chrome)
 
     def _build_cjsg_body(self, inp: BaseModel) -> dict:
         # sobrescrever quando o form body tem shape diferente
@@ -65,10 +65,10 @@ class TJXXScraper(EsajSearchScraper):
 ### 4. Hooks disponíveis
 
 - `_configure_session(session)` — montar adapters HTTP customizados (TLS, cookies, etc.)
-- Atributo de classe `CJSG_CHROME_UA` (default `False`): os pedidos ao eSAJ do `cjsg`, das árvores e dos documentos levam o `User-Agent` de Chrome, por pedido (`headers_do_esaj`), sem mudar a sessão do raspador (`falhas.md` > **Política HTTP por perfil**)
+- Atributo de classe `headers_por_perfil` (de `HTTPScraper`): os headers dos pedidos ao eSAJ, por perfil. A família declara `HEADERS_DO_ESAJ` (`_esaj/download.py`, com o `User-Agent` do juscraper) para `cjsg`, `documento` e `arvore`; o TJSP os troca pelos de Chrome (`HEADERS_DE_CHROME`, em `tjsp/client.py`) e acrescenta o do `eproc`. Vão em cada pedido, sem mudar a sessão do raspador (`falhas.md` > **Política HTTP por perfil**)
 - `_build_cjsg_body(inp)` — trocar o builder do form body quando diverge do default `build_cjsg_form_body`
 - `EsajCpopgScraper` (`_esaj/cpopg.py`): mixin do `cpopg`, `cpopg_download` e `cpopg_parse`, com `download_pecas` pela pasta digital sem login. Entra na herança quando a busca do `cpopg` do tribunal abre sem captcha (TJAC, TJAL, TJAM, TJCE e TJSP; o TJMS pede captcha)
-- `_avisar_cobertura(endpoint, filtros)` — avisar, uma vez por busca do `cjsg` ou do `cjpg` (antes da contagem e da divisão em janelas), que parte das decisões pedidas não está no eSAJ. O TJSP o usa para as decisões dadas no eproc (`courts/tjsp/cobertura.py`, #164); na família, não avisa
+- `_cjsg_download`, `_cjsg_parse`, `_cjpg_download` e `_cjpg_parse` — o download e a leitura da família. O template `_run_search` chama só estes ganchos privados (e a si mesmo, em cada janela do auto-chunk), e nunca os métodos públicos, que são invólucros finos deles. Assim o raspador pode sobrescrever o método público sem que o template volte a ele: o TJSP despacha pelo `fonte` no `cjsg`/`cjpg` público e avisa ali, uma vez por chamada com `fonte="esaj"`, que parte das decisões está no eproc (`courts/tjsp/cobertura.py`, #164). Confere: `tests/tjsp/test_eproc_contract.py::test_parte_do_esaj_nao_volta_ao_fonte`
 - Atributos de classe `INPUT_CJSG` e `INPUT_CJPG`: o schema do tribunal, onde fica a regra de entrada dele (TJSP: limite de 120 caracteres de `pesquisa`). O auto-chunk monta o schema antes de dividir a busca em janelas, e a recusa chega ao usuário em vez de virar falha de janela
 
 **Não adicionar `if tribunal == "X"` no código compartilhado.** Se a particularidade não encaixar via hook/atributo, prefira um scraper próprio fora da família em vez de vazar a diferença na base.
@@ -76,6 +76,20 @@ class TJXXScraper(EsajSearchScraper):
 ### 5. Quando generalizar algo para `_esaj/` (regra de promoção sob demanda)
 
 Aplicar a **Regra de generalização** de `CONTRIBUTING.md` > **Regras de todo PR**. Validators, exceções e helpers específicos permanecem no diretório do tribunal enquanto não houver evidência para compartilhá-los. Os hooks de `EsajSearchScraper` permitem essas diferenças sem condicionar o código comum ao nome do tribunal.
+
+## Filtros de seleção múltipla do formulário
+
+Área fechada em 18/12/2026, depois de #1098, #1121, #1128 e #1135. São os campos do formulário que o eSAJ mostra como `spwInputSelect` com `multiplaSelecao="true"`: no `cjsg`, `comarca`, `relator` e `juiz_prolator`; no `cjpg`, `relator` (o magistrado). Mudança neles, ou campo novo do mesmo tipo, confere a lista abaixo, e cada item diz o que o confere. O que não está na lista nem em **Limites conhecidos dos filtros de seleção múltipla** não é pendência da área.
+
+1. **Um mecanismo só.** Todo campo de seleção múltipla é uma `SelecaoMultipla` (`_esaj/selecao.py`), e o corpo da busca sai de `campos_do_formulario(ids)` (no `cjpg`, que só manda os itens, de `campos_indexados(ids)`). O campo de pessoa é um `PopupDePessoas` (`_esaj/pessoas.py`), a `SelecaoMultipla` com o popup que lista os ids. Nenhum builder escreve à mão o bloco de um desses campos: `campos_comuns_cjsg` (`_esaj/forms.py`), que o eSAJ-puro e o TJSP usam, tem uma linha por campo. Confere: os contratos do item 2.
+2. **O corpo como o navegador.** O bloco vai na ordem do formulário: `<tag>SelectedEntitiesList`, `contador<tag>` e `contadorMaior<tag>` com a quantidade de itens (`0` sem item; conferido no `cjsg/consultaCompleta.do` do TJSP em 18/12/2026, com zero, uma e duas comarcas), as caixas de digitação vazias e `<property>[<i>].<campo>`, um item por id. Só o campo indexado filtra: o servidor ignora a caixa de digitação (#1098). Confere: `tests/_esaj/test_cjsg_filters_contract.py` (os seis tribunais, com zero, um e dois itens), `tests/tjsp/test_cjsg_filters_contract.py` e os helpers `make_esaj_body` e `make_tjsp_cjsg_body` de `tests/fixtures/capture/_util.py`, que escrevem os nomes dos campos por extenso, sem importar o raspador.
+3. **Lista de ids.** Todo campo aceita um id ou uma lista (`IdFiltro`); a lista vai um item por id, e o portal faz OU entre os itens. O id de pessoa já é uma lista de `cdAgente` unidos por `-`, que o servidor também lê como OU (`_esaj/pessoas.py`). Confere: os contratos do item 2.
+4. **Conferência ao vivo.** Cada campo tem teste `integration` em que dois itens somam os dois totais (`count_only`) e a página 1 do primeiro só traz ele, quando a coluna existe (`comarca` e `relator`, por `conferir_filtro_de_lista` de `tests/_cjsg_integracao.py`; o juiz prolator, sem coluna, se confere pelo total menor que o da busca sem ele). Com o filtro ignorado pelo portal, a soma falha sem baixar o tribunal inteiro. Os ids dos testes saem das listas do portal e são os mesmos dos contratos, menos os provisórios do TJAL (ver os limites). Confere: `test_filtro_comarca`, `test_filtro_relator` e `test_filtro_juiz_prolator` em `tests/_cjsg_integracao.py`, `test_cjsg_comarca_filtra` em `tests/tjsp/test_cjsg_integration.py` e `tests/tjsp/test_filtros_de_pessoa_integration.py`.
+
+### Limites conhecidos dos filtros de seleção múltipla
+
+- **Caixas de digitação.** O navegador preenche a caixa de digitação com o último item escolhido (ou "2 Registros selecionados") e manda também o nome de cada item (`<property>[<i>].nmComarca`) e a lista em `<tag>SelectedEntitiesList`. O raspador manda as caixas e a lista vazias e só os códigos indexados: o servidor filtra só por eles (#1098, #1128).
+- **TJAL.** Os ids de pessoa e a segunda comarca do TJAL não foram conferidos ao vivo: o portal ficou fora do ar de 17 a 18/12/2026. A conferência fica com #1130.
 
 ## Download cpopg e cposg do eSAJ
 

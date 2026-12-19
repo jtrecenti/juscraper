@@ -29,6 +29,7 @@ def _params(
     orgao_julgador: str | None = None,
     classe: str | None = None,
     jurisdicao: str | None = None,
+    comarca: str | None = None,
     assunto: str | None = None,
     ordenacao: str | None = None,
 ) -> dict:
@@ -50,6 +51,8 @@ def _params(
         params["classe_judicial"] = classe
     if jurisdicao:
         params["jurisdicao"] = jurisdicao
+    if comarca:
+        params["comarca"] = comarca
     if assunto:
         params["lista_assunto"] = assunto
     if ordenacao:

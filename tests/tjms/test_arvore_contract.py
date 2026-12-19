@@ -10,6 +10,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from tests._helpers import load_sample_bytes
 from tests.tjsp.test_arvore_contract import ARVORE_COLUNAS, CASOS
 
@@ -44,7 +45,7 @@ def test_pede_as_arvores_de_1o_grau_ao_tjms(label, chamada, path, campo_id):
     df = chamada(jus.scraper("tjms"))
 
     assert set(df.columns) == ARVORE_COLUNAS
-    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
+    assert responses.calls[0].request.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER
     id_, caminho = NO_ESPERADO[label]
     no = df.loc[df["id"] == id_].iloc[0]
     assert no["caminho"] == caminho

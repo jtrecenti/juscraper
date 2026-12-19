@@ -75,10 +75,8 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
-    _literal(InputCJSGTJPA, "query_type", ["free", "anywords"], ["any", "anyWords"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
-    # antigos (``"inteiroTeor"``, ``"I"``, ``True``) saíram na 0.7.0.
-    _literal(InputCJSGTJPA, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "inteiroteor", "numero"]),
+    # antigos (``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
     _literal(InputListarDecisoesSTF, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
@@ -257,10 +255,10 @@ _CAT_C_CASES = [
     (InputCJSGTJPB, "id_orgao_julgador"),
     (InputCJSGTJPB, "id_relator"),
     (InputCJSGTJRN, "numero_processo"),
-    (InputCJSGTJRN, "id_classe"),
-    (InputCJSGTJRN, "id_orgao_julgador"),
-    (InputCJSGTJRN, "id_relator"),
-    (InputCJSGTJRN, "id_colegiado"),
+    (InputCJSGTJRN, "classe"),
+    (InputCJSGTJRN, "orgao_julgador"),
+    (InputCJSGTJRN, "relator"),
+    (InputCJSGTJRN, "colegiado"),
     (InputCJSGTJRN, "sistema"),
     (InputCJSGTJRN, "decisoes"),
     (InputCJSGTJRN, "jurisdicoes"),

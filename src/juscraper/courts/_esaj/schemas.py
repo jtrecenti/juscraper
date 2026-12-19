@@ -28,7 +28,6 @@ from ...schemas import (
     DiretorioMixin,
     DownloadPecasMixin,
     IdFiltro,
-    IdFiltroUnico,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -66,17 +65,16 @@ class InputCJSGEsajBase(
     ``data_julgamento_*``, ``auto_chunk``, ``tipo_decisao``, ``paginas`` e
     os filtros do formulario sem depender do schema concreto.
 
-    ``classe``/``assunto``/``orgao_julgador`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232). ``comarca`` aceita
-    ``int`` ou ``str`` (uma comarca só, backend ``dados.comarcas[0].cdComarca``).
-    ``relator`` e ``juiz_prolator`` também aceitam lista; o id vem de
-    ``listar_relatores()`` e ``listar_juizes_prolatores()``.
+    ``classe``/``assunto``/``comarca``/``orgao_julgador`` aceitam ``int``, ``str`` ou
+    ``list[int | str]`` via :data:`IdFiltro` (refs #232); a lista de comarcas vai
+    como ``dados.comarcas[<i>].cdComarca``. ``relator`` e ``juiz_prolator``
+    também aceitam lista; o id vem de ``listar_relatores()`` e ``listar_juizes_prolatores()``.
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
     ementa: str | None = None
     numero_recurso: str | None = None
-    comarca: IdFiltroUnico = None
+    comarca: IdFiltro = None
     orgao_julgador: IdFiltro = None
     juiz_prolator: IdFiltro = None
 
