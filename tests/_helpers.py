@@ -677,7 +677,7 @@ class LoteRetomavel(NamedTuple):
     recusa: str = "id_cnj"
     normalizar: Callable[[Any], Any] = _identidade
     conferir: Callable[[Any], None] = _identidade
-    interrupcao: BaseException = KeyboardInterrupt()
+    interrupcao: BaseException | None = None
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:

@@ -1,15 +1,18 @@
-"""Offline contract tests for ``auto_chunk`` em TJSP cjsg (issue #130).
+"""Contrato do ``auto_chunk`` no cjsg e no cjpg do TJSP (issue #130).
 
-Mocka ``cjsg_download``/``cjsg_parse`` em vez de ``responses`` para isolar
-o roteamento — o caminho HTTP normal já está coberto em
-``test_cjsg_contract.py``. O foco aqui e o orquestrador:
+Os dois métodos passam pelo mesmo laço de janelas do eSAJ; cada teste roda
+nos dois, com a chave de deduplicação de cada um (``cd_acordao`` no cjsg,
+``cd_documento``, a decisão, no cjpg). Mocka o download e o parse em vez de
+``responses`` para isolar o roteamento; o caminho HTTP está em
+``test_cjsg_contract.py``. O que é só do cjpg fica em
+``test_cjpg_auto_chunk_contract.py``.
 
 * ``auto_chunk=False`` em janela > 366 dias preserva o ``ValueError`` antigo.
-* Default em janela curta = 1 request (noop).
-* Default em janela longa = N requests + dedup por ``cd_acordao``.
-* ``auto_chunk=True`` + ``paginas != None`` em janela longa = ``ValueError``.
-* ``auto_chunk=True`` + ``paginas != None`` em janela curta = ok (noop).
-* ``auto_chunk`` nao vaza para o schema validator no caminho noop.
+* Janela curta = 1 download (noop), com as datas em ``DD/MM/AAAA``.
+* Janela longa = N downloads + dedup pela chave do método.
+* ``paginas`` em janela longa = ``ValueError``; em janela curta, chega ao download.
+* ``auto_chunk`` não vaza para o download.
+* ``data_publicacao_*`` (o TJSP não filtra por publicação) = ``TypeError`` antes de baixar.
 """
 
 import pandas as pd
@@ -19,144 +22,96 @@ import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
 from tests._helpers import assert_unknown_kwarg_raises
 
+CHAVE = {"cjsg": "cd_acordao", "cjpg": "cd_documento"}
+pytestmark = pytest.mark.parametrize("metodo", list(CHAVE))
 
-def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
-    """Mock do download (path) + cjsg_parse (DataFrame) + shutil.rmtree.
 
-    O mesmo mock faz o ``_cjsg_download`` da busca numa janela só e o
-    ``_cjsg_baixar`` de cada janela da busca dividida.
+def _patch_pipeline(mocker, metodo, parse_side_effect=None):
+    """Mock do download (path) + parse (DataFrame) + ``shutil.rmtree`` do ``metodo``.
+
+    O mesmo mock faz o ``_<metodo>_download`` da busca numa janela só e o
+    ``_<metodo>_baixar`` de cada janela da busca dividida.
     """
-    download = mocker.patch.object(TJSPScraper, "_cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJSPScraper, "_cjsg_baixar", new=download)
-    if parse_side_effect is not None:
-        parse = mocker.patch.object(TJSPScraper, "_cjsg_parse", side_effect=parse_side_effect)
+    download = mocker.patch.object(TJSPScraper, f"_{metodo}_download", return_value="/fake/path")
+    mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", new=download)
+    if parse_side_effect is None:
+        mocker.patch.object(TJSPScraper, f"_{metodo}_parse", return_value=pd.DataFrame({CHAVE[metodo]: ["x"]}))
     else:
-        parse = mocker.patch.object(
-            TJSPScraper,
-            "_cjsg_parse",
-            return_value=parse_return if parse_return is not None
-            else pd.DataFrame({"cd_acordao": ["x"]}),
-        )
+        mocker.patch.object(TJSPScraper, f"_{metodo}_parse", side_effect=parse_side_effect)
     mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
-    return download, parse
+    return download
 
 
-def test_auto_chunk_false_long_window_raises(tmp_path):
-    """``auto_chunk=False`` mantém o gate antigo (ValueError em > 366 dias)."""
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+def _consultar(tmp_path, metodo, **kwargs):
+    return getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)("dano moral", **kwargs)
+
+
+def test_auto_chunk_false_long_window_raises(tmp_path, metodo):
     with pytest.raises(ValueError, match="no máximo 1 ano"):
-        scraper.cjsg(
-            "dano moral",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-            auto_chunk=False,
+        _consultar(
+            tmp_path, metodo, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024", auto_chunk=False
         )
 
 
-def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker):
-    """Default + janela curta = 1 chamada a cjsg_download (sem chunking)."""
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker, metodo):
+    download = _patch_pipeline(mocker, metodo)
 
-    df = scraper.cjsg(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-    )
+    df = _consultar(tmp_path, metodo, data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-12-31")
 
     assert download.call_count == 1
-    assert list(df["cd_acordao"]) == ["x"]
+    assert download.call_args.kwargs["data_julgamento_inicio"] == "01/01/2024"
+    assert download.call_args.kwargs["data_julgamento_fim"] == "31/12/2024"
+    assert "auto_chunk" not in download.call_args.kwargs
+    assert list(df[CHAVE[metodo]]) == ["x"]
 
 
-def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
-    """Default + janela longa = N chamadas + dedup por cd_acordao."""
+def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker, metodo):
     counter = {"i": 0}
 
     def fake_parse(_path):
         counter["i"] += 1
-        return pd.DataFrame({"cd_acordao": [f"unico-{counter['i']}", "compartilhado"]})
+        return pd.DataFrame({CHAVE[metodo]: [f"unico-{counter['i']}", "compartilhado"]})
 
-    download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    download = _patch_pipeline(mocker, metodo, parse_side_effect=fake_parse)
 
-    df = scraper.cjsg(
-        "dano moral",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",  # ~3 anos → 3 janelas
-    )
+    df = _consultar(tmp_path, metodo, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024")
 
-    assert download.call_count == 3
+    assert download.call_count == 3  # ~3 anos → 3 janelas
     # 3 únicos + 1 "compartilhado" (dedup remove duplicatas das janelas 2 e 3)
     assert len(df) == 4
-    assert (df["cd_acordao"] == "compartilhado").sum() == 1
+    assert (df[CHAVE[metodo]] == "compartilhado").sum() == 1
 
 
-def test_auto_chunk_default_long_window_with_paginas_raises(tmp_path):
-    """``auto_chunk=True`` + ``paginas != None`` + janela longa = ValueError."""
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+def test_auto_chunk_default_long_window_with_paginas_raises(tmp_path, metodo):
     with pytest.raises(ValueError, match=r"auto_chunk.*paginas"):
-        scraper.cjsg(
-            "dano moral",
-            paginas=range(1, 3),
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
+        _consultar(
+            tmp_path, metodo, paginas=range(1, 3), data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024"
         )
 
 
-def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
-    """Default + janela curta + paginas: chunking é noop, paginas funciona."""
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker, metodo):
+    """Janela curta + ``paginas``: a divisão é noop, e ``paginas`` chega ao download."""
+    download = _patch_pipeline(mocker, metodo)
 
-    df = scraper.cjsg(
-        "dano moral",
-        paginas=range(1, 3),
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-    )
-
-    assert download.call_count == 1
-    assert list(df["cd_acordao"]) == ["x"]
-    # paginas chega no cjsg_download (não foi descartado pelo orquestrador).
-    download.assert_called_once()
-    _, kwargs = download.call_args
-    assert kwargs["paginas"] == range(1, 3)
-
-
-def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
-    """`auto_chunk` nao deve aparecer nos kwargs propagados ao schema.
-
-    No caminho noop, `cjsg_download` valida via pydantic. Mesmo com o
-    `AutoChunkMixin` aceitando o flag, manter a flag fora dos kwargs e
-    preferivel: o flag nao tem semantica downstream.
-    """
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    scraper.cjsg(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
+    df = _consultar(
+        tmp_path, metodo, paginas=range(1, 3), data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/12/2024"
     )
 
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert "auto_chunk" not in kwargs
+    assert download.call_args.kwargs["paginas"] == range(1, 3)
+    assert list(df[CHAVE[metodo]]) == ["x"]
 
 
-def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mocker):
-    """`data_publicacao_*` em TJSP cjsg + janela longa = TypeError imediato.
+def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mocker, metodo):
+    """``data_publicacao_*`` + janela longa = ``TypeError`` antes de qualquer download.
 
-    InputCJSGTJSP nao herda DataPublicacaoMixin (TJSP nao suporta filtro
-    por publicacao). Sem o sniff de schema upfront, o erro viria como N
-    janelas falhando em UserWarning. Com o sniff, vira TypeError limpo
-    antes de qualquer chamada a cjsg_download.
+    Os schemas do TJSP não herdam ``DataPublicacaoMixin``. Sem o sniff de
+    schema upfront, o erro viria como N janelas falhando em ``UserWarning``.
     """
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    download = _patch_pipeline(mocker, metodo)
 
     assert_unknown_kwarg_raises(
-        scraper.cjsg,
+        getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo),
         "data_publicacao_inicio",
         "dano moral",
         valor="01/03/2023",

@@ -145,12 +145,13 @@ def test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado(fabrica,
     pasta = tmp_path / "retomada"
     for item in antes:
         lote.registrar(item)
-    lote.registrar(ultimo, lote.interrupcao)
-    with pytest.raises(type(lote.interrupcao)) as erro:
+    interrupcao = lote.interrupcao or KeyboardInterrupt()
+    lote.registrar(ultimo, interrupcao)
+    with pytest.raises(type(interrupcao)) as erro:
         lote.consultar(lote.itens, pasta)
     # Só o Ctrl-C leva a pasta numa nota: repetir a chamada não resolve a instalação quebrada.
     anotada = any(str(pasta) in nota for nota in notas_do_erro(erro.value))
-    assert anotada is isinstance(lote.interrupcao, KeyboardInterrupt)
+    assert anotada is isinstance(interrupcao, KeyboardInterrupt)
     responses.reset()
 
     lote.registrar(ultimo)
