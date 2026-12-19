@@ -21,7 +21,6 @@ Fases 1-4 do refactor #194).
 """
 from __future__ import annotations
 
-import contextlib
 import logging
 import math
 import numbers
@@ -134,15 +133,42 @@ def prazo_total(timeout: object) -> float | None:
     dá 490 s. ``None`` (sozinho ou num lado do par) e o que não é número nem
     par não têm prazo total.
     """
-    par = timeout if isinstance(timeout, (tuple, list)) and len(timeout) == 2 else (timeout, timeout)
-    conexao, leitura = par
-    if not (numero_positivo(conexao) and numero_positivo(leitura)):
+    if not timeout_valido(timeout, aceita_none=False):
         return None
-    return float(conexao) + LEITURAS_NO_PRAZO_TOTAL * float(leitura)  # type: ignore[arg-type]
+    conexao, leitura = timeout if isinstance(timeout, (tuple, list)) else (timeout, timeout)
+    return float(conexao) + LEITURAS_NO_PRAZO_TOTAL * float(leitura)
 
 
-_PEDIDO_EM_CURSO = threading.local()
-"""``limite`` (instante de ``time.monotonic``) e ``prazo`` do pedido de :class:`SessaoComPrazo` em curso na thread."""
+VAZAO_MINIMA_DO_CORPO = 32 * 1024
+"""Bytes por segundo do corpo que mantêm o pedido vivo além do prazo total.
+
+Cada pedaço do corpo que chega estende o prazo em ``len(pedaço) /
+VAZAO_MINIMA_DO_CORPO`` segundos: o PDF grande que chega a 200 KB/s nunca
+o alcança, e o conta-gotas, sim.
+"""
+
+_PEDACO_DO_CORPO = 64 * 1024
+
+
+class _PrazoDoPedido:
+    """O prazo total de um pedido em curso: o instante-limite (``time.monotonic``), que o corpo estende."""
+
+    def __init__(self, prazo: float) -> None:
+        self.prazo = prazo
+        self.limite = time.monotonic() + prazo
+
+    def estender(self, recebidos: int) -> None:
+        self.limite += recebidos / VAZAO_MINIMA_DO_CORPO
+
+
+class _PedidosEmCurso(threading.local):
+    """O :class:`_PrazoDoPedido` em curso na thread, por ``id`` da :class:`SessaoComPrazo`."""
+
+    def __init__(self) -> None:
+        self.por_sessao: dict[int, _PrazoDoPedido] = {}
+
+
+_PEDIDOS_EM_CURSO = _PedidosEmCurso()
 
 
 class SessaoComPrazo(requests.Session):
@@ -151,7 +177,9 @@ class SessaoComPrazo(requests.Session):
     É a sessão de todo pedido do pacote: a de :class:`HTTPScraper`, as que um
     raspador cria à parte e a da renovação do token da PDPJ. O prazo vale para
     o pedido inteiro, da conexão ao fim do corpo, com os redirecionamentos, e
-    para qualquer adapter montado. Esgotado, o pedido levanta
+    para qualquer adapter montado; o corpo que chega a
+    :data:`VAZAO_MINIMA_DO_CORPO` ou mais o estende, e o download grande não
+    o estoura. Esgotado, o pedido levanta
     :class:`~juscraper.core.exceptions.PrazoTotalEsgotadoError`, um
     ``requests.Timeout``. Sem ``timeout``, o pedido segue sem prazo, como no
     ``requests``.
@@ -170,15 +198,15 @@ class SessaoComPrazo(requests.Session):
 
     def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
         """Envia ``request``; o redirecionamento, que volta aqui, usa o prazo que sobrou do primeiro pedido."""
+        prazos = _PEDIDOS_EM_CURSO.por_sessao
         prazo = prazo_total(kwargs.get("timeout"))
-        if prazo is None or getattr(_PEDIDO_EM_CURSO, "limite", None) is not None:
+        if prazo is None or id(self) in prazos:
             return super().send(request, **kwargs)
-        _PEDIDO_EM_CURSO.limite = time.monotonic() + prazo
-        _PEDIDO_EM_CURSO.prazo = prazo
+        prazos[id(self)] = _PrazoDoPedido(prazo)
         try:
             return super().send(request, **kwargs)
         finally:
-            _PEDIDO_EM_CURSO.limite = None
+            del prazos[id(self)]
 
     def get_adapter(self, url: str) -> BaseAdapter:
         """O adapter de ``url``; durante um pedido com prazo, embrulhado em :class:`_AdapterNoPrazo`.
@@ -187,23 +215,22 @@ class SessaoComPrazo(requests.Session):
         a sessão ou pelo teste), o adapter montado volta como está.
         """
         adapter = super().get_adapter(url)
-        limite = getattr(_PEDIDO_EM_CURSO, "limite", None)
-        if limite is None or getattr(adapter, "limita_o_pedido_inteiro", False):
+        prazo = _PEDIDOS_EM_CURSO.por_sessao.get(id(self))
+        if prazo is None or getattr(adapter, "limita_o_pedido_inteiro", False):
             return adapter
-        return _AdapterNoPrazo(adapter, limite, _PEDIDO_EM_CURSO.prazo)
+        return _AdapterNoPrazo(adapter, prazo)
 
 
 class _AdapterNoPrazo(BaseAdapter):
-    """O adapter de um pedido de :class:`SessaoComPrazo`, rodado numa thread até o ``limite``."""
+    """O adapter de um pedido de :class:`SessaoComPrazo`, rodado numa thread até o fim do prazo."""
 
-    def __init__(self, adapter: BaseAdapter, limite: float, prazo: float) -> None:
+    def __init__(self, adapter: BaseAdapter, prazo: _PrazoDoPedido) -> None:
         super().__init__()
         self._adapter = adapter
-        self._limite = limite
         self._prazo = prazo
 
     def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: Any) -> requests.Response:
-        """O ``send`` do adapter com o corpo lido, ou :class:`PrazoTotalEsgotadoError` no ``limite``.
+        """O ``send`` do adapter com o corpo lido, ou :class:`PrazoTotalEsgotadoError` no fim do prazo.
 
         O ``Session.send`` passa ``stream``, ``timeout``, ``verify``, ``cert`` e
         ``proxies`` por nome, e eles seguem assim ao adapter embrulhado.
@@ -214,25 +241,49 @@ class _AdapterNoPrazo(BaseAdapter):
             resposta = self._adapter.send(request, **kwargs)
             try:
                 if not kwargs.get("stream"):
-                    # Lido aqui, dentro do prazo; o ``content`` que o ``Session.send`` lê depois já está guardado.
-                    _ = resposta.content
+                    self._ler_o_corpo(resposta, abandonado)
             finally:
                 if abandonado.is_set():
                     resposta.close()
             return resposta
 
-        restante = self._limite - time.monotonic()
-        if restante > 0:
-            with contextlib.suppress(PrazoDoWorkerEsgotadoError):
-                return rodar_em_thread_interrompivel(
-                    pedir, nome="pedido", ao_interromper=abandonado.set, prazo=restante
-                )
-        raise PrazoTotalEsgotadoError(
-            f"O pedido {request.method} {request.url} passou do prazo total de {self._prazo:g} s, "
-            f"a conexão mais {LEITURAS_NO_PRAZO_TOTAL} leituras do timeout {kwargs.get('timeout')!r}; "
+        # O redirecionamento que chega com o prazo já esgotado nem abre a thread.
+        if self._prazo.limite <= time.monotonic():
+            raise self._esgotado(request, kwargs.get("timeout"))
+        try:
+            return rodar_em_thread_interrompivel(
+                pedir, nome="pedido", ao_interromper=abandonado.set, ate=lambda: self._prazo.limite
+            )
+        except PrazoDoWorkerEsgotadoError:
+            raise self._esgotado(request, kwargs.get("timeout")) from None
+
+    def _esgotado(self, request: requests.PreparedRequest, timeout: object) -> PrazoTotalEsgotadoError:
+        return PrazoTotalEsgotadoError(
+            f"O pedido {request.method} {request.url} passou do prazo total de {self._prazo.prazo:g} s, "
+            f"a conexão mais {LEITURAS_NO_PRAZO_TOTAL} leituras do timeout {timeout!r}, "
+            f"sem o corpo chegar a {VAZAO_MINIMA_DO_CORPO // 1024} KB/s; "
             "o servidor mandava a resposta aos poucos ou a segurava.",
             request=request,
         )
+
+    def _ler_o_corpo(self, resposta: requests.Response, abandonado: threading.Event) -> None:
+        """Lê o corpo em pedaços, cada um estendendo o prazo, e o guarda onde o ``.content`` o lê.
+
+        O ``Session.send`` lê ``.content`` depois e o encontra pronto. O
+        ``_content`` é o corpo guardado do ``requests``, ``False`` até ser lido
+        (os tipos dizem ``bytes | None``); a resposta montada à mão com ele já
+        preenchido fica como está. O pedido abandonado para no pedaço seguinte.
+        """
+        # pylint: disable=protected-access
+        if isinstance(resposta._content, bytes):  # noqa: SLF001 - o corpo guardado do requests
+            return
+        pedacos = []
+        for pedaco in resposta.iter_content(_PEDACO_DO_CORPO):
+            if abandonado.is_set():
+                return
+            pedacos.append(pedaco)
+            self._prazo.estender(len(pedaco))
+        resposta._content = b"".join(pedacos)  # noqa: SLF001 - o requests não tem API para gravá-lo
 
     def close(self) -> None:
         """Não fecha nada: o adapter embrulhado é o da sessão, que o fecha com ela."""

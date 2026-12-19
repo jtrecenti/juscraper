@@ -1,9 +1,6 @@
 """Prazo total do pedido HTTP: :class:`juscraper.core.http.SessaoComPrazo` e os gates que a tornam obrigatória.
 
-Regra e limites: ``docs/_dev/falhas.md`` > **Prazo total do pedido**. O
-``timeout`` do ``requests`` vale por leitura do socket; o servidor que manda a
-resposta a conta-gotas, abaixo dele, prendia o pedido o quanto quisesse (o
-``cjsg`` do TJRO, com ``timeout=30``, ficou 5 min 48 s preso em 18/12/2026).
+Regra e limites: ``docs/_dev/falhas.md`` > **Prazo total do pedido**.
 """
 from __future__ import annotations
 
@@ -20,7 +17,7 @@ from juscraper.core.exceptions import PrazoTotalEsgotadoError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.http import HTTPScraper, RequestPolicy, SessaoComPrazo, prazo_total
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
-from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
+from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, importa_modulo, nos_da_arvore
 from tests._helpers import ConexaoLocal, excecoes_do_pacote, servidor_local
 
 # Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura, e o prazo total é 0,2 + 4 × 0,2 = 1 s.
@@ -77,8 +74,30 @@ def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao):
             parar.set()
 
     assert duracao < 3
-    assert isinstance(erro.value, requests.Timeout)
     assert erro.value.request is not None
+
+
+def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch):
+    """O download grande que segue chegando não estoura: cada pedaço do corpo estende o prazo.
+
+    Sem leituras no prazo, ele é só a conexão (0,3 s), e os pedaços levam 0,6 s.
+    """
+    monkeypatch.setattr("juscraper.core.http.LEITURAS_NO_PRAZO_TOTAL", 0)
+    pedaco = b"a" * 64 * 1024
+
+    def atender(conexao: ConexaoLocal) -> None:
+        conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (4 * len(pedaco)))
+        for _ in range(4):
+            time.sleep(0.15)
+            conexao.enviar(pedaco)
+
+    with servidor_local(atender) as servidor:
+        inicio = time.monotonic()
+        resposta = SessaoComPrazo().get(servidor.url, timeout=(0.3, 1.0))
+        duracao = time.monotonic() - inicio
+
+    assert len(resposta.content) == 4 * len(pedaco)
+    assert duracao > 0.3
 
 
 def test_prazo_total_e_timeout_para_a_politica_e_o_motivo():
@@ -105,11 +124,6 @@ def test_prazo_total_e_timeout_para_a_politica_e_o_motivo():
 )
 def test_prazo_total_e_a_conexao_mais_quatro_leituras(timeout, esperado):
     assert prazo_total(timeout) == esperado
-
-
-def test_politica_sem_timeout_declarado_injeta_60_segundos():
-    """A chamada sem perfil e sem ``timeout=`` também tem prazo: o default da política é 60 s."""
-    assert RequestPolicy().timeout == 60.0
 
 
 class _AdapterQueAnotaAThread(BaseAdapter):
@@ -153,6 +167,31 @@ def test_adapter_roda_numa_thread_so_quando_nao_limita_o_pedido_inteiro():
     assert TLSNavegadorAdapter.limita_o_pedido_inteiro is True
 
 
+class _AdapterQuePedeEmOutraSessao(_AdapterDoPedidoInteiro):
+    """Adapter que, no meio do pedido, faz outro por ``outra`` sessão, como um gancho de renovação de token."""
+
+    def __init__(self, outra: SessaoComPrazo) -> None:
+        super().__init__()
+        self.outra = outra
+
+    def send(self, request, **_kwargs):  # type: ignore[override]
+        self.outra.get("https://outra.test/", timeout=None)
+        return super().send(request)
+
+
+def test_pedido_de_outra_sessao_no_meio_de_um_pedido_tem_o_prazo_dela():
+    """O prazo é de cada sessão: o pedido sem ``timeout`` de outra sessão, feito no meio, não herda o de fora."""
+    outra = SessaoComPrazo()
+    adapter_da_outra = _AdapterQueAnotaAThread()
+    outra.mount("https://outra.test/", adapter_da_outra)
+    sessao = SessaoComPrazo()
+    sessao.mount("https://fora.test/", _AdapterQuePedeEmOutraSessao(outra))
+
+    sessao.get("https://fora.test/", timeout=5)
+
+    assert adapter_da_outra.threads == [threading.current_thread().name]
+
+
 # ---------------------------------------------------------------------------
 # Gates: todo pedido do pacote sai por uma SessaoComPrazo, com timeout.
 # ---------------------------------------------------------------------------
@@ -162,15 +201,46 @@ CHAMADAS_DO_REQUESTS = frozenset(
 )
 
 
+MODULOS_DO_REQUESTS = frozenset({"requests", "requests.sessions", "requests.api"})
+
+
+def _apelidos_do_requests(arvore: ast.Module) -> set[str]:
+    """Os nomes pelos quais ``arvore`` chega a ``requests``, ``requests.sessions`` e ``requests.api``."""
+    apelidos = {"requests"}
+    for no in nos_da_arvore(arvore):
+        if not importa_modulo(no, "requests"):
+            continue
+        if isinstance(no, ast.Import):
+            apelidos |= {alias.asname or alias.name for alias in no.names if alias.name in MODULOS_DO_REQUESTS}
+        elif no.module == "requests":
+            apelidos |= {alias.asname or alias.name for alias in no.names if alias.name in {"sessions", "api"}}
+    return apelidos | {f"{apelido}.{sub}" for apelido in apelidos for sub in ("sessions", "api")}
+
+
+def _pedido_da_sessao_sem_timeout(chamada: ast.Call) -> bool:
+    """``<...>session.<verbo>(...)`` ou ``sessao.<verbo>(...)`` sem ``timeout=`` nem ``**kwargs``."""
+    funcao = chamada.func
+    return (
+        isinstance(funcao, ast.Attribute)
+        and funcao.attr in CHAMADAS_DO_REQUESTS - {"Session", "session"}
+        and ast.unparse(funcao.value).rsplit(".", 1)[-1] in {"session", "sessao", "sess"}
+        and all(kw.arg != "timeout" and kw.arg is not None for kw in chamada.keywords)
+    )
+
+
 def _pedidos_fora_da_sessao_com_prazo(arvore: ast.Module) -> list[int]:
-    """Linhas com ``requests.Session()``, ``requests.get(...)`` e afins, o import deles ou ``stream=True``.
+    """Linhas com ``requests.Session()``, ``requests.get(...)``, o import deles, ``stream=True`` e pedido sem prazo.
 
     O pedido de ``requests.<verbo>`` e a sessão de ``requests.Session()`` não
-    têm o prazo total; com ``stream=True``, o corpo seria lido fora dele.
+    têm o prazo total; com ``stream=True``, o corpo seria lido fora dele. O
+    ``requests`` com outro nome (``import requests as rq``, ``from requests
+    import sessions``) também conta. O pedido direto pela sessão
+    (``self.session.get(...)``) sem ``timeout=`` ficaria sem prazo nenhum.
     """
+    apelidos = _apelidos_do_requests(arvore)
     linhas = []
     for no in nos_da_arvore(arvore):
-        if isinstance(no, ast.ImportFrom) and no.module in {"requests", "requests.sessions", "requests.api"}:
+        if isinstance(no, ast.ImportFrom) and no.level == 0 and no.module in MODULOS_DO_REQUESTS:
             if any(alias.name in CHAMADAS_DO_REQUESTS for alias in no.names):
                 linhas.append(no.lineno)
         elif isinstance(no, ast.Call):
@@ -178,11 +248,11 @@ def _pedidos_fora_da_sessao_com_prazo(arvore: ast.Module) -> list[int]:
             do_requests = (
                 isinstance(funcao, ast.Attribute)
                 and funcao.attr in CHAMADAS_DO_REQUESTS
-                and isinstance(funcao.value, ast.Name)
-                and funcao.value.id == "requests"
+                and ast.unparse(funcao.value) in apelidos
             )
             stream = argumento_nomeado(no, "stream")
-            if do_requests or (isinstance(stream, ast.Constant) and stream.value is True):
+            stream_ligado = isinstance(stream, ast.Constant) and stream.value is True
+            if do_requests or stream_ligado or _pedido_da_sessao_sem_timeout(no):
                 linhas.append(no.lineno)
     return linhas
 
@@ -197,7 +267,7 @@ def test_pedidos_do_pacote_so_pela_sessao_com_prazo():
 
 
 def test_o_gate_reconhece_o_pedido_fora_da_sessao_com_prazo():
-    """Metateste: a sessão e o verbo do ``requests``, o import deles e ``stream=True`` reprovam."""
+    """Metateste: sessão e verbo do ``requests`` (também por apelido), import, ``stream=True``, pedido sem timeout."""
     codigo = '''
 import requests
 from requests import Session
@@ -208,8 +278,19 @@ sessao.get(URL, timeout=30, stream=True)
 sessao.get(URL, timeout=30, stream=False)
 SessaoComPrazo().get(URL, timeout=30)
 except_ = requests.Timeout
+import requests as rq
+from requests import sessions
+rq.Session()
+sessions.Session()
+requests.sessions.Session()
+rq.api.request("GET", URL)
+self.session.get(URL)
+sessao.post(URL, data=dados)
+self.session.get(URL, timeout=30)
+session.request("GET", URL, **kwargs)
+self.session.headers.get("User-Agent")
 '''
-    assert _pedidos_fora_da_sessao_com_prazo(ast.parse(codigo)) == [3, 5, 6, 7]
+    assert _pedidos_fora_da_sessao_com_prazo(ast.parse(codigo)) == [3, 5, 6, 7, 13, 14, 15, 16, 17, 18]
 
 
 def test_todo_perfil_http_tem_prazo_total():

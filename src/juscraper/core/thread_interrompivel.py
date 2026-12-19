@@ -21,11 +21,19 @@ _INTERVALO_CONFERENCIA_CTRL_C = 0.1
 
 
 class PrazoDoWorkerEsgotadoError(Exception):
-    """O worker passou do ``prazo`` de :func:`rodar_em_thread_interrompivel` e ficou para tras."""
+    """O worker passou do instante ``ate`` de :func:`rodar_em_thread_interrompivel` e ficou para tras."""
+
+
+def _sem_limite() -> float:
+    return math.inf
 
 
 def rodar_em_thread_interrompivel(
-    funcao: Callable[[], T], *, nome: str, ao_interromper: Callable[[], None], prazo: float | None = None
+    funcao: Callable[[], T],
+    *,
+    nome: str,
+    ao_interromper: Callable[[], None],
+    ate: Callable[[], float] | None = None,
 ) -> T:
     """Roda ``funcao`` numa thread daemon e espera o resultado sem perder o Ctrl-C.
 
@@ -38,17 +46,18 @@ def rodar_em_thread_interrompivel(
         funcao: O trabalho do worker, sem argumentos.
         nome: Nome da thread do worker, depois de :data:`PREFIXO_WORKER`.
         ao_interromper: Chamado quando a espera sai sem o worker ter terminado
-            (Ctrl-C, o ``prazo`` esgotado, ou outra excecao na thread de quem
-            chama). Pede ao worker que pare; nao espera por ele, para devolver
-            o controle na hora.
-        prazo: Segundos de relogio que quem chama espera o worker; ``None``
-            espera ate ele terminar.
+            (Ctrl-C, o instante ``ate`` passado, ou outra excecao na thread de
+            quem chama). Pede ao worker que pare; nao espera por ele, para
+            devolver o controle na hora.
+        ate: Devolve o instante (``time.monotonic``) ate o qual quem chama
+            espera o worker; relido a cada volta, para o worker poder
+            estende-lo. ``None`` espera ate ele terminar.
 
     Returns:
         O que ``funcao`` devolveu.
 
     Raises:
-        PrazoDoWorkerEsgotadoError: O worker seguia rodando ao fim do ``prazo``.
+        PrazoDoWorkerEsgotadoError: O worker seguia rodando no instante ``ate``.
         BaseException: O erro de ``funcao``, inclusive ``SystemExit``, relancado
             como veio na thread de quem chama; ou a excecao que interrompeu a
             espera, depois de ``ao_interromper``.
@@ -64,17 +73,17 @@ def rodar_em_thread_interrompivel(
             erro.append(exc)
 
     worker = threading.Thread(target=trabalhar, name=PREFIXO_WORKER + nome, daemon=True)
-    limite = math.inf if prazo is None else monotonic() + prazo
+    ate = ate or _sem_limite
     try:
         worker.start()
-        while worker.is_alive() and (restante := limite - monotonic()) > 0:
+        while worker.is_alive() and (restante := ate() - monotonic()) > 0:
             worker.join(min(_INTERVALO_CONFERENCIA_CTRL_C, restante))
     except BaseException:
         ao_interromper()
         raise
     if worker.is_alive():
         ao_interromper()
-        raise PrazoDoWorkerEsgotadoError(f"o worker {worker.name} passou de {prazo} s")
+        raise PrazoDoWorkerEsgotadoError(f"o worker {worker.name} passou do prazo")
     if erro:
         raise erro[0]
     return resultado[0]
