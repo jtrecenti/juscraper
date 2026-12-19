@@ -306,11 +306,46 @@ def test_cjsg_parse_relator_quando_o_redator_e_outro():
 
     df = jus.scraper("tjrs").cjsg_parse(brutos)
 
-    linha = df[df["processo"] == "80009491520268210001"].iloc[0]
+    linha = df[df["processo"] == "8000949-15.2026.8.21.0001"].iloc[0]
     assert linha["relator"] == "José Conrado Kurtz de Souza"
     assert linha["nome_redator"] == "Regis de Oliveira Montenegro Barbosa"
     assert (df["relator"] == df["nome_relator"]).all()
     # Sem redator distinto, o portal não manda ``nome_redator``.
-    sem_redator = df[df["processo"] == "50043305220258210087"].iloc[0]
+    sem_redator = df[df["processo"] == "5004330-52.2025.8.21.0087"].iloc[0]
     assert sem_redator["relator"] == "Altair de Lemos Junior"
     assert sem_redator["nome_redator"] is None
+
+
+_CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "cjsg/results_normal_page_01.json",
+        "cjsg/results_normal_page_02.json",
+        "cjsg/single_page.json",
+        "cjsg/relator_redator_multi.json",
+    ],
+)
+def test_cjsg_parse_processo_no_formato_cnj(sample):
+    """O portal manda ``numero_processo`` só com os 20 dígitos; ``processo`` sai formatado."""
+    bruto = json.loads(load_sample("tjrs", sample))
+    digitos = [doc["numero_processo"] for doc in bruto["response"]["docs"]]
+    assert digitos
+    assert all(len(d) == 20 and d.isdigit() for d in digitos)
+
+    df = jus.scraper("tjrs").cjsg_parse([bruto])
+
+    assert df["processo"].str.fullmatch(_CNJ_FORMATADO).all()
+    assert df["processo"].str.replace(r"\D", "", regex=True).tolist() == digitos
+
+
+def test_cjsg_parse_processo_fora_do_padrao_cnj_segue_como_veio():
+    """Número sem 20 dígitos (como o antigo, de 11) não é formatado nem derruba a página."""
+    bruto = json.loads(load_sample("tjrs", "cjsg/single_page.json"))
+    bruto["response"]["docs"][0]["numero_processo"] = "70081234567"
+
+    df = jus.scraper("tjrs").cjsg_parse([bruto])
+
+    assert df["processo"].iloc[0] == "70081234567"

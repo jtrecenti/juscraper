@@ -134,6 +134,9 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             Uma linha por decisão, com ``processo``, ``relator``,
                 ``orgao_julgador``, ``data_julgamento``, ``data_publicacao``,
                 ``classe``, ``assunto`` e ``ementa``, entre outras colunas.
+                ``processo`` vem no formato CNJ
+                (``5051707-88.2022.8.21.0001``); o número sem 20 dígitos sai
+                como o portal o manda.
                 ``relator`` é o relator do processo; quando o redator do
                 acórdão é outra pessoa, o nome dela vem em ``nome_redator``.
 

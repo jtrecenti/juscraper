@@ -5,6 +5,7 @@ import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
+from juscraper.utils.cnj import format_cnj
 
 
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
@@ -54,6 +55,16 @@ def clean_value(val: object) -> object:
     if isinstance(val, list):
         return val[0] if val else None
     return val
+
+
+def _processo(doc: dict) -> object:
+    """Número do processo no formato CNJ, como no ``cjsg`` dos outros tribunais.
+
+    O portal manda só os 20 dígitos (``50517078820228210001``); sai
+    ``5051707-88.2022.8.21.0001``. O que não tem 20 dígitos segue como veio.
+    """
+    numero = clean_value(doc.get('numero_processo'))
+    return format_cnj(numero, strict=False) if isinstance(numero, str) else numero
 
 
 def _relator(doc: dict) -> object:
@@ -106,7 +117,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                     f"{clean_value(doc.get('numero_processo'))}"
                 )
             resultado = {
-                'processo': clean_value(doc.get('numero_processo')),
+                'processo': _processo(doc),
                 'relator': _relator(doc),
                 'orgao_julgador': clean_value(doc.get('orgao_julgador')),
                 'data_julgamento': clean_value(doc.get('data_julgamento')),
