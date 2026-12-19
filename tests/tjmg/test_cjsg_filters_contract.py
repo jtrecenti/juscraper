@@ -22,6 +22,8 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.courts.tjmg.download import _build_params, _listas
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
@@ -157,3 +159,27 @@ def test_nome_fora_do_formulario_levanta_antes_do_captcha(mocker, filtro, valor,
         jus.scraper("tjmg").cjsg("dano moral", paginas=1, **{filtro: valor})
 
     assert len(responses.calls) == 1
+
+
+def test_busca_categorizada_com_classe_segue_as_classes_do_link():
+    """Com a classe na busca, o link dos repetitivos repete as classes e acrescenta a dele.
+
+    Em 18/12/2026, "usucapiao" em 2025 com ``listaClasse=8&listaClasse=600``
+    veio categorizada, e o link dos repetitivos trazia
+    ``listaClasse=8&listaClasse=600&listaClasse=600``; o dos demais acórdãos,
+    as classes da busca e ``excluirRepetitivos=true``. A lista dos repetitivos
+    vai com as classes do link; a dos acórdãos, com as da busca.
+    """
+    html = load_sample_bytes("tjmg", "cjsg/categorizada.html").decode("iso-8859-1")
+    html = html.replace(
+        "&amp;&amp;listaClasse=600&linhasPorPagina=10",
+        "&amp;listaClasse=8&amp;listaClasse=600&amp;listaClasse=600&linhasPorPagina=10",
+    ).replace(
+        "&amp;excluirRepetitivos=true&linhasPorPagina=10",
+        "&amp;listaClasse=8&amp;listaClasse=600&amp;excluirRepetitivos=true&linhasPorPagina=10",
+    )
+    inp = InputCJSGTJMG(pesquisa="usucapiao", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/12/2025")
+
+    listas = _listas(html, _build_params(inp, 1, 1, {"listaClasse": ["8", "600"]}))
+
+    assert [extra for _, extra in listas] == [{"listaClasse": ["8", "600", "600"]}, {"excluirRepetitivos": ["true"]}]

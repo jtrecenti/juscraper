@@ -4,7 +4,7 @@ from __future__ import annotations
 import difflib
 import functools
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import requests
 
 from juscraper.core.exceptions import BuscaRecusadaError
-from juscraper.core.html import css_select, element_text, parse_html
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
 from juscraper.utils.pagination import (
@@ -44,6 +44,9 @@ BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
 _DOMINIO = urlparse(BASE).hostname
+
+Parametro = str | list[str]
+"""Valor de um parâmetro da busca: as listas de seleção vão com um valor por opção."""
 
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
@@ -143,7 +146,7 @@ _LISTAS_DO_FORMULARIO = {
 _PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
 
 
-def _opcoes(form: str, caixa: str) -> dict[str, list[tuple[str, str]]]:
+def _opcoes(form: HtmlElement, caixa: str) -> dict[str, list[tuple[str, str]]]:
     """As opções de ``caixa`` no formulário, pela chave de comparação do nome: ``[(nome, código)]``.
 
     Dois códigos com o mesmo nome, a menos de caixa e acento (a classe "Arg
@@ -151,7 +154,7 @@ def _opcoes(form: str, caixa: str) -> dict[str, list[tuple[str, str]]]:
     leva os dois, como o nome que o usuário vê.
     """
     opcoes: dict[str, list[tuple[str, str]]] = {}
-    for opt in css_select(parse_html(form), f'select[name="{caixa}"] option'):
+    for opt in css_select(form, f'select[name="{caixa}"] option'):
         nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
         if codigo and nome:
             opcoes.setdefault(chave_de_comparacao(nome), []).append((nome, codigo))
@@ -178,7 +181,8 @@ def _opcao(filtro: str, nome: str, opcoes: dict[str, list[tuple[str, str]]], fol
     chave = chave_de_comparacao(_PREFIXO_DO_RELATOR.sub("", nome) if filtro == "relator" else nome)
     candidatos = opcoes.get(chave) or folhas.get(chave, [])
     if not candidatos:
-        parecidos = [opcoes[c][0][0] for c in difflib.get_close_matches(chave, list(opcoes), n=5, cutoff=0.6)]
+        nomes = {**{c: [n for n, _ in v] for c, v in folhas.items()}, **{c: [v[0][0]] for c, v in opcoes.items()}}
+        parecidos = [n for c in difflib.get_close_matches(chave, list(nomes), n=5, cutoff=0.6) for n in nomes[c]][:5]
         raise ValueError(
             f"TJMG: {filtro} {nome!r} não está no formulário ({len(opcoes)} opções). "
             f"Os nomes mais parecidos: {parecidos or '(nenhum)'}."
@@ -205,8 +209,9 @@ def _codigos(filtro: str, nomes: list[str], opcoes: dict[str, list[tuple[str, st
 
 def _listas_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]:
     """As listas de seleção da busca, com os códigos dos nomes de ``inp`` lidos no formulário."""
+    arvore = parse_html(form)
     return {
-        lista: _codigos(filtro, nomes, _opcoes(form, caixa))
+        lista: _codigos(filtro, nomes, _opcoes(arvore, caixa))
         for filtro, (lista, caixa) in _LISTAS_DO_FORMULARIO.items()
         if (nomes := getattr(inp, filtro))
     }
@@ -356,7 +361,7 @@ def cjsg_download(
     listas = _listas_dos_filtros(inp, _abrir_formulario(request_fn))
     exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session))
 
-    def pedir(pagina: int, total: int, extra: dict[str, str]) -> str:
+    def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:
         return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total, listas), **extra})
 
     base = _build_params(inp, 1, 1, listas)
@@ -364,15 +369,33 @@ def cjsg_download(
     return _baixar(inp, _fetch_page(request_fn, base), consulta, sleep_time=sleep_time, retomada=retomada)
 
 
-def _listas(first_html: str, base: dict) -> list[tuple[str | None, dict[str, str]]]:
+def _valores(valor: Parametro) -> list[str]:
+    return valor if isinstance(valor, list) else [valor]
+
+
+_LISTAS_DE_SELECAO = frozenset(lista for lista, _ in _LISTAS_DO_FORMULARIO.values())
+
+
+def _muda_a_busca(chave: str, valor: list[str], base: dict) -> bool:
+    """Se o parâmetro do link muda a busca: chave nova ou lista de seleção com outros valores.
+
+    As demais chaves da busca (as datas da janela da divisão, por exemplo) ficam como na busca.
+    """
+    return chave not in base or (chave in _LISTAS_DE_SELECAO and _valores(base[chave]) != valor)
+
+
+def _listas(first_html: str, base: dict) -> list[tuple[str | None, dict[str, Parametro]]]:
     """As listas a baixar: ``[(None, {})]`` na busca comum, uma por categoria na categorizada.
 
-    Na categorizada, cada lista leva os parâmetros que o link dela acrescenta
-    à busca (``excluirRepetitivos=true``, ``listaClasse=600``). A página com o
-    erro do banco (``ORA-20000``) levanta :class:`TJMGBuscaSemListaError`.
+    Na categorizada, cada lista leva os parâmetros que o link dela muda na
+    busca (``excluirRepetitivos=true``, ``listaClasse=600``). Com a classe na
+    busca, o link dos repetitivos repete as classes e acrescenta a dele
+    (``listaClasse=8&listaClasse=600&listaClasse=600``, 18/12/2026): a lista
+    vai com os valores do link. A página com o erro do banco (``ORA-20000``)
+    levanta :class:`TJMGBuscaSemListaError`.
     """
-    listas: list[tuple[str | None, dict[str, str]]] = [
-        (nome, {chave: valor for chave, valor in link.items() if chave not in base})
+    listas: list[tuple[str | None, dict[str, Parametro]]] = [
+        (nome, {chave: valor for chave, valor in link.items() if _muda_a_busca(chave, valor, base)})
         for nome, link in listas_da_busca_categorizada(first_html)
     ]
     if listas and all(extra for _, extra in listas):
@@ -403,7 +426,7 @@ class _Pagina:
     """
 
     html: str
-    extra: dict[str, str]
+    extra: Mapping[str, Parametro]
     acordaos: list[str] | None = field(init=False)
 
     def __post_init__(self) -> None:
@@ -440,9 +463,9 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
     return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
 
 
-def _chave_da_lista(extra: dict[str, str]) -> tuple[tuple[str, str], ...]:
+def _chave_da_lista(extra: Mapping[str, Parametro]) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """A lista de uma página pelos parâmetros que ela acrescenta à busca (datas da janela e categoria)."""
-    return tuple(sorted(extra.items()))
+    return tuple(sorted((chave, tuple(_valores(valor))) for chave, valor in extra.items()))
 
 
 @dataclass
@@ -455,11 +478,11 @@ class _Consulta:
     página 1 da busca, para separar os de cada lista da busca categorizada.
     """
 
-    pedir: Callable[[int, int, dict[str, str]], str]
+    pedir: Callable[[int, int, Mapping[str, Parametro]], str]
     base: dict
-    totais: dict[tuple[tuple[str, str], ...], int] = field(default_factory=dict)
+    totais: dict[tuple[tuple[str, tuple[str, ...]], ...], int] = field(default_factory=dict)
 
-    def pagina(self, html: str, extra: dict[str, str], numero: int) -> _Pagina:
+    def pagina(self, html: str, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         """A página lida; a 1 de uma lista guarda o total dela, e o erro do banco (``ORA-20000``) levanta."""
         if numero == 1 and (total := _total_da_pagina(html)) is not None:
             self.totais[_chave_da_lista(extra)] = total
@@ -467,12 +490,12 @@ class _Consulta:
             levantar_se_sem_lista(html)
         return _Pagina(html, extra)
 
-    def pedir_pagina(self, extra: dict[str, str], numero: int) -> _Pagina:
+    def pedir_pagina(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         # As páginas seguintes mandam o total lido na página 1 da lista, pedida antes delas.
         total = self.totais[_chave_da_lista(extra)] if numero > 1 else 1
         return self.pagina(self.pedir(numero, total, extra), extra, numero)
 
-    def pedir_da_lista(self, extra: dict[str, str], numero: int) -> _Pagina:
+    def pedir_da_lista(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         """Uma página de uma lista da busca categorizada; a 1 tem de ser a lista (:data:`_LISTA`)."""
         pagina = self.pedir_pagina(extra, numero)
         if numero == 1:

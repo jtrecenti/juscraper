@@ -28,7 +28,13 @@ from ...utils.params import exigir_algum_criterio
 
 
 def _nome_ou_lista(valor: object) -> object:
-    return [valor] if isinstance(valor, str) else valor
+    """Um nome vira lista; nomes em branco saem, e a lista que fica vazia vale como filtro ausente."""
+    if isinstance(valor, str):
+        valor = [valor]
+    if isinstance(valor, list):
+        valor = [nome for nome in valor if not (isinstance(nome, str) and not nome.strip())]
+        return valor or None
+    return valor
 
 
 # Um nome ou uma lista de nomes de opcoes do formulario; o download os resolve nos codigos.

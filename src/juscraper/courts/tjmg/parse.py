@@ -65,12 +65,14 @@ class TJMGBuscaSemListaError(HTTPSemanticError):
     """
 
 
-def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, str]]]:
+def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, list[str]]]]:
     """``(categoria, parâmetros do link)`` de cada lista da busca categorizada.
 
     Vazia quando ``html`` não é a busca categorizada. Os parâmetros são os da
-    query do link, como ``{"excluirRepetitivos": "true", ...}`` para os
-    acórdãos e ``{"listaClasse": "600", ...}`` para os de repetitivos.
+    query do link, cada um com todos os valores, na ordem: como
+    ``{"excluirRepetitivos": ["true"], ...}`` para os acórdãos e
+    ``{"listaClasse": ["600"], ...}`` para os de repetitivos. O link repete os
+    filtros de lista da busca (``listaClasse=8&listaClasse=600``, 18/12/2026).
     """
     if not _CATEGORIZADA_RE.search(html):
         return []
@@ -78,7 +80,10 @@ def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, str]]]:
     for nome, atributos, _ in _CATEGORIA_RE.findall(html):
         href = _HREF_RE.search(atributos)
         link = href.group(1) if href else ""
-        listas.append((clean_html(nome) or nome, dict(parse_qsl(urlsplit(unescape(link)).query))))
+        parametros: dict[str, list[str]] = {}
+        for chave, valor in parse_qsl(urlsplit(unescape(link)).query):
+            parametros.setdefault(chave, []).append(valor)
+        listas.append((clean_html(nome) or nome, parametros))
     return listas
 
 
