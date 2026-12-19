@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Generic, TypedDict, TypeVar
@@ -24,8 +24,20 @@ from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.avisos_da_divisao import DiaCortado, anunciar_divisao, aviso_dos_dias_cortados
-from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice, ListaEmCurso, nome_da_lista
+from juscraper.utils.avisos_da_divisao import (
+    DiaCortado,
+    FaltaNoDia,
+    anunciar_divisao,
+    aviso_dos_dias_cortados,
+    aviso_dos_fora_das_listas,
+)
+from juscraper.utils.busca_com_teto import (
+    BuscaComTeto,
+    ListaDoIndice,
+    ListaEmCurso,
+    Subdivisao,
+    nome_da_lista,
+)
 from juscraper.utils.janelas_de_data import partir_em
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
@@ -176,7 +188,7 @@ class _Lista(Generic[_Pagina]):
 
 
 def _listas_do_indice(
-    busca: BuscaComTeto[_Pagina], listas: list[Callable[[int], _Pagina]], retomada: Retomada | None,
+    busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None,
     janela: str | None = None,
 ) -> Iterator[_Lista[_Pagina]]:
     """Registra o índice e associa cada pedido à sua chave na pasta e ao texto da coleta parcial."""
@@ -184,10 +196,21 @@ def _listas_do_indice(
         lista.nome if isinstance(lista, ListaDoIndice) else str(i + 1) for i, lista in enumerate(listas)
     ])
     if retomada is not None:
+        _descartar_listas_antigas(retomada, chaves, janela)
         retomada.registrar_filhas(list(chaves), janela=janela)
     nomes = [nome_da_lista(lista, i, len(listas)) for i, lista in enumerate(listas)]
     for i, lista in enumerate(listas):
         yield _Lista(lista, chaves[i], ListaEmCurso(busca.tribunal, nomes[i], nomes[i + 1:]))
+
+
+def _descartar_listas_antigas(retomada: Retomada, chaves: list[str], janela: str | None) -> None:
+    """Descarta as páginas gravadas das listas que a sessão anterior registrou e que o índice não traz mais.
+
+    O índice mudou entre as sessões: elas repetiriam as das listas de agora no resultado.
+    """
+    for antiga in retomada.filhas(janela) or []:
+        if antiga is not None and antiga not in chaves:
+            retomada.descartar(antiga if janela is None else f"{janela}/{antiga}", incluir_subpartes=True)
 
 
 @dataclass
@@ -453,6 +476,7 @@ class _Coleta(Generic[_Pagina]):
     baixadas: list[_Pagina] = field(default_factory=list)
     chaves: _Chaves = field(default_factory=_Chaves)
     dias_cortados: list[DiaCortado] = field(default_factory=list)
+    fora_das_listas: list[FaltaNoDia] = field(default_factory=list)
     total_da_busca: int = 0
     soma_das_janelas: int = 0
     soma_das_listas: int = 0
@@ -503,15 +527,23 @@ class _Coleta(Generic[_Pagina]):
         if self.dividiu:
             _conferir_datas(busca, janela, primeira)
         filhas = self._janelas_filhas(janela, total)
-        listas = None
-        if not filhas and self._subdivide(total) and self.busca.subdividir_dia is not None:
-            listas = self.busca.subdividir_dia(fechar_janela(janela, self.busca.piso)[0], primeira, self._pedir)
+        listas = None if filhas else self._subdivisao_do_dia(janela, primeira, total)
         self._registrar_janela(janela, total, filhas, nova=True, subdividida=listas is not None)
         if not filhas and not self._pular(total):
             self._somar(total)
-            self._baixar_janela(janela, buscar, primeira, total, listas)
+            if listas is None:
+                self._baixar_janela(janela, buscar, primeira, total)
+            else:
+                self._baixar_subdivisao(janela, listas)
             self.chaves.fechar_janela()
         return filhas
+
+    def _subdivisao_do_dia(self, janela: IntervaloDeDatas, primeira: _Pagina, total: int) -> Subdivisao[_Pagina] | None:
+        """As listas de ``busca.subdividir_dia`` para o dia que sozinho passa do alcance; ``None`` nos outros."""
+        subdividir = self.busca.subdividir_dia
+        if subdividir is None or not self._subdivide(total):
+            return None
+        return subdividir(self._dia(janela), primeira, self._pedir)
 
     def _subdivide(self, total: int) -> bool:
         """Se o dia de ``total`` resultados, acima do alcance, é baixado pelas listas de ``busca.subdividir_dia``."""
@@ -534,7 +566,7 @@ class _Coleta(Generic[_Pagina]):
             if nova and busca.anunciar_divisao:
                 anunciar_divisao(busca, total)
         elif not filhas and busca.passa_do_alcance(total) and not subdividida:
-            self.dias_cortados.append((fechar_janela(janela, busca.piso)[0], total, ""))
+            self.dias_cortados.append((self._dia(janela), total, ""))
         if nova:
             onde = f"da janela de {busca.rotulo} de {janela[0]} a {janela[1]}"
             self._atualizar_total(_chave(janela), onde, total, limpar_subpartes=True)
@@ -580,6 +612,9 @@ class _Coleta(Generic[_Pagina]):
     def _avisar_dias_cortados(self) -> None:
         if self.dias_cortados:
             avisar(aviso_dos_dias_cortados(self.busca, sorted(self.dias_cortados)))
+        if self.fora_das_listas:
+            fora = sorted(self.fora_das_listas, key=lambda falta: (falta[0], falta[2]))  # n pode ser None
+            avisar(aviso_dos_fora_das_listas(self.busca, fora))
 
     def _somar(self, total: int) -> None:
         """Soma o total da janela baixada; levanta se as janelas passam do dobro da busca dividida."""
@@ -622,55 +657,80 @@ class _Coleta(Generic[_Pagina]):
         A janela sem índice (``listas_da_janela``) tem as listas registradas só quando foi subdividida.
         """
         chave = _chave(janela)
-        nomes = retomada.filhas(chave)
+        com_listas = self.busca.listas_da_janela is not None or self._subdivide(total)
+        nomes = retomada.filhas(chave) if com_listas else None
         if nomes is None and self.busca.listas_da_janela is None:
             nomes = [None]
         if nomes is None:
             return False
-        completas = [
-            completa for nome in nomes
-            if (completa := self._completa(chave if nome is None else f"{chave}/{nome}")) is not None
-        ]
-        if len(completas) < len(nomes):
-            return False
+        completas = []
+        for nome in nomes:
+            completa = self._completa(chave if nome is None else f"{chave}/{nome}")
+            if completa is None:
+                return False
+            completas.append(completa)
         self._somar(total)
         subdividida = self._subdivide(total) and nomes != [None]
+        rotulos = self._restaurar_subdivisao(retomada, janela) if subdividida else {}
         for nome, completa in zip(nomes, completas, strict=True):
             self.soma_das_listas += completa[0]
             self.chaves.atuais.update(completa[1])
             if subdividida:
-                self._cortar_lista(janela, completa[0], repr(nome))
+                self._cortar_lista(janela, completa[0], rotulos.get(str(nome), repr(nome)))
                 self.chaves.fechar_janela()
         self.chaves.fechar_janela()
         return True
 
+    def _restaurar_subdivisao(self, retomada: Retomada, janela: IntervaloDeDatas) -> dict[str, str]:
+        """Os rótulos das listas do dia subdividido e o que ficou fora delas, como a sessão que o baixou anotou."""
+        anotacao = retomada.anotacao(_chave(janela))
+        if not isinstance(anotacao, dict):
+            return {}
+        self.fora_das_listas.extend((self._dia(janela), n, nome) for nome, n in anotacao.get("fora", []))
+        return dict(anotacao.get("rotulos", {}))
+
+    def _dia(self, janela: IntervaloDeDatas) -> date:
+        """O dia da janela de um dia só (a que sozinha passa do alcance)."""
+        return fechar_janela(janela, self.busca.piso)[0]
+
     def _cortar_lista(self, janela: IntervaloDeDatas, total: int, rotulo: str) -> None:
         """A lista do dia subdividido que ainda passa do alcance vai, com o ``rotulo``, para o aviso do fim."""
         if self.busca.passa_do_alcance(total):
-            self.dias_cortados.append((fechar_janela(janela, self.busca.piso)[0], total, rotulo))
+            self.dias_cortados.append((self._dia(janela), total, rotulo))
 
     def _baixar_janela(
-        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int,
-        subdivisao: list[Callable[[int], _Pagina]] | None = None,
+        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int
     ) -> None:
-        """A janela já é a lista, a primeira página é o índice das listas a pedir, ou o dia foi subdividido.
-
-        As listas da ``subdivisao`` (``busca.subdividir_dia``) não repetem item
-        entre si, e a que passa do alcance vai para o aviso dos dias cortados.
-        """
+        """A janela já é a lista, ou a primeira página é o índice das listas a pedir."""
         chave = _chave(janela)
         indice = self.busca.listas_da_janela
-        listas = subdivisao if subdivisao is not None else indice(primeira) if indice is not None else None
+        listas = indice(primeira) if indice is not None else None
         if listas is None:
             if indice is not None and self.retomada is not None:
                 self.retomada.registrar_filhas([None], janela=chave)
             self._visitar_lista(janela, buscar, chave, (primeira, total))
             return
         for lista in _listas_do_indice(self.busca, listas, self.retomada, chave):
+            self._lista_do_indice(janela, lista, varias=len(listas) > 1)
+
+    def _baixar_subdivisao(self, janela: IntervaloDeDatas, subdivisao: Subdivisao[_Pagina]) -> None:
+        """As listas do dia subdividido (``busca.subdividir_dia``), sem repetir item entre elas.
+
+        A que passa do alcance vai para o aviso dos dias cortados, e o que
+        ficou fora delas, para o aviso do fim; a pasta anota os dois para a retomada.
+        """
+        chave = _chave(janela)
+        fora = [(item.nome, item.n) for item in subdivisao.fora]
+        listas = subdivisao.listas
+        self.fora_das_listas.extend((self._dia(janela), n, nome) for nome, n in fora)
+        indice = list(_listas_do_indice(self.busca, listas, self.retomada, chave))
+        if self.retomada is not None:
+            rotulos = {lista.chave: lista.contexto.nome for lista in indice}
+            self.retomada.anotar({"rotulos": rotulos, "fora": fora}, janela=chave)
+        for lista in indice:
             total_da_lista = self._lista_do_indice(janela, lista, varias=len(listas) > 1)
-            if subdivisao is not None:
-                self._cortar_lista(janela, total_da_lista, lista.contexto.nome)
-                self.chaves.fechar_janela()
+            self._cortar_lista(janela, total_da_lista, lista.contexto.nome)
+            self.chaves.fechar_janela()
 
     def _lista_do_indice(self, janela: IntervaloDeDatas, lista: _Lista[_Pagina], *, varias: bool) -> int:
         """Baixa a lista do índice que falta na pasta, ou incorpora a já completa; devolve o total dela."""

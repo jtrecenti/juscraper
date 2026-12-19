@@ -8,8 +8,9 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
+from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
+from .parse import RESPOSTA as _RESPOSTA
 from .parse import cjsg_parse_manager
 from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from .subdivisao import subdivisor
@@ -32,10 +33,6 @@ CJSG_HEADERS = {
     "Referer": SITE_URL + "/",
     "Origin": SITE_URL,
 }
-
-
-# Onde a resposta traz a contagem, os itens e o id de cada item.
-_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:

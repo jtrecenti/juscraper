@@ -11,6 +11,7 @@ em ``"<código> - <nome em minúsculas>"``. Só o teto é do teste.
 """
 import functools
 import json
+import warnings
 from collections import Counter
 from datetime import date
 
@@ -18,9 +19,11 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from juscraper.courts.tjpa.subdivisao import pedacos_do_dia
+from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia, subdivisor
+from juscraper.utils.busca_com_teto import ForaDasListas
 from tests._helpers import PortalComTeto, load_sample
 
 HOJE = "2026-12-18"
@@ -155,23 +158,49 @@ def _pagina(total: int, **facetas: list[tuple[str, int]]) -> dict:
     }}}
 
 
-def test_classes_que_a_faceta_nao_traz_saem_com_aviso_e_numero():
-    """A faceta de classes traz só as 10 mais frequentes: o que fica fora dela é avisado com o número."""
+def test_classes_que_a_faceta_nao_traz_ficam_fora_das_listas_com_o_numero():
+    """A faceta de classes traz só as 10 mais frequentes: o que fica fora dela vai, com o número, para o aviso do fim.
+
+    Classes de códigos diferentes com o mesmo nome viram um pedaço só, com as contagens somadas: o filtro
+    compara o nome.
+    """
     primeira = _pagina(10, relatores=[("X", 12), ("Y", 3)])
-    do_relator = _pagina(10, relatores=[("X", 12)], orgaosJulgadores=[("O", 12)], classes=[("1 - a", 6), ("2 - b", 5)])
+    do_relator = _pagina(
+        10, relatores=[("X", 12)], orgaosJulgadores=[("O", 12)], classes=[("1 - a", 4), ("3 - a", 2), ("2 - b", 5)]
+    )
     pedidos: list[InputCJSGTJPA] = []
 
     def pedir(filtros: InputCJSGTJPA) -> dict:
         pedidos.append(filtros)
         return do_relator
 
-    with pytest.warns(UserWarning, match=r"1970-01-01.*1 decisões de relator=X não foram baixadas.*por classe"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         pedacos = pedacos_do_dia(InputCJSGTJPA(pesquisa=""), date(1970, 1, 1), primeira, pedir=pedir, teto=10)
 
-    assert [(pedaco.filtros.relator, pedaco.filtros.classe, pedaco.contagem) for pedaco in pedacos] == [
+    assert pedacos[0] == ForaDasListas("relator=X", 1)
+    assert [
+        (pedaco.filtros.relator, pedaco.filtros.classe, pedaco.contagem)
+        for pedaco in pedacos[1:] if isinstance(pedaco, Pedaco)
+    ] == [
         ("X", "a", 6), ("X", "b", 5), ("Y", None, 3)
     ]
     assert [filtros.relator for filtros in pedidos] == ["X"]
+
+
+def test_lista_que_o_portal_nao_filtra_levanta():
+    """Se o portal ignorar o filtro, a lista contada pela faceta volta com o dia inteiro: a coleta levanta."""
+    primeira = _pagina(10, relatores=[("X", 6), ("Y", 4)])
+    dia_inteiro = _pagina(10)
+
+    def pedir_pagina(_filtros: InputCJSGTJPA, _pagina_1based: int) -> dict:
+        return dia_inteiro
+
+    subdividir = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)
+    listas = subdividir(date(1970, 1, 1), primeira, lambda buscar, pagina: buscar(pagina))
+
+    with pytest.raises(PaginaInesperadaError, match=r"'relator=X'.*6 decisões.*voltou 10"):
+        listas.listas[0](1)
 
 
 def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
@@ -184,5 +213,7 @@ def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
     pedacos = pedacos_do_dia(InputCJSGTJPA(pesquisa=""), date(1970, 1, 1), primeira, pedir=nao_pede, teto=10_000)
 
     assert len(pedacos) == 1
-    assert pedacos[0].pagina is primeira
-    assert pedacos[0].filtros.data_julgamento_inicio == pedacos[0].filtros.data_julgamento_fim == _DIA
+    pedaco = pedacos[0]
+    assert isinstance(pedaco, Pedaco)
+    assert pedaco.pagina is primeira
+    assert pedaco.filtros.data_julgamento_inicio == pedaco.filtros.data_julgamento_fim == _DIA

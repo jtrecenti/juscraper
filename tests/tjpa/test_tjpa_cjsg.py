@@ -10,7 +10,8 @@ import requests
 from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import _RESPOSTA, MAX_RESULTS, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from juscraper.courts.tjpa.subdivisao import pedacos_do_dia
+from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia
+from juscraper.utils.busca_com_teto import ForaDasListas
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests.fixtures.capture._util import request_fn_da_sessao
@@ -167,15 +168,17 @@ def test_dia_1970_subdividido_em_pedacos_abaixo_do_teto():
     primeira = pedir(inp.model_copy(update=_DIA_1970))
     relatores = primeira["data"]["facets"]["relatores"]
 
-    with warnings.catch_warnings(record=True) as avisos:
-        warnings.simplefilter("always")
-        pedacos = pedacos_do_dia(inp, date(1970, 1, 1), primeira, pedir=pedir, teto=MAX_RESULTS)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        itens = pedacos_do_dia(inp, date(1970, 1, 1), primeira, pedir=pedir, teto=MAX_RESULTS)
+    pedacos = [item for item in itens if isinstance(item, Pedaco)]
+    fora = [item for item in itens if isinstance(item, ForaDasListas)]
 
     assert primeira["data"]["excedeuLimiteTecnico"] is True
     assert len(pedidos) <= 10
     assert all(pedaco.contagem is not None and pedaco.contagem < MAX_RESULTS for pedaco in pedacos)
-    # A classe deixa de fora poucas decisões (as de fora das 10 classes mais frequentes, 21 em 18/12/2026), com aviso.
-    assert all("não foram baixadas" in str(aviso.message) for aviso in avisos)
+    # A classe deixa de fora poucas decisões (as de fora das 10 classes mais frequentes, 21 em 18/12/2026).
+    assert all(item.n is not None and item.n < 1_000 for item in fora)
     soma = sum(pedaco.contagem or 0 for pedaco in pedacos)
     assert soma > 100_000
     assert soma >= 0.999 * sum(relator["count"] for relator in relatores)

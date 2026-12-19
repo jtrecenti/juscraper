@@ -1,12 +1,14 @@
 """Os avisos da divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
 
 O da primeira divisão, com o total da busca e as requisições da coleta que
-começa, e o do fim da coleta, com os dias que sozinhos passam do alcance.
+começa, e os do fim da coleta: os dias que sozinhos passam do alcance e o que
+ficou fora das listas de um dia subdividido.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from datetime import date
 
 from juscraper.core.avisos import avisar, listar_com_resto
@@ -54,7 +56,7 @@ def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> st
     listados = listar_com_resto(
         [f"{dia}{_da_lista(lista)} ({busca.descrever(total)})" for dia, total, lista in cortes[:_DIAS_NO_AVISO]],
         len(cortes),
-        _n_cortes if any(lista for _, _, lista in cortes) else _n_dias,
+        _n_do_resto(cortes[_DIAS_NO_AVISO:]),
     )
     n_dias = len({dia for dia, _, _ in cortes})
     dias = [(dia, total) for dia, total, _ in cortes]
@@ -78,6 +80,34 @@ def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> st
     )
 
 
+#: O que ficou fora das listas de um dia subdividido: a data, quantos (``None`` se o portal não diz) e onde estavam.
+FaltaNoDia = tuple[date, int | None, str]
+
+
+def aviso_dos_fora_das_listas(busca: BuscaComTeto, faltas: list[FaltaNoDia]) -> str:
+    """O aviso das ``faltas`` (em ordem): resultados que nenhuma lista do dia subdividido alcança."""
+    listados = listar_com_resto(
+        [f"{dia} em {onde!r} ({_quantos(n)})" for dia, n, onde in faltas[:_DIAS_NO_AVISO]],
+        len(faltas),
+        _n_cortes,
+    )
+    contados = [n for _, n, _ in faltas if n is not None]
+    pelo_menos = "pelo menos " if len(contados) < len(faltas) else ""
+    soma = sum(contados)
+    resultados = "1 resultado não foi baixado" if soma == 1 and not pelo_menos else (
+        f"{pelo_menos}{soma} resultados não foram baixados"
+    )
+    return (
+        f"{busca.tribunal}: {resultados} dos dias acima do teto divididos em listas: a contagem do portal "
+        f"por um filtro só traz os valores mais frequentes, e os demais ficaram fora das listas: {listados}. "
+        "Restrinja a busca por outro filtro para alcançá-los."
+    )
+
+
+def _quantos(n: int | None) -> str:
+    return "número desconhecido" if n is None else str(n)
+
+
 def _da_lista(lista: str) -> str:
     return f", na lista {lista}" if lista else ""
 
@@ -88,3 +118,13 @@ def _n_dias(n: int) -> str:
 
 def _n_cortes(n: int) -> str:
     return "1 lista" if n == 1 else f"{n} listas"
+
+
+def _n_do_resto(resto: list[DiaCortado]) -> Callable[[int], str]:
+    """A unidade do "e mais N" dos cortes que não couberam no aviso: dias, listas de um dia subdividido ou ambos."""
+    com_lista = {bool(lista) for _, _, lista in resto}
+    if com_lista == {True}:
+        return _n_cortes
+    if com_lista == {False}:
+        return _n_dias
+    return lambda n: f"{n} dias ou listas"

@@ -56,6 +56,6 @@ def test_modulo_do_aviso_ignorado_nao_carrega_o_client():
     )
 
 
-def test_prova_o_client_carrega_outros_modulos():
-    """Prova do gate: o client do TJPA, no lugar do módulo de exceções, reprovaria."""
-    assert "juscraper.courts.tjpa.download" in _carregados_alem_dos_pacotes("juscraper.courts.tjpa.client")
+def test_prova_um_modulo_com_imports_reprova():
+    """Prova do gate: os schemas do TJPA (import mais leve que o client), no lugar das exceções, reprovariam."""
+    assert "juscraper.schemas.cjsg" in _carregados_alem_dos_pacotes("juscraper.courts.tjpa.schemas")

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.utils.busca_com_teto import ForaDasListas, Subdivisao
 from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_dividindo_por_data
 from juscraper.utils.pagination import Retomada, tabela_da_retomada
 from tests._helpers import relogio_do_intervalo
@@ -35,6 +36,9 @@ class _Portal:
         self.pedidos: list[tuple] = []
         self.falhar_em: tuple | None = None
         self.subdivisoes = 0
+        #: O que a subdivisão diz ter ficado fora das listas, e o prefixo do nome delas.
+        self.fora: list[ForaDasListas] = []
+        self.nome = "grupo"
 
     def _servir(self, chave: tuple, filtro, pagina: int) -> dict:
         self.pedidos.append((*chave, pagina))
@@ -52,13 +56,16 @@ class _Portal:
     def do_grupo(self, dia: date, grupo: str, pagina: int) -> dict:
         return self._servir((dia, grupo), lambda item: item["data"] == dia and grupo in item["grupos"], pagina)
 
-    def subdividir(self, dia: date, primeira: dict, pedir) -> list:
+    def subdividir(self, dia: date, primeira: dict, pedir) -> Subdivisao[dict]:
         """Um grupo por lista; o grupo "c" é contado pelo ``pedir`` da coleta antes de virar lista."""
         self.subdivisoes += 1
         assert primeira["total"] > TETO
         pedir(functools.partial(self.do_grupo, dia, "c"), 1)
         grupos = sorted({grupo for item in self.itens if item["data"] == dia for grupo in item["grupos"]})
-        return [ListaDoIndice(f"grupo={grupo}", functools.partial(self.do_grupo, dia, grupo)) for grupo in grupos]
+        listas = [
+            ListaDoIndice(f"{self.nome}={grupo}", functools.partial(self.do_grupo, dia, grupo)) for grupo in grupos
+        ]
+        return Subdivisao(listas, self.fora)
 
     def busca(self, *, sleep_time: float = 0.0, subdividir: bool = True) -> BuscaComTeto[dict]:
         return BuscaComTeto(
@@ -192,3 +199,36 @@ def test_retomada_do_dia_subdividido_interrompido_pede_so_as_listas_que_faltam(t
     assert [pedido for pedido in portal.pedidos if pedido[1] in {"a", "b"}] == [
         (CHEIO, "b", 1), (CHEIO, "b", 2), (CHEIO, "b", 3)
     ]
+
+
+def test_o_que_fica_fora_das_listas_vai_para_o_aviso_do_fim_e_volta_na_retomada(tmp_path):
+    """O que nenhuma lista alcança não para a coleta: vai para um aviso no fim, que a retomada repete."""
+    itens = _itens({"a": 4, "b": 5})
+    portal = _Portal(itens)
+    portal.fora = [ForaDasListas("grupo=z", 3), ForaDasListas("grupo=y", None)]
+    fim = rf"TJXX: pelo menos 3 resultados não foram baixados .*: {CHEIO} em 'grupo=y' \(número desconhecido\), "
+    fim += rf"{CHEIO} em 'grupo=z' \(3\)\."
+    with pytest.warns(UserWarning, match=fim):
+        primeira = _na_pasta(tmp_path, portal)
+
+    portal = _Portal(itens)
+    with pytest.warns(UserWarning, match=fim):
+        segunda = _na_pasta(tmp_path, portal)
+
+    assert portal.subdivisoes == 0
+    assert sorted(map(str, segunda["id"])) == sorted(map(str, primeira["id"])) == sorted(str(i["id"]) for i in itens)
+
+
+def test_retomada_descarta_as_listas_que_a_nova_subdivisao_nao_traz(tmp_path):
+    """Se a subdivisão muda entre as sessões, as páginas das listas antigas saem da pasta: repetiriam as novas."""
+    itens = _itens({"a": 4, "b": 5})
+    portal = _Portal(itens)
+    portal.falhar_em = (CHEIO, "b", 2)
+    with pytest.raises(ColetaParcialError):
+        _na_pasta(tmp_path, portal)
+
+    portal = _Portal(itens)
+    portal.nome = "outro"
+    df = _na_pasta(tmp_path, portal)
+
+    assert sorted(map(str, df["id"])) == sorted(str(item["id"]) for item in itens)

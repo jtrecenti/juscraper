@@ -601,6 +601,14 @@ class Retomada:
         linha = self._ler_parte(janela)
         return None if linha is None or linha[3] is None else json.loads(linha[3])
 
+    def anotar(self, valor: object, *, janela: str | None = None) -> None:
+        """Grava ``valor`` (JSON) como a anotação desta parte (ou ``janela``), lida por :meth:`anotacao`."""
+        self._estado.gravar_meta(**{f"anotacao:{self._chave(janela)}": valor})
+
+    def anotacao(self, janela: str | None = None) -> object:
+        """A anotação gravada por :meth:`anotar` nesta parte (ou ``janela``); ``None`` sem ela."""
+        return self._estado.ler_meta(f"anotacao:{self._chave(janela)}")
+
     def registrar_filhas(self, filhas: list[str | None], *, janela: str | None = None) -> None:
         """Registra as listas do índice ou janelas filhas desta parte (ou ``janela``)."""
         chave = self._chave(janela)

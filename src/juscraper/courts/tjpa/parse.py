@@ -2,6 +2,7 @@
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.utils.pagination import RespostaJson
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
@@ -32,6 +33,8 @@ def _extract_assuntos(assuntos: object) -> object:
 #: Como o índice do portal grava a data que falta: a época Unix. A mesma ausência vem também como ``null``
 #: (18/12/2026), e o filtro de data conta as duas em 01/01/1970. Nenhuma decisão do índice é de 1970.
 DATA_AUSENTE = "1970-01-01"
+#: Onde a resposta do BFF traz a contagem, os itens e o id de cada item (download e subdivisão do dia).
+RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def _data(item: dict, campo: str) -> object:

@@ -98,7 +98,8 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                   cada um caber no teto. O pedaço que nenhum desses filtros
                   parte vem até 10.000 decisões, com ``UserWarning``, e as
                   decisões das classes que a contagem do portal não traz (só
-                  as 10 mais frequentes) ficam de fora, com outro. Ficam
+                  as 10 mais frequentes) ficam de fora, com outro, ao fim da
+                  coleta. Ficam
                   fora de toda janela a decisão sem data de julgamento e a
                   datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
                   aviso, porque a contagem no teto não permite conferir a soma

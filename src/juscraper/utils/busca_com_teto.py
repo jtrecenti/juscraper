@@ -8,8 +8,8 @@ de onde estes nomes também se importam.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Hashable, Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -39,6 +39,25 @@ def partes_do_corte(total: int, alcance: int) -> int:
     :class:`BuscaComTeto` e à coleta do eproc do TJSP.
     """
     return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * alcance))))
+
+
+@dataclass(frozen=True)
+class ForaDasListas:
+    """Resultados do dia subdividido que nenhuma lista alcança (``BuscaComTeto.subdividir_dia``).
+
+    ``nome`` diz o pedaço de onde eles faltam, e ``n``, quantos são (``None`` quando o portal não diz).
+    """
+
+    nome: str
+    n: int | None
+
+
+@dataclass(frozen=True)
+class Subdivisao(Generic[_Pagina]):
+    """O que ``BuscaComTeto.subdividir_dia`` devolve: as listas do dia e o que nenhuma delas alcança."""
+
+    listas: Sequence[Callable[[int], _Pagina]]
+    fora: list[ForaDasListas] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -120,14 +139,17 @@ class BuscaComTeto(Generic[_Pagina]):
             filtros: ``subdividir_dia(dia, primeira, pedir)`` recebe o dia que
             sozinho passa do alcance na divisão e a página 1 dele, e devolve as
             listas que o cobrem, cada uma a busca do dia restrita por outros
-            filtros (:class:`ListaDoIndice`, como em ``listas_da_janela``).
+            filtros (:class:`ListaDoIndice`, como em ``listas_da_janela``), e
+            os resultados que nenhuma lista alcança (:class:`ForaDasListas`).
             ``pedir(buscar, pagina)`` faz o pedido de que a subdivisão precisa
             para contar um pedaço, com a pausa da coleta. As listas são
             baixadas e conferidas como as do índice; o item que reaparece numa
             lista seguinte do mesmo dia sai dela, e a lista que ainda passa do
             alcance é baixada até ele e vai, com o nome, para o aviso dos dias
-            cortados. ``None`` quando o dia não se subdivide (TJPA: por origem,
-            relator, órgão julgador e classe, com as contagens das facetas).
+            cortados. Os :class:`ForaDasListas` saem noutro aviso ao fim da
+            coleta, também na retomada. ``None`` quando o dia não se subdivide
+            (TJPA: por origem, relator, órgão julgador e classe, com as
+            contagens das facetas).
         recusas: As exceções com que o portal recusa a busca, que no laço
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
@@ -153,7 +175,7 @@ class BuscaComTeto(Generic[_Pagina]):
     nota_da_divisao: str = ""
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
-    subdividir_dia: Callable[[date, _Pagina, PedirDaColeta[_Pagina]], list[Callable[[int], _Pagina]]] | None = None
+    subdividir_dia: Callable[[date, _Pagina, PedirDaColeta[_Pagina]], Subdivisao[_Pagina]] | None = None
     recusas: tuple[type[Exception], ...] = ()
 
     def __post_init__(self) -> None:
