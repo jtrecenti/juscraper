@@ -24,6 +24,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.html import css_first, parse_html
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
@@ -70,13 +71,17 @@ from tests._amostras_de_falha import (
 LOG = logging.getLogger("juscraper.testes.matriz")
 
 
-def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
-    """O pedido de uma página do ``cjpg``: só ``requests.RequestException`` é capturada, e a que propaga sobe.
+_CAPTURADAS_NA_PAGINA_DO_CJPG = (requests.RequestException, CompressaoNaoSuportadaError)
+"""O que o pedido de uma página do ``cjpg`` captura: a falha de transporte e a compressão que não descomprime."""
 
-    A capturada que não propaga é tentada de novo pela regra própria (D5),
+
+def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
+    """O pedido de uma página do ``cjpg``: só o que :data:`_CAPTURADAS_NA_PAGINA_DO_CJPG` lista é capturado.
+
+    A capturada que propaga sobe; a que não propaga é tentada de novo pela regra própria (D5),
     subconjunto de :func:`repetir_resolve`.
     """
-    if falha_propaga(exc) or not isinstance(exc, requests.RequestException):
+    if falha_propaga(exc) or not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
         return SOBE
     return esperado_na_tentativa_imediata(exc)
 
@@ -153,7 +158,7 @@ def _pagina_do_cjpg(exc: BaseException, _request: pytest.FixtureRequest, _monkey
     try:
         _pedir_pagina(sessao, "https://esaj.exemplo/cjpg", 1, IntervaloEntrePedidos(), 0.0)
     except BaseException as erro:
-        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, requests.RequestException):
+        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
             return SOBE
         if erro is exc and falha_propaga(exc):
             return SOBE

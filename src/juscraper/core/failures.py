@@ -134,6 +134,15 @@ resultado como se fosse completo. É passageiro: repetir pode trazer a
 resposta inteira.
 """
 
+MOTIVO_COMPRESSAO_NAO_SUPORTADA = "compressao_nao_suportada"
+"""A resposta veio comprimida numa codificação que a instalação não descomprime (``br`` sem o brotli, por exemplo).
+
+É o motivo de :class:`~juscraper.core.http.CompressaoNaoSuportadaError`. Sem
+ele, o corpo comprimido seria lido como texto e a linha sairia
+``resposta_inesperada``, sem dizer a causa. Instalar o pacote que a mensagem
+indica e pedir de novo só as linhas que falharam resolve.
+"""
+
 MOTIVOS_FALHA: tuple[str, ...] = (
     "http_<status>",
     "retry_esgotado_<status>",
@@ -150,6 +159,7 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_LIMITE_DE_REQUISICOES,
     MOTIVO_ERRO_DE_GRAVACAO,
     MOTIVO_RESPOSTA_PARCIAL,
+    MOTIVO_COMPRESSAO_NAO_SUPORTADA,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
 
