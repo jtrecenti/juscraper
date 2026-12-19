@@ -5,12 +5,12 @@ endpoint entra, sai ou vira stub, ``test_documentacao_em_dia`` reprova até o
 script ser rodado de novo.
 """
 
-import importlib
 import json
 from pathlib import Path
 
 import pytest
 
+from tests._helpers import classe_da_sigla
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -113,12 +113,13 @@ def test_e_stub(nome, esperado):
 
 
 def test_auxiliares_existem():
-    """Nome da lista única de auxiliares que nenhum raspador registrado tem mais sai da lista."""
-    raspadores = [
-        getattr(importlib.import_module(modulo), nome)
-        for modulo, nome in (caminho.split(":") for caminho in tabela_cobertura.REGISTRO.values())
-    ]
-    sobram = {nome for nome in tabela_cobertura.AUXILIARES if not any(hasattr(r, nome) for r in raspadores)}
+    """Nome da lista única de auxiliares que nenhum raspador registrado implementa (fora stub) sai da lista."""
+    raspadores = [classe_da_sigla(sigla) for sigla in tabela_cobertura.REGISTRO]
+    sobram = {
+        nome
+        for nome in tabela_cobertura.AUXILIARES
+        if not any((m := getattr(r, nome, None)) is not None and not tabela_cobertura.e_stub(m) for r in raspadores)
+    }
     assert not sobram, f"AUXILIARES cita métodos que nenhum raspador tem (remover): {sorted(sobram)}"
 
 

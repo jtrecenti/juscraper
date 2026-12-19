@@ -33,8 +33,6 @@ from tests._tooling import carregar_script
 _TABELA_COBERTURA = carregar_script(
     "tabela_cobertura", Path(__file__).resolve().parents[2] / "scripts" / "tabela_cobertura.py"
 )
-#: A lista unica de metodos auxiliares, de ``scripts/tabela_cobertura.py``.
-AUXILIARES: frozenset[str] = _TABELA_COBERTURA.AUXILIARES
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
@@ -42,6 +40,10 @@ _LOOKUP = (
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
+
+#: Downloads do documento de uma linha ja coletada: os unicos nomes de
+#: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
+DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_sentenca")
 
 #: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
 #: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
@@ -53,9 +55,7 @@ _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
     **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
-    **dict.fromkeys(
-        ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_sentenca"), _DOCUMENTO
-    ),
+    **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
 #: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.

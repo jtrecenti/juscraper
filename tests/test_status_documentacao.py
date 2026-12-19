@@ -15,17 +15,18 @@ import pytest
 from pydantic import ValidationError
 
 from juscraper import _SCRAPERS
+from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
 GERADOR = RAIZ / "scripts/gerar_status.py"
 MODULO = runpy.run_path(str(GERADOR))
-TABELA_COBERTURA = runpy.run_path(str(RAIZ / "scripts/tabela_cobertura.py"))
+TABELA_COBERTURA = carregar_script("tabela_cobertura", RAIZ / "scripts/tabela_cobertura.py")
 # Mesmo critério de stub da tabela de cobertura, para os dois inventários não divergirem nisso.
-e_stub = TABELA_COBERTURA["e_stub"]
+e_stub = TABELA_COBERTURA.e_stub
 # Métodos públicos que o registro deixa de fora por desenho: os auxiliares da tabela de
 # cobertura (configuração, autenticação, listas de valores dos filtros) e, só aqui, o
 # ``cjsg_ementa`` do TJTO, detalhe de um acórdão que o ``cjsg`` já listou.
-AUXILIARES = TABELA_COBERTURA["AUXILIARES"] | {"cjsg_ementa"}
+AUXILIARES = TABELA_COBERTURA.AUXILIARES | {"cjsg_ementa"}
 ETAPA = re.compile(r"(.+)_(download|parse)")
 
 

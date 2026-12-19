@@ -16,8 +16,7 @@ from __future__ import annotations
 from functools import cache
 
 from tests.schemas._registro import (
-    AUXILIARES,
-    FORA_DO_REGISTRO,
+    DOCUMENTOS,
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
     endpoints_publicos,
@@ -50,12 +49,11 @@ def test_mapa_sem_entradas_orfas():
 def test_fora_do_registro_ainda_existe():
     """Nome que nenhum raspador implementa sai da lista.
 
-    Os nomes que vem dos auxiliares de ``scripts/tabela_cobertura.py`` tem a mesma
-    conferencia em ``tests/test_tabela_cobertura.py``, que tambem ve os metodos de
-    ``juscraper.core`` (``set_verbose``).
+    So os :data:`DOCUMENTOS`: os demais nomes vem da lista de auxiliares de
+    ``scripts/tabela_cobertura.py``, que ``tests/test_tabela_cobertura.py`` confere.
     """
     existentes = {nome for cls in raspadores().values() for nome in metodos_publicos(cls)}
-    sobram = sorted(FORA_DO_REGISTRO.keys() - existentes - AUXILIARES)
+    sobram = sorted(set(DOCUMENTOS) - existentes)
     assert not sobram, f"Entradas de FORA_DO_REGISTRO sem metodo publico (remover): {sobram}"
 
 

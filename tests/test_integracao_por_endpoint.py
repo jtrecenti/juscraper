@@ -41,7 +41,7 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.schemas import DataJulgamentoMixin, SearchBase
-from tests._ast_do_pacote import Funcao
+from tests._ast_do_pacote import Funcao, nome_chamado, nome_de
 from tests._tooling import carregar_script
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
 
@@ -147,19 +147,36 @@ class _Auxiliares(NamedTuple):
     """As funções do módulo que define cada classe ou função: os nomes que o corpo dela enxerga."""
 
 
+def _importadas(corpo: list[ast.stmt], auxiliares: dict[str, _Escopo]) -> _Escopo:
+    """Funções de módulo de ``tests/_*.py`` que ``corpo`` importa pelo nome (``from tests._x import f``)."""
+    escopo: _Escopo = {}
+    for no in corpo:
+        if isinstance(no, ast.ImportFrom) and no.module and no.module.startswith("tests."):
+            funcoes = auxiliares.get(no.module.removeprefix("tests."), {})
+            for apelido in no.names:
+                escopo[apelido.asname or apelido.name] = funcoes.get(apelido.name, [])
+    return escopo
+
+
 @cache
 def _auxiliares(raiz_testes: Path) -> _Auxiliares:
-    classes: dict[str, ast.ClassDef] = {}
+    corpos = {
+        arquivo.stem: ast.parse(arquivo.read_text(encoding="utf-8")).body
+        for arquivo in sorted(raiz_testes.glob("_*.py"))
+    }
     funcoes: dict[str, _Escopo] = {}
+    for nome, corpo in corpos.items():
+        _indexar(funcoes.setdefault(nome, {}), corpo)
+    classes: dict[str, ast.ClassDef] = {}
     escopo_de: dict[ast.AST, _Escopo] = {}
-    for arquivo in sorted(raiz_testes.glob("_*.py")):
-        corpo = ast.parse(arquivo.read_text(encoding="utf-8")).body
-        escopo: _Escopo = {}
-        _indexar(escopo, corpo)
-        funcoes[arquivo.stem] = escopo
-        definicoes = [no for no in corpo if isinstance(no, ast.ClassDef)] + [f for fs in escopo.values() for f in fs]
-        escopo_de |= dict.fromkeys(definicoes, escopo)
-        classes |= {no.name: no for no in definicoes if isinstance(no, ast.ClassDef)}
+    for nome, corpo in corpos.items():
+        proprias = [funcao for lista in funcoes[nome].values() for funcao in lista]
+        # O módulo enxerga também o que importa de outro ``tests/_*.py``, depois de indexadas as próprias.
+        escopo = {chave: list(lista) for chave, lista in funcoes[nome].items()}
+        _juntar(escopo, _importadas(corpo, funcoes))
+        do_modulo = [no for no in corpo if isinstance(no, ast.ClassDef)]
+        escopo_de |= dict.fromkeys([*do_modulo, *proprias], escopo)
+        classes |= {no.name: no for no in do_modulo}
     return _Auxiliares(classes, funcoes, escopo_de)
 
 
@@ -184,19 +201,8 @@ def _testes_da_classe(
             yield no, escopo
 
 
-def _importadas(modulo: _Modulo, auxiliares: _Auxiliares) -> _Escopo:
-    """Funções de módulo de ``tests/_*.py`` que ``modulo`` importa pelo nome (``from tests._x import f``)."""
-    escopo: _Escopo = {}
-    for no in modulo.arvore.body:
-        if isinstance(no, ast.ImportFrom) and no.module and no.module.startswith("tests."):
-            funcoes = auxiliares.funcoes.get(no.module.removeprefix("tests."), {})
-            for apelido in no.names:
-                _juntar(escopo, {apelido.asname or apelido.name: funcoes.get(apelido.name, [])})
-    return escopo
-
-
 class _Ligado(NamedTuple):
-    """Método ligado passado como valor: ``scraper.cjsg`` ou ``partial(scraper.cjsg, campo=...)``."""
+    """Método ligado passado como valor: ``partial(scraper.cjsg, campo=...)``."""
 
     metodo: str
     argumentos: frozenset[str]
@@ -213,15 +219,9 @@ def _valor(no: ast.expr | None, valores: dict[str, _Valor]) -> _Valor | None:
         return no.value
     if isinstance(no, ast.Name):
         return valores.get(no.id)
-    if isinstance(no, ast.Attribute):
-        return _Ligado(no.attr, frozenset())
-    if isinstance(no, ast.Call) and _nome(no.func) == "partial" and no.args and isinstance(no.args[0], ast.Attribute):
+    if isinstance(no, ast.Call) and nome_chamado(no) == "partial" and no.args and isinstance(no.args[0], ast.Attribute):
         return _Ligado(no.args[0].attr, frozenset(_argumentos_nomeados(no, valores)))
     return None
-
-
-def _nome(no: ast.expr) -> str | None:
-    return no.id if isinstance(no, ast.Name) else no.attr if isinstance(no, ast.Attribute) else None
 
 
 def _argumentos_nomeados(chamada: ast.Call, valores: dict[str, _Valor]) -> Iterator[str]:
@@ -253,13 +253,16 @@ def _chamadas_de(chamada: ast.Call, valores: dict[str, _Valor]) -> set[tuple[str
     return {(metodo, None)} | {(metodo, nome) for nome in ja_postos | set(_argumentos_nomeados(chamada, valores))}
 
 
-def _ligar(definicao: Funcao, chamada: ast.Call, valores: dict[str, _Valor], *, pelo_objeto: bool) -> _Ligacoes:
+def _recebe_o_objeto(definicao: Funcao) -> bool:
+    """Método de instância ou de classe: o primeiro parâmetro, ``self`` ou ``cls``, não vem na chamada."""
+    posicionais = [*definicao.args.posonlyargs, *definicao.args.args]
+    return bool(posicionais) and posicionais[0].arg in ("self", "cls")
+
+
+def _ligar(definicao: Funcao, chamada: ast.Call, valores: dict[str, _Valor]) -> _Ligacoes:
     """Os parâmetros de ``definicao`` com o que a guarda sabe dos argumentos que ``chamada`` passa."""
     args = definicao.args
-    posicionais = [*args.posonlyargs, *args.args]
-    estatico = any(_nome(decorador) == "staticmethod" for decorador in definicao.decorator_list)
-    if pelo_objeto and not estatico:
-        posicionais = posicionais[1:]  # ``self.f(...)``: o ``self`` não vem na chamada
+    posicionais = [*args.posonlyargs, *args.args][_recebe_o_objeto(definicao) :]
     pares: list[tuple[str, ast.expr | None]] = []
     for parametro, argumento in zip(posicionais, chamada.args, strict=False):
         if isinstance(argumento, ast.Starred):
@@ -273,13 +276,17 @@ def _ligar(definicao: Funcao, chamada: ast.Call, valores: dict[str, _Valor], *, 
     return frozenset(ligacoes.items())
 
 
-def _alvos(chamada: ast.Call, escopo: _Escopo) -> list[tuple[Funcao, bool]]:
-    """Funções do escopo que ``chamada`` executa: ``f(...)`` e ``self.f(...)``/``cls.f(...)`` (com ``True``)."""
+def _alvos(chamada: ast.Call, escopo: _Escopo) -> list[Funcao]:
+    """Funções do escopo que ``chamada`` executa: a função em ``f(...)``, o método em ``self.f(...)``/``cls.f(...)``."""
     funcao = chamada.func
     if isinstance(funcao, ast.Name):
-        return [(definicao, False) for definicao in escopo.get(funcao.id, [])]
+        return [definicao for definicao in escopo.get(funcao.id, []) if not _recebe_o_objeto(definicao)]
     if isinstance(funcao, ast.Attribute) and isinstance(funcao.value, ast.Name) and funcao.value.id in ("self", "cls"):
-        return [(definicao, True) for definicao in escopo.get(funcao.attr, [])]
+        return [
+            definicao
+            for definicao in escopo.get(funcao.attr, [])
+            if _recebe_o_objeto(definicao) or any(nome_de(d) == "staticmethod" for d in definicao.decorator_list)
+        ]
     return []
 
 
@@ -291,7 +298,7 @@ def chamadas_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[tuple[str, 
     auxiliares = _auxiliares(raiz_testes)
     modulos = {arquivo: _Modulo(arquivo) for arquivo in sorted(pasta.rglob("*.py"))}
     for modulo in modulos.values():
-        _juntar(modulo.funcoes, _importadas(modulo, auxiliares))
+        _juntar(modulo.funcoes, _importadas(modulo.arvore.body, auxiliares.funcoes))
     testes: list[tuple[ast.AST, _Escopo]] = []
     for arquivo, modulo in modulos.items():
         # O módulo enxerga as próprias funções e as dos ``conftest.py`` do diretório dele para cima, até ``pasta``.
@@ -314,22 +321,17 @@ def chamadas_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[tuple[str, 
         vistos.add((atual, ligacoes))
         valores = dict(ligacoes)
         # A função de ``tests/_*.py`` enxerga as do módulo dela; as demais, o escopo de quem as usa.
+        escopo = auxiliares.escopo_de.get(atual, escopo)
         for filho in ast.walk(atual):
             if isinstance(filho, ast.Call):
                 chamadas |= _chamadas_de(filho, valores)
-                for definicao, pelo_objeto in _alvos(filho, escopo):
-                    ligadas = _ligar(definicao, filho, valores, pelo_objeto=pelo_objeto)
-                    fila.append((definicao, auxiliares.escopo_de.get(definicao, escopo), ligadas))
-        fila += [
-            (funcao, auxiliares.escopo_de.get(funcao, escopo), frozenset())
-            for nome in _nomes_usados(atual)
-            for funcao in escopo.get(nome, [])
-        ]
+                fila += [(definicao, escopo, _ligar(definicao, filho, valores)) for definicao in _alvos(filho, escopo)]
+        fila += [(funcao, escopo, frozenset()) for nome in _nomes_usados(atual) for funcao in escopo.get(nome, [])]
     return chamadas
 
 
 def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
-    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
+    """Métodos chamados no código que os testes ``integration`` de ``pasta`` executam."""
     return {metodo for metodo, _ in chamadas_ao_vivo(pasta, raiz_testes)}
 
 
@@ -516,6 +518,8 @@ def test_campos_que_nao_sao_de_selecao_existem():
 # Prova do detector, em diretórios montados no tmp_path.
 
 _AUXILIAR = '''
+from tests._outro import conferir_de_fora
+
 class ComumAoVivo:
     def test_herdado(self, scraper):
         scraper.metodo_herdado()
@@ -531,6 +535,7 @@ def conferir(scraper):
 
 def conferir_por_dentro(scraper):
     scraper.metodo_da_funcao()
+    conferir_de_fora(scraper)
 
 def nao_importada(scraper):
     scraper.metodo_nao_importado()
@@ -633,8 +638,10 @@ def test_detector_segue_a_classe_base_auxiliar_e_a_fixture_do_conftest(tmp_path)
 def test_detector_segue_as_funcoes_de_modulo_auxiliar(tmp_path):
     """A função de ``tests/_*.py`` conta quando o teste ao vivo a importa pelo nome ou herda a base que a chama.
 
-    Também a que ela chama no próprio módulo; a que o teste não importa nem a base chama não conta.
+    Também a que ela chama no próprio módulo ou importa de outro ``tests/_*.py``; a que o teste não importa nem a
+    base chama não conta.
     """
+    (tmp_path / "_outro.py").write_text("def conferir_de_fora(s):\n    s.metodo_de_outro_modulo()\n", encoding="utf-8")
     chamados = _detectar(
         tmp_path,
         test_a=(
@@ -644,7 +651,7 @@ def test_detector_segue_as_funcoes_de_modulo_auxiliar(tmp_path):
         ),
         test_c="import pytest\n@pytest.mark.integration\ndef test_c(s):\n    nao_importada(s)\n",
     )
-    assert {"metodo_da_funcao_da_base", "metodo_da_funcao"} <= chamados
+    assert {"metodo_da_funcao_da_base", "metodo_da_funcao", "metodo_de_outro_modulo"} <= chamados
     assert "metodo_nao_importado" not in chamados
 
 
@@ -665,18 +672,18 @@ def test_detector_segue_o_metodo_e_o_filtro_passados_a_funcao(tmp_path):
             "        self._contar(s, classe=2)\n"
             "        contar(s, orgao=3)\n"
         ),
-        # O método ligado que ninguém chama segue sem contar, como a referência sem chamada.
+        # O método ligado que ninguém chama e a referência sem ``partial`` seguem sem contar.
         test_b=(
-            "import pytest\nfrom functools import partial\n"
+            "import pytest\nfrom functools import partial\nfrom tests._auxiliar import conferir_filtro\n"
             + _MARCA
-            + "def test_b(s):\n    partial(s.outro, relator=1)\n"
+            + "def test_b(s):\n    partial(s.outro, relator=1)\n    conferir_filtro(s.outro, 'classe')\n"
         ),
     )
     assert {
         ("alvo", None), ("alvo", "janela"), ("alvo", "relator"), ("alvo", "count_only"), ("alvo", "classe"),
         ("contado", "orgao"),
     } <= chamadas
-    assert not {("outro", None), ("outro", "relator")} & chamadas
+    assert not {("outro", None), ("outro", "relator"), ("outro", "classe")} & chamadas
 
 
 def test_detector_conta_os_filtros_passados_ao_vivo(tmp_path):
