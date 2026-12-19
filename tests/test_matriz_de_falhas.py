@@ -466,7 +466,7 @@ def leituras_de_cause(arvores: Mapping[str, ast.Module]) -> set[str]:
 def test_cadeia_do_parcial_so_por_causa_original():
     """A falha original de um ``ColetaParcialError`` sai de ``causa_original``, nunca de ``erro.__cause__``.
 
-    O parcial de uma etapa que vira o de outra (o meio do TJPE, o alias do
+    O parcial de uma etapa que vira o de outra (o alias do
     DataJud, a pasta do Falcão, a janela do auto-chunk) tem outro parcial no
     ``__cause__``, e o parcial sem ``__cause__`` guarda a falha em
     ``falhas[0]``: a leitura de um nível só não acha o bloqueio nem a página

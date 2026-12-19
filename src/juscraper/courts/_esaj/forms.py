@@ -10,8 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .pessoas import JUIZES_PROLATORES_CJSG, RELATORES_CJSG
-from .selecao import COMARCAS_CJSG
+from .pessoas import COMARCAS_CJSG, JUIZES_PROLATORES_CJSG, RELATORES_CJSG
 
 if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro

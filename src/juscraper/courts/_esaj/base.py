@@ -56,7 +56,7 @@ from .parse import (
     cjsg_parse_manager,
     parse_arvore,
 )
-from .pessoas import JUIZES_PROLATORES_CJSG, RELATORES_CJSG, PopupDePessoas, listar_pessoas
+from .pessoas import ListasDosPopupsMixin
 from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
@@ -89,7 +89,7 @@ def _avisar_datas_fora_do_intervalo(
     )
 
 
-class EsajSearchScraper(HTTPScraper):
+class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
     """Shared scaffolding for eSAJ cjsg scrapers.
 
     Class attributes:
@@ -127,12 +127,6 @@ class EsajSearchScraper(HTTPScraper):
         "classes_2": "cjsg/classesTreeSelect.do?campoId=classes",
         "assuntos_2": "cjsg/assuntosTreeSelect.do?campoId=assuntos",
         "orgaos_2": "cjsg/secaoTreeSelect.do?campoId=secoes",
-    }
-
-    # Popups de pessoa do formulario, no padrao de TREE_ENDPOINTS (o cjpg acrescenta o de 1o grau).
-    POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
-        "relatores_2": RELATORES_CJSG,
-        "juizes_prolatores_2": JUIZES_PROLATORES_CJSG,
     }
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
@@ -350,8 +344,8 @@ class EsajSearchScraper(HTTPScraper):
                   do assunto. Backend: ``assuntosTreeSelection.values``
                   (CSV).
                 * ``comarca`` (int | str | list[int | str] | None): ID(s) da(s)
-                  comarca(s); com lista, as de qualquer uma. No TJMS e no TJSP,
-                  o ``id`` de nível 1 de ``listar_varas()``. Backend:
+                  comarca(s), a coluna ``id`` de :meth:`listar_comarcas`; com
+                  lista, as de qualquer uma. Backend:
                   ``dados.comarcas[<i>].cdComarca``.
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
                   interno(s) do órgão julgador. Backend:
@@ -743,38 +737,6 @@ class EsajSearchScraper(HTTPScraper):
             >>> orgaos = tjac.listar_orgaos(grau="2")
         """
         return self._listar_arvore(f"orgaos_{grau}")
-
-    def listar_relatores(self, *, grau: str = "2") -> "pd.DataFrame":
-        """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg` (popup "Relatores").
-
-        Args:
-            grau: ``"2"`` (cjsg, default) ou ``"1"``, os magistrados do ``relator``
-                do ``cjpg``, só nos tribunais com ``cjpg`` (TJSP e TJMS).
-
-        Raises:
-            ValueError: Quando ``grau`` não está disponível neste tribunal.
-
-        Returns:
-            Uma linha por pessoa, colunas ``id`` e ``nome``. No TJSP, o juiz
-                do Colégio Recursal tem linha própria ("- Colégio Recursal").
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> relatores = jus.scraper("tjsp").listar_relatores()
-        """
-        return listar_pessoas(self, f"relatores_{grau}")
-
-    def listar_juizes_prolatores(self) -> "pd.DataFrame":
-        """Lista os juízes de primeiro grau, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
-
-        Returns:
-            Uma linha por pessoa, colunas ``id`` e ``nome``.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> juizes = jus.scraper("tjsp").listar_juizes_prolatores()
-        """
-        return listar_pessoas(self, "juizes_prolatores_2")
 
     @staticmethod
     def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:

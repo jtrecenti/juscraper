@@ -1,8 +1,8 @@
-"""Captura dos samples dos popups de pessoa do eSAJ (relatores, juízes prolatores, magistrados).
+"""Captura dos samples dos popups do eSAJ (relatores, juízes prolatores, magistrados e comarcas).
 
 Cada tribunal grava ``pessoas/<lista>_min.html``, uma por chave de
-``POPUPS_DE_PESSOAS`` do raspador (``relatores_2`` e ``juizes_prolatores_2``
-nos seis; ``relatores_1``, o do ``cjpg``, no TJSP e no TJMS). A resposta é a
+``POPUPS_DE_PESSOAS`` do raspador (``relatores_2``, ``juizes_prolatores_2`` e
+``comarcas_2`` nos seis; ``relatores_1``, o do ``cjpg``, no TJSP e no TJMS). A resposta é a
 do ``spjGenericSearch.do`` com o nome vazio, a lista inteira, pedida como o
 raspador a pede (:mod:`juscraper.courts._esaj.pessoas`).
 

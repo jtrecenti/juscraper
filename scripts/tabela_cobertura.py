@@ -67,6 +67,7 @@ AUXILIARES = frozenset(
         "set_verbose",
         "listar_assuntos",
         "listar_classes",
+        "listar_comarcas",
         "listar_eleicoes",
         "listar_juizes_prolatores",
         "listar_normas",

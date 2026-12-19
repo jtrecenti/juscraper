@@ -182,7 +182,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     @property
     def ultima_pagina(self) -> int:
-        """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
+        """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
