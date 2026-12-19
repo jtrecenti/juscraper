@@ -664,7 +664,8 @@ class LoteRetomavel(NamedTuple):
     com os itens em outra ordem, ``normalizar`` o que tira da saída antes de
     compará-la à da coleta sem pasta, e ``conferir`` olha o que a pasta grava.
     ``interrupcao`` é a falha que derruba o lote no último item (o Ctrl-C, ou
-    outra que propaga, como a instalação quebrada).
+    outra que propaga, como a instalação quebrada). ``chave`` é a coluna da
+    saída com o item, onde se lê o ``motivo_falha`` dele.
     """
 
     itens: list[Any]
@@ -678,6 +679,7 @@ class LoteRetomavel(NamedTuple):
     normalizar: Callable[[Any], Any] = _identidade
     conferir: Callable[[Any], None] = _identidade
     interrupcao: BaseException | None = None
+    chave: str = "id_cnj"
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:

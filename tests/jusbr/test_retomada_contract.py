@@ -69,7 +69,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     jusbr = _jusbr()
     return LoteRetomavel(
         [CNJ_1, CNJ_2], _registrar, _buscados,
-        consultar=lambda cnjs, pasta: jusbr.cpopg(cnjs, retomada=pasta),
+        consultar=lambda cnjs, pasta: jusbr.cpopg(cnjs, retomada=pasta), chave="processo",
     )
 
 

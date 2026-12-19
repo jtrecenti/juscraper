@@ -6,9 +6,11 @@ janela; o que é só do portal (a contagem, o teto próprio, a busca recusada)
 fica no contrato do tribunal.
 """
 import contextlib
+import warnings
 from datetime import date, datetime
 
 import pytest
+import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
@@ -50,6 +52,7 @@ def test_datas_de_quem_chamou_limitam_a_divisao(caso, mocker):
         df = jus.scraper(caso.sigla).cjsg("dano moral", **filtros)
 
     assert len(df) == linhas
+    assert len(portal.pedidos) > 1  # a janela de quem chamou passa do teto e é dividida
     assert all(inicio <= de and ate <= fim for de, ate in map(caso.datas, portal.pedidos))
     assert all(inicio <= dia <= fim for dia in df[caso.campo])
 
@@ -64,19 +67,28 @@ def test_auto_chunk_false_para_no_teto_com_aviso(caso, mocker):
     assert len(portal.pedidos) == pedidos
 
 
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("caso", _casos("falha"))
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(caso, mocker):
-    """As janelas mais recentes são baixadas; uma mais antiga cai, e o erro leva as primeiras."""
+def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(caso, metodo, mocker):
+    """As janelas mais recentes são baixadas; uma mais antiga cai, e o erro leva as primeiras.
+
+    Pelo ``cjsg`` e pelo ``cjsg_download``, o erro leva as linhas já lidas,
+    menos que as da busca inteira, e a queda da conexão como causa.
+    """
     falhar, filtros = caso.falha
     with _portal(caso, mocker) as portal:
+        with warnings.catch_warnings():  # a referência: os avisos dela (o dia acima do teto no TJBA) não importam aqui
+            warnings.simplefilter("ignore", UserWarning)
+            inteira = len(jus.scraper(caso.sigla).cjsg("dano moral", **filtros))
         portal.falhar = falhar
         with pytest.raises(ColetaParcialError, match=f"dividida por {caso.campo}") as erro:
-            jus.scraper(caso.sigla).cjsg("dano moral", **filtros)
+            getattr(jus.scraper(caso.sigla), metodo)("dano moral", **filtros)
 
     resultado = erro.value.resultado
     fim = erro.value.falhas[0][1]
     assert fim is not None
     fim_da_janela_que_falhou = date.fromisoformat(fim)
-    assert len(resultado) > 0
+    assert isinstance(erro.value.__cause__, requests.ConnectionError)
+    assert 0 < len(resultado) < inteira
     assert {"processo", caso.campo} <= set(resultado.columns)
     assert resultado[caso.campo].min() > fim_da_janela_que_falhou

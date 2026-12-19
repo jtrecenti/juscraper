@@ -103,7 +103,7 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
         IDS, _registrar, _consultados,
         consultar=lambda ids, pasta: tjsp.cpopg(ids, retomada=pasta),
         baixar=lambda ids, pasta: tjsp.cpopg_download(ids, retomada=pasta),
-        ler=tjsp.cpopg_parse, aviso="nao_encontrado", normalizar=_sem_caminhos, conferir=conferir,
+        ler=tjsp.cpopg_parse, aviso="nao_encontrado", normalizar=_sem_caminhos, conferir=conferir, chave="id_processo",
     )
 
 

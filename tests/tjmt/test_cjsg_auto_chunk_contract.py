@@ -81,12 +81,16 @@ AUTO_CHUNK = CasoAutoChunk(
 )
 
 
-def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(portal):
+@pytest.mark.parametrize("tamanho", [None, 5], ids=["tamanho_padrao", "tamanho_5"])
+def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(portal, tamanho):
+    """Toda janela da divisão vai com o tamanho de página de quem chamou (``quantidadePagina``), ou o padrão."""
+    opcoes = {} if tamanho is None else {"tamanho_pagina": tamanho}
     with pytest.warns(UserWarning, match="TJMT: a busca tem 20 resultados.*dividida por data_publicacao") as avisos:
-        df = jus.scraper("tjmt").cjsg("dano moral", tamanho_pagina=5)
+        df = jus.scraper("tjmt").cjsg("dano moral", **opcoes)
 
     assert len(df) == 20
-    assert {consulta["quantidadePagina"] for consulta in portal.pedidos} == {"5"}
+    # Sem ``tamanho_pagina``, o padrão do schema: 10.
+    assert {consulta["quantidadePagina"] for consulta in portal.pedidos} == {str(tamanho or 10)}
     assert df["uuid"].is_unique
     assert len(avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, com o fim no último segundo do dia.

@@ -131,6 +131,14 @@ def _iguais(obtido, esperado, **opcoes) -> None:
         pd.testing.assert_frame_equal(obtido, esperado, **opcoes)
 
 
+def _motivos(lote: LoteRetomavel, saida, item) -> set:
+    """Os ``motivo_falha`` das linhas do ``item`` na saída (no ``cpopg`` do TJSP, na tabela ``basicos``)."""
+    tabela = saida["basicos"] if isinstance(saida, dict) else saida
+    linhas = tabela[tabela[lote.chave] == item]
+    assert len(linhas) > 0
+    return {None if pd.isna(motivo) else motivo for motivo in linhas["motivo_falha"]}
+
+
 @pytest.mark.parametrize("fabrica", LOTES.values(), ids=LOTES.keys())
 @responses.activate
 def test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado(fabrica, tmp_path, mocker):
@@ -194,12 +202,14 @@ def test_lote_pede_de_novo_so_a_falha_passageira(fabrica, erro, motivo, tmp_path
         lote.registrar(item)
     lote.registrar(ultimo, erro)
     with pytest.warns(UserWarning, match=motivo):
-        lote.consultar(lote.itens, pasta)
+        primeira = lote.consultar(lote.itens, pasta)
+    assert _motivos(lote, primeira, ultimo) == {motivo}
     responses.reset()
 
     lote.registrar(ultimo)
     with _avisos(lote) as avisos:  # sem aviso esperado, qualquer um levanta (``filterwarnings = error``)
-        lote.consultar(lote.itens, pasta)
+        segunda = lote.consultar(lote.itens, pasta)
 
     assert lote.pedidos() == [ultimo]
+    assert _motivos(lote, segunda, ultimo) == {None}
     assert not any(motivo in str(aviso.message) for aviso in avisos or [])

@@ -43,7 +43,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     return LoteRetomavel(
         PROCESSOS, _documentos, _pedidos,
         consultar=lambda processos, pasta: pdpj.documentos(processos, retomada=pasta),
-        aviso="nao_encontrado", conferir=conferir,
+        aviso="nao_encontrado", conferir=conferir, chave="processo",
         interrupcao=ImportError("cannot import name 'x'"),  # a falha que propaga derruba o lote
     )
 

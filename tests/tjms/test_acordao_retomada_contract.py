@@ -63,7 +63,10 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
     def conferir(lida: pd.DataFrame) -> None:
         assert all(Path(caminho).read_bytes() == PDF_FALSO for caminho in lida["caminho_acordao"])
 
-    return LoteRetomavel(por_codigo.index.tolist(), _registrar, _pedidos, consultar, recusa="linhas", conferir=conferir)
+    return LoteRetomavel(
+        por_codigo.index.tolist(), _registrar, _pedidos, consultar,
+        recusa="linhas", conferir=conferir, chave="cd_acordao",
+    )
 
 
 @responses.activate
