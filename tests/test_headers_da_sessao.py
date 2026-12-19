@@ -174,7 +174,7 @@ CRIAM_SESSAO = {"Session", "session", "request", "get", "post", "put", "patch", 
 
 # caminho -> (ocorrências, motivo)
 SESSOES_CRIADAS: dict[str, tuple[int, str]] = {
-    "core/http.py": (1, "nova_sessao, que põe em toda sessão do pacote o gancho conferir_compressao"),
+    "core/http.py": (1, "SessaoComPrazo, que nova_sessao cria com o gancho conferir_compressao"),
 }
 
 
