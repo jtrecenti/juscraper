@@ -5,11 +5,14 @@ filtros de lista**) vale para todo campo dos ``Input*`` de
 ``tests/schemas/_registro.py`` que aceita lista, pela anotação ou pelo
 ``json_schema_input_type`` de um ``BeforeValidator`` (como :data:`IdFiltro`):
 
-- ``[""]``, ``[<item válido>, " "]``, ``[<item válido>, None]`` e o conjunto
+- ``[""]``, ``[<item válido>, " "]``, ``[<item válido>, None]``,
+  ``[<item válido>, nan]``, ``[<item válido>, pd.NA]`` e o conjunto
   ``{<item válido>, " "}`` (que o pydantic converte em lista) levantam
   ``ValidationError``; antes, o download descartava o item vazio, e
   ``["", ""]`` buscava sem o filtro;
-- o campo que aceita também texto solto devolve ``None`` para ``" "``.
+- ``[]`` devolve ``None`` (salvo ``paginas`` e ``InputBaixarModaisSTM.tipos``,
+  que têm contrato próprio);
+- o campo que aceita também texto solto devolve ``None`` para ``""`` e ``" "``.
 
 O item válido é o primeiro de :data:`_CANDIDATOS` que o campo aceita numa
 lista; o campo de domínio próprio (``Literal``, inteiro), que não aceita
@@ -24,6 +27,7 @@ from __future__ import annotations
 import types
 from typing import Annotated, Any, Union, get_args, get_origin
 
+import pandas as pd
 import pytest
 from pydantic import BaseModel, BeforeValidator, ValidationError
 from pydantic.fields import FieldInfo
@@ -74,7 +78,9 @@ def _tem_lista(tipo: object) -> bool:
 def _tem_str(tipo: object) -> bool:
     if tipo is str:
         return True
-    if get_origin(tipo) in (Union, types.UnionType, Annotated):
+    if get_origin(tipo) is Annotated:
+        return _tem_str(get_args(tipo)[0])
+    if get_origin(tipo) in (Union, types.UnionType):
         return any(_tem_str(arg) for arg in get_args(tipo))
     return False
 
@@ -144,9 +150,16 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
         _valida(schema, campo, [""])
     item = _item_valido(schema, campo)
     if item is not None:
-        for valor in ([item, " "], [item, None], {item, " "}):
+        for valor in ([item, " "], [item, None], [item, float("nan")], [item, pd.NA], {item, " "}):
             with pytest.raises(ValidationError):
                 _valida(schema, campo, valor)
+
+
+@pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)
+def test_lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str):
+    if campo == "paginas" or (schema.__name__, campo) == ("InputBaixarModaisSTM", "tipos"):
+        pytest.skip("contrato próprio: lista vazia levanta ValidationError por desenho")
+    assert getattr(_valida(schema, campo, []), campo) is None
 
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)

@@ -105,13 +105,13 @@ def _sem_item_vazio(valor: object, handler: ValidatorFunctionWrapHandler, info: 
     também monta de ``set``, ``frozenset`` e gerador.
     """
     if isinstance(valor, str) and not valor.strip():
-        return None
+        return handler(None)
     if isinstance(valor, (list, tuple)):
         _recusar_item_vazio(valor, info)
     resultado = handler(valor)
     if isinstance(resultado, list):
         if not resultado:
-            return None
+            return handler(None)
         _recusar_item_vazio(resultado, info)
     return resultado
 
