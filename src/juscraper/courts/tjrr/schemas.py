@@ -8,7 +8,7 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import field_validator, model_validator
 
@@ -20,6 +20,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
 from ...utils.cnj import clean_cnj
 
@@ -36,8 +37,8 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     de julgamento ou para a de publicacao: ``data_julgamento_*`` e ``data_publicacao_*`` nao vao juntos.
     """
 
-    relator: list | None = None
-    orgao_julgador: list | None = None
+    relator: Annotated[list | None, SemItemVazio] = None
+    orgao_julgador: Annotated[list | None, SemItemVazio] = None
     classe: str | None = None
     numero_processo: str | None = None
 
