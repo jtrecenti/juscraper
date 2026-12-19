@@ -12,7 +12,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import chamadas_para, load_sample
-from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home
+from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
 
 
 def _corpo_enviado(termo: str) -> bytes:
@@ -64,3 +64,16 @@ def test_termo_decomposto_vai_como_o_composto(mocker):
     corpo = _corpo_enviado(unicodedata.normalize("NFD", "homicídio"))
 
     assert b"criterioPesquisa=homic%EDdio&" in corpo
+
+
+@responses.activate
+def test_formulario_matcher_le_o_termo_com_acento(mocker):
+    """O matcher dos contratos casa o termo com acento, lido em ISO-8859-1."""
+    mocker.patch("time.sleep")
+    add_home()
+    add_search_page("homicídio", 1, "cjsg/single_page.html")
+    add_ementa_completa()
+
+    df = jus.scraper("tjpr").cjsg("homicídio", paginas=1)
+
+    assert len(df) == 5

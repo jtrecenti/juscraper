@@ -75,7 +75,9 @@ def formulario_matcher(esperado: dict[str, str]):
         corpo = request.body
         if not isinstance(corpo, bytes):
             return False, "corpo enviado como str (UTF-8), e o portal lê ISO-8859-1"
-        recebido = {k: v[0] for k, v in parse_qs(corpo.decode("latin-1"), keep_blank_values=True).items()}
+        # O corpo é ASCII (``%ED``); o ``encoding`` diz ao ``parse_qs`` como ler os ``%XX``.
+        formulario = parse_qs(corpo.decode("ascii"), keep_blank_values=True, encoding="latin-1")
+        recebido = {k: v[0] for k, v in formulario.items()}
         if recebido != esperado:
             return False, f"formulário diferente: {recebido!r} != {esperado!r}"
         return True, ""
