@@ -13,7 +13,7 @@ from typing import Annotated
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
 from ...utils.pagination import ImpressaoNaIdentidade
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
@@ -77,7 +77,7 @@ class _InputFiltrosPdpj(BaseModel):
     href: str | None = None
     id_assunto_judicial: str | None = None
     id_classe: str | None = None
-    id_orgao_julgador: str | list[str] | None = None
+    id_orgao_julgador: IdFiltro = None
     instancia: str | None = None
     segmento_justica: str | None = None
     tribunal: str | None = None

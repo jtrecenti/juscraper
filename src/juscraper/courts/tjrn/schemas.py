@@ -80,7 +80,10 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     def _nome_e_nao_id(cls, valor: str | None) -> str | None:
         # O portal filtra pelo nome (ver ``download._lista_de_nomes``), embora os
         # campos do corpo se chamem ``id_*``. Nome de uma palavra so nao tem digito;
-        # o id numerico e o ``_id`` do Elasticsearch, em geral, tem.
+        # o id numerico e o ``_id`` do Elasticsearch, em geral, tem. O nome em branco e
+        # filtro ausente: o download o mandaria como a lista ``[" "]``.
+        if valor is not None and not valor.strip():
+            return None
         if valor and not any(c.isspace() for c in valor.strip()) and any(c.isdigit() for c in valor):
             raise ValueError(
                 "o portal filtra pelo nome, como as colunas classe, orgao_julgador, relator e "

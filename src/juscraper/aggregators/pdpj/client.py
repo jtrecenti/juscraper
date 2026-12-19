@@ -588,7 +588,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                   "/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09"
                 * ``id_classe`` (str | None): códigos numéricos separados por vírgula
                 * ``id_assunto_judicial`` (str | None): ids numéricos separados por vírgula
-                * ``id_orgao_julgador`` (str | list[str] | None): lista vira texto separado por vírgula
+                * ``id_orgao_julgador`` (int | str | list[int | str] | None): id ou lista de ids,
+                  que vira texto separado por vírgula; id vazio ou só de espaços, na lista ou
+                  entre vírgulas, levanta ``ValidationError``, e texto em branco não filtra
                 * ``instancia`` (str | None): "PRIMEIRO_GRAU"/"SEGUNDO_GRAU"/etc.
                 * ``segmento_justica`` (str | None): "JUSTICA_FEDERAL"/"JUSTICA_ESTADUAL"/etc.
                 * ``tribunal`` (str | None): siglas separadas por vírgula (max 5)
@@ -711,7 +713,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 * ``polo_parte`` / ``situacao_parte`` (str | None)
                 * ``nome_representante`` / ``oab_representante`` / ``cpf_representante`` (str | None)
                 * ``id_classe`` / ``id_assunto_judicial`` (str | None)
-                * ``id_orgao_julgador`` (str | list[str] | None)
+                * ``id_orgao_julgador`` (int | str | list[int | str] | None)
                 * ``instancia`` / ``segmento_justica`` / ``tribunal`` (str | None)
                 * ``data_atualizacao_inicio`` / ``data_atualizacao_fim`` (str | None)
                 * ``data_primeiro_ajuizamento_inicio`` / ``data_primeiro_ajuizamento_fim`` (str | None)

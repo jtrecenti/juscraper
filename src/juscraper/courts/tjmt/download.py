@@ -138,8 +138,7 @@ def _classe_da_api(value: str | list[str] | None) -> str | None:
     """
     if value is None or isinstance(value, str):
         return _nome_da_api(value)
-    nomes = (_nome_da_api(nome) for nome in value)
-    return ",".join(nome.replace(",", _VIRGULA_NO_NOME) for nome in nomes if nome)
+    return ",".join(normalizar_nome(nome).replace(",", _VIRGULA_NO_NOME) for nome in value)
 
 
 def _to_end_of_day(fim: str | None) -> str | None:
