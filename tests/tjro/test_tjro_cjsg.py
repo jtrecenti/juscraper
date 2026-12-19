@@ -55,7 +55,7 @@ class TestCJSGTJRO(CJSGComum):
         assert len(df) > 0
         assert {clean_cnj(p) for p in df["processo"]} == {"70038406720248220001"}
 
-    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 17 pedidos:
+    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 14 pedidos:
     # passa de um IP parado havia horas, numa rodada só; depois de um bloqueio, esperar (``docs/_dev/integracao.md``).
 
     @pytest.fixture(scope="class")
