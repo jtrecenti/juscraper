@@ -628,6 +628,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>pesquisar_por</code>: <code>"ementa"</code> (default) or <code>"acordao"</code> (full text)</li>
 <li><code>order_by</code>: <code>2</code> data julgamento, <code>1</code> data publicação, <code>0</code> prec.</li>
 <li><code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
+<li><code>orgao_julgador</code>, <code>relator</code>, <code>classe</code> and <code>assunto</code>: a name or a list of names, as in the portal’s form (<code>"1ª CÂMARA CÍVEL"</code>, <code>"Newton Teixeira Carvalho"</code>, <code>"Apelação Cível"</code>, <code>"CIVIL &gt; Responsabilidade Civil &gt; Indenização por Dano Moral"</code>)</li>
 </ul>
 <div id="cell-9" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>df_pub <span class="op">=</span> tjmg.cjsg(</span>
