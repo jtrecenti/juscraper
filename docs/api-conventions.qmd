@@ -136,6 +136,12 @@ que atuou no Colégio Recursal tem uma linha própria, com o sufixo
 "- Colégio Recursal" no nome. O id de uma linha vale nas duas origens do
 `cjsg` (`baixar_sg` no TJSP, `origem` nos demais).
 
+Nos filtros de id do eSAJ (`classe`, `assunto`, `comarca`, `orgao_julgador`,
+`relator`, `juiz_prolator` e, no `cjpg`, `vara`), um id vazio ou só de
+espaços, na lista ou no texto separado por vírgula (`["", "94"]`,
+`"94,,1"`), levanta `ValidationError`: a busca sairia sem esse id, ou sem
+filtro nenhum. Para buscar sem o filtro, não passe o argumento.
+
 ### Date Filters
 
 | Parameter | Description |

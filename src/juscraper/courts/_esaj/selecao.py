@@ -70,8 +70,8 @@ class SelecaoMultipla:
 
 
 def _itens(ids: str | None) -> list[str]:
-    """Os ids do CSV de :data:`IdFiltro`, sem espaços e sem itens vazios (``"14563, 10145"``)."""
-    return [id_.strip() for id_ in (ids or "").split(",") if id_.strip()]
+    """Os ids do CSV de :data:`IdFiltro`, que já chega sem espaços e sem id vazio (o schema recusa)."""
+    return ids.split(",") if ids else []
 
 
 COMARCAS_CJSG = SelecaoMultipla("comarca", "dados.comarcas", ("cdComarca",), "nmComarca")
