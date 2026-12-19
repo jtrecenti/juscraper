@@ -2,7 +2,8 @@
 
 Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 
-* Criação de ``requests.Session`` com User-Agent padrão.
+* Criação de ``requests.Session`` com User-Agent padrão, por :func:`nova_sessao`,
+  que recusa a resposta comprimida que o urllib3 não descomprime.
 * Hook ``_configure_session(session)`` (mesmo nome/contrato de
   ``courts/_esaj/base.py``).
 * ``_request_with_retry`` com backoff exponencial ``base_backoff ** attempt``
@@ -12,6 +13,9 @@ Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 * :class:`RequestPolicy` — timeout, tentativas, backoff, status retentáveis e
   retry opcional em timeout/erro de conexão, agrupados em perfis nomeados que
   cada scraper declara em ``perfis_http`` e o usuário ajusta com ``politica=``.
+* :class:`SessaoComPrazo` — a sessão de todo pedido do pacote, que dá ao
+  pedido inteiro um prazo de relógio (:func:`prazo_total`) além do ``timeout``
+  por leitura do ``requests``.
 
 Não exportado em ``juscraper.__init__`` — uso interno (ainda em rollout pelas
 Fases 1-4 do refactor #194).
@@ -21,6 +25,7 @@ from __future__ import annotations
 import logging
 import math
 import numbers
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
@@ -28,14 +33,23 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
 import requests
+from requests.adapters import BaseAdapter
 from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
+from urllib3.response import HTTPResponse
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
-from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
-from juscraper.core.failures import STATUS_TOKEN_INVALIDO
+from juscraper.core.exceptions import (
+    CredencialRecusadaError,
+    InvalidJSONResponseError,
+    PrazoTotalEsgotadoError,
+    RetryExhaustedError,
+    _RecriaSemInit,
+)
+from juscraper.core.failures import MOTIVO_COMPRESSAO_NAO_SUPORTADA, STATUS_TOKEN_INVALIDO, ErroComMotivo
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.thread_interrompivel import PrazoDoWorkerEsgotadoError, rodar_em_thread_interrompivel
 
 logger = logging.getLogger("juscraper.core.http")
 
@@ -107,6 +121,180 @@ def timeout_em_tupla(valor: _T | list[float]) -> _T | tuple[float, float]:
     return (valor[0], valor[1]) if isinstance(valor, list) else valor
 
 
+LEITURAS_NO_PRAZO_TOTAL = 4
+"""Quantos prazos de leitura do ``timeout`` cabem no prazo total do pedido, depois do de conexão."""
+
+
+def prazo_total(timeout: object) -> float | None:
+    """O prazo de relógio do pedido inteiro com ``timeout``: a conexão mais quatro leituras.
+
+    O ``timeout`` do ``requests`` limita cada leitura do socket, e não o
+    pedido: o servidor que manda a resposta a conta-gotas, abaixo dele, prende
+    o pedido o quanto quiser (o ``cjsg`` do TJRO, com ``timeout=30``, ficou
+    5 min 48 s preso em 18/12/2026). O número vale para a conexão e para a
+    leitura, como no ``requests``: ``timeout=30`` dá 150 s, e ``(10, 120)``
+    dá 490 s. ``None`` (sozinho ou num lado do par) e o que não é número nem
+    par não têm prazo total.
+    """
+    if not timeout_valido(timeout, aceita_none=False):
+        return None
+    conexao, leitura = timeout if isinstance(timeout, (tuple, list)) else (timeout, timeout)
+    return float(conexao) + LEITURAS_NO_PRAZO_TOTAL * float(leitura)
+
+
+VAZAO_MINIMA_DO_CORPO = 32 * 1024
+"""Bytes por segundo do corpo que mantêm o pedido vivo além do prazo total.
+
+Cada pedaço do corpo que chega estende o prazo em ``len(pedaço) /
+VAZAO_MINIMA_DO_CORPO`` segundos: o PDF grande que chega a 200 KB/s nunca
+o alcança, e o conta-gotas, sim.
+"""
+
+_PEDACO_DO_CORPO = 64 * 1024
+
+
+class _PrazoDoPedido:
+    """O prazo total de um pedido em curso: o instante-limite (``time.monotonic``), que o corpo estende."""
+
+    def __init__(self, prazo: float) -> None:
+        self.prazo = prazo
+        self.limite = time.monotonic() + prazo
+
+    def estender(self, recebidos: int) -> None:
+        self.limite += recebidos / VAZAO_MINIMA_DO_CORPO
+
+
+class _PedidosEmCurso(threading.local):
+    """O :class:`_PrazoDoPedido` em curso na thread, por ``id`` da :class:`SessaoComPrazo`."""
+
+    def __init__(self) -> None:
+        self.por_sessao: dict[int, _PrazoDoPedido] = {}
+
+
+_PEDIDOS_EM_CURSO = _PedidosEmCurso()
+
+
+class SessaoComPrazo(requests.Session):
+    """``requests.Session`` cujo pedido com ``timeout`` tem também o prazo total de :func:`prazo_total`.
+
+    É a sessão de todo pedido do pacote, criada por :func:`nova_sessao`. O prazo vale para
+    o pedido inteiro, da conexão ao fim do corpo, com os redirecionamentos, e
+    para qualquer adapter montado; o corpo que chega a
+    :data:`VAZAO_MINIMA_DO_CORPO` ou mais o estende, e o download grande não
+    o estoura. Esgotado, o pedido levanta
+    :class:`~juscraper.core.exceptions.PrazoTotalEsgotadoError`, um
+    ``requests.Timeout``. Sem ``timeout``, o pedido segue sem prazo, como no
+    ``requests``.
+
+    O adapter roda numa thread (:func:`rodar_em_thread_interrompivel`), porque
+    o ``requests`` não tem como interromper a leitura em curso; quem chama
+    espera até o prazo. O pedido que estoura fica para trás até o servidor
+    terminar ou o ``timeout`` de uma leitura vencer, e a resposta que ainda
+    chegar é fechada sem tocar na sessão (cookies, redirecionamento), que
+    fica com quem chama. O adapter que já limita o pedido inteiro, como o
+    ``TLSNavegadorAdapter`` (o ``curl_cffi`` soma conexão e leitura num prazo
+    só, menor que este), declara ``limita_o_pedido_inteiro`` e pede na thread
+    de quem chama. Regras e limites: ``docs/_dev/falhas.md`` > **Prazo total
+    do pedido**.
+    """
+
+    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        """Envia ``request``; o redirecionamento, que volta aqui, usa o prazo que sobrou do primeiro pedido."""
+        prazos = _PEDIDOS_EM_CURSO.por_sessao
+        prazo = prazo_total(kwargs.get("timeout"))
+        if prazo is None or id(self) in prazos:
+            return super().send(request, **kwargs)
+        prazos[id(self)] = _PrazoDoPedido(prazo)
+        try:
+            return super().send(request, **kwargs)
+        finally:
+            del prazos[id(self)]
+
+    def get_adapter(self, url: str) -> BaseAdapter:
+        """O adapter de ``url``; durante um pedido com prazo, embrulhado em :class:`_AdapterNoPrazo`.
+
+        Fora de :meth:`send` (``session.get_adapter(url)`` lido por quem monta
+        a sessão ou pelo teste), o adapter montado volta como está.
+        """
+        adapter = super().get_adapter(url)
+        prazo = _PEDIDOS_EM_CURSO.por_sessao.get(id(self))
+        if prazo is None or getattr(adapter, "limita_o_pedido_inteiro", False):
+            return adapter
+        return _AdapterNoPrazo(adapter, prazo)
+
+
+class _AdapterNoPrazo(BaseAdapter):
+    """O adapter de um pedido de :class:`SessaoComPrazo`, rodado numa thread até o fim do prazo."""
+
+    def __init__(self, adapter: BaseAdapter, prazo: _PrazoDoPedido) -> None:
+        super().__init__()
+        self._adapter = adapter
+        self._prazo = prazo
+
+    def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: Any) -> requests.Response:
+        """O ``send`` do adapter com o corpo lido, ou :class:`PrazoTotalEsgotadoError` no fim do prazo.
+
+        O ``Session.send`` passa ``stream``, ``timeout``, ``verify``, ``cert`` e
+        ``proxies`` por nome, e eles seguem assim ao adapter embrulhado.
+        """
+        abandonado = threading.Event()
+
+        def pedir() -> requests.Response:
+            resposta = self._adapter.send(request, **kwargs)
+            try:
+                if not kwargs.get("stream"):
+                    # O gancho de nova_sessao roda no Session.send, depois do corpo lido aqui: a compressão que o
+                    # urllib3 não descomprime sairia ContentDecodingError na leitura, e não o erro que diz o que
+                    # instalar. O gancho, que roda de novo depois, não acha mais nada.
+                    conferir_compressao(resposta)
+                    self._ler_o_corpo(resposta, abandonado)
+            finally:
+                if abandonado.is_set():
+                    resposta.close()
+            return resposta
+
+        # O redirecionamento que chega com o prazo já esgotado nem abre a thread.
+        if self._prazo.limite <= time.monotonic():
+            raise self._esgotado(request, kwargs.get("timeout"))
+        try:
+            return rodar_em_thread_interrompivel(
+                pedir, nome="pedido", ao_interromper=abandonado.set, ate=lambda: self._prazo.limite
+            )
+        except PrazoDoWorkerEsgotadoError:
+            raise self._esgotado(request, kwargs.get("timeout")) from None
+
+    def _esgotado(self, request: requests.PreparedRequest, timeout: object) -> PrazoTotalEsgotadoError:
+        return PrazoTotalEsgotadoError(
+            f"O pedido {request.method} {request.url} passou do prazo total de {self._prazo.prazo:g} s, "
+            f"a conexão mais {LEITURAS_NO_PRAZO_TOTAL} leituras do timeout {timeout!r}, "
+            f"sem o corpo chegar a {VAZAO_MINIMA_DO_CORPO // 1024} KB/s; "
+            "o servidor mandava a resposta aos poucos ou a segurava.",
+            request=request,
+        )
+
+    def _ler_o_corpo(self, resposta: requests.Response, abandonado: threading.Event) -> None:
+        """Lê o corpo em pedaços, cada um estendendo o prazo, e o guarda onde o ``.content`` o lê.
+
+        O ``Session.send`` lê ``.content`` depois e o encontra pronto. O
+        ``_content`` é o corpo guardado do ``requests``, ``False`` até ser lido
+        (os tipos dizem ``bytes | None``); a resposta montada à mão com ele já
+        preenchido fica como está. O pedido abandonado para no pedaço seguinte.
+        """
+        # pylint: disable=protected-access
+        if isinstance(resposta._content, bytes):  # noqa: SLF001 - o corpo guardado do requests
+            return
+        pedacos = []
+        for pedaco in resposta.iter_content(_PEDACO_DO_CORPO):
+            if abandonado.is_set():
+                return
+            pedacos.append(pedaco)
+            self._prazo.estender(len(pedaco))
+        resposta._content = b"".join(pedacos)  # noqa: SLF001 - o requests não tem API para gravá-lo
+
+    def close(self) -> None:
+        """Não fecha nada: o adapter embrulhado é o da sessão, que o fecha com ela."""
+
+
 def _max_retries_valido(valor: object) -> bool:
     """Diz se ``valor`` é inteiro >= 1, inclusive do numpy; ``bool`` fica de fora."""
     return not isinstance(valor, bool) and isinstance(valor, numbers.Integral) and int(valor) >= 1
@@ -164,13 +352,123 @@ def _pedir_de_novo_se_a_conexao_caiu(
     return sess.request(method, url, **kwargs)
 
 
+_COMO_DESCOMPRIMIR: dict[str, str] = {
+    "br": "pip install 'urllib3[brotli]'",
+    "zstd": "pip install -U 'urllib3[zstd]'",
+}
+"""O pacote que faz o urllib3 descomprimir cada codificação, pelo extra do próprio urllib3, que escolhe o da versão.
+
+O ``-U`` do ``zstd``: o urllib3 1.x não tem o extra nem descomprime ``zstd``.
+"""
+
+_COMPRESSOES: frozenset[str] = frozenset({
+    "aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip", "pack200-gzip", "x-compress", "x-gzip",
+    "zstd",
+})
+"""As codificações do registro de *content codings* da IANA, menos ``identity``: as que comprimem (ou cifram) o corpo.
+
+O valor fora delas (``UTF-8``, ``none``, ``binary``) é cabeçalho mal
+configurado do servidor, com o corpo sem compressão, que o urllib3 entrega
+como veio: recusá-lo trocaria a página legível por um erro.
+"""
+
+
+class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
+    """A resposta veio comprimida numa codificação que o urllib3 instalado não descomprime.
+
+    O urllib3 entrega cru, sem aviso, o corpo cujo ``Content-Encoding`` ele
+    não conhece (``br`` sem o brotli, ``zstd`` sem o suporte a ele): o parser
+    leria o corpo comprimido como texto e levantaria
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`, ou devolveria
+    vazio, sem dizer a causa. Levantada por :func:`conferir_compressao`, o
+    gancho de resposta de toda sessão do pacote (:func:`nova_sessao`), antes
+    de o corpo ser lido. Vira a linha
+    :data:`~juscraper.core.failures.MOTIVO_COMPRESSAO_NAO_SUPORTADA`. Não é
+    ``requests.RequestException``: repetir o pedido na hora traria a mesma
+    codificação, e os laços que repetem a falha de transporte não a repetem.
+
+    Attributes:
+        url: Endereço da resposta.
+        content_encoding: O cabeçalho ``Content-Encoding`` como veio.
+        nao_suportadas: As codificações do cabeçalho que o urllib3 instalado
+            não descomprime, em minúsculas.
+    """
+
+    motivo = MOTIVO_COMPRESSAO_NAO_SUPORTADA
+
+    def __init__(self, url: str, content_encoding: str, nao_suportadas: tuple[str, ...]) -> None:
+        """Guarda a resposta recusada e diz, na mensagem, o que instalar.
+
+        Args:
+            url: Endereço da resposta.
+            content_encoding: O cabeçalho ``Content-Encoding`` como veio.
+            nao_suportadas: As codificações que o urllib3 não descomprime.
+        """
+        self.url = url
+        self.content_encoding = content_encoding
+        self.nao_suportadas = nao_suportadas
+        como = [
+            f"{codificacao}: {_COMO_DESCOMPRIMIR.get(codificacao, 'nenhum pacote do urllib3 a descomprime')}"
+            for codificacao in nao_suportadas
+        ]
+        super().__init__(
+            f"A resposta de {url} veio comprimida (Content-Encoding {content_encoding!r}) numa codificação que "
+            f"o urllib3 instalado não descomprime; o corpo não foi lido. {'; '.join(como)}."
+        )
+
+
+def conferir_compressao(resp: requests.Response, *_args: object, **_kwargs: object) -> None:
+    """Gancho ``response`` da sessão: recusa a resposta cuja compressão o urllib3 instalado não descomprime.
+
+    Compara cada compressão do ``Content-Encoding`` (``"gzip, br"`` traz
+    duas; ver :data:`_COMPRESSOES`) com
+    ``urllib3.response.HTTPResponse.CONTENT_DECODERS``, que só lista ``br`` e
+    ``zstd`` com a biblioteca que os descomprime instalada. Só confere a
+    resposta 2xx com corpo, a que o raspador lê: a de ``HEAD``, a 204, o
+    redirecionamento e o 304 não têm corpo, e o status de erro (4xx, 5xx)
+    fica com quem trata o status (a repetição do 429 e do 5xx, o 401 da
+    credencial, o 404 do processo não encontrado). O pedido pelo
+    ``curl_cffi`` (``core/tls_navegador.py``) chega já descomprimido e sem
+    ``Content-Encoding``.
+
+    Raises:
+        CompressaoNaoSuportadaError: Alguma codificação do cabeçalho não é
+            descomprimida; a resposta é fechada sem ler o corpo.
+    """
+    content_encoding = resp.headers.get("Content-Encoding")
+    if not content_encoding:
+        return
+    if resp.request.method == "HEAD" or resp.status_code == 204 or not 200 <= resp.status_code < 300:
+        return
+    codificacoes = (parte.strip() for parte in content_encoding.lower().split(","))
+    nao_suportadas = tuple(
+        codificacao for codificacao in codificacoes
+        if codificacao in _COMPRESSOES and codificacao not in HTTPResponse.CONTENT_DECODERS
+    )
+    if nao_suportadas:
+        resp.close()
+        raise CompressaoNaoSuportadaError(resp.url, content_encoding, nao_suportadas)
+
+
+def nova_sessao() -> requests.Session:
+    """Uma :class:`SessaoComPrazo` com o gancho :func:`conferir_compressao`: toda sessão do pacote nasce aqui.
+
+    O gancho e o prazo total valem para todo pedido da sessão, também os que
+    não passam por ``HTTPScraper._request_with_retry``. Confere:
+    ``test_sessao_so_por_nova_sessao`` (``tests/test_headers_da_sessao.py``).
+    """
+    sessao = SessaoComPrazo()
+    sessao.hooks["response"].append(conferir_compressao)
+    return sessao
+
+
 @dataclass(frozen=True)
 class RequestPolicy:
     """Política de requisição usada por ``HTTPScraper._request_with_retry``.
 
-    Os defaults reproduzem o comportamento anterior à política: sem ``timeout``
-    injetado, 3 tentativas, backoff ``2.0 ** tentativa``, :data:`RETRYABLE_STATUSES`
-    e nenhuma nova tentativa em timeout ou erro de conexão. O teto
+    Os defaults: ``timeout`` de 60 s, 3 tentativas, backoff ``2.0 ** tentativa``,
+    :data:`RETRYABLE_STATUSES` e nenhuma nova tentativa em timeout ou erro de
+    conexão. O teto
     ``max_backoff`` só age com mais tentativas ou base maior que os defaults.
 
     ``retry_on_timeout`` e ``retry_on_connection_error`` ficam desligados no
@@ -185,8 +483,12 @@ class RequestPolicy:
 
     Attributes:
         timeout: Repassado a ``session.request`` quando a chamada não traz
-            ``timeout=``. ``None`` não injeta nada. Número positivo e finito
-            de segundos ou o par ``(conexão, leitura)``; ver :func:`timeout_valido`.
+            ``timeout=`` (default 60 s). Número positivo e finito de segundos
+            ou o par ``(conexão, leitura)``; ver :func:`timeout_valido`. Como
+            no ``requests``, vale por leitura do socket; o pedido inteiro tem
+            o prazo de :func:`prazo_total` (conexão mais quatro leituras), que
+            :class:`SessaoComPrazo` aplica. ``None`` não injeta nada, e o
+            pedido fica sem prazo nenhum.
         max_retries: Número máximo de tentativas, inclusive a primeira.
         base_backoff: Base do backoff exponencial entre tentativas.
         max_backoff: Teto, em segundos, da espera do backoff exponencial
@@ -210,7 +512,7 @@ class RequestPolicy:
             repetido em cada chamada.
     """
 
-    timeout: float | tuple[float, float] | None = None
+    timeout: float | tuple[float, float] | None = 60.0
     max_retries: int | np.integer = 3
     base_backoff: float = 2.0
     max_backoff: float = 300.0
@@ -274,7 +576,7 @@ class RequestPolicy:
 
 
 DEFAULT_POLICY = RequestPolicy()
-"""Política das chamadas sem ``perfil=``; idêntica ao comportamento anterior."""
+"""Política das chamadas sem ``perfil=``: os defaults de :class:`RequestPolicy`, com ``timeout`` de 60 s."""
 
 _POLICY_FIELDS: frozenset[str] = frozenset(f.name for f in fields(RequestPolicy))
 
@@ -362,7 +664,7 @@ class HTTPScraper(BaseScraper):
         )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
-        self.session = requests.Session()
+        self.session = nova_sessao()
         self.session.headers.update({
             "User-Agent": USER_AGENT_DO_JUSCRAPER,
         })

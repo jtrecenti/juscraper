@@ -91,7 +91,7 @@ would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 | Tribunal and method | What the portal requires |
 |---|---|
 | TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` or a judgment date |
-| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJMG `cjsg` | `pesquisa`, `orgao_julgador` or `relator` (dates, `classe` and `assunto` are not enough) |
 | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
 | TJRJ `cjsg` | `pesquisa` |
@@ -1382,6 +1382,7 @@ error, whatever the method:
 | `timeout` | The response did not arrive in time; the profile timeout may be too short. |
 | `conexao` | The connection failed or dropped, also in the middle of the body. |
 | `json_invalido` | The body is not the expected JSON. |
+| `compressao_nao_suportada` | The response came compressed in an encoding the installed `urllib3` cannot decompress (`br` without the `brotli` package, `zstd` without zstd support); the body was not read. Install what the error message says (`pip install 'urllib3[brotli]'` for `br`) and ask again for the failed rows. |
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |
@@ -1572,6 +1573,7 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Backoff | `base_backoff ** attempt` → `2s` then `4s` (sleeps run between attempts 1→2 and 2→3; the 3rd failure raises `RetryExhaustedError` without sleeping, so the default `8s` from `2 ** 3` only kicks in with `max_retries >= 4`); each wait is capped at `max_backoff` (300 s) | `base_backoff=` per call; `max_backoff` in `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Keep-alive connection closed by the server | A `GET` or `HEAD` that fails because the server closed the reused connection as the request went out (`requests.ConnectionError` wrapping `RemoteDisconnected`, `ConnectionResetError` or `BrokenPipeError`) is repeated once, immediately, without backoff and without using an attempt; a second consecutive failure follows the row below. `POST` is never repeated | not configurable |
 | Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised (apart from the single repeat in the row above) | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only) |
+| Request deadline | `timeout` limits each socket read, as in `requests`; the whole request (connection, headers, body and redirects) is also limited to the connect timeout plus four read timeouts (`timeout=30` gives 150 s), extended while the body keeps arriving at 32 KB/s or more, so large downloads are not cut. A server that sends the response a few bytes at a time no longer holds the request indefinitely: past the deadline it raises `juscraper.core.exceptions.PrazoTotalEsgotadoError`, a `requests.Timeout`, handled as any timeout (`retry_on_timeout`, failure reason `timeout`). Profiles without a declared timeout use 60 s | `timeout` in `politica=` (the deadline follows it); `timeout=None` turns both off |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
 | Inter-request pause | `sleep_time=1.0` from the scraper constructor: the minimum interval from the end of one request to the start of the next, so the time spent in between (reading the page, writing to the `retomada` folder) counts toward it | `jus.scraper("tjsp", sleep_time=5.0)` |

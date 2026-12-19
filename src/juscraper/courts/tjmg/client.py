@@ -154,6 +154,29 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                   baixado, com ``UserWarning``. Com ``False``, a busca recusada
                   levanta ``ValueError``. Sem efeito com ``paginas`` explícito
                   ou na busca que o portal lista.
+                * ``orgao_julgador`` (str | list[str] | None): Nome do órgão
+                  julgador, como no formulário (ex.: ``"1ª CÂMARA CÍVEL"``); com
+                  lista, traz os acórdãos de qualquer um deles. A tabela não traz
+                  o órgão. Backend: ``listaOrgaoJulgador``, com o código de cada
+                  opção. Basta sem ``pesquisa``.
+                * ``relator`` (str | list[str] | None): Nome do relator, como no
+                  formulário ou na coluna ``relator``, com ou sem o
+                  ``"Des.(a)"`` (ex.: ``"Newton Teixeira Carvalho"``). Backend:
+                  ``listaRelator``. Basta sem ``pesquisa``.
+                * ``classe`` (str | list[str] | None): Nome da classe, como no
+                  formulário e na coluna ``tipo_ato`` (ex.: ``"Apelação Cível"``).
+                  Backend: ``listaClasse``.
+                * ``assunto`` (str | list[str] | None): Caminho do assunto, como
+                  no formulário (ex.: ``"CIVIL > Responsabilidade Civil >
+                  Indenização por Dano Moral"``), ou só o último nível, quando
+                  ele não se repete em outro caminho. A tabela não traz o
+                  assunto. Backend: ``listaAssunto``.
+
+                  Nesses quatro filtros, o nome casa sem diferença de acento,
+                  caixa e espaços, e o nome que não está no formulário (ou o
+                  último nível de assunto que aparece em mais de um caminho)
+                  levanta ``ValueError`` com os nomes mais parecidos (ou os
+                  caminhos), antes do captcha.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
@@ -175,14 +198,17 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou
-                ``pesquisa`` está vazia: o formulário exige as palavras, e as
-                datas não bastam.
+                ``pesquisa`` está vazia sem ``orgao_julgador`` nem ``relator``:
+                o formulário exige as palavras ou um desses campos, e as datas
+                não bastam.
             BuscaRecusadaError: Quando o formulário volta com a recusa do
                 portal ("Informe o(a) ..."); a mensagem do portal vai no erro.
             ValueError: A busca comum teve resultados demais ("muitos
                 resultados") com ``paginas`` explícito ou
                 ``auto_chunk=False``; passe ``paginas=None`` ou restrinja as
-                datas ou os termos.
+                datas ou os termos. Também quando ``orgao_julgador``,
+                ``relator``, ``classe`` ou ``assunto`` traz nome que não está no
+                formulário, ou último nível de assunto ambíguo.
             ColetaParcialError: Uma página falhou depois das tentativas do
                 perfil ``"cjsg"``, com outra já baixada antes dela. A busca
                 para nessa página; ``.resultado`` traz as anteriores, e a

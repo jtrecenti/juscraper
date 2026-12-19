@@ -19,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from tests._ctrl_c import esperar_que_terminem
@@ -137,6 +138,16 @@ def pausas(mocker) -> list[float]:
     ``pytestmark = pytest.mark.usefixtures("pausas")``.
     """
     return relogio_do_intervalo(mocker)
+
+
+@pytest.fixture
+def sem_brotli(monkeypatch):
+    """O urllib3 como sem o brotli e sem o zstd, também onde eles estão instalados: o ``br`` chega cru.
+
+    Para o gancho ``conferir_compressao`` (``core/http.py``), que compara o
+    ``Content-Encoding`` com ``HTTPResponse.CONTENT_DECODERS``.
+    """
+    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
 
 
 @pytest.fixture

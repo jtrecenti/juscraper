@@ -522,6 +522,15 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
     interrupcao = "do 401"
 
 
+class PrazoTotalEsgotadoError(requests.Timeout):
+    """O pedido HTTP passou do prazo total (``juscraper.core.http.prazo_total``), embora cada leitura viesse a tempo.
+
+    Levantado pela ``SessaoComPrazo``. É ``requests.Timeout``: ``retry_on_timeout``,
+    o motivo de falha ``timeout`` e ``except requests.Timeout`` o tratam como
+    qualquer timeout. Regra: ``docs/_dev/falhas.md`` > **Prazo total do pedido**.
+    """
+
+
 class PastaRecusadaError(ValueError):
     """A pasta de ``retomada=`` não serve para esta busca; repetir a chamada não resolve.
 
