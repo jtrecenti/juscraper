@@ -670,10 +670,11 @@ def _validate_pipeline_schema(
     return modelo
 
 
-def _fins_da_retomada(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
+def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
     """Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
 
-    ``fins`` quando dado (o TJSP com ``fonte="eproc"`` ou ``"ambos"``), senão o da pasta de ``retomada`` de ``kwargs``.
+    ``fins`` quando dado (o eSAJ, que o lê uma vez por chamada, e o TJSP com ``fonte="eproc"`` ou ``"ambos"``),
+    senão o da pasta de ``retomada`` de ``kwargs``.
     """
     return fins if fins is not None else fins_abertos_da_pasta(kwargs.get("retomada"))
 
@@ -831,7 +832,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``dividir_em_janelas``
     # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
     schema_field_names = set(schema_cls.model_fields.keys())
-    fins_da_retomada = _fins_da_retomada(fins_da_retomada, kwargs)
+    fins_da_retomada = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
     fins_abertos: dict[str, str] = {}
     for rotulo in ("data_julgamento", "data_publicacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
@@ -876,6 +877,7 @@ __all__ = [
     "data_usuario_iso",
     "exigir_algum_criterio",
     "fill_open_ended_dates",
+    "fins_da_retomada_ou_da_pasta",
     "informado",
     "iter_date_windows",
     "juntar_janelas",

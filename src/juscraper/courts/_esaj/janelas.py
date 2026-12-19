@@ -11,6 +11,7 @@ mesmas janelas (:func:`somar_contagens_por_janela`), sem baixar.
 """
 from __future__ import annotations
 
+import functools
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ from pydantic import BaseModel, ValidationError
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import Retomada, baixar_com_retomada, fins_abertos_da_pasta
+from ...utils.pagination.retomada import Retomada, baixar_com_retomada
 from ...utils.params import (
     converter_intervalo_usuario,
     fill_open_ended_dates,
@@ -171,15 +172,15 @@ def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem
     pesquisa: str,
     paginas: object,
     kwargs: dict,
-    fins_da_retomada: Mapping[str, str] | None = None,
+    fins_da_retomada: Mapping[str, str],
 ) -> tuple[BaseModel, list[Janela]] | None:
     """Valida a busca do eSAJ uma única vez e devolve a entrada e as janelas anuais, se ela se divide.
 
     Remove ``auto_chunk`` de ``kwargs``. Se não houver divisão, devolve ``None``
     e deixa as datas normalizadas para o download. Senão, cada janela recebe
     os mesmos filtros de publicação. Com retomada, o fim aberto é o da
-    primeira sessão: o de ``fins_da_retomada`` ou, sem ele, o gravado na pasta
-    de ``retomada``.
+    primeira sessão, ``fins_da_retomada``
+    (:func:`~juscraper.utils.params.fins_da_retomada_ou_da_pasta`).
     """
     auto_chunk = kwargs.pop("auto_chunk", True)
     if not auto_chunk:
@@ -187,9 +188,6 @@ def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem
 
     sniff, date_format, has_data_publicacao = _normalize_auto_chunk_dates(input_cls, kwargs)
     rotulos = ("data_julgamento", "data_publicacao") if has_data_publicacao else ("data_julgamento",)
-    # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
-    if fins_da_retomada is None:
-        fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))
     windows, abertos = _janelas_do_par_completo(sniff, rotulos, date_format, fins_da_retomada)
     if len(windows) <= 1:
         _propagate_auto_chunk_noop_dates(kwargs, sniff)
@@ -276,9 +274,7 @@ def baixar_janelas(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela], *,
                 baixar_janela(inicio, fim, parte)
         return str(retomada.pasta)
 
-    def sem_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
-        return sem_repetidos(tabela, busca.dedup_key)
-
+    sem_repetidas = functools.partial(sem_repetidos, chave=busca.dedup_key)
     try:
         tabela = busca.parse(baixar_com_retomada(inp, tribunal=tribunal, metodo=busca.endpoint, baixar=todas))
     except ColetaParcialError as erro:

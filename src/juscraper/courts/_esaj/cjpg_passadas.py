@@ -40,6 +40,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import requests
 
@@ -200,7 +201,7 @@ class PassadasDoCjpg:
     pedir_pagina: PedirPagina
     max_passadas: int = MAX_PASSADAS
     vistas: DecisoesVistas = field(default_factory=DecisoesVistas)
-    nao_baixadas: list[int] = field(default_factory=list)
+    nao_baixadas: set[int] = field(default_factory=set)
     recusadas: set[int] = field(default_factory=set)
     passadas: int = 1
 
@@ -216,7 +217,7 @@ class PassadasDoCjpg:
         """
         perdidas = sum(
             min(_CJPG_PAGE_SIZE, self.n_resultados - (pagina - 1) * _CJPG_PAGE_SIZE)
-            for pagina in {*self.nao_baixadas, *self.recusadas}
+            for pagina in self.nao_baixadas | self.recusadas
         )
         return self.n_resultados - self.vistas.repetidas_na_pagina - self.vistas.sem_chave - perdidas
 
@@ -230,7 +231,7 @@ class PassadasDoCjpg:
         as linhas da árvore e já recusa a página de erro ou captcha
         (``lidos_1``).
         """
-        self._percorrer(1, (pagina_1, lidos_1), n_pags, paginas)
+        self._percorrer(pagina_1, lidos_1, n_pags, paginas)
 
     def completar(self) -> None:
         """Novas passadas até chegar ao total; avisa quando ainda faltam decisões.
@@ -241,7 +242,7 @@ class PassadasDoCjpg:
         """
         while (self._faltam() or self.recusadas) and self.passadas < self.max_passadas:
             self.passadas += 1
-            novas, inteira = self._passada(self.passadas)
+            novas, inteira = self._passada()
             logger.info(
                 "%s cjpg: passada %s trouxe %s decisão(ões) nova(s); %s de %s",
                 self.tribunal, self.passadas, novas, len(self.vistas.chaves), self.esperadas,
@@ -252,7 +253,7 @@ class PassadasDoCjpg:
                 break
         self._avisar_se_faltam()
 
-    def _abrir(self, rotulo: str) -> tuple[tuple[str, ItensLidos], int] | None:
+    def _abrir(self, rotulo: str) -> tuple[str, ItensLidos, int] | None:
         """A página 1 da busca aberta de novo, já lida, e o total de páginas, ou ``None`` se não deu para abrir."""
         try:
             html = self.abrir_busca()
@@ -267,54 +268,50 @@ class PassadasDoCjpg:
             # A primeira passada achou decisões: o zero é o falso do portal (#1089), e a passada não conta.
             logger.warning("%s cjpg: a busca (%s) voltou sem resultados", self.tribunal, rotulo)
             return None
-        return (html, lidos), n_pags
+        return html, lidos, n_pags
 
-    def _passada(self, passada: int) -> tuple[int, bool]:
+    def _passada(self) -> tuple[int, bool]:
         """Uma nova passada pelas páginas; devolve as decisões novas e se todas as páginas pedidas vieram."""
-        aberta = self._abrir(f"passada{passada}")
+        aberta = self._abrir(f"passada{self.passadas}")
         if aberta is None:
             return 0, False
-        pagina_1, n_pags = aberta
+        html_1, lidos_1, n_pags = aberta
         # A página que não veio na primeira passada (erro 500 fixo) não é pedida de novo.
         paginas = [pagina for pagina in range(1, n_pags + 1) if pagina not in self.nao_baixadas]
-        return self._percorrer(passada, pagina_1, n_pags, paginas)
+        return self._percorrer(html_1, lidos_1, n_pags, paginas)
 
-    def _percorrer(
-        self, passada: int, pagina_1: tuple[str, ItensLidos], n_pags: int, paginas: list[int]
-    ) -> tuple[int, bool]:
-        """O laço de páginas de uma passada: devolve as decisões novas e se todas as páginas pedidas vieram.
+    def _percorrer(self, html_1: str, lidos_1: ItensLidos, n_pags: int, paginas: list[int]) -> tuple[int, bool]:
+        """O laço de páginas da passada :attr:`passadas`: devolve as decisões novas e se todas as pedidas vieram.
 
-        ``pagina_1`` é a página 1 da busca aberta, com o que :data:`ITENS_DO_CJPG` leu nela.
+        ``html_1`` é a página 1 da busca aberta, e ``lidos_1``, o que :data:`ITENS_DO_CJPG` leu nela.
         """
         conferencia = ConferenciaDePaginas(self.tribunal, n_pags=n_pags, itens="sentenças")
-        trazidas = [self._guardar_lida(passada, 1, *pagina_1, conferencia)] if 1 in paginas else []
-        descricao = "Baixando documentos" if passada == 1 else None
+        trazidas = [self._guardar_lida(1, html_1, lidos_1, conferencia)] if 1 in paginas else []
+        descricao = "Baixando documentos" if self.passadas == 1 else None
         for pagina in paginas_restantes(paginas, 1, descricao=descricao):
             html = ou_marca(functools.partial(pedir_refazendo_a_busca, pagina, self.pedir_pagina, self.abrir_busca))
-            trazidas.append(self._guardar(passada, pagina, html, conferencia))
+            trazidas.append(self._guardar(pagina, html, conferencia))
         return sum(n for n in trazidas if n is not None), None not in trazidas
 
-    def _guardar(self, passada: int, pagina: int, html: str, conferencia: ConferenciaDePaginas) -> int | None:
+    def _guardar(self, pagina: int, html: str, conferencia: ConferenciaDePaginas) -> int | None:
         """Lê, confere e grava a página; devolve as decisões novas, ou ``None`` se ela não veio ou não passou.
 
         Na primeira passada, a página que não veio fica com a marca dela.
         """
         doc = parse_html(html)
         if not pagina_baixada(doc):
-            if passada == 1:
-                self.nao_baixadas.append(pagina)
+            if self.passadas == 1:
+                self.nao_baixadas.add(pagina)
                 gravar_pagina(self.pasta, pagina, html)
             return None
         try:
             lidos = ITENS_DO_CJPG(doc)
         except ValueError as erro:  # a página de erro ou captcha
-            self._recusar(passada, pagina, erro)
+            self._recusar(pagina, erro)
             return None
-        return self._guardar_lida(passada, pagina, html, lidos, conferencia)
+        return self._guardar_lida(pagina, html, lidos, conferencia)
 
-    def _guardar_lida(
-        self, passada: int, pagina: int, html: str, lidos: ItensLidos, conferencia: ConferenciaDePaginas
-    ) -> int | None:
+    def _guardar_lida(self, pagina: int, html: str, lidos: ItensLidos, conferencia: ConferenciaDePaginas) -> int | None:
         """Confere e grava a página já lida; devolve as decisões novas, ou ``None`` se ela não passou.
 
         Na primeira passada, a página vai para o nome principal. Nas novas, a
@@ -324,23 +321,23 @@ class PassadasDoCjpg:
         try:
             conferencia.conferir_itens(pagina, lidos)
         except PaginaInesperadaError as erro:
-            self._recusar(passada, pagina, erro)
+            self._recusar(pagina, erro)
             return None
-        n_itens, chaves = lidos or (0, [])
-        if passada > 1 and pagina not in self.recusadas:
+        n_itens, chaves = cast("tuple[int, list[str]]", lidos)  # sem itens, a conferência já levantou
+        if self.passadas > 1 and pagina not in self.recusadas:
             novas = self.vistas.acrescentar(chaves)
             if novas:
-                gravar_pagina(self.pasta, pagina, html, sufixo=f"passada{passada}")
+                gravar_pagina(self.pasta, pagina, html, sufixo=f"passada{self.passadas}")
             return novas
         self.recusadas.discard(pagina)
         self.vistas.sem_chave += max(n_itens - len(chaves), 0)
         gravar_pagina(self.pasta, pagina, html)
         return self.vistas.acrescentar(chaves, contar_repetidas=True)
 
-    def _recusar(self, passada: int, pagina: int, erro: ValueError) -> None:
+    def _recusar(self, pagina: int, erro: ValueError) -> None:
         """A página que a conferência recusou: na primeira passada, a marca com o motivo, pedida de novo nas novas."""
-        logger.warning("%s cjpg: página %s (passada %s) recusada: %s", self.tribunal, pagina, passada, erro)
-        if passada == 1:
+        logger.warning("%s cjpg: página %s (passada %s) recusada: %s", self.tribunal, pagina, self.passadas, erro)
+        if self.passadas == 1:
             self.recusadas.add(pagina)
             gravar_pagina(self.pasta, pagina, marca_da_recusa(pagina, erro))
 

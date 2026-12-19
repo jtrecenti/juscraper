@@ -29,6 +29,7 @@ from ...core.parse_utils import ler_data_br
 from ...utils.pagination.retomada import Retomada
 from ...utils.params import (
     apply_input_pipeline_search,
+    fins_da_retomada_ou_da_pasta,
     ler_data_usuario,
     normalize_pesquisa,
     to_br_date,
@@ -221,18 +222,20 @@ class EsajSearchScraper(HTTPScraper):
             if coluna
             else None
         )
+        # Lido uma vez por chamada, para a divisão e para o download da janela única.
+        fins = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
         divisao = dividir_em_janelas(
             input_cls=busca.input_cls,
             method_label=f"{type(self).__name__}.{busca.endpoint}()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            fins_da_retomada=fins_da_retomada,
+            fins_da_retomada=fins,
         )
         if divisao is not None:
             resultado = baixar_janelas(busca, *divisao, tribunal=self.tribunal_name)
         else:
-            path = busca.download(pesquisa=pesquisa, paginas=paginas, fins_da_retomada=fins_da_retomada, **kwargs)
+            path = busca.download(pesquisa=pesquisa, paginas=paginas, fins_da_retomada=fins, **kwargs)
             # A pasta da retomada fica: é ela que a próxima chamada retoma.
             com_retomada = kwargs.get("retomada") is not None
             resultado = busca.parse(path) if com_retomada else ler_e_apagar_pasta(busca.parse, path)
