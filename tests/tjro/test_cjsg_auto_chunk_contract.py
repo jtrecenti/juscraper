@@ -13,9 +13,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjro import download
-from tests._helpers import PortalComTeto, load_sample
+from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 
 TETO = 10
 
@@ -31,9 +30,8 @@ def _hits() -> list[dict]:
 HOJE = "2026-11-16"
 
 
-@pytest.fixture
-def portal(mocker):
-    """Registra o portal de mentira e devolve a lista dos payloads recebidos.
+def _portal(mocker):
+    """Registra o portal de mentira e entrega o estado com os payloads recebidos.
 
     ``portal.falhar`` recebe um predicado do payload: o pedido que o satisfaz cai sem resposta.
     """
@@ -56,6 +54,25 @@ def portal(mocker):
         yield estado
 
 
+portal = pytest.fixture(_portal, name="portal")
+AUTO_CHUNK = CasoAutoChunk(
+    "tjro", _portal, "data_julgamento",
+    datas=lambda payload: (
+        date.fromisoformat(payload["fields"]["dtjulgamento_inicio"]),
+        date.fromisoformat(payload["fields"]["dtjulgamento_fim"]),
+    ),
+    janela=({"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}, 15),
+    teto=({}, "o portal só entrega a primeira página;", 10, 1),
+    falha=(
+        lambda payload: (
+            payload["fields"]["dtjulgamento_inicio"] == "2024-01-01" and payload["fields"]["dtjulgamento_fim"] < "2026"
+        ),
+        {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2026"},
+        19,
+    ),
+)
+
+
 def test_busca_acima_do_teto_e_dividida_por_data_de_julgamento_e_vem_inteira(portal):
     with pytest.warns(UserWarning, match="TJRO: a busca tem 20 resultados.*dividida por data_julgamento") as avisos:
         df = jus.scraper("tjro").cjsg("dano moral")
@@ -68,43 +85,3 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_julgamento_e_vem_inteira(por
     assert portal.pedidos[1]["fields"]["dtjulgamento_fim"] == HOJE
     assert min(pedido["fields"]["dtjulgamento_inicio"] for pedido in portal.pedidos[1:]) == "1990-01-01"
     assert all(pedido["fields"]["query"] == "dano moral" for pedido in portal.pedidos)
-
-
-def test_datas_de_quem_chamou_limitam_a_divisao(portal):
-    df = jus.scraper("tjro").cjsg(
-        "dano moral", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/12/2025"
-    )
-
-    assert len(df) == 15
-    assert all(
-        pedido["fields"]["dtjulgamento_inicio"] >= "2025-01-01"
-        and pedido["fields"]["dtjulgamento_fim"] <= "2025-12-31"
-        for pedido in portal.pedidos
-    )
-
-
-def test_auto_chunk_false_para_no_teto_com_aviso(portal):
-    with pytest.warns(UserWarning, match="o portal só entrega a primeira página;"):
-        df = jus.scraper("tjro").cjsg("dano moral", auto_chunk=False)
-
-    assert len(df) == 10
-    assert len(portal.pedidos) == 1
-
-
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    """As janelas mais recentes são baixadas; a mais antiga cai, e o erro leva as primeiras."""
-    portal.falhar = lambda payload: (
-        payload["fields"]["dtjulgamento_inicio"] == "2024-01-01" and payload["fields"]["dtjulgamento_fim"] < "2026"
-    )
-
-    with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
-        jus.scraper("tjro").cjsg_download(
-            "dano moral", data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/12/2026"
-        )
-
-    fim = erro.value.falhas[0][1]
-    assert fim is not None
-    fim_da_janela_que_falhou = date.fromisoformat(fim)
-    assert 0 < len(erro.value.resultado) < 20
-    assert {"processo", "data_julgamento", "ementa"} <= set(erro.value.resultado.columns)
-    assert erro.value.resultado["data_julgamento"].min() > fim_da_janela_que_falhou

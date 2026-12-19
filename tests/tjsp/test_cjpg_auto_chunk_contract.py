@@ -1,79 +1,18 @@
-"""Offline contract tests for ``auto_chunk`` em TJSP cjpg (issue #130).
+"""``auto_chunk`` no cjpg do TJSP: o que é só dele (issue #130).
 
-Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
-``cd_documento``, a decisão (#1089). Até #1089 a chave era ``id_processo``, e
-o processo com decisões em janelas diferentes ficava só com a primeira.
+O contrato comum ao cjsg está em ``test_cjsg_auto_chunk_contract.py``, que
+roda nos dois métodos. Aqui ficam o dedup por ``cd_documento``, a decisão
+(#1089; até então a chave era ``id_processo``, e o processo com decisões em
+janelas diferentes ficava só com a primeira), a ``pesquisa`` em cada janela e
+o autopreenchimento da data parcial.
 """
+import warnings
+
 import pandas as pd
 import pytest
 
 import juscraper as jus
-from juscraper.courts.tjsp.client import TJSPScraper
-from tests._helpers import assert_unknown_kwarg_raises
-
-
-def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
-    download = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value="/fake/path")
-    if parse_side_effect is not None:
-        parse = mocker.patch.object(TJSPScraper, "_cjpg_parse", side_effect=parse_side_effect)
-    else:
-        parse = mocker.patch.object(
-            TJSPScraper,
-            "_cjpg_parse",
-            return_value=parse_return if parse_return is not None
-            else pd.DataFrame({"id_processo": ["x"]}),
-        )
-    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
-    return download, parse
-
-
-def test_auto_chunk_false_long_window_raises(tmp_path):
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.raises(ValueError, match="no máximo 1 ano"):
-        scraper.cjpg(
-            "dano moral",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-            auto_chunk=False,
-        )
-
-
-def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker):
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    df = scraper.cjpg(
-        "dano moral",
-        data_julgamento_inicio="2024-01-01",
-        data_julgamento_fim="2024-12-31",
-    )
-
-    assert download.call_count == 1
-    inp = download.call_args.args[0]
-    assert inp.data_julgamento_inicio == "01/01/2024"
-    assert inp.data_julgamento_fim == "31/12/2024"
-    assert list(df["id_processo"]) == ["x"]
-
-
-def test_auto_chunk_default_long_window_chunks_and_dedups(tmp_path, mocker):
-    counter = {"i": 0}
-
-    def fake_parse(_path):
-        counter["i"] += 1
-        return pd.DataFrame({"cd_documento": [f"doc-{counter['i']}", "shared"]})
-
-    download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    df = scraper.cjpg(
-        "dano moral",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",
-    )
-
-    assert download.call_count == 3
-    assert len(df) == 4
-    assert (df["cd_documento"] == "shared").sum() == 1
+from tests.tjsp.test_cjsg_auto_chunk_contract import _patch_pipeline
 
 
 def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(tmp_path, mocker):
@@ -83,7 +22,7 @@ def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(t
         pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["222"]}),
         pd.DataFrame({"id_processo": [], "cd_documento": []}),
     ])
-    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+    _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
@@ -95,82 +34,13 @@ def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(t
 def test_auto_chunk_mantem_linhas_sem_cd_documento(tmp_path, mocker):
     """A linha sem o identificador não repete outra: as duas ficam."""
     janelas = iter([pd.DataFrame({"id_processo": ["a"], "cd_documento": [None]})] * 3)
-    _patch_pipeline(mocker, parse_side_effect=lambda _path: next(janelas))
+    _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
     )
 
     assert len(df) == 3
-
-
-def test_auto_chunk_default_long_window_with_paginas_raises(tmp_path):
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.raises(ValueError, match=r"auto_chunk.*paginas"):
-        scraper.cjpg(
-            "dano moral",
-            paginas=range(1, 3),
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-        )
-
-
-def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    scraper.cjpg(
-        "dano moral",
-        paginas=range(1, 3),
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-    )
-
-    assert download.call_count == 1
-    inp = download.call_args.args[0]
-    assert inp.paginas == range(1, 3)
-
-
-def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
-    """Na janela única, ``cjpg`` valida uma vez e baixa por ``_cjpg_baixar``, sem voltar a ``_cjpg_download``."""
-    download, _ = _patch_pipeline(mocker)
-    public_download = mocker.spy(TJSPScraper, "_cjpg_download")
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    scraper.cjpg(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-    )
-
-    download.assert_called_once()
-    assert public_download.call_count == 0
-    inp = download.call_args.args[0]
-    assert inp.data_julgamento_inicio == "01/01/2024"
-    assert inp.data_julgamento_fim == "31/12/2024"
-
-
-def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mocker):
-    """`data_publicacao_*` em TJSP cjpg + janela longa = TypeError imediato.
-
-    InputCJPGEsaj nao herda DataPublicacaoMixin (TJSP cjpg nao suporta
-    filtro por publicacao). Sem o sniff de schema upfront, o erro viria
-    como N janelas falhando em UserWarning. Com o sniff, vira TypeError
-    limpo antes de qualquer chamada a cjpg_download.
-    """
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    assert_unknown_kwarg_raises(
-        scraper.cjpg,
-        "data_publicacao_inicio",
-        "dano moral",
-        valor="01/03/2023",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
-    )
-
-    download.assert_not_called()
 
 
 @pytest.mark.parametrize("pesquisa", ["via pesquisa", ""])
@@ -181,7 +51,7 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
     ``pesquisa=""``, uma busca sem termo que devolve todas as sentenças do
     período.
     """
-    download, _ = _patch_pipeline(mocker)
+    download = _patch_pipeline(mocker, "cjpg")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     scraper.cjpg(
@@ -206,13 +76,19 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 
 
 def test_cjpg_so_data_inicio_completa_o_fim_e_avisa_uma_vez(tmp_path, mocker):
-    """Só ``data_julgamento_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez."""
-    download, _ = _patch_pipeline(mocker)
+    """Só ``data_julgamento_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez.
+
+    O fim completado vai ao ``fins_abertos`` da entrada, que o leva ao manifesto da pasta de ``retomada``.
+    """
+    download = _patch_pipeline(mocker, "cjpg")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.warns(UserWarning, match=r"'data_julgamento_fim' não foi informada"):
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
+    abertos = [aviso for aviso in avisos if "'data_julgamento_fim' não foi informada" in str(aviso.message)]
+    assert len(abertos) == 1
     download.assert_called_once()
     inp = download.call_args.args[0]
     assert inp.data_julgamento_inicio == "01/04/2026"
@@ -228,7 +104,7 @@ def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):
         counter["i"] += 1
         return pd.DataFrame({"id_processo": [f"proc-{counter['i']}"]})
 
-    download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
+    download = _patch_pipeline(mocker, "cjpg", parse_side_effect=fake_parse)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.warns(UserWarning, match=r"01/01/1990"):
