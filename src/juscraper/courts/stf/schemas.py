@@ -6,7 +6,7 @@ listagem tem ``paginas`` (:class:`PaginasMixin`); a contagem e uma requisicao so
 """
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +17,7 @@ from ...schemas import (
     OutputCJSGBase,
     PaginasMixin,
     RetomadaMixin,
+    SemItemVazio,
     TamanhoPagina,
 )
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -33,7 +34,7 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
 
     pesquisa: str
     base: Literal["decisoes", "acordaos"] = "decisoes"
-    classe: str | list[str] | None = None
+    classe: Annotated[str | list[str] | None, SemItemVazio] = None
     buscar_em: BuscarEm = "ementa"
 
     model_config = ConfigDict(extra="forbid")

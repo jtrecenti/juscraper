@@ -12,7 +12,7 @@ from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, SemItemVazio, TamanhoPagina
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
@@ -84,7 +84,7 @@ class _InputFiltrosDataJud(BaseModel):
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None
-    assunto: list[str] | None = None
+    assunto: Annotated[list[str] | None, SemItemVazio] = None
     data_ajuizamento_inicio: str | None = None
     data_ajuizamento_fim: str | None = None
     tipos_movimentacao: list[str] | None = None

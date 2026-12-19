@@ -110,6 +110,29 @@ Duas guardas seguram a regra. `tests/test_entrada_validada_no_schema.py` reprova
 
 `tests/test_download_confia_no_schema.py` reprova o teste que monta o `inp` com `model_construct` (que pula o schema) e espera `TypeError`, `ValueError` ou `ValidationError`: essa recusa o usuário nunca alcança, e o teste mantinha viva a validação duplicada no download (TJMT, até o PR que trouxe esta regra). `model_construct` continua válido para montar payload sem validação ou para provocar erro do portal com outro tipo de exceção; o erro que o download levanta com `ValueError` (teto de páginas, opção ambígua) se testa com o `inp` montado pelo construtor, que valida. Limites das duas guardas estão nas docstrings delas.
 
+## Item vazio e texto em branco nos filtros de lista
+
+O filtro que aceita um valor ou uma lista segue uma convenção só, que `docs/api-conventions.qmd` > **Filtros que aceitam lista** descreve para quem usa a biblioteca. A área está fechada; estado-alvo:
+
+- `None`, `[]` e o texto solto em branco (`""`, `" "`) são "sem filtro" e saem do schema como `None`.
+- O item vazio na lista (texto em branco, `None`, `NaN`, `pd.NA`, por `celula_vazia` de `core/celula.py`) levanta `ValidationError` no schema. O download não descarta item vazio (`if nome`, `if id_.strip()`) e confia no `inp`.
+- Onde o campo aceita texto separado por vírgula, que o raspador ou o backend parte em itens, o valor vazio entre vírgulas (`"94,,1"`, `",TRT1"`) também é recusado: `IdFiltro` e os filtros do Falcão.
+- O id usa `IdFiltro` (`schemas/types.py`), que monta o CSV: os do eSAJ e o `id_orgao_julgador` do PDPJ. O filtro que não é id (nome, sigla, código de domínio próprio) declara `Annotated[<tipo>, SemItemVazio]`, com o `SemItemVazio` por último no `Annotated` (o pydantic roda os `BeforeValidator` da direita para a esquerda, e ele precisa ver o valor cru): TJMG (`NomesDoFormulario`), TJMT `classe`, STF `classe`, Falcão, TJBA, TJRO, TJRR e DataJud `assunto`. O `SemItemVazio` não monta CSV: nome pode ter vírgula, e cada raspador a trata do seu jeito (o TJMT a troca por U+FF0C).
+
+Pronto, para cada filtro de lista novo:
+
+1. O campo usa `IdFiltro` (id) ou `SemItemVazio` (o resto), sem `field_validator` próprio para o vazio; o campo que aceita texto com vírgula recusa também o valor vazio entre vírgulas.
+2. O download não descarta item vazio nem confere o vazio de novo.
+3. `tests/schemas/test_filtro_de_lista_sem_item_vazio.py` passa: percorre todo campo de `Input*` registrado em `tests/schemas/_registro.py` que aceita lista (pela anotação ou pelo `json_schema_input_type` de um `BeforeValidator`), confere que `[""]`, `[<item>, " "]` e `[<item>, None]` levantam `ValidationError` e, no campo que aceita texto, que `""` e `" "` saem `None`. O campo que fica de fora vai em `FORA_DA_CONVENCAO`, com o motivo; o de `IdsDoLote` sai sozinho.
+4. `tests/<sigla>/test_<endpoint>_schema.py` testa a recusa do item vazio no campo.
+
+Limites conhecidos:
+
+- **Filtro só de texto, sem lista:** o texto em branco segue cada raspador e está fora da guarda. É "sem filtro" no TJRS (códigos), no TJRN (`classe`, `orgao_julgador`, `relator`, `colegiado`, que o download manda como lista de um nome), no `relator` e no `orgao_julgador` do TJMT e no `tipo_processo` do TJMT; nos demais, vai ao portal como veio. Uniformizar pediria tocar todo filtro de texto do repositório, e o efeito de `" "` em cada portal não foi medido.
+- **Campo só de lista** (TJBA, TJRO, TJRR, DataJud `assunto`): o `SemItemVazio` não sabe se o campo aceita texto e devolve `None` para o texto solto em branco, que o tipo recusaria; o texto com conteúdo continua recusado pelo tipo.
+- **Campo de domínio próprio** (`Literal` ou inteiro: `paginas`, STM `tipos`, TJPA `tipo` e `origem`, DataJud `tipos_movimentacao` e `movimentos_codigo`): recusa o item vazio pelo tipo, com a mensagem do pydantic, sem `SemItemVazio`.
+- **Listas de processos e de ids de lote:** `id_cnj` dos `cpopg`/`cposg` e `numero_processo` do DataJud são a lista de processos a consultar, e o item vazio é um número de processo inválido, tratado pela consulta; os campos de `IdsDoLote` fazem do item vazio a linha `entrada_invalida`, sem recusar o lote (seção **Registro, paridade e wiring**).
+
 ## `session=` fica fora do schema pydantic (decisão #185)
 
 Métodos públicos que aceitam `session: requests.Session | None = None` (caminho de transporte para reuso de cookies/TLS) **não declaram esse parâmetro no schema pydantic**. O parâmetro é detalhe de transporte, não filtro de backend, e a validação `isinstance(session, requests.Session)` fica centralizada em `juscraper.core.http.HTTPScraper._request_with_retry` — que levanta `TypeError` na fronteira quando recebe valor inválido. Tribunais ainda não migrados para `HTTPScraper` chamam essa mesma validação assim que migrarem (Fases 1-4 do refactor #194). Resolve #185.

@@ -131,8 +131,9 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                   dentro de uma lista
                   (``["Exceção de Incompetência, Suspeição e Impedimento"]``),
                   e chega à API com a vírgula trocada por U+FF0C, a forma que
-                  filtrou essas classes em 16/11/2026. Lista sem nomes levanta
-                  ``ValidationError``. ``None`` não filtra.
+                  filtrou essas classes em 16/11/2026. Item vazio ou só de
+                  espaços na lista levanta ``ValidationError``. ``None``, ``[]``
+                  e texto em branco não filtram.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
                   com mais de 10.000 resultados é dividida em janelas de data de
                   publicação que cabem no teto da API, da mais recente para a
@@ -161,7 +162,7 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                 (subclasse de ``ValueError``): ``relator``,
                 ``orgao_julgador`` ou ``classe`` passados como número ou só
                 com dígitos; ``relator``, ``orgao_julgador`` ou ``classe``
-                em texto com vírgula; ``classe`` em lista sem nomes;
+                em texto com vírgula; ``classe`` com item vazio na lista;
                 ``tipo_consulta`` ou ``tipo_processo`` desconhecido;
                 ``tamanho_pagina`` menor que 1, acima de 10.000 ou booleano.
             ValueError: Data inválida ou início depois do fim; página além do

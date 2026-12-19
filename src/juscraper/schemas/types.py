@@ -17,8 +17,12 @@ Tipos disponiveis:
   ``list[int | str]``. Coage para ``str | None``, montando CSV quando lista;
   recusa id vazio (:func:`_coerce_id_filtro`). Use em campos cujo backend
   interpreta CSV (``classeTreeSelection.values``, ``assuntosTreeSelection.values``,
-  ``secoesTreeSelection.values``, ``varasTreeSelection.values``) ou que o
-  raspador separa em itens (seleção múltipla do eSAJ).
+  ``secoesTreeSelection.values``, ``varasTreeSelection.values``, o
+  ``idOrgaoJulgador`` do PDPJ) ou que o raspador separa em itens (seleção
+  múltipla do eSAJ).
+- :data:`SemItemVazio` — marca de ``Annotated`` para o filtro que aceita lista
+  e não é id (nomes, siglas, códigos de domínio próprio): recusa item vazio na
+  lista e faz do texto solto em branco "sem filtro" (:func:`_sem_item_vazio`).
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
   proprio declara o seu ``Literal`` (STM: ``"numero"``).
@@ -32,7 +36,7 @@ from numbers import Integral
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator, Field, ValidationInfo
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
@@ -41,12 +45,13 @@ from ..utils.pagination import Paginas
 def _coerce_id_filtro(value: object) -> str | None:
     """Coage ``int | str | list[int | str] | None`` para ``str | None`` (CSV).
 
-    ``None`` e lista vazia viram ``None``; ``""`` fica ``""``, como antes: os
-    dois sao "sem filtro". Lista nao vazia vira CSV, sem os espacos em volta
-    de cada id. Levanta ``ValueError`` (que o pydantic embrulha em
-    ``ValidationError``) para tipo nao suportado e para id vazio ou so de
-    espacos, solto ou na lista: o raspador separa o CSV em itens, e o vazio
-    mandaria a busca com menos filtros do que o pedido, ou sem filtro nenhum.
+    ``None``, lista vazia e texto em branco (``""``, ``" "``) viram ``None``,
+    "sem filtro", como em :func:`_sem_item_vazio`. Lista nao vazia vira CSV,
+    sem os espacos em volta de cada id. Levanta ``ValueError`` (que o pydantic
+    embrulha em ``ValidationError``) para tipo nao suportado e para id vazio ou
+    so de espacos na lista ou entre virgulas (``"94,,1"``): o raspador separa
+    o CSV em itens, e o vazio mandaria a busca com menos filtros do que o
+    pedido, ou sem filtro nenhum.
     """
     if value is None:
         return None
@@ -54,8 +59,8 @@ def _coerce_id_filtro(value: object) -> str | None:
         if not value:
             return None
         csv = ",".join(_id_como_texto(v) for v in value)
-    elif isinstance(value, str) and not value:
-        return ""
+    elif isinstance(value, str) and not value.strip():
+        return None
     else:
         csv = _id_como_texto(value)
     ids = [id_.strip() for id_ in csv.split(",")]
@@ -87,6 +92,30 @@ def _id_como_texto(value: object) -> str:
     return str(int(value))
 
 
+def _sem_item_vazio(valor: object, info: ValidationInfo) -> object:
+    """Texto solto em branco e lista vazia viram ``None``; item vazio na lista é recusado.
+
+    ``""`` e ``" "`` soltos e ``[]`` são "sem filtro", como em
+    :data:`IdFiltro`. O item vazio da lista (texto em branco, ``None``,
+    ``NaN``, ``pd.NA``: :func:`~juscraper.core.celula.celula_vazia`) levanta
+    ``ValueError``, que o pydantic embrulha em ``ValidationError``: o download
+    o descartaria, e ``["", ""]`` buscaria sem o filtro. O resto passa como
+    veio, para a validação de tipo do campo.
+    """
+    if isinstance(valor, str):
+        return valor if valor.strip() else None
+    if isinstance(valor, (list, tuple)):
+        if not valor:
+            return None
+        vazios = [posicao for posicao, item in enumerate(valor) if celula_vazia(item)]
+        if vazios:
+            raise ValueError(
+                f"{info.field_name} não aceita item vazio ou só de espaços na lista "
+                f"(posição {', '.join(map(str, vazios))} de {valor!r}); para buscar sem o filtro, passe None."
+            )
+    return valor
+
+
 def _reject_bool(value: object) -> object:
     """Rejeita ``bool`` sem impedir a coercao de strings numericas para int.
 
@@ -106,6 +135,12 @@ IdFiltro = Annotated[
     str | None,
     BeforeValidator(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
 ]
+SemItemVazio = BeforeValidator(_sem_item_vazio)
+"""Marca de ``Annotated`` do filtro de lista que não é id: ``Annotated[list[str] | None, SemItemVazio]``.
+
+Vai por último no ``Annotated``, para rodar antes dos outros ``BeforeValidator``
+(o pydantic os roda da direita para a esquerda).
+"""
 InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
 TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
 

@@ -1,7 +1,7 @@
 """Pydantic schemas for TJRO scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 from pydantic import field_validator
 
@@ -13,6 +13,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
 from ...utils.cnj import clean_cnj
 
@@ -34,13 +35,13 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: list | None = None
+    tipo: Annotated[list | None, SemItemVazio] = None
     numero_processo: str | None = None
     relator: str | None = None
     orgao_julgador: int | str | None = None
     orgao_julgador_colegiado: int | str | None = None
     classe: str | None = None
-    instancia: list | None = None
+    instancia: Annotated[list | None, SemItemVazio] = None
     termo_exato: bool = False
 
     @field_validator("numero_processo")

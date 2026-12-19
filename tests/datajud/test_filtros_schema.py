@@ -33,3 +33,10 @@ def test_sigla_sem_alias_e_recusada(schema):
 )
 def test_sigla_mapeada_ou_numero_passa(schema, campos):
     schema(**campos)
+
+
+@pytest.mark.parametrize("schema", [InputListarProcessosDataJud, InputContarProcessosDataJud])
+@pytest.mark.parametrize("valor", [[""], [123, " "], ["123", None]])
+def test_assunto_recusa_item_vazio(schema, valor):
+    with pytest.raises(ValidationError, match="assunto não aceita item vazio"):
+        schema(tribunal="TJSP", assunto=valor)

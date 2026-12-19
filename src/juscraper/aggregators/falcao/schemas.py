@@ -17,12 +17,15 @@ Particularidades do backend refletidas aqui:
 """
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import ConfigDict, field_validator, model_validator
+from pydantic import ConfigDict, ValidationInfo, field_validator, model_validator
 
-from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase
+from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase, SemItemVazio
 from .download import DATA_INICIO_PISO
+
+# Texto CSV ou lista; o download junta a lista em CSV, que o backend parte na vírgula.
+FiltroCsv = Annotated[str | list[str] | None, SemItemVazio]
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -103,12 +106,12 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     # Sem o ``ge=1`` de ``TamanhoPagina``: ``0`` cairia no "≥ 1" generico antes
     # de ``_validar_tamanho``, que lista os valores aceitos.
     tamanho_pagina: InteiroSemBool = 10
-    tribunais: str | list[str] | None = None
-    relator: str | list[str] | None = None
-    orgao_julgador: str | list[str] | None = None
-    classe: str | list[str] | None = None
-    fase_processual: str | list[str] | None = None
-    prioridade: str | list[str] | None = None
+    tribunais: FiltroCsv = None
+    relator: FiltroCsv = None
+    orgao_julgador: FiltroCsv = None
+    classe: FiltroCsv = None
+    fase_processual: FiltroCsv = None
+    prioridade: FiltroCsv = None
     tem_ementa: bool | None = None
     somente_ementa: bool | None = None
     ordenacao: str | None = None
@@ -128,6 +131,19 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
                 f"colecao invalida: {v!r}. Aceitas: {', '.join(COLECOES)}."
             )
         return v
+
+    @field_validator("tribunais", "relator", "orgao_julgador", "classe", "fase_processual", "prioridade")
+    @classmethod
+    def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
+        # O backend parte o filtro na vírgula: ``"TRT1,,TRT2"``, ``",TRT1"`` e o item
+        # ``"TRT1,"`` da lista mandariam um valor vazio, que filtra por outra coisa.
+        csv = valor if valor is None or isinstance(valor, str) else ",".join(valor)
+        if csv is not None and any(not parte.strip() for parte in csv.split(",")):
+            raise ValueError(
+                f"{info.field_name} não aceita valor vazio entre vírgulas (recebeu {valor!r}); "
+                "o backend parte o filtro na vírgula. Para buscar sem o filtro, passe None."
+            )
+        return valor
 
     @field_validator("tamanho_pagina")
     @classmethod
