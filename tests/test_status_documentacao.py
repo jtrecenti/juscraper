@@ -23,10 +23,9 @@ MODULO = runpy.run_path(str(GERADOR))
 TABELA_COBERTURA = carregar_script("tabela_cobertura", RAIZ / "scripts/tabela_cobertura.py")
 # Mesmo critério de stub da tabela de cobertura, para os dois inventários não divergirem nisso.
 e_stub = TABELA_COBERTURA.e_stub
-# Métodos públicos que o registro deixa de fora por desenho: os auxiliares da tabela de
-# cobertura (configuração, autenticação, listas de valores dos filtros) e, só aqui, o
-# ``cjsg_ementa`` do TJTO, detalhe de um acórdão que o ``cjsg`` já listou.
-AUXILIARES = TABELA_COBERTURA.AUXILIARES | {"cjsg_ementa"}
+# Métodos públicos que o registro deixa de fora por desenho: a lista única de auxiliares
+# da tabela de cobertura (configuração, autenticação, listas de valores dos filtros).
+AUXILIARES = TABELA_COBERTURA.AUXILIARES
 ETAPA = re.compile(r"(.+)_(download|parse)")
 
 
