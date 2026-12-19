@@ -1,6 +1,7 @@
 """Pydantic schemas for TJRO scraper endpoints."""
 from __future__ import annotations
 
+import unicodedata
 from typing import Annotated, ClassVar
 
 from pydantic import field_validator
@@ -52,6 +53,15 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
         if valor and not clean_cnj(valor):
             raise ValueError(f"numero_processo precisa do numero CNJ, com ou sem a mascara: {valor!r}.")
         return valor
+
+    @field_validator("classe")
+    @classmethod
+    def _classe_como_o_indice(cls, valor: str | None) -> str | None:
+        # A classe vai ao campo exato (``ds_classe_judicial.raw``), que nao perdoa
+        # minuscula, espaco sobrando nem acento decomposto (NFD); em branco, sem filtro.
+        if valor is None:
+            return None
+        return " ".join(unicodedata.normalize("NFC", valor).split()).upper() or None
 
 
 class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

@@ -17,12 +17,23 @@ Particularidades do backend refletidas aqui:
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, ClassVar
 
 from pydantic import ConfigDict, ValidationInfo, field_validator, model_validator
 
 from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase, SemItemVazio
-from .download import DATA_INICIO_PISO
+
+# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
+# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
+# superior e pedido, este piso vai como ``dataInicio``.
+#
+# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
+# tambem preenche o fim com a data de hoje, que mudaria a identidade do
+# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
+# conferido ao vivo. Mora no schema, que o confere; o download o importa daqui.
+DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
+DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 # Texto CSV ou lista; o download junta a lista em CSV, que o backend parte na vírgula.
 FiltroCsv = Annotated[str | list[str] | None, SemItemVazio]
