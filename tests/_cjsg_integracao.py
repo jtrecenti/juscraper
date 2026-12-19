@@ -178,7 +178,7 @@ def conferir_relator_do_cjpg(
 
 
 def conferir_lista_de_comarcas(scraper: EsajSearchScraper, comarcas: tuple[tuple[int, str], ...]) -> None:
-    """Cada (id, nome) de ``comarcas`` está em ``listar_comarcas()``; o id pode repetir (TJCE: ``1``)."""
+    """Cada (id, nome) de ``comarcas`` está em ``listar_comarcas()``, onde o id pode repetir (ver o docstring dela)."""
     lista = scraper.listar_comarcas()
     for id_, nome in comarcas:
         assert nome in lista.loc[lista["id"] == str(id_), "nome"].tolist()

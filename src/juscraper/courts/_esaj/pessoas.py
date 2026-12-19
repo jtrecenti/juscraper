@@ -19,18 +19,17 @@ campos: o mesmo ``id`` filtra as duas origens. No ``cjpg`` há um código só
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar
 
 import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html
+from ...core.http import HTTPScraper
 from .selecao import SelecaoMultipla
 
 if TYPE_CHECKING:
     import requests
-
-    from .base import EsajSearchScraper
 
 
 @dataclass(frozen=True)
@@ -143,7 +142,7 @@ def url_do_registro(popup: PopupDePessoas) -> str:
     )
 
 
-def listar_pessoas(scraper: EsajSearchScraper, chave: str) -> pd.DataFrame:
+def listar_pessoas(scraper: ListasDosPopupsMixin, chave: str) -> pd.DataFrame:
     """Baixa a lista de pessoas do popup ``chave`` de ``scraper.POPUPS_DE_PESSOAS``.
 
     São dois pedidos, como no navegador: o ``AjaxServlet.ajax`` registra a
@@ -163,7 +162,7 @@ def listar_pessoas(scraper: EsajSearchScraper, chave: str) -> pd.DataFrame:
     return ler_pessoas(buscar_pessoas(scraper, popup).content, popup, tribunal=scraper.tribunal_name)
 
 
-def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> requests.Response:
+def buscar_pessoas(scraper: ListasDosPopupsMixin, popup: PopupDePessoas) -> requests.Response:
     """Os dois pedidos do popup: registra a busca na sessão e pede todas as pessoas.
 
     Com os headers do perfil ``arvore`` (``headers_por_perfil``), como as árvores.
@@ -176,21 +175,19 @@ def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> request
     )
 
 
-class ListasDosPopupsMixin:
+class ListasDosPopupsMixin(HTTPScraper):
     """As listagens dos popups de seleção do ``cjsg`` (e do ``cjpg``, que acrescenta ``relatores_1``).
 
     Cada chave de :attr:`POPUPS_DE_PESSOAS` é ``<lista>_<grau>``, no padrão de
     ``TREE_ENDPOINTS``; :func:`listar_pessoas` a lê.
     """
 
+    BASE_URL: str = ""
     POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
         "relatores_2": RELATORES_CJSG,
         "juizes_prolatores_2": JUIZES_PROLATORES_CJSG,
         "comarcas_2": COMARCAS_CJSG,
     }
-
-    def _listar_popup(self, chave: str) -> pd.DataFrame:
-        return listar_pessoas(cast("EsajSearchScraper", self), chave)
 
     def listar_relatores(self, *, grau: str = "2") -> pd.DataFrame:
         """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg` (popup "Relatores").
@@ -210,7 +207,7 @@ class ListasDosPopupsMixin:
             >>> import juscraper as jus
             >>> relatores = jus.scraper("tjsp").listar_relatores()
         """
-        return self._listar_popup(f"relatores_{grau}")
+        return listar_pessoas(self, f"relatores_{grau}")
 
     def listar_juizes_prolatores(self) -> pd.DataFrame:
         """Lista os juízes de primeiro grau, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
@@ -222,7 +219,7 @@ class ListasDosPopupsMixin:
             >>> import juscraper as jus
             >>> juizes = jus.scraper("tjsp").listar_juizes_prolatores()
         """
-        return self._listar_popup("juizes_prolatores_2")
+        return listar_pessoas(self, "juizes_prolatores_2")
 
     def listar_comarcas(self) -> pd.DataFrame:
         """Lista as comarcas, com o id aceito pelo filtro ``comarca`` de :meth:`cjsg` (popup "Comarcas").
@@ -237,4 +234,4 @@ class ListasDosPopupsMixin:
             >>> comarcas = jus.scraper("tjsp").listar_comarcas()
             >>> ids = comarcas.loc[comarcas["nome"].isin(["Campinas", "Jundiaí"]), "id"].tolist()
         """
-        return self._listar_popup("comarcas_2")
+        return listar_pessoas(self, "comarcas_2")
