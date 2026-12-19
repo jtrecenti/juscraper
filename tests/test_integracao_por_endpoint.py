@@ -266,10 +266,6 @@ _TJTO = (
     "conferido ao vivo em 17/12/2026 (#1127), mas o AWS WAF do TJTO bloqueia a 5ª requisição do mesmo IP, "
     "e a integração do TJTO já faz as 4 que cabem"
 )
-_CONFERIDO = (
-    "conferido ao vivo na auditoria de 17/12/2026 (#1127): total com e sem o filtro e a página 1 contra a coluna; "
-    "falta o teste ao vivo"
-)
 
 FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     **dict.fromkeys(
@@ -277,15 +273,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
     ),
     **dict.fromkeys(("pdpj.pesquisa", "pdpj.contar"), _PDPJ),
     **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
-    **dict.fromkeys(
-        (
-            "tjro.cjsg.orgao_julgador",
-            "tjro.cjsg.orgao_julgador_colegiado",
-            "tjro.cjsg.relator",
-            "tjro.cjsg.tipo",
-        ),
-        _CONFERIDO,
-    ),
     **dict.fromkeys(
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
@@ -295,13 +282,10 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
         "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
     ),
-    "tjro.cjsg.classe": (
-        "suspeito na auditoria de 17/12/2026 (#1127): 1.944 de 2.029 com o filtro, como se casasse uma palavra só; "
-        "o WAF do TJRO impediu conferir a cauda"
-    ),
-    "tjro.cjsg.instancia": "o WAF do TJRO impediu conferir na auditoria de 17/12/2026 (#1127)",
     "tjro.cjsg.termo_exato": (
-        "dá 0 resultados na auditoria de 17/12/2026 (#1127), sem diagnóstico: o WAF do TJRO impediu ler o formulário"
+        "o campo ``termoExato`` zera a busca com qualquer valor (19/12/2026: 0 contra 2.029 em \"dano moral\" em "
+        "março de 2025), e o termo entre aspas faz a busca exata (1.198); o formulário, atrás do desafio do F5, não "
+        "pôde ser lido, e a forma do conserto espera decisão"
     ),
 }
 """Filtros de seleção sem teste ao vivo, com o motivo, por ``"<nome>.<método>.<filtro>"``.
