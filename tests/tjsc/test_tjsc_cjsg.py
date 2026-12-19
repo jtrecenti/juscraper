@@ -32,3 +32,8 @@ class TestCJSGTJSC(CJSGComum):
         com = scraper.cjsg_download(TERMO, paginas=1, processo="5020554-95.2023.8.24.0008")
         assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
         assert set(scraper.cjsg_parse(com)["processo"]) == {"5020554-95.2023.8.24.0008"}
+
+    def test_cjsg_publico(self, scraper: TJSCScraper) -> None:
+        """Exercita o ``cjsg`` público ao vivo (os filtros acima vão por ``cjsg_download``)."""
+        df = scraper.cjsg(TERMO, paginas=1, processo="5020554-95.2023.8.24.0008")
+        assert set(df["processo"]) == {"5020554-95.2023.8.24.0008"}
