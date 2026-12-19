@@ -28,6 +28,8 @@ def _corpo_enviado(termo: str) -> bytes:
     jus.scraper("tjpr").cjsg(termo, paginas=1)
     (chamada,) = chamadas_para("pesquisa.do")
     corpo = chamada.body
+    if corpo is None:
+        raise AssertionError("POST sem corpo")
     # ``requests`` devolve ``str`` quando o dicionário é codificado por ele (UTF-8);
     # o que importa é o que vai pela rede, então o ``str`` é conferido em UTF-8.
     return corpo if isinstance(corpo, bytes) else corpo.encode("utf-8")
