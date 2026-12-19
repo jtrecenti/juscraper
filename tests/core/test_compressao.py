@@ -11,7 +11,6 @@ import gzip
 
 import pytest
 import requests
-from urllib3.response import HTTPResponse
 
 from juscraper.core.failures import (
     MOTIVO_COMPRESSAO_NAO_SUPORTADA,
@@ -31,12 +30,6 @@ class _Probe(HTTPScraper):
 
     def pedir_json(self, url: str) -> requests.Response:
         return self._request_with_retry("GET", url, expect_json=True)
-
-
-@pytest.fixture
-def sem_brotli(monkeypatch):
-    """O urllib3 como sem o brotli e sem o zstd, também onde eles estão instalados."""
-    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
 
 
 def _resposta(content_encoding: str | None, corpo: bytes = CORPO, status: str = "200 OK", extra: str = "") -> bytes:

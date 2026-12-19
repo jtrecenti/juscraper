@@ -15,7 +15,6 @@ import pytest
 import requests
 import responses
 from responses.registries import OrderedRegistry
-from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
@@ -186,9 +185,9 @@ def test_envia_pelo_curl_com_tls_do_chrome_e_converte_resposta(curl_falso):
     assert kwargs["verify"] is True
 
 
+@pytest.mark.usefixtures("sem_brotli")
 def test_resposta_do_curl_em_br_passa_pelo_gancho_da_sessao(curl_falso, monkeypatch):
     """O ``curl_cffi`` descomprime o ``br`` sozinho, e o adapter tira o ``Content-Encoding``: o gancho não a recusa."""
-    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
     original = _RespostaCurl.__init__
 
     def em_br(self: _RespostaCurl) -> None:

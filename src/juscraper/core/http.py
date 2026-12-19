@@ -255,8 +255,9 @@ def conferir_compressao(resp: requests.Response, *_args: object, **_kwargs: obje
             descomprimida; a resposta é fechada sem ler o corpo.
     """
     content_encoding = resp.headers.get("Content-Encoding")
-    sem_corpo = resp.status_code == 204 or resp.request.method == "HEAD"
-    if not content_encoding or not 200 <= resp.status_code < 300 or sem_corpo:
+    if not content_encoding:
+        return
+    if resp.request.method == "HEAD" or resp.status_code == 204 or not 200 <= resp.status_code < 300:
         return
     codificacoes = (parte.strip() for parte in content_encoding.lower().split(","))
     nao_suportadas = tuple(

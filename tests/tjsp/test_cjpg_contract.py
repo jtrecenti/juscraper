@@ -18,7 +18,6 @@ import requests
 import responses
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
-from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
@@ -379,6 +378,7 @@ def test_cjpg_pagina_que_falha_em_todas_as_tentativas_levanta_coleta_parcial(tmp
     ids=["404", "redirecionamentos", "br"],
 )
 @responses.activate
+@pytest.mark.usefixtures("sem_brotli")
 def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_path, mocker, resposta):
     """404, ``TooManyRedirects`` e o ``br`` sem o brotli dariam o mesmo a cada pedido: a página sai na primeira.
 
@@ -386,7 +386,6 @@ def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_p
     cinco vezes; e a página em ``br`` derrubava a coleta, sem a página 1 lida.
     """
     mocker.patch("time.sleep")
-    mocker.patch.object(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
     responses.add(responses.GET, f"{BASE}/trocarDePagina.do", **resposta)
 

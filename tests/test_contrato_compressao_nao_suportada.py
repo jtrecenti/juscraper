@@ -16,7 +16,6 @@ import gzip
 import pytest
 import responses
 from responses.matchers import query_param_matcher
-from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.core.http import CompressaoNaoSuportadaError
@@ -28,10 +27,12 @@ from tests.tjdft.test_cjsg_contract import BASE as TJDFT_URL
 TJAC_BUSCA = "https://esaj.tjac.jus.br/cpopg/search.do"
 
 
+pytestmark = pytest.mark.usefixtures("sem_brotli")
+
+
 @pytest.fixture(autouse=True)
-def sem_brotli(monkeypatch, mocker):
-    """O urllib3 como sem o brotli, também onde ele está instalado; sem as pausas entre pedidos."""
-    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
+def sem_pausas(mocker):
+    """Sem as pausas entre pedidos."""
     mocker.patch("time.sleep")
 
 

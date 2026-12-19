@@ -181,18 +181,9 @@ SESSOES_CRIADAS: dict[str, tuple[int, str]] = {
 _MODULOS_QUE_CRIAM_SESSAO = {"requests", "requests.api", "requests.sessions"}
 
 
-def _caminho(no: ast.expr) -> str | None:
-    """O nome pontuado de ``no`` (``requests.sessions.Session``), ou ``None`` se não for uma cadeia de nomes."""
-    partes: list[str] = []
-    while isinstance(no, ast.Attribute):
-        partes.append(no.attr)
-        no = no.value
-    return ".".join([no.id, *reversed(partes)]) if isinstance(no, ast.Name) else None
-
-
 def _cria_sessao(no: ast.expr) -> bool:
     """``no`` cria uma sessão: ``requests.post``, ``requests.sessions.Session``; ``requests.codes.get``, não."""
-    modulo, _, nome = (_caminho(no) or "").rpartition(".")
+    modulo, _, nome = ast.unparse(no).rpartition(".")
     return modulo in _MODULOS_QUE_CRIAM_SESSAO and nome in CRIAM_SESSAO
 
 

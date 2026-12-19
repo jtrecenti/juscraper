@@ -2,7 +2,6 @@
 import pytest
 import requests
 import responses
-from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.cache import caminho_cache, carregar_credencial_cache, salvar_credencial
@@ -383,9 +382,9 @@ def test_renovacao_atualiza_o_cabecalho_fixo_da_sessao():
     assert scraper.session.headers["Authorization"] == f"Bearer {novo}"
 
 
-def test_sso_em_compressao_nao_suportada_e_falha_do_sso_com_o_que_instalar(monkeypatch):
+@pytest.mark.usefixtures("sem_brotli")
+def test_sso_em_compressao_nao_suportada_e_falha_do_sso_com_o_que_instalar():
     """A renovação em ``br`` sem o brotli para o lote como falha do SSO, e não vira linha de cada item."""
-    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
     with responses.RequestsMock() as mocked:
         mocked.post(TOKEN_URL, body=b"\x8b\x00", headers={"Content-Encoding": "br"})
         with pytest.raises(ErroSsoPdpj, match=r"urllib3\[brotli\]") as erro:
