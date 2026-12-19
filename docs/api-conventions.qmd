@@ -91,7 +91,7 @@ would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 | Tribunal and method | What the portal requires |
 |---|---|
 | TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` or a judgment date |
-| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJMG `cjsg` | `pesquisa`, `orgao_julgador` or `relator` (dates, `classe` and `assunto` are not enough) |
 | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
 | TJRJ `cjsg` | `pesquisa` |
@@ -1392,6 +1392,7 @@ error, whatever the method:
 | `timeout` | The response did not arrive in time; the profile timeout may be too short. |
 | `conexao` | The connection failed or dropped, also in the middle of the body. |
 | `json_invalido` | The body is not the expected JSON. |
+| `compressao_nao_suportada` | The response came compressed in an encoding the installed `urllib3` cannot decompress (`br` without the `brotli` package, `zstd` without zstd support); the body was not read. Install what the error message says (`pip install 'urllib3[brotli]'` for `br`) and ask again for the failed rows. |
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |

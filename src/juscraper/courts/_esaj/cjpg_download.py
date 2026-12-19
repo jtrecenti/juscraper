@@ -19,6 +19,7 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
+from ...core.http import CompressaoNaoSuportadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
@@ -179,19 +180,21 @@ def _pedir_pagina(
     marca :data:`MARCA_PAGINA_NAO_BAIXADA`, que
     :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa: as
     demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
-    parse (#460). A falha que propaga
+    parse (#460). A resposta comprimida que o urllib3 não descomprime
+    (:class:`~juscraper.core.http.CompressaoNaoSuportadaError`) também perde
+    só a página, sem nova tentativa. A falha que propaga
     (:func:`~juscraper.core.failures.falha_propaga`) sobe como veio, sem nova tentativa.
 
     Raises:
         PaginaNaoBaixadaError: Com o número de tentativas e o último erro.
     """
-    ultimo_erro: requests.RequestException | None = None
+    ultimo_erro: requests.RequestException | CompressaoNaoSuportadaError | None = None
     for tentativa in range(_TENTATIVAS):
         try:
             with intervalo.pedido(sleep_time):
                 resposta = session.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
-        except requests.RequestException as erro:
+        except (requests.RequestException, CompressaoNaoSuportadaError) as erro:
             if falha_propaga(erro):
                 raise
             ultimo_erro = erro
