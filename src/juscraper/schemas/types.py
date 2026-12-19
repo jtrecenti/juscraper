@@ -36,7 +36,7 @@ from numbers import Integral
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BeforeValidator, Field, ValidationInfo
+from pydantic import BeforeValidator, Field, ValidationInfo, ValidatorFunctionWrapHandler, WrapValidator
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
@@ -92,28 +92,37 @@ def _id_como_texto(value: object) -> str:
     return str(int(value))
 
 
-def _sem_item_vazio(valor: object, info: ValidationInfo) -> object:
+def _sem_item_vazio(valor: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> object:
     """Texto solto em branco e lista vazia viram ``None``; item vazio na lista é recusado.
 
     ``""`` e ``" "`` soltos e ``[]`` são "sem filtro", como em
     :data:`IdFiltro`. O item vazio da lista (texto em branco, ``None``,
     ``NaN``, ``pd.NA``: :func:`~juscraper.core.celula.celula_vazia`) levanta
     ``ValueError``, que o pydantic embrulha em ``ValidationError``: o download
-    o descartaria, e ``["", ""]`` buscaria sem o filtro. O resto passa como
-    veio, para a validação de tipo do campo.
+    o descartaria, e ``["", ""]`` buscaria sem o filtro. A conferência roda
+    antes da validação do campo, para o ``None`` da lista sair com esta
+    mensagem e não com a de tipo, e de novo na lista validada, que o pydantic
+    também monta de ``set``, ``frozenset`` e gerador.
     """
-    if isinstance(valor, str):
-        return valor if valor.strip() else None
+    if isinstance(valor, str) and not valor.strip():
+        return None
     if isinstance(valor, (list, tuple)):
-        if not valor:
+        _recusar_item_vazio(valor, info)
+    resultado = handler(valor)
+    if isinstance(resultado, list):
+        if not resultado:
             return None
-        vazios = [posicao for posicao, item in enumerate(valor) if celula_vazia(item)]
-        if vazios:
-            raise ValueError(
-                f"{info.field_name} não aceita item vazio ou só de espaços na lista "
-                f"(posição {', '.join(map(str, vazios))} de {valor!r}); para buscar sem o filtro, passe None."
-            )
-    return valor
+        _recusar_item_vazio(resultado, info)
+    return resultado
+
+
+def _recusar_item_vazio(itens: list[object] | tuple[object, ...], info: ValidationInfo) -> None:
+    vazios = [posicao for posicao, item in enumerate(itens, start=1) if celula_vazia(item)]
+    if vazios:
+        raise ValueError(
+            f"{info.field_name} não aceita item vazio ou só de espaços na lista "
+            f"(item {', '.join(map(str, vazios))} de {list(itens)!r}); para buscar sem o filtro, passe None."
+        )
 
 
 def _reject_bool(value: object) -> object:
@@ -135,11 +144,11 @@ IdFiltro = Annotated[
     str | None,
     BeforeValidator(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
 ]
-SemItemVazio = BeforeValidator(_sem_item_vazio)
+SemItemVazio = WrapValidator(_sem_item_vazio)
 """Marca de ``Annotated`` do filtro de lista que não é id: ``Annotated[list[str] | None, SemItemVazio]``.
 
-Vai por último no ``Annotated``, para rodar antes dos outros ``BeforeValidator``
-(o pydantic os roda da direita para a esquerda).
+Vai por último no ``Annotated``, para envolver os outros validadores do campo:
+vê o valor cru antes deles e a lista validada depois.
 """
 InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
 TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]

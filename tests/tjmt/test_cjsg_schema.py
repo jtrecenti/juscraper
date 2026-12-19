@@ -35,6 +35,8 @@ def test_tamanho_pagina_acima_do_teto_da_api_e_recusado():
         ("classe", ["", " "], "classe não aceita item vazio"),
         ("classe", ["Apelação Cível", ""], "classe não aceita item vazio"),
         ("classe", ["Apelação Cível", None], "classe não aceita item vazio"),
+        ("classe", {"Apelação Cível", " "}, "classe não aceita item vazio"),
+        ("classe", {""}, "classe não aceita item vazio"),
         ("tipo_processo", "942", "Input should be 'Criminal', 'Civel' or 'Cível'"),
         ("tipo_processo", "Cível Criminal", "Input should be 'Criminal', 'Civel' or 'Cível'"),
         ("tipo_processo", "civel", "Input should be 'Criminal', 'Civel' or 'Cível'"),
@@ -61,7 +63,7 @@ def test_filtros_validos_passam_como_vieram(campo, valor):
     assert getattr(InputCJSGTJMT(pesquisa="x", **{campo: valor}), campo) == valor
 
 
-@pytest.mark.parametrize("valor", ["", "  ", []])
+@pytest.mark.parametrize("valor", ["", "  ", [], set()])
 def test_classe_em_branco_ou_lista_vazia_nao_filtra(valor):
     """Texto solto em branco e lista vazia são "sem filtro", como em todo filtro de lista."""
     assert InputCJSGTJMT(pesquisa="x", classe=valor).classe is None

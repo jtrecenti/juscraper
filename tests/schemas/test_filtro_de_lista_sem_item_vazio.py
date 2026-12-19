@@ -5,8 +5,10 @@ filtros de lista**) vale para todo campo dos ``Input*`` de
 ``tests/schemas/_registro.py`` que aceita lista, pela anotação ou pelo
 ``json_schema_input_type`` de um ``BeforeValidator`` (como :data:`IdFiltro`):
 
-- ``[""]`` e ``[<item válido>, " "]`` levantam ``ValidationError``; antes, o
-  download descartava o item vazio, e ``["", ""]`` buscava sem o filtro;
+- ``[""]``, ``[<item válido>, " "]``, ``[<item válido>, None]`` e o conjunto
+  ``{<item válido>, " "}`` (que o pydantic converte em lista) levantam
+  ``ValidationError``; antes, o download descartava o item vazio, e
+  ``["", ""]`` buscava sem o filtro;
 - o campo que aceita também texto solto devolve ``None`` para ``" "``.
 
 O item válido é o primeiro de :data:`_CANDIDATOS` que o campo aceita numa
@@ -142,9 +144,9 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
         _valida(schema, campo, [""])
     item = _item_valido(schema, campo)
     if item is not None:
-        for vazio in (" ", None):
+        for valor in ([item, " "], [item, None], {item, " "}):
             with pytest.raises(ValidationError):
-                _valida(schema, campo, [item, vazio])
+                _valida(schema, campo, valor)
 
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)

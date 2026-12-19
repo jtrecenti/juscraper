@@ -87,8 +87,8 @@ class _InputFiltrosDataJud(BaseModel):
     assunto: Annotated[list[str] | None, SemItemVazio] = None
     data_ajuizamento_inicio: str | None = None
     data_ajuizamento_fim: str | None = None
-    tipos_movimentacao: list[str] | None = None
-    movimentos_codigo: list[int] | None = None
+    tipos_movimentacao: Annotated[list[str] | None, SemItemVazio] = None
+    movimentos_codigo: Annotated[list[int] | None, SemItemVazio] = None
     orgao_julgador: str | None = None
     query: dict[str, Any] | None = None
 
