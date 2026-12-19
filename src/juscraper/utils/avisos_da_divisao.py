@@ -42,12 +42,23 @@ def anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
     )
 
 
-def aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -> str:
-    """O aviso dos ``dias`` (data e contagem, em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou."""
+#: Um dia acima do alcance no aviso: a data, a contagem e, no dia subdividido, o nome da lista que ainda passa dele.
+DiaCortado = tuple[date, int, str]
+
+
+def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> str:
+    """O aviso dos ``cortes`` (em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou.
+
+    O dia subdividido (``BuscaComTeto.subdividir_dia``) entra uma vez por lista que ainda passa do alcance.
+    """
     listados = listar_com_resto(
-        [f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO]], len(dias), _n_dias
+        [f"{dia}{_da_lista(lista)} ({busca.descrever(total)})" for dia, total, lista in cortes[:_DIAS_NO_AVISO]],
+        len(cortes),
+        _n_cortes if any(lista for _, _, lista in cortes) else _n_dias,
     )
-    desses = "desse dia" if len(dias) == 1 else "desses dias"
+    n_dias = len({dia for dia, _, _ in cortes})
+    dias = [(dia, total) for dia, total, _ in cortes]
+    desses = "desse dia" if n_dias == 1 else "desses dias"
     if busca.contagem_para_no_teto:  # a contagem no teto não diz se o dia tem mais que ele
         abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
         perda = f"Os demais {desses}, se houver, não foram baixados: a contagem parou no teto e não diz quantos são."
@@ -62,10 +73,18 @@ def aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -
         pelo_menos = "pelo menos " if any(busca.contagem_parou(total) for _, total in dias) else ""
         perda = f"{quais}: ficaram de fora {pelo_menos}{sum(total - entregues for _, total in dias)} resultados."
     return (
-        f"{busca.tribunal}: em {_n_dias(len(dias))}, {abertura}: {listados}. {perda} "
+        f"{busca.tribunal}: em {_n_dias(n_dias)}, {abertura}: {listados}. {perda} "
         "Restrinja a busca por outro filtro para alcançá-los."
     )
 
 
+def _da_lista(lista: str) -> str:
+    return f", na lista {lista}" if lista else ""
+
+
 def _n_dias(n: int) -> str:
     return "1 dia" if n == 1 else f"{n} dias"
+
+
+def _n_cortes(n: int) -> str:
+    return "1 lista" if n == 1 else f"{n} listas"

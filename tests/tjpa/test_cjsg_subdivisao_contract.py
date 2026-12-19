@@ -1,0 +1,188 @@
+"""Contrato offline da subdivisão do dia que sozinho passa do teto do BFF do TJPA (01/01/1970).
+
+O portal de mentira responde com as 50 decisões reais de
+``dia_1970_julgamento_{texto,nulo}.json``, todas de 01/01/1970 para o filtro
+(a data ``null`` conta nesse dia, como medido ao vivo em 18/12/2026). Ele
+aplica os filtros do corpo como o BFF (``origem``, ``tipo``, ``relator``,
+``orgaoJulgadorColegiado``, ``classe`` e as datas de julgamento), para na
+contagem no teto e calcula as facetas sobre todas as decisões da busca, como
+a agregação do Elasticsearch: relatores, órgãos e as classes mais frequentes
+em ``"<código> - <nome em minúsculas>"``. Só o teto é do teste.
+"""
+import functools
+import json
+from collections import Counter
+from datetime import date
+
+import pytest
+import responses
+
+import juscraper as jus
+from juscraper.courts.tjpa import download
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
+from juscraper.courts.tjpa.subdivisao import pedacos_do_dia
+from tests._helpers import PortalComTeto, load_sample
+
+HOJE = "2026-12-18"
+_DIA = "1970-01-01"
+_TJ, _TR = "tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"
+
+pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
+
+
+@functools.cache
+def _decisoes() -> tuple[dict, ...]:
+    paginas = [json.loads(load_sample("tjpa", f"cjsg/dia_1970_julgamento_{n}.json")) for n in ("texto", "nulo")]
+    return tuple(item for pagina in paginas for item in pagina["data"]["content"])
+
+
+def _classe(item: dict) -> str:
+    return f"{item['classe']['codigo']} - {item['classe']['nome'].lower()}"
+
+
+def _atende(item: dict, payload: dict) -> bool:
+    dia = item["datajulgamento"] or _DIA  # o ``null`` conta em 01/01/1970
+    filtros = [
+        item["origem"].lower() in payload["origem"],
+        item["tipo"].lower() in payload["tipo"],
+        payload.get("dataJulgamentoInicio", "0000") <= dia <= payload.get("dataJulgamentoFim", "9999"),
+        "relator" not in payload or payload["relator"] in item["pessoas"],
+        "orgaoJulgadorColegiado" not in payload
+        or payload["orgaoJulgadorColegiado"] == item["orgaojulgadorcolegiado"]["nome"],
+        "classe" not in payload or payload["classe"] == item["classe"]["nome"].lower(),
+    ]
+    return all(filtros)
+
+
+def _faceta(valores: list[str], limite: int) -> list[dict]:
+    return [{"value": valor, "count": n} for valor, n in Counter(valores).most_common(limite)]
+
+
+class _Bff:
+    def __init__(self, teto: int, classes: int = 10):
+        self.teto = teto
+        self.classes = classes
+
+    def corpo(self, payload: dict) -> dict:
+        achados = [item for item in _decisoes() if _atende(item, payload)]
+        excedeu = len(achados) > self.teto
+        servidos = achados[:self.teto]
+        corte = payload["page"] * payload["size"]
+        return {
+            "message": "Sucesso",
+            "data": {
+                "totalElements": len(servidos),
+                "totalPages": -(-len(servidos) // payload["size"]),
+                "content": servidos[corte:corte + payload["size"]],
+                "excedeuLimiteTecnico": True if excedeu else None,
+                "limiteMaximo": self.teto if excedeu else None,
+                "facets": {
+                    "relatores": _faceta([pessoa for item in achados for pessoa in item["pessoas"]], 100),
+                    "orgaosJulgadores": _faceta([item["orgaojulgadorcolegiado"]["nome"] for item in achados], 250),
+                    "classes": _faceta([_classe(item) for item in achados], self.classes),
+                },
+            },
+        }
+
+
+@pytest.fixture
+def portal(mocker, request):
+    teto, classes = getattr(request, "param", (8, 10))
+    estado = PortalComTeto(mocker, download, teto, HOJE)
+    bff = _Bff(teto, classes)
+
+    def responder(chamada):
+        payload = json.loads(chamada.body)
+        estado.receber(payload)
+        return (200, {"Content-Type": "application/json"}, json.dumps(bff.corpo(payload)))
+
+    with responses.RequestsMock() as rsps:
+        rsps.add_callback(responses.POST, download.BASE_URL, callback=responder)
+        yield estado
+
+
+def _da_origem(*origens: str) -> list[dict]:
+    return [item for item in _decisoes() if item["origem"].lower() in origens]
+
+
+def test_busca_sem_termo_baixa_o_dia_1970_inteiro_pelas_subdivisoes(portal, recwarn):
+    df = jus.scraper("tjpa").cjsg("")
+
+    assert sorted(df["id"]) == sorted(item["id"] for item in _da_origem(_TJ))
+    assert df["data_julgamento"].isna().all()
+    assert not [aviso for aviso in recwarn.list if "contagem chega" in str(aviso.message)]
+    relatores = {pedido.get("relator") for pedido in portal.pedidos if pedido.get("dataJulgamentoInicio") == _DIA}
+    assert len(relatores - {None}) > 5
+    # O dia inteiro é pedido uma vez só, para contá-lo; as listas pedem as páginas dela.
+    dia_inteiro = [
+        pedido for pedido in portal.pedidos
+        if pedido.get("dataJulgamentoInicio") == _DIA and pedido.get("dataJulgamentoFim") == _DIA
+        and "relator" not in pedido
+    ]
+    assert [pedido["page"] for pedido in dia_inteiro] == [0]
+
+
+def test_duas_origens_sao_contadas_a_parte_e_o_relator_acima_do_teto_vai_ao_orgao_e_a_classe(portal):
+    """Com as duas origens, o relator de 10 decisões (acima do teto de 8) é partido por órgão e classe."""
+    df = jus.scraper("tjpa").cjsg("", origem=[_TJ, _TR])
+
+    assert sorted(df["id"]) == sorted(item["id"] for item in _decisoes())
+    no_dia = [pedido for pedido in portal.pedidos if pedido.get("dataJulgamentoInicio") == _DIA]
+    assert {tuple(pedido["origem"]) for pedido in no_dia} >= {(_TJ,), (_TR,)}
+    # Os 10 da relatora estão num órgão só: a subdivisão passa direto à classe (6 e 4).
+    da_relatora = [pedido for pedido in no_dia if pedido.get("relator") == "ANA ANGELICA ABDULMASSIH OLEGARIO"]
+    classes = {pedido.get("classe") for pedido in da_relatora}
+    assert classes == {None, "recurso inominado cível", "agravo de instrumento"}
+    assert not any("orgaoJulgadorColegiado" in pedido for pedido in da_relatora)
+
+
+@pytest.mark.parametrize("portal", [(5, 10)], indirect=True)
+def test_pedaco_que_nenhum_filtro_parte_vem_ate_o_teto_e_entra_no_aviso(portal):
+    """Os 7 do mesmo relator, órgão e classe não se partem: saem 5, e o aviso dá o nome da lista."""
+    with pytest.warns(UserWarning, match=r"na lista 'relator=VANDERLEY DE OLIVEIRA SILVA' \(pelo menos 5\)"):
+        df = jus.scraper("tjpa").cjsg("")
+
+    do_relator = [item for item in _da_origem(_TJ) if item["pessoas"] == ["VANDERLEY DE OLIVEIRA SILVA"]]
+    assert len(do_relator) == 7
+    assert any(pedido.get("relator") == "VANDERLEY DE OLIVEIRA SILVA" for pedido in portal.pedidos)
+    assert (df["relator"] == "VANDERLEY DE OLIVEIRA SILVA").sum() == 5
+    assert len(df) == len(_da_origem(_TJ)) - 2
+
+
+def _pagina(total: int, **facetas: list[tuple[str, int]]) -> dict:
+    return {"data": {"totalElements": total, "content": [], "facets": {
+        nome: [{"value": valor, "count": n} for valor, n in valores] for nome, valores in facetas.items()
+    }}}
+
+
+def test_classes_que_a_faceta_nao_traz_saem_com_aviso_e_numero():
+    """A faceta de classes traz só as 10 mais frequentes: o que fica fora dela é avisado com o número."""
+    primeira = _pagina(10, relatores=[("X", 12), ("Y", 3)])
+    do_relator = _pagina(10, relatores=[("X", 12)], orgaosJulgadores=[("O", 12)], classes=[("1 - a", 6), ("2 - b", 5)])
+    pedidos: list[InputCJSGTJPA] = []
+
+    def pedir(filtros: InputCJSGTJPA) -> dict:
+        pedidos.append(filtros)
+        return do_relator
+
+    with pytest.warns(UserWarning, match=r"1970-01-01.*1 decisões de relator=X não foram baixadas.*por classe"):
+        pedacos = pedacos_do_dia(InputCJSGTJPA(pesquisa=""), date(1970, 1, 1), primeira, pedir=pedir, teto=10)
+
+    assert [(pedaco.filtros.relator, pedaco.filtros.classe, pedaco.contagem) for pedaco in pedacos] == [
+        ("X", "a", 6), ("X", "b", 5), ("Y", None, 3)
+    ]
+    assert [filtros.relator for filtros in pedidos] == ["X"]
+
+
+def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
+    """Se o portal deixar de mandar as facetas, o dia fica como uma lista só, cortada no teto com o aviso de antes."""
+    primeira = {"data": {"totalElements": 10_000, "content": []}}
+
+    def nao_pede(_filtros: InputCJSGTJPA) -> dict:
+        raise AssertionError("a subdivisão sem facetas não pede nada")
+
+    pedacos = pedacos_do_dia(InputCJSGTJPA(pesquisa=""), date(1970, 1, 1), primeira, pedir=nao_pede, teto=10_000)
+
+    assert len(pedacos) == 1
+    assert pedacos[0].pagina is primeira
+    assert pedacos[0].filtros.data_julgamento_inicio == pedacos[0].filtros.data_julgamento_fim == _DIA

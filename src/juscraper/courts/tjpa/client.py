@@ -90,9 +90,15 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                   A ordem pedida em ``sort_by`` vale dentro de cada janela, não
                   entre elas. A primeira divisão emite ``UserWarning`` com o
                   mínimo de requisições, e a coleta de um termo amplo pode ser
-                  muito longa. O dia que sozinho fica no teto vem até 10.000
-                  decisões, com ``UserWarning``: em 01/12/2026, mais de 10.000
-                  decisões do índice tinham data de julgamento 01/01/1970. Ficam
+                  muito longa. O dia que sozinho fica no teto, como 01/01/1970,
+                  onde o índice põe a decisão sem data de julgamento (118.505
+                  do Tribunal de Justiça em 18/12/2026), é baixado em pedaços
+                  restritos por origem, relator, órgão julgador colegiado e
+                  classe, com as contagens que o portal manda na resposta, até
+                  cada um caber no teto. O pedaço que nenhum desses filtros
+                  parte vem até 10.000 decisões, com ``UserWarning``, e as
+                  decisões das classes que a contagem do portal não traz (só
+                  as 10 mais frequentes) ficam de fora, com outro. Ficam
                   fora de toda janela a decisão sem data de julgamento e a
                   datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
                   aviso, porque a contagem no teto não permite conferir a soma
@@ -150,7 +156,12 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão
-                monocrática, que o portal manda sem ementa.
+                monocrática, que o portal manda sem ementa. ``data_julgamento``
+                e ``data_publicacao`` vêm vazias (``NaT``) quando o índice não
+                tem a data, que ele grava como 01/01/1970 ou ``null``: em
+                18/12/2026, quase todas as decisões monocráticas julgadas desde
+                2022 estavam assim no julgamento. A data delas está em
+                ``data_documento``. Não há aviso por linha.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -98,7 +98,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
-| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970, valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
+| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
 | `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
@@ -126,7 +126,7 @@ O `juscraper` segue um [Código de Conduta](CONDUCT.md). Ao contribuir com o pro
 - Fica de fora o defeito que é só do juscraper (parser, heurística, regressão). O documento descreve o sistema, e não o histórico do pacote.
 - O leitor não programa: termo técnico só com explicação, e código só em nome de campo ou valor que o leitor precise reconhecer.
 - O documento é escrito para o leitor brasileiro sem formação técnica.
-- O aviso de uma conduta que aparece em busca comum, sem indicar leitura quebrada nem pedido fora do esperado, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning` do TJSP, `EmentaPendenteWarning` do TJPR), que o `pyproject.toml` ignora em `filterwarnings` para os testes ao vivo não falharem com o dado do dia; um teste offline com sample real o captura com `pytest.warns(<classe>)`. O aviso de leitura quebrada ou de pedido que não deu o esperado (campo que o parser não reconhece, teto, data fora do intervalo) continua `UserWarning` comum e vira erro nos testes.
+- O aviso de uma conduta que aparece em busca comum, sem indicar leitura quebrada nem pedido fora do esperado, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning` do TJSP, `EmentaPendenteWarning` do TJPR), que o `pyproject.toml` ignora em `filterwarnings` para os testes ao vivo não falharem com o dado do dia; um teste offline com sample real o captura com `pytest.warns(<classe>)`. O `filterwarnings` importa esse `exceptions.py` antes de a cobertura começar: ele e o `__init__.py` do pacote não importam o client nem outro módulo do juscraper (o do TJPA expõe o client por `__getattr__` tardio), o que `tests/test_filterwarnings_sem_import.py` confere; no #1138, o import do client derrubou a cobertura do CI de 98% para 91%. O aviso de leitura quebrada ou de pedido que não deu o esperado (campo que o parser não reconhece, teto, data fora do intervalo) continua `UserWarning` comum e vira erro nos testes.
 
 ## Política de deprecação
 
