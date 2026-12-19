@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjro.client import TJROScraper
-from juscraper.courts.tjro.download import _RESPOSTA
+from juscraper.courts.tjro.download import _total
 from juscraper.utils.cnj import clean_cnj
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
@@ -23,7 +23,7 @@ MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julg
 
 def _so_o_filtro(scraper: TJROScraper, sem: Any, com: Any, coluna: str, valores: set[Any]) -> None:
     """O total com o filtro cai, e a página 1 só traz ``valores`` na ``coluna``."""
-    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
+    assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, sem)
     assert set(scraper.cjsg_parse(com)[coluna]) == valores
 
 
@@ -39,10 +39,7 @@ def _dois_valores(
     bruto_2, valor_2 = segundo
     _so_o_filtro(scraper, sem, bruto_1, coluna, {valor_1})
     _so_o_filtro(scraper, sem, bruto_2, coluna, {valor_2})
-    assert (
-        total_da_pagina_1(_RESPOSTA, bruto_1) + total_da_pagina_1(_RESPOSTA, bruto_2)
-        <= total_da_pagina_1(_RESPOSTA, sem)
-    )
+    assert total_da_pagina_1(_total, bruto_1) + total_da_pagina_1(_total, bruto_2) <= total_da_pagina_1(_total, sem)
 
 
 @pytest.mark.integration
@@ -73,15 +70,16 @@ class TestCJSGTJRO(CJSGComum):
         """
         assert set(scraper.cjsg_parse(marco_2025)["tipo"]) == {"EMENTA"}
         com = scraper.cjsg_download("dano moral", tipo=["ACÓRDÃO"], **MARCO_2025)
-        assert total_da_pagina_1(_RESPOSTA, com) > 0
+        assert total_da_pagina_1(_total, com) > 0
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"ACÓRDÃO"}
 
     def test_filtro_relator(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """O nome inteiro, e não cada palavra: 207 de 2.029 em 19/12/2026 (em ``ds_nome``, 221 com outro OLIVEIRA).
 
-        A página 1 não basta: quando a busca casava cada palavra, "ROBERTO GIL DE OLIVEIRA" trazia 221, com o
-        relator primeiro e "OSNY CLARO DE OLIVEIRA JUNIOR" depois. Dois relatores diferentes não somam mais que
-        a busca sem filtro. O valor em minúsculas e com espaço sobrando confere que vai como o índice o guarda.
+        A página 1 de um relator só não basta quando o nome tem muitas decisões: em ``ds_nome``, o nome inteiro
+        vinha primeiro e "OSNY CLARO DE OLIVEIRA JUNIOR" só aparecia depois dela. Confere dois relatores com
+        sobrenome em comum (soma <= base e página 1 limpa em ambos); o valor em minúsculas e com espaço sobrando
+        confere que vai como o índice o guarda.
         """
         roberto = scraper.cjsg_download("dano moral", relator=" roberto gil de oliveira ", **MARCO_2025)
         osny = scraper.cjsg_download("dano moral", relator="OSNY CLARO DE OLIVEIRA JUNIOR", **MARCO_2025)
@@ -124,7 +122,7 @@ class TestCJSGTJRO(CJSGComum):
     def test_filtro_termo_exato(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """A expressão exata, o termo entre aspas: 1.198 de 2.029 em 19/12/2026 (com o campo ``termoExato``, 0)."""
         com = scraper.cjsg_download("dano moral", termo_exato=True, **MARCO_2025)
-        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
+        assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, marco_2025)
         ementas = scraper.cjsg_parse(com)["ementa"].fillna("").str.lower()
         assert ementas.str.contains(r"dano\s+moral", regex=True).all()
 
@@ -137,5 +135,5 @@ class TestCJSGTJRO(CJSGComum):
         tipos = ["EMENTA", "SENTENÇA"]
         sem = scraper.cjsg_download("dano moral", tipo=tipos, **MARCO_2025)
         com = scraper.cjsg_download("dano moral", tipo=tipos, instancia=[1], **MARCO_2025)
-        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
+        assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, sem)
         assert set(pd.to_numeric(scraper.cjsg_parse(com)["grau_jurisdicao"])) == {1}

@@ -34,6 +34,18 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     date filter does not enter the matcher.
     """
     mocker.patch("time.sleep")
+    filtros = {
+        "tipo": ["ACÓRDÃO"],
+        "numero_processo": "7003840-67.2024.8.22.0001",
+        "relator": "Roberto Gil de Oliveira",
+        "orgao_julgador": 12,
+        "orgao_julgador_colegiado": 22,
+        "classe": "Apelação Cível",
+        "data_julgamento_inicio": "2024-01-01",
+        "data_julgamento_fim": "2024-03-31",
+        "instancia": [2],
+        "termo_exato": True,
+    }
     responses.add(
         responses.POST,
         BASE_URL,
@@ -41,37 +53,12 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            InputCJSGTJRO(
-                pesquisa="dano moral",
-                tipo=["ACÓRDÃO"],
-                numero_processo="7003840-67.2024.8.22.0001",
-                relator="Roberto Gil de Oliveira",
-                orgao_julgador=12,
-                orgao_julgador_colegiado=22,
-                classe="Apelação Cível",
-                data_julgamento_inicio="2024-01-01",
-                data_julgamento_fim="2024-03-31",
-                instancia=[2],
-                termo_exato=True,
-            ),
+            InputCJSGTJRO.model_validate({"pesquisa": "dano moral", **filtros}),
             offset=0,
         ))],
     )
 
-    df = jus.scraper("tjro").cjsg(
-        "dano moral",
-        paginas=1,
-        tipo=["ACÓRDÃO"],
-        numero_processo="7003840-67.2024.8.22.0001",
-        relator="Roberto Gil de Oliveira",
-        orgao_julgador=12,
-        orgao_julgador_colegiado=22,
-        classe="Apelação Cível",
-        data_julgamento_inicio="2024-01-01",
-        data_julgamento_fim="2024-03-31",
-        instancia=[2],
-        termo_exato=True,
-    )
+    df = jus.scraper("tjro").cjsg("dano moral", paginas=1, **filtros)
 
     assert isinstance(df, pd.DataFrame)
     campos = corpo_json_enviado(responses.calls[0].request)["fields"]
@@ -100,8 +87,25 @@ def test_cjsg_campo_exato_normaliza_valor(filtro, campo, entrada, esperado):
     """Espaço sobrando, caixa e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
     payload = build_cjsg_payload(InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: entrada}), offset=0)
     assert payload["fields"][campo] == esperado
-    vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: "   "})
-    assert campo not in build_cjsg_payload(vazio, offset=0)["fields"]
+    for vazio in ("", "   "):
+        inp_vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: vazio})
+        assert campo not in build_cjsg_payload(inp_vazio, offset=0)["fields"]
+
+
+@pytest.mark.parametrize(
+    ("filtro", "campo"),
+    [
+        ("orgao_julgador", "id_orgao_julgador"),
+        ("orgao_julgador_colegiado", "id_orgao_julgador_colegiado"),
+    ],
+)
+def test_cjsg_orgao_julgador_preserva_zero_e_omite_branco(filtro, campo):
+    """ID ``0`` (int) vai como ``"0"`` (não é confundido com vazio); string em branco fica fora de ``fields``."""
+    inp_zero = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: 0})
+    assert build_cjsg_payload(inp_zero, offset=0)["fields"][campo] == "0"
+    for vazio in ("", "   "):
+        inp_vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: vazio})
+        assert campo not in build_cjsg_payload(inp_vazio, offset=0)["fields"]
 
 
 @pytest.mark.parametrize(
@@ -110,7 +114,10 @@ def test_cjsg_campo_exato_normaliza_valor(filtro, campo, entrada, esperado):
         ("dano moral", '"dano moral"'),
         ("  dano moral ", '"dano moral"'),
         ('"dano moral"', '"dano moral"'),
+        ('dano "moral"', 'dano "moral"'),
         ('"dano moral" e "lucros cessantes"', '"dano moral" e "lucros cessantes"'),
+        ("", ""),
+        ("   ", "   "),
     ],
 )
 def test_cjsg_termo_exato_poe_o_termo_entre_aspas(pesquisa, query):

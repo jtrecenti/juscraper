@@ -110,8 +110,9 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
 
     Public parameters use canonical names (``relator``, ``classe``); the
     backend Elasticsearch field names (``ds_nome.raw``, ``ds_classe_judicial.raw``)
-    are an internal detail of the JURIS API and stay unchanged. Filtro vazio
-    (``None``, ``""`` ou lista vazia) fica fora de ``fields``.
+    are an internal detail of the JURIS API and stay unchanged. ``tipo=None``
+    usa o padrão ``["EMENTA"]``; os demais filtros vazios (``None``, ``""`` ou
+    lista vazia) ficam fora de ``fields``.
 
     Args:
         inp: Entrada validada da busca; as datas de julgamento já no
@@ -137,10 +138,10 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         # outro "OLIVEIRA", contra 207 no ``.raw``). O schema já o deixou como
         # o índice o guarda.
         fields["ds_nome.raw"] = inp.relator
-    if inp.orgao_julgador:
-        fields["id_orgao_julgador"] = str(inp.orgao_julgador)
-    if inp.orgao_julgador_colegiado:
-        fields["id_orgao_julgador_colegiado"] = str(inp.orgao_julgador_colegiado)
+    if inp.orgao_julgador is not None and (orgao := str(inp.orgao_julgador).strip()):
+        fields["id_orgao_julgador"] = orgao
+    if inp.orgao_julgador_colegiado is not None and (colegiado := str(inp.orgao_julgador_colegiado).strip()):
+        fields["id_orgao_julgador_colegiado"] = colegiado
     if inp.classe:
         # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
         # O schema já a deixou como o índice a guarda.

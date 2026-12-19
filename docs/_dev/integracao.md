@@ -141,7 +141,7 @@ O JURIS é um Elasticsearch: no campo de texto analisado, o filtro casa cada pal
 - vai num campo que filtra o valor inteiro: o campo exato (`.raw`, com o valor normalizado no schema como o índice o guarda) ou um id;
 - o contrato (`tests/tjro/test_cjsg_filters_contract.py`) pina o campo literal e o valor enviado;
 - o teste ao vivo (`tests/tjro/test_tjro_cjsg.py`) confere o total com e sem o filtro e a coluna do filtro na página 1;
-- no filtro de texto, dois valores diferentes não somam mais que a busca sem filtro.
+- no filtro de texto, dois valores diferentes (com palavra em comum quando possível) não somam mais que a busca sem filtro, e a página 1 de cada um só traz o próprio valor.
 
 Estado em 19/12/2026: `classe` vai em `ds_classe_judicial.raw` e `relator` em `ds_nome.raw` (ambos normalizados no schema: NFC, espaços juntados e maiúsculas); `orgao_julgador` e `orgao_julgador_colegiado` vão nos ids (`id_orgao_julgador`, `id_orgao_julgador_colegiado`), sem risco de casar por palavra; `numero_processo` vai em `nr_processo` (só os dígitos). Três filtros têm regra própria no teste: `tipo` (`tipo.raw`) troca a lista em vez de restringi-la, e o teste confere a coluna; `instancia` (`grau_jurisdicao`) só restringe junto com tipos de graus diferentes; `termo_exato` não tem coluna própria (a pesquisa vai entre aspas em `query`), e o teste confere a queda do total e a expressão na ementa da página 1.
 
