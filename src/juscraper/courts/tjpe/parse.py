@@ -7,7 +7,7 @@ from datetime import date
 import pandas as pd
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.parse_utils import ler_data_iso
+from juscraper.core.parse_utils import ler_data_iso, normalizar_texto
 
 COLUNAS = [
     "processo",
@@ -36,18 +36,22 @@ def _texto(valor: object) -> str | None:
     Sai também a marca de destaque da busca (``<mark>danos</mark>``), a única
     tag dos textos (18/12/2026): é da busca, não do documento, e a mesma
     decisão viria marcada de outro jeito com outro termo. As quebras de linha
-    ficam; o ``&nbsp;`` vira espaço comum.
+    ficam (:func:`~juscraper.core.parse_utils.normalizar_texto`).
     """
     if not isinstance(valor, str):
         return None
     sem_marca = valor.replace("<mark>", "").replace("</mark>", "")
-    texto = html.unescape(sem_marca).replace("\xa0", " ").strip()
-    return texto or None
+    return normalizar_texto(html.unescape(sem_marca)).strip() or None
 
 
 def _data(valor: object) -> date | None:
     """A data de ``dataJulgamentoString`` ou ``dataPublicacaoString`` (``AAAA-MM-DD``, com ou sem a hora)."""
     return ler_data_iso(valor[:10]) if isinstance(valor, str) else None
+
+
+def data_julgamento(item: dict) -> date | None:
+    """A data de julgamento de uma decisão da API, que a divisão por data confere com a janela."""
+    return _data(item.get("dataJulgamentoString"))
 
 
 def _linha(item: dict) -> dict:
@@ -61,7 +65,7 @@ def _linha(item: dict) -> dict:
         "assunto": _texto(item.get("descrAssuntoCNJ")),
         "relator": _texto(item.get("relator")),
         "orgao_julgador": _texto(item.get("nomeOrgaoJulgador")),
-        "data_julgamento": _data(item.get("dataJulgamentoString")),
+        "data_julgamento": data_julgamento(item),
         "data_publicacao": _data(item.get("dataPublicacaoString")),
         "ementa": _texto(item.get("textoEmenta")),
         "acordao": _texto(item.get("textoAcordao")),

@@ -19,13 +19,13 @@ from typing import TYPE_CHECKING
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json, ler_data_iso
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
-from juscraper.utils.params import data_usuario_iso, informado
+from juscraper.utils.params import data_usuario_iso
 from juscraper.utils.texto import chave_de_comparacao
 
-from .parse import cjsg_parse
+from .parse import cjsg_parse, data_julgamento
 from .schemas import InputCJSGTJPE
 
 if TYPE_CHECKING:
@@ -113,7 +113,7 @@ def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int) -> dict[str, str]:
         "classeCNJ.in": inp.classe,
         "assuntoCNJ.in": inp.assunto,
     }
-    params.update({nome: valor.strip() for nome, valor in filtros.items() if valor is not None and informado(valor)})
+    params.update({nome: valor for nome, valor in filtros.items() if valor})
     return params
 
 
@@ -152,7 +152,7 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
     da_lista: dict[str, str] = {}
     for filtro, url, campo, nome in _CATALOGOS:
         valor = getattr(inp, filtro)
-        if valor is None or not informado(valor):
+        if valor is None:
             continue
         opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
         if not all(isinstance(opcao, dict) for opcao in opcoes):
@@ -171,12 +171,6 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
             )
         da_lista[filtro] = str(achado)
     return inp.model_copy(update=da_lista)
-
-
-def _data_julgamento(item: dict) -> date | None:
-    """A data de julgamento de uma decisão (``dataJulgamentoString``, ``AAAA-MM-DD`` com ou sem a hora)."""
-    valor = item.get("dataJulgamentoString")
-    return ler_data_iso(valor[:10]) if isinstance(valor, str) else None
 
 
 def cjsg_download(
@@ -223,7 +217,7 @@ def cjsg_download(
         parse=cjsg_parse,
         sleep_time=sleep_time,
         teto_da_contagem=MAX_RESULTS,
-        data_do_item=_data_julgamento,
+        data_do_item=data_julgamento,
         nome_dos_itens="decisões",
     )
     return baixar_com_teto(

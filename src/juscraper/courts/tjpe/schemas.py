@@ -20,7 +20,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.params import exigir_algum_criterio, informado
+from ...utils.params import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
@@ -56,18 +56,20 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     @field_validator("pesquisa")
     @classmethod
     def _pesquisa_cabe_no_campo(cls, valor: str) -> str:
-        if len(valor.strip()) > MAX_PESQUISA:
+        # Os espaços das pontas não vão à API.
+        valor = valor.strip()
+        if len(valor) > MAX_PESQUISA:
             raise ValueError(
-                f"a pesquisa do TJPE aceita até {MAX_PESQUISA} caracteres (recebeu {len(valor.strip())}); "
+                f"a pesquisa do TJPE aceita até {MAX_PESQUISA} caracteres (recebeu {len(valor)}); "
                 "com mais, o portal responde HTTP 500."
             )
         return valor
 
-    @field_validator("meio_tramitacao", mode="before")
+    @field_validator("relator", "classe", "assunto", "meio_tramitacao", mode="before")
     @classmethod
-    def _meio_em_branco_e_sem_meio(cls, valor: object) -> object:
-        # Em branco é a busca nos dois meios, como sem o filtro.
-        return valor if not isinstance(valor, str) or informado(valor) else None
+    def _em_branco_e_sem_filtro(cls, valor: object) -> object:
+        # Em branco é o mesmo que sem o filtro (no meio, a busca nos dois meios).
+        return valor.strip() or None if isinstance(valor, str) else valor
 
     @model_validator(mode="after")
     def _exige_criterio(self) -> InputCJSGTJPE:

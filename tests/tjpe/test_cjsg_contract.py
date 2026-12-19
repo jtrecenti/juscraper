@@ -7,7 +7,6 @@ from __future__ import annotations
 import datetime
 import json
 import warnings
-from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 import pytest
@@ -17,8 +16,8 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpe.download import SEARCH_URL
 from juscraper.courts.tjpe.parse import COLUNAS, cjsg_parse
-from tests._helpers import params_enviados
-from tests.tjpe._helpers import chamadas_da_busca, registrar_busca, sample
+from tests._helpers import chamadas_para, corpo_da_pagina, params_enviados
+from tests.tjpe._helpers import registrar_busca, sample
 
 _JANELA = {"data_julgamento_inicio": "01/03/2016", "data_julgamento_fim": "10/03/2016"}
 
@@ -38,8 +37,8 @@ def test_cjsg_baixa_as_paginas_da_busca(tjpe):
 
     assert len(df) == 130
     assert df["id_documento"].is_unique
-    assert [params_enviados(c.request)["page"] for c in chamadas_da_busca()] == ["0", "1"]
-    assert {params_enviados(c.request)["size"] for c in chamadas_da_busca()} == {"100"}
+    assert [params_enviados(c)["page"] for c in chamadas_para(SEARCH_URL)] == ["0", "1"]
+    assert {params_enviados(c)["size"] for c in chamadas_para(SEARCH_URL)} == {"100"}
 
 
 @responses.activate
@@ -122,22 +121,30 @@ def test_cjsg_pagina_alem_do_teto_levanta_antes_da_requisicao(tjpe):
     assert not responses.calls
 
 
-def _toda_pagina_cheia_no_teto(request):
-    """A página 1 do sample em toda página, com a ``chave`` marcada pela página, e a contagem no teto."""
-    pagina = parse_qs(urlsplit(request.url).query)["page"][0]
-    corpo = [{**item, "chave": f"{item['chave']}-p{pagina}"} for item in sample("results_normal_page_01")["corpo"]]
-    return 200, {"X-Total-Count": "10000"}, json.dumps(corpo)
-
-
 @responses.activate
 def test_cjsg_sem_divisao_para_no_teto_e_avisa(tjpe):
-    """Com ``auto_chunk=False``, a busca que conta 10.000 baixa as 100 páginas do teto e avisa."""
-    responses.add_callback(responses.GET, SEARCH_URL, callback=_toda_pagina_cheia_no_teto)
+    """Com ``auto_chunk=False``, a busca que conta 10.000 baixa as 100 páginas do teto e avisa.
+
+    Toda página traz as 100 decisões da página 1 do sample, só com a ``chave``
+    (marcada pela página) e a data: o teste conta páginas e linhas, e os
+    textos inteiros deixavam a busca de 10.000 linhas dez vezes mais lenta.
+    """
+    corpo = json.dumps([
+        {"chave": item["chave"], "dataJulgamentoString": item["dataJulgamentoString"]}
+        for item in sample("results_normal_page_01")["corpo"]
+    ])
+    responses.add_callback(
+        responses.GET,
+        SEARCH_URL,
+        callback=lambda request: (
+            200, {"X-Total-Count": "10000"}, corpo_da_pagina(corpo, int(str(params_enviados(request)["page"])))
+        ),
+    )
 
     with pytest.warns(UserWarning, match="10000"):
         df = tjpe.cjsg("dano moral", auto_chunk=False)
 
-    assert len(chamadas_da_busca()) == 100
+    assert len(chamadas_para(SEARCH_URL)) == 100
     assert len(df) == 10_000
 
 
@@ -147,7 +154,7 @@ def _api_por_data(request):
     A busca sem data conta 10.000, o teto, como "dano moral" sem data.
     """
     itens = sample("results_normal_page_01")["corpo"] + sample("results_normal_page_02")["corpo"]
-    query = {chave: valores[0] for chave, valores in parse_qs(urlsplit(request.url).query).items()}
+    query = params_enviados(request)
     inicio = query.get("dataJulgamento.greaterThanOrEqual")
     fim = query.get("dataJulgamento.lessThanOrEqual")
     if inicio is None and fim is None:
@@ -155,7 +162,7 @@ def _api_por_data(request):
     else:
         itens = [i for i in itens if (inicio or "0000") <= i["dataJulgamentoString"][:10] <= (fim or "9999")]
         contagem = len(itens)
-    pagina, tamanho = int(query["page"]), int(query["size"])
+    pagina, tamanho = int(str(query["page"])), int(str(query["size"]))
     corpo = itens[pagina * tamanho:(pagina + 1) * tamanho]
     return 200, {"X-Total-Count": str(contagem)}, json.dumps(corpo)
 
@@ -172,7 +179,7 @@ def test_busca_no_teto_e_dividida_por_data(tjpe):
     assert len(df) == 130
     assert df["id_documento"].is_unique
     assert any("divid" in str(aviso.message) for aviso in avisos)
-    janelas = [params_enviados(c.request) for c in chamadas_da_busca()[1:]]
+    janelas = [params_enviados(c) for c in chamadas_para(SEARCH_URL)[1:]]
     assert all("dataJulgamento.greaterThanOrEqual" in janela for janela in janelas)
 
 

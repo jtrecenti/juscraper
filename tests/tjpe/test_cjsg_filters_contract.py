@@ -14,9 +14,9 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL
-from tests._helpers import params_enviados
-from tests.tjpe._helpers import chamadas_da_busca, registrar_busca, registrar_catalogo, sample
+from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL, SEARCH_URL
+from tests._helpers import chamadas_para, params_enviados
+from tests.tjpe._helpers import registrar_busca, registrar_catalogo, sample
 
 RELATOR = "Eurico Brandão de Barros Correia"
 
@@ -45,8 +45,8 @@ def test_cjsg_todos_os_filtros_vao_na_query(tjpe):
         data_julgamento_fim="31/03/2025",
     )
 
-    [busca] = chamadas_da_busca()
-    assert params_enviados(busca.request) == {
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca) == {
         "page": "0",
         "size": "100",
         "origem.in": "ELETRONICO",
@@ -69,9 +69,9 @@ def test_cjsg_tipo_decisao_e_os_dois_meios(tjpe, tipo, valor):
 
     tjpe.cjsg("dano moral", paginas=1, tipo_decisao=tipo)
 
-    [busca] = chamadas_da_busca()
-    assert params_enviados(busca.request)["origem.in"] == "ELETRONICO,FISICO"
-    assert params_enviados(busca.request)["tipoSentenca.in"] == valor
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["origem.in"] == "ELETRONICO,FISICO"
+    assert params_enviados(busca)["tipoSentenca.in"] == valor
 
 
 @responses.activate
@@ -82,8 +82,8 @@ def test_cjsg_relator_sem_caixa_nem_acento_vai_como_na_lista(tjpe):
 
     tjpe.cjsg("", paginas=1, relator="EURICO  BRANDAO DE BARROS CORREIA")
 
-    [busca] = chamadas_da_busca()
-    assert params_enviados(busca.request)["relator.equals"] == RELATOR
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["relator.equals"] == RELATOR
 
 
 @responses.activate
@@ -93,7 +93,7 @@ def test_cjsg_lista_do_formulario_que_nao_e_de_opcoes_levanta(tjpe):
 
     with pytest.raises(PaginaInesperadaError, match="lista de classes"):
         tjpe.cjsg("dano moral", paginas=1, classe="198")
-    assert not chamadas_da_busca()
+    assert not chamadas_para(SEARCH_URL)
 
 
 @responses.activate
@@ -112,7 +112,7 @@ def test_cjsg_filtro_fora_da_lista_levanta_antes_da_busca(tjpe, filtro, valor, u
 
     with pytest.raises(ValueError, match=f"{filtro}=.*não está na lista"):
         tjpe.cjsg("dano moral", paginas=1, **{filtro: valor})
-    assert not chamadas_da_busca()
+    assert not chamadas_para(SEARCH_URL)
 
 
 @pytest.mark.parametrize(

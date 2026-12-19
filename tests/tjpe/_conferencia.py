@@ -6,54 +6,37 @@ e respondem com os dois.
 """
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
-from juscraper.core.http import RequestFn
 from juscraper.courts.tjpe.download import cjsg_download
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
-from tests._conferencia import CasoDeConferencia, RespostaFalsa
-from tests.tjpe._helpers import sample, total
-
-
-def _responder(*amostras: dict[str, Any]) -> RequestFn:
-    """Um ``request_fn`` que responde com cada amostra em ordem, com o cabeçalho dela."""
-    fila = list(amostras)
-
-    def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> RespostaFalsa:
-        dados = fila.pop(0)
-        resposta = RespostaFalsa(dados["corpo"])
-        resposta.headers = dict(dados["cabecalhos"])
-        return resposta
-
-    return cast("RequestFn", request_fn)
+from tests._conferencia import CasoDeConferencia, RespostaFalsa, lista_vazia, responder, sem_chave, um_item_a_menos
+from tests.tjpe._helpers import sample
 
 
 def _baixar(*amostras: dict[str, Any], paginas: list[int]) -> object:
     inp = InputCJSGTJPE(pesquisa="dano moral", paginas=paginas)
-    return cjsg_download(inp, request_fn=_responder(*amostras), sleep_time=0)
-
-
-def _sem_a_ultima(dados: dict[str, Any]) -> dict[str, Any]:
-    return {**dados, "corpo": dados["corpo"][:-1]}
+    respostas = [RespostaFalsa(dados["corpo"], dados["cabecalhos"]) for dados in amostras]
+    return cjsg_download(inp, request_fn=responder(*respostas), sleep_time=0)
 
 
 CASOS = (
     CasoDeConferencia(
         "sem o cabeçalho X-Total-Count",
         lambda: sample("results_normal_page_01"),
-        lambda dados: total(dados, None),
+        sem_chave("cabecalhos", "X-Total-Count"),
         lambda pagina_1: _baixar(pagina_1, paginas=[1]),
     ),
     CasoDeConferencia(
         "página 2 sem decisões",
         lambda: sample("results_normal_page_02"),
-        lambda dados: {**dados, "corpo": []},
+        lista_vazia("corpo"),
         lambda pagina_2: _baixar(sample("results_normal_page_01"), pagina_2, paginas=[1, 2]),
     ),
     CasoDeConferencia(
         "página 1 com uma decisão a menos que as 100 da página",
         lambda: sample("results_normal_page_01"),
-        _sem_a_ultima,
+        um_item_a_menos("corpo"),
         lambda pagina_1: _baixar(pagina_1, paginas=[1]),
         pagina_cheia=True,
     ),

@@ -236,7 +236,7 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 # ---------------------------------------------------------------------------
-# TJMG, TJPE, TJPR
+# TJMG, TJPR
 # ---------------------------------------------------------------------------
 
 
