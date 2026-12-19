@@ -65,7 +65,8 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                 * ``relator`` (str | None): Nome do relator.
                 * ``orgao_julgador`` (int | str | None): ID do órgão julgador.
                 * ``orgao_julgador_colegiado`` (int | str | None): ID do órgão colegiado.
-                * ``classe`` (str | None): Nome da classe judicial.
+                * ``classe`` (str | None): Nome da classe judicial, inteiro e com acento, como
+                  na coluna ``classe`` (``"APELAÇÃO CÍVEL"``); maiúsculas ou minúsculas.
                 * ``instancia`` (list | None): Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
                 * ``termo_exato`` (bool): Busca por termo exato.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
