@@ -643,6 +643,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>comarcas <span class="op">=</span> tjsp.listar_comarcas()</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>ids <span class="op">=</span> comarcas.loc[comarcas[<span class="st">"nome"</span>].isin([<span class="st">"Campinas"</span>, <span class="st">"Jundiaí"</span>]), <span class="st">"id"</span>].tolist()</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>tjsp.cjsg(<span class="st">"dano moral"</span>, comarca<span class="op">=</span>ids)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Nos filtros de id do eSAJ (<code>classe</code>, <code>assunto</code>, <code>comarca</code>, <code>orgao_julgador</code>, <code>relator</code>, <code>juiz_prolator</code> e, no <code>cjpg</code>, <code>vara</code>), um id vazio ou só de espaços, na lista ou no texto separado por vírgula (<code>["", "94"]</code>, <code>"94,,1"</code>), levanta <code>ValidationError</code>: a busca sairia sem esse id, ou sem filtro nenhum. Para buscar sem o filtro, não passe o argumento.</p>
 </section>
 <section id="date-filters" class="level3">
 <h3 class="anchored" data-anchor-id="date-filters">Date Filters</h3>
