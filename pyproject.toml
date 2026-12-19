@@ -186,8 +186,10 @@ max-branches = 15
 max-statements = 50
 max-parents = 7
 # A herança do BaseModel vem do pydantic, não do projeto: ele não conta no
-# max-parents dos schemas, que já somam vários mixins do projeto.
-ignored-parents = ["pydantic.main.BaseModel"]
+# max-parents dos schemas, que já somam vários mixins do projeto. O mixin das
+# listagens dos popups do eSAJ só divide o arquivo da base da família, sem
+# aprofundar a hierarquia, e também não conta.
+ignored-parents = ["pydantic.main.BaseModel", "juscraper.courts._esaj.pessoas.ListasDosPopupsMixin"]
 max-attributes = 10
 min-public-methods = 1
 max-public-methods = 25

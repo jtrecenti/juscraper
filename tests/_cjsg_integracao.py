@@ -177,6 +177,13 @@ def conferir_relator_do_cjpg(
     assert magistrados.loc[magistrados["id"] == id_1, "nome"].tolist() == [nome_1]
 
 
+def conferir_lista_de_comarcas(scraper: EsajSearchScraper, comarcas: tuple[tuple[int, str], ...]) -> None:
+    """Cada (id, nome) de ``comarcas`` está em ``listar_comarcas()``, onde o id pode repetir (ver o docstring dela)."""
+    lista = scraper.listar_comarcas()
+    for id_, nome in comarcas:
+        assert nome in lista.loc[lista["id"] == str(id_), "nome"].tolist()
+
+
 class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
     """Testes comuns do ``cjsg`` de um tribunal eSAJ.
 
@@ -213,6 +220,10 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
             "comarca",
             self.comarcas,
         )
+
+    def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
+        """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""
+        conferir_lista_de_comarcas(scraper, self.comarcas)
 
 
 class AcordaoPorCodigoEsaj:
