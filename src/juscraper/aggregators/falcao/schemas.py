@@ -148,8 +148,10 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
         # O backend parte o filtro na vírgula: ``"TRT1,,TRT2"``, ``",TRT1"`` e o item
         # ``"TRT1,"`` da lista mandariam um valor vazio, que filtra por outra coisa.
-        csv = valor if valor is None or isinstance(valor, str) else ",".join(valor)
-        if csv is not None and any(not parte.strip() for parte in csv.split(",")):
+        if valor is None:
+            return None
+        csv = valor if isinstance(valor, str) else ",".join(valor)
+        if any(not parte.strip() for parte in csv.split(",")):
             raise ValueError(
                 f"{info.field_name} não aceita valor vazio entre vírgulas (recebeu {valor!r}); "
                 "o backend parte o filtro na vírgula. Para buscar sem o filtro, passe None."
