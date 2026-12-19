@@ -14,7 +14,7 @@ A busca é um `GET` em `/api/v1/jurisprudencias`, com os filtros na query string
 | --- | --- | --- |
 | `pesquisa` | `pesquisaLivre.contains` | até 100 caracteres; com 101, HTTP 500 |
 | `data_julgamento_inicio`, `data_julgamento_fim` | `dataJulgamento.greaterThanOrEqual`, `.lessThanOrEqual` | `AAAA-MM-DD`, limites inclusivos (em `DD/MM/AAAA`, HTTP 400) |
-| `relator` | `relator.in` | o nome da lista `/api/v1/relatores`, sem diferença de caixa nem de acento, inteiro (o `id` da lista dá zero) |
+| `relator` | `relator.equals` | o nome da lista `/api/v1/relatores`, sem diferença de caixa nem de acento, inteiro (o `id` da lista dá zero); vai o nome como a lista o escreve. `relator.in` conta o mesmo, mas parte o valor na vírgula |
 | `classe` | `classeCNJ.in` | o `codigo` CNJ da lista `/api/v1/classes` |
 | `assunto` | `assuntoCNJ.in` | o `codigo` CNJ da lista `/api/v1/assuntos` |
 | `meio_tramitacao` | `origem.in` | `FISICO`, `ELETRONICO`; sem o filtro, `ELETRONICO,FISICO` |
@@ -36,6 +36,7 @@ A busca é um `GET` em `/api/v1/jurisprudencias`, com os filtros na query string
 ## Limites conhecidos (não são defeito a corrigir sem fato novo)
 
 - **Decisão que a API não serve.** Algumas decisões fazem a API responder HTTP 500 ("Erro ao processar a consulta.") a toda página que as contém, sempre. Em 18/12/2026, a 188ª decisão de "dano moral" (julgada em 10/12/2026, entre 15h27 e 15h32) derrubava a página 2 de 100, a 4 de 50 e a 19 de 10, e só ela, com `size=1`; nas primeiras 2.000 decisões dessa busca, foi a única. Com o filtro de relator, as vizinhas vieram, e ela não estava. Depois das novas tentativas do perfil `cjsg`, a coleta levanta `ColetaParcialError` com o que veio antes. Contornar (baixar a página com defeito uma decisão por vez e pular a que falha, com aviso) é decisão em aberto.
+- **Ordem sem desempate.** A busca vai ordenada por `dataJulgamento,desc`, e a API não aceita um segundo critério (`sort=chave,asc` junto dá HTTP 500). Os empates de data vieram na mesma ordem em duas coletas seguidas (231 acórdãos físicos de "dano moral" de 2005, 39 datas na página 1, 19/12/2026), e a conferência de páginas (`itens_da_pagina`) levanta se uma página repetir decisão de outra.
 - **Textos por tipo e meio.** O inteiro teor vem em `textoAcordao` (nas monocráticas, em `textoDecisao`); nos físicos, `textoDecisao` traz o dispositivo. Nos acórdãos eletrônicos, `textoEmenta` (o documento da ementa, com o cabeçalho do gabinete) vem em parte deles e nulo nos demais: em 18/12/2026, nos 100 primeiros acórdãos eletrônicos de "dano moral" julgados em março de cada ano, a ementa vinha em 100 de 2015, 2 de 2017, 18 de 2019, 72 de 2021, 89 de 2023, 90 de 2025 e 60 de 2026, e em nenhum dos 57 do sample (01 a 10/03/2016). As monocráticas não têm `textoEmenta`. O raspador entrega cada campo na sua coluna, como veio (P8). Os textos são cortados nos samples (`tests/fixtures/capture/tjpe.py`), e o parser só os copia.
 - **Sem link para o inteiro teor.** A API não tem endereço por decisão: o texto vem na própria resposta. A coluna `url_inteiro_teor` da consulta antiga saiu.
 - **Relator escrito pela API.** A coluna `relator` vem como a API a dá, às vezes em maiúsculas e sem acento ("EURICO BRANDAO DE BARROS CORREIA"), às vezes como na lista ("Helena Caúla Reis").

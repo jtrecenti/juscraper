@@ -8,7 +8,7 @@ encontrado" a toda busca (17 e 18/12/2026, também no navegador), e a página
 inicial do TJPE aponta para a nova.
 
 A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string
-(``pesquisaLivre.contains``, ``relator.in``, ``dataJulgamento.greaterThanOrEqual``
+(``pesquisaLivre.contains``, ``relator.equals``, ``dataJulgamento.greaterThanOrEqual``
 etc.) e a página em ``page`` (0-based) e ``size``. O corpo é a lista de
 decisões, e a contagem vem no cabeçalho ``X-Total-Count``.
 """
@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
@@ -60,6 +61,10 @@ _TIPOS = {"acordaos": "A", "monocraticas": "D", "todos": "A,D"}
 # as duas buscas de um meio (a opção "Ambos" da consulta antiga perdia processos).
 _OS_DOIS_MEIOS = "ELETRONICO,FISICO"
 # A ordem do navegador, explícita para a paginação não depender do default.
+# A API não aceita segundo critério de desempate (``sort=chave,asc`` junto dá
+# HTTP 500), mas a ordem dos empates foi estável: 231 acórdãos físicos de
+# "dano moral" de 2005, 39 datas na página 1, vieram na mesma ordem e sem
+# repetição em duas coletas seguidas (19/12/2026).
 _ORDEM = "dataJulgamento,desc"
 
 # A página que o download devolve: a lista do corpo e o ``X-Total-Count``.
@@ -69,7 +74,10 @@ _RESPOSTA = RespostaJson(("total",), ("jurisprudencias",), "chave")
 # a API responde zero decisões sem erro (relator "Fulano de Tal", 18/12/2026).
 # O filtro de relator compara o nome sem diferença de caixa nem de acento
 # ("eurico brandao de barros correia" acha o "Eurico Brandão de Barros
-# Correia" da lista) e por inteiro ("Eurico" não acha nada).
+# Correia" da lista) e por inteiro ("Eurico" não acha nada). Vai em
+# ``relator.equals``, que conta o mesmo que ``relator.in`` (2709 decisões do
+# Eurico, 19/12/2026) e não parte o valor na vírgula: ``relator.in`` lê
+# "Nome,Outro" como dois nomes, e a lista tem "Ivanhoé Holanda Félix,".
 _CATALOGOS = (
     ("relator", RELATORES_URL, "nomeRelator", "relatores"),
     ("classe", CLASSES_URL, "codigo", "classes"),
@@ -101,7 +109,7 @@ def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int) -> dict[str, str]:
         "pesquisaLivre.contains": inp.pesquisa,
         "dataJulgamento.greaterThanOrEqual": data_usuario_iso(inp.data_julgamento_inicio),
         "dataJulgamento.lessThanOrEqual": data_usuario_iso(inp.data_julgamento_fim),
-        "relator.in": inp.relator,
+        "relator.equals": inp.relator,
         "classeCNJ.in": inp.classe,
         "assuntoCNJ.in": inp.assunto,
     }
@@ -125,26 +133,44 @@ def pagina_da_resposta(resposta: requests.Response) -> dict:
     return pagina
 
 
-def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> None:
+def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> InputCJSGTJPE:
     """Confere ``relator``, ``classe`` e ``assunto`` nas listas de opções do formulário.
 
     Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`).
+    O valor casa com a opção por :func:`~juscraper.utils.texto.chave_de_comparacao`,
+    e o que vai à busca é o da lista (o nome do relator como o formulário o
+    escreve, o código sem zeros ou espaços a mais).
+
+    Returns:
+        ``inp`` com cada filtro informado trocado pelo valor da lista.
 
     Raises:
         ValueError: Um valor fora da lista, com que a API responderia zero
             decisões sem erro.
+        PaginaInesperadaError: Uma lista que não é de objetos.
     """
+    da_lista: dict[str, str] = {}
     for filtro, url, campo, nome in _CATALOGOS:
         valor = getattr(inp, filtro)
         if valor is None or not informado(valor):
             continue
         opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
-        if chave_de_comparacao(str(valor)) not in {chave_de_comparacao(str(opcao.get(campo))) for opcao in opcoes}:
+        if not all(isinstance(opcao, dict) for opcao in opcoes):
+            raise PaginaInesperadaError(
+                f"TJPE cjsg: a lista de {nome} do formulário ({url}) não é uma lista de opções.",
+                tribunal="TJPE",
+                etapa=f"lista de {nome}",
+            )
+        chave = chave_de_comparacao(str(valor))
+        achado = next((opcao[campo] for opcao in opcoes if chave_de_comparacao(str(opcao.get(campo))) == chave), None)
+        if achado is None:
             raise ValueError(
                 f"TJPE cjsg: {filtro}={valor!r} não está na lista de {nome} do formulário ({url}), "
                 "e a busca voltaria sem decisões. "
                 + ("Use o nome como na lista." if filtro == "relator" else "Use o código CNJ, como na lista.")
             )
+        da_lista[filtro] = str(achado)
+    return inp.model_copy(update=da_lista)
 
 
 def _data_julgamento(item: dict) -> date | None:
@@ -179,7 +205,7 @@ def cjsg_download(
             total sem decisões, com decisões a menos ou repetindo outra.
     """
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPE")
-    conferir_filtros_no_catalogo(inp, request_fn)
+    inp = conferir_filtros_no_catalogo(inp, request_fn)
 
     def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})

@@ -105,7 +105,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | --- | --- | --- |
   | TJSP e TJMS `cjpg` | `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` ou data de julgamento | `PaginaInesperadaError` sobre a contagem ausente |
   | TJMG `cjsg` | `pesquisa`, também com datas | `PaginaInesperadaError` depois do captcha, sugerindo captcha expirado |
-  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` ou data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam; sem critério, a API do +Jurisprudência traz o acervo inteiro) | DataFrame vazio com aviso de "Nenhum documento encontrado" |
+  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` ou data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam). A API do +Jurisprudência não recusa a busca sem critério: traz o acervo inteiro, que a divisão por data baixaria; a exigência é da biblioteca | DataFrame vazio com aviso de "Nenhum documento encontrado" |
   | TJPI `cjsg` | `pesquisa`, também com filtros | `PaginaInesperadaError` sobre a contagem ausente |
   | TJRJ `cjsg` | `pesquisa` | `RuntimeError` "o form de busca nao redirecionou" |
   | ComunicaCNJ `listar_comunicacoes` | `pesquisa` ou `numero_processo` | `pesquisa` só com espaços ia à API como consulta sem filtro |

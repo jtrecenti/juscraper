@@ -56,9 +56,9 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     @field_validator("pesquisa")
     @classmethod
     def _pesquisa_cabe_no_campo(cls, valor: str) -> str:
-        if len(valor) > MAX_PESQUISA:
+        if len(valor.strip()) > MAX_PESQUISA:
             raise ValueError(
-                f"a pesquisa do TJPE aceita até {MAX_PESQUISA} caracteres (recebeu {len(valor)}); "
+                f"a pesquisa do TJPE aceita até {MAX_PESQUISA} caracteres (recebeu {len(valor.strip())}); "
                 "com mais, o portal responde HTTP 500."
             )
         return valor

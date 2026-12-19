@@ -13,6 +13,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL
 from tests._helpers import params_enviados
 from tests.tjpe._helpers import chamadas_da_busca, registrar_busca, registrar_catalogo, sample
@@ -54,7 +55,7 @@ def test_cjsg_todos_os_filtros_vao_na_query(tjpe):
         "pesquisaLivre.contains": "dano moral",
         "dataJulgamento.greaterThanOrEqual": "2025-03-01",
         "dataJulgamento.lessThanOrEqual": "2025-03-31",
-        "relator.in": RELATOR,
+        "relator.equals": RELATOR,
         "classeCNJ.in": "198",
         "assuntoCNJ.in": "6226",
     }
@@ -74,15 +75,25 @@ def test_cjsg_tipo_decisao_e_os_dois_meios(tjpe, tipo, valor):
 
 
 @responses.activate
-def test_cjsg_relator_sem_caixa_nem_acento_e_aceito(tjpe):
-    """O relator escrito em maiúsculas e sem acento acha o nome da lista, como na API."""
+def test_cjsg_relator_sem_caixa_nem_acento_vai_como_na_lista(tjpe):
+    """O relator em maiúsculas, sem acento e com espaço a mais acha o nome da lista, que é o que vai à busca."""
     registrar_catalogo(RELATORES_URL)
     registrar_busca(sample("no_results"))
 
-    tjpe.cjsg("", paginas=1, relator="EURICO BRANDAO DE BARROS CORREIA")
+    tjpe.cjsg("", paginas=1, relator="EURICO  BRANDAO DE BARROS CORREIA")
 
     [busca] = chamadas_da_busca()
-    assert params_enviados(busca.request)["relator.in"] == "EURICO BRANDAO DE BARROS CORREIA"
+    assert params_enviados(busca.request)["relator.equals"] == RELATOR
+
+
+@responses.activate
+def test_cjsg_lista_do_formulario_que_nao_e_de_opcoes_levanta(tjpe):
+    """A lista do formulário fora do formato (API trocada) levanta ``PaginaInesperadaError``, sem buscar."""
+    responses.add(responses.GET, CLASSES_URL, json=["APELAÇÃO CÍVEL"], status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="lista de classes"):
+        tjpe.cjsg("dano moral", paginas=1, classe="198")
+    assert not chamadas_da_busca()
 
 
 @responses.activate

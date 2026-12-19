@@ -41,6 +41,7 @@ def test_tjpe_recusa_a_busca_sem_criterio(kwargs):
 def test_tjpe_pesquisa_de_100_caracteres_passa_e_de_101_nao():
     """A API responde HTTP 500 à pesquisa de 101 caracteres (18/12/2026)."""
     InputCJSGTJPE(pesquisa="a" * 100)
+    InputCJSGTJPE(pesquisa=f" {'a' * 100} ")  # os espaços das pontas não vão à API
     with pytest.raises(ValidationError, match="até 100 caracteres"):
         InputCJSGTJPE(pesquisa="a" * 101)
 
