@@ -115,6 +115,28 @@ def test_cjsg_filtro_fora_da_lista_levanta_antes_da_busca(tjpe, filtro, valor, u
     assert not chamadas_para(SEARCH_URL)
 
 
+@responses.activate
+def test_cjsg_relator_que_casa_com_dois_da_lista_levanta(tjpe):
+    """Dois nomes da lista com a mesma chave: o nome exato escolhe o seu, e o outro jeito de escrever levanta.
+
+    Nenhuma lista do formulário tinha nomes assim em 18/12/2026 (1.941
+    relatores, 800 classes e 4.509 assuntos); a lista aqui é inventada.
+    """
+    responses.add(
+        responses.GET, RELATORES_URL, json=[{"nomeRelator": "José Silva"}, {"nomeRelator": "JOSE SILVA"}], status=200
+    )
+    registrar_busca(sample("no_results"))
+
+    ambiguo = r"relator='jose silva' casa com mais de uma opção.*\['José Silva', 'JOSE SILVA'\]"
+    with pytest.raises(ValueError, match=ambiguo):
+        tjpe.cjsg("dano moral", paginas=1, relator="jose silva")
+    assert not chamadas_para(SEARCH_URL)
+
+    tjpe.cjsg("dano moral", paginas=1, relator="JOSE SILVA")
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["relator.equals"] == "JOSE SILVA"
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [{"meio_tramitacao": "AMBOS"}, {"pesquisa": "a" * 101}],
