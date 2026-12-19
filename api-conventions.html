@@ -1431,34 +1431,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The body is not the expected JSON.</td>
 </tr>
 <tr class="even">
+<td><code>compressao_nao_suportada</code></td>
+<td>The response came compressed in an encoding the installed <code>urllib3</code> cannot decompress (<code>br</code> without the <code>brotli</code> package, <code>zstd</code> without zstd support); the body was not read. Install what the error message says (<code>pip install 'urllib3[brotli]'</code> for <code>br</code>) and ask again for the failed rows.</td>
+</tr>
+<tr class="odd">
 <td><code>resposta_inesperada</code></td>
 <td>A page outside the known format, a compressed body that does not decompress, or another error without its own reason.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>nao_pdf</code></td>
 <td>The PDF endpoint answered with something else; nothing was written.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>sem_acordao</code></td>
 <td>The process was found, but without an accessible acórdão on that date.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>bloqueio_anti_bot</code></td>
 <td>A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>captcha_esgotado</code></td>
 <td>The portal refused the solved captcha in every attempt.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>limite_de_requisicoes</code></td>
 <td>The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in <code>cpopg</code> and <code>cposg</code>, answers “multiplas consultas simultâneas” in every attempt). Wait and ask again for the failed rows.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>resposta_parcial</code></td>
 <td>The source answered but says the answer is incomplete (DataJud <code>contar_processos</code>: an Elasticsearch shard failed or the search timed out), so the count may be smaller than the real one; the shard reasons are in the log.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>erro_de_gravacao</code></td>
 <td>The file arrived, but writing it to disk failed with <code>OSError</code> (disk full, no permission on the folder). Used by <code>baixar_acordaos</code>, <code>baixar_acordaos_por_processo</code>, <code>baixar_sentencas</code>, TSE and STM <code>baixar_inteiros_teores</code>, TJSP <code>cpopg</code>/<code>cposg</code> and the documents of <code>download_pecas=True</code> in TRF1, TRF3, TRF5 and TJPE.</td>
 </tr>
