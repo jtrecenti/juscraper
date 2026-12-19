@@ -404,8 +404,8 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
         ("classe", ["Apelação Cível", 123], ValidationError),
         ("classe", ["Apelação Cível", "123"], ValidationError),
         ("classe", "Apelação Cível, Agravo de Instrumento", ValidationError),
-        ("classe", [], ValidationError),
         ("classe", ["", " "], ValidationError),
+        ("classe", ["Apelação Cível", " "], ValidationError),
         ("tipo_processo", "942", ValidationError),
         ("tipo_processo", "Cível Criminal", ValidationError),
         # A data inválida é recusada pelo pipeline de datas, antes do schema.

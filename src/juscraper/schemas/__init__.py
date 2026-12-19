@@ -13,7 +13,7 @@ from .mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-from .types import BuscarEm, IdFiltro, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
+from .types import BuscarEm, IdFiltro, InteiroSemBool, PaginasNormalizadas, SemItemVazio, TamanhoPagina
 
 __all__ = [
     "AutoChunkMixin",
@@ -34,5 +34,6 @@ __all__ = [
     "PaginasNormalizadas",
     "RetomadaMixin",
     "SearchBase",
+    "SemItemVazio",
     "TamanhoPagina",
 ]

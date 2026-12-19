@@ -22,24 +22,23 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
 from ...utils.cnj import clean_cnj
-from ...utils.params import exigir_algum_criterio, informado
+from ...utils.params import exigir_algum_criterio
 
 
-def _nome_ou_lista(valor: object) -> object:
-    """Um nome vira lista; nomes em branco saem, e a lista que fica vazia vale como filtro ausente."""
-    if isinstance(valor, str):
-        valor = [valor]
-    if isinstance(valor, list):
-        valor = [nome for nome in valor if informado(nome)]
-        return valor or None
-    return valor
+def _nome_vira_lista(valor: object) -> object:
+    """Um nome vira lista; o nome em branco e o item vazio, :data:`SemItemVazio` já tratou."""
+    return [valor] if isinstance(valor, str) else valor
 
 
 # Um nome ou uma lista de nomes de opcoes do formulario; o download os resolve nos codigos.
+# O nome em branco e filtro ausente, e o item vazio na lista e recusado (:data:`SemItemVazio`).
 NomesDoFormulario = Annotated[
-    list[str] | None, BeforeValidator(_nome_ou_lista, json_schema_input_type=str | list[str] | None)
+    list[str] | None,
+    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
+    SemItemVazio,
 ]
 
 

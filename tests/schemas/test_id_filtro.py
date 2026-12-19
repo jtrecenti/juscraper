@@ -60,9 +60,10 @@ class TestIdFiltroCoercion:
         """So os espacos em volta saem; o id com espaco no meio passa inteiro."""
         assert ID_FILTRO.validate_python(["0-5", "1 2"]) == "0-5,1 2"
 
-    def test_texto_vazio_continua_sem_filtro(self):
-        """``""`` e "sem filtro", como hoje: os builders do eSAJ o mandam vazio."""
-        assert ID_FILTRO.validate_python("") == ""
+    @pytest.mark.parametrize("valor", ["", " ", "\t "])
+    def test_texto_em_branco_e_sem_filtro(self, valor):
+        """Texto solto em branco e "sem filtro", como ``None`` e ``[]``; ``" "`` era recusado."""
+        assert ID_FILTRO.validate_python(valor) is None
 
     def test_int_numpy_vale_solto_e_na_lista(self):
         """``list(serie)`` de inteiros traz ``numpy.int64``; ``serie.iloc[0]`` tambem."""
