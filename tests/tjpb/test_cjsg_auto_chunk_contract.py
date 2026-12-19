@@ -77,6 +77,7 @@ AUTO_CHUNK = CasoAutoChunk(
     falha=(
         lambda filtro: filtro["dt_inicio"] == "01/01/2022" and filtro["dt_fim"] != "31/12/2025",
         {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2025"},
+        18,
     ),
 )
 

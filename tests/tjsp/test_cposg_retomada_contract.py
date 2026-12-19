@@ -17,7 +17,8 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.utils.pagination import _tabelas
-from tests._helpers import LoteRetomavel, chamadas_para, levantar, params_enviados
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, chamadas_para, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cposg_contract import (
     CNJ,

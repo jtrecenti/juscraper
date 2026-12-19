@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import jwt
 import pandas as pd
@@ -18,7 +17,8 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
-from tests._helpers import LoteRetomavel, levantar, load_sample
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, load_sample, params_enviados
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
@@ -60,8 +60,8 @@ def _registrar(cnj: str, falha: BaseException | None = None) -> None:
 
 def _buscados() -> list[str]:
     """Os CNJs pedidos à lista, na ordem (o pedido dos detalhes não leva ``numeroProcesso``)."""
-    consultas = [parse_qs(urlparse(str(chamada.request.url)).query) for chamada in responses.calls]
-    return [consulta["numeroProcesso"][0] for consulta in consultas if "numeroProcesso" in consulta]
+    consultas = [params_enviados(chamada.request) for chamada in responses.calls]
+    return [str(consulta["numeroProcesso"]) for consulta in consultas if "numeroProcesso" in consulta]
 
 
 def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:

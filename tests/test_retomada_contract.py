@@ -22,14 +22,13 @@ from tests.stm.test_cjsg_contract import _add_page as pagina_stm
 from tests.tjdft.test_cjsg_contract import _add_page as pagina_tjdft
 from tests.tjmg import test_cposg_retomada_contract as tjmg_cposg
 from tests.tjms import test_acordao_retomada_contract as tjms
+from tests.tjsp import test_cpopg_retomada_contract as tjsp_cpopg
 from tests.tjsp import test_cposg_retomada_contract as tjsp_cposg
-from tests.tjsp.test_cpopg_retomada_contract import IDS
-from tests.tjsp.test_cpopg_retomada_contract import lote_retomavel as tjsp_cpopg
 from tests.trf1 import test_cpopg_retomada_contract as trf1
 from tests.trf6 import test_cpopg_retomada_contract as trf6
 
 LOTES = {
-    "tjsp_cpopg": tjsp_cpopg,
+    "tjsp_cpopg": tjsp_cpopg.lote_retomavel,
     "tjsp_cposg": tjsp_cposg.lote_retomavel,
     "tjmg_cposg": tjmg_cposg.lote_retomavel,
     "trf1_cpopg": trf1.lote_retomavel,
@@ -98,7 +97,7 @@ def test_tjdft_recusa_outro_tamanho_de_pagina(tmp_path):
     ("sigla", "metodo", "argumentos"),
     [
         ("stm", "cjsg", ['"corrupção ativa"']),
-        ("tjsp", "cpopg", [IDS]),
+        ("tjsp", "cpopg", [tjsp_cpopg.IDS]),
         ("falcao", "listar_decisoes", ["dano moral"]),
         ("stf", "listar_decisoes", []),
     ],
@@ -132,8 +131,8 @@ def _iguais(obtido, esperado, **opcoes) -> None:
 
 
 def _motivos(lote: LoteRetomavel, saida, item) -> set:
-    """Os ``motivo_falha`` das linhas do ``item`` na saída (no ``cpopg`` do TJSP, na tabela ``basicos``)."""
-    tabela = saida["basicos"] if isinstance(saida, dict) else saida
+    """Os ``motivo_falha`` das linhas do ``item`` na saída."""
+    tabela = lote.tabela(saida)
     linhas = tabela[tabela[lote.chave] == item]
     assert len(linhas) > 0
     return {None if pd.isna(motivo) else motivo for motivo in linhas["motivo_falha"]}

@@ -17,7 +17,8 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import PastaRecusadaError
-from tests._helpers import LoteRetomavel, levantar, load_sample
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, load_sample
 
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."

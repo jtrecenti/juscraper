@@ -6,7 +6,6 @@ O lote entra no contrato compartilhado da retomada por item (``tests/test_retoma
 from __future__ import annotations
 
 from pathlib import Path
-from urllib.parse import parse_qs
 
 import pandas as pd
 import responses
@@ -14,7 +13,8 @@ import responses
 import juscraper as jus
 from juscraper.courts.trf6 import download
 from juscraper.utils.cnj import clean_cnj
-from tests._helpers import LoteRetomavel, corpo_enviado, levantar
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, corpo_form_enviado
 from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, form
 
 CNJ_CUMPRIMENTO = "00000000020994060000"
@@ -33,8 +33,8 @@ def _registrar(cnj: str, falha: BaseException | None = None) -> None:
 
 def _buscados() -> list[str]:
     """Os CNJs pedidos à busca, na ordem."""
-    corpos = [parse_qs(corpo_enviado(chamada.request)) for chamada in responses.calls]
-    return [clean_cnj(corpo["txtNumProcesso"][0]) for corpo in corpos if "txtNumProcesso" in corpo]
+    corpos = [corpo_form_enviado(chamada.request) for chamada in responses.calls]
+    return [clean_cnj(corpo["txtNumProcesso"]) for corpo in corpos if "txtNumProcesso" in corpo]
 
 
 def lote_retomavel(_tmp_path: Path, mocker) -> LoteRetomavel:

@@ -73,6 +73,7 @@ AUTO_CHUNK = CasoAutoChunk(
     falha=(
         lambda filtro: filtro["dataInicial"][:10] == filtro.get("dataFinal", "")[:10] == "2025-12-29",
         {"tamanho_pagina": POR_PAGINA},
+        16,
     ),
 )
 

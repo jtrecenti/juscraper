@@ -14,7 +14,8 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from tests._helpers import LoteRetomavel, levantar, load_sample_bytes
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, load_sample_bytes
 
 BASE = "https://www4.tjmg.jus.br/juridico/sf"
 RESULTADO_URL = f"{BASE}/proc_resultado2.jsp"

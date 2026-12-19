@@ -6,14 +6,14 @@ janela; o que é só do portal (a contagem, o teto próprio, a busca recusada)
 fica no contrato do tribunal.
 """
 import contextlib
-import warnings
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.parse_utils import ler_data_br, ler_data_iso
 from tests._helpers import CasoAutoChunk
 from tests.tjba.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJBA
 from tests.tjmg.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJMG
@@ -37,7 +37,9 @@ def _casos(campo: str) -> list:
 
 def _dia(texto: str) -> date:
     """A data de um filtro, em ISO ou em ``DD/MM/AAAA``."""
-    return date.fromisoformat(texto) if "-" in texto else datetime.strptime(texto, "%d/%m/%Y").date()  # noqa: DTZ007 - data sem hora
+    dia = ler_data_iso(texto) or ler_data_br(texto)
+    assert dia is not None, texto
+    return dia
 
 
 def _portal(caso: CasoAutoChunk, mocker):
@@ -75,11 +77,8 @@ def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(caso, meto
     Pelo ``cjsg`` e pelo ``cjsg_download``, o erro leva as linhas já lidas,
     menos que as da busca inteira, e a queda da conexão como causa.
     """
-    falhar, filtros = caso.falha
+    falhar, filtros, inteira = caso.falha
     with _portal(caso, mocker) as portal:
-        with warnings.catch_warnings():  # a referência: os avisos dela (o dia acima do teto no TJBA) não importam aqui
-            warnings.simplefilter("ignore", UserWarning)
-            inteira = len(jus.scraper(caso.sigla).cjsg("dano moral", **filtros))
         portal.falhar = falhar
         with pytest.raises(ColetaParcialError, match=f"dividida por {caso.campo}") as erro:
             getattr(jus.scraper(caso.sigla), metodo)("dano moral", **filtros)

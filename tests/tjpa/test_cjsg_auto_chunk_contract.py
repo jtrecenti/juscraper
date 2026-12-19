@@ -82,6 +82,7 @@ AUTO_CHUNK = CasoAutoChunk(
     falha=(
         lambda payload: payload.get("dataJulgamentoFim", "9999") < "2024-09-01",
         {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2024"},
+        50,
     ),
 )
 

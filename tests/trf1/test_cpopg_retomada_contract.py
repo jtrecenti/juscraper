@@ -7,7 +7,6 @@ Cada CNJ vai para a pasta como a linha do ``cpopg`` (unidade ``item``); o
 from __future__ import annotations
 
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import pytest
@@ -20,7 +19,8 @@ from juscraper.courts._pje_api.download import busca_url, documento_download_url
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G
 from juscraper.utils.cnj import clean_cnj
 from tests import _pje_api
-from tests._helpers import LoteRetomavel, levantar, load_sample_bytes, urls_enviadas
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, load_sample_bytes, params_enviados, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_SEM_RESULTADO = "00000000020994010000"
@@ -62,7 +62,7 @@ def _registrar(cnj: str, falha: BaseException | None = None) -> None:
 def _buscados() -> list[str]:
     """Os CNJs pedidos à busca, na ordem."""
     return [
-        clean_cnj(parse_qs(urlparse(str(chamada.request.url)).query)["numeroProcesso"][0])
+        clean_cnj(str(params_enviados(chamada.request)["numeroProcesso"]))
         for chamada in responses.calls
         if "numeroProcesso" in str(chamada.request.url)
     ]

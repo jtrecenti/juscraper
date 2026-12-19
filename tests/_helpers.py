@@ -611,8 +611,8 @@ class CasoAutoChunk(NamedTuple):
     e ``datas(pedido)`` lê do pedido o início e o fim da janela, como ``date``.
     ``janela`` são os filtros da busca limitada por quem chama e as linhas que
     ela dá; ``teto``, os filtros da busca com ``auto_chunk=False``, o aviso, as
-    linhas e os pedidos dela; ``falha``, o predicado do pedido que cai e os
-    filtros da busca dividida em que ele cai.
+    linhas e os pedidos dela; ``falha``, o predicado do pedido que cai, os
+    filtros da busca dividida em que ele cai e as linhas da busca sem queda.
     """
 
     sigla: str
@@ -621,7 +621,7 @@ class CasoAutoChunk(NamedTuple):
     datas: Callable[[Any], tuple[date, date]]
     janela: tuple[dict[str, Any], int] | None
     teto: tuple[dict[str, Any], str, int, int] | None
-    falha: tuple[Callable[[Any], bool], dict[str, Any]]
+    falha: tuple[Callable[[Any], bool], dict[str, Any], int]
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
@@ -637,15 +637,6 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
         linha = con.execute("SELECT valor FROM meta WHERE chave = 'fim_divisao'").fetchone()
     fim_divisao = json.loads(linha[0]) if linha is not None else None
     return [(str(parte), int(numero)) for parte, numero in unidades], fim_divisao
-
-
-def levantar(erro: BaseException) -> Callable[[PreparedRequest], tuple[int, dict[str, str], str]]:
-    """O callback do ``responses`` que levanta ``erro``: o ``body=`` só levanta ``Exception``, e não o Ctrl-C."""
-
-    def callback(_pedido: PreparedRequest) -> tuple[int, dict[str, str], str]:
-        raise erro
-
-    return callback
 
 
 def _identidade(valor: Any) -> Any:
@@ -665,7 +656,8 @@ class LoteRetomavel(NamedTuple):
     compará-la à da coleta sem pasta, e ``conferir`` olha o que a pasta grava.
     ``interrupcao`` é a falha que derruba o lote no último item (o Ctrl-C, ou
     outra que propaga, como a instalação quebrada). ``chave`` é a coluna da
-    saída com o item, onde se lê o ``motivo_falha`` dele.
+    saída com o item, onde se lê o ``motivo_falha`` dele, na tabela que
+    ``tabela(saida)`` tira da saída (a própria, quando é um ``DataFrame``).
     """
 
     itens: list[Any]
@@ -680,6 +672,7 @@ class LoteRetomavel(NamedTuple):
     conferir: Callable[[Any], None] = _identidade
     interrupcao: BaseException | None = None
     chave: str = "id_cnj"
+    tabela: Callable[[Any], Any] = _identidade
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:

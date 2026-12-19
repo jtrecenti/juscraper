@@ -25,7 +25,8 @@ from juscraper.core.failures import notas_do_erro
 from juscraper.courts._esaj import cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
-from tests._helpers import PDF_FALSO, LoteRetomavel, chamadas_para, levantar, load_sample_bytes, params_enviados
+from tests._amostras_de_falha import levantar
+from tests._helpers import PDF_FALSO, LoteRetomavel, chamadas_para, load_sample_bytes, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cpopg_contract import (
     CNJ,
@@ -103,7 +104,8 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
         IDS, _registrar, _consultados,
         consultar=lambda ids, pasta: tjsp.cpopg(ids, retomada=pasta),
         baixar=lambda ids, pasta: tjsp.cpopg_download(ids, retomada=pasta),
-        ler=tjsp.cpopg_parse, aviso="nao_encontrado", normalizar=_sem_caminhos, conferir=conferir, chave="id_processo",
+        ler=tjsp.cpopg_parse, aviso="nao_encontrado", normalizar=_sem_caminhos, conferir=conferir,
+        chave="id_processo", tabela=lambda tabelas: tabelas["basicos"],
     )
 
 

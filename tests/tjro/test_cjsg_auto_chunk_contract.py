@@ -68,6 +68,7 @@ AUTO_CHUNK = CasoAutoChunk(
             payload["fields"]["dtjulgamento_inicio"] == "2024-01-01" and payload["fields"]["dtjulgamento_fim"] < "2026"
         ),
         {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2026"},
+        19,
     ),
 )
 

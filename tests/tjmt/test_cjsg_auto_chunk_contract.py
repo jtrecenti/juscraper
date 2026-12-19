@@ -77,6 +77,7 @@ AUTO_CHUNK = CasoAutoChunk(
     falha=(
         lambda params: params.get("periodoDataAte", "")[:10] == "2025-03-13",
         {"data_publicacao_inicio": "01/03/2025", "data_publicacao_fim": "31/03/2025"},
+        20,
     ),
 )
 

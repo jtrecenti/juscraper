@@ -15,7 +15,8 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from tests._helpers import PDF_FALSO, LoteRetomavel, levantar, load_sample_bytes
+from tests._amostras_de_falha import levantar
+from tests._helpers import PDF_FALSO, LoteRetomavel, load_sample_bytes
 from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _cjsg
 
 

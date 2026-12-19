@@ -158,7 +158,7 @@ AUTO_CHUNK = CasoAutoChunk(
     ),
     teto=None,
     # Cai a lista de repetitivos das janelas de 2025: a busca não chega aos anos anteriores.
-    falha=(lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta, {}),
+    falha=(lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta, {}, 51),
 )
 
 
