@@ -132,7 +132,7 @@ A lista de exceções é a dívida da área, com os motivos agrupados:
 - **eSAJ** (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP): a auditoria dos filtros do eSAJ é de outra frente, que começou no #1121.
 - **PDPJ:** o teste ao vivo só roda com o token de quem roda, e a auditoria não tinha token.
 - **TJTO:** o WAF do portal deixa passar só as quatro requisições que a integração já faz.
-- **Não conferidos ou quebrados:** TJPE (pesquisa do portal fora na auditoria) e o `termo_exato` do TJRO, que zera a busca: o formulário que diria o campo certo está atrás do desafio do F5.
+- **Não conferido:** o `termo_exato` do TJRO, que zera a busca; o formulário que diria o campo certo está atrás do desafio do F5.
 - **Sem campo a conferir:** a `query` do DataJud, consulta crua do Elasticsearch que vai como veio.
 
 ### Limites conhecidos

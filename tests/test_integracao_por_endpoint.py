@@ -277,11 +277,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
     ),
-    **dict.fromkeys(
-        ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
-        "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
-        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
-    ),
     "tjro.cjsg.termo_exato": (
         "o campo ``termoExato`` zera a busca com qualquer valor (19/12/2026: 0 contra 2.029 em \"dano moral\" em "
         "março de 2025), e o termo entre aspas faz a busca exata (1.198); o formulário, atrás do desafio do F5, não "

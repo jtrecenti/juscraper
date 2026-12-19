@@ -24,7 +24,7 @@ e_stub = runpy.run_path(str(RAIZ / "scripts/tabela_cobertura.py"))["e_stub"]
 # Métodos públicos que o registro deixa de fora por desenho: configuração, autenticação,
 # descoberta de filtros e detalhe de um documento já listado.
 AUXILIARES = re.compile(
-    r"set_.+|auth(_.+)?|listar_(assuntos|classes|orgaos|varas|relatores|juizes_prolatores|eleicoes|normas)|cjsg_ementa"
+    r"set_.+|auth(_.+)?|listar_(assuntos|classes|comarcas|orgaos|varas|relatores|juizes_prolatores|eleicoes|normas)|cjsg_ementa"
 )
 ETAPA = re.compile(r"(.+)_(download|parse)")
 
