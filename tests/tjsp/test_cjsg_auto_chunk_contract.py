@@ -21,13 +21,8 @@ from tests._helpers import assert_unknown_kwarg_raises
 
 
 def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
-    """Mock do download (path) + cjsg_parse (DataFrame) + shutil.rmtree.
-
-    O mesmo mock faz o ``_cjsg_download`` da busca numa janela só e o
-    ``_cjsg_baixar`` de cada janela da busca dividida.
-    """
-    download = mocker.patch.object(TJSPScraper, "_cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJSPScraper, "_cjsg_baixar", new=download)
+    """Mock de ``_cjsg_baixar`` (path), ``_cjsg_parse`` (DataFrame) e ``shutil.rmtree``."""
+    download = mocker.patch.object(TJSPScraper, "_cjsg_baixar", return_value="/fake/path")
     if parse_side_effect is not None:
         parse = mocker.patch.object(TJSPScraper, "_cjsg_parse", side_effect=parse_side_effect)
     else:
@@ -117,20 +112,16 @@ def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
 
     assert download.call_count == 1
     assert list(df["cd_acordao"]) == ["x"]
-    # paginas chega no cjsg_download (não foi descartado pelo orquestrador).
+    # paginas chega na entrada validada (não foi descartado pelo orquestrador).
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert kwargs["paginas"] == range(1, 3)
+    inp = download.call_args.args[0]
+    assert inp.paginas == range(1, 3)
 
 
 def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
-    """`auto_chunk` nao deve aparecer nos kwargs propagados ao schema.
-
-    No caminho noop, `cjsg_download` valida via pydantic. Mesmo com o
-    `AutoChunkMixin` aceitando o flag, manter a flag fora dos kwargs e
-    preferivel: o flag nao tem semantica downstream.
-    """
+    """Na janela única, ``cjsg`` valida uma vez e baixa por ``_cjsg_baixar``, sem voltar a ``_cjsg_download``."""
     download, _ = _patch_pipeline(mocker)
+    public_download = mocker.spy(TJSPScraper, "_cjsg_download")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     scraper.cjsg(
@@ -140,8 +131,10 @@ def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
     )
 
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert "auto_chunk" not in kwargs
+    assert public_download.call_count == 0
+    inp = download.call_args.args[0]
+    assert inp.data_julgamento_inicio == "01/01/2024"
+    assert inp.data_julgamento_fim == "31/12/2024"
 
 
 def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mocker):

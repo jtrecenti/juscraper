@@ -13,13 +13,6 @@ import juscraper as jus
 from juscraper.courts.tjac.client import TJACScraper
 
 
-def _patch_pipeline(mocker):
-    download = mocker.patch.object(TJACScraper, "_cjsg_download", return_value="/fake/path")
-    mocker.patch.object(TJACScraper, "_cjsg_parse", return_value=pd.DataFrame({"cd_acordao": ["x"]}))
-    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
-    return download
-
-
 def test_auto_chunk_default_long_window_chunks(tmp_path, mocker):
     """Default + janela longa = N requests + dedup (path compartilhado eSAJ)."""
     counter = {"i": 0}

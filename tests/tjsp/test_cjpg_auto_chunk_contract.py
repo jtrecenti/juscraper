@@ -4,21 +4,16 @@ Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
 ``cd_documento``, a decisão (#1089). Até #1089 a chave era ``id_processo``, e
 o processo com decisões em janelas diferentes ficava só com a primeira.
 """
-import warnings
-
 import pandas as pd
 import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
-from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 from tests._helpers import assert_unknown_kwarg_raises
 
 
 def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
-    # O mesmo mock faz o ``_cjpg_download`` da busca numa janela só e o ``_cjpg_baixar`` de cada janela.
-    download = mocker.patch.object(TJSPScraper, "_cjpg_download", return_value="/fake/path")
-    mocker.patch.object(TJSPScraper, "_cjpg_baixar", new=download)
+    download = mocker.patch.object(TJSPScraper, "_cjpg_baixar", return_value="/fake/path")
     if parse_side_effect is not None:
         parse = mocker.patch.object(TJSPScraper, "_cjpg_parse", side_effect=parse_side_effect)
     else:
@@ -54,8 +49,9 @@ def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker):
     )
 
     assert download.call_count == 1
-    assert download.call_args.kwargs["data_julgamento_inicio"] == "01/01/2024"
-    assert download.call_args.kwargs["data_julgamento_fim"] == "31/12/2024"
+    inp = download.call_args.args[0]
+    assert inp.data_julgamento_inicio == "01/01/2024"
+    assert inp.data_julgamento_fim == "31/12/2024"
     assert list(df["id_processo"]) == ["x"]
 
 
@@ -131,13 +127,14 @@ def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
     )
 
     assert download.call_count == 1
-    _, kwargs = download.call_args
-    assert kwargs["paginas"] == range(1, 3)
+    inp = download.call_args.args[0]
+    assert inp.paginas == range(1, 3)
 
 
 def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
-    """`auto_chunk` nao deve aparecer nos kwargs propagados ao schema."""
+    """Na janela única, ``cjpg`` valida uma vez e baixa por ``_cjpg_baixar``, sem voltar a ``_cjpg_download``."""
     download, _ = _patch_pipeline(mocker)
+    public_download = mocker.spy(TJSPScraper, "_cjpg_download")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     scraper.cjpg(
@@ -147,8 +144,10 @@ def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
     )
 
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert "auto_chunk" not in kwargs
+    assert public_download.call_count == 0
+    inp = download.call_args.args[0]
+    assert inp.data_julgamento_inicio == "01/01/2024"
+    assert inp.data_julgamento_fim == "31/12/2024"
 
 
 def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mocker):
@@ -206,26 +205,19 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 # ``_inicio=01/01/1990``) e emite ``UserWarning``.
 
 
-def test_cjpg_so_data_inicio_deixa_o_fim_aberto_para_o_download(tmp_path, mocker):
-    """Só ``data_julgamento_inicio`` numa janela só: ``cjpg_download`` recebe o fim aberto.
-
-    O pipeline do download o completa com hoje (ou com o fim da primeira
-    sessão da pasta de ``retomada``), avisa uma vez e o leva ao manifesto da
-    pasta. O auto-chunk só o completa para decidir as janelas, sem aviso.
-    """
+def test_cjpg_so_data_inicio_completa_o_fim_e_avisa_uma_vez(tmp_path, mocker):
+    """Só ``data_julgamento_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez."""
     download, _ = _patch_pipeline(mocker)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)
-        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
-        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
+    with pytest.warns(UserWarning, match=r"'data_julgamento_fim' não foi informada"):
         scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
 
     download.assert_called_once()
-    _, kwargs = download.call_args
-    assert kwargs["data_julgamento_inicio"] == "01/04/2026"
-    assert kwargs["data_julgamento_fim"] is None
+    inp = download.call_args.args[0]
+    assert inp.data_julgamento_inicio == "01/04/2026"
+    assert inp.data_julgamento_fim is not None
+    assert inp.fins_abertos == {"data_julgamento_fim": inp.data_julgamento_fim}
 
 
 def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):

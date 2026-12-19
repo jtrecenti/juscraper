@@ -1,6 +1,8 @@
-"""A busca do ``cjsg`` e do ``cjpg`` do eSAJ dividida em janelas de data (``auto_chunk``), com e sem ``retomada``.
+"""A busca do ``cjsg`` e do ``cjpg`` do eSAJ: validação única e divisão em janelas de data (``auto_chunk``).
 
-:func:`dividir_em_janelas` valida a entrada uma vez e decide as janelas;
+:func:`dividir_em_janelas` valida a busca uma única vez pelo pipeline comum e
+devolve sempre a entrada validada e as janelas (:func:`validar_intervalo_do_esaj`),
+inclusive quando há uma janela só ou ``auto_chunk=False``.
 :func:`baixar_janelas` é o único laço de janelas do download: cada janela é
 uma cópia da entrada validada (``model_copy``), baixada pelo gancho
 ``baixar`` da :class:`BuscaDoEsaj` e lida pelo ``parse``. Sem ``retomada``,
@@ -13,25 +15,22 @@ from __future__ import annotations
 
 import functools
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import pandas as pd
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
+from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
 from ...utils.pagination.retomada import Retomada, baixar_com_retomada
 from ...utils.params import (
-    converter_intervalo_usuario,
-    fill_open_ended_dates,
+    apply_input_pipeline_search,
     iter_date_windows,
     juntar_janelas,
-    normalize_datas,
-    pop_datas_canonicas,
-    raise_on_extra_kwargs,
     recusar_paginas_na_divisao,
     sem_repetidos,
     validate_intervalo_datas,
@@ -54,115 +53,57 @@ Janela = tuple[str | None, str | None]
 class BuscaDoEsaj:
     """Um endpoint de busca do eSAJ para o template :meth:`~.base.EsajSearchScraper._run_search`.
 
-    Os ganchos são os privados da família (``_cjsg_download``,
-    ``_cjsg_baixar``...), e nunca os métodos públicos, que o raspador pode
+    Os ganchos são os privados da família (``_cjsg_baixar``,
+    ``_cjsg_parse``...), e nunca os métodos públicos, que o raspador pode
     sobrescrever (o ``fonte`` do TJSP).
 
     Attributes:
         endpoint: ``"cjsg"`` ou ``"cjpg"``, o método gravado na pasta de ``retomada``.
         input_cls: Schema do endpoint (``INPUT_CJSG`` / ``INPUT_CJPG``).
         dedup_key: Coluna das linhas repetidas entre janelas (``cd_acordao``, ``cd_documento``).
-        download: O ``*_download`` privado, que valida a chamada e devolve a pasta.
-        baixar: O download com a entrada já validada e a ``retomada`` (ou ``None``).
+        baixar: O download com a entrada já validada e a ``retomada`` (ou ``None``), e ``diretorio`` opcional.
         parse: O ``*_parse`` privado, que lê a pasta.
-        contar: O ``count_only``.
+        contar: O probe ``count_only`` de uma janela, com a entrada já validada.
+        nullable_pesquisa: Se ``pesquisa=None`` vira ``""`` (``cjpg``).
         coluna_data: Coluna conferida contra o intervalo pedido, ou ``None``.
     """
 
     endpoint: Literal["cjsg", "cjpg"]
     input_cls: type[BaseModel]
     dedup_key: str
-    download: Callable[..., str]
-    baixar: Callable[[Any, Retomada | None], str]
+    baixar: Callable[..., str]
     parse: Callable[[str], pd.DataFrame]
-    contar: Callable[..., int]
+    contar: Callable[[Any], int]
+    nullable_pesquisa: bool = False
     coluna_data: str | None = None
 
 
-def _normalize_auto_chunk_dates(
-    input_cls: type[BaseModel],
-    kwargs: dict,
-) -> tuple[dict[str, Any], str, bool]:
-    """Normalize and coerce dates without consuming the caller's ``kwargs``."""
-    date_format = getattr(input_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
-    schema_field_names = set(input_cls.model_fields)
-    has_data_publicacao = {
-        "data_publicacao_inicio",
-        "data_publicacao_fim",
-    }.issubset(schema_field_names)
+def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
+    """Confere o limite de 1 ano do eSAJ na entrada validada e devolve as janelas.
 
-    # ``normalize_datas`` sees a copy created by ``**kwargs``, leaving the caller's dictionary intact.
-    sniff = normalize_datas(**kwargs)
-
-    # Antes do preenchimento: o limite ilegível não ganha o outro lado nem o aviso de "assumindo".
-    # ``data_publicacao`` só no schema que a declara; nos demais, sai como ``extra_forbidden``.
-    converter_intervalo_usuario(sniff, "data_julgamento", date_format)
-    if has_data_publicacao:
-        converter_intervalo_usuario(sniff, "data_publicacao", date_format)
-
-    return sniff, date_format, has_data_publicacao
-
-
-def _propagate_auto_chunk_noop_dates(kwargs: dict, sniff: dict[str, Any]) -> None:
-    """Canonicalize dates in ``kwargs`` before the downstream noop path."""
-    kwargs["data_julgamento_inicio"] = sniff["data_julgamento_inicio"]
-    kwargs["data_julgamento_fim"] = sniff["data_julgamento_fim"]
-    for key in ("data_publicacao_inicio", "data_publicacao_fim"):
-        if sniff.get(key) is not None:
-            kwargs[key] = sniff[key]
-
-
-def somar_contagens_por_janela(probe: Callable[[str | None, str | None], int], di: str, df_: str) -> int:
-    """Soma ``probe`` nas janelas do eSAJ e diz, no erro, qual janela falhou.
-
-    ``count_only`` para na primeira falha (contagem parcial nao tem uso), mas
-    sem a nota o usuario receberia um 404 cru sem saber que datas repetir.
+    ``data_publicacao`` não se divide e passa sempre pelo limite de 1 ano.
+    ``data_julgamento`` divide em janelas quando ``dividir=True`` e
+    ``inp.auto_chunk`` é verdadeiro; senão, passa pelo mesmo limite. Com mais
+    de uma janela (fora de ``count_only``), ``paginas`` explícito é recusado
+    (:func:`~juscraper.utils.params.recusar_paginas_na_divisao`).
     """
-    total = 0
-    for win_i, win_f in iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS):
-        try:
-            total += probe(win_i, win_f)
-        except Exception as exc:
-            exc.add_note(f"count_only: falhou a janela de {win_i} a {win_f}.")
-            raise
-    return total
-
-
-def _janelas_do_par_completo(
-    sniff: dict, rotulos: tuple[str, ...], date_format: str, fins_da_retomada: Mapping[str, str]
-) -> tuple[list[Janela], list[str]]:
-    """As janelas do auto-chunk, pelo par de datas completo, e os ``*_fim`` que a chamada deixou abertos.
-
-    O par completo decide as janelas, sem aviso e sem mexer em ``sniff``: a
-    busca de uma janela só segue com o par aberto, e o pipeline do download o
-    completa, avisa uma vez e leva o fim à pasta da retomada. Completar ANTES
-    de ``iter_date_windows``: com ``_inicio`` ``None`` e ``_fim`` preenchido,
-    ele faria passthrough e o auto-chunk pularia exatamente o caso que precisa
-    dividir. A publicação não é dividida: é validada aqui, antes das janelas,
-    para o ``ValueError`` sair limpo em vez de repetir em cada janela e virar
-    ``ColetaParcialError`` "N de N janelas falharam".
-    """
-    abertos = [
-        f"{rotulo}_fim" for rotulo in rotulos
-        if sniff.get(f"{rotulo}_fim") is None and sniff.get(f"{rotulo}_inicio") is not None
-    ]
-    completo = dict(sniff)
-    for rotulo in rotulos:
-        fill_open_ended_dates(
-            completo, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim"),
-            aviso=False,
-        )
-    if "data_publicacao" in rotulos:
-        validate_intervalo_datas(
-            completo["data_publicacao_inicio"], completo["data_publicacao_fim"], max_anos=ESAJ_JANELA_ANOS,
-            formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
-        )
-    janelas = list(
-        iter_date_windows(
-            completo["data_julgamento_inicio"], completo["data_julgamento_fim"], max_anos=ESAJ_JANELA_ANOS
-        )
+    date_format = getattr(type(inp), "BACKEND_DATE_FORMAT", "%d/%m/%Y")
+    di = getattr(inp, "data_julgamento_inicio", None)
+    df_ = getattr(inp, "data_julgamento_fim", None)
+    dp_i = getattr(inp, "data_publicacao_inicio", None)
+    dp_f = getattr(inp, "data_publicacao_fim", None)
+    validate_intervalo_datas(
+        dp_i, dp_f, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
     )
-    return janelas, abertos
+    if not dividir or not getattr(inp, "auto_chunk", True):
+        validate_intervalo_datas(
+            di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_julgamento", origem="O eSAJ",
+        )
+        return [(di, df_)]
+    janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS))
+    if len(janelas) > 1 and not getattr(inp, "count_only", False):
+        recusar_paginas_na_divisao(getattr(inp, "paginas", None), max_anos=ESAJ_JANELA_ANOS)
+    return janelas
 
 
 def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
@@ -172,56 +113,53 @@ def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem
     pesquisa: str,
     paginas: object,
     kwargs: dict,
-    fins_da_retomada: Mapping[str, str],
-) -> tuple[BaseModel, list[Janela]] | None:
-    """Valida a busca do eSAJ uma única vez e devolve a entrada e as janelas anuais, se ela se divide.
+    nullable_pesquisa: bool = False,
+) -> tuple[BaseModel, list[Janela]]:
+    """Valida a busca do eSAJ uma única vez e devolve a entrada validada e as janelas.
 
-    Remove ``auto_chunk`` de ``kwargs``. Se não houver divisão, devolve ``None``
-    e deixa as datas normalizadas para o download. Senão, cada janela recebe
-    os mesmos filtros de publicação. Com retomada, o fim aberto é o da
-    primeira sessão, ``fins_da_retomada``
-    (:func:`~juscraper.utils.params.fins_da_retomada_ou_da_pasta`).
+    Sempre devolve ``(inp, janelas)`` — também com uma janela só ou com
+    ``auto_chunk=False`` — para que o download da janela única use ``inp`` sem
+    passar pelo pipeline outra vez. Com ``count_only=True``, avisa se
+    ``paginas`` foi informado e o ignora antes da validação do schema.
     """
-    auto_chunk = kwargs.pop("auto_chunk", True)
-    if not auto_chunk:
-        return None
+    if kwargs.get("count_only", False):
+        if paginas is not None:
+            avisar(
+                "paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).",
+                UserWarning,
+            )
+        paginas = None
+        method_label = f"{method_label.removesuffix('()')}(count_only=True)"
+    inp = apply_input_pipeline_search(
+        input_cls,
+        method_label,
+        pesquisa=pesquisa,
+        paginas=paginas,
+        kwargs=kwargs,
+        conferir_pesquisa=True,
+        nullable_pesquisa=nullable_pesquisa,
+        origem_mensagem="O eSAJ",
+    )
+    return inp, validar_intervalo_do_esaj(inp, dividir=True)
 
-    sniff, date_format, has_data_publicacao = _normalize_auto_chunk_dates(input_cls, kwargs)
-    rotulos = ("data_julgamento", "data_publicacao") if has_data_publicacao else ("data_julgamento",)
-    windows, abertos = _janelas_do_par_completo(sniff, rotulos, date_format, fins_da_retomada)
-    if len(windows) <= 1:
-        _propagate_auto_chunk_noop_dates(kwargs, sniff)
-        return None
 
-    # A busca dividida completa o par aqui, com o ``UserWarning`` uma vez, e não em cada janela.
-    for rotulo in rotulos:
-        fill_open_ended_dates(
-            sniff, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim")
-        )
+def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela]) -> int:
+    """Soma ``busca.contar`` nas ``janelas`` e diz, no erro, qual janela falhou.
 
-    pop_datas_canonicas(kwargs)
-    extras = {
-        k: v for k, v in sniff.items()
-        if v is not None and not k.startswith("data_julgamento")
-    }
-
-    try:
-        inp = input_cls(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            data_julgamento_inicio=sniff["data_julgamento_inicio"],
-            data_julgamento_fim=sniff["data_julgamento_fim"],
-            **extras,
-            **kwargs,
-        )
-    except ValidationError as exc:
-        raise_on_extra_kwargs(exc, method_label)
-        raise
-
-    recusar_paginas_na_divisao(paginas, max_anos=ESAJ_JANELA_ANOS)
-    if callable(registrar := getattr(inp, "registrar_fins_abertos", None)):
-        registrar({fim: sniff[fim] for fim in abertos})  # o fim aberto vai ao manifesto da pasta da retomada
-    return inp, windows
+    ``count_only`` para na primeira falha (contagem parcial nao tem uso), mas
+    sem a nota o usuario receberia um 404 cru sem saber que datas repetir.
+    """
+    if len(janelas) == 1:
+        return busca.contar(inp)
+    total = 0
+    for win_i, win_f in janelas:
+        janela = inp.model_copy(update={"data_julgamento_inicio": win_i, "data_julgamento_fim": win_f})
+        try:
+            total += busca.contar(janela)
+        except Exception as exc:
+            exc.add_note(f"count_only: falhou a janela de {win_i} a {win_f}.")
+            raise
+    return total
 
 
 def ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
@@ -286,8 +224,10 @@ def baixar_janelas(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela], *,
 __all__ = [
     "ESAJ_JANELA_ANOS",
     "BuscaDoEsaj",
+    "Janela",
     "baixar_janelas",
     "dividir_em_janelas",
     "ler_e_apagar_pasta",
     "somar_contagens_por_janela",
+    "validar_intervalo_do_esaj",
 ]
