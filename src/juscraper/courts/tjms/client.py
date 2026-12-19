@@ -3,7 +3,9 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 
 
-class TJMSScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper):
+# O cjpg e a rota do acórdão são bases da família, e a base delas soma o mixin das listagens dos popups;
+# a soma passa de ``max-parents`` sem ser hierarquia funda, como no TJSP.
+class TJMSScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper):  # pylint: disable=too-many-ancestors
     """TJMS no eSAJ: ``cjsg``, ``cjpg``, o PDF do acórdão (``baixar_acordao``) e o da sentença (``baixar_sentenca``)."""
 
     BASE_URL = "https://esaj.tjms.jus.br/"

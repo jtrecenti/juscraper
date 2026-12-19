@@ -1,8 +1,10 @@
-"""Filtros de pessoa do eSAJ: relator e juiz prolator no ``cjsg``, magistrado no ``cjpg``.
+"""Popups de seleção do eSAJ: relator e juiz prolator no ``cjsg``, magistrado no ``cjpg``, e a comarca do ``cjsg``.
 
 No formulário, a pessoa é escolhida num popup de seleção múltipla, e o
 corpo da busca a leva como os outros campos de seleção múltipla
-(:mod:`~juscraper.courts._esaj.selecao`).
+(:mod:`~juscraper.courts._esaj.selecao`). A comarca usa o mesmo componente
+(``searchComarca.jsp``, com a mesma grade), e sua lista sai pelo mesmo
+caminho: :class:`PopupDePessoas` com ``classe_pk="comarcaPK"``.
 
 O código de uma pessoa é uma lista de ``cdAgente`` unidos por ``-``, que o
 servidor trata como OU (17/12/2026, TJSP, "dano moral" em jan/2025:
@@ -17,7 +19,7 @@ campos: o mesmo ``id`` filtra as duas origens. No ``cjpg`` há um código só
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import pandas as pd
 
@@ -41,10 +43,13 @@ class PopupDePessoas(SelecaoMultipla):
     Attributes:
         contexto: ``"cjsg"`` ou ``"cjpg"``, o caminho da consulta.
         jsp: Popup de busca, em ``<contexto>/jsp/search/``.
+        classe_pk: ``entityPKClass`` do ``spwInputSelect``, que o popup manda
+            em ``nomeClassePK`` (``agentePK`` nas pessoas, ``comarcaPK`` na comarca).
     """
 
     contexto: str
     jsp: str
+    classe_pk: str = "agentePK"
 
 
 RELATORES_CJSG = PopupDePessoas(
@@ -56,6 +61,10 @@ JUIZES_PROLATORES_CJSG = PopupDePessoas(
 )
 MAGISTRADOS_CJPG = PopupDePessoas(
     "agente", "dadosConsulta.agentes", ("cdAgente",), "nmAgente", contexto="cjpg", jsp="searchAgente.jsp",
+)
+COMARCAS_CJSG = PopupDePessoas(
+    "comarca", "dados.comarcas", ("cdComarca",), "nmComarca",
+    contexto="cjsg", jsp="searchComarca.jsp", classe_pk="comarcaPK",
 )
 
 
@@ -87,7 +96,7 @@ def corpo_da_busca(popup: PopupDePessoas) -> list[tuple[str, str]]:
         ("contador", "0"),
         ("contadorMaior", "0"),
         ("multiselectinputselect", "true"),
-        ("nomeClassePK", "agentePK"),
+        ("nomeClassePK", popup.classe_pk),
         ("requesterURI", f"/{popup.contexto}/jsp/search/{popup.jsp}"),
         (f"{popup.tag}SelectedEntitiesList", ""),
         (entidade, ""),
@@ -165,3 +174,67 @@ def buscar_pessoas(scraper: EsajSearchScraper, popup: PopupDePessoas) -> request
         "POST", f"{scraper.BASE_URL}{popup.contexto}/spjGenericSearch.do",
         data=corpo_da_busca(popup), perfil="arvore",
     )
+
+
+class ListasDosPopupsMixin:
+    """As listagens dos popups de seleção do ``cjsg`` (e do ``cjpg``, que acrescenta ``relatores_1``).
+
+    Cada chave de :attr:`POPUPS_DE_PESSOAS` é ``<lista>_<grau>``, no padrão de
+    ``TREE_ENDPOINTS``; :func:`listar_pessoas` a lê.
+    """
+
+    POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
+        "relatores_2": RELATORES_CJSG,
+        "juizes_prolatores_2": JUIZES_PROLATORES_CJSG,
+        "comarcas_2": COMARCAS_CJSG,
+    }
+
+    def _listar_popup(self, chave: str) -> pd.DataFrame:
+        return listar_pessoas(cast("EsajSearchScraper", self), chave)
+
+    def listar_relatores(self, *, grau: str = "2") -> pd.DataFrame:
+        """Lista os relatores, com o id aceito pelo filtro ``relator`` de :meth:`cjsg` (popup "Relatores").
+
+        Args:
+            grau: ``"2"`` (cjsg, default) ou ``"1"``, os magistrados do ``relator``
+                do ``cjpg``, só nos tribunais com ``cjpg`` (TJSP e TJMS).
+
+        Raises:
+            ValueError: Quando ``grau`` não está disponível neste tribunal.
+
+        Returns:
+            Uma linha por pessoa, colunas ``id`` e ``nome``. No TJSP, o juiz
+                do Colégio Recursal tem linha própria ("- Colégio Recursal").
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> relatores = jus.scraper("tjsp").listar_relatores()
+        """
+        return self._listar_popup(f"relatores_{grau}")
+
+    def listar_juizes_prolatores(self) -> pd.DataFrame:
+        """Lista os juízes de primeiro grau, com o id aceito pelo filtro ``juiz_prolator`` de :meth:`cjsg`.
+
+        Returns:
+            Uma linha por pessoa, colunas ``id`` e ``nome``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> juizes = jus.scraper("tjsp").listar_juizes_prolatores()
+        """
+        return self._listar_popup("juizes_prolatores_2")
+
+    def listar_comarcas(self) -> pd.DataFrame:
+        """Lista as comarcas, com o id aceito pelo filtro ``comarca`` de :meth:`cjsg` (popup "Comarcas").
+
+        Returns:
+            Uma linha por comarca, colunas ``id`` (o ``cdComarca``) e ``nome``.
+                O id pode repetir: no TJCE, em 19/12/2026, o ``1`` era de
+                Acopiara e de "Conversão".
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> comarcas = jus.scraper("tjsp").listar_comarcas()
+            >>> ids = comarcas.loc[comarcas["nome"].isin(["Campinas", "Jundiaí"]), "id"].tolist()
+        """
+        return self._listar_popup("comarcas_2")
