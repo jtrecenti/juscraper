@@ -30,7 +30,7 @@ from ....utils.pagination import (
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
-from ....utils.pagination.retomada import metodo_da_pasta
+from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.download import pasta_da_chamada
 from ..._esaj.parse import ler_arquivo_ou_diretorio
@@ -268,10 +268,11 @@ class EprocTJSPMixin(HTTPScraper):
         """A entrada validada pelo schema público, com ``fonte``, antes de qualquer pedido.
 
         A pasta de ``retomada`` só do eSAJ é recusada com ``fonte="eproc"`` ou
-        ``"ambos"``, que usam as subpastas ``esaj`` e ``eproc``; o fim aberto
-        vem da subpasta ``eproc``, onde a primeira sessão o gravou. A página
-        além do teto do eproc é recusada aqui, antes da parte do eSAJ de
-        ``"ambos"``.
+        ``"ambos"``, que usam as subpastas ``esaj`` e ``eproc``. O fim aberto
+        é um só para as duas fontes (:func:`fins_da_chamada`), e o
+        ``fins_abertos`` da entrada o leva à parte do eSAJ de ``"ambos"`` e à do
+        eproc. A página além do teto do eproc é recusada aqui, antes da parte do
+        eSAJ de ``"ambos"``.
         """
         retomada = kwargs.get("retomada")
         if retomada is not None:
@@ -284,7 +285,7 @@ class EprocTJSPMixin(HTTPScraper):
             kwargs=dict(kwargs),  # o pipeline tira as datas do dict, e a parte do eSAJ de "ambos" ainda as lê
             conferir_pesquisa=True,
             nullable_pesquisa=True,
-            pasta_dos_fins_abertos=subpasta(retomada, "eproc"),
+            fins_da_retomada=fins_da_chamada(retomada),
         )
         if not inp.count_only:
             recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{TRIBUNAL} eproc")
@@ -308,14 +309,16 @@ class EprocTJSPMixin(HTTPScraper):
     ) -> pd.DataFrame | int:
         """O ``cjpg``/``cjsg`` público: o eSAJ como antes, o eproc ou os dois, pelo ``fonte``.
 
-        Só o eSAJ avisa, uma vez por chamada, que parte das decisões pedidas está
-        no eproc (:class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`):
+        ``do_esaj`` é o ``_run_search`` do eSAJ com a busca do endpoint, que
+        recebe ``kwargs`` e ``fins_da_retomada``. Só o eSAJ avisa, uma vez por
+        chamada, que parte das decisões pedidas está no eproc
+        (:class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`):
         antes da contagem, da divisão em janelas e da validação, que pode recusar a entrada.
         """
         if kwargs.get("fonte", "esaj") == "esaj":
             if aviso := aviso_fora_do_esaj(endpoint, kwargs):
                 avisar(aviso, DecisoesNoEprocWarning)
-            return self._do_esaj(lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, **kwargs))
+            return self._do_esaj(lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, kwargs=kwargs))
         inp = self._entrada_por_fonte(endpoint, pesquisa, paginas, kwargs)
         if inp.fonte == "eproc":
             if inp.count_only:
@@ -323,7 +326,11 @@ class EprocTJSPMixin(HTTPScraper):
                 return self._contar_no_eproc(endpoint, inp)
             return self._buscar_no_eproc(endpoint, inp)
         no_esaj = self._no_esaj(kwargs, inp.retomada)
-        return self._juntar_com_o_esaj(endpoint, inp, lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, **no_esaj))
+        return self._juntar_com_o_esaj(
+            endpoint,
+            inp,
+            lambda: do_esaj(pesquisa=pesquisa, paginas=paginas, kwargs=no_esaj, fins_da_retomada=_fins_do_esaj(inp)),
+        )
 
     def _baixar_por_fonte(  # noqa: PLR0913 - a chamada pública e o download do eSAJ
         self,
@@ -334,9 +341,14 @@ class EprocTJSPMixin(HTTPScraper):
         kwargs: dict,
         do_esaj: Callable[..., str],
     ) -> str:
-        """O ``*_download`` público: com ``fonte="eproc"`` ou ``"ambos"``, cada fonte na sua subpasta."""
+        """O ``*_download`` público: com ``fonte="eproc"`` ou ``"ambos"``, cada fonte na sua subpasta.
+
+        ``do_esaj`` é o ``*_download`` privado do eSAJ; com ``"ambos"``, recebe
+        o fim aberto da chamada, o mesmo da parte do eproc.
+        """
         if kwargs.get("fonte", "esaj") == "esaj":
-            return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
+            # ``fins_da_retomada=None`` explícito: o mesmo nome em ``kwargs`` sai como ``TypeError``.
+            return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, fins_da_retomada=None, **kwargs)
         inp = self._entrada_por_fonte(endpoint, pesquisa, paginas, kwargs)
         no_esaj = self._no_esaj(kwargs, inp.retomada)
         with contextlib.ExitStack() as pilha:
@@ -347,7 +359,10 @@ class EprocTJSPMixin(HTTPScraper):
                 pasta_bruta = pasta / "eproc"
                 no_esaj["diretorio"] = pasta / "esaj"
             if inp.fonte == "ambos":
-                do_esaj(pesquisa=pesquisa, paginas=paginas, **{"diretorio": diretorio, **no_esaj})
+                do_esaj(
+                    pesquisa=pesquisa, paginas=paginas, fins_da_retomada=_fins_do_esaj(inp),
+                    **{"diretorio": diretorio, **no_esaj},
+                )
             self._baixar_no_eproc(endpoint, inp, pasta_bruta=pasta_bruta)
         return str(pasta)
 
@@ -355,6 +370,27 @@ class EprocTJSPMixin(HTTPScraper):
 def subpasta(retomada: str | Path | None, fonte: str) -> Path | None:
     """A subpasta de ``fonte`` (``"eproc"`` ou ``"esaj"``) na pasta de ``retomada``; ``None`` sem ela."""
     return None if retomada is None else Path(retomada) / fonte
+
+
+def fins_da_chamada(retomada: str | Path | None) -> dict[str, str]:
+    """O fim aberto da ``retomada`` com ``fonte="eproc"`` ou ``"ambos"``: um só, lido uma vez, para as duas fontes.
+
+    Vem da subpasta ``esaj``, a primeira que ``"ambos"`` grava, ou, sem ela,
+    da ``eproc`` (a pasta começada com ``fonte="eproc"``). Lido de cada
+    subpasta para a sua fonte, a parte do eSAJ e a do eproc podiam cobrir
+    intervalos diferentes: a sessão seguinte que só achasse o fim numa delas
+    completaria a outra com a data de hoje.
+    """
+    return fins_abertos_da_pasta(subpasta(retomada, "esaj")) or fins_abertos_da_pasta(subpasta(retomada, "eproc"))
+
+
+def _fins_do_esaj(inp: InputCJPGTJSP | InputCJSGTJSP) -> dict[str, str] | None:
+    """O fim aberto que a parte do eSAJ de ``"ambos"`` recebe: o da chamada, com ``retomada``.
+
+    Sem ``retomada``, ``None``: o pipeline do eSAJ completa o fim com hoje, e o
+    aviso não fala de uma primeira sessão que não há.
+    """
+    return inp.fins_abertos if inp.retomada is not None else None
 
 
 def _ler_resposta(arquivo: Path) -> pd.DataFrame:

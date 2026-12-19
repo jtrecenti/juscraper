@@ -16,7 +16,9 @@ from tests._helpers import assert_unknown_kwarg_raises
 
 
 def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
+    # O mesmo mock faz o ``_cjpg_download`` da busca numa janela só e o ``_cjpg_baixar`` de cada janela.
     download = mocker.patch.object(TJSPScraper, "_cjpg_download", return_value="/fake/path")
+    mocker.patch.object(TJSPScraper, "_cjpg_baixar", new=download)
     if parse_side_effect is not None:
         parse = mocker.patch.object(TJSPScraper, "_cjpg_parse", side_effect=parse_side_effect)
     else:
@@ -26,7 +28,7 @@ def _patch_pipeline(mocker, parse_side_effect=None, parse_return=None):
             return_value=parse_return if parse_return is not None
             else pd.DataFrame({"id_processo": ["x"]}),
         )
-    mocker.patch("juscraper.courts.tjsp.client.shutil.rmtree")
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
     return download, parse
 
 
@@ -191,9 +193,9 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 
     # 01/01/2022 -> 31/12/2024 = 1096 dias = 3 janelas de até 366 dias.
     assert download.call_count == 3
-    pesquisas = [call.kwargs["pesquisa"] for call in download.call_args_list]
-    assert pesquisas == [pesquisa] * 3
-    assert all(call.kwargs["classe"] == "12728" for call in download.call_args_list)
+    janelas = [call.args[0] for call in download.call_args_list]  # a entrada de cada janela
+    assert [janela.pesquisa for janela in janelas] == [pesquisa] * 3
+    assert all(janela.classe == "12728" for janela in janelas)
 
 
 # --- Auto-fill de data parcial (refs bug TJSP cjpg) --------------------------

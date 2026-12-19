@@ -52,7 +52,6 @@ from ...utils.pagination import (
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
-    DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     FALHA_PASSAGEIRA,
     NOTA_DO_BLOQUEIO,
@@ -67,7 +66,7 @@ from .download import (
     verificar_resposta,
 )
 from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
-from .schemas import COLECOES, InputListarDecisoesFalcao
+from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 

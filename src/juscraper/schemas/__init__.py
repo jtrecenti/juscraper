@@ -13,7 +13,7 @@ from .mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-from .types import BuscarEm, IdFiltro, IdFiltroUnico, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
+from .types import BuscarEm, IdFiltro, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
 
 __all__ = [
     "AutoChunkMixin",
@@ -25,7 +25,6 @@ __all__ = [
     "DiretorioMixin",
     "DownloadPecasMixin",
     "IdFiltro",
-    "IdFiltroUnico",
     "InteiroSemBool",
     "OutputCJSGBase",
     "OutputCnjConsultaBase",

@@ -4,7 +4,7 @@
 (refs #129). The legacy ``magistrado`` / ``classe_judicial`` aliases were
 removed in 0.7.0 and raise ``TypeError``. The
 backend Elasticsearch payload keeps the original field names
-(``ds_nome``, ``ds_classe_judicial``) — that is an internal detail of
+(``ds_nome``, ``ds_classe_judicial.raw``) — that is an internal detail of
 the JURIS API and not exposed in the public signature.
 """
 
@@ -26,7 +26,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 
     Public filters are passed in canonical form (``relator``, ``classe``).
     The matcher only checks that the request matches ``build_cjsg_payload``;
-    the backend field names (``tipo.raw``, ``ds_nome``, ``ds_classe_judicial``)
+    the backend field names (``tipo.raw``, ``ds_nome``, ``ds_classe_judicial.raw``)
     are pinned by the literal ``fields`` dict asserted against the sent body.
 
     Note: ``TJROScraper.cjsg`` exposes only ``data_julgamento_inicio``/``fim``;
@@ -48,7 +48,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
                 relator="ROBERTO GIL DE OLIVEIRA",
                 orgao_julgador=12,
                 orgao_julgador_colegiado=22,
-                classe="APELAÇÃO CÍVEL",
+                classe="Apelação Cível",
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
                 instancia=[2],
@@ -66,7 +66,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         relator="ROBERTO GIL DE OLIVEIRA",
         orgao_julgador=12,
         orgao_julgador_colegiado=22,
-        classe="APELAÇÃO CÍVEL",
+        classe="Apelação Cível",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         instancia=[2],
@@ -82,12 +82,22 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "ds_nome": "ROBERTO GIL DE OLIVEIRA",
         "id_orgao_julgador": "12",
         "id_orgao_julgador_colegiado": "22",
-        "ds_classe_judicial": "APELAÇÃO CÍVEL",
+        "ds_classe_judicial.raw": "APELAÇÃO CÍVEL",
         "dtjulgamento_inicio": "2024-01-01",
         "dtjulgamento_fim": "2024-03-31",
         "grau_jurisdicao": [2],
         "termoExato": True,
     }
+
+
+def test_cjsg_classe_normaliza_para_o_campo_exato():
+    """Espaço sobrando e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
+    nfd = " apelac\u0327a\u0303o  ci\u0301vel "
+    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral", classe=nfd), offset=0)
+    assert payload["fields"]["ds_classe_judicial.raw"] == "APELAÇÃO CÍVEL"
+    assert "ds_classe_judicial.raw" not in build_cjsg_payload(
+        InputCJSGTJRO(pesquisa="dano moral", classe="   "), offset=0
+    )["fields"]
 
 
 def test_cjsg_unknown_kwarg_suggests_close_match():
