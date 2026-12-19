@@ -29,7 +29,6 @@ import json
 import logging
 import secrets
 import string
-from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +37,7 @@ import requests
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from ...core.parse_utils import corpo_json_objeto
+from .schemas import DATA_INICIO_PISO
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -73,17 +73,6 @@ FALHA_PASSAGEIRA = "Request execution cancelled"
 # Espera acima da qual um 429 deixa de ser retentado: o retry do
 # ``HTTPScraper`` espera segundos, e o bloqueio do Falcao dura horas.
 _ESPERA_MAXIMA_RETRY = 60
-
-# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
-# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
-# superior e pedido, este piso vai como ``dataInicio``.
-#
-# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
-# tambem preenche o fim com a data de hoje, que mudaria a identidade do
-# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
-# conferido ao vivo.
-DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
-DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 # Mapeamento nome-canonico (juscraper) -> parametro do backend. Cada valor e
 # uma lista no schema; a querystring espera CSV.

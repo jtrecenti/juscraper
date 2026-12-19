@@ -17,8 +17,8 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts._esaj.cjpg_download import TENTATIVAS_NO_ZERO
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 

@@ -42,6 +42,7 @@ from .schemas import (
     InputListarSessoesSTM,
     InputMovimentacoesSTM,
     InputPautasSTM,
+    TipoModal,
 )
 from .sessoes_download import pautas_download_manager, sessoes_download_manager
 
@@ -406,7 +407,7 @@ class STMScraper(HTTPScraper):
     def baixar_modais(
         self,
         acordaos: pd.DataFrame | str | Iterable[str],
-        tipos: list[modais.TipoModal] | None = None,
+        tipos: list[TipoModal] | None = None,
         retomada: str | Path | None = None,
     ) -> pd.DataFrame:
         """Baixa os modais de cada acórdão: referência legislativa, notas e indexação (tesauro).
