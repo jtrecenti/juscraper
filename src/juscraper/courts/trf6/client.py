@@ -30,7 +30,7 @@ from ...core.failures import (
     linha_com_colunas,
     linhas_de_processos,
 )
-from ...core.http import SessaoComPrazo, timeout_em_tupla, timeout_valido
+from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination import exigir_pagina
@@ -93,11 +93,9 @@ class TRF6Scraper(BaseScraper):
                 ``captcha_esgotado`` que encerram o lote: o resolvedor está
                 errando sempre, e os CNJs restantes saem com o mesmo motivo,
                 sem nova consulta. ``None`` não encerra.
-            timeout: Prazo, em segundos, de cada leitura nas requisições ao
-                portal (o formulário com o captcha e a busca): um número ou o
-                par ``(conexão, leitura)``. Default ``30``. A requisição
-                inteira tem até a conexão mais quatro leituras
-                (``juscraper.core.http.prazo_total``). O raspador não tem
+            timeout: Prazo, em segundos, de cada requisição ao portal (o
+                formulário com o captcha e a busca): um número ou o par
+                ``(conexão, leitura)``. Default ``30``. O raspador não tem
                 perfis HTTP, e por isso recusa ``politica=``.
             **kwargs: Recusados: o raspador não tem outra opção.
 
@@ -123,7 +121,7 @@ class TRF6Scraper(BaseScraper):
                 f"recebido {timeout!r}"
             )
         super().__init__("TRF6")
-        self.session = SessaoComPrazo()
+        self.session = nova_sessao()
         self.session.headers.update(HEADERS)
         self.set_verbose(verbose)
         self.set_download_path(download_path)

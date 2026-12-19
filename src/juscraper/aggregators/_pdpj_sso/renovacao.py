@@ -7,7 +7,7 @@ import jwt
 import requests
 
 from ...core.exceptions import FalhaDeAutenticacaoError
-from ...core.http import SessaoComPrazo
+from ...core.http import CompressaoNaoSuportadaError, nova_sessao
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
@@ -54,17 +54,20 @@ _MENSAGEM_RECUSA = "O SSO do PJe recusou a renovacao do token. A sessao expirou:
 def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
     """Troca o refresh token por um access token novo.
 
-    Usa uma :class:`SessaoComPrazo` avulsa, fora da sessao do scraper: a sessao tem
-    :class:`AuthPdpj` em ``session.auth``, que chamaria a renovacao de novo.
+    Usa uma sessao avulsa (:func:`~juscraper.core.http.nova_sessao`), fora da
+    sessao do scraper: a sessao do scraper tem :class:`AuthPdpj` em
+    ``session.auth``, que chamaria a renovacao de novo.
 
     Raises:
         RenovacaoPdpjError: Quando o SSO recusa o refresh token (HTTP 400 ou
             401) ou responde 2xx sem ``access_token``.
         SsoPdpjIndisponivelError: Em erro de rede ou outro erro HTTP do SSO
             (503, 429...), que e transitorio.
+        ErroSsoPdpj: Quando o SSO responde comprimido numa codificacao que o
+            urllib3 instalado nao descomprime; a mensagem diz o que instalar.
     """
     try:
-        with SessaoComPrazo() as sessao:
+        with nova_sessao() as sessao:
             resposta = sessao.post(
                 TOKEN_URL,
                 data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
@@ -74,6 +77,8 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe nao respondeu ao renovar o token ({type(exc).__name__}); tente de novo."
         ) from exc
+    except CompressaoNaoSuportadaError as exc:
+        raise ErroSsoPdpj(f"O SSO do PJe respondeu a renovacao do token num corpo ilegivel: {exc}") from exc
     if resposta.status_code in _STATUS_RECUSA:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (HTTP {resposta.status_code})")
     if not resposta.ok:

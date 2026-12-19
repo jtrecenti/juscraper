@@ -17,7 +17,7 @@ from juscraper.core.exceptions import PrazoTotalEsgotadoError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.http import HTTPScraper, RequestPolicy, SessaoComPrazo, prazo_total
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
-from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, importa_modulo, nos_da_arvore
+from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
 from tests._helpers import ConexaoLocal, excecoes_do_pacote, servidor_local
 
 # Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura, e o prazo total é 0,2 + 4 × 0,2 = 1 s.
@@ -193,28 +193,11 @@ def test_pedido_de_outra_sessao_no_meio_de_um_pedido_tem_o_prazo_dela():
 
 
 # ---------------------------------------------------------------------------
-# Gates: todo pedido do pacote sai por uma SessaoComPrazo, com timeout.
+# Gates: todo pedido do pacote tem timeout e lê o corpo dentro do prazo.
 # ---------------------------------------------------------------------------
 
-CHAMADAS_DO_REQUESTS = frozenset(
-    {"Session", "session", "request", "get", "post", "put", "patch", "delete", "head", "options"}
-)
-
-
-MODULOS_DO_REQUESTS = frozenset({"requests", "requests.sessions", "requests.api"})
-
-
-def _apelidos_do_requests(arvore: ast.Module) -> set[str]:
-    """Os nomes pelos quais ``arvore`` chega a ``requests``, ``requests.sessions`` e ``requests.api``."""
-    apelidos = {"requests"}
-    for no in nos_da_arvore(arvore):
-        if not importa_modulo(no, "requests"):
-            continue
-        if isinstance(no, ast.Import):
-            apelidos |= {alias.asname or alias.name for alias in no.names if alias.name in MODULOS_DO_REQUESTS}
-        elif no.module == "requests":
-            apelidos |= {alias.asname or alias.name for alias in no.names if alias.name in {"sessions", "api"}}
-    return apelidos | {f"{apelido}.{sub}" for apelido in apelidos for sub in ("sessions", "api")}
+VERBOS_DA_SESSAO = frozenset({"request", "get", "post", "put", "patch", "delete", "head", "options"})
+NOMES_DA_SESSAO = frozenset({"session", "sessao", "sess"})
 
 
 def _pedido_da_sessao_sem_timeout(chamada: ast.Call) -> bool:
@@ -222,75 +205,51 @@ def _pedido_da_sessao_sem_timeout(chamada: ast.Call) -> bool:
     funcao = chamada.func
     return (
         isinstance(funcao, ast.Attribute)
-        and funcao.attr in CHAMADAS_DO_REQUESTS - {"Session", "session"}
-        and ast.unparse(funcao.value).rsplit(".", 1)[-1] in {"session", "sessao", "sess"}
-        and all(kw.arg != "timeout" and kw.arg is not None for kw in chamada.keywords)
+        and funcao.attr in VERBOS_DA_SESSAO
+        and ast.unparse(funcao.value).rsplit(".", 1)[-1] in NOMES_DA_SESSAO
+        and all(kw.arg not in {"timeout", None} for kw in chamada.keywords)
     )
 
 
-def _pedidos_fora_da_sessao_com_prazo(arvore: ast.Module) -> list[int]:
-    """Linhas com ``requests.Session()``, ``requests.get(...)``, o import deles, ``stream=True`` e pedido sem prazo.
+def _pedidos_sem_prazo(arvore: ast.Module) -> list[int]:
+    """Linhas com ``stream=True`` ou com pedido direto pela sessão sem ``timeout=``.
 
-    O pedido de ``requests.<verbo>`` e a sessão de ``requests.Session()`` não
-    têm o prazo total; com ``stream=True``, o corpo seria lido fora dele. O
-    ``requests`` com outro nome (``import requests as rq``, ``from requests
-    import sessions``) também conta. O pedido direto pela sessão
-    (``self.session.get(...)``) sem ``timeout=`` ficaria sem prazo nenhum.
+    Com ``stream=True``, o corpo seria lido fora do prazo total; sem
+    ``timeout``, o pedido não tem prazo nenhum. A sessão criada fora de
+    ``nova_sessao`` é do gate ``test_sessao_so_por_nova_sessao``.
     """
-    apelidos = _apelidos_do_requests(arvore)
     linhas = []
     for no in nos_da_arvore(arvore):
-        if isinstance(no, ast.ImportFrom) and no.level == 0 and no.module in MODULOS_DO_REQUESTS:
-            if any(alias.name in CHAMADAS_DO_REQUESTS for alias in no.names):
-                linhas.append(no.lineno)
-        elif isinstance(no, ast.Call):
-            funcao = no.func
-            do_requests = (
-                isinstance(funcao, ast.Attribute)
-                and funcao.attr in CHAMADAS_DO_REQUESTS
-                and ast.unparse(funcao.value) in apelidos
-            )
-            stream = argumento_nomeado(no, "stream")
-            stream_ligado = isinstance(stream, ast.Constant) and stream.value is True
-            if do_requests or stream_ligado or _pedido_da_sessao_sem_timeout(no):
-                linhas.append(no.lineno)
+        if not isinstance(no, ast.Call):
+            continue
+        stream = argumento_nomeado(no, "stream")
+        if (isinstance(stream, ast.Constant) and stream.value is True) or _pedido_da_sessao_sem_timeout(no):
+            linhas.append(no.lineno)
     return linhas
 
 
-def test_pedidos_do_pacote_so_pela_sessao_com_prazo():
-    """O pacote não cria ``requests.Session`` nem pede por ``requests.<verbo>``: a sessão é ``SessaoComPrazo``."""
-    reprovados = achados_no_pacote(_pedidos_fora_da_sessao_com_prazo)
+def test_pedidos_do_pacote_com_prazo():
+    """O pacote não pede em streaming nem pela sessão sem ``timeout=``: todo pedido tem o prazo total inteiro."""
+    reprovados = achados_no_pacote(_pedidos_sem_prazo)
     assert not reprovados, (
-        "Pedido fora de SessaoComPrazo (juscraper.core.http), sem prazo total; "
-        f"crie a sessão com SessaoComPrazo() (docs/_dev/falhas.md > Prazo total do pedido): {reprovados}"
+        "Pedido sem o prazo total: passe timeout= e leia o corpo sem stream=True "
+        f"(docs/_dev/falhas.md > Prazo total do pedido): {reprovados}"
     )
 
 
-def test_o_gate_reconhece_o_pedido_fora_da_sessao_com_prazo():
-    """Metateste: sessão e verbo do ``requests`` (também por apelido), import, ``stream=True``, pedido sem timeout."""
+def test_o_gate_reconhece_o_pedido_sem_prazo():
+    """Metateste: ``stream=True`` e o pedido pela sessão sem ``timeout=`` reprovam; o resto passa."""
     codigo = '''
-import requests
-from requests import Session
-from requests import RequestException
-sessao = requests.Session()
-requests.post(URL, timeout=30)
 sessao.get(URL, timeout=30, stream=True)
 sessao.get(URL, timeout=30, stream=False)
-SessaoComPrazo().get(URL, timeout=30)
-except_ = requests.Timeout
-import requests as rq
-from requests import sessions
-rq.Session()
-sessions.Session()
-requests.sessions.Session()
-rq.api.request("GET", URL)
 self.session.get(URL)
 sessao.post(URL, data=dados)
 self.session.get(URL, timeout=30)
 session.request("GET", URL, **kwargs)
 self.session.headers.get("User-Agent")
+pedir("GET", URL)
 '''
-    assert _pedidos_fora_da_sessao_com_prazo(ast.parse(codigo)) == [3, 5, 6, 7, 13, 14, 15, 16, 17, 18]
+    assert _pedidos_sem_prazo(ast.parse(codigo)) == [2, 4, 5]
 
 
 def test_todo_perfil_http_tem_prazo_total():
