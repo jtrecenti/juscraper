@@ -19,7 +19,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from juscraper.utils.texto import chave_de_comparacao
+from juscraper.utils.texto import valores_da_lista
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -206,42 +206,25 @@ def _resolver_nomes(nomes: list[str], mapa: dict[str, _V], rotulo: str) -> list[
 
     Serve ao relator (nome regimental -> lista e bean serializado) e à classe
     (nome da espécie de recurso -> código da opção). ``rotulo`` nomeia o
-    filtro nas mensagens.
-
-    Match e exato entre as chaves de
-    :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
-    digitar ``"cristovao suter"``, ``"Cristóvão  Suter "`` ou
-    ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
-    igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
-    nomes pelo primeiro componente. ``ValueError`` lista os nomes
-    **canonicos** (como no formulário) para o usuario corrigir.
-
-    Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
-    como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
-    vez de escolher um em silencio.
+    filtro nas mensagens. O casamento é o de
+    :func:`~juscraper.utils.texto.valores_da_lista`: ``"cristovao suter"``,
+    ``"Cristóvão  Suter "`` e ``"CRISTÓVÃO SUTER"`` acham o mesmo magistrado,
+    e o nome que casa com dois do formulário levanta ``ValueError`` com os
+    dois. O nome fora do formulário levanta ``ValueError`` com os nomes
+    **canônicos** (como no formulário), para o usuário corrigir.
     """
-    por_chave: dict[str, list[str]] = {}
-    for nome in mapa:
-        por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
-    resolvidos: list[_V] = []
-    desconhecidos: list[str] = []
-    for nome in nomes:
-        candidatos = [nome] if nome in mapa else por_chave.get(chave_de_comparacao(nome), [])
-        if len(candidatos) > 1:
-            raise ValueError(
-                f"{rotulo} {nome!r} ambiguo no TJRR: corresponde a {candidatos}. "
-                "Passe o nome exatamente como no form."
-            )
-        if candidatos:
-            resolvidos.append(mapa[candidatos[0]])
-        else:
-            desconhecidos.append(nome)
-    if desconhecidos:
+
+    def ausentes(desconhecidos: list[str]) -> str:
         disponiveis = ", ".join(sorted(mapa)) or "(nenhum encontrado no form)"
-        raise ValueError(
-            f"{rotulo} desconhecido(s) no TJRR: {desconhecidos}. Nomes disponiveis: {disponiveis}."
+        return f"{rotulo} desconhecido(s) no TJRR: {desconhecidos}. Nomes disponiveis: {disponiveis}."
+
+    def ambiguo(nome: str, candidatos: list[str]) -> str:
+        return (
+            f"{rotulo} {nome!r} ambiguo no TJRR: corresponde a {candidatos}. "
+            "Passe o nome exatamente como no form."
         )
-    return resolvidos
+
+    return valores_da_lista(nomes, mapa, ausentes=ausentes, ambiguo=ambiguo)
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
