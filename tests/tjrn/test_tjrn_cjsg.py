@@ -5,9 +5,10 @@ from typing import Any
 import pytest
 
 from juscraper.courts.tjrn.client import TJRNScraper
-from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.download import _RESPOSTA, BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
-from tests._cjsg_integracao import CJSGComum
+from tests._cjsg_integracao import TERMO, CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1}
 
@@ -160,6 +161,16 @@ class TestCJSGTJRN(CJSGComum):
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {str(h["_source"]["grau"]) for h in hits} == {grau}
+
+    def test_filtro_numero_processo(self, scraper: TJRNScraper, brutos: list):
+        """Só os dígitos do número CNJ; a coluna traz o número com máscara.
+
+        Conferido na auditoria de 17/12/2026 (#1127). Em 18/12/2026, 1 resultado contra 368.122 da página 1
+        crua de ``TERMO`` (fixture ``brutos``).
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, numero_processo="08175502920248205004")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["processo"]) == {"0817550-29.2024.8.20.5004"}
 
     def test_inteiro_teor_busca_termo_em_sentencas(self, scraper: TJRNScraper):
         """Termo no inteiro teor traz sentencas, que nao tem ementa.

@@ -253,6 +253,16 @@ was removed in 0.7.0 and raises `TypeError`:
 
 ## Migration Guide
 
+### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
+
+O desafio em JavaScript do bot manager F5 aparece no TRF6 e no TJRO, e a
+exceção passou do TRF6 para o core. Importe-a de
+`juscraper.core.exceptions`; o import por
+`juscraper.courts.trf6.download` emite `DeprecationWarning` e sai na 0.8.0. O
+construtor passou de `DesafioF5Error(url)` a
+`DesafioF5Error(tribunal, url, dica)`. O `except DesafioF5Error` e o
+`except BotChallengeBlockedError` continuam valendo sem mudança.
+
 ### Remoção de `juscraper.utils.sanitize_filename` na 0.7.0
 
 A função saiu sem substituto. Se precisar manter a mesma transformação dos
