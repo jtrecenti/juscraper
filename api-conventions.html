@@ -457,6 +457,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#search" id="toc-search" class="nav-link" data-scroll-target="#search">Search</a></li>
   <li><a href="#filtros-de-pessoa" id="toc-filtros-de-pessoa" class="nav-link" data-scroll-target="#filtros-de-pessoa">Filtros de pessoa</a></li>
+  <li><a href="#filtros-que-aceitam-lista" id="toc-filtros-que-aceitam-lista" class="nav-link" data-scroll-target="#filtros-que-aceitam-lista">Filtros que aceitam lista</a></li>
   <li><a href="#date-filters" id="toc-date-filters" class="nav-link" data-scroll-target="#date-filters">Date Filters</a></li>
   <li><a href="#pagination" id="toc-pagination" class="nav-link" data-scroll-target="#pagination">Pagination</a></li>
   <li><a href="#page-size" id="toc-page-size" class="nav-link" data-scroll-target="#page-size">Page Size</a></li>
@@ -643,7 +644,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>comarcas <span class="op">=</span> tjsp.listar_comarcas()</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>ids <span class="op">=</span> comarcas.loc[comarcas[<span class="st">"nome"</span>].isin([<span class="st">"Campinas"</span>, <span class="st">"Jundiaí"</span>]), <span class="st">"id"</span>].tolist()</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>tjsp.cjsg(<span class="st">"dano moral"</span>, comarca<span class="op">=</span>ids)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Nos filtros de id do eSAJ (<code>classe</code>, <code>assunto</code>, <code>comarca</code>, <code>orgao_julgador</code>, <code>relator</code>, <code>juiz_prolator</code> e, no <code>cjpg</code>, <code>vara</code>), um id vazio ou só de espaços, na lista ou no texto separado por vírgula (<code>["", "94"]</code>, <code>"94,,1"</code>), levanta <code>ValidationError</code>: a busca sairia sem esse id, ou sem filtro nenhum. Para buscar sem o filtro, não passe o argumento.</p>
+</section>
+<section id="filtros-que-aceitam-lista" class="level3">
+<h3 class="anchored" data-anchor-id="filtros-que-aceitam-lista">Filtros que aceitam lista</h3>
+<p>A regra vale para todo filtro que aceita um valor ou uma lista, como os ids do eSAJ, os nomes do TJMG e do TJMT ou as siglas do Falcão:</p>
+<ul>
+<li><code>None</code>, a lista vazia (<code>[]</code>) e o texto em branco (<code>""</code>, <code>" "</code>) buscam sem o filtro, como não passar o argumento.</li>
+<li>Um item vazio na lista levanta <code>ValidationError</code> antes de qualquer pedido: texto em branco (<code>["", "94"]</code>, <code>["Apelação Cível", " "]</code>) ou o valor que falta numa coluna (<code>None</code>, <code>NaN</code>, <code>pd.NA</code>, comum em <code>df["coluna"].tolist()</code>). Antes, alguns raspadores descartavam o item e buscavam com menos filtros do que o pedido, ou sem filtro nenhum (<code>relator=["", ""]</code>).</li>
+<li>Onde o filtro aceita também texto separado por vírgula (os ids do eSAJ, <code>id_orgao_julgador</code> do PDPJ e os filtros do Falcão), o valor vazio entre vírgulas (<code>"94,,1"</code>, <code>",TRT1"</code>) também levanta <code>ValidationError</code>.</li>
+</ul>
+<p>Ficam fora da regra as listas de processos a consultar (<code>id_cnj</code> dos <code>cpopg</code>/<code>cposg</code>, <code>numero_processo</code> do DataJud) e as colunas de ids dos downloads em lote, em que o item inválido vira a linha <code>motivo_falha="entrada_invalida"</code>, sem recusar o lote.</p>
 </section>
 <section id="date-filters" class="level3">
 <h3 class="anchored" data-anchor-id="date-filters">Date Filters</h3>
