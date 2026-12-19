@@ -16,8 +16,8 @@ LIMITE_DA_CHAVE = 128
 def chave_canonica(chave: Hashable) -> Hashable:
     """Normaliza a chave de um item para gravar no banco da retomada.
 
-    Inteiros e textos curtos ficam como estão; chaves longas (como a ementa
-    inteira do TJPE) viram ``sha256:<hex>``, estável entre processos.
+    Inteiros e textos curtos ficam como estão; chaves longas (uma ementa
+    inteira, por exemplo) viram ``sha256:<hex>``, estável entre processos.
     """
     if chave is None or isinstance(chave, int):
         return chave

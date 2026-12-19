@@ -290,11 +290,6 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
     ),
-    **dict.fromkeys(
-        ("tjpe.cjsg.assunto", "tjpe.cjsg.relator"),
-        "a pesquisa do portal respondeu \"Nenhum documento encontrado\" a toda busca na auditoria (madrugada de "
-        "17/12/2026 e manhã de 18/12/2026, quando a integração do TJPE também falhou inteira); filtro não conferido",
-    ),
     "tjro.cjsg.classe": (
         "suspeito na auditoria de 17/12/2026 (#1127): 1.944 de 2.029 com o filtro, como se casasse uma palavra só; "
         "o WAF do TJRO impediu conferir a cauda"
