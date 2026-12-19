@@ -24,7 +24,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts.tjmg.download import _build_params, _listas
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
-from tests._helpers import load_sample_bytes, query_param_subset_matcher
+from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, url_enviada
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
@@ -86,8 +86,8 @@ def test_cjsg_all_filters_land_in_request(txtcaptcha_falso, mocker):
 
 def _busca_enviada() -> dict[str, list[str]]:
     """Os parâmetros da busca, com todas as ocorrências de cada um."""
-    [url] = [str(call.request.url) for call in responses.calls if str(call.request.url).startswith(SEARCH_URL)]
-    return parse_qs(urlparse(url).query, keep_blank_values=True)
+    [busca] = chamadas_para(SEARCH_URL)
+    return parse_qs(urlparse(url_enviada(busca)).query, keep_blank_values=True)
 
 
 @responses.activate(registry=OrderedRegistry)

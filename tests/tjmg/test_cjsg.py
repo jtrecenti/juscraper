@@ -91,22 +91,6 @@ def test_cjsg_download_sem_filtro_de_data_levanta_muitos_resultados():
         jus.scraper("tjmg").cjsg_download(pesquisa="dano moral", paginas=1)
 
 
-@pytest.mark.integration
-def test_cjsg_filtro_pesquisar_por(tmp_path):
-    """Buscar no inteiro teor do acórdão traz mais resultados que só na ementa (2.226 para 4.346, 17/12/2026).
-
-    O termo pode estar só no inteiro teor, que a tabela não traz: a conferência é só pelo total. A busca
-    categorizada divide o total entre listas, e a soma delas vem da pasta de ``retomada``.
-    """
-    tjmg = jus.scraper("tjmg")
-    busca: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01", "data_julgamento_fim": "2024-03-15"}
-    na_ementa = tjmg.cjsg_download(pesquisa="dano moral", retomada=tmp_path / "ementa", **busca)
-    no_acordao = tjmg.cjsg_download(
-        pesquisa="dano moral", pesquisar_por="acordao", retomada=tmp_path / "acordao", **busca,
-    )
-    assert total_da_retomada(no_acordao) > total_da_retomada(na_ementa) > 0
-
-
 # "dano moral" de 01 a 15/03/2024: 2.226 acórdãos (18/12/2026). Os filtros de seleção vão nas
 # listas do formulário (``listaRelator`` etc.); as caixas soltas eram ignoradas, com os mesmos 2.226.
 _QUINZENA: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01", "data_julgamento_fim": "2024-03-15"}
@@ -116,6 +100,19 @@ _QUINZENA: dict[str, Any] = {"paginas": 1, "data_julgamento_inicio": "2024-03-01
 def total_da_quinzena(tmp_path_factory: pytest.TempPathFactory) -> int:
     pasta = tmp_path_factory.mktemp("tjmg") / "sem_filtro"
     return total_da_retomada(jus.scraper("tjmg").cjsg_download(pesquisa="dano moral", retomada=pasta, **_QUINZENA))
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_pesquisar_por(tmp_path, total_da_quinzena):
+    """Buscar no inteiro teor do acórdão traz mais resultados que só na ementa (2.226 para 4.346, 17/12/2026).
+
+    O termo pode estar só no inteiro teor, que a tabela não traz: a conferência é só pelo total. A busca
+    categorizada divide o total entre listas, e a soma delas vem da pasta de ``retomada``.
+    """
+    no_acordao = jus.scraper("tjmg").cjsg_download(
+        pesquisa="dano moral", pesquisar_por="acordao", retomada=tmp_path / "acordao", **_QUINZENA,
+    )
+    assert total_da_retomada(no_acordao) > total_da_quinzena > 0
 
 
 @pytest.mark.integration

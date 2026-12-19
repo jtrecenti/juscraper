@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from html import unescape
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
@@ -80,10 +80,7 @@ def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, list[st
     for nome, atributos, _ in _CATEGORIA_RE.findall(html):
         href = _HREF_RE.search(atributos)
         link = href.group(1) if href else ""
-        parametros: dict[str, list[str]] = {}
-        for chave, valor in parse_qsl(urlsplit(unescape(link)).query):
-            parametros.setdefault(chave, []).append(valor)
-        listas.append((clean_html(nome) or nome, parametros))
+        listas.append((clean_html(nome) or nome, parse_qs(urlsplit(unescape(link)).query)))
     return listas
 
 

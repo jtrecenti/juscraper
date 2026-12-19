@@ -24,7 +24,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...utils.cnj import clean_cnj
-from ...utils.params import exigir_algum_criterio
+from ...utils.params import exigir_algum_criterio, informado
 
 
 def _nome_ou_lista(valor: object) -> object:
@@ -32,7 +32,7 @@ def _nome_ou_lista(valor: object) -> object:
     if isinstance(valor, str):
         valor = [valor]
     if isinstance(valor, list):
-        valor = [nome for nome in valor if not (isinstance(nome, str) and not nome.strip())]
+        valor = [nome for nome in valor if informado(nome)]
         return valor or None
     return valor
 
