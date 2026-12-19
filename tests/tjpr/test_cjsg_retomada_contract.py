@@ -11,14 +11,13 @@ import sqlite3
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
-from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
+from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page, formulario_matcher
 
 PESQUISA = "dano moral"
 PAGINAS = range(1, 3)
@@ -34,8 +33,8 @@ def _add_rede(*, falha_na_2: bool = False) -> None:
             status=404,
             match=[
                 query_param_subset_matcher({"actionType": "pesquisar"}),
-                urlencoded_params_matcher(
-                    build_cjsg_form_body(InputCJSGTJPR(pesquisa=PESQUISA), page=2), allow_blank=True
+                formulario_matcher(
+                    build_cjsg_form_body(InputCJSGTJPR(pesquisa=PESQUISA), page=2)
                 ),
             ],
         )

@@ -106,13 +106,14 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **TJRO.** Um campo de filtro deixou de funcionar sem aviso: "alimentos" voltava zero até o filtro passar a usar outro nome interno do campo, e então passou a trazer 6.578. O número do processo só encontra o processo escrito só com os dígitos: com pontos e traço, como o número aparece em qualquer lugar, dá zero (17/12/2026).
 - **TJPI.** O tipo de decisão só filtra com acento: "Decisao Terminativa" dá zero, e "Decisão Terminativa" traz 1.812 de 5.001 (17/12/2026).
 - **TJPA.** O tipo de decisão e a origem também só filtram com acento, mas aceitam maiúsculas: "decisao monocratica" dá zero, e "Decisão Monocrática" traz as 10.000 decisões que o portal mostra para "dano moral" no tribunal; "turmas recursais", sem o resto do nome, também dá zero (18/12/2026).
+- **TJPR.** O termo de busca com acento chegava ao portal em UTF-8, e o portal o lê em ISO-8859-1: "homicídio" virava "homicÃ­dio" e dava zero, e "tributário" trazia 6 decisões, de 126.642. Termos sem acento não eram afetados. Medido em 19/12/2026. O juscraper envia o termo em ISO-8859-1 desde a correção; em NFD (o acento separado da letra), "homicídio" trazia 1. Aspas curvas (“ ” ‘ ’) e travessão (–) no termo saem fora do ISO-8859-1 e o portal os ignora: “dano moral” dá o mesmo total de dano moral sem aspas, e aspas retas dão a busca de frase, com 486 decisões para "dano moral coletivo", contra 2.111 com aspas curvas (19/12/2026).
 - **STM.** A lista de filtros mostra alguns assuntos com aspas, como `"LAVAGEM" OU OCULTAÇÃO DE BENS`. Escolhido assim, inclusive pelo link da própria lista, o filtro dá zero; o servidor só o entende com as aspas marcadas por uma barra antes de cada uma (17/12/2026: 10 processos e 3 acórdãos).
 
 **Por que passa despercebido.** Zero é uma resposta possível.
 
 **O efeito na pesquisa.** Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.
 
-*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#1138](https://github.com/jtrecenti/juscraper/pull/1138) (TJPA); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
+*Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#1138](https://github.com/jtrecenti/juscraper/pull/1138) (TJPA); TJPR em `src/juscraper/courts/tjpr/download.py`; TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
 ### Codificação de caracteres
 

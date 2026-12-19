@@ -9,14 +9,15 @@ diferente (sample dinâmico + matcher de página).
 """
 from __future__ import annotations
 
+from urllib.parse import parse_qs
+
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
 
-__all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page"]
+__all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page", "formulario_matcher"]
 
 
 def add_home() -> None:
@@ -38,9 +39,8 @@ def add_search_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(
+            formulario_matcher(
                 build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina),
-                allow_blank=True,
             ),
         ],
     )
@@ -62,3 +62,21 @@ def add_ementa_completa() -> None:
         content_type="text/html; charset=UTF-8",
         match=[query_param_subset_matcher({"actionType": "exibirTextoCompleto"})],
     )
+
+
+def formulario_matcher(esperado: dict[str, str]):
+    """Confere o formulário do POST como o portal o lê: corpo em ISO-8859-1.
+
+    Substitui ``urlencoded_params_matcher(allow_blank=True)``, que lê o corpo
+    em UTF-8. Um corpo ``str`` (codificado em UTF-8 pelo ``requests``) reprova,
+    como o termo com acento que o portal recebe errado.
+    """
+    def matcher(request):
+        corpo = request.body
+        if not isinstance(corpo, bytes):
+            return False, "corpo enviado como str (UTF-8), e o portal lê ISO-8859-1"
+        recebido = {k: v[0] for k, v in parse_qs(corpo.decode("latin-1"), keep_blank_values=True).items()}
+        if recebido != esperado:
+            return False, f"formulário diferente: {recebido!r} != {esperado!r}"
+        return True, ""
+    return matcher

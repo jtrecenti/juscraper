@@ -10,7 +10,6 @@ from datetime import date, datetime, timezone
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpr.download import build_cjsg_form_body
@@ -20,7 +19,7 @@ from tests._helpers import (
     load_sample,
     query_param_subset_matcher,
 )
-from tests.tjpr._helpers import SEARCH_URL, add_home
+from tests.tjpr._helpers import SEARCH_URL, add_home, formulario_matcher
 
 
 def _add_search(pesquisa: str, page: int = 1, **filtros: str) -> None:
@@ -32,9 +31,8 @@ def _add_search(pesquisa: str, page: int = 1, **filtros: str) -> None:
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(
+            formulario_matcher(
                 build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=page),
-                allow_blank=True,
             ),
         ],
     )

@@ -1,7 +1,9 @@
 """Functions for downloading specific to TJPR."""
 import functools
 import re
+import unicodedata
 from collections.abc import Callable
+from urllib.parse import urlencode
 
 import pandas as pd
 
@@ -143,6 +145,19 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     if not texto or tem_tag_pagina:
         raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
     return texto
+
+
+def corpo_latin1(data: dict[str, str]) -> bytes:
+    """Codifica o formulário em ISO-8859-1, que é o que o portal lê.
+
+    O portal decodifica o corpo do POST como ISO-8859-1 e não declara charset
+    no ``content-type``. Com o ``requests`` (UTF-8), "homicídio" chega como
+    "homicÃ­dio" e a busca volta vazia, sem erro. Os valores vão em NFC, para
+    que o acento decomposto (NFD) saia como o "í" composto; em NFD, a busca
+    achava quase nada. Caractere fora do latin-1 vira ``?``.
+    """
+    normalizado = {chave: unicodedata.normalize("NFC", valor) for chave, valor in data.items()}
+    return urlencode(normalizado, encoding="latin-1", errors="replace").encode("ascii")
 
 
 def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
@@ -289,7 +304,7 @@ def cjsg_download(
 
     def _fetch_page(pagina_atual: int) -> str:
         data = build_cjsg_form_body(inp, page=pagina_atual)
-        resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
+        resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
