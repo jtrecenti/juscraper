@@ -7,6 +7,8 @@ o item é o processo, com os documentos dele.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 import requests
@@ -15,7 +17,8 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import PastaRecusadaError
-from tests._helpers import load_sample
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, load_sample
 
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
@@ -24,70 +27,45 @@ FAKE_TOKEN = (
 PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
 
 
-@pytest.fixture
-def pdpj():
+def _pdpj():
     scraper = jus.scraper("pdpj", sleep_time=0)
     scraper.auth(FAKE_TOKEN)
     return scraper
 
 
-def _documentos(processo: str, *, status: int = 200, body: str | Exception | None = None) -> None:
-    corpo = load_sample("pdpj", "documentos/lista_normal.json") if body is None else body
-    responses.add(responses.GET, f"{BASE_URL}/processos/{processo}/documentos", body=corpo, status=status,
-                  content_type="application/json")
+def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
+    """O ``documentos`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``)."""
+    pdpj = _pdpj()
+
+    def conferir(lida: pd.DataFrame) -> None:
+        motivos = {p: m for p, m in zip(lida["processo"], lida["motivo_falha"], strict=True) if isinstance(m, str)}
+        assert motivos == {PROCESSOS[1]: "nao_encontrado"}
+
+    return LoteRetomavel(
+        PROCESSOS, _documentos, _pedidos,
+        consultar=lambda processos, pasta: pdpj.documentos(processos, retomada=pasta),
+        aviso="nao_encontrado", conferir=conferir, chave="processo",
+        interrupcao=ImportError("cannot import name 'x'"),  # a falha que propaga derruba o lote
+    )
+
+
+@pytest.fixture
+def pdpj():
+    return _pdpj()
+
+
+def _documentos(processo: str, falha: BaseException | None = None) -> None:
+    """A lista de documentos do processo (o 2º não existe, 404); com ``falha``, o pedido a levanta."""
+    url = f"{BASE_URL}/processos/{processo}/documentos"
+    if falha is not None:
+        responses.add_callback(responses.GET, url, callback=levantar(falha))
+    else:
+        responses.add(responses.GET, url, body=load_sample("pdpj", "documentos/lista_normal.json"),
+                      status=404 if processo == PROCESSOS[1] else 200, content_type="application/json")
 
 
 def _pedidos() -> list[str]:
     return [str(chamada.request.url).split("/processos/")[1].split("/")[0] for chamada in responses.calls]
-
-
-@responses.activate
-def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(pdpj, tmp_path):
-    """O 3º processo derruba o lote (falha que propaga, a instalação quebrada); a retomada pede só ele."""
-    _documentos(PROCESSOS[0])
-    _documentos(PROCESSOS[1], status=404)
-    _documentos(PROCESSOS[2], body=ImportError("cannot import name 'x'"))
-    pasta = tmp_path / "retomada"
-
-    with pytest.raises(ImportError):
-        pdpj.documentos(PROCESSOS, retomada=pasta)
-
-    responses.reset()
-    _documentos(PROCESSOS[2])
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        resultado = pdpj.documentos(PROCESSOS, retomada=pasta)
-    assert _pedidos() == [PROCESSOS[2]]
-
-    _documentos(PROCESSOS[0])
-    _documentos(PROCESSOS[1], status=404)
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        sem_pasta = pdpj.documentos(PROCESSOS)
-    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-
-    responses.reset()
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        pdpj.documentos(PROCESSOS[::-1], retomada=pasta)
-    assert not responses.calls
-
-
-@responses.activate
-def test_falha_passageira_e_pedida_de_novo_e_a_definitiva_nao(pdpj, tmp_path):
-    _documentos(PROCESSOS[0])
-    _documentos(PROCESSOS[1], status=404)
-    _documentos(PROCESSOS[2], body=requests.ConnectionError("caiu"))
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match="conexao"):
-        pdpj.documentos(PROCESSOS, retomada=pasta)
-
-    responses.reset()
-    _documentos(PROCESSOS[2])
-    with pytest.warns(UserWarning, match="nao_encontrado") as avisos:
-        segunda = pdpj.documentos(PROCESSOS, retomada=pasta)
-
-    assert _pedidos() == [PROCESSOS[2]]
-    assert "conexao" not in str(avisos[0].message)
-    motivos = {p: m for p, m in zip(segunda["processo"], segunda["motivo_falha"], strict=True) if isinstance(m, str)}
-    assert motivos == {PROCESSOS[1]: "nao_encontrado"}
 
 
 def test_retomada_com_um_cnj_so_levanta(pdpj, tmp_path):
