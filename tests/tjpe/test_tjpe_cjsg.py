@@ -1,6 +1,7 @@
 """Integration tests for the TJPE scraper (+Jurisprudência, API JSON)."""
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from typing import Any
 
@@ -80,6 +81,24 @@ class TestCJSGTJPE(CJSGComum):
         df = scraper.cjsg("dano moral", paginas=1, tipo_decisao="todos", assunto=codigo, **JANELA)
         assert len(df) == min(com_assunto, 100)
         assert set(df["assunto"].map(chave_de_comparacao)) == {chave_de_comparacao(nome)}
+
+    def test_pagina_com_decisao_que_a_api_nao_serve(self):
+        """A página que contém uma decisão que a API não serve vem uma decisão por vez, sem ela.
+
+        Em 19/12/2026, a 189ª decisão de "dano moral" (acórdãos e monocráticas,
+        sem data) derrubava a página 2 com HTTP 500, também pedida sozinha, e
+        era a única da página. Sem decisão assim na página (a API corrigida, ou
+        a decisão empurrada para a página 3 por decisões novas), o teste é
+        pulado: procure outra paginando a busca (``docs/_dev/tjpe.md``).
+        """
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = TJPEScraper(sleep_time=0.3).cjsg("dano moral", paginas=[2], tipo_decisao="todos")
+        puladas = [aviso for aviso in avisos if "não serve a decisão" in str(aviso.message)]
+        if not puladas:
+            pytest.skip("A página 2 de 'dano moral' não tem mais decisão que a API não serve.")
+        assert len(df) == 100 - len(puladas)
+        assert df["id_documento"].is_unique
 
     def test_colunas_da_api(self, pagina_1: pd.DataFrame):
         """Os textos saem sem as entidades HTML e sem a marca de destaque da busca."""
