@@ -7,7 +7,6 @@ schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
 """
 from __future__ import annotations
 
-import functools
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
@@ -20,9 +19,9 @@ from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
-from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj
+from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj, baixar_entrada
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
-from .retomada import baixar_no_esaj, ler_pasta_do_esaj
+from .retomada import ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
 
@@ -370,7 +369,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
-        """O :meth:`cjpg_download` da família: valida a chamada e baixa via :func:`baixar_no_esaj`."""
+        """O :meth:`cjpg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -383,12 +382,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             origem_mensagem="O eSAJ",
         )
 
-        return baixar_no_esaj(
-            inp,
-            tribunal=self.tribunal_name,
-            metodo="cjpg",
-            baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
-        )
+        return baixar_entrada(self._busca_cjpg(), inp, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""

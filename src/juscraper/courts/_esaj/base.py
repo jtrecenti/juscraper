@@ -12,7 +12,6 @@ Hooks a subclass may override:
 """
 from __future__ import annotations
 
-import functools
 import logging
 from collections.abc import Mapping
 from datetime import date
@@ -30,7 +29,6 @@ from ...core.parse_utils import ler_data_br
 from ...utils.pagination.retomada import Retomada
 from ...utils.params import (
     apply_input_pipeline_search,
-    ler_data_usuario,
     normalize_pesquisa,
     to_br_date,
 )
@@ -44,6 +42,7 @@ from .janelas import (
     ESAJ_JANELA_ANOS,
     BuscaDoEsaj,
     Janela,
+    baixar_entrada,
     baixar_janelas,
     dividir_em_janelas,
     ler_e_apagar_pasta,
@@ -57,7 +56,7 @@ from .parse import (
     parse_arvore,
 )
 from .pessoas import ListasDosPopupsMixin
-from .retomada import baixar_no_esaj, ler_pasta_do_esaj
+from .retomada import ler_pasta_do_esaj
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 logger = logging.getLogger("juscraper._esaj.base")
@@ -173,7 +172,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         busca: BuscaDoEsaj,
         *,
         pesquisa: str,
-        paginas: int | np.integer | list | range | None,
+        paginas: object,
         kwargs: dict,
     ) -> pd.DataFrame | int:
         """Template Method que orquestra um endpoint de busca eSAJ (refs #205).
@@ -199,20 +198,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
                 portal devolve com ela fora do intervalo pedido entra num
                 ``UserWarning``, uma vez por busca (:func:`_avisar_datas_fora_do_intervalo`).
         """
-        # Lido antes de ``dividir_em_janelas``, que tira as datas de ``kwargs``.
-        coluna = busca.coluna_data
-        intervalo = (
-            (ler_data_usuario(kwargs.get(f"{coluna}_inicio")), ler_data_usuario(kwargs.get(f"{coluna}_fim")))
-            if coluna
-            else None
-        )
+        intervalo = busca.intervalo_pedido(kwargs)  # antes de ``dividir_em_janelas``, que tira as datas de ``kwargs``
         inp, janelas = dividir_em_janelas(
-            input_cls=busca.input_cls,
-            method_label=f"{type(self).__name__}.{busca.endpoint}()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            nullable_pesquisa=busca.nullable_pesquisa,
+            busca, classe=type(self).__name__, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
         return self._executar_busca(busca, inp, janelas, intervalo=intervalo)
 
@@ -231,18 +219,11 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         As ``janelas`` vêm de :func:`~juscraper.courts._esaj.janelas.validar_intervalo_do_esaj`.
         """
         if getattr(inp, "count_only", False):
-            if getattr(inp, "paginas", None) is not None:
-                avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
             return somar_contagens_por_janela(busca, inp, janelas)
         if len(janelas) > 1:
             resultado = baixar_janelas(busca, inp, janelas, tribunal=self.tribunal_name)
         else:
-            path = baixar_no_esaj(
-                inp,
-                tribunal=self.tribunal_name,
-                metodo=busca.endpoint,
-                baixar=functools.partial(busca.baixar, inp),
-            )
+            path = baixar_entrada(busca, inp, tribunal=self.tribunal_name)
             # A pasta da retomada fica: é ela que a próxima chamada retoma.
             com_retomada = getattr(inp, "retomada", None) is not None
             resultado = busca.parse(path) if com_retomada else ler_e_apagar_pasta(busca.parse, path)
@@ -501,7 +482,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
-        """O :meth:`cjsg_download` da família: valida a chamada e baixa via :func:`baixar_no_esaj`."""
+        """O :meth:`cjsg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
         pesquisa = normalize_pesquisa(pesquisa)
 
         input_model = apply_input_pipeline_search(
@@ -514,12 +495,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
             origem_mensagem="O eSAJ",
         )
 
-        return baixar_no_esaj(
-            input_model,
-            tribunal=self.tribunal_name,
-            metodo="cjsg",
-            baixar=functools.partial(self._cjsg_baixar, input_model, diretorio=diretorio),
-        )
+        return baixar_entrada(self._busca_cjsg(), input_model, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjsg_baixar(
         self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None

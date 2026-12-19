@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import functools
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
@@ -31,11 +33,13 @@ from ...utils.params import (
     apply_input_pipeline_search,
     iter_date_windows,
     juntar_janelas,
+    ler_data_usuario,
     recusar_paginas_na_divisao,
     sem_repetidos,
     validate_intervalo_datas,
 )
 from .download import citar_pasta
+from .retomada import baixar_no_esaj
 
 # Janela do auto-chunk em anos de calendário. O eSAJ aceita
 # ``fim < inicio + 1 ano`` e responde 404 em ``trocaDePagina.do`` fora
@@ -77,6 +81,28 @@ class BuscaDoEsaj:
     nullable_pesquisa: bool = False
     coluna_data: str | None = None
 
+    def intervalo_pedido(self, kwargs: Mapping[str, Any]) -> tuple[date | None, date | None] | None:
+        """O intervalo de ``coluna_data`` como a chamada o pediu, antes de o pipeline completar o limite aberto."""
+        if self.coluna_data is None:
+            return None
+        return (
+            ler_data_usuario(kwargs.get(f"{self.coluna_data}_inicio")),
+            ler_data_usuario(kwargs.get(f"{self.coluna_data}_fim")),
+        )
+
+
+def avisar_paginas_na_contagem(paginas: object) -> None:
+    """O ``count_only`` olha só a página 1: ``paginas`` informado é ignorado, com um aviso."""
+    if paginas is not None:
+        avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
+
+
+def baixar_entrada(busca: BuscaDoEsaj, inp: BaseModel, *, tribunal: str, diretorio: str | Path | None = None) -> str:
+    """Baixa a busca numa janela só, com a entrada validada: a pasta das páginas, ou a da ``retomada``."""
+    return baixar_no_esaj(
+        inp, tribunal=tribunal, metodo=busca.endpoint, baixar=functools.partial(busca.baixar, inp, diretorio=diretorio),
+    )
+
 
 def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     """Confere o limite de 1 ano do eSAJ na entrada validada e devolve as janelas.
@@ -106,41 +132,33 @@ def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     return janelas
 
 
-def dividir_em_janelas(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
-    *,
-    input_cls: type[BaseModel],
-    method_label: str,
-    pesquisa: str,
-    paginas: object,
-    kwargs: dict,
-    nullable_pesquisa: bool = False,
+def dividir_em_janelas(
+    busca: BuscaDoEsaj, *, classe: str, pesquisa: str, paginas: object, kwargs: dict
 ) -> tuple[BaseModel, list[Janela]]:
     """Valida a busca do eSAJ uma única vez e devolve a entrada validada e as janelas.
 
     Sempre devolve ``(inp, janelas)`` — também com uma janela só ou com
     ``auto_chunk=False`` — para que o download da janela única use ``inp`` sem
     passar pelo pipeline outra vez. Com ``count_only=True``, avisa se
-    ``paginas`` foi informado e o ignora antes da validação do schema.
+    ``paginas`` foi informado e o ignora antes da validação do schema; o
+    ``TypeError`` do kwarg desconhecido cita ``<classe>.<endpoint>(count_only=True)``.
     ``auto_chunk`` sai de ``kwargs`` antes do schema, como antes: a entrada
     fica com o default, e a identidade da pasta de ``retomada`` não muda com ele.
     """
     auto_chunk = kwargs.pop("auto_chunk", True)
+    metodo = f"{classe}.{busca.endpoint}()"
     if kwargs.get("count_only", False):
-        if paginas is not None:
-            avisar(
-                "paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).",
-                UserWarning,
-            )
+        avisar_paginas_na_contagem(paginas)
         paginas = None
-        method_label = f"{method_label.removesuffix('()')}(count_only=True)"
+        metodo = f"{classe}.{busca.endpoint}(count_only=True)"
     inp = apply_input_pipeline_search(
-        input_cls,
-        method_label,
+        busca.input_cls,
+        metodo,
         pesquisa=pesquisa,
         paginas=paginas,
         kwargs=kwargs,
         conferir_pesquisa=True,
-        nullable_pesquisa=nullable_pesquisa,
+        nullable_pesquisa=busca.nullable_pesquisa,
         origem_mensagem="O eSAJ",
     )
     return inp, validar_intervalo_do_esaj(inp, dividir=bool(auto_chunk))
@@ -228,6 +246,8 @@ __all__ = [
     "ESAJ_JANELA_ANOS",
     "BuscaDoEsaj",
     "Janela",
+    "avisar_paginas_na_contagem",
+    "baixar_entrada",
     "baixar_janelas",
     "dividir_em_janelas",
     "ler_e_apagar_pasta",

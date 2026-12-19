@@ -11,7 +11,6 @@ sem elas como a do eSAJ.
 from __future__ import annotations
 
 import contextlib
-import functools
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -22,7 +21,6 @@ import pandas as pd
 from ....core.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro
-from ....core.http import HTTPScraper
 from ....utils.divisao_por_data import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
@@ -33,10 +31,10 @@ from ....utils.pagination import (
 )
 from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
+from ..._esaj.base import EsajSearchScraper
 from ..._esaj.download import pasta_da_chamada
-from ..._esaj.janelas import BuscaDoEsaj, Janela, validar_intervalo_do_esaj
+from ..._esaj.janelas import BuscaDoEsaj, avisar_paginas_na_contagem, baixar_entrada, validar_intervalo_do_esaj
 from ..._esaj.parse import ler_arquivo_ou_diretorio
-from ..._esaj.retomada import baixar_no_esaj
 from ..cobertura import aviso_fora_do_esaj
 from ..exceptions import DecisoesNoEprocWarning
 from .busca import (
@@ -86,7 +84,7 @@ _MARCA_DO_EPROC = b'id="frmJurisprudenciaResultado"'
 """O formulário da página de resultados do eproc: marca a resposta dele, que o ``*_parse`` lê sem o eSAJ."""
 
 
-class EprocTJSPMixin(HTTPScraper):
+class EprocTJSPMixin(EsajSearchScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
@@ -265,20 +263,6 @@ class EprocTJSPMixin(HTTPScraper):
         """O schema público do ``endpoint`` (o ``INPUT_CJPG`` ou o ``INPUT_CJSG`` do raspador)."""
         raise NotImplementedError
 
-    if TYPE_CHECKING:
-        def _run_search(
-            self, busca: BuscaDoEsaj, *, pesquisa: str, paginas: object, kwargs: dict
-        ) -> pd.DataFrame | int: ...
-
-        def _executar_busca(
-            self,
-            busca: BuscaDoEsaj,
-            inp: BaseModel,
-            janelas: list[Janela],
-            *,
-            intervalo: tuple[date | None, date | None] | None = None,
-        ) -> pd.DataFrame | int: ...
-
     def _entrada_por_fonte(
         self, endpoint: Endpoint, pesquisa: str, paginas: object, kwargs: dict
     ) -> InputCJPGTJSP | InputCJSGTJSP:
@@ -345,24 +329,23 @@ class EprocTJSPMixin(HTTPScraper):
             if aviso := aviso_fora_do_esaj(busca.endpoint, kwargs):
                 avisar(aviso, DecisoesNoEprocWarning)
             return self._do_esaj(lambda: self._run_search(busca, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs))
-        coluna = busca.coluna_data
-        intervalo = (
-            (ler_data_usuario(kwargs.get(f"{coluna}_inicio")), ler_data_usuario(kwargs.get(f"{coluna}_fim")))
-            if coluna
-            else None
-        )
         inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs)
+        if inp.count_only:
+            avisar_paginas_na_contagem(inp.paginas)
         if inp.fonte == "eproc":
             if inp.count_only:
-                _avisar_paginas_na_contagem(inp)
                 return self._contar_no_eproc(busca.endpoint, inp)
             return self._buscar_no_eproc(busca.endpoint, inp)
         entrada_esaj = self._entrada_do_esaj(inp)
+        intervalo = busca.intervalo_pedido(kwargs)
         return self._juntar_com_o_esaj(
             busca.endpoint,
             inp,
             lambda: self._executar_busca(
-                busca, entrada_esaj, validar_intervalo_do_esaj(entrada_esaj, dividir=inp.auto_chunk), intervalo=intervalo,
+                busca,
+                entrada_esaj,
+                validar_intervalo_do_esaj(entrada_esaj, dividir=inp.auto_chunk),
+                intervalo=intervalo,
             ),
         )
 
@@ -379,8 +362,8 @@ class EprocTJSPMixin(HTTPScraper):
 
         Com ``fonte="esaj"``, delega a ``do_esaj`` (o ``*_download`` privado do
         eSAJ). Com ``"ambos"``, valida a entrada uma única vez e baixa a parte
-        do eSAJ direto por :func:`baixar_no_esaj`, sem passar outra vez pelo
-        pipeline.
+        do eSAJ direto por :func:`~juscraper.courts._esaj.janelas.baixar_entrada`,
+        sem passar outra vez pelo pipeline.
         """
         if kwargs.get("fonte", "esaj") == "esaj":
             return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
@@ -395,12 +378,7 @@ class EprocTJSPMixin(HTTPScraper):
                 pasta = pilha.enter_context(pasta_da_chamada(str(diretorio or self.download_path), busca.endpoint))
                 pasta_bruta, pasta_esaj = pasta / "eproc", pasta / "esaj"
             if entrada_esaj is not None:
-                baixar_no_esaj(
-                    entrada_esaj,
-                    tribunal=TRIBUNAL,
-                    metodo=busca.endpoint,
-                    baixar=functools.partial(busca.baixar, entrada_esaj, diretorio=pasta_esaj),
-                )
+                baixar_entrada(busca, entrada_esaj, tribunal=self.tribunal_name, diretorio=pasta_esaj)
             self._baixar_no_eproc(busca.endpoint, inp, pasta_bruta=pasta_bruta)
         return str(pasta)
 
@@ -437,8 +415,3 @@ def _e_do_eproc(caminho: Path, endpoint: Endpoint) -> bool:
         return metodo_da_pasta(caminho) == f"{endpoint}_eproc"
     primeira = min(caminho.glob("*.html"), default=None)
     return primeira is not None and _MARCA_DO_EPROC in primeira.read_bytes()
-
-
-def _avisar_paginas_na_contagem(inp: BaseModel) -> None:
-    if getattr(inp, "paginas", None) is not None:
-        avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
