@@ -2,6 +2,7 @@
 import pytest
 import requests
 import responses
+from urllib3.response import HTTPResponse
 
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.cache import caminho_cache, carregar_credencial_cache, salvar_credencial
@@ -10,12 +11,15 @@ from juscraper.aggregators._pdpj_sso.renovacao import (
     CLIENT_ID,
     TOKEN_URL,
     AuthPdpj,
+    ErroSsoPdpj,
     RenovacaoPdpjError,
     SsoPdpjIndisponivelError,
     renovar,
 )
 from juscraper.aggregators.jusbr.download import fetch_document_text
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.core.failures import falha_propaga
+from juscraper.core.http import CompressaoNaoSuportadaError
 from tests._helpers import timeout_enviado
 from tests.pdpj_sso._jwt import token
 
@@ -377,3 +381,14 @@ def test_renovacao_atualiza_o_cabecalho_fixo_da_sessao():
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
     assert scraper.session.headers["Authorization"] == f"Bearer {novo}"
+
+
+def test_sso_em_compressao_nao_suportada_e_falha_do_sso_com_o_que_instalar(monkeypatch):
+    """A renovação em ``br`` sem o brotli para o lote como falha do SSO, e não vira linha de cada item."""
+    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
+    with responses.RequestsMock() as mocked:
+        mocked.post(TOKEN_URL, body=b"\x8b\x00", headers={"Content-Encoding": "br"})
+        with pytest.raises(ErroSsoPdpj, match=r"urllib3\[brotli\]") as erro:
+            renovar(token(3600))
+    assert isinstance(erro.value.__cause__, CompressaoNaoSuportadaError)
+    assert falha_propaga(erro.value)

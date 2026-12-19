@@ -173,9 +173,23 @@ def _pedir_de_novo_se_a_conexao_caiu(
 
 _COMO_DESCOMPRIMIR: dict[str, str] = {
     "br": "pip install 'urllib3[brotli]'",
-    "zstd": "pip install 'urllib3[zstd]'",
+    "zstd": "pip install -U 'urllib3[zstd]'",
 }
-"""O pacote que faz o urllib3 descomprimir cada codificação, pelo extra do próprio urllib3, que escolhe o da versão."""
+"""O pacote que faz o urllib3 descomprimir cada codificação, pelo extra do próprio urllib3, que escolhe o da versão.
+
+O ``-U`` do ``zstd``: o urllib3 1.x não tem o extra nem descomprime ``zstd``.
+"""
+
+_COMPRESSOES: frozenset[str] = frozenset({
+    "aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip", "pack200-gzip", "x-compress", "x-gzip",
+    "zstd",
+})
+"""As codificações do registro de *content codings* da IANA, menos ``identity``: as que comprimem (ou cifram) o corpo.
+
+O valor fora delas (``UTF-8``, ``none``, ``binary``) é cabeçalho mal
+configurado do servidor, com o corpo sem compressão, que o urllib3 entrega
+como veio: recusá-lo trocaria a página legível por um erro.
+"""
 
 
 class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
@@ -222,31 +236,33 @@ class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
         )
 
 
-_SEM_CORPO: frozenset[int] = frozenset({204, 304})
-"""Status sem corpo: o ``Content-Encoding`` deles (o 304 repete o da representação guardada) não chega a ser lido."""
-
-
 def conferir_compressao(resp: requests.Response, *_args: object, **_kwargs: object) -> None:
     """Gancho ``response`` da sessão: recusa a resposta cuja compressão o urllib3 instalado não descomprime.
 
-    Compara cada codificação do ``Content-Encoding`` (``"gzip, br"`` traz
-    duas; ``identity`` é o corpo sem compressão) com
+    Compara cada compressão do ``Content-Encoding`` (``"gzip, br"`` traz
+    duas; ver :data:`_COMPRESSOES`) com
     ``urllib3.response.HTTPResponse.CONTENT_DECODERS``, que só lista ``br`` e
-    ``zstd`` com a biblioteca que os descomprime instalada. Fica de fora a
-    resposta cujo corpo não é lido: a de ``HEAD``, a de 204 e 304 e o
-    redirecionamento. O pedido pelo ``curl_cffi`` (``core/tls_navegador.py``)
-    chega já descomprimido e sem ``Content-Encoding``.
+    ``zstd`` com a biblioteca que os descomprime instalada. Só confere a
+    resposta 2xx com corpo, a que o raspador lê: a de ``HEAD``, a 204, o
+    redirecionamento e o 304 não têm corpo, e o status de erro (4xx, 5xx)
+    fica com quem trata o status (a repetição do 429 e do 5xx, o 401 da
+    credencial, o 404 do processo não encontrado). O pedido pelo
+    ``curl_cffi`` (``core/tls_navegador.py``) chega já descomprimido e sem
+    ``Content-Encoding``.
 
     Raises:
         CompressaoNaoSuportadaError: Alguma codificação do cabeçalho não é
             descomprimida; a resposta é fechada sem ler o corpo.
     """
     content_encoding = resp.headers.get("Content-Encoding")
-    if not content_encoding or resp.is_redirect or resp.status_code in _SEM_CORPO or resp.request.method == "HEAD":
+    sem_corpo = resp.status_code == 204 or resp.request.method == "HEAD"
+    if not content_encoding or not 200 <= resp.status_code < 300 or sem_corpo:
         return
-    descomprime = {"", "identity", *HTTPResponse.CONTENT_DECODERS}
     codificacoes = (parte.strip() for parte in content_encoding.lower().split(","))
-    nao_suportadas = tuple(codificacao for codificacao in codificacoes if codificacao not in descomprime)
+    nao_suportadas = tuple(
+        codificacao for codificacao in codificacoes
+        if codificacao in _COMPRESSOES and codificacao not in HTTPResponse.CONTENT_DECODERS
+    )
     if nao_suportadas:
         resp.close()
         raise CompressaoNaoSuportadaError(resp.url, content_encoding, nao_suportadas)

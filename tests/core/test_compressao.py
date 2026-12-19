@@ -63,9 +63,10 @@ PEDIDOS = pytest.mark.parametrize("pedir", [_pelo_retry, _direto_pela_sessao], i
     ("content_encoding", "nao_suportadas", "como"),
     [
         ("br", ("br",), "br: pip install 'urllib3[brotli]'"),
-        ("zstd", ("zstd",), "zstd: pip install 'urllib3[zstd]'"),
+        ("zstd", ("zstd",), "zstd: pip install -U 'urllib3[zstd]'"),
         ("gzip, BR", ("br",), "br: pip install 'urllib3[brotli]'"),
-        ("xpto", ("xpto",), "xpto: nenhum pacote do urllib3 a descomprime"),
+        ("compress", ("compress",), "compress: nenhum pacote do urllib3 a descomprime"),
+        ("UTF-8, br", ("br",), "br: pip install 'urllib3[brotli]'"),
     ],
 )
 @pytest.mark.usefixtures("sem_brotli")
@@ -100,10 +101,13 @@ def test_compressao_que_o_urllib3_nao_descomprime_vira_erro_sem_nova_tentativa(
         ("GZIP", gzip.compress(CORPO)),
         ("identity", CORPO),
         (None, CORPO),
+        ("UTF-8", CORPO),  # cabeçalho mal configurado, corpo sem compressão: o urllib3 o entrega como veio
+        ("xpto", CORPO),
     ],
 )
 @pytest.mark.usefixtures("sem_brotli")
 def test_compressao_que_o_urllib3_descomprime_segue(pedir, content_encoding, corpo):
+    """A compressão que o urllib3 descomprime e o valor fora do registro da IANA (``_COMPRESSOES``) passam."""
     with servidor_local(responder_com(_resposta(content_encoding, corpo))) as servidor:
         resp = pedir(servidor.url)
 
@@ -124,6 +128,18 @@ def test_resposta_cujo_corpo_nao_e_lido_nao_e_conferida():
             resp = sessao.get(origem.url, timeout=5)
     assert resp.json() == {"ok": True}
     assert [r.status_code for r in resp.history] == [302]
+
+
+@pytest.mark.usefixtures("sem_brotli")
+def test_status_de_erro_fica_com_quem_trata_o_status(mocker):
+    """O 404 chega a quem o lê como não encontrado; o 503 é repetido pela política, e não vira erro de compressão."""
+    mocker.patch("juscraper.core.http.time.sleep")
+    with servidor_local(responder_com(_resposta("br", b"x", status="404 Not Found"))) as servidor:
+        assert _direto_pela_sessao(servidor.url).status_code == 404
+    indisponivel = responder_com(_resposta("br", b"x", status="503 Service Unavailable"))
+    with servidor_local(indisponivel, responder_com(_resposta(None))) as servidor:
+        assert _pelo_retry(servidor.url).json() == {"ok": True}
+    assert len(servidor.pedidos) == 2
 
 
 def test_o_erro_vira_a_linha_do_proprio_motivo_e_repetir_resolve():

@@ -7,7 +7,7 @@ import jwt
 import requests
 
 from ...core.exceptions import FalhaDeAutenticacaoError
-from ...core.http import nova_sessao
+from ...core.http import CompressaoNaoSuportadaError, nova_sessao
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
@@ -63,6 +63,8 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
             401) ou responde 2xx sem ``access_token``.
         SsoPdpjIndisponivelError: Em erro de rede ou outro erro HTTP do SSO
             (503, 429...), que e transitorio.
+        ErroSsoPdpj: Quando o SSO responde comprimido numa codificacao que o
+            urllib3 instalado nao descomprime; a mensagem diz o que instalar.
     """
     try:
         with nova_sessao() as sessao:
@@ -75,6 +77,8 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe nao respondeu ao renovar o token ({type(exc).__name__}); tente de novo."
         ) from exc
+    except CompressaoNaoSuportadaError as exc:
+        raise ErroSsoPdpj(f"O SSO do PJe respondeu a renovacao do token num corpo ilegivel: {exc}") from exc
     if resposta.status_code in _STATUS_RECUSA:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (HTTP {resposta.status_code})")
     if not resposta.ok:

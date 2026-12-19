@@ -178,21 +178,33 @@ SESSOES_CRIADAS: dict[str, tuple[int, str]] = {
 }
 
 
-def _raiz(no: ast.expr) -> str | None:
-    """O nome no começo da cadeia de atributos (``requests.sessions.Session`` dá ``requests``)."""
+_MODULOS_QUE_CRIAM_SESSAO = {"requests", "requests.api", "requests.sessions"}
+
+
+def _caminho(no: ast.expr) -> str | None:
+    """O nome pontuado de ``no`` (``requests.sessions.Session``), ou ``None`` se não for uma cadeia de nomes."""
+    partes: list[str] = []
     while isinstance(no, ast.Attribute):
+        partes.append(no.attr)
         no = no.value
-    return no.id if isinstance(no, ast.Name) else None
+    return ".".join([no.id, *reversed(partes)]) if isinstance(no, ast.Name) else None
+
+
+def _cria_sessao(no: ast.expr) -> bool:
+    """``no`` cria uma sessão: ``requests.post``, ``requests.sessions.Session``; ``requests.codes.get``, não."""
+    modulo, _, nome = (_caminho(no) or "").rpartition(".")
+    return modulo in _MODULOS_QUE_CRIAM_SESSAO and nome in CRIAM_SESSAO
 
 
 def _linhas_que_criam_sessao(arvore: ast.Module) -> list[int]:
-    """As linhas de ``arvore`` que criam uma sessão do ``requests`` (ou importam o nome que a cria)."""
+    """As linhas de ``arvore`` que criam uma sessão do ``requests``, herdam dela ou importam o nome que a cria."""
     linhas: list[int] = []
     for no in nos_da_arvore(arvore):
-        if isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute):
-            if no.func.attr in CRIAM_SESSAO and _raiz(no.func.value) == "requests":
-                linhas.append(no.lineno)
-        elif isinstance(no, ast.ImportFrom) and (no.module or "").split(".")[0] == "requests":
+        if isinstance(no, ast.Call) and _cria_sessao(no.func):
+            linhas.append(no.lineno)
+        elif isinstance(no, ast.ClassDef):
+            linhas += [no.lineno for base in no.bases if _cria_sessao(base)]
+        elif isinstance(no, ast.ImportFrom) and no.module in _MODULOS_QUE_CRIAM_SESSAO:
             linhas += [no.lineno for alias in no.names if alias.name in CRIAM_SESSAO]
     return sorted(linhas)
 
@@ -211,16 +223,20 @@ def test_sessao_so_por_nova_sessao():
 
 
 def test_o_gate_reconhece_a_sessao_criada_fora_de_nova_sessao():
-    """Metateste: a classe, o pedido avulso e o import reprovam; a anotação e a sessão de ``nova_sessao`` passam."""
+    """Metateste: a classe, a herança, o pedido avulso e o import reprovam; o resto do ``requests`` passa."""
     codigo = '''
 sessao = requests.Session()
 outra = requests.sessions.Session()
 resposta = requests.post(URL, data=dados)
 from requests import Session, get
 from requests.sessions import session
+class MinhaSessao(requests.Session): ...
 def criar() -> requests.Session:
     return nova_sessao()
 sessao.post(URL)
 isinstance(x, requests.Session)
+ok = requests.codes.get("ok")
+from requests.adapters import HTTPAdapter
+class Adaptador(requests.adapters.HTTPAdapter): ...
 '''
-    assert _linhas_que_criam_sessao(ast.parse(codigo)) == [2, 3, 4, 5, 5, 6]  # um por nome importado
+    assert _linhas_que_criam_sessao(ast.parse(codigo)) == [2, 3, 4, 5, 5, 6, 7]  # um por nome importado
