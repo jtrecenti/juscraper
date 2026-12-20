@@ -166,7 +166,7 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
             "``LEI PELÉ FED LEI 9615 1998``). Só na base ``acordaos``."
         ),
     )
-    tamanho_pagina: Literal[10, 30, 50] = Field(default=10, description="Documentos por página.")
+    tamanho_pagina: Literal[10, 30, 50] = 10
 
     @model_validator(mode="after")
     def _combinacoes_do_formulario(self) -> InputCJSGTRF3:

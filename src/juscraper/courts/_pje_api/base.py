@@ -364,13 +364,9 @@ class PJeAPIScraper(HTTPScraper):
                 pedido de novo.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``;
                 omitido, usa ``download_path`` do construtor.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável; repetir a chamada com a mesma pasta consulta só
-                  os CNJs (e as peças) que faltam ou que falharam por motivo
-                  passageiro.
+            **kwargs: Filtros de :class:`InputCpopgTRF1`
+                ([TRF1](../filtros.qmd#InputCpopgTRF1)) e de
+                :class:`InputCpopgTRF3` ([TRF3](../filtros.qmd#InputCpopgTRF3)).
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
@@ -449,10 +445,9 @@ class PJeAPIScraper(HTTPScraper):
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Como em :meth:`cpopg`.
             diretorio: Como em :meth:`cpopg`.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Como em :meth:`cpopg`.
+            **kwargs: Filtros de :class:`InputCposgTRF1`
+                ([TRF1](../filtros.qmd#InputCposgTRF1)) e de
+                :class:`InputCposgTRF3` ([TRF3](../filtros.qmd#InputCposgTRF3)).
 
         Returns:
             As colunas de :meth:`cpopg`, com a turma em

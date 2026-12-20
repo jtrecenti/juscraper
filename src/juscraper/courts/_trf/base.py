@@ -401,13 +401,7 @@ class TRFConsultaScraper(HTTPScraper):
                 pedida de novo.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.html``;
                 omitido, usa ``download_path`` do construtor.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável; repetir a chamada com a mesma pasta consulta só
-                  os CNJs (e as peças) que faltam ou que falharam por motivo
-                  passageiro.
+            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF) de :class:`InputCpopgTRF`.
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,

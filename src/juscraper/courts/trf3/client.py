@@ -97,80 +97,10 @@ class TRF3Scraper(PJeAPIScraper):
                 critério for informado.
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Páginas além do total são ignoradas sem requisição.
-            **kwargs: Filtros aceitos por :class:`InputCJSGTRF3`:
-
-                * ``base`` (BaseCJSGTRF3): ``"acordaos"`` (default; acórdãos do TRF3),
-                  ``"turmas_recursais"`` (acórdãos das Turmas Recursais dos
-                  JEFs), ``"monocraticas"`` (decisões monocráticas do TRF3) ou
-                  ``"monocraticas_turmas_recursais"`` (decisões monocráticas
-                  das Turmas Recursais).
-                * ``numero_processo`` (str | None): Número do processo, com ou sem
-                  máscara.
-                * ``relator`` (str | None): Nome do relator ou do relator para o
-                  acórdão, como o portal indexa (ex.: ``"NERY JUNIOR"``, a
-                  forma do dropdown do formulário). O portal casa nomes
-                  parciais.
-                * ``classe`` (str | None): Classe como no dropdown, com sigla (ex.:
-                  ``"AI - AGRAVO DE INSTRUMENTO"``).
-                * ``orgao_julgador`` (str | None): Órgão julgador, pelo rótulo do
-                  dropdown do formulário (``"3ª Turma"``,
-                  ``"11ª Turma Recursal da Seção Judiciária de São Paulo"``)
-                  ou pelo nome indexado da opção (``"TERCEIRA TURMA"``,
-                  ``"11ª TURMA RECURSAL DE SÃO PAULO"``), sem diferença de
-                  acento, caixa e espaços. O valor da coluna ``orgao_julgador``
-                  do resultado também serve: "1a. seção" vira "1A", como no
-                  formulário, então ``"QUINTA TURMA - 1A. SEÇÃO"`` casa com
-                  a opção ``QUINTA TURMA - 1a. SEÇÃO``. A busca manda o par
-                  que o navegador mandaria, rótulo e nome indexado da opção,
-                  lido do formulário da aba, e traz os documentos gravados
-                  com qualquer dos dois (medido com "medicamento":
-                  ``"QUINTA TURMA"`` traz 576 documentos, contra 443 do
-                  rótulo sozinho e 133 do nome indexado sozinho). Rótulo de
-                  mais de uma opção, como ``"5ª Turma"`` nos acórdãos, levanta
-                  ``ValueError``; texto que não casa com nenhuma opção vai
-                  como está e só encontra o que o portal grava com essa
-                  grafia. Não existe nas bases de monocráticas.
-                * ``ementa`` (str | None): Texto pesquisado só na ementa. Não existe
-                  nas bases de monocráticas.
-                * ``indexacao`` (str | None): Texto pesquisado na indexação ("Objeto
-                  do Processo" nas Turmas Recursais). Não existe nas bases de
-                  monocráticas.
-                * ``numero_classe`` (str | None): Número do processo dentro da
-                  classe, o que vem depois da classe na coluna ``classe`` dos
-                  acórdãos antigos (``"1708075"`` em
-                  ``"Ap - APELAÇÃO CÍVEL - 1708075"``). Só na base
-                  ``"acordaos"``.
-                * ``sistema_interamericano`` (int | str | None): Caso da Corte IDH
-                  do dropdown "Sistema Interamericano" do formulário, pelo ID
-                  da opção ou por um trecho do nome (em 15/11/2026, ``1`` era
-                  o caso Trabalhadores da Fazenda Brasil Verde e ``2``, o caso
-                  Gomes Lund, "Guerrilha do Araguaia"; ``"Gomes Lund"`` acha o
-                  ``2``). O nome é comparado sem acento, aspas e travessões
-                  tipográficos, caixa ou espaços extras com as opções lidas
-                  da aba e tem que corresponder a uma só; senão,
-                  ``ValueError`` lista as opções. Nome sem letra nem número
-                  levanta ``ValidationError`` antes de qualquer requisição.
-                  Texto só de dígitos vale como ID. Só na base
-                  ``"acordaos"``.
-                * ``legislacao`` (str | None): Texto pesquisado nas referências
-                  legislativas dos documentos (ex.: ``"LEI-8080"``, ou
-                  ``"LEI PELÉ FED LEI 9615 1998"``, o texto que o painel de
-                  legislações do formulário escreve). Só na base
-                  ``"acordaos"``.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): Data de julgamento; nas monocráticas,
-                  data da decisão. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): Data de publicação, nos mesmos
-                  formatos. Não combina com ``data_julgamento_*``.
-                * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
-                  por página.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTRF3) de
+                :class:`InputCJSGTRF3`. O formulário filtra por um só tipo de
+                data: ``data_julgamento_*`` (nas monocráticas, a data da
+                decisão) ou ``data_publicacao_*``.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -202,9 +132,6 @@ class TRF3Scraper(PJeAPIScraper):
             ...     "medicamento", base="turmas_recursais", paginas=range(1, 3),
             ...     data_julgamento_inicio="2026-01-01", data_julgamento_fim="2026-06-30",
             ... )
-
-        See Also:
-            :class:`InputCJSGTRF3`: fonte dos filtros aceitos.
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))
 

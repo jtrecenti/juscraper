@@ -259,12 +259,7 @@ class TRF6Scraper(BaseScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável; repetir a chamada com a mesma pasta consulta só
-                  os CNJs que faltam ou que falharam por motivo passageiro.
+            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF6) de :class:`InputCpopgTRF6`.
 
         Raises:
             ValidationError: ``id_cnj`` não é texto nem lista de textos.
