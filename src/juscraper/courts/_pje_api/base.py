@@ -379,9 +379,9 @@ class PJeAPIScraper(HTTPScraper):
                 (``{"id", "motivo_falha"}`` das que faltam).
                 ``motivo_falha`` é ``None`` quando a consulta respondeu, mesmo
                 para o CNJ ausente ou em segredo de justiça (linha só com
-                ``id_cnj``). As falhas saem num ``UserWarning`` ao fim, e o
-                bloqueio anti-bot encerra o lote: o CNJ bloqueado e os
-                seguintes saem ``bloqueio_anti_bot``, sem novos pedidos.
+                ``id_cnj``). As falhas saem num ``UserWarning`` ao fim. O bloqueio
+                anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
+                pedidos.
 
         Raises:
             ExtraAusenteError: A instalação exige TLS de navegador (TRF3) e o
@@ -392,8 +392,8 @@ class PJeAPIScraper(HTTPScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> trf1 = jus.scraper("trf1")
-            >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
+            >>> trf = jus.scraper("trf1")  # ou "trf3"
+            >>> df = trf.cpopg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
 
@@ -452,7 +452,7 @@ class PJeAPIScraper(HTTPScraper):
         Returns:
             As colunas de :meth:`cpopg`, com a turma em
                 ``orgao_julgador_colegiado``. O CNJ sem recurso no 2º grau sai
-                como linha só com ``id_cnj``, sem ``motivo_falha``.
+                como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
 
         Raises:
             ExtraAusenteError: O extra ``juscraper[tls]`` não está instalado;
@@ -463,7 +463,7 @@ class PJeAPIScraper(HTTPScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> trf1 = jus.scraper("trf1")
-            >>> df = trf1.cposg("0000000-00.0000.0.00.0000")
+            >>> trf = jus.scraper("trf1")  # ou "trf3"
+            >>> df = trf.cposg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cposg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)

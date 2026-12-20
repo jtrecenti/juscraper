@@ -103,11 +103,14 @@ class TRF3Scraper(PJeAPIScraper):
                 decisão) ou ``data_publicacao_*``.
 
         Raises:
-            TypeError: Filtro desconhecido.
-            ValidationError: Filtro com valor inválido.
+            TypeError: Quando todos os erros são filtros desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
             ValueError: Datas de julgamento e de publicação juntas, filtro que a
-                base não tem, nenhum critério ou ``orgao_julgador`` que casa
-                com mais de uma opção.
+                base não tem, nenhum critério, ``orgao_julgador`` ou
+                ``sistema_interamericano`` que casa com mais de uma opção, ou
+                ``paginas=None`` sem o total de resultados legível.
+            RuntimeError: Nome de caso em ``sistema_interamericano`` e a aba
+                sem o dropdown dos casos.
             BotChallengeBlockedError: O Akamai bloqueou o IP (HTTP 403).
             requests.Timeout: O portal não respondeu depois das tentativas.
             PaginaInesperadaError: O portal devolveu a sessão expirada, outra

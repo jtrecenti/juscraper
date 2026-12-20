@@ -315,7 +315,7 @@ class TRFConsultaScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Só ``retomada``, como em :meth:`cpopg`.
+            **kwargs: Só ``retomada`` ([Filtros](../filtros.qmd#InputCpopgTRF)), como em :meth:`cpopg`.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou

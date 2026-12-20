@@ -107,7 +107,8 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         default="acordaos",
         description=(
             "``acordaos`` (acórdãos do TRF3), ``turmas_recursais`` (acórdãos das Turmas Recursais dos "
-            "JEFs), ``monocraticas`` (decisões monocráticas do TRF3) ou ``monocraticas_turmas_recursais``."
+            "JEFs), ``monocraticas`` (decisões monocráticas do TRF3) ou ``monocraticas_turmas_recursais`` "
+            "(decisões monocráticas das Turmas Recursais). Uma base por busca."
         ),
     )
     numero_processo: str | None = Field(default=None, description="Com ou sem máscara.")
@@ -126,8 +127,9 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         description=(
             "Rótulo da opção (``3ª Turma``) ou nome indexado (``TERCEIRA TURMA``), sem diferença de "
             "acento, caixa e espaços; o valor da coluna ``orgao_julgador`` do resultado também serve. "
-            "Rótulo de mais de uma opção (``5ª Turma`` nos acórdãos) levanta ``ValueError``; texto "
-            "que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas."
+            "A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados "
+            "com qualquer dos dois. Rótulo de mais de uma opção (``5ª Turma`` nos acórdãos) levanta "
+            "``ValueError``; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas."
         ),
     )
     ementa: str | None = Field(
@@ -155,7 +157,8 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
             description=(
                 "Caso da Corte IDH no campo \"Sistema Interamericano\": o ID da opção (texto só de "
                 "dígitos também vale) ou um trecho do nome (``Gomes Lund``), que tem de casar com uma "
-                "só opção, senão ``ValueError``. Só na base ``acordaos``."
+                "só opção, senão ``ValueError`` com as opções. Nome sem letra nem dígito levanta "
+                "``ValidationError`` antes de qualquer pedido. Só na base ``acordaos``."
             ),
         ),
     ] = None
