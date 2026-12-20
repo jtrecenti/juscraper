@@ -41,11 +41,11 @@ _HIT_DROP = {
 }
 
 
-def _minify(raw: bytes) -> bytes:
+def _minify(raw: bytes, *, facetas: bool = False) -> bytes:
     data = json.loads(raw)
     payload = data.get("data")
     if isinstance(payload, dict):
-        for key in _DATA_DROP:
+        for key in _DATA_DROP - ({"facets"} if facetas else set()):
             payload.pop(key, None)
         for hit in payload.get("content", []) or []:
             for field in _HIT_DROP:
@@ -53,11 +53,14 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _capture(scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, **filtros: Any) -> None:
+def _capture(  # noqa: PLR0913 - os filtros da busca vão em **filtros
+    scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, *, facetas: bool = False,
+    **filtros: Any,
+) -> None:
     payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
     response = post_cjsg(scraper._request_with_retry, payload)
     response.encoding = "utf-8"
-    dump(dest / filename, _minify(response.content))
+    dump(dest / filename, _minify(response.content, facetas=facetas))
     logger.info("[tjpa] wrote %s", filename)
 
 
@@ -71,6 +74,7 @@ def main() -> None:
     _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(scraper, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     capturar_divisao(scraper, dest)
+    capturar_dia_1970(scraper, dest)
 
 
 def capturar_divisao(scraper: TJPAScraper, dest) -> None:
@@ -83,11 +87,32 @@ def capturar_divisao(scraper: TJPAScraper, dest) -> None:
     ``tests/tjpa/test_cjsg_auto_chunk_contract.py`` filtrar por data.
     """
     _capture(scraper, dest, "", 1, "teto_sem_termo.json")
-    um_dia = {"data_julgamento_inicio": "2024-03-05", "data_julgamento_fim": "2024-03-05"}
+    um_dia: dict[str, Any] = {"data_julgamento_inicio": "2024-03-05", "data_julgamento_fim": "2024-03-05"}
     _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **um_dia)
-    ano = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-12-31", "sort_by": "relevancia"}
+    ano: dict[str, Any] = {
+        "data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-12-31", "sort_by": "relevancia",
+    }
     for pagina in (1, 2):
         _capture(scraper, dest, "dano moral", pagina, f"datas_variadas_page_{pagina:02d}.json", **ano)
+
+
+def capturar_dia_1970(scraper: TJPAScraper, dest) -> None:
+    """Samples do dia 01/01/1970, onde o índice põe a decisão sem data de julgamento, com as facetas.
+
+    As duas origens, sem termo. Em ``dia_1970_julgamento_texto.json`` (por
+    relevância) a data vem ``"1970-01-01"``; em ``dia_1970_julgamento_nulo.json``
+    (pela publicação, da mais recente) vem ``null``, e o filtro conta as duas
+    no mesmo dia (18/12/2026). As facetas (``data.facets``: relatores, órgãos,
+    classes), que a subdivisão do dia acima do teto lê, ficam no sample.
+    """
+    dia: dict[str, Any] = {
+        "data_julgamento_inicio": "1970-01-01",
+        "data_julgamento_fim": "1970-01-01",
+        "origem": ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"],
+        "facetas": True,
+    }
+    _capture(scraper, dest, "", 1, "dia_1970_julgamento_texto.json", sort_by="relevancia", **dia)
+    _capture(scraper, dest, "", 1, "dia_1970_julgamento_nulo.json", sort_by="datapublicacao", **dia)
 
 
 if __name__ == "__main__":

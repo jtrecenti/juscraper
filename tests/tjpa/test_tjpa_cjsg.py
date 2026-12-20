@@ -1,11 +1,17 @@
 """Integration tests for the TJPA scraper."""
+import time
+import warnings
+from datetime import date
+
 import pandas as pd
 import pytest
 import requests
 
 from juscraper.courts.tjpa.client import TJPAScraper
-from juscraper.courts.tjpa.download import _RESPOSTA, build_cjsg_payload, post_cjsg
+from juscraper.courts.tjpa.download import _RESPOSTA, MAX_RESULTS, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
+from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia
+from juscraper.utils.busca_com_teto import ForaDasListas
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests.fixtures.capture._util import request_fn_da_sessao
@@ -124,3 +130,55 @@ def test_conduta_data_de_publicacao_rara_e_valores_sem_acento():
 
     assert publicados * 10 < julgados
     assert sem_acento == 0
+
+
+_DIA_1970 = {"data_julgamento_inicio": "1970-01-01", "data_julgamento_fim": "1970-01-01"}
+
+
+@pytest.mark.integration
+def test_dia_1970_sai_sem_data_de_julgamento():
+    """A decisão do dia 01/01/1970, a data ausente do índice, sai com ``data_julgamento`` vazia (18/12/2026)."""
+    df = TJPAScraper().cjsg("", paginas=1, **_DIA_1970)
+
+    assert len(df) == 25
+    assert df["data_julgamento"].isna().all()
+    assert df["data_documento"].notna().all()
+
+
+@pytest.mark.integration
+def test_dia_1970_subdividido_em_pedacos_abaixo_do_teto():
+    """Sentinela da subdivisão: as facetas do dia 01/01/1970 partem o Tribunal de Justiça abaixo do teto.
+
+    Só conta, sem baixar as listas: o dia inteiro, e os relatores e órgãos
+    acima do teto (5 pedidos em 18/12/2026, para 118.505 decisões em 107
+    pedaços). Se falhar, o portal mudou as facetas ou o filtro: rever
+    ``tjpa/subdivisao.py``.
+    """
+    sessao = request_fn_da_sessao(requests.Session())
+    pedidos: list[InputCJSGTJPA] = []
+
+    def pedir(filtros: InputCJSGTJPA) -> dict:
+        if pedidos:
+            time.sleep(1)
+        pedidos.append(filtros)
+        pagina: dict = post_cjsg(sessao, build_cjsg_payload(filtros, pagina_0based=0)).json()
+        return pagina
+
+    inp = InputCJSGTJPA(pesquisa="")
+    primeira = pedir(inp.model_copy(update=_DIA_1970))
+    relatores = primeira["data"]["facets"]["relatores"]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        itens = pedacos_do_dia(inp, date(1970, 1, 1), primeira, pedir=pedir, teto=MAX_RESULTS)
+    pedacos = [item for item in itens if isinstance(item, Pedaco)]
+    fora = [item for item in itens if isinstance(item, ForaDasListas)]
+
+    assert primeira["data"]["excedeuLimiteTecnico"] is True
+    assert len(pedidos) <= 10
+    assert all(pedaco.contagem is not None and pedaco.contagem < MAX_RESULTS for pedaco in pedacos)
+    # A classe deixa de fora poucas decisões (as de fora das 10 classes mais frequentes, 21 em 18/12/2026).
+    assert all(item.n is not None and item.n < 1_000 for item in fora)
+    soma = sum(pedaco.contagem or 0 for pedaco in pedacos)
+    assert soma > 100_000
+    assert soma >= 0.999 * sum(relator["count"] for relator in relatores)
