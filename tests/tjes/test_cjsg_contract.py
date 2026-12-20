@@ -14,6 +14,11 @@ from tests._helpers import load_sample
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
 
 
+def _clausula(campo: str, nome: str) -> str:
+    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
+    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
+
+
 def _params(
     pesquisa: str,
     pagina: int,
@@ -31,9 +36,22 @@ def _params(
     assunto: str | None = None,
     ordenacao: str | None = None,
 ) -> dict:
+    # Ver ``tjes.download._q``.
+    filtros = {
+        "magistrado": relator,
+        "orgao_julgador": orgao_julgador,
+        "classe_judicial": classe,
+        "lista_assunto": assunto,
+        "jurisdicao": jurisdicao,
+        "comarca": comarca,
+    }
+    clausulas = [_clausula(campo, v) for campo, v in filtros.items() if v]
+    termo = f'"{pesquisa}"' if busca_exata else pesquisa
+    if clausulas or data_inicio or data_fim:
+        termo = f"({termo})"
     params = {
         "core": core,
-        "q": f'"{pesquisa}"' if busca_exata else pesquisa,
+        "q": " AND ".join([termo, *clausulas]),
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
@@ -41,18 +59,6 @@ def _params(
         params["dataIni"] = data_inicio
     if data_fim:
         params["dataFim"] = data_fim
-    if relator:
-        params["magistrado"] = relator
-    if orgao_julgador:
-        params["orgao_julgador"] = orgao_julgador
-    if classe:
-        params["classe_judicial"] = classe
-    if jurisdicao:
-        params["jurisdicao"] = jurisdicao
-    if comarca:
-        params["comarca"] = comarca
-    if assunto:
-        params["lista_assunto"] = assunto
     if ordenacao:
         params["sort"] = ordenacao
     return params

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
-from tests.tjes.test_cjsg_contract import BASE, _add_page
+from tests.tjes.test_cjsg_contract import BASE, _add_page, _clausula
 
 
 @responses.activate
@@ -121,11 +121,62 @@ def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
 
     assert params_enviados(responses.calls[0].request) == {
         "core": core,
-        "q": "dano moral",
+        "q": f"(dano moral) AND {_clausula(campo, valor)}",
         "page": "1",
         "per_page": "20",
-        campo: valor,
     }
+
+
+@pytest.mark.parametrize("orgao", ["TERCEIRA CÂMARA CÍVEL", "TERCEIRA CÂMARA CÍVEL "])
+@responses.activate
+def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
+    """O ``legado`` guarda "TERCEIRA CÂMARA CÍVEL " com o espaço, e o servidor apara o parâmetro.
+
+    Pelo parâmetro ``orgao_julgador``, o órgão dava zero com e sem o espaço
+    (20/12/2026); na ``q``, as quatro formas pegam o nome como o índice o guarda.
+    """
+    corpo = load_sample("tjes", "cjsg/no_results.json")
+    responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
+
+    jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", orgao_julgador=orgao)
+
+    assert params_enviados(responses.calls[0].request) == {
+        "core": "legado",
+        "q": (
+            "(dano moral) AND orgao_julgador:"
+            '("TERCEIRA CÂMARA CÍVEL" OR "TERCEIRA CÂMARA CÍVEL "'
+            ' OR " TERCEIRA CÂMARA CÍVEL" OR " TERCEIRA CÂMARA CÍVEL ")^=0'
+        ),
+        "page": "1",
+        "per_page": "20",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "q"),
+    [
+        # O servidor junta as datas ao termo (ver ``tjes.download._q``).
+        ({"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-06-30"}, "(dano moral)"),
+        ({"pesquisa": "", "orgao_julgador": "SEGUNDA CÂMARA CÍVEL"},
+         _clausula("orgao_julgador", "SEGUNDA CÂMARA CÍVEL")),
+        # Aspas e barra invertida no nome vão escapadas dentro das aspas da frase.
+        ({"orgao_julgador": 'A "B" \\ C'}, "(dano moral) AND " + _clausula("orgao_julgador", 'A \\"B\\" \\\\ C')),
+        ({"orgao_julgador": "  "}, "dano moral"),
+    ],
+    ids=["so-datas", "sem-termo", "aspas-e-barra", "filtro-em-branco"],
+)
+@responses.activate
+def test_composicao_da_q(kwargs, q):
+    """Termo entre parênteses só quando algo se junta a ele; filtro sem termo vai sozinho na ``q``."""
+    corpo = load_sample("tjes", "cjsg/no_results.json")
+    responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
+    kwargs = {"pesquisa": "dano moral", **kwargs}
+
+    jus.scraper("tjes").cjsg(paginas=1, core="legado", **kwargs)
+
+    params = params_enviados(responses.calls[0].request)
+    assert params["q"] == q
+    assert "orgao_julgador" not in params
 
 
 @pytest.mark.parametrize(
