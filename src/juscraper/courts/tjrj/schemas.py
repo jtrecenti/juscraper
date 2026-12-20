@@ -1,9 +1,9 @@
 """Pydantic schemas for TJRJ scraper endpoints."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import BeforeValidator, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
@@ -11,6 +11,16 @@ from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
 Origem = Literal["1", "2", "3", "4", "5"]
+
+
+def _int_vira_texto(value: object) -> object:
+    # O backend ASPX espera string no body, mas o usuario tipicamente
+    # pensa em valores discretos pequenos (1/2/3) — aceitar ``int`` evita
+    # surpresa do tipo `competencia=2 -> ValidationError`. Coerce so para
+    # int "puro"; bool nao entra (Python trata bool como subtipo de int).
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    return value
 
 
 class InputCJSGTJRJ(SearchBase, RetomadaMixin):
@@ -33,25 +43,17 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     # Turma Recursal; o Conselho da Magistratura so tem ``"0"``, "Selecione...").
     # O download confere a combinacao com o form da origem; ``None`` usa a
     # primeira opcao do form, como o navegador.
-    competencia: Competencia | None = None
-    origem: Origem = "1"
+    competencia: Annotated[
+        Competencia | None,
+        BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | Literal[1, 2, 3] | None),
+    ] = None
+    origem: Annotated[
+        Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | Literal[1, 2, 3, 4, 5])
+    ] = "1"
     tipo_acordao: bool = True
     tipo_monocratica: bool = True
     magistrado_codigo: str | None = None
     orgao_codigo: str | None = None
-
-    @field_validator("competencia", "origem", mode="before")
-    @classmethod
-    def _coerce_int(cls, value: object) -> object:
-        # O backend ASPX espera string no body, mas o usuario tipicamente
-        # pensa em valores discretos pequenos (1/2/3) — aceitar ``int`` evita
-        # surpresa do tipo `competencia=2 -> ValidationError`. Coerce so para
-        # int "puro"; bool nao entra (Python trata bool como subtipo de int).
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, int):
-            return str(value)
-        return value
 
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod

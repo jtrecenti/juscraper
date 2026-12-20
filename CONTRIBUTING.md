@@ -87,7 +87,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
 | Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |
-| Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
+| Docstrings com filtros em `**kwargs` e a página de filtros gerada dos schemas (`docs/_filtros.py`) | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
 | Prazo total do pedido HTTP (`SessaoComPrazo`, `timeout` por leitura, sessão nova de raspador) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Prazo total do pedido** |

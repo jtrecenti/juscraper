@@ -583,9 +583,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
                 3 páginas), ``list``, ``range`` ou ``None`` (todas).
-            **kwargs: [Filtros de pesquisa](../filtros-pdpj.qmd#pesquisa) de
-                :class:`InputPesquisaPdpj`. Consulte ``pdpj.INPUT_PESQUISA.model_fields``
-                para ver nomes, tipos, padrões e descrições. ``None`` omite o filtro.
+            **kwargs: [Filtros](../filtros.qmd#InputPesquisaPdpj) de
+                :class:`InputPesquisaPdpj`. ``None`` omite o filtro. Os exemplos de
+                valores seguem a especificação pública do PDPJ (Swagger v1.7.36), e o
+                cliente não confere se o valor está nela.
 
         O PDPJ ignora ``itens_por_pagina``. Um pedido de 5 itens trouxe 100.
         A API só declara ``maxElementsSize`` na resposta. Como o cursor
@@ -661,9 +662,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Total de processos que casam com os filtros (``/processos:contar``).
 
         Args:
-            **kwargs: [Filtros de contagem](../filtros-pdpj.qmd#contar) de
-                :class:`InputContarPdpj`. Consulte ``pdpj.INPUT_CONTAR.model_fields``.
-                ``None`` omite o filtro. Ao contrário de :meth:`pesquisa`, a contagem
+            **kwargs: [Filtros](../filtros.qmd#InputContarPdpj) de
+                :class:`InputContarPdpj`. ``None`` omite o filtro. Ao contrário de :meth:`pesquisa`, a contagem
                 não aceita paginação, ordenação, ``fase``, ``situacao_atual`` nem
                 ``tipo_operacao``.
 
