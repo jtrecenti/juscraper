@@ -15,7 +15,13 @@ from ...core.html import HtmlElement, css_first, css_select, element_classes, el
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
 from .cpopg_download import caminho_do_documento, links_da_busca
-from .falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
+from .falhas_processo import (
+    arquivos_e_falhas,
+    avisar_falhas_de_processo,
+    cnj_da_pasta,
+    com_linhas_de_falha,
+    numero_da_chave,
+)
 from .pasta import documento_vinculado
 from .secoes import (
     cabecalho_da_tabela,
@@ -165,7 +171,7 @@ def _com_falhas(
     result['basicos'] = com_linhas_de_falha(result['basicos'], [
         *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
           for file, _ in falhas),
-        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+        *({'id_processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
     ])
     result['basicos'] = ordenar_basicos(result['basicos'])
     return result
