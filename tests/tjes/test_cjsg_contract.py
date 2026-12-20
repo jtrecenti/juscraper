@@ -31,9 +31,23 @@ def _params(
     assunto: str | None = None,
     ordenacao: str | None = None,
 ) -> dict:
+    # Os filtros vão na ``q``, nas quatro formas do nome (com e sem espaço nas
+    # pontas), e o termo vai entre parênteses quando algo se junta a ele.
+    filtros = {
+        "magistrado": relator,
+        "orgao_julgador": orgao_julgador,
+        "classe_judicial": classe,
+        "lista_assunto": assunto,
+        "jurisdicao": jurisdicao,
+        "comarca": comarca,
+    }
+    clausulas = [f'{campo}:("{v}" OR "{v} " OR " {v}" OR " {v} ")' for campo, v in filtros.items() if v]
+    termo = f'"{pesquisa}"' if busca_exata else pesquisa
+    if clausulas or data_inicio or data_fim:
+        termo = f"({termo})"
     params = {
         "core": core,
-        "q": f'"{pesquisa}"' if busca_exata else pesquisa,
+        "q": " AND ".join([termo, *clausulas]),
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
@@ -41,18 +55,6 @@ def _params(
         params["dataIni"] = data_inicio
     if data_fim:
         params["dataFim"] = data_fim
-    if relator:
-        params["magistrado"] = relator
-    if orgao_julgador:
-        params["orgao_julgador"] = orgao_julgador
-    if classe:
-        params["classe_judicial"] = classe
-    if jurisdicao:
-        params["jurisdicao"] = jurisdicao
-    if comarca:
-        params["comarca"] = comarca
-    if assunto:
-        params["lista_assunto"] = assunto
     if ordenacao:
         params["sort"] = ordenacao
     return params
