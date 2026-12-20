@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pandas as pd
@@ -9,7 +10,7 @@ import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, ListasDaJanela
-from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_dividindo_por_data
+from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Retomada, tabela_da_retomada
 from tests._helpers import relogio_do_intervalo
 
@@ -235,3 +236,32 @@ def test_retomada_descarta_as_listas_que_a_nova_subdivisao_nao_traz(tmp_path):
     df = _na_pasta(tmp_path, portal)
 
     assert sorted(map(str, df["id"])) == sorted(str(item["id"]) for item in itens)
+
+
+def test_laco_comum_com_retomada_que_cai_na_pagina_1_aberta_para_o_gancho_guarda_o_que_veio(tmp_path):
+    """A falha na página 1 aberta para o gancho de listas, com páginas gravadas, vira ``ColetaParcialError``.
+
+    Sem divisão, essa página é aberta antes do laço comum, e a falha nela tem de sair como a do próprio laço.
+    """
+    itens = _itens({"a": 2})
+    busca = _Portal(itens).busca()
+    pasta = tmp_path / "coleta"
+
+    def baixar(portal: _Portal) -> None:
+        retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+        try:
+            baixar_com_teto(replace(busca, buscar=portal.buscar), None, None, None, auto_chunk=False, retomada=retomada)
+        finally:
+            retomada.fechar()
+
+    portal = _Portal(itens)
+    portal.falhar_em = (None, None, 2)
+    with pytest.raises(ColetaParcialError):
+        baixar(portal)
+
+    portal = _Portal(itens)
+    portal.falhar_em = (None, None, 1)
+    with pytest.raises(ColetaParcialError) as erro:
+        baixar(portal)
+    assert isinstance(erro.value.__cause__, ConnectionError)
+    assert len(erro.value.resultado) == POR_PAGINA

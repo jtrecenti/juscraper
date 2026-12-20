@@ -137,7 +137,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     if not dividir and not _le_listas(busca, paginas, primeira):
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
     if primeira is None:
-        primeira = _pedir_com_pausa(intervalo, busca.sleep_time, buscar, 1)
+        primeira = _abrir_busca(busca, buscar, intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
     if dividir and total is not None and busca.passa_do_alcance(total):
         return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
@@ -161,6 +161,23 @@ def _listas_da_busca(
         return None
     pedir = functools.partial(_pedir_com_pausa, intervalo, busca.sleep_time)
     return busca.listas_da_janela(primeira, JanelaDaColeta(None, pedir))
+
+
+def _abrir_busca(
+    busca: BuscaComTeto[_Pagina], buscar: Callable[[int], _Pagina], intervalo: IntervaloEntrePedidos,
+    retomada: Retomada | None, *, dividir: bool,
+) -> _Pagina:
+    """A página 1 da busca; com a ``retomada`` do laço comum, a falha com página gravada vira ``ColetaParcialError``.
+
+    É o que o laço comum faz quando abre a busca ele mesmo (``baixar_paginas_pedidas``). Na busca que pode ir à
+    divisão (``dividir``), a falha sobe como veio, como antes da escolha.
+    """
+    try:
+        return _pedir_com_pausa(intervalo, busca.sleep_time, buscar, 1)
+    except Exception as exc:
+        if retomada is not None and not dividir:
+            retomada.levantar_parcial(exc, lambda: busca.parse([]))
+        raise
 
 
 def _pedir_com_pausa(
@@ -686,7 +703,8 @@ class _Coleta(Generic[_Pagina]):
                 return False
             completas.append(completa)
         self._somar(total)
-        anotacao = _Anotacao.ler(retomada, chave)
+        # A janela que é a própria lista não lê a anotação: a de uma sessão em que ela tinha listas ficou na pasta.
+        anotacao = _Anotacao() if nomes == [None] else _Anotacao.ler(retomada, chave)
         self._fora(janela, anotacao.fora)
         for nome, (total_da_lista, chaves) in zip(nomes, completas, strict=True):
             self.soma_das_listas += total_da_lista

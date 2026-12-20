@@ -218,7 +218,10 @@ def _lista(inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, pedaco: Ped
     """A lista do ``pedaco``, com o nome dos filtros que a subdivisão acrescentou a ``inp`` e a descrição.
 
     A página 1 guardada no pedaço é devolvida uma vez, sem pedido; a pedida na
-    lista contada pela faceta é conferida contra a contagem.
+    lista contada pela faceta abaixo do ``teto`` é conferida contra a contagem.
+    O pedaço que nenhum critério parte, contado no teto ou acima, volta no teto
+    (a contagem do portal para nele): remontado na retomada, sem a página
+    guardada, ele não é conferido.
     """
     # Só os campos do pedaço: a página guardada sai da closure no primeiro pedido.
     filtros, contagem, guardada = pedaco.filtros, pedaco.contagem, pedaco.pagina
@@ -230,7 +233,7 @@ def _lista(inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, pedaco: Ped
             resposta, guardada = guardada, None
             return resposta
         resposta = pedir_pagina(filtros, pagina)
-        if pagina == 1 and contagem is not None:
+        if pagina == 1 and contagem is not None and contagem < teto:
             conferir_pedaco(repr(nome), contagem, _contagem(resposta), tribunal="TJPA", itens="decisões", teto=teto)
         return resposta
 

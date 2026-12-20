@@ -35,7 +35,7 @@ def test_fora_da_faceta(total, completa, fora):
 
 def test_conferencia_exata_sem_teto():
     conferir_pedaco("o pedaço", 70, 70, tribunal="TJXX", itens="decisões")
-    mensagem = "a faceta contou 70 decisões em o pedaço, e a busca filtrada por ela trouxe 71"
+    mensagem = "a faceta contou 70 decisões para o pedaço, e a busca filtrada por ela trouxe 71"
     with pytest.raises(FacetaQueNaoFechaError, match=mensagem) as erro:
         conferir_pedaco("o pedaço", 70, 71, tribunal="TJXX", itens="decisões")
     assert isinstance(erro.value, PaginaInesperadaError)

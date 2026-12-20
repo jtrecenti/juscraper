@@ -23,7 +23,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia, subdivisor
-from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta
+from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, SubdivisaoAnotada
 from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
 
@@ -201,8 +201,28 @@ def test_lista_que_o_portal_nao_filtra_levanta():
     listas = listas_da_janela(primeira, JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina)))
 
     assert listas is not None
-    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 6 decisões em 'relator=X'.*trouxe 10"):
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 6 decisões para 'relator=X'.*trouxe 10"):
         listas.listas[0](1)
+
+
+def test_lista_remontada_acima_do_teto_nao_e_conferida():
+    """O pedaço que nenhum critério parte, contado acima do teto, volta no teto quando a retomada o remonta.
+
+    Na sessão que o contou, a página 1 dele vem guardada e não é conferida; remontado pela descrição, sem ela, a
+    página pedida para no teto, e a conferência não pode tomá-la pelo filtro ignorado.
+    """
+    inp = InputCJSGTJPA(pesquisa="")
+    dia = date(1970, 1, 1)
+    filtros = {"relator": "X", "orgao_julgador_colegiado": "O", "classe": "c"}
+    pedaco = Pedaco(inp.model_copy(update={"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA, **filtros}), 15)
+    no_teto = _pagina(10)
+
+    listas_da_janela = subdivisor(inp, lambda _filtros, _pagina_1based: no_teto, 10)
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp)], [])
+    listas = listas_da_janela(_pagina(10), JanelaDaColeta(dia, lambda buscar, pagina: buscar(pagina), anotada))
+
+    assert listas is not None
+    assert listas.listas[0](1) is no_teto
 
 
 def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():

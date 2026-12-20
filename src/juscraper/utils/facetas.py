@@ -103,7 +103,7 @@ def conferir_pedaco(  # noqa: PLR0913 - o pedaço, as duas contagens, a tolerân
     fecha = total == esperado if teto is None else total < teto and not (total == 0 and esperado > 0)
     if not fecha:
         raise FacetaQueNaoFechaError(
-            f"{tribunal}: a faceta contou {esperado} {itens} em {pedaco}, e a busca filtrada por ela trouxe "
+            f"{tribunal}: a faceta contou {esperado} {itens} para {pedaco}, e a busca filtrada por ela trouxe "
             f"{total}: o portal pode ter deixado de aplicar o filtro. Repita a chamada.",
             tribunal=tribunal, etapa="divisão por faceta", pagina=1, url=url,
         )
