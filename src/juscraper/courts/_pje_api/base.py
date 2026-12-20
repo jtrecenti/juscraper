@@ -9,6 +9,7 @@ sigla e os schemas de entrada; o ``cpopg``, o ``cposg`` e os pares
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -33,7 +34,7 @@ from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
-from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
@@ -97,9 +98,12 @@ class PJeAPIScraper(HTTPScraper):
     # --- internos -------------------------------------------------------
 
     def _validar(
-        self, schema: type[CnjInputPJe], endpoint: str, id_cnj: str | list[str], **kwargs: Any
+        self, schema: type[CnjInputPJe], endpoint: str, id_cnj: str | Iterable[str], **kwargs: Any
     ) -> tuple[CnjInputPJe, list[str]]:
-        """Valida pelo schema e devolve a entrada validada e a lista de CNJs com 20 dígitos.
+        """Valida pelo schema e devolve a entrada validada e os CNJs, os válidos sem a máscara.
+
+        O item inválido da coleção segue como veio e sai ``entrada_invalida``
+        em :meth:`_baixar`, sem pedido.
 
         O rótulo do método segue no ``context`` da validação, para o aviso do
         schema citá-lo (:class:`~juscraper.schemas.DownloadPecasMixin`).
@@ -110,8 +114,7 @@ class PJeAPIScraper(HTTPScraper):
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, rotulo, schema_cls=schema)
             raise
-        raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return inp, [clean_cnj(c) for c in raw]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _alvo(self, endpoint: str) -> tuple[type[CnjInputPJe], AplicacaoPJe]:
         """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
@@ -149,6 +152,7 @@ class PJeAPIScraper(HTTPScraper):
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
             motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+            valido=numero_de_processo_valido,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
@@ -224,7 +228,7 @@ class PJeAPIScraper(HTTPScraper):
         return pd.DataFrame(rows)
 
     def _download(
-        self, endpoint: str, metodo: str, id_cnj: str | list[str], **kwargs: Any
+        self, endpoint: str, metodo: str, id_cnj: str | Iterable[str], **kwargs: Any
     ) -> list[dict[str, Any] | None] | str:
         """Os brutos de ``*_download``, com as falhas num aviso; com ``retomada``, a pasta."""
         schema, app = self._alvo(endpoint)
@@ -268,7 +272,7 @@ class PJeAPIScraper(HTTPScraper):
     def _consulta(
         self,
         endpoint: str,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool,
         diretorio: str | Path | None,
@@ -368,7 +372,7 @@ class PJeAPIScraper(HTTPScraper):
 
     # --- API pública ----------------------------------------------------
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
+    def cpopg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
         """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
         Aceita os argumentos de :meth:`cpopg`, mas não baixa peças:
@@ -425,7 +429,7 @@ class PJeAPIScraper(HTTPScraper):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,
@@ -506,7 +510,7 @@ class PJeAPIScraper(HTTPScraper):
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
+    def cposg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
         """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
 
         Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
@@ -547,7 +551,7 @@ class PJeAPIScraper(HTTPScraper):
 
     def cposg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,

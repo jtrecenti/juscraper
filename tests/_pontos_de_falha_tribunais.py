@@ -248,16 +248,17 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois números; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     pedidos: list[str] = []
+    numeros = ["00003597920208130205", "10000264083767001"]
 
     def get(_request_fn: object, _url: str, numero: str) -> str:
         pedidos.append(numero)
-        if numero == "1":
+        if numero == numeros[0]:
             raise exc
         return "<html></html>"
 
     monkeypatch.setattr(tjmg_cposg, "_get", get)
-    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(["1", "2"], Mock(), sleep_time=0))
-    return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
+    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(numeros, Mock(), sleep_time=0))
+    return subiu or (LINHA if pedidos == numeros else ENCERRA)
 
 
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:

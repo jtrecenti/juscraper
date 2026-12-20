@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
 
+import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, SemItemVazio, TamanhoPagina
+from ...schemas import NumeroDeProcessoConferido, PaginasMixin, RetomadaMixin, SemItemVazio, TamanhoPagina
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
-from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
+from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -31,12 +32,18 @@ def _coerce_to_str_list(v: object) -> object:
 def _coerce_to_int_list(v: object) -> object:
     # Simetrico a _coerce_to_str_list para ``movimentos_codigo``: aceitamos
     # str (ex.: vinda de planilha/CSV) antes da validacao de tipo. Strings
-    # nao-numericas viram ValueError com mensagem nomeando o campo.
+    # nao-numericas e ``bool`` (que ``int(x)`` aceitaria como 0 e 1) viram
+    # ValueError com mensagem nomeando o campo, como no ``list[int]`` estrito.
     if v is None or not isinstance(v, list):
         return v
     out: list[int] = []
     for x in v:
-        if isinstance(x, int) and not isinstance(x, bool):
+        if isinstance(x, (bool, np.bool_)):
+            # O pydantic só converte ValueError em ValidationError.
+            raise ValueError(  # noqa: TRY004 - ver acima
+                f"'movimentos_codigo' deve ser uma lista de codigos TPU (inteiros), nao bool: {x!r}"
+            )
+        if isinstance(x, int):
             out.append(x)
             continue
         try:
@@ -56,7 +63,10 @@ class _InputFiltrosDataJud(BaseModel):
     acontece automaticamente a partir de ``tribunal`` (sigla) ou dos
     digitos identificadores do ``numero_processo`` (CNJ). O schema recusa
     a sigla sem alias mapeado e a busca sem nenhum dos dois, que
-    consultaria tudo.
+    consultaria tudo. ``numero_processo`` e conferido no schema, solto e em
+    cada item da lista, porque o resultado nao tem uma linha por numero: o
+    numero sem 20 digitos, com letras ou em branco levanta, e, sem
+    ``tribunal``, tambem o numero cujo segmento e tribunal nao tem alias.
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
@@ -80,7 +90,9 @@ class _InputFiltrosDataJud(BaseModel):
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    numero_processo: Annotated[str | list[str] | None, ImpressaoNaIdentidade()] = None
+    numero_processo: Annotated[
+        str | list[str] | None, NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()
+    ] = None
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None
@@ -177,6 +189,20 @@ class _InputFiltrosDataJud(BaseModel):
             raise ValueError(
                 "'query' deve ser um dict nao-vazio com a query Elasticsearch (ex.: "
                 "{'bool': {'must_not': [...]}}). Para 'sem filtro', omita o parametro."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _numero_com_alias(self) -> Self:
+        """Sem ``tribunal``, o alias sai do número: o número cujo segmento e tribunal não têm alias levanta."""
+        if self.tribunal:
+            return self
+        numeros = [self.numero_processo] if isinstance(self.numero_processo, str) else self.numero_processo or []
+        sem_alias = [numero for numero in numeros if alias_do_cnj(numero) is None]
+        if sem_alias:
+            raise ValueError(
+                f"numero_processo sem tribunal mapeado no DataJud (segmento e tribunal do CNJ): {sem_alias!r}. "
+                "Confira o número, ou passe 'tribunal' (sigla) para escolher o índice."
             )
         return self
 

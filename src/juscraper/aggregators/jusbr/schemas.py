@@ -52,10 +52,10 @@ class OutputCPOPGJusBR(BaseModel):
     por processo; a coluna pivot e suficiente como contrato minimo e o
     restante flui via ``extra='allow'`` (incluindo ``processo_pesquisado``,
     que existe historicamente em rows de fallback como sinonimo de
-    ``processo``).
+    ``processo``). É ``None`` na linha ``entrada_invalida`` da célula vazia.
     """
 
-    processo: str
+    processo: str | None
 
     model_config = ConfigDict(extra="allow")
 
