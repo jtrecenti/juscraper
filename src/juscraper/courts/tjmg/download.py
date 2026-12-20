@@ -14,7 +14,13 @@ import requests
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    JanelaDaColeta,
+    ListaDoIndice,
+    ListasDaJanela,
+    baixar_com_teto,
+)
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
@@ -530,21 +536,23 @@ class _Consulta:
     def buscar(self, inicio: str | None, fim: str | None, numero: int) -> _Pagina:
         return self.pedir_pagina(_datas_da_janela(inicio, fim), numero)
 
-    def listas_da_janela(self, pagina: _Pagina) -> list[Callable[[int], _Pagina]] | None:
+    def listas_da_janela(self, pagina: _Pagina, _janela: JanelaDaColeta[_Pagina]) -> ListasDaJanela[_Pagina] | None:
         """As listas da busca categorizada; ``None`` quando a página já é a lista.
 
         A página "muitos resultados" levanta ``ValueError``
         (:func:`~.parse.levantar_se_muitos_resultados`): a divisão não chega
-        aqui com ela, e o laço comum não tem o que baixar.
+        aqui com ela, e o laço comum não tem o que baixar. O dia acima do teto
+        não chega aqui (``lista_acima_do_teto=False``), e o índice não depende
+        da janela.
         """
         levantar_se_muitos_resultados(pagina.html)
         if total_da_busca_categorizada(pagina.html) is None:
             exigir_pagina(pagina.html, _LISTA, pagina=1, url=SEARCH_URL)
             return None
-        return [
+        return ListasDaJanela([
             ListaDoIndice(nome or "", functools.partial(self.pedir_da_lista, {**pagina.extra, **extra}))
             for nome, extra in _listas(pagina.html, {**self.base, **pagina.extra})
-        ]
+        ])
 
 
 def _baixar(

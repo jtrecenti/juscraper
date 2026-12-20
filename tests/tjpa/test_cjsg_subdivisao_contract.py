@@ -19,11 +19,12 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia, subdivisor
-from juscraper.utils.busca_com_teto import ForaDasListas
+from juscraper.courts.tjpa.subdivisao import Pedaco, marca_das_facetas, pedacos_do_dia, subdivisor
+from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, SubdivisaoAnotada
+from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
 
 HOJE = "2026-12-18"
@@ -196,11 +197,33 @@ def test_lista_que_o_portal_nao_filtra_levanta():
     def pedir_pagina(_filtros: InputCJSGTJPA, _pagina_1based: int) -> dict:
         return dia_inteiro
 
-    subdividir = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)
-    listas = subdividir(date(1970, 1, 1), primeira, lambda buscar, pagina: buscar(pagina))
+    listas_da_janela = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)
+    listas = listas_da_janela(primeira, JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina)))
 
-    with pytest.raises(PaginaInesperadaError, match=r"'relator=X'.*6 decisões.*voltou 10"):
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 6 decisões para 'relator=X'.*trouxe 10"):
         listas.listas[0](1)
+
+
+def test_lista_remontada_acima_do_teto_nao_e_conferida():
+    """O pedaço que nenhum critério parte, contado acima do teto, volta no teto quando a retomada o remonta.
+
+    Na sessão que o contou, a página 1 dele vem guardada e não é conferida; remontado pela descrição, sem ela, a
+    página pedida para no teto, e a conferência não pode tomá-la pelo filtro ignorado.
+    """
+    inp = InputCJSGTJPA(pesquisa="")
+    dia = date(1970, 1, 1)
+    filtros = {"relator": "X", "orgao_julgador_colegiado": "O", "classe": "c"}
+    pedaco = Pedaco(inp.model_copy(update={"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA, **filtros}), 15)
+    no_teto = _pagina(10)
+
+    listas_da_janela = subdivisor(inp, lambda _filtros, _pagina_1based: no_teto, 10)
+    primeira = _pagina(10)
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp, marca_das_facetas(primeira))], [])
+    listas = listas_da_janela(primeira, JanelaDaColeta(dia, lambda buscar, pagina: buscar(pagina), anotada))
+
+    assert listas is not None
+    assert listas.listas[0](1) is no_teto
 
 
 def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
@@ -217,3 +240,89 @@ def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
     assert isinstance(pedaco, Pedaco)
     assert pedaco.pagina is primeira
     assert pedaco.filtros.data_julgamento_inicio == pedaco.filtros.data_julgamento_fim == _DIA
+
+
+def _contagens_da_subdivisao(pedidos: list[dict]) -> list[dict]:
+    """Os pedidos que só contam um pedaço do dia que a subdivisão parte: uma origem inteira, ou a relatora de 10."""
+    return [
+        pedido for pedido in pedidos
+        if pedido.get("dataJulgamentoInicio") == _DIA and pedido["page"] == 0 and (
+            ("relator" not in pedido and len(pedido["origem"]) == 1)
+            or (pedido.get("relator") == "ANA ANGELICA ABDULMASSIH OLEGARIO" and "classe" not in pedido)
+        )
+    ]
+
+
+def test_retomada_do_dia_subdividido_nao_conta_o_dia_de_novo(portal, tmp_path):
+    """A pasta guarda os filtros de cada lista: a sessão que retoma o dia remonta as listas sem recontá-lo.
+
+    Antes, ela refazia a árvore de contagens (medido em 18/12/2026 no dia 01/01/1970: 5 pedidos só com o Tribunal de
+    Justiça, 11 com as duas origens); agora pede só a página 1 do dia, para conferir o total, e as listas que faltam.
+    """
+    pasta = tmp_path / "coleta"
+    # Cai a primeira lista da relatora partida por classe, depois de contadas as origens e ela.
+    portal.falhar = lambda pedido: (
+        pedido.get("relator") == "ANA ANGELICA ABDULMASSIH OLEGARIO" and "classe" in pedido and pedido["page"] == 0
+    )
+    with pytest.raises(ColetaParcialError):
+        jus.scraper("tjpa").cjsg("", origem=[_TJ, _TR], retomada=str(pasta))
+    assert len(_contagens_da_subdivisao(portal.pedidos)) == 3  # as duas origens e a relatora acima do teto
+
+    portal.falhar = None
+    portal.pedidos.clear()
+    df = jus.scraper("tjpa").cjsg("", origem=[_TJ, _TR], retomada=str(pasta))
+
+    assert sorted(df["id"]) == sorted(item["id"] for item in _decisoes())
+    assert _contagens_da_subdivisao(portal.pedidos) == []
+    dia_inteiro = [
+        pedido for pedido in portal.pedidos
+        if pedido.get("dataJulgamentoInicio") == _DIA and len(pedido["origem"]) == 2
+    ]
+    assert len(dia_inteiro) == 1
+
+
+def _remontar_com(primeira: dict, anotada: SubdivisaoAnotada, resposta: dict) -> tuple[list, list[InputCJSGTJPA]]:
+    """As listas que o gancho devolve na retomada do dia com ``anotada``, e os pedidos de contagem que ele fez."""
+    contados: list[InputCJSGTJPA] = []
+
+    def pedir_pagina(filtros: InputCJSGTJPA, _pagina_1based: int) -> dict:
+        contados.append(filtros)
+        return resposta
+
+    janela: JanelaDaColeta[dict] = JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina), anotada)
+    listas = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)(primeira, janela)
+    assert listas is not None
+    return list(listas.listas), contados
+
+
+def test_retomada_com_as_facetas_do_dia_mudadas_conta_o_dia_de_novo():
+    """A contagem do dia para no teto e não muda; as facetas, sim: com outras, os pedaços gravados não valem."""
+    inp = InputCJSGTJPA(pesquisa="")
+    antes = _pagina(10, relatores=[("X", 6), ("Y", 4)])
+    agora = _pagina(10, relatores=[("X", 6), ("Y", 4), ("Z", 3)])
+    gravados = [
+        Pedaco(inp.model_copy(update={"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA, "relator": r}), n)
+        for r, n in (("X", 6), ("Y", 4))
+    ]
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp, marca_das_facetas(antes)) for pedaco in gravados], [])
+
+    listas, _ = _remontar_com(antes, anotada, _pagina(4))
+    assert [lista.nome for lista in listas] == ["relator=X", "relator=Y"]
+    listas, _ = _remontar_com(agora, anotada, _pagina(4))
+    assert [lista.nome for lista in listas] == ["relator=X", "relator=Y", "relator=Z"]
+
+
+def test_pedaco_contado_pela_propria_pagina_e_conferido_quando_remontado():
+    """A origem contada pela página 1 dela grava essa contagem: remontada, a lista com o dia inteiro levanta."""
+    inp = InputCJSGTJPA(pesquisa="", origem=[_TJ, _TR])
+    primeira = _pagina(10)
+    do_dia = {"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA}
+    origem = Pedaco(inp.model_copy(update={**do_dia, "origem": [_TR]}), pagina=_pagina(4))
+    anotada = SubdivisaoAnotada([origem.descrever(inp, marca_das_facetas(primeira))], [])
+
+    janela: JanelaDaColeta[dict] = JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina), anotada)
+    listas = subdivisor(inp, lambda _filtros, _pagina_1based: _pagina(10), 10)(primeira, janela)
+
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 4 decisões para 'origem=turmas"):
+        listas.listas[0](1)
