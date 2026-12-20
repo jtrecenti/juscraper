@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -481,7 +481,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputContarPdpj</code>, todos opcionais (<code>None</code> = sem filtro), com o significado e o formato descritos em <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>. Ficam de fora paginação, ordenação, <code>fase</code>, <code>situacao_atual</code> e <code>tipo_operacao</code>, que a especificação pública da API não declara neste endpoint. * <code>numero_processo</code> / <code>numero_processo_sintetico</code> / <code>id</code> (str | None) * <code>id_fonte_dados_codex</code> / <code>numero_historico</code> / <code>href</code> (str | None) * <code>cpf_cnpj_parte</code> / <code>nome_parte</code> / <code>outro_nome_parte</code> (str | None) * <code>polo_parte</code> / <code>situacao_parte</code> (str | None) * <code>nome_representante</code> / <code>oab_representante</code> / <code>cpf_representante</code> (str | None) * <code>id_classe</code> / <code>id_assunto_judicial</code> (str | None) * <code>id_orgao_julgador</code> (int | str | list[int | str] | None) * <code>instancia</code> / <code>segmento_justica</code> / <code>tribunal</code> (str | None) * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None) * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None)</td>
+<td><a href="../filtros-pdpj.html#contar">Filtros de contagem</a> de <code>InputContarPdpj</code>. Consulte <code>pdpj.INPUT_CONTAR.model_fields</code>. <code>None</code> omite o filtro. Ao contrário de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>, a contagem não aceita paginação, ordenação, <code>fase</code>, <code>situacao_atual</code> nem <code>tipo_operacao</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -561,10 +561,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.contar(numero_processo<span class="op">=</span><span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also-1" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
-<p><code>InputContarPdpj</code> – schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.cpopg" class="level3">
@@ -657,8 +653,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> pdpj.cpopg([<span class="st">"0000000-00.0000.0.00.0000"</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="see-also-2" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
+<section id="see-also-1" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
 <p><code>InputCnjPdpj</code> – schema pydantic.</p>
 </section>
 </section>
@@ -840,8 +836,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> docs <span class="op">=</span> pdpj.documentos(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span>
 <span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> textos <span class="op">=</span> pdpj.download_documents(docs, max_docs_per_process<span class="op">=</span><span class="dv">5</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="see-also-3" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-3">See Also</h4>
+<section id="see-also-2" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
 <p><code>InputDownloadDocumentsPdpj</code>: schema pydantic e fonte da verdade dos parâmetros aceitos.</p>
 </section>
 </section>
@@ -951,8 +947,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.existe(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="see-also-4" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-4">See Also</h4>
+<section id="see-also-3" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-3">See Also</h4>
 <p><code>InputCnjPdpj</code> – schema pydantic.</p>
 </section>
 </section>
@@ -1099,11 +1095,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputPesquisaPdpj</code>, todos opcionais (<code>None</code> = sem filtro). Os valores citados vêm da especificação pública da API (<code>/processo-api/v2/api-docs</code>, Swagger v1.7.36); o cliente não os valida. * <code>numero_processo</code> (str | None): número do processo * <code>numero_processo_sintetico</code> (str | None): número sintético do processo * <code>id</code> (str | None): id interno do processo no Data Lake * <code>id_fonte_dados_codex</code> (str | None): <code>idFonteDadosCodex</code> do processo, nome da API * <code>numero_historico</code> (str | None): número histórico da tramitação no STF, como “HC-244185” * <code>cpf_cnpj_parte</code> (str | None): CPF ou CNPJ da parte, com ou sem formatação * <code>nome_parte</code> (str | None): nome da parte * <code>outro_nome_parte</code> (str | None): outro nome da parte * <code>polo_parte</code> (str | None): “ATIVO” ou “PASSIVO” * <code>situacao_parte</code> (str | None): situação da parte * <code>nome_representante</code> (str | None): nome do representante * <code>oab_representante</code> (str | None): OABs separadas por vírgula, como “GO64656,SP12345” * <code>cpf_representante</code> (str | None): CPF do representante, com ou sem formatação * <code>href</code> (str | None): caminho da pessoa no endpoint <code>/pessoas</code>, como “/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09” * <code>id_classe</code> (str | None): códigos numéricos separados por vírgula * <code>id_assunto_judicial</code> (str | None): ids numéricos separados por vírgula * <code>id_orgao_julgador</code> (int | str | list[int | str] | None): id ou lista de ids, que vira texto separado por vírgula; id vazio ou só de espaços, na lista ou entre vírgulas, levanta <code>ValidationError</code>, e texto em branco não filtra * <code>instancia</code> (str | None): “PRIMEIRO_GRAU”/“SEGUNDO_GRAU”/etc. * <code>segmento_justica</code> (str | None): “JUSTICA_FEDERAL”/“JUSTICA_ESTADUAL”/etc. * <code>tribunal</code> (str | None): siglas separadas por vírgula (max 5) * <code>fase</code> (str | None): “CONHECIMENTO”, “EXECUÇÃO”, “INVÁLIDO”, “INVESTIGATÓRIA”, “NÃO INFORMADO”, “OUTRO” ou “PRÉ-PROCESSUAL” * <code>situacao_atual</code> (str | None): situação do processo, com os acentos e maiúsculas da API, como “Tramitando”, “Baixado definitivamente”, “Arquivado provisoriamente” ou “Suspenso/sobrestado por Recurso Repetitivo”; a lista completa está na especificação * <code>tipo_operacao</code> (str | None): tipo de operação do processo: “Inserção de processo”, “Alteração de documentos”, “Alteração de metadados”, “Alteração de movimentos”, “Alteração de partes”, “Exclusão de processo” ou “Identificação de petição inicial” * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None): atualização no Data Lake, no formato <code>yyyy-MM-dd'T'HH:mm:ss.SSS</code> * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None): primeiro ajuizamento, no mesmo formato * <code>campo_ordenacao</code> (str | None): campo de ordenação decrescente: “dataHoraUltimoMovimento” (padrão da API), “dataHoraAtualizacao”, “dataHoraPrimeiroAjuizamento” ou “dataHoraUltimoAjuizamento” * <code>itens_por_pagina</code> (int): default 100, mínimo 1. Vai a API como <code>maxElementsSize</code>, mas a API ignora o valor: a especificação pública do data lake traz <code>maxElementsSize</code> só na resposta, como o máximo por consulta, e não declara parâmetro de tamanho de página. Em campo, o pedido de 5 devolveu 100 itens. A página não se corta no cliente, porque o cursor <code>searchAfter</code> da página seguinte vem da última linha que a API mandou; para limitar o total, use <code>paginas</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página vai para ela com o cursor <code>searchAfter</code> da seguinte, e repetir a chamada com os mesmos parâmetros e a mesma pasta continua do cursor da última página gravada; a busca que chegou ao fim não é pedida de novo. O retorno e o <code>resultado</code> do <code>ColetaParcialError</code> trazem a pasta inteira. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros-pdpj.html#pesquisa">Filtros de pesquisa</a> de <code>InputPesquisaPdpj</code>. Consulte <code>pdpj.INPUT_PESQUISA.model_fields</code> para ver nomes, tipos, padrões e descrições. <code>None</code> omite o filtro.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O PDPJ ignora <code>itens_por_pagina</code>. Um pedido de 5 itens trouxe 100. A API só declara <code>maxElementsSize</code> na resposta. Como o cursor <code>searchAfter</code> depende da última linha, a biblioteca preserva a página inteira. Para limitar a coleta, use <code>paginas</code>.</p>
+<p>Com <code>retomada</code>, cada página fica salva com o cursor da próxima. Repita a chamada com os mesmos parâmetros e pasta para continuar. Uma busca concluída não gera novos pedidos. Tanto o retorno quanto <code>ColetaParcialError.resultado</code> incluem a pasta inteira.</p>
 </section>
 <section id="returns-9" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-9">Returns</h4>
@@ -1119,7 +1117,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por processo retornado. A API responde 404 (“Não foram encontrados registros”) a página seguinte a última com dados e a busca sem resultado; o 404 encerra a coleta, e a busca sem resultado devolve DataFrame vazio com as mesmas colunas.</td>
+<td>Uma linha por processo. O 404 com “Não foram encontrados registros” encerra a busca. Sem resultados, o DataFrame mantém as colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1138,22 +1136,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado ou <code>paginas</code> tem tipo inválido.</td>
+<td>Filtro desconhecido ou tipo inválido de <code>paginas</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>paginas</code> (página &lt; 1, vazia, <code>range</code> descendente) ou um filtro é inválido.</td>
+<td>Filtro inválido, página abaixo de 1, seleção vazia ou <code>range</code> descendente.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma página falha depois de linhas lidas: <code>resultado</code> traz essas linhas, <code>falhas</code> tem um item <code>(None, None, exc)</code>, <code>__cause__</code> e a falha da página (inclusive o SSO fora do ar, <code>SsoPdpjIndisponivelError</code>, que repetir pode resolver; o 401 e a renovação recusada sobem como vieram) e a mensagem diz de onde faltam as páginas. Antes de alguma linha lida, as falhas abaixo sobem como vieram; com <code>retomada</code> e uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro, com <code>resultado</code> lido da pasta.</td>
+<td>Falha recuperável após obter linhas ou gravar uma página, mesmo em sessão anterior ou em página intermediária. Consulte <code>resultado</code>, <code>falhas</code> (um item <code>(None, None, exc)</code>) e <code>__cause__</code> para a causa, inclusive <code>SsoPdpjIndisponivelError</code>. A mensagem indica onde retomar. Sem dados prévios, o erro original sobe diretamente, assim como o 401 e a recusa de renovação do token em qualquer página.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando a requisição falha com status diferente de 404.</td>
+<td>Erro HTTP, salvo o 404 com a mensagem de ausência.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -1194,10 +1192,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
 <span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> pdpj.pesquisa(paginas<span class="op">=</span><span class="dv">1</span>, numero_processo<span class="op">=</span><span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also-5" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-5">See Also</h4>
-<p><code>InputPesquisaPdpj</code> – schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.set_download_path" class="level3">
