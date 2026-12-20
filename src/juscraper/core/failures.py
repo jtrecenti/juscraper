@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from juscraper.utils.pagination.retomada import Retomada
 
 from juscraper.core.avisos import avisar
+from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -681,9 +682,28 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
             retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
         if parar:
-            _completar_lote(consultas, pendentes, falha, consulta.motivo, retomada)
+            _completar_lote(consultas, pendentes, falha, valido, retomada)
             break
     return consultas
+
+
+def recusa_anotada(valido: Callable[[_Item], bool], falhas: list[str]) -> Callable[[_Item], bool]:
+    """``valido`` que acrescenta a ``falhas`` o número que recusa, ``processo <número>: entrada_invalida``.
+
+    Para o ``valido=`` do laço comum (:func:`consultar_em_lote`) no lote que
+    monta a lista de falhas durante o laço, a da nota de
+    :func:`anotar_falhas_anteriores`, que sai antes de haver tabela (PDPJ,
+    JusBR): o laço confere cada item na ordem da entrada, e o recusado entra
+    na lista no lugar dele, sem passar pela consulta.
+    """
+
+    def conferir(item: _Item) -> bool:
+        if valido(item):
+            return True
+        falhas.append(f"processo {rotulo_da_celula(item)}: {MOTIVO_ENTRADA_INVALIDA}")
+        return False
+
+    return conferir
 
 
 def _consulta_do_item(
@@ -704,13 +724,19 @@ def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
     falha: Callable[[str | None], _Consulta],
-    motivo: str | None,
+    valido: Callable[[_Item], bool] | None,
     retomada: Retomada | None,
 ) -> None:
-    """Preenche só os itens pendentes, sem pedido nem gravação na pasta."""
+    """Preenche só os itens pendentes, sem pedido nem gravação na pasta, com o motivo da última consulta.
+
+    O item que ``valido`` recusa sai ``entrada_invalida``: repetir a chamada não o muda.
+    """
+    motivo = consultas[-1].motivo
     logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", motivo)
     feitas = len(consultas)
-    consultas.extend(falha(motivo) for _ in pendentes)
+    consultas.extend(
+        falha(MOTIVO_ENTRADA_INVALIDA if valido is not None and not valido(item) else motivo) for _, item in pendentes
+    )
     if retomada is not None and len(consultas) > feitas:
         retomada.levantar_parcial(LoteEncerradoError(motivo, len(consultas) - feitas))
 
@@ -797,6 +823,6 @@ def linha_com_colunas(linha: Mapping[str, Any], colunas: Iterable[str]) -> dict[
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
-    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>``."""
-    falhas = [f"processo {c}: {m}" for c, m in zip(cnjs, motivos, strict=True) if m]
+    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>``; a célula vazia, ``(vazio)``."""
+    falhas = [f"processo {rotulo_da_celula(c)}: {m}" for c, m in zip(cnjs, motivos, strict=True) if m]
     avisar_falhas(falhas, metodo, "consulta(s) de processo")

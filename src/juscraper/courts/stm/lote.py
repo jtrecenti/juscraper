@@ -3,8 +3,8 @@
 Cada lote recebe um id ou uma coleção deles, pede um item por vez pelo laço
 comum (``consultar_em_lote``), em duas rodadas
 (:func:`consultar_em_duas_rodadas`), e devolve uma consulta por item, com a
-falha no motivo. O id fora da forma esperada sai ``entrada_invalida``, sem
-pedido.
+falha no motivo. O id fora da forma esperada sai ``entrada_invalida`` no laço
+comum (``valido=``), sem pedido nem a espera de ``sleep_time``.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import TypeGuard
 import pandas as pd
 from tqdm.auto import tqdm
 
+from ...core.celula import rotulo_da_celula
 from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVOS_DEFINITIVOS,
@@ -79,6 +80,7 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     retomada: Retomada | None,
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame],
     descricao: str,
+    valido: Callable[[_Item], bool],
 ) -> tuple[list[_Consulta], list[str | None]]:
     """A consulta de cada item, em duas rodadas, e o motivo final de cada um, na ordem de ``itens``.
 
@@ -91,7 +93,9 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
     com corpo numa delas existe). O bloqueio do WAF
     encerra o lote (os itens seguintes saem com ``falha(motivo)``, sem
-    pedido) e dispensa a segunda rodada.
+    pedido) e dispensa a segunda rodada. O item que ``valido`` recusa sai
+    ``falha("entrada_invalida")``, sem pedido nem espera, e não volta na
+    segunda rodada (o motivo é definitivo).
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta como
     ``tabela_do_item``; a segunda rodada pede de novo o que não está
@@ -120,6 +124,7 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
             sleep_time=sleep_time,
             retomada=retomada,
             tabela_do_item=lambda i, consulta: tabela_do_item(itens[i], consulta),
+            valido=lambda i: valido(itens[i]),
         )
 
     todas = range(len(itens))
@@ -155,6 +160,10 @@ def separar_falhas_e_vazios(
     ids: Sequence[object], motivos: Sequence[str | None], rotulo: str
 ) -> tuple[list[str], list[str]]:
     """As falhas (``"<rotulo> <id>: <motivo>"``) e os ids que continuaram vazios, para os dois avisos do lote."""
-    falhas = [f"{rotulo} {i}: {m}" for i, m in zip(ids, motivos, strict=True) if m and m != MOTIVO_RESPOSTA_VAZIA]
+    falhas = [
+        f"{rotulo} {rotulo_da_celula(i)}: {m}"
+        for i, m in zip(ids, motivos, strict=True)
+        if m and m != MOTIVO_RESPOSTA_VAZIA
+    ]
     vazios = [str(i) for i, m in zip(ids, motivos, strict=True) if m == MOTIVO_RESPOSTA_VAZIA]
     return falhas, vazios

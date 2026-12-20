@@ -32,7 +32,7 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
-from tests._helpers import load_sample, timeout_enviado, urls_enviadas
+from tests._helpers import avisos_de_falha, load_sample, timeout_enviado, urls_enviadas
 from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
 
@@ -295,6 +295,42 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401, 1 consulta(s) de processo falharam" in notas
     assert f"processo {OUTRO}: nao_encontrado" in notas
+
+
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
+def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(metodo):
+    """O aviso sai das linhas: antes, sem ``retomada``, saía da lista montada na consulta, sem o processo pulado."""
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{OUTRO}{sufixo}", body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{OUTRO}"))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        getattr(_mk_scraper(), metodo)([OUTRO, PROC, None])
+
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "3 consulta(s) de processo falharam" in texto
+    assert f"processo {PROC}: bloqueio_anti_bot" in texto
+    assert "processo (vazio): entrada_invalida" in texto
+
+
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
+def test_401_leva_na_nota_o_numero_que_o_laco_recusou_antes(metodo):
+    """O número recusado pelo laço comum (``recusa_anotada``) entra na nota no lugar dele; o de depois, não.
+
+    A conferência saiu da consulta para o ``valido=`` do laço: sem a lista
+    anotada no laço, a nota perderia os números inválidos de antes do 401.
+    """
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{PROC}{sufixo}", status=401)
+
+    with pytest.raises(requests.HTTPError) as erro:
+        getattr(_mk_scraper(), metodo)([None, "123", PROC, "456"])
+
+    notas = " ".join(notas_do_erro(erro.value))
+    assert "Antes do 401, 2 consulta(s) de processo falharam" in notas
+    assert "processo (vazio): entrada_invalida; processo 123: entrada_invalida" in notas
+    assert "456" not in notas
 
 
 @responses.activate
