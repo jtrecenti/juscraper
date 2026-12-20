@@ -180,6 +180,13 @@ def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
 
 
 @pytest.fixture
+def raiz_temporaria(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Faz o ``tempfile`` criar tudo dentro de um diretório vazio e observável (o eSAJ grava ali as páginas)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    return tmp_path
+
+
+@pytest.fixture
 def pausas(mocker) -> list[float]:
     """As pausas do intervalo entre pedidos, sem dormir, com o relógio parado (``relogio_do_intervalo``).
 

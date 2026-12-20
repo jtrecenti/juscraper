@@ -20,8 +20,6 @@ request in sequence.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 import responses
@@ -37,16 +35,6 @@ CJSG_MIN_COLUMNS = {
     "processo", "classe", "relator", "orgao_julgador",
     "data_julgamento", "data_publicacao", "ementa",
 }
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
 
 
 def _add_post_initial(sample_path: str):
