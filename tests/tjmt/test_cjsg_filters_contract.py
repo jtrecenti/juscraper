@@ -99,7 +99,7 @@ def test_cjsg_classe_vai_como_fq_tipo_processo(mocker):
     ("classe", "enviado"),
     [
         (["Apelação Cível", " agravo  de instrumento "], "APELACAO CIVEL,AGRAVO DE INSTRUMENTO"),
-        (("Apelação Cível", "", "Agravo de Instrumento"), "APELACAO CIVEL,AGRAVO DE INSTRUMENTO"),
+        (("Apelação Cível", "Agravo de Instrumento"), "APELACAO CIVEL,AGRAVO DE INSTRUMENTO"),
         (["Apelação Cível"], "APELACAO CIVEL"),
     ],
 )
@@ -138,7 +138,7 @@ def test_cjsg_classe_com_virgula_no_nome_chega_inteira_dentro_de_lista(mocker):
         ("relator", "Fulano, Beltrano", "relator não aceita vírgula"),
         ("orgao_julgador", "Fulano, Beltrano", "orgao_julgador não aceita vírgula"),
         ("classe", "Apelação Cível, Agravo de Instrumento", "classe em texto não aceita vírgula"),
-        ("classe", [], "lista sem nomes"),
+        ("classe", ["Apelação Cível", ""], "classe não aceita item vazio"),
     ],
 )
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

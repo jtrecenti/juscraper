@@ -673,7 +673,7 @@ def _validate_pipeline_schema(
 def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
     """Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
 
-    ``fins`` quando dado (o eSAJ, que o lê uma vez por chamada, e o TJSP com ``fonte="eproc"`` ou ``"ambos"``),
+    ``fins`` quando dado (o TJSP com ``fonte="eproc"`` ou ``"ambos"``, que lê o fim uma vez das subpastas),
     senão o da pasta de ``retomada`` de ``kwargs``.
     """
     return fins if fins is not None else fins_abertos_da_pasta(kwargs.get("retomada"))
@@ -828,9 +828,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
-    # e confere a janela. Na família eSAJ, a busca de uma janela só chega aqui com o fim aberto:
-    # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``dividir_em_janelas``
-    # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
+    # e confere a janela.
     schema_field_names = set(schema_cls.model_fields.keys())
     fins_da_retomada = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
     fins_abertos: dict[str, str] = {}

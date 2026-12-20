@@ -232,7 +232,7 @@ def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     campos do schema de mesmo nome.
     """
     return {
-        nome: None if valor is None or valor == [] else _csv_ordenado(_as_csv(valor))
+        nome: None if valor is None else _csv_ordenado(_as_csv(valor))
         for nome in _FILTROS_CSV
         for valor in [getattr(inp, nome)]
     }
@@ -294,7 +294,7 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
 
     for nome, chave in _FILTROS_CSV.items():
         valor = getattr(inp, nome)
-        if valor is not None and valor != []:
+        if valor is not None:
             params[chave] = _as_csv(valor)
 
     # ``temEmenta`` é a faceta ``possui_ementa``, de valores ``S``/``N``; com

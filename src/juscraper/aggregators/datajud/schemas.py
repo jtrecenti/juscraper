@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, SemItemVazio, TamanhoPagina
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
@@ -84,11 +84,11 @@ class _InputFiltrosDataJud(BaseModel):
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None
-    assunto: list[str] | None = None
+    assunto: Annotated[list[str] | None, BeforeValidator(_coerce_to_str_list), SemItemVazio] = None
     data_ajuizamento_inicio: str | None = None
     data_ajuizamento_fim: str | None = None
-    tipos_movimentacao: list[str] | None = None
-    movimentos_codigo: list[int] | None = None
+    tipos_movimentacao: Annotated[list[str] | None, SemItemVazio] = None
+    movimentos_codigo: Annotated[list[int] | None, BeforeValidator(_coerce_to_int_list), SemItemVazio] = None
     orgao_julgador: str | None = None
     query: dict[str, Any] | None = None
 
@@ -96,16 +96,6 @@ class _InputFiltrosDataJud(BaseModel):
         extra="forbid",
         arbitrary_types_allowed=True,
     )
-
-    @field_validator("assunto", mode="before")
-    @classmethod
-    def _normalize_assunto(cls, v: object) -> object:
-        return _coerce_to_str_list(v)
-
-    @field_validator("movimentos_codigo", mode="before")
-    @classmethod
-    def _normalize_movimentos_codigo(cls, v: object) -> object:
-        return _coerce_to_int_list(v)
 
     @model_validator(mode="before")
     @classmethod

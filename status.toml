@@ -516,7 +516,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjpg(pesquisa='
 sigla = "tjto"
 nome = "TJTO"
 tipo = "tribunal"
-endpoints = ["cjsg", "cjpg"]
+endpoints = ["cjsg", "cjpg", "cjsg_ementa"]
 
 [fontes.observacoes.cjsg]
 estado = "indisponivel"

@@ -146,11 +146,27 @@ ids = comarcas.loc[comarcas["nome"].isin(["Campinas", "Jundiaí"]), "id"].tolist
 tjsp.cjsg("dano moral", comarca=ids)
 ```
 
-Nos filtros de id do eSAJ (`classe`, `assunto`, `comarca`, `orgao_julgador`,
-`relator`, `juiz_prolator` e, no `cjpg`, `vara`), um id vazio ou só de
-espaços, na lista ou no texto separado por vírgula (`["", "94"]`,
-`"94,,1"`), levanta `ValidationError`: a busca sairia sem esse id, ou sem
-filtro nenhum. Para buscar sem o filtro, não passe o argumento.
+### Filtros que aceitam lista
+
+A regra vale para todo filtro que aceita um valor ou uma lista, como os ids
+do eSAJ, os nomes do TJMG e do TJMT ou as siglas do Falcão:
+
+- `None`, a lista vazia (`[]`) e o texto em branco (`""`, `" "`) buscam
+  sem o filtro, como não passar o argumento.
+- Um item vazio na lista levanta `ValidationError` antes de qualquer
+  pedido: texto em branco (`["", "94"]`, `["Apelação Cível", " "]`) ou o
+  valor que falta numa coluna (`None`, `NaN`, `pd.NA`, comum em
+  `df["coluna"].tolist()`). Antes, alguns raspadores descartavam o item e
+  buscavam com menos filtros do que o pedido, ou sem filtro nenhum
+  (`relator=["", ""]`).
+- Onde o filtro aceita também texto separado por vírgula (os ids do eSAJ,
+  `id_orgao_julgador` do PDPJ e os filtros do Falcão), o valor vazio entre
+  vírgulas (`"94,,1"`, `",TRT1"`) também levanta `ValidationError`.
+
+Ficam fora da regra as listas de processos a consultar (`id_cnj` dos
+`cpopg`/`cposg`, `numero_processo` do DataJud) e as colunas de ids dos
+downloads em lote, em que o item inválido vira a linha
+`motivo_falha="entrada_invalida"`, sem recusar o lote.
 
 ### Date Filters
 
