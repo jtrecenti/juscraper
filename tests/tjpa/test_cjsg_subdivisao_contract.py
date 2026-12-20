@@ -19,11 +19,12 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia, subdivisor
-from juscraper.utils.busca_com_teto import ForaDasListas
+from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta
+from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
 
 HOJE = "2026-12-18"
@@ -196,10 +197,11 @@ def test_lista_que_o_portal_nao_filtra_levanta():
     def pedir_pagina(_filtros: InputCJSGTJPA, _pagina_1based: int) -> dict:
         return dia_inteiro
 
-    subdividir = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)
-    listas = subdividir(date(1970, 1, 1), primeira, lambda buscar, pagina: buscar(pagina))
+    listas_da_janela = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)
+    listas = listas_da_janela(primeira, JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina)))
 
-    with pytest.raises(PaginaInesperadaError, match=r"'relator=X'.*6 decisões.*voltou 10"):
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 6 decisões em 'relator=X'.*trouxe 10"):
         listas.listas[0](1)
 
 
@@ -217,3 +219,42 @@ def test_sem_facetas_o_dia_fica_inteiro_sem_pedido():
     assert isinstance(pedaco, Pedaco)
     assert pedaco.pagina is primeira
     assert pedaco.filtros.data_julgamento_inicio == pedaco.filtros.data_julgamento_fim == _DIA
+
+
+def _contagens_da_subdivisao(pedidos: list[dict]) -> list[dict]:
+    """Os pedidos que só contam um pedaço do dia que a subdivisão parte: uma origem inteira, ou a relatora de 10."""
+    return [
+        pedido for pedido in pedidos
+        if pedido.get("dataJulgamentoInicio") == _DIA and pedido["page"] == 0 and (
+            ("relator" not in pedido and len(pedido["origem"]) == 1)
+            or (pedido.get("relator") == "ANA ANGELICA ABDULMASSIH OLEGARIO" and "classe" not in pedido)
+        )
+    ]
+
+
+def test_retomada_do_dia_subdividido_nao_conta_o_dia_de_novo(portal, tmp_path):
+    """A pasta guarda os filtros de cada lista: a sessão que retoma o dia remonta as listas sem recontá-lo.
+
+    Antes, ela refazia a árvore de contagens (medido em 18/12/2026 no dia 01/01/1970: 5 pedidos só com o Tribunal de
+    Justiça, 11 com as duas origens); agora pede só a página 1 do dia, para conferir o total, e as listas que faltam.
+    """
+    pasta = tmp_path / "coleta"
+    # Cai a primeira lista da relatora partida por classe, depois de contadas as origens e ela.
+    portal.falhar = lambda pedido: (
+        pedido.get("relator") == "ANA ANGELICA ABDULMASSIH OLEGARIO" and "classe" in pedido and pedido["page"] == 0
+    )
+    with pytest.raises(ColetaParcialError):
+        jus.scraper("tjpa").cjsg("", origem=[_TJ, _TR], retomada=str(pasta))
+    assert len(_contagens_da_subdivisao(portal.pedidos)) == 3  # as duas origens e a relatora acima do teto
+
+    portal.falhar = None
+    portal.pedidos.clear()
+    df = jus.scraper("tjpa").cjsg("", origem=[_TJ, _TR], retomada=str(pasta))
+
+    assert sorted(df["id"]) == sorted(item["id"] for item in _decisoes())
+    assert _contagens_da_subdivisao(portal.pedidos) == []
+    dia_inteiro = [
+        pedido for pedido in portal.pedidos
+        if pedido.get("dataJulgamentoInicio") == _DIA and len(pedido["origem"]) == 2
+    ]
+    assert len(dia_inteiro) == 1
