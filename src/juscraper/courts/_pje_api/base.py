@@ -384,8 +384,8 @@ class PJeAPIScraper(HTTPScraper):
                 pedidos.
 
         Raises:
-            ExtraAusenteError: A instalação exige TLS de navegador (TRF3) e o
-                extra ``juscraper[tls]`` não está instalado.
+            ExtraAusenteError: A instalação exige TLS de navegador e o extra
+                ``juscraper[tls]`` não está instalado.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.
@@ -420,10 +420,6 @@ class PJeAPIScraper(HTTPScraper):
 
         Returns:
             As colunas de :meth:`cposg`; ``motivo_falha`` só com a pasta.
-
-        Raises:
-            TypeError: Item que não é dicionário nem ``None``, ou lista sem ``id_cnj_list``.
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg", "cposg_parse")
 
@@ -455,8 +451,8 @@ class PJeAPIScraper(HTTPScraper):
                 como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
 
         Raises:
-            ExtraAusenteError: O extra ``juscraper[tls]`` não está instalado;
-                no TRF1 e no TRF3, a API de 2º grau só responde a TLS de navegador.
+            ExtraAusenteError: A instalação exige TLS de navegador e o extra
+                ``juscraper[tls]`` não está instalado.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.

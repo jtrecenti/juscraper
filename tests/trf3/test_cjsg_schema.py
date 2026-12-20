@@ -31,7 +31,7 @@ def test_sistema_interamericano_valido_passa(caso, esperado):
     [
         (
             {"pesquisa": "x", "data_julgamento_inicio": "01/01/2026", "data_publicacao_fim": "30/06/2026"},
-            "um só tipo de data",
+            "um intervalo de datas só",
         ),
         ({"pesquisa": "x", "base": "monocraticas", "ementa": "dano"}, "não aceita o\\(s\\) filtro\\(s\\) ementa"),
         ({"pesquisa": "x", "base": "turmas_recursais", "legislacao": "lei 9615"}, "legislacao"),

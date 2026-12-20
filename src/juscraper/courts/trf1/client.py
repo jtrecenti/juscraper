@@ -2,8 +2,7 @@
 
 Consulta pública do PJe do TRF1 (1º e 2º grau) pela API JSON, na família
 :mod:`juscraper.courts._pje_api`. O 2º grau fica atrás do Cloudflare, que só
-responde a TLS de navegador (medido em 02/12/2026); por isso só o ``cposg``
-exige o extra ``juscraper[tls]``.
+responde a TLS de navegador (medido em 02/12/2026).
 """
 from __future__ import annotations
 

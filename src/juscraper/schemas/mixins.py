@@ -137,6 +137,38 @@ class DataPublicacaoMixin(BaseModel):
     data_publicacao_fim: DataConvertida = None
 
 
+class UmaDataSoMixin(DataJulgamentoMixin, DataPublicacaoMixin):
+    """Os dois filtros de data, para o portal que tem um intervalo só e um seletor de qual data ele filtra.
+
+    O formulário do TJRR ("Procedimento") e o do TRF3 (``data_tipo``) mandam um
+    par de datas e dizem se ele vale para o julgamento ou para a publicação;
+    ``data_julgamento_*`` e ``data_publicacao_*`` juntos levantam
+    ``ValidationError``, com a mensagem :data:`MENSAGEM_UMA_DATA_SO`, antes de
+    qualquer pedido. O download manda o par informado (:meth:`por_publicacao`).
+    ``tests/test_filtros_pelo_nome_gates.py`` reprova cópia desta regra fora daqui,
+    e o teste de release (``tests/_helpers.py``) lê a herança para não pedir as
+    duas datas juntas.
+    """
+
+    @model_validator(mode="after")
+    def _uma_data_so(self) -> UmaDataSoMixin:
+        if self.por_publicacao and (self.data_julgamento_inicio or self.data_julgamento_fim):
+            raise ValueError(MENSAGEM_UMA_DATA_SO)
+        return self
+
+    @property
+    def por_publicacao(self) -> bool:
+        """Se o intervalo informado é o da publicação (``data_publicacao_*``)."""
+        return bool(self.data_publicacao_inicio or self.data_publicacao_fim)
+
+
+#: A recusa de :class:`UmaDataSoMixin`, a mesma em todo tribunal.
+MENSAGEM_UMA_DATA_SO = (
+    "o portal filtra um intervalo de datas só, do julgamento ou da publicação: "
+    "passe data_julgamento_* ou data_publicacao_*, não os dois."
+)
+
+
 class AutoChunkMixin(BaseModel):
     """Flag opcional ``auto_chunk`` para endpoints com teto de janela (issue #130).
 

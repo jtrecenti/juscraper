@@ -98,24 +98,23 @@ class TRF3Scraper(PJeAPIScraper):
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Páginas além do total são ignoradas sem requisição.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTRF3) de
-                :class:`InputCJSGTRF3`. O formulário filtra por um só tipo de
-                data: ``data_julgamento_*`` (nas monocráticas, a data da
-                decisão) ou ``data_publicacao_*``.
+                :class:`InputCJSGTRF3`. Nas monocráticas, ``data_julgamento_*``
+                é a data da decisão.
 
         Raises:
             TypeError: Quando todos os erros são filtros desconhecidos.
-            ValidationError: Para os demais erros de validação do schema.
-            ValueError: Datas de julgamento e de publicação juntas, filtro que a
-                base não tem, nenhum critério, ``orgao_julgador`` ou
-                ``sistema_interamericano`` que casa com mais de uma opção, ou
-                ``paginas=None`` sem o total de resultados legível.
+            ValidationError: Para os demais erros de validação do schema,
+                inclusive datas de julgamento e de publicação juntas, filtro
+                que a base não tem e busca sem nenhum critério.
+            ValueError: ``orgao_julgador`` ou ``sistema_interamericano`` que
+                casa com mais de uma opção, ou ``paginas=None`` sem o total de
+                resultados legível.
             RuntimeError: Nome de caso em ``sistema_interamericano`` e a aba
                 sem o dropdown dos casos.
             BotChallengeBlockedError: O Akamai bloqueou o IP (HTTP 403).
             requests.Timeout: O portal não respondeu depois das tentativas.
             PaginaInesperadaError: O portal devolveu a sessão expirada, outra
-                página no lugar da lista ou uma página repetida. Busca sem
-                resultados devolve DataFrame vazio.
+                página no lugar da lista ou uma página repetida.
             ColetaParcialError: Falha depois de alguma página baixada; traz as
                 páginas já lidas.
 
@@ -126,7 +125,8 @@ class TRF3Scraper(PJeAPIScraper):
                 ``ementa`` (nas monocráticas, o texto da decisão), ``base``,
                 ``url_inteiro_teor`` (vazio nas monocráticas) e
                 ``inteiro_teor``. Parte dos acórdãos antigos das Turmas
-                Recursais vem sem ementa, que o portal manda vazia.
+                Recursais vem sem ementa, que o portal manda vazia. Busca sem
+                resultados devolve DataFrame vazio.
 
         Examples: Exemplo
             >>> import juscraper as jus

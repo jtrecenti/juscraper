@@ -11,12 +11,11 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from ...schemas import (
-    DataJulgamentoMixin,
-    DataPublicacaoMixin,
     InteiroSemBool,
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
+    UmaDataSoMixin,
 )
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from ...utils.params import exigir_algum_criterio, informado
@@ -81,9 +80,9 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
 
     O download procura a :func:`~juscraper.utils.texto.chave_de_comparacao`
     do trecho nas das opções do dropdown, cujos nomes têm espaço duplo
-    (``"CORTE  IDH"``), acento e aspas e travessões tipográficos; a chave
-    vazia estaria em toda opção e escolheria uma sem casar nada. Texto só
-    com espaços é filtro não informado.
+    (``"CORTE  IDH"``), acento e aspas e travessões tipográficos; o trecho
+    de chave vazia não casa com nenhuma, e o schema o recusa antes de pedir
+    o formulário. Texto só com espaços é filtro não informado.
     """
     if isinstance(valor, str) and informado(valor) and not chave_de_comparacao(valor):
         raise ValueError(
@@ -93,12 +92,13 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
     return valor
 
 
-class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
     """Entrada aceita por :meth:`TRF3Scraper.cjsg` e ``cjsg_download``.
 
-    O formulário tem um só par de datas, de julgamento ou de publicação, e
-    cada base tem seus campos; o ``model_validator`` recusa o que o
-    formulário não expressa e a busca sem nenhum critério.
+    O formulário tem um só par de datas, de julgamento ou de publicação
+    (:class:`~juscraper.schemas.UmaDataSoMixin`), e cada base tem seus campos;
+    o ``model_validator`` recusa o filtro que a base não tem e a busca sem
+    nenhum critério.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
@@ -108,7 +108,7 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         description=(
             "``acordaos`` (acórdãos do TRF3), ``turmas_recursais`` (acórdãos das Turmas Recursais dos "
             "JEFs), ``monocraticas`` (decisões monocráticas do TRF3) ou ``monocraticas_turmas_recursais`` "
-            "(decisões monocráticas das Turmas Recursais). Uma base por busca."
+            "(decisões monocráticas das Turmas Recursais)."
         ),
     )
     numero_processo: str | None = Field(default=None, description="Com ou sem máscara.")
@@ -181,16 +181,10 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         tanto na recusa de filtro que a base não tem quanto na exigência de critério.
 
         Raises:
-            ValueError: Datas de julgamento e de publicação juntas; filtro que o
-                formulário da base não tem; nenhum critério de pesquisa.
+            ValueError: Filtro que o formulário da base não tem; nenhum
+                critério de pesquisa. As datas de julgamento e de publicação
+                juntas, :class:`~juscraper.schemas.UmaDataSoMixin` recusa.
         """
-        tem_julgamento = bool(self.data_julgamento_inicio or self.data_julgamento_fim)
-        tem_publicacao = bool(self.data_publicacao_inicio or self.data_publicacao_fim)
-        if tem_julgamento and tem_publicacao:
-            raise ValueError(
-                "TRF3 cjsg: o formulário filtra por um só tipo de data. Passe "
-                "data_julgamento_* ou data_publicacao_*, não os dois."
-            )
         recusados = [nome for nome in _FILTROS_AUSENTES[self.base] if informado(getattr(self, nome))]
         if recusados:
             raise ValueError(

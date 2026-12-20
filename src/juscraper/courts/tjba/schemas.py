@@ -13,6 +13,7 @@ from pydantic import field_validator
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
+    NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -45,7 +46,7 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # O GraphQL tipa ``relatores`` como ``[String]`` e compara com o nome do
     # relator, como a coluna ``relator`` o traz; o id do relator devolve 0
     # resultados sem erro (17/12/2026).
-    relatores: Annotated[list[str] | None, SemItemVazio] = None
+    relatores: NomeOuLista = None
     classe: Annotated[list | None, SemItemVazio] = None
     segundo_grau: bool = True
     turmas_recursais: bool = True

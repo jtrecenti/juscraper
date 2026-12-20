@@ -87,9 +87,9 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
                 * ``numero_recurso`` (str | None): Número do processo/recurso.
                 * ``orgaos`` (list | None): Lista de IDs de órgão julgador.
-                * ``relatores`` (list[str] | None): Lista de nomes de relator, como a coluna ``relator`` os
-                  traz (completos e em maiúsculas). O portal compara o nome exato: o id do relator, o nome
-                  parcial ou em minúsculas não filtram.
+                * ``relatores`` (str | list[str] | None): Nome do relator, ou lista deles, como a
+                  coluna ``relator`` os traz (completos e em maiúsculas). O portal compara o nome
+                  exato: o id do relator, o nome parcial ou em minúsculas não filtram.
                 * ``classe`` (list | None): Lista de IDs de classe.
                 * ``data_publicacao_inicio`` (str | date | None): Data inicial de publicação: ``DD/MM/AAAA``,
                   ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou

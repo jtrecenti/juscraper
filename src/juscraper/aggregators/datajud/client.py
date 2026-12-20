@@ -408,7 +408,7 @@ class DatajudScraper(HTTPScraper):
                   (str | date | None): Intervalo de ajuizamento, em
                   ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                   ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``tipos_movimentacao`` (list[str] | None): Categorias de
+                * ``tipos_movimentacao`` (str | list[str] | None): Categorias de
                   movimentação (``"decisao"``, ``"sentenca"``...).
                 * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
                   de movimentos.
@@ -595,10 +595,13 @@ class DatajudScraper(HTTPScraper):
                   payload, já que o Elasticsearch coage int -> str em
                   campos ``keyword``. Backend: ``terms`` em
                   ``assuntos.codigo``.
-                * ``tipos_movimentacao`` (list[str] | None): Nomes amigáveis de
-                  categorias de movimentação (ex.: ``["decisao", "sentenca"]``).
+                * ``tipos_movimentacao`` (str | list[str] | None): Nome amigável
+                  de uma categoria de movimentação, ou lista deles (ex.:
+                  ``"decisao"`` ou ``["decisao", "sentenca"]``), sem diferença de
+                  acento, caixa e espaços (``"Decisão"``, ``"transito julgado"``).
                   Resolvidos via ``TIPOS_MOVIMENTACAO`` para uma lista plana
-                  de códigos TPU CNJ. Para nomes não mapeados, usar
+                  de códigos TPU CNJ. O nome não mapeado levanta
+                  ``ValidationError`` com os mais parecidos; para ele, usar
                   ``movimentos_codigo`` direto. Categorias atuais:
                   ``decisao``, ``sentenca``, ``julgamento``, ``tutela``,
                   ``transito_julgado``.

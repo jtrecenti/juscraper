@@ -19,6 +19,7 @@ from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.http import RequestFn, nova_sessao
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
+from ...utils.opcoes import Opcao, Opcoes
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -136,8 +137,9 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
 
     O servidor junta os dois campos com OU: com "medicamento", o par
     ``5ª Turma``/``QUINTA TURMA`` traz 576 acórdãos, e o rótulo ou o nome
-    indexado sozinho, 443 e 133. O campo aceita um nome indexado só. O texto
-    casa sem diferença de acento, caixa e espaços.
+    indexado sozinho, 443 e 133. O campo aceita um nome indexado só, então o
+    texto escolhe uma opção, pela regra de :class:`~juscraper.utils.opcoes.Opcoes`,
+    sem diferença de acento, caixa e espaços.
 
     Args:
         orgao: ``orgao_julgador`` do modelo.
@@ -161,23 +163,22 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
             orgao,
         )
         return {}
-    chave = _chave_orgao(orgao or "")
-    casadas = [op for op in opcoes if chave in {_chave_orgao(op[0]), _chave_orgao(op[1])}]
-    if not casadas:
+    do_formulario = Opcoes(
+        [Opcao(nome, (rotulo, nome), apelidos=(rotulo,)) for rotulo, nome in opcoes],
+        rotulo="TRF3 cjsg",
+        filtro="orgao_julgador",
+        onde="no formulário da aba",
+        chave=_chave_orgao,
+    )
+    casada = do_formulario.procurar(orgao or "")
+    if casada is None:
         logger.info(
             "TRF3 cjsg: o órgão %r não corresponde a nenhuma opção do formulário; "
             "o texto vai como está nos dois campos do órgão.",
             orgao,
         )
         return {}
-    if len(casadas) > 1:
-        nomes = ", ".join(repr(nome) for _, nome in casadas)
-        raise ValueError(
-            f"TRF3 cjsg: o órgão {orgao!r} é ambíguo no portal: corresponde a "
-            f"{len(casadas)} opções do formulário. Passe o nome indexado da "
-            f"opção desejada: {nomes}."
-        )
-    rotulo, nome = casadas[0]
+    rotulo, nome = casada
     return {
         "hdnOrgao": _texto_campo(_orgao_indexado(rotulo), "({}).org."),
         "hdnOrgaoJef": _texto_campo(_orgao_indexado(nome), "({}).org."),
@@ -198,11 +199,14 @@ def _opcoes_sistema_interamericano(html: str) -> list[tuple[str, str]]:
 def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
     """ID da opção do dropdown "Sistema Interamericano" cujo nome contém ``nome``.
 
-    O nome exato de uma opção prevalece; fora disso, o trecho tem que aparecer em uma opção só.
+    O nome completo de uma opção prevalece mesmo sendo trecho de outra; fora
+    disso, o trecho tem que aparecer em uma opção só
+    (:class:`~juscraper.utils.opcoes.Opcoes` com ``por_trecho``).
 
     Raises:
         RuntimeError: A aba não trouxe o dropdown.
-        ValueError: O trecho não aparece em nenhuma opção ou aparece em mais de uma.
+        ValueError: O trecho não aparece em nenhuma opção ou aparece em mais
+            de uma; a mensagem lista as opções.
     """
     if not opcoes:
         raise RuntimeError(
@@ -210,19 +214,17 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
             f"Interamericano\"; não há como achar o ID de {nome!r}. Passe o ID "
             "numérico da opção."
         )
-    chave = chave_de_comparacao(nome)
-    exatas = [op for op in opcoes if chave_de_comparacao(op[0]) == chave]
-    casadas = exatas or [op for op in opcoes if chave in chave_de_comparacao(op[0])]
-    if len(casadas) == 1:
-        return casadas[0][1]
-    candidatas = casadas or opcoes
-    lista = "; ".join(f"{valor}: {rotulo!r}" for rotulo, valor in candidatas)
-    problema = "é ambíguo: aparece em" if casadas else "não aparece em nenhuma das"
-    raise ValueError(
-        f"TRF3 cjsg: o caso {nome!r} {problema} {len(candidatas)} opções do "
-        f"dropdown \"Sistema Interamericano\". Passe o ID ou um trecho do nome "
-        f"de uma só delas: {lista}."
-    )
+    return Opcoes(
+        [Opcao(rotulo, valor) for rotulo, valor in opcoes],
+        rotulo="TRF3 cjsg",
+        filtro="sistema_interamericano",
+        onde='no dropdown "Sistema Interamericano"',
+        por_trecho=True,
+        dica="Passe o ID ou um trecho do nome de uma só delas: "
+        + "; ".join(f"{valor}: {rotulo!r}" for rotulo, valor in opcoes)
+        + ".",
+        com_valor=True,
+    ).valor(nome)
 
 
 def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
@@ -243,7 +245,7 @@ def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
     Returns:
         Dicionário pronto para ``data=`` do ``requests``.
     """
-    por_publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
+    por_publicacao = inp.por_publicacao
     data_inicial = inp.data_publicacao_inicio if por_publicacao else inp.data_julgamento_inicio
     data_final = inp.data_publicacao_fim if por_publicacao else inp.data_julgamento_fim
     orgao = _texto_campo(_orgao_indexado(inp.orgao_julgador), "({}).org.")

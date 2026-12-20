@@ -85,8 +85,7 @@ class TRF6Scraper(BaseScraper):
                 ``captcha_esgotado`` que encerram o lote; os restantes saem com
                 o mesmo motivo, sem consulta. ``None`` não encerra.
             timeout: Prazo, em segundos, de cada requisição: um número ou o par
-                ``(conexão, leitura)``. O raspador não tem perfis HTTP nem
-                ``politica=``.
+                ``(conexão, leitura)``.
             **kwargs: Recusados: o raspador não tem outra opção.
 
         Raises:
@@ -195,7 +194,7 @@ class TRF6Scraper(BaseScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Só ``retomada`` ([Filtros](../filtros.qmd#InputCpopgTRF6)), como em :meth:`cpopg`.
+            **kwargs: Como em :meth:`cpopg`.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
