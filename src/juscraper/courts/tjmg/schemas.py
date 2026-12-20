@@ -8,15 +8,16 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 from __future__ import annotations
 
 import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BeforeValidator, field_validator, model_validator
+from pydantic import BeforeValidator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NumeroDeProcessoConferido,
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
@@ -24,8 +25,12 @@ from ...schemas import (
     SearchBase,
     SemItemVazio,
 )
-from ...utils.cnj import clean_cnj
+from ...schemas.consulta import IDS_CNJ_DO_LOTE
+from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
+
+#: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
+DIGITOS_TJMG = (17, 20)
 
 
 def _nome_vira_lista(valor: object) -> object:
@@ -105,21 +110,18 @@ class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`TJMGScraper.cposg` / :meth:`TJMGScraper.cposg_download`.
 
     ``id_cnj`` aceita CNJ (20 digitos) ou numero TJMG (17 digitos, ex.:
-    ``1.0000.26.408376-7/001`` — a coluna ``processo_interno`` do ``cjsg``).
-    Mascara e opcional.
+    ``1.0000.26.408376-7/001`` — a coluna ``processo_interno`` do ``cjsg``),
+    solto ou numa colecao. Mascara e opcional. O numero solto invalido levanta
+    ``ValidationError``; na colecao, o item invalido vira a linha
+    ``entrada_invalida``, sem pedido.
     """
 
-    @field_validator("id_cnj")
-    @classmethod
-    def _vinte_ou_dezessete_digitos(cls, id_cnj: str | list[str]) -> str | list[str]:
-        numeros = [clean_cnj(numero) for numero in ([id_cnj] if isinstance(id_cnj, str) else id_cnj)]
-        invalidos = [numero for numero in numeros if len(numero) not in (17, 20)]
-        if invalidos:
-            raise ValueError(
-                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
-                f"recebido: {invalidos}"
-            )
-        return id_cnj
+    id_cnj: Annotated[
+        list[Any],
+        IDS_CNJ_DO_LOTE,
+        NumeroDeProcessoConferido(DIGITOS_TJMG),
+        ImpressaoNaIdentidade(),
+    ]
 
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):
