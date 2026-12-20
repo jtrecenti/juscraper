@@ -678,7 +678,7 @@ def test_bloqueio_no_binario_vence_o_erro_do_texto():
 
 @responses.activate
 def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
-    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``CNJ Invalido`` sem motivo."""
+    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``entrada_invalida``, como consultado."""
     scraper = _scraper()
     _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
     formatado = "1111111-11.1111.1.11.1111"
@@ -689,5 +689,5 @@ def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
     linhas = df.set_index("processo_pesquisado")
     assert linhas.loc[CNJ_2, "processo"] == CNJ_2
     assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
-    assert linhas.loc["sem número", "status_consulta"] == "CNJ Invalido"
-    assert pd.isna(linhas.loc["sem número", "motivo_falha"])
+    assert linhas.loc["sem número", "status_consulta"] == STATUS_CONSULTA_FALHA
+    assert linhas.loc["sem número", "motivo_falha"] == "entrada_invalida"

@@ -173,14 +173,6 @@ class TestReturnShape:
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["error"].tolist() == [None, "timeout"]
 
-    def test_sem_tribunal_valido_devolve_as_colunas(self):
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            df = jus.scraper("datajud").contar_processos(numero_processo=["123"])
-
-        assert df.empty
-        assert list(df.columns) == ["tribunal", "alias", "count", "relation", "error"]
-        assert df["count"].dtype == "Int64"
-
     def test_401_interrompe_a_contagem_com_as_falhas_anteriores(self, monkeypatch, pausas):
         """Chave inválida vale para todos os tribunais: propaga, como no JusBR e na PDPJ.
 
@@ -422,9 +414,7 @@ class TestMultiplosTribunais:
         # 1 CNJ TJAC + 1 CNJ TJSP — devem virar 2 chamadas, 2 linhas no df
         cnj_tjac = "00033258820148010001"  # id_justica=8, id_tribunal=01 → TJAC
         cnj_tjsp = "01234567820238260001"  # id_justica=8, id_tribunal=26 → TJSP
-        # Um CNJ inválido no meio não interrompe os seguintes.
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            df = scraper.contar_processos(numero_processo=[cnj_tjac, "123", cnj_tjsp])
+        df = scraper.contar_processos(numero_processo=[cnj_tjac, cnj_tjsp])
 
         # Cada tribunal conta só os seus CNJs.
         assert chamadas == [

@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -109,7 +109,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         """
         self._consulta_publica.set_download_path(path)
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None] | str:
+    def cpopg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
@@ -184,7 +184,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,

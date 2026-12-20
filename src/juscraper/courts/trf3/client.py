@@ -21,7 +21,7 @@ fica em :mod:`.cjsg_download`, :mod:`.cjsg_parse` e :mod:`.cjsg_schemas`.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -95,7 +95,7 @@ class TRF3Scraper(PJeAPIScraper):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,
@@ -186,7 +186,7 @@ class TRF3Scraper(PJeAPIScraper):
 
     def cposg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,
