@@ -87,8 +87,9 @@ def pytest_make_parametrize_id(val, argname):
     """
     if _bytes_binarios(val):
         raise ValueError(
-            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que podem mudar "
-            "entre coletas e quebrar o xdist; dê um id legível com ids= ou pytest.param(id=...)."
+            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...): dê um id legível "
+            "com ids= ou pytest.param(id=...). Bytes gerados na coleta, como os do gzip.compress, mudam de uma "
+            "coleta para outra e quebram o xdist."
         )
 
 
