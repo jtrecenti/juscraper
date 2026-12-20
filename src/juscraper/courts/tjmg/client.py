@@ -1,7 +1,7 @@
 """Scraper for the Court of Justice of Minas Gerais (TJMG)."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar
 
 import numpy as np
@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.cnj import cnj_da_entrada
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
@@ -22,7 +22,7 @@ from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
-from .schemas import InputCJSGTJMG, InputCPOSGTJMG
+from .schemas import DIGITOS_TJMG, InputCJSGTJMG, InputCPOSGTJMG
 
 
 class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
@@ -246,7 +246,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
+    def _download_cposg(self, id_cnj: str | Iterable[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
         """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.
 
         O aviso de falhas abre com ``TJMGScraper.<metodo>`` e sai por
@@ -255,12 +255,11 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         ``retomada``, sai das linhas da pasta, depois que ela fecha.
         """
         try:
-            inp = InputCPOSGTJMG(id_cnj=id_cnj, **kwargs)
+            inp = InputCPOSGTJMG.model_validate({"id_cnj": id_cnj, **kwargs})
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
-        raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        numeros = [clean_cnj(c) for c in raw]
+        numeros = [cnj_da_entrada(c, DIGITOS_TJMG) for c in inp.id_cnj]
         if inp.retomada is None:
             return _cposg_download(
                 numeros,
@@ -284,7 +283,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
         return pasta
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict] | str:
+    def cposg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict] | str:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
         Veja :meth:`cposg` para os formatos de número aceitos e o
@@ -327,7 +326,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return tabela_da_retomada(raw, _cposg_parse, tribunal="TJMG", metodo="cposg")
 
-    def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
+    def cposg(self, id_cnj: str | Iterable[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
 
         Usa a consulta processual pública de 2a instância

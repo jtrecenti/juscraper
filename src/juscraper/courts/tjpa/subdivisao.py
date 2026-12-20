@@ -3,8 +3,11 @@
 O índice grava a data de julgamento que falta como 01/01/1970, e esse dia
 sozinho passa do teto: em 18/12/2026, sem termo, eram 118.505 decisões do
 Tribunal de Justiça e 136.100 das turmas recursais. A divisão por data não o
-parte; ele é baixado pelas listas de :func:`subdivisor`, que o restringem
-por origem, relator, órgão julgador colegiado e classe até cada pedaço caber.
+parte; ele é baixado pelas listas de :func:`subdivisor` (o gancho
+``listas_da_janela`` da busca), que o restringem por origem, relator, órgão
+julgador colegiado e classe até cada pedaço caber. A escolha do critério, o
+que fica fora dele e a conferência de cada lista contra a faceta são as de
+:mod:`juscraper.utils.facetas`, comuns com o eproc do TJSP.
 
 A contagem de cada pedaço vem das facetas da própria resposta
 (``data.facets``), que contam todas as decisões da busca, sem o teto, e pelos
@@ -16,12 +19,21 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import hashlib
+import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.utils.busca_com_teto import ForaDasListas, ListaDoIndice, PedirDaColeta, Subdivisao
+from juscraper.utils.busca_com_teto import (
+    ForaDasListas,
+    JanelaDaColeta,
+    ListaDoIndice,
+    ListasDaJanela,
+    SubdivisaoAnotada,
+)
+from juscraper.utils.facetas import Faceta, conferir_pedaco, escolher_faceta
 
 from .parse import RESPOSTA
 from .schemas import ORIGENS, InputCJSGTJPA
@@ -61,6 +73,8 @@ CRITERIOS = (
     _Criterio("orgao_julgador_colegiado", "orgaosJulgadores", 250),
     _Criterio("classe", "classes", 10, _nome_da_classe),
 )
+#: Os filtros que a subdivisão acrescenta à busca.
+_CAMPOS = ("origem", *(criterio.campo for criterio in CRITERIOS))
 
 
 @dataclass(frozen=True)
@@ -73,6 +87,37 @@ class Pedaco:
     filtros: InputCJSGTJPA
     contagem: int | None = None
     pagina: dict | None = None
+
+    def descrever(self, inp: InputCJSGTJPA, marca: str) -> str:
+        """O pedaço em JSON, para a pasta da retomada: os filtros acrescentados a ``inp``, a contagem e a ``marca``.
+
+        A contagem é a da faceta ou, no pedaço contado pela própria página
+        (a origem, o dia sem faceta que o parta), a dessa página: remontada,
+        a lista é conferida contra ela. ``marca`` é a das facetas do dia
+        (:func:`marca_das_facetas`).
+        """
+        contagem = self.contagem
+        if contagem is None and self.pagina is not None:
+            contagem = RESPOSTA.n_resultados(self.pagina)
+        dados = {"filtros": _acrescentados(inp, self.filtros), "contagem": contagem, "marca": marca}
+        return json.dumps(dados, ensure_ascii=False, sort_keys=True)
+
+    @classmethod
+    def ler(cls, do_dia: InputCJSGTJPA, descricao: str, marca: str) -> Pedaco | None:
+        """O pedaço gravado por :meth:`descrever`, sobre a busca do dia (``do_dia``).
+
+        ``None`` se a descrição não se lê ou se foi gravada com outra ``marca``: as facetas do dia mudaram, e os
+        pedaços de antes podem passar do teto ou deixar de fora relatores e órgãos novos.
+        """
+        try:
+            dados = json.loads(descricao)
+            filtros = {campo: valor for campo, valor in dados["filtros"].items() if campo in _CAMPOS}
+            contagem, gravada = dados["contagem"], dados["marca"]
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return None
+        if gravada != marca or (contagem is not None and not isinstance(contagem, int)):
+            return None
+        return cls(do_dia.model_copy(update=filtros), contagem)
 
 
 def pedacos_do_dia(
@@ -100,8 +145,7 @@ def pedacos_do_dia(
             mais frequentes): as decisões dos outros valores não entram em
             pedaço nenhum, e a coleta as põe no aviso do fim.
     """
-    data = dia.isoformat()
-    base = inp.model_copy(update={"data_julgamento_inicio": data, "data_julgamento_fim": data})
+    base = _do_dia(inp, dia)
     origens = base.origem or [ORIGENS[0]]
     if len(origens) == 1:
         raizes = [Pedaco(base, pagina=primeira)]
@@ -124,21 +168,20 @@ class _Subdivisao:
             yield pedaco
             return
         pagina = pedaco.pagina if pedaco.pagina is not None else self.pedir(pedaco.filtros)
-        escolha = _criterio(pedaco.filtros, (pagina.get("data") or {}).get("facets"))
-        if _contagem(pagina) < self.teto or escolha is None:
+        faceta = _faceta_que_parte(pedaco.filtros, (pagina.get("data") or {}).get("facets"))
+        if _contagem(pagina) < self.teto or faceta is None:
             yield dataclasses.replace(pedaco, pagina=pagina)
             return
-        criterio, valores, cheia = escolha
-        if (fora := _fora_dos_valores(pedaco.contagem, valores, cheia=cheia)) != 0:
+        if (fora := faceta.fora(pedaco.contagem)) != 0:
             yield ForaDasListas(_nome(self.inp, pedaco.filtros), fora)
-        for valor, contagem in valores.items():
-            yield from self.dividir(Pedaco(pedaco.filtros.model_copy(update={criterio.campo: valor}), contagem))
+        for valor, contagem in faceta.valores.items():
+            yield from self.dividir(Pedaco(pedaco.filtros.model_copy(update={faceta.campo: valor}), contagem))
 
 
 def subdivisor(
     inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int
-) -> Callable[[date, dict, PedirDaColeta[dict]], Subdivisao[dict]]:
-    """O gancho ``subdividir_dia`` da busca do TJPA: as listas dos :func:`pedacos_do_dia`.
+) -> Callable[[dict, JanelaDaColeta[dict]], ListasDaJanela[dict] | None]:
+    """O gancho ``listas_da_janela`` da busca do TJPA: as listas dos :func:`pedacos_do_dia`.
 
     Args:
         inp: Os filtros da busca.
@@ -146,46 +189,102 @@ def subdivisor(
         teto: Quantos resultados o portal entrega de uma busca.
 
     Returns:
-        ``subdividir_dia(dia, primeira, pedir)``, que devolve uma lista por
-            pedaço (:class:`ListaDoIndice`), com o nome dos filtros que a
-            subdivisão acrescentou, e o que ficou fora delas
-            (:class:`ForaDasListas`); a página 1 já baixada para contar o pedaço
-            não é pedida de novo, e ``pedir`` faz a contagem com a pausa da coleta.
+        ``listas_da_janela(primeira, janela)``: ``None`` fora do dia que
+            sozinho passa do teto (``janela.dia``); nele, uma lista por pedaço
+            (:class:`ListaDoIndice`), com o nome dos filtros que a subdivisão
+            acrescentou e a descrição (:meth:`Pedaco.descrever`), e o que ficou
+            fora delas (:class:`ForaDasListas`). A página 1 já baixada para
+            contar o pedaço não é pedida de novo, e ``janela.pedir`` faz a
+            contagem com a pausa da coleta. Com ``janela.anotada`` (a
+            retomada do dia já subdividido), as listas saem das descrições,
+            sem contar de novo.
 
     Raises:
-        PaginaInesperadaError: Quando a página 1 de uma lista contada pela
-            faceta vem vazia ou acima do teto: o portal ignorou o filtro, e a
-            lista repetiria o dia inteiro.
+        FacetaQueNaoFechaError: Quando a página 1 de uma lista contada pela
+            faceta vem vazia ou no teto: o portal ignorou o filtro, e a lista
+            repetiria o dia inteiro.
     """
+    def listas_da_janela(primeira: dict, janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict] | None:
+        if janela.dia is None:
+            return None
+        marca = marca_das_facetas(primeira)
+        lista = functools.partial(_lista, inp, pedir_pagina, teto, marca)
+        anotada = janela.anotada
+        if anotada is not None and (remontada := _remontar(inp, janela.dia, anotada, marca)) is not None:
+            return ListasDaJanela([lista(pedaco) for pedaco in remontada], anotada.fora)
 
-    def lista(pedaco: Pedaco) -> ListaDoIndice[dict]:
-        # Só os campos do pedaço: a página guardada sai da closure no primeiro pedido.
-        filtros, contagem, guardada = pedaco.filtros, pedaco.contagem, pedaco.pagina
-        nome = _nome(inp, filtros)
-
-        def buscar(pagina: int) -> dict:
-            nonlocal guardada
-            if pagina == 1 and guardada is not None:
-                resposta, guardada = guardada, None
-                return resposta
-            resposta = pedir_pagina(filtros, pagina)
-            if pagina == 1 and contagem is not None:
-                _conferir_filtro(nome, contagem, _contagem(resposta), teto)
-            return resposta
-
-        return ListaDoIndice(nome, buscar)
-
-    def subdividir_dia(dia: date, primeira: dict, pedir: PedirDaColeta[dict]) -> Subdivisao[dict]:
         def contar(filtros: InputCJSGTJPA) -> dict:
-            return pedir(functools.partial(pedir_pagina, filtros), 1)
+            return janela.pedir(functools.partial(pedir_pagina, filtros), 1)
 
-        itens = pedacos_do_dia(inp, dia, primeira, pedir=contar, teto=teto)
-        return Subdivisao(
+        itens = pedacos_do_dia(inp, janela.dia, primeira, pedir=contar, teto=teto)
+        return ListasDaJanela(
             [lista(item) for item in itens if isinstance(item, Pedaco)],
             [item for item in itens if isinstance(item, ForaDasListas)],
         )
 
-    return subdividir_dia
+    return listas_da_janela
+
+
+def _lista(
+    inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, marca: str, pedaco: Pedaco
+) -> ListaDoIndice[dict]:
+    """A lista do ``pedaco``, com o nome dos filtros que a subdivisão acrescentou a ``inp`` e a descrição.
+
+    A página 1 guardada no pedaço é devolvida uma vez, sem pedido; a pedida na
+    lista contada pela faceta abaixo do ``teto`` é conferida contra a contagem.
+    O pedaço que nenhum critério parte, contado no teto ou acima, volta no teto
+    (a contagem do portal para nele): remontado na retomada, sem a página
+    guardada, ele não é conferido.
+    """
+    # Só os campos do pedaço: a página guardada sai da closure no primeiro pedido.
+    filtros, contagem, guardada = pedaco.filtros, pedaco.contagem, pedaco.pagina
+    nome = _nome(inp, filtros)
+
+    def buscar(pagina: int) -> dict:
+        nonlocal guardada
+        if pagina == 1 and guardada is not None:
+            resposta, guardada = guardada, None
+            return resposta
+        resposta = pedir_pagina(filtros, pagina)
+        if pagina == 1 and contagem is not None and contagem < teto:
+            conferir_pedaco(repr(nome), contagem, _contagem(resposta), tribunal="TJPA", itens="decisões", teto=teto)
+        return resposta
+
+    return ListaDoIndice(nome, buscar, pedaco.descrever(inp, marca))
+
+
+def _remontar(inp: InputCJSGTJPA, dia: date, anotada: SubdivisaoAnotada, marca: str) -> list[Pedaco] | None:
+    """Os pedaços que a sessão anterior gravou; ``None`` (e o dia é contado de novo) se algum não se remonta.
+
+    A contagem do dia para no teto e não muda entre as sessões: a ``marca`` das facetas é o que mostra se o
+    índice do dia mudou.
+    """
+    do_dia = _do_dia(inp, dia)
+    pedacos = []
+    for descricao in anotada.descricoes:
+        if (pedaco := Pedaco.ler(do_dia, descricao, marca)) is None:
+            return None
+        pedacos.append(pedaco)
+    return pedacos
+
+
+def marca_das_facetas(primeira: dict) -> str:
+    """O resumo das facetas de :data:`CRITERIOS` na página 1 do dia: muda quando o índice do dia muda.
+
+    A contagem do dia para no teto; as facetas que partem o dia, não. As que não o partem ficam de fora: mudadas
+    sozinhas, elas não tornam velhos os pedaços gravados.
+    """
+    facetas = (primeira.get("data") or {}).get("facets")
+    if isinstance(facetas, dict):
+        facetas = {criterio.faceta: facetas.get(criterio.faceta) for criterio in CRITERIOS}
+    texto = json.dumps(facetas, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+
+
+def _do_dia(inp: InputCJSGTJPA, dia: date) -> InputCJSGTJPA:
+    """A busca de ``inp`` restrita ao ``dia``."""
+    data = dia.isoformat()
+    return inp.model_copy(update={"data_julgamento_inicio": data, "data_julgamento_fim": data})
 
 
 def _contagem(pagina: dict) -> int:
@@ -201,39 +300,25 @@ def _contagem(pagina: dict) -> int:
     return total
 
 
-def _conferir_filtro(nome: str, contagem: int, total: int, teto: int) -> None:
-    """Levanta se a lista contada pela faceta em ``contagem`` (abaixo do ``teto``) volta vazia ou acima dele.
+def _faceta_que_parte(filtros: InputCJSGTJPA, facetas: object) -> Faceta | None:
+    """A faceta de :data:`CRITERIOS` que parte o pedaço (:func:`~juscraper.utils.facetas.escolher_faceta`).
 
-    A igualdade seria estrita demais: o índice muda durante uma coleta longa.
-    """
-    if total >= teto or (total == 0 and contagem > 0):
-        raise PaginaInesperadaError(
-            f"TJPA: a lista {nome!r} do dia subdividido tinha {contagem} decisões na contagem do portal, e a "
-            f"busca com esse filtro voltou {total}: o portal deixou de aplicar o filtro.",
-            tribunal="TJPA",
-            etapa="contagem",
-            pagina=1,
-        )
-
-
-def _criterio(filtros: InputCJSGTJPA, facetas: object) -> tuple[_Criterio, dict[str, int], bool] | None:
-    """O critério que parte o pedaço, as contagens da faceta dele por valor do filtro e se ela chegou ao limite.
-
-    ``None`` sem faceta que parta.
+    A completa é a que não chegou ao limite de valores; sem ela, vale a
+    primeira cheia, e o que ela não alcança vai para o aviso. ``None`` sem
+    faceta que parta.
     """
     if not isinstance(facetas, dict):
         return None
-    candidatos: list[tuple[_Criterio, dict[str, int], bool]] = []
+    lidas = []
     for criterio in CRITERIOS:
         itens = [valor for valor in facetas.get(criterio.faceta) or [] if _valor_contado(valor)]
         valores: dict[str, int] = {}
         for item in itens:  # classes de códigos diferentes podem ter o mesmo nome, que é o que o filtro compara
             chave = criterio.valor(str(item["value"]))
             valores[chave] = valores.get(chave, 0) + item["count"]
-        if getattr(filtros, criterio.campo) is None and len(valores) > 1:
-            candidatos.append((criterio, valores, len(itens) >= criterio.limite))
-    # A primeira faceta que não chegou ao limite; sem ela, a primeira de todas.
-    return min(candidatos, key=lambda candidato: candidato[2]) if candidatos else None
+        lidas.append(Faceta(criterio.campo, valores, completa=len(itens) < criterio.limite))
+    usados = {criterio.campo for criterio in CRITERIOS if getattr(filtros, criterio.campo) is not None}
+    return escolher_faceta(lidas, usados)
 
 
 def _valor_contado(valor: object) -> bool:
@@ -243,23 +328,15 @@ def _valor_contado(valor: object) -> bool:
     )
 
 
-def _fora_dos_valores(contagem: int | None, valores: dict[str, int], *, cheia: bool) -> int | None:
-    """Quantas decisões do pedaço de ``contagem`` os ``valores`` da faceta não cobrem.
-
-    ``None`` quando não se sabe: sem a contagem do pedaço, a faceta ``cheia``
-    (no limite de valores) pode ter deixado outros de fora.
-    """
-    if contagem is not None:
-        return max(contagem - sum(valores.values()), 0)
-    return None if cheia else 0
-
-
 def _nome(inp: InputCJSGTJPA, filtros: InputCJSGTJPA) -> str:
     """Os filtros que a subdivisão acrescentou a ``inp``, como ``relator=X, classe=Y``; sem eles, o dia inteiro."""
-    campos = ("origem", *(criterio.campo for criterio in CRITERIOS))
-    partes = []
-    for campo in campos:
-        valor = getattr(filtros, campo)
-        if valor != getattr(inp, campo):
-            partes.append(f"{campo}={valor[0] if isinstance(valor, list) else valor}")
+    partes = [
+        f"{campo}={valor[0] if isinstance(valor, list) else valor}"
+        for campo, valor in _acrescentados(inp, filtros).items()
+    ]
     return ", ".join(partes) or "o dia inteiro"
+
+
+def _acrescentados(inp: InputCJSGTJPA, filtros: InputCJSGTJPA) -> dict[str, object]:
+    """Os campos de :data:`_CAMPOS` em que ``filtros`` difere de ``inp``: os que a subdivisão acrescentou."""
+    return {campo: getattr(filtros, campo) for campo in _CAMPOS if getattr(filtros, campo) != getattr(inp, campo)}

@@ -12,7 +12,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.celula import celula_vazia, texto_da_celula
+from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from ...core.parse_utils import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
@@ -107,7 +107,7 @@ def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
     numeros = df["numero_processo"] if "numero_processo" in df.columns else [None] * len(df)
     processos = [texto_da_celula(numero) or processo for numero, processo in zip(numeros, df["processo"], strict=True)]
     return [
-        f"processo {processo}, documento {documento}: {motivo}"
+        f"processo {rotulo_da_celula(processo)}, documento {documento}: {motivo}"
         for processo, documento, motivo in zip(
             processos,
             df["id_documento"] if "id_documento" in df.columns else [None] * len(df),
@@ -119,11 +119,11 @@ def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
 
 
 def falhas_de_processos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso das consultas por processo lidas da tabela (a da pasta da retomada)."""
+    """As entradas do aviso das consultas por processo lidas da tabela, com ou sem a pasta da retomada."""
     if df.empty:
         return []
     return [
-        f"processo {processo}: {motivo}"
+        f"processo {rotulo_da_celula(processo)}: {motivo}"
         for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
         if isinstance(motivo, str)
     ]

@@ -13,7 +13,7 @@ TJCE e TJSP); o TJSP acrescenta ``method``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Literal, Self
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
@@ -35,9 +35,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
-from ...schemas.lote import IdsDoLote, Recusa
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
 
 # Os defaults do cjpg moram aqui, no schema que os confere; o download os importa daqui.
@@ -318,19 +316,14 @@ class ConsultaPorCnjEsaj(CnjInputBase, RetomadaMixin):
     """``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e, no TJSP, ``cposg``).
 
     ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
-    de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
-    número sem 20 dígitos, ou que não é texto (a célula vazia), vira a linha
-    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
-    inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
-    colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
-    coleção levantam ``TypeError``.
+    de um DataFrame), guardada como lista (:data:`~juscraper.schemas.IdCnjDoLote`).
+    O número solto inválido levanta ``ValidationError``. Os itens da coleção não
+    são conferidos aqui: o número inválido, ou que não é texto (a célula
+    vazia), vira a linha ``entrada_invalida`` do lote, sem pedido, e os demais
+    seguem. A tabela inteira, um dicionário ou ``bytes`` (que se percorreriam
+    pelos nomes das colunas, pelas chaves ou pelos bytes) e o valor que não é
+    número nem coleção levantam ``TypeError``.
     """
-
-    id_cnj: Annotated[
-        list[Any],
-        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
-        ImpressaoNaIdentidade(),
-    ]
 
 
 class InputCPOPGDownloadEsaj(ConsultaPorCnjEsaj):

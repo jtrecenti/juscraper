@@ -13,7 +13,6 @@ import requests
 from pydantic import ValidationError
 from tqdm.auto import tqdm
 
-from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
     descrever_erro,
@@ -28,7 +27,7 @@ from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item
 from ...core.parse_utils import juntar_tabelas
-from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
+from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
     ColetaPorCursor,
     Paginas,
@@ -49,7 +48,7 @@ from .download import (
 )
 
 # Import mappings for tribunal and justice aliases.
-from .mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS
+from .mappings import TRIBUNAL_TO_ALIAS, alias_do_cnj
 from .paginacao import (
     _descrever_resposta_parcial,
     _falha_pagina,
@@ -81,39 +80,14 @@ logger = logging.getLogger(__name__)
 AliasSelection = tuple[str, str | list[str] | None]
 
 
-def _resolve_cnj_alias(numero_processo: str) -> tuple[str, str] | None:
-    """Resolve um CNJ para ``(alias, numero_limpo)`` ou emite o warning público."""
-    numero_limpo = clean_cnj(numero_processo)
-    if len(numero_limpo) != 20:
-        avisar(
-            f"CNJ inválido: {numero_processo!r} (após limpeza tem {len(numero_limpo)} "
-            "dígitos, deveria ter 20). Processo será ignorado.",
-            UserWarning,
-        )
-        return None
-    id_justica = numero_limpo[13]
-    id_tribunal = numero_limpo[14:16]
-    alias = ID_JUSTICA_TRIBUNAL_TO_ALIAS.get((id_justica, id_tribunal))
-    if alias is not None:
-        return alias, numero_limpo
-    avisar(
-        f"CNJ {numero_processo!r}: tribunal não mapeado no DataJud "
-        f"(id_justica={id_justica}, id_tribunal={id_tribunal}). Processo será ignorado.",
-        UserWarning,
-    )
-    return None
-
-
 def _group_cnjs_by_alias(numero_processo: str | list[str]) -> list[AliasSelection]:
-    """Agrupa CNJs válidos pelo índice Elasticsearch correspondente."""
+    """Agrupa os CNJs, limpos, pelo índice Elasticsearch; o schema já recusou o número inválido ou sem alias."""
     processos_por_alias: dict[str, list[str]] = defaultdict(list)
     numeros = [numero_processo] if isinstance(numero_processo, str) else numero_processo
     for numero in numeros:
-        resolved = _resolve_cnj_alias(numero)
-        if resolved is None:
-            continue
-        alias, numero_limpo = resolved
-        processos_por_alias[alias].append(numero_limpo)
+        alias = alias_do_cnj(numero)
+        if alias is not None:  # o schema garante; a guarda é para o mypy
+            processos_por_alias[alias].append(clean_cnj(numero))
     return list(processos_por_alias.items())
 
 
@@ -424,6 +398,7 @@ class DatajudScraper(HTTPScraper):
 
                 * ``numero_processo`` (str | list[str] | None): CNJ ou lista
                   de CNJs; sem ``tribunal``, o índice vem dos dígitos do CNJ.
+                  O número inválido, ou sem alias, levanta ``ValidationError``.
                 * ``tribunal`` (str | None): Sigla do tribunal (``"TJSP"``).
                 * ``ano_ajuizamento`` (int | None): Ano de ajuizamento.
                 * ``classe`` (str | None): Código da classe processual CNJ.
@@ -474,7 +449,9 @@ class DatajudScraper(HTTPScraper):
                 quando ``query`` coexiste com filtros amigáveis, ou
                 quando um nome em ``tipos_movimentacao`` não está mapeado,
                 quando nem ``tribunal`` nem ``numero_processo`` são
-                informados, ou quando a sigla não tem alias mapeado.
+                informados, quando a sigla não tem alias mapeado, ou quando
+                ``numero_processo`` tem número inválido ou, sem ``tribunal``,
+                número sem alias.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -591,8 +568,10 @@ class DatajudScraper(HTTPScraper):
                 * ``numero_processo`` (str | list[str] | None): CNJ formatado ou
                   lista de CNJs. Quando informado sem ``tribunal``, o alias-
                   índice é inferido pelos dígitos ``id_justica`` (pos. 14) +
-                  ``id_tribunal`` (pos. 15-16). CNJs inválidos ou não
-                  mapeados emitem ``UserWarning`` e são ignorados.
+                  ``id_tribunal`` (pos. 15-16). O número inválido (sem 20
+                  dígitos, com letras, em branco), solto ou na lista, e, sem
+                  ``tribunal``, o número sem alias levantam
+                  ``ValidationError``, sem pedido.
                 * ``tribunal`` (str | None): Sigla do tribunal (ex.: ``"TJSP"``,
                   ``"TRT2"``, ``"TRE-SP"``). Mutuamente exclusivo com
                   inferência via ``numero_processo``.
@@ -678,8 +657,9 @@ class DatajudScraper(HTTPScraper):
                 ``data_ajuizamento_*``, quando ``query`` coexiste com
                 filtros amigáveis, quando um nome em ``tipos_movimentacao``
                 não está mapeado, quando nem ``tribunal`` nem
-                ``numero_processo`` são informados, ou quando a sigla não tem
-                alias mapeado.
+                ``numero_processo`` são informados, quando a sigla não tem
+                alias mapeado, ou quando ``numero_processo`` tem número
+                inválido ou, sem ``tribunal``, número sem alias.
             ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
                 impedir a conclusão da coleta. ``erro.resultado`` contém os
                 registros preservados e ``erro.falhas`` contém as causas. O

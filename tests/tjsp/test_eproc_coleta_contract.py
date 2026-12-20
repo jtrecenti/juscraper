@@ -18,8 +18,9 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjsp.eproc import coleta as modulo
 from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
-from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc, FacetaQueNaoFechaError, agrupar
+from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc, agrupar
 from juscraper.courts.tjsp.eproc.parse import CAMPOS_DA_DIVISAO, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_tabela
+from juscraper.utils.facetas import FacetaQueNaoFechaError
 
 DIA = date(2026, 12, 1)
 
