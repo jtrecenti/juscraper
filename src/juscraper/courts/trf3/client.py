@@ -1,28 +1,13 @@
 """Raspador do Tribunal Regional Federal da 3ª Região (TRF3).
 
-Consulta processual pública do PJe do TRF3, pela API JSON que a aplicação
-``pje1g-consultapublica.trf3.jus.br`` (1º grau) e
-``pje2g-consultapublica.trf3.jus.br`` (2º grau) consome. O endereço JSF antigo
-(``pje1g.trf3.jus.br/pje/ConsultaPublica/listView.seam``) chegou a redirecionar
-para essa aplicação, por isso o TRF3 deixou a família ``_trf``, que segue
-servindo TRF5 e TJPE. O fluxo da consulta é o da família
-:mod:`juscraper.courts._pje_api`, que o TRF1 também usa; as instalações do
-TRF3 ficam em :mod:`juscraper.courts.trf3.download`. As requisições à consulta passam pelo
-``curl_cffi`` com TLS do Chrome (extra ``juscraper[tls]``,
-:mod:`juscraper.core.tls_navegador`).
-
-``cjsg`` pesquisa jurisprudência em ``web.trf3.jus.br/jurisprudencia``, uma
-aplicação ASP.NET separada do PJe, também atrás do Akamai. Não usa a sessão
-da consulta processual: cada busca abre a sua ``requests.Session`` com
-cabeçalhos próprios e, com o extra ``juscraper[tls]`` instalado, o mesmo
-transporte com TLS do Chrome. Do raspador usa o retry de ``HTTPScraper``, o
-``sleep_time`` do construtor e o perfil HTTP ``perfis_http["cjsg"]``. O código
-fica em :mod:`.cjsg_download`, :mod:`.cjsg_parse` e :mod:`.cjsg_schemas`.
+``cpopg`` e ``cposg`` usam a API JSON da consulta pública do PJe (família
+:mod:`juscraper.courts._pje_api`, com o TRF1). ``cjsg`` pesquisa
+``web.trf3.jus.br/jurisprudencia``, aplicação separada, com sessão própria a
+cada busca (:mod:`.cjsg_download`).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from pathlib import Path
+from collections.abc import Mapping
 from typing import Any, ClassVar
 
 import numpy as np
@@ -72,9 +57,9 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
 class TRF3Scraper(PJeAPIScraper):
     """Raspador do TRF3: consulta pública do PJe (1º e 2º grau) e jurisprudência.
 
-    ``cpopg`` e ``cposg`` consultam a API JSON da consulta pública do PJe.
-    ``cjsg`` pesquisa ``web.trf3.jus.br/jurisprudencia``, sistema separado com
-    sessão própria.
+    ``cpopg`` e ``cposg`` exigem o extra ``juscraper[tls]``: o Akamai só
+    responde a TLS de navegador. Em 15/11/2026, a API do 1º grau respondia 403
+    a qualquer cliente, e o ``cpopg`` saía ``bloqueio_anti_bot``.
 
     Perfis HTTP ajustáveis com ``politica=``: ``"api"`` (busca e detalhe,
     timeout de leitura de 20 s, 4 tentativas), ``"documento"`` (PDF das
@@ -93,158 +78,6 @@ class TRF3Scraper(PJeAPIScraper):
     INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF3
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
 
-    def cpopg(
-        self,
-        id_cnj: str | Iterable[str],
-        *,
-        download_pecas: bool = False,
-        diretorio: str | Path | None = None,
-        **kwargs: Any,
-    ) -> pd.DataFrame:
-        """Consulta processos de 1º grau na consulta pública do PJe do TRF3.
-
-        Exige o extra ``juscraper[tls]``. Limitação conhecida: em 15/11/2026 a
-        API do 1º grau respondia 403 do Akamai a qualquer cliente, inclusive
-        navegadores, e o ``cpopg`` saía ``bloqueio_anti_bot`` no primeiro
-        pedido. O :meth:`cposg` não tinha esse bloqueio.
-
-        Args:
-            id_cnj: CNJ único ou lista, com ou sem máscara.
-            download_pecas: Se ``True``, baixa o PDF de cada documento listado
-                no processo, logo depois dos dados do processo. Só por nome.
-                Default ``False``.
-            diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
-                Quando omitido, usa ``download_path`` do construtor. Só tem
-                efeito com ``download_pecas=True``.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada CNJ vai para ela assim que consultado, e
-                  repetir a chamada com os mesmos CNJs e a mesma pasta
-                  consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
-
-        Returns:
-            DataFrame com uma linha por CNJ e as colunas ``id_cnj``,
-                ``processo``, ``classe``, ``assunto``, ``data_distribuicao``
-                (``DD/MM/AAAA``), ``orgao_julgador``, ``orgao_julgador_colegiado``,
-                ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-                ``polo_passivo``, ``outros_interessados``, ``movimentacoes``,
-                ``documentos`` e ``motivo_falha``. Com ``download_pecas=True``,
-                ganha ``pecas``, a lista de caminhos gravados, e
-                ``pecas_falhas``, as peças que não puderam ser baixadas, cada
-                uma como ``{"id": <id da peça>, "motivo_falha": <motivo>}``; as
-                falhas de peça saem num ``UserWarning`` próprio ao fim e não
-                mudam ``motivo_falha`` do processo, salvo o bloqueio anti-bot
-                (abaixo).
-
-                ``motivo_falha`` é ``None`` quando a consulta respondeu,
-                inclusive para o CNJ que a consulta pública não devolve
-                (inexistente ou em segredo de justiça), que sai como linha só
-                com ``id_cnj``. Quando a consulta de um CNJ falha, a linha sai
-                só com ``id_cnj`` e o motivo, no vocabulário de
-                :data:`juscraper.core.failures.MOTIVOS_FALHA` (erro HTTP ou de
-                rede na busca ou em ``/dados`` depois das tentativas;
-                ``resposta_inesperada`` para resposta fora do formato
-                esperado), e o lote segue. As falhas entram num único
-                ``UserWarning`` ao fim
-                (:class:`~juscraper.core.exceptions.BloqueioAntiBotWarning`
-                quando há bloqueio anti-bot).
-
-                Um bloqueio do Akamai vale para a sessão inteira: o lote para
-                no CNJ bloqueado, sem novos pedidos, e ele e os seguintes saem
-                com ``bloqueio_anti_bot``. As linhas anteriores são
-                preservadas, com as peças já gravadas. O processo bloqueado
-                nas peças sai com os dados lidos, as peças já gravadas e
-                ``bloqueio_anti_bot``; a bloqueada e as seguintes entram em
-                ``pecas_falhas``. Aguarde alguns minutos ou troque de IP e peça
-                de novo só as linhas com ``motivo_falha``. Um erro ao gravar
-                uma peça (disco cheio, sem permissão) para as peças daquele
-                processo do mesmo jeito, com ``erro_de_gravacao``, e o lote
-                segue.
-
-        Raises:
-            TypeError: Kwarg desconhecido.
-            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
-                instalado.
-
-        Avisos:
-            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
-            consulta segue, sem as peças.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> trf3 = jus.scraper("trf3")
-            >>> df = trf3.cpopg("0000000-00.0000.0.00.0000")
-
-        See Also:
-            :class:`InputCpopgTRF3`: schema dos argumentos aceitos.
-        """
-        return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
-
-    def cposg(
-        self,
-        id_cnj: str | Iterable[str],
-        *,
-        download_pecas: bool = False,
-        diretorio: str | Path | None = None,
-        **kwargs: Any,
-    ) -> pd.DataFrame:
-        """Consulta processos de 2º grau na consulta pública do PJe do TRF3.
-
-        O CNJ do recurso costuma ser o mesmo do processo de origem; a consulta
-        de 2º grau devolve o recurso (apelação, agravo, remessa) que tramita
-        no tribunal com esse número. Se a busca devolver mais de um processo
-        com o número pedido, só o primeiro é consultado, e o logger
-        ``juscraper.trf3`` avisa quantos a busca devolveu; nas consultas
-        observadas a busca devolveu no máximo um. Exige o extra
-        ``juscraper[tls]``.
-
-        Args:
-            id_cnj: CNJ único ou lista, com ou sem máscara.
-            download_pecas: Se ``True``, baixa o PDF de cada documento listado
-                no processo, logo depois dos dados do processo. Só por nome.
-                Default ``False``.
-            diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
-                Quando omitido, usa ``download_path`` do construtor. Só tem
-                efeito com ``download_pecas=True``.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada CNJ vai para ela assim que consultado, e
-                  repetir a chamada com os mesmos CNJs e a mesma pasta
-                  consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
-
-        Returns:
-            DataFrame com as mesmas colunas e o mesmo tratamento de falhas de
-                :meth:`cpopg`. No 2º grau, ``orgao_julgador_colegiado`` traz a
-                turma, e o CNJ sem recurso no 2º grau sai como linha só com
-                ``id_cnj`` e ``motivo_falha`` ``None``.
-
-        Raises:
-            TypeError: Kwarg desconhecido.
-            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
-                instalado.
-
-        Avisos:
-            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
-            consulta segue, sem as peças.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> trf3 = jus.scraper("trf3")
-            >>> df = trf3.cposg("0000000-00.0000.0.00.0000")
-
-        See Also:
-            :class:`InputCposgTRF3`: schema dos argumentos aceitos.
-        """
-        return self._consulta("cposg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
-
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -253,19 +86,10 @@ class TRF3Scraper(PJeAPIScraper):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência no portal do TRF3 (``web.trf3.jus.br/jurisprudencia``).
 
-        Cada chamada abre uma sessão própria no portal, executa a busca e lê
-        a lista resumida, que já traz ementa e inteiro teor de cada documento.
-        Custa três requisições fixas (abertura da aba, ``POST`` da busca e
-        ``GET`` do redirect que traz a página 1) e uma por página adicional,
-        com ``sleep_time`` entre páginas.
-
-        Com o extra ``juscraper[tls]`` instalado, as requisições saem com o
-        TLS do Chrome, como no :meth:`cpopg`. Instale o extra: sem ele, a
-        busca usa o ``requests``, que o Akamai do portal deixou sem resposta
-        até o timeout de IP de datacenter (15/11/2026) e também de IP
-        residencial (09/12/2026). O extra não é exigido, porque de outra rede
-        o ``requests`` pode passar; o timeout da abertura da busca sem ele
-        traz uma nota com a instalação.
+        A lista resumida já traz ementa e inteiro teor; a busca custa três
+        requisições e mais uma por página. Instale o extra ``juscraper[tls]``:
+        sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
+        resposta até o timeout.
 
         Args:
             pesquisa: Texto da pesquisa livre, com os operadores do
@@ -349,46 +173,27 @@ class TRF3Scraper(PJeAPIScraper):
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
-            TypeError: Quando todos os erros são kwargs desconhecidos.
-            ValidationError: Para os demais erros do schema (base ou
-                ``tamanho_pagina`` fora do domínio, data inválida,
-                ``sistema_interamericano`` sem letra nem número).
-            ValueError: Datas de julgamento e de publicação juntas; filtro que o
-                formulário da base não tem; nenhum critério;
-                ``orgao_julgador`` que corresponde a mais de uma opção do
-                formulário (a mensagem lista os nomes indexados que
-                desfazem a ambiguidade); com ``paginas=None``, primeira
-                página com documentos e total de resultados ilegível.
-            BotChallengeBlockedError: A Akamai bloqueou o IP (HTTP 403
-                ``Access Denied``).
-            requests.Timeout: O portal não respondeu depois das tentativas
-                do perfil ``"cjsg"``. Sem o extra ``juscraper[tls]``, o
-                timeout da abertura da busca traz uma nota que manda
-                instalá-lo.
-            RuntimeError: O portal devolveu a página de sessão expirada, ou
-                respondeu 200 com uma página que não é a lista de resultados
-                (formulário de busca, manutenção), na primeira página ou nas
-                seguintes; ou, da página 2 em diante, com o aviso de nenhum
-                resultado quando a primeira página informou total maior que
-                zero, ou com os mesmos documentos de uma página anterior (o
-                portal ignorou o número da página). É
-                :class:`~juscraper.core.exceptions.PaginaInesperadaError`,
-                subclasse de ``RuntimeError``; com outra página pedida já
-                baixada, vem dentro do ``ColetaParcialError``. Busca sem resultados não é
-                erro: devolve DataFrame vazio.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro com valor inválido.
+            ValueError: Datas de julgamento e de publicação juntas, filtro que a
+                base não tem, nenhum critério ou ``orgao_julgador`` que casa
+                com mais de uma opção.
+            BotChallengeBlockedError: O Akamai bloqueou o IP (HTTP 403).
+            requests.Timeout: O portal não respondeu depois das tentativas.
+            PaginaInesperadaError: O portal devolveu a sessão expirada, outra
+                página no lugar da lista ou uma página repetida. Busca sem
+                resultados devolve DataFrame vazio.
+            ColetaParcialError: Falha depois de alguma página baixada; traz as
+                páginas já lidas.
 
         Returns:
-            Uma linha por documento, com ``processo``,
-                ``classe``, ``orgao_julgador``, ``relator``, ``relator_acordao``,
-                ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``
-                (``DJEN``, ``Intimação via sistema``, ``e-DJF3 Judicial 1``...),
+            Uma linha por documento, com ``processo``, ``classe``,
+                ``orgao_julgador``, ``relator``, ``relator_acordao``,
+                ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``,
                 ``ementa`` (nas monocráticas, o texto da decisão), ``base``,
-                ``url_inteiro_teor`` (íntegra do acórdão no site do TRF3; vazio
-                nas monocráticas) e ``inteiro_teor`` (texto completo). Em parte
-                dos acórdãos antigos das Turmas Recursais, ``ementa`` vem nula
-                porque o portal manda o bloco da ementa vazio; ``inteiro_teor``
-                vem preenchido. Na medição, com "medicamento", foram nulas todas
-                as ementas de 2013 e 2014 e parte das de 2011.
+                ``url_inteiro_teor`` (vazio nas monocráticas) e
+                ``inteiro_teor``. Parte dos acórdãos antigos das Turmas
+                Recursais vem sem ementa, que o portal manda vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -411,7 +216,7 @@ class TRF3Scraper(PJeAPIScraper):
     ) -> list[str] | str:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`.
 
         Returns:
             HTML de cada página baixada, na ordem pedida; com ``retomada``, a
