@@ -73,6 +73,8 @@ OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", 
 # 50; ``classe_judicial=Apelação Cível`` deu 12.926, sem filtrar. No
 # ``turma_recursal_legado``, ``classe_processo=Embargos de Declaração`` deu 34,
 # todos da classe. As colunas de cada core estao em ``tjes.parse._CAMPOS_POR_CORE``.
+# O download escreve cada filtro na ``q`` (``tjes.download._clausula_do_filtro``),
+# e nao no parametro do campo, que o servidor apara antes de comparar.
 _CAMPOS_PJE = {
     "relator": "magistrado",
     "orgao_julgador": "orgao_julgador",
@@ -111,6 +113,15 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     classe: str | None = None
     assunto: str | None = None
     tamanho_pagina: TamanhoPagina = 20
+
+    @field_validator(
+        "relator", "orgao_julgador", "classe", "assunto", "jurisdicao", "comarca", mode="before", check_fields=False
+    )
+    @classmethod
+    def _nome_aparado(cls, valor: object) -> object:
+        # Em branco é o mesmo que sem o filtro; o download pede o nome com e sem
+        # espaço nas pontas (``tjes.download._clausula_do_filtro``).
+        return valor.strip() or None if isinstance(valor, str) else valor
 
 
 class InputCJSGTJES(_InputFiltrosTJES):
