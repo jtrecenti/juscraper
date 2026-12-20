@@ -67,6 +67,19 @@ def main() -> None:
         session, dest, "habeas corpus", 1, "processo_sufixo_sc.html",
         data_julgamento_inicio="12/12/2006", data_julgamento_fim="19/12/2006",
     )
+    capturar_dia_sem_julgamento(session, dest)
+
+
+def capturar_dia_sem_julgamento(session: requests.Session, dest) -> None:
+    """Grava ``dia_1900_sem_julgamento.html``: a página 1 do julgamento em 01/01/1900, sem termo.
+
+    É como o portal grava o julgamento que falta (29 decisões de turmas
+    recursais em 20/12/2026, de processos de 2009 a 2013).
+    """
+    _capture(
+        session, dest, "", 1, "dia_1900_sem_julgamento.html",
+        data_julgamento_inicio="01/01/1900", data_julgamento_fim="01/01/1900",
+    )
 
 
 if __name__ == "__main__":

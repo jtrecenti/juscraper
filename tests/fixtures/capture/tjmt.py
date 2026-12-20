@@ -145,6 +145,27 @@ def main() -> None:
         "no_results.json",
         quantidade=1,
     )
+    capturar_publicacao_sem_data(session, dest)
+
+
+def capturar_publicacao_sem_data(session: requests.Session, dest) -> None:
+    """Grava ``monocraticas_publicacao_0001.json``: monocráticas com ``dataPublicacao`` 0001-01-01.
+
+    É como a API grava a publicação que falta (2.620 monocráticas sem termo em
+    29/11/2026); o filtro de publicação no próprio dia as alcança.
+    """
+    _capture(
+        session,
+        dest,
+        "",
+        1,
+        "monocraticas_publicacao_0001.json",
+        tipo_consulta="DecisaoMonocratica",
+        quantidade=3,
+        data_publicacao_inicio="0001-01-01",
+        data_publicacao_fim="0001-01-01",
+        truncar=True,
+    )
 
 
 if __name__ == "__main__":

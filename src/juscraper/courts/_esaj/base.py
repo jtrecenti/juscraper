@@ -400,7 +400,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
                 :class:`OutputCJSGEsaj` — ``processo``, ``ementa``, ``relator``
                 via mixin, ``data_publicacao`` via mixin, ``cd_acordao``,
                 ``cd_foro``); ``int`` com o total de resultados quando
-                ``count_only=True``.
+                ``count_only=True``. ``data_julgamento`` e ``data_publicacao``
+                saem vazias quando o eSAJ grava 30/12/1899, a data que ele
+                põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

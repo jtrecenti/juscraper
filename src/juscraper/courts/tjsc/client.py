@@ -85,7 +85,9 @@ class TJSCScraper(CjsgComDiretorioScraper[InputCJSGTJSC]):
                 fica vazia nessas linhas.
 
         Returns:
-            DataFrame com as decisões.
+            DataFrame com as decisões. ``data_julgamento`` sai vazia quando
+                o portal grava 01/01/1900, a data que ele põe no lugar da que
+                falta.
 
         Examples: Exemplo
             >>> import juscraper as jus
