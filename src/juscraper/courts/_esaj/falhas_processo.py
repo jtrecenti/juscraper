@@ -293,8 +293,9 @@ def registrar_falhas(pasta: Path, pedidos: list, falhas: dict) -> None:
 
     Os CNJs ``pedidos``, como vieram do usuário, saem do registro antes de as ``falhas`` entrarem: o
     processo baixado agora não guarda a falha de um download anterior na
-    mesma pasta. A entrada que não é texto (``None``, número) entra como
-    ``str``, a única chave que o JSON guarda. Registro vazio apaga o arquivo;
+    mesma pasta. A entrada que não é texto entra como ``str``, a única
+    chave que o JSON guarda (o número ``123`` como ``"123"``, a célula vazia como
+    ``""``: :func:`chave_do_registro`). Registro vazio apaga o arquivo;
     o arquivo é trocado de uma vez (:func:`~juscraper.core.download.gravar_textos`),
     e um download interrompido não o deixa pela metade.
     """

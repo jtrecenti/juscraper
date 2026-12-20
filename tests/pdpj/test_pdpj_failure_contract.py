@@ -299,6 +299,22 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate
+def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(metodo):
+    """O aviso sai das linhas: antes, sem ``retomada``, saía da lista montada na consulta, sem o processo pulado."""
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{OUTRO}{sufixo}", body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{OUTRO}"))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        getattr(_mk_scraper(), metodo)([OUTRO, PROC, None])
+
+    texto = " ".join(str(aviso.message) for aviso in avisos)
+    assert "3 consulta(s) de processo falharam" in texto
+    assert f"processo {PROC}: bloqueio_anti_bot" in texto
+    assert "processo (vazio): entrada_invalida" in texto
+
+
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
 def test_401_leva_na_nota_o_numero_que_o_laco_recusou_antes(metodo):
     """O número recusado pelo laço comum (``recusa_anotada``) entra na nota no lugar dele; o de depois, não.
 

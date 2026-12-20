@@ -18,7 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import celula_vazia, texto_da_celula
+from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -288,9 +288,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         resolver, sai como ``ColetaParcialError``. O destino de cada falha sai da matriz de falhas
         (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
-        o aviso sai das linhas dela. O número inválido sai ``entrada_invalida``
-        no laço comum, sem pedido nem espera, e entra no aviso e na nota no
-        lugar dele (``recusa_anotada``).
+        o aviso sai das linhas, com ou sem a pasta. O número inválido sai
+        ``entrada_invalida`` no laço comum, sem pedido nem espera, e entra na
+        nota no lugar dele (``recusa_anotada``).
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
@@ -310,9 +310,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
-        if inp.retomada is not None:
-            falhas = falhas_de_processos(df)
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
+        # O aviso sai das linhas, com ou sem a pasta: a lista ``falhas`` é a da nota, e não tem os processos
+        # que o encerramento do lote deixou sem pedido.
+        avisar_falhas(falhas_de_processos(df), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return df
 
     @staticmethod
@@ -976,7 +976,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if sem_arquivo(row):
             return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
-        descricao = f"processo {numero_processo}, documento {id_documento}"
+        descricao = f"processo {rotulo_da_celula(numero_processo)}, documento {id_documento}"
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
