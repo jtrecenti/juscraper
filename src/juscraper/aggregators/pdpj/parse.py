@@ -1,10 +1,4 @@
-"""Funcoes de parse para o agregador PDPJ.
-
-A API responde com JSON ja estruturado — o trabalho deste modulo e
-adicionar a coluna pivot ``processo`` com o CNJ pesquisado e achatar os
-campos aninhados. A limpeza do texto de documento fica em
-:func:`juscraper.core.parse_utils.clean_document_text`.
-"""
+"""Converte respostas do PDPJ em linhas e conserva o CNJ consultado na coluna ``processo``."""
 from __future__ import annotations
 
 import logging
@@ -18,12 +12,7 @@ def build_processo_row(
     detalhe: dict[str, Any],
     cnj_pesquisado: str,
 ) -> dict[str, Any]:
-    """Constroi uma linha do DataFrame de :meth:`PdpjScraper.cpopg`.
-
-    Mantem o JSON completo em ``detalhes`` para os campos auxiliares e
-    extrai o que e mais usado (``numeroProcesso``, ``siglaTribunal``,
-    ``segmentoJustica``, ``dataHoraAtualizacao``) para colunas top-level.
-    """
+    """Extrai as colunas de :meth:`PdpjScraper.cpopg` e preserva o JSON completo em ``detalhes``."""
     return {
         "processo": cnj_pesquisado,
         "numero_processo": detalhe.get("numeroProcesso"),
@@ -40,13 +29,7 @@ def build_documento_rows(
     json_data: dict[str, Any] | None,
     cnj_pesquisado: str,
 ) -> list[dict[str, Any]]:
-    """Cada documento da resposta vira uma linha do DataFrame.
-
-    A API embute a lista em ``documentos``; o restante do JSON descreve
-    o processo. O achatamento de cada documento fica em
-    :func:`_document_to_row`, o mesmo do caminho do ``cpopg`` em
-    :meth:`PdpjScraper.download_documents`.
-    """
+    """Converte cada item de ``documentos`` com :func:`_document_to_row`."""
     if not json_data:
         return []
     numero_processo = json_data.get("numeroProcesso")
@@ -122,12 +105,7 @@ def build_parte_rows(
 def parse_pesquisa_response(
     json_data: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], list[Any] | None, int | None]:
-    """Extrai (linhas, ``searchAfter``, total) do JSON de ``/processos``.
-
-    Cada elemento de ``content`` vira uma linha bruta — o caller decide
-    o shape final do DataFrame (varios cnj's na mesma chamada).
-    ``fetch_pesquisa`` garante ``content`` como lista.
-    """
+    """Devolve uma linha por objeto de ``content``, o cursor ``searchAfter`` e o total informado."""
     if not json_data:
         return [], None, None
     content = json_data.get("content") or []
@@ -170,13 +148,7 @@ def _document_to_row(
     process: object,
     process_number: object,
 ) -> dict[str, Any] | None:
-    """Achata um documento PDPJ bem-formado numa linha de DataFrame.
-
-    Fonte unica das colunas de documento: serve a :meth:`PdpjScraper.documentos`
-    (via :func:`build_documento_rows`) e a :meth:`PdpjScraper.download_documents`
-    quando ``base_df`` vem de :meth:`PdpjScraper.cpopg`. Item que nao e objeto
-    devolve ``None`` e o caller o pula.
-    """
+    """Converte um documento de ``documentos`` ou ``cpopg`` na mesma linha. Ignora itens que não são objetos."""
     if not isinstance(document, dict):
         return None
     file_data = document.get("arquivo") or {}
