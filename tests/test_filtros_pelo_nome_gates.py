@@ -28,16 +28,12 @@ O filtro de nome de valor único (``str``) fica fora: o portal aceita um só.
 from __future__ import annotations
 
 import ast
-import re
 
 import pytest
-from pydantic import BaseModel
-from pydantic.functional_validators import WrapValidator
 
 from juscraper.schemas import SemItemVazio
-from tests._ast_do_pacote import achados_nos_raspadores, fora_das_excecoes, nome_de, nos_com_escopo, nos_da_arvore
-from tests.schemas._registro import resolve, schemas_mapeados
-from tests.schemas.test_filtro_de_lista_sem_item_vazio import _tem_lista, _tem_str, _tipos_de_entrada
+from tests._ast_do_pacote import achados_nos_raspadores, importa_modulo, nome_de, nos_com_escopo, nos_da_arvore
+from tests.schemas.test_filtro_de_lista_sem_item_vazio import CAMPOS_DE_LISTA, _tem_str, _tipos_de_entrada
 
 #: Usos de ``chave_de_comparacao`` em raspadores que não resolvem nome de opção:
 #: ``(caminho relativo a src/juscraper, escopo) -> motivo``.
@@ -46,7 +42,7 @@ PERMITIDOS: dict[tuple[str, str], str] = {
         "a chave do órgão (com a troca de '1a. seção'), passada a Opcoes por chave="
     ),
     ("courts/trf3/cjsg_schemas.py", "_caso_com_letra_ou_numero"): (
-        "recusa no schema o trecho sem chave, que Opcoes(por_trecho=True) acharia em toda opção"
+        "recusa no schema, antes do formulário, o trecho sem letra nem número"
     ),
     ("courts/tjrs/schemas.py", "InputCJSGTJRS._normalizar_secao"): (
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
@@ -69,15 +65,11 @@ SO_LISTA: dict[str, str] = {
 }
 
 _RESOLVEDOR = frozenset({"chave_de_comparacao", "get_close_matches", "difflib"})
-_JULGAMENTO = re.compile(r"^data_julgamento_")
-_PUBLICACAO = re.compile(r"^data_publicacao_")
 
 
 def _uso_de_resolvedor(no: ast.AST) -> str | None:
     """``"difflib"`` no import dele; o nome de :data:`_RESOLVEDOR` lido em ``no``; ``None`` no resto."""
-    if isinstance(no, ast.Import) and any(alias.name == "difflib" for alias in no.names):
-        return "difflib"
-    if isinstance(no, ast.ImportFrom) and no.module == "difflib":
+    if importa_modulo(no, "difflib"):
         return "difflib"
     if isinstance(no, (ast.Name, ast.Attribute)) and nome_de(no) in _RESOLVEDOR:
         return nome_de(no)
@@ -93,7 +85,7 @@ def resolvedores(arvore: ast.Module) -> list[tuple[int, str, str]]:
     return [
         (no.lineno, escopo, nome)
         for escopo, no, _ in nos_com_escopo(arvore)
-        if (nome := _uso_de_resolvedor(no)) is not None and isinstance(no, ast.stmt | ast.expr)
+        if isinstance(no, ast.stmt | ast.expr) and (nome := _uso_de_resolvedor(no)) is not None
     ]
 
 
@@ -102,9 +94,9 @@ def _datas_lidas(no: ast.AST, nomes: dict[str, set[str]]) -> set[str]:
     lidas: set[str] = set()
     for filho in ast.walk(no):
         if isinstance(filho, ast.Attribute):
-            if _JULGAMENTO.match(filho.attr):
+            if filho.attr.startswith("data_julgamento_"):
                 lidas.add("julgamento")
-            if _PUBLICACAO.match(filho.attr):
+            if filho.attr.startswith("data_publicacao_"):
                 lidas.add("publicacao")
         elif isinstance(filho, ast.Name):
             lidas |= nomes.get(filho.id, set())
@@ -140,11 +132,12 @@ def copias_da_regra_de_datas(arvore: ast.Module) -> list[int]:
 
 def test_nenhum_resolvedor_de_nome_fora_do_comum():
     achados = achados_nos_raspadores(resolvedores)
-    fora = {
-        caminho: [(linha, escopo, nome) for linha, escopo, nome in lista if (caminho, escopo) not in PERMITIDOS]
+    fora = [
+        (caminho, linha, escopo, nome)
         for caminho, lista in achados.items()
-    }
-    fora = {caminho: lista for caminho, lista in fora.items() if lista}
+        for linha, escopo, nome in lista
+        if (caminho, escopo) not in PERMITIDOS
+    ]
     assert not fora, (
         "Filtro pelo nome da opção resolve por juscraper.utils.opcoes.Opcoes, e não com difflib ou "
         f"chave_de_comparacao no raspador (docs/_dev/schemas.md > Filtros pelo nome da opção): {fora}"
@@ -159,27 +152,26 @@ def test_permitidos_ainda_valem():
 
 def test_regra_de_uma_data_so_so_no_mixin():
     achados = achados_nos_raspadores(copias_da_regra_de_datas)
-    assert not fora_das_excecoes(achados, {}), (
+    assert not achados, (
         "O portal com um intervalo de datas só herda juscraper.schemas.UmaDataSoMixin, sem cópia da regra: "
         f"{achados}"
     )
 
 
-def _so_lista() -> list[str]:
+def _so_lista() -> set[str]:
+    """Os campos de lista com :data:`SemItemVazio` (de :data:`CAMPOS_DE_LISTA`) que não aceitam texto solto."""
     campos = set()
-    for mapeado in schemas_mapeados():
-        schema: type[BaseModel] = resolve(mapeado.modulo, mapeado.classe)
-        for campo, info in schema.model_fields.items():
-            marcado = any(isinstance(meta, WrapValidator) and meta is SemItemVazio for meta in info.metadata)
-            tipos = _tipos_de_entrada(info)
-            if marcado and any(_tem_lista(t) for t in tipos) and not any(_tem_str(t) for t in tipos):
-                campos.add(f"{schema.__name__}.{campo}")
-    return sorted(campos)
+    for caso in CAMPOS_DE_LISTA:
+        schema, campo = caso.values
+        info = schema.model_fields[campo]
+        if any(meta is SemItemVazio for meta in info.metadata) and not any(map(_tem_str, _tipos_de_entrada(info))):
+            campos.add(f"{schema.__name__}.{campo}")
+    return campos
 
 
 def test_filtro_de_lista_aceita_um_nome_solto():
     """O filtro de nomes que aceita vários aceita também um: ``relator="Fulano"`` como ``["Fulano"]``."""
-    so_lista = set(_so_lista())
+    so_lista = _so_lista()
     assert so_lista == set(SO_LISTA), (
         "Filtro de nomes que aceita lista usa juscraper.schemas.NomeOuLista, que aceita também o nome solto; "
         f"campo de ids ou códigos vai em SO_LISTA com o motivo. Sem texto: {sorted(so_lista - set(SO_LISTA))}; "

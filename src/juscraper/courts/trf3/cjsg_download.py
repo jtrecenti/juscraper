@@ -269,8 +269,9 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
         RuntimeError: A aba não trouxe o dropdown (layout mudado); o ID
             numérico continua aceito.
         ValueError: O trecho não aparece em nenhuma opção, com os nomes mais
-            parecidos, ou aparece em opções diferentes, com elas. O trecho
-            sem letra nem número o schema já recusou.
+            parecidos e todas as opções com o ID, ou aparece em opções
+            diferentes, com elas e o ID. O trecho sem letra nem número o
+            schema já recusou.
     """
     if not opcoes:
         raise RuntimeError(
@@ -284,7 +285,10 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
         filtro="sistema_interamericano",
         onde='no dropdown "Sistema Interamericano"',
         por_trecho=True,
-        dica="Também vale o ID numérico da opção.",
+        dica="Passe o ID ou um trecho do nome de uma só delas: "
+        + "; ".join(f"{valor}: {rotulo!r}" for rotulo, valor in opcoes)
+        + ".",
+        com_valor=True,
     ).valor(nome)
 
 

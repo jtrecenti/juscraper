@@ -189,9 +189,13 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
         (
             "Peru",
             "casa com mais de uma opção",
-            ["'CORTE IDH  - CASO LA CATUNTA VS PERU'", "'CORTE IDH - CASO BARRIOS ALTOS VS. PERU'"],
+            ["'10: CORTE IDH  - CASO LA CATUNTA VS PERU'", "'13: CORTE IDH - CASO BARRIOS ALTOS VS. PERU'", "o valor"],
         ),
-        ("Cantuta vs Peru", "não está no dropdown", ["'CORTE IDH - CASO LA CANTUTA VS. PERU'", "ID numérico"]),
+        (
+            "Cantuta vs Peru",
+            "não está no dropdown",
+            ["'12: CORTE IDH - CASO LA CANTUTA VS. PERU'", "Passe o ID", "3: 'CORTE  IDH - CASO HERZOG"],
+        ),
     ],
 )
 @responses.activate(registry=OrderedRegistry)

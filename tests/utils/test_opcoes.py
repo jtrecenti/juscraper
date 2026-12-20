@@ -109,3 +109,30 @@ def test_chave_propria():
     """O TRF3 troca "1a. seção" na chave; os dois lados passam por ela."""
     opcoes = _opcoes(Opcao("QUINTA TURMA - 1a. SEÇÃO", "q"), chave=lambda texto: texto.replace(".", "").casefold())
     assert opcoes.valor("quinta turma - 1a seção") == "q"
+
+
+def test_opcao_alcancada_por_dois_nomes_vai_uma_vez():
+    nomes = ["Newton Teixeira Carvalho", "Newton Teixeira Carvalho (JD Convocado)", "newton teixeira carvalho"]
+    assert _RELATORES.valores(nomes) == ["n", "n-jd"]
+
+
+def test_nomes_desconhecidos_saem_todos_numa_mensagem():
+    with pytest.raises(ValueError, match=r"\['Cristovao Sutter', 'Xyzw'\] não estão no formulário") as exc:
+        _RELATORES.valores(["Cristovao Sutter", "Newton Teixeira Carvalho", "Xyzw"])
+    assert "'Cristovao Sutter': ['CRISTÓVÃO SUTER']" in str(exc.value)
+    assert "'Xyzw': (nenhum)" in str(exc.value)
+
+
+def test_opcao_repetida_com_o_mesmo_valor_nao_e_ambigua():
+    assert _opcoes(Opcao("FULANO", "f"), Opcao("FULANO", "f")).valor("fulano") == "f"
+
+
+def test_mesmo_nome_com_valores_diferentes_mostra_o_valor():
+    opcoes = _opcoes(Opcao("CASO X", "1"), Opcao("CASO X", "2"), com_valor=True)
+    with pytest.raises(ValueError, match=r"\['1: CASO X', '2: CASO X'\]\. Passe o nome inteiro ou o valor"):
+        opcoes.valor("CASO X")
+
+
+def test_nome_vazio_nao_sugere_nada():
+    with pytest.raises(ValueError, match=r"Os nomes mais parecidos: \(nenhum\)"):
+        _RELATORES.valor("")

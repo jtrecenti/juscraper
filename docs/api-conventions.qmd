@@ -190,9 +190,12 @@ categorias de `tipos_movimentacao` do DataJud) segue uma regra só:
   acha `"CRISTÓVÃO SUTER"`.
 - O filtro que aceita vários nomes aceita também um nome solto:
   `relator="Fulano"` vale `relator=["Fulano"]`.
-- Os nomes que só diferem por acento, caixa ou espaços vão juntos. No
-  relator do TJMG, o nome sem o sufixo do juiz de direito leva também a
-  opção com ele (`"X"` traz `"X"` e `"X (JD Convocado)"`).
+- No filtro que aceita vários nomes, as opções que só diferem por acento,
+  caixa ou espaços vão juntas; no que aceita um só (a `classe` do TJRR, o
+  `relator` do TJPE), elas levantam `ValueError`, salvo quando o nome vem
+  exatamente como uma delas. No relator do TJMG, o nome sem o sufixo do
+  juiz de direito leva também a opção com ele (`"X"` traz `"X"` e
+  `"X (JD Convocado)"`).
 - O nome que não está entre as opções levanta `ValueError` (ou
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos; o nome que casa com mais de uma opção diferente levanta

@@ -89,9 +89,9 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
 
     O download procura a :func:`~juscraper.utils.texto.chave_de_comparacao`
     do trecho nas das opções do dropdown, cujos nomes têm espaço duplo
-    (``"CORTE  IDH"``), acento e aspas e travessões tipográficos; a chave
-    vazia estaria em toda opção e escolheria uma sem casar nada. Texto só
-    com espaços é filtro não informado.
+    (``"CORTE  IDH"``), acento e aspas e travessões tipográficos; o trecho
+    de chave vazia não casa com nenhuma, e o schema o recusa antes de pedir
+    o formulário. Texto só com espaços é filtro não informado.
     """
     if isinstance(valor, str) and informado(valor) and not chave_de_comparacao(valor):
         raise ValueError(

@@ -269,7 +269,8 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
             rotulo="TJPE cjsg",
             filtro=filtro,
             onde=f"na lista de {nome} do formulário ({url})",
-            dica="A API responde zero decisões, sem erro, para valor fora dela.",
+            dica=("O valor é o código CNJ, como na lista. " if campo == "codigo" else "")
+            + "A API responde zero decisões, sem erro, para valor fora dela.",
         ).valor(str(valor))
     return inp.model_copy(update=da_lista)
 
