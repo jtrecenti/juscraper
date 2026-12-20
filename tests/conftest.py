@@ -219,14 +219,8 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         tmp.undo()  # a sessão do ``pytester`` roda no processo do teste que a abriu
 
 
-@pytest.fixture(scope="session")
-def _pasta_dos_xdg_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Pasta da sessão que guarda o ``XDG_CONFIG_HOME`` vazio de cada teste."""
-    return tmp_path_factory.mktemp("xdg_config")
-
-
 @pytest.fixture(autouse=True)
-def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
+def _isolar_credencial_pdpj(monkeypatch, _tmp_da_sessao):
     """Isola os testes do token do PDPJ que exista na maquina de quem roda.
 
     JusBR e PDPJ carregam sozinhos ``PDPJ_JWT``/``JUSBR_JWT`` e o cache em
@@ -240,7 +234,7 @@ def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
     """
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_pasta_dos_xdg_config))
+    monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_tmp_da_sessao))
 
 
 @pytest.fixture(scope="session", autouse=True)
