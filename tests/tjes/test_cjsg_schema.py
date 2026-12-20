@@ -66,6 +66,9 @@ def test_tjes_campos_por_core_sao_campos_do_schema():
         assert set(campos) <= set(schema.model_fields), core
 
 
-def test_tjes_cjsg_filtro_em_branco_no_core_sem_o_campo_passa():
-    """O nome em branco não vai ao servidor, e o core sem o campo não tem o que recusar."""
-    assert InputCJSGTJES(pesquisa="x", core="legado", classe="  ").classe == "  "
+def test_tjes_cjsg_nome_aparado_e_em_branco_sem_filtro():
+    """O nome sai aparado, e o em branco é sem filtro, também no core que não tem o campo."""
+    assert InputCJSGTJES(pesquisa="x", core="legado", classe="  ").classe is None
+    assert InputCJSGTJES(pesquisa="x", core="legado", orgao_julgador="TERCEIRA CÂMARA CÍVEL ").orgao_julgador == (
+        "TERCEIRA CÂMARA CÍVEL"
+    )

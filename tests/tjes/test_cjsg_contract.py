@@ -14,6 +14,11 @@ from tests._helpers import load_sample
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
 
 
+def _clausula(campo: str, nome: str) -> str:
+    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
+    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
+
+
 def _params(
     pesquisa: str,
     pagina: int,
@@ -31,8 +36,7 @@ def _params(
     assunto: str | None = None,
     ordenacao: str | None = None,
 ) -> dict:
-    # Os filtros vão na ``q``, nas quatro formas do nome (com e sem espaço nas
-    # pontas), e o termo vai entre parênteses quando algo se junta a ele.
+    # Ver ``tjes.download._q``.
     filtros = {
         "magistrado": relator,
         "orgao_julgador": orgao_julgador,
@@ -41,7 +45,7 @@ def _params(
         "jurisdicao": jurisdicao,
         "comarca": comarca,
     }
-    clausulas = [f'{campo}:("{v}" OR "{v} " OR " {v}" OR " {v} ")^=0' for campo, v in filtros.items() if v]
+    clausulas = [_clausula(campo, v) for campo, v in filtros.items() if v]
     termo = f'"{pesquisa}"' if busca_exata else pesquisa
     if clausulas or data_inicio or data_fim:
         termo = f"({termo})"

@@ -43,7 +43,7 @@ def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
 
 
 @pytest.fixture(scope="module")
-def sem_filtro() -> Callable[[str], dict]:
+def sem_filtro() -> Callable[[str], list]:
     """Página 1 crua de ``"dano moral"`` sem filtro em cada core, baixada uma vez por módulo.
 
     Traz o ``total`` e as contagens por nome de cada campo (``facets``).
@@ -51,22 +51,21 @@ def sem_filtro() -> Callable[[str], dict]:
     scraper = jus.scraper("tjes")
 
     @cache
-    def pagina(core: str) -> dict:
+    def pagina(core: str) -> list:
         if core == "pje1g":
             brutos = scraper.cjpg_download("dano moral", paginas=1, tamanho_pagina=1)
         else:
             brutos = scraper.cjsg_download("dano moral", core=core, paginas=1, tamanho_pagina=1)
         assert isinstance(brutos, list)
-        primeira: dict = brutos[0]
-        return primeira
+        return brutos
 
     return pagina
 
 
 @pytest.fixture(scope="module")
-def total_sem_filtro(sem_filtro: Callable[[str], dict]) -> Callable[[str], int]:
+def total_sem_filtro(sem_filtro: Callable[[str], list]) -> Callable[[str], int]:
     """Total de ``"dano moral"`` sem filtro em cada core."""
-    return lambda core: int(sem_filtro(core)["total"])
+    return lambda core: total_da_pagina_1(_RESPOSTA, sem_filtro(core))
 
 
 def _conferir_filtro(total_sem_filtro: int, com_filtro: list | str, parse, coluna: str, valor: str) -> None:
@@ -163,11 +162,11 @@ class TestCJSGTJES(CJSGComum):
         das 8.677 decisões de "dano moral" na faceta: o servidor juntava o órgão
         ao termo sem parênteses, e o Solr lia "moral E órgão".
         """
-        pagina = sem_filtro("legado")
-        facetas = pagina["facets"]["facet_fields"]["orgao_julgador"]
+        brutos = sem_filtro("legado")
+        facetas = brutos[0]["facets"]["facet_fields"]["orgao_julgador"]
         contagem = sum(n for nome, n in zip(facetas[0::2], facetas[1::2], strict=True) if nome.strip() == orgao)
         com_filtro = scraper.cjsg_download("dano moral", core="legado", orgao_julgador=orgao, paginas=1)
-        _conferir_filtro(pagina["total"], com_filtro, scraper.cjsg_parse, "orgao_julgador", orgao)
+        _conferir_filtro(total_da_pagina_1(_RESPOSTA, brutos), com_filtro, scraper.cjsg_parse, "orgao_julgador", orgao)
         assert total_da_pagina_1(_RESPOSTA, com_filtro) == contagem
 
     def test_datas_nao_encolhem_o_termo(self, scraper: TJESScraper):

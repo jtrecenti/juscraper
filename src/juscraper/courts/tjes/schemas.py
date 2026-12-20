@@ -114,6 +114,15 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     assunto: str | None = None
     tamanho_pagina: TamanhoPagina = 20
 
+    @field_validator(
+        "relator", "orgao_julgador", "classe", "assunto", "jurisdicao", "comarca", mode="before", check_fields=False
+    )
+    @classmethod
+    def _nome_aparado(cls, valor: object) -> object:
+        # Em branco é o mesmo que sem o filtro; o download pede o nome com e sem
+        # espaço nas pontas (``tjes.download._clausula_do_filtro``).
+        return valor.strip() or None if isinstance(valor, str) else valor
+
 
 class InputCJSGTJES(_InputFiltrosTJES):
     """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
@@ -165,12 +174,7 @@ class InputCJSGTJES(_InputFiltrosTJES):
     @model_validator(mode="after")
     def _filtros_do_core(self) -> InputCJSGTJES:
         campos = CAMPOS_POR_CORE[self.core]
-        # O nome em branco não vai ao servidor (``tjes.download._q``).
-        sem_campo = [
-            filtro
-            for filtro in _FILTROS_DO_CJSG
-            if (valor := getattr(self, filtro)) and valor.strip() and filtro not in campos
-        ]
+        sem_campo = [filtro for filtro in _FILTROS_DO_CJSG if getattr(self, filtro) and filtro not in campos]
         if sem_campo:
             raise ValueError(
                 f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "

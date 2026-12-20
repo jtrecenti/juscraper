@@ -8,12 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
-from tests.tjes.test_cjsg_contract import BASE, _add_page
-
-
-def _clausula(campo: str, nome: str) -> str:
-    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
-    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
+from tests.tjes.test_cjsg_contract import BASE, _add_page, _clausula
 
 
 @responses.activate
@@ -160,8 +155,7 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
 @pytest.mark.parametrize(
     ("kwargs", "q"),
     [
-        # O servidor junta as datas ao termo com AND: sem os parênteses, "dano moral"
-        # viraria "moral E datas".
+        # O servidor junta as datas ao termo (ver ``tjes.download._q``).
         ({"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-06-30"}, "(dano moral)"),
         ({"pesquisa": "", "orgao_julgador": "SEGUNDA CÂMARA CÍVEL"},
          _clausula("orgao_julgador", "SEGUNDA CÂMARA CÍVEL")),

@@ -31,12 +31,12 @@ def _clausula_do_filtro(campo: str, valor: str) -> str:
     ("TERCEIRA CÂMARA CÍVEL ", " Remessa Necessária Cível"), e o servidor apara
     o valor do parâmetro antes de compará-lo com o nome exato: esses nomes davam
     zero, com ou sem o espaço. Na ``q``, o nome segue como veio, e as quatro
-    formas pegam o nome com e sem espaço nas pontas. O ``^=0`` tira o filtro da
+    formas pegam o nome com e sem espaço nas pontas (o schema já o apara). O ``^=0`` tira o filtro da
     nota de relevância: sem ele, a grafia mais rara do nome subia para o topo
     (20/12/2026, "INCIDENTE DE SUSPEIÇÃO CÍVEL", com 12 de 28 decisões guardadas
     com um espaço no começo, que vinham todas antes das outras).
     """
-    nome = valor.strip().replace("\\", "\\\\").replace('"', '\\"')
+    nome = valor.replace("\\", "\\\\").replace('"', '\\"')
     formas = " OR ".join(f'"{forma}"' for forma in (nome, f"{nome} ", f" {nome}", f" {nome} "))
     return f"{campo}:({formas})^=0"
 
@@ -56,7 +56,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
     clausulas = [
         _clausula_do_filtro(campo, valor)
         for filtro, campo in CAMPOS_POR_CORE[core].items()
-        if (valor := getattr(inp, filtro)) and valor.strip()
+        if (valor := getattr(inp, filtro))
     ]
     if not pesquisa:
         return " AND ".join(clausulas) or "*"
