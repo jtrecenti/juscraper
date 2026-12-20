@@ -12,8 +12,18 @@ from .mixins import (
     OutputRelatoriaMixin,
     PaginasMixin,
     RetomadaMixin,
+    UmaDataSoMixin,
 )
-from .types import BuscarEm, DataConvertida, IdFiltro, InteiroSemBool, PaginasNormalizadas, SemItemVazio, TamanhoPagina
+from .types import (
+    BuscarEm,
+    DataConvertida,
+    IdFiltro,
+    InteiroSemBool,
+    NomeOuLista,
+    PaginasNormalizadas,
+    SemItemVazio,
+    TamanhoPagina,
+)
 
 __all__ = [
     "AutoChunkMixin",
@@ -28,6 +38,7 @@ __all__ = [
     "IdCnjDoLote",
     "IdFiltro",
     "InteiroSemBool",
+    "NomeOuLista",
     "NumeroDeProcessoConferido",
     "OutputCJSGBase",
     "OutputCnjConsultaBase",
@@ -39,4 +50,5 @@ __all__ = [
     "SearchBase",
     "SemItemVazio",
     "TamanhoPagina",
+    "UmaDataSoMixin",
 ]

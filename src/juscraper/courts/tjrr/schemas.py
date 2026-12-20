@@ -10,17 +10,17 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import field_validator
 
 from ...schemas import (
-    DataJulgamentoMixin,
-    DataPublicacaoMixin,
+    NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
     SemItemVazio,
+    UmaDataSoMixin,
 )
 from ...utils.cnj import clean_cnj
 
@@ -28,16 +28,17 @@ from ...utils.cnj import clean_cnj
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 
-class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
     """Accepted input for TJRR ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/PrimeFaces com ViewState (jurisprudencia.tjrr.jus.br).
     Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     O portal tem um intervalo de datas so, e o campo "Procedimento" diz se ele vale para a data
-    de julgamento ou para a de publicacao: ``data_julgamento_*`` e ``data_publicacao_*`` nao vao juntos.
+    de julgamento ou para a de publicacao: ``data_julgamento_*`` e ``data_publicacao_*`` nao vao
+    juntos (:class:`~juscraper.schemas.UmaDataSoMixin`).
     """
 
-    relator: Annotated[list | None, SemItemVazio] = None
+    relator: NomeOuLista = None
     orgao_julgador: Annotated[list | None, SemItemVazio] = None
     classe: str | None = None
     numero_processo: str | None = None
@@ -52,16 +53,6 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
                 f"numero_processo precisa do numero SISCOM (13 digitos) ou CNJ (20), com ou sem a mascara: {valor!r}."
             )
         return valor
-
-    @model_validator(mode="after")
-    def _um_intervalo_de_datas(self) -> InputCJSGTJRR:
-        julgamento = self.data_julgamento_inicio or self.data_julgamento_fim
-        publicacao = self.data_publicacao_inicio or self.data_publicacao_fim
-        if julgamento and publicacao:
-            raise ValueError(
-                "O TJRR tem um intervalo de datas so: passe data_julgamento_* ou data_publicacao_*, nao os dois."
-            )
-        return self
 
 
 class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

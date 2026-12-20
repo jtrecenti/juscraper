@@ -161,8 +161,12 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                   opção. Basta sem ``pesquisa``.
                 * ``relator`` (str | list[str] | None): Nome do relator, como no
                   formulário ou na coluna ``relator``, com ou sem o
-                  ``"Des.(a)"`` (ex.: ``"Newton Teixeira Carvalho"``). Backend:
-                  ``listaRelator``. Basta sem ``pesquisa``.
+                  ``"Des.(a)"`` (ex.: ``"Newton Teixeira Carvalho"``). O nome
+                  sem o sufixo do juiz de direito leva também a opção com ele:
+                  ``"X"`` traz ``"X"`` e ``"X (JD Convocado)"``, que o
+                  formulário lista com códigos diferentes, e ``"X (JD
+                  Convocado)"`` traz só a dele. Backend: ``listaRelator``.
+                  Basta sem ``pesquisa``.
                 * ``classe`` (str | list[str] | None): Nome da classe, como no
                   formulário e na coluna ``tipo_ato`` (ex.: ``"Apelação Cível"``).
                   Backend: ``listaClasse``.
@@ -173,10 +177,10 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                   assunto. Backend: ``listaAssunto``.
 
                   Nesses quatro filtros, o nome casa sem diferença de acento,
-                  caixa e espaços, e o nome que não está no formulário (ou o
-                  último nível de assunto que aparece em mais de um caminho)
-                  levanta ``ValueError`` com os nomes mais parecidos (ou os
-                  caminhos), antes do captcha.
+                  caixa e espaços, e os nomes com a mesma grafia vão juntos. O
+                  nome que não está no formulário levanta ``ValueError`` com os
+                  nomes mais parecidos, e o último nível de assunto que aparece
+                  em mais de um caminho, com os caminhos, antes do captcha.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.

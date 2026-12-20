@@ -15,15 +15,26 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 
 from ...schemas import (
     DataConvertida,
+    NomeOuLista,
     NumeroDeProcessoConferido,
     PaginasMixin,
     RetomadaMixin,
     SemItemVazio,
     TamanhoPagina,
 )
+from ...utils.opcoes import Opcao, Opcoes
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
+
+#: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).
+_CATEGORIAS = Opcoes(
+    [Opcao(nome, nome, apelidos=(nome.replace("_", " "),)) for nome in TIPOS_MOVIMENTACAO],
+    rotulo="DataJud",
+    filtro="tipos_movimentacao",
+    onde="nas categorias mapeadas",
+    dica="Para códigos TPU fora delas, use movimentos_codigo (lista de inteiros).",
+)
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -110,7 +121,7 @@ class _InputFiltrosDataJud(BaseModel):
     ] = None
     data_ajuizamento_inicio: DataConvertida = None
     data_ajuizamento_fim: DataConvertida = None
-    tipos_movimentacao: Annotated[list[str] | None, SemItemVazio] = None
+    tipos_movimentacao: NomeOuLista = None
     movimentos_codigo: Annotated[
         list[int] | None,
         BeforeValidator(_coerce_to_int_list, json_schema_input_type=list[int | str] | None),
@@ -152,17 +163,11 @@ class _InputFiltrosDataJud(BaseModel):
             )
         return self
 
-    @model_validator(mode="after")
-    def _validar_tipos_movimentacao_conhecidos(self) -> Self:
-        desconhecidos = [t for t in self.tipos_movimentacao or () if t not in TIPOS_MOVIMENTACAO]
-        if desconhecidos:
-            validos = sorted(TIPOS_MOVIMENTACAO.keys())
-            raise ValueError(
-                f"'tipos_movimentacao' contem nomes nao mapeados: {desconhecidos}. "
-                f"Validos: {validos}. Para codigos TPU fora do mapping, use "
-                f"'movimentos_codigo' (lista de inteiros) diretamente."
-            )
-        return self
+    @field_validator("tipos_movimentacao")
+    @classmethod
+    def _categorias_mapeadas(cls, valor: list[str] | None) -> list[str] | None:
+        # Sem diferença de acento, caixa e espaços; o campo guarda o nome de ``TIPOS_MOVIMENTACAO``.
+        return None if valor is None else _CATEGORIAS.valores(valor)
 
     @field_validator("tribunal")
     @classmethod
