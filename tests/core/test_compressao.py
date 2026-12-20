@@ -90,8 +90,8 @@ def test_compressao_que_o_urllib3_nao_descomprime_vira_erro_sem_nova_tentativa(
 @pytest.mark.parametrize(
     ("content_encoding", "corpo"),
     [
-        ("gzip", gzip.compress(CORPO)),
-        ("GZIP", gzip.compress(CORPO)),
+        pytest.param("gzip", gzip.compress(CORPO), id="gzip"),
+        pytest.param("GZIP", gzip.compress(CORPO), id="GZIP"),
         ("identity", CORPO),
         (None, CORPO),
         ("UTF-8", CORPO),  # cabeçalho mal configurado, corpo sem compressão: o urllib3 o entrega como veio
