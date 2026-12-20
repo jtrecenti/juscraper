@@ -870,14 +870,13 @@ class _Anotacao:
     @classmethod
     def ler(cls, retomada: Retomada | None, chave: str) -> _Anotacao:
         valor = None if retomada is None else retomada.anotacao(chave)
-        if not isinstance(valor, dict):
+        if retomada is None or not isinstance(valor, dict):
             return cls()
-        filhas = retomada.filhas(chave) if retomada is not None else None
         return cls(
             dict(valor.get("rotulos", {})),
             dict(valor.get("descricoes", {})),
             [ForaDasListas(nome, n) for nome, n in valor.get("fora", [])],
-            [filha for filha in filhas or [] if filha is not None],
+            [filha for filha in retomada.filhas(chave) or [] if filha is not None],
         )
 
     @staticmethod

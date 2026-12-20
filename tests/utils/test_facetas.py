@@ -13,15 +13,15 @@ def test_escolhe_a_primeira_faceta_completa_de_campo_livre():
         Faceta("assunto", {"s": 4, "t": 4}, completa=True),
     ]
 
-    escolhidas = [escolher_faceta(facetas, usados, aceitar_incompleta=True) for usados in (set(), {"classe"})]
+    escolhidas = [escolher_faceta(facetas, usados) for usados in (set(), {"classe"})]
     assert [faceta.campo if faceta else None for faceta in escolhidas] == ["classe", "assunto"]
 
 
-def test_sem_completa_a_incompleta_so_se_aceita():
+def test_sem_completa_vale_a_primeira_incompleta():
     facetas = [Faceta("relator", {"X": 5, "Y": 3, "Z": 0}, completa=False), Faceta("orgao", {"A": 8}, completa=True)]
 
-    assert escolher_faceta(facetas, set(), aceitar_incompleta=False) is None
-    escolhida = escolher_faceta(facetas, set(), aceitar_incompleta=True)
+    assert escolher_faceta(facetas[1:], set()) is None
+    escolhida = escolher_faceta(facetas, set())
     assert escolhida is not None
     assert escolhida.valores == {"X": 5, "Y": 3}  # o valor sem resultado não vira pedaço
 

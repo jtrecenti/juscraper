@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from functools import cached_property
 
 from juscraper.core.exceptions import PaginaInesperadaError
 
@@ -28,16 +29,17 @@ class Faceta:
     Attributes:
         campo: O filtro que o valor restringe, como o pedaço o guarda.
         contagens: Valor do filtro -> resultados do pedaço com ele.
-        completa: Se a faceta cobre o pedaço inteiro. ``False`` quando ela pode
-            ter deixado resultados de fora: valores cortados no limite da
-            faceta (TJPA) ou contagens que não somam o total (eproc).
+        completa: Se a faceta cobre o pedaço inteiro. ``False`` quando valores
+            ficaram cortados no limite da faceta (TJPA); a faceta que não soma
+            o total por outro motivo não parte o pedaço, e quem a lê não a
+            passa (eproc).
     """
 
     campo: str
     contagens: dict[str, int]
     completa: bool
 
-    @property
+    @cached_property
     def valores(self) -> dict[str, int]:
         """Os valores com algum resultado: os que viram pedaço."""
         return {valor: n for valor, n in self.contagens.items() if n > 0}
@@ -53,24 +55,20 @@ class Faceta:
         return 0 if self.completa else None
 
 
-def escolher_faceta(facetas: Iterable[Faceta], usados: Collection[str], *, aceitar_incompleta: bool) -> Faceta | None:
+def escolher_faceta(facetas: Iterable[Faceta], usados: Collection[str]) -> Faceta | None:
     """A faceta que parte o pedaço, ou ``None`` quando nenhuma parte.
 
     Candidata é a faceta de um campo que o pedaço ainda não filtra
     (``usados``) com dois valores ou mais. Vence a primeira completa, na ordem
-    de ``facetas``; sem ela, a primeira candidata, se ``aceitar_incompleta``
-    (o que ela não alcança vai para o aviso, por :meth:`Faceta.fora`).
+    de ``facetas``; sem ela, a primeira candidata (o que ela não alcança vai
+    para o aviso, por :meth:`Faceta.fora`).
 
     Args:
         facetas: As facetas do pedaço, na ordem em que a coleta as tenta.
         usados: Os campos que o pedaço já filtra.
-        aceitar_incompleta: Se a faceta incompleta parte o pedaço quando não há completa.
     """
     candidatas = [faceta for faceta in facetas if faceta.campo not in usados and len(faceta.valores) > 1]
-    completa = next((faceta for faceta in candidatas if faceta.completa), None)
-    if completa is not None or not aceitar_incompleta:
-        return completa
-    return candidatas[0] if candidatas else None
+    return next((faceta for faceta in candidatas if faceta.completa), candidatas[0] if candidatas else None)
 
 
 def conferir_pedaco(  # noqa: PLR0913 - o pedaço, as duas contagens, a tolerância e o contexto do erro

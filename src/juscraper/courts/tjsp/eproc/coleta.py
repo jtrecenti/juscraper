@@ -264,13 +264,14 @@ class ColetaNoEproc:
         return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
-        if pedaco.esperado is None or total == pedaco.esperado:
+        if pedaco.esperado is None:
             return
         if contado_agora:
             conferir_pedaco(
                 pedaco.rotulo, pedaco.esperado, total, tribunal=f"{TRIBUNAL} eproc", itens="decisões", url=URL
             )
-        self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
+        elif total != pedaco.esperado:
+            self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
 
     def _coletar_filhos(
         self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, dividido_agora: bool
@@ -291,12 +292,12 @@ class ColetaNoEproc:
             partes = partir_em(pedaco.inicio, pedaco.fim, partes_do_corte(pagina.total, RESULTADOS_POR_PAGINA))
             return [Pedaco(inicio, fim) for inicio, fim in partes]
         # A faceta que não soma o total (decisão sem o campo, ou contada em dois valores) não parte o pedaço.
-        facetas = [
-            Faceta(campo, contagens, completa=sum(contagens.values()) == pagina.total)
+        facetas = (
+            Faceta(campo, contagens, completa=True)
             for campo in CAMPOS_DA_DIVISAO
-            if (contagens := pagina.facetas.get(campo, {}))
-        ]
-        faceta = escolher_faceta(facetas, {campo for campo, _ in pedaco.filtros}, aceitar_incompleta=False)
+            if (contagens := pagina.facetas.get(campo, {})) and sum(contagens.values()) == pagina.total
+        )
+        faceta = escolher_faceta(facetas, {campo for campo, _ in pedaco.filtros})
         if faceta is None:
             return []
         return [

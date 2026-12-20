@@ -96,20 +96,15 @@ class Pedaco:
         a lista é conferida contra ela. ``marca`` é a das facetas do dia
         (:func:`marca_das_facetas`).
         """
-        campos = {
-            campo: getattr(self.filtros, campo)
-            for campo in _CAMPOS
-            if getattr(self.filtros, campo) != getattr(inp, campo)
-        }
         contagem = self.contagem
         if contagem is None and self.pagina is not None:
             contagem = RESPOSTA.n_resultados(self.pagina)
-        dados = {"filtros": campos, "contagem": contagem, "marca": marca}
+        dados = {"filtros": _acrescentados(inp, self.filtros), "contagem": contagem, "marca": marca}
         return json.dumps(dados, ensure_ascii=False, sort_keys=True)
 
     @classmethod
-    def ler(cls, inp: InputCJSGTJPA, dia: date, descricao: str, marca: str) -> Pedaco | None:
-        """O pedaço do ``dia`` gravado por :meth:`descrever`.
+    def ler(cls, do_dia: InputCJSGTJPA, descricao: str, marca: str) -> Pedaco | None:
+        """O pedaço gravado por :meth:`descrever`, sobre a busca do dia (``do_dia``).
 
         ``None`` se a descrição não se lê ou se foi gravada com outra ``marca``: as facetas do dia mudaram, e os
         pedaços de antes podem passar do teto ou deixar de fora relatores e órgãos novos.
@@ -122,7 +117,7 @@ class Pedaco:
             return None
         if gravada != marca or (contagem is not None and not isinstance(contagem, int)):
             return None
-        return cls(_do_dia(inp, dia).model_copy(update=filtros), contagem)
+        return cls(do_dia.model_copy(update=filtros), contagem)
 
 
 def pedacos_do_dia(
@@ -264,13 +259,24 @@ def _remontar(inp: InputCJSGTJPA, dia: date, anotada: SubdivisaoAnotada, marca: 
     A contagem do dia para no teto e não muda entre as sessões: a ``marca`` das facetas é o que mostra se o
     índice do dia mudou.
     """
-    pedacos = [Pedaco.ler(inp, dia, descricao, marca) for descricao in anotada.descricoes]
-    return None if any(pedaco is None for pedaco in pedacos) else [p for p in pedacos if p is not None]
+    do_dia = _do_dia(inp, dia)
+    pedacos = []
+    for descricao in anotada.descricoes:
+        if (pedaco := Pedaco.ler(do_dia, descricao, marca)) is None:
+            return None
+        pedacos.append(pedaco)
+    return pedacos
 
 
 def marca_das_facetas(primeira: dict) -> str:
-    """O resumo das facetas da página 1 do dia: muda quando o índice do dia muda, mesmo com a contagem no teto."""
+    """O resumo das facetas de :data:`CRITERIOS` na página 1 do dia: muda quando o índice do dia muda.
+
+    A contagem do dia para no teto; as facetas que partem o dia, não. As que não o partem ficam de fora: mudadas
+    sozinhas, elas não tornam velhos os pedaços gravados.
+    """
     facetas = (primeira.get("data") or {}).get("facets")
+    if isinstance(facetas, dict):
+        facetas = {criterio.faceta: facetas.get(criterio.faceta) for criterio in CRITERIOS}
     texto = json.dumps(facetas, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
 
@@ -312,7 +318,7 @@ def _faceta_que_parte(filtros: InputCJSGTJPA, facetas: object) -> Faceta | None:
             valores[chave] = valores.get(chave, 0) + item["count"]
         lidas.append(Faceta(criterio.campo, valores, completa=len(itens) < criterio.limite))
     usados = {criterio.campo for criterio in CRITERIOS if getattr(filtros, criterio.campo) is not None}
-    return escolher_faceta(lidas, usados, aceitar_incompleta=True)
+    return escolher_faceta(lidas, usados)
 
 
 def _valor_contado(valor: object) -> bool:
@@ -324,9 +330,13 @@ def _valor_contado(valor: object) -> bool:
 
 def _nome(inp: InputCJSGTJPA, filtros: InputCJSGTJPA) -> str:
     """Os filtros que a subdivisão acrescentou a ``inp``, como ``relator=X, classe=Y``; sem eles, o dia inteiro."""
-    partes = []
-    for campo in _CAMPOS:
-        valor = getattr(filtros, campo)
-        if valor != getattr(inp, campo):
-            partes.append(f"{campo}={valor[0] if isinstance(valor, list) else valor}")
+    partes = [
+        f"{campo}={valor[0] if isinstance(valor, list) else valor}"
+        for campo, valor in _acrescentados(inp, filtros).items()
+    ]
     return ", ".join(partes) or "o dia inteiro"
+
+
+def _acrescentados(inp: InputCJSGTJPA, filtros: InputCJSGTJPA) -> dict[str, object]:
+    """Os campos de :data:`_CAMPOS` em que ``filtros`` difere de ``inp``: os que a subdivisão acrescentou."""
+    return {campo: getattr(filtros, campo) for campo in _CAMPOS if getattr(filtros, campo) != getattr(inp, campo)}
