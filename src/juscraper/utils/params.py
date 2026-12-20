@@ -419,24 +419,15 @@ def iter_date_windows(
     max_anos: int | None = None,
     formato: str = "%d/%m/%Y",
 ) -> Iterator[tuple[str | None, str | None]]:
-    """Split a date range into non-overlapping windows of at most ``max_dias`` days.
+    """Divide o intervalo inclusivo em janelas disjuntas no mesmo formato das datas de entrada.
 
-    Used by :func:`run_chunked_search` to honour platform-specific window caps. Each emitted pair
-    carries the same string format as the input. The next window starts the day after the previous one ends.
-
-    ``max_anos`` troca ``max_dias`` por uma regra de calendário: cada janela termina na véspera da mesma
-    data ``max_anos`` anos depois. O eSAJ aceita ``fim < inicio + 1 ano``, 364 ou 365 dias conforme o 29/02,
-    então qualquer número fixo de dias desliza ou gera janelas que o servidor recusa.
-
-    Edge cases:
-        * Either side ``None`` → emits the original pair once (open-ended
-          search, the server decides).
-        * Interval within the limit → emits the original pair once (noop).
+    Com um limite aberto ou uma janela só, mantém o par original. Com
+    ``max_anos``, cada janela termina na véspera do aniversário do início
+    (regra do eSAJ, inclusive em anos bissextos). Com ``max_dias``, o limite
+    é a diferença em dias entre as duas datas.
 
     Raises:
-        ValueError: If a date is malformed or ``data_inicio > data_fim``.
-            Defense in depth — callers usually run
-            :func:`validate_intervalo_datas` first with ``max_dias=None``.
+        ValueError: Data inválida, intervalo invertido ou limite inválido.
     """
     if data_inicio is None or data_fim is None:
         yield (data_inicio, data_fim)
@@ -456,11 +447,11 @@ def iter_date_windows(
         return
 
     cursor = dt_inicio
-    one_day = timedelta(days=1)
     while cursor <= dt_fim:
-        win_end = min(_limite_exclusivo_janela(cursor, max_dias, max_anos) - one_day, dt_fim)
-        yield (cursor.strftime(formato), win_end.strftime(formato))
-        cursor = win_end + one_day
+        seguinte = _limite_exclusivo_janela(cursor, max_dias, max_anos)
+        fim = min(seguinte - timedelta(days=1), dt_fim)
+        yield cursor.strftime(formato), fim.strftime(formato)
+        cursor = seguinte
 
 
 def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos: int | None = None) -> None:
@@ -488,32 +479,6 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     return tabela.drop_duplicates(subset=[chave], keep="first").reset_index(drop=True)
 
 
-def _baixar_janelas(
-    fetch_window: Callable[[str | None, str | None], pd.DataFrame],
-    windows: list[tuple[str | None, str | None]],
-) -> tuple[list[pd.DataFrame], list[tuple[str | None, str | None, Exception]]]:
-    """As tabelas das janelas e as falhas ``(início, fim, erro)`` delas, para :func:`run_chunked_search`.
-
-    Todas as janelas rodam antes de levantar: o erro carrega o que já foi
-    baixado, e a lista de falhas diz quais janelas repetir. A falha que
-    propaga sobe; a que encerra (o bloqueio anti-bot) deixa as janelas
-    seguintes sem pedido, na lista.
-    """
-    frames: list[pd.DataFrame] = []
-    falhas: list[tuple[str | None, str | None, Exception]] = []
-    for posicao, (win_i, win_f) in enumerate(windows):
-        erro = _pedir_janela(fetch_window, win_i, win_f, frames)
-        if erro is None:
-            continue
-        falhas.append((win_i, win_f, erro))
-        # O bloqueio dentro da janela que falhou em parte (a falha original, em qualquer etapa da cadeia)
-        # encerra as seguintes como o da janela inteira.
-        if destino_da_falha(causa_original(erro)) is Destino.ENCERRA:
-            falhas.extend((i, f, erro) for i, f in windows[posicao + 1:])
-            break
-    return frames, falhas
-
-
 def _pedir_janela(
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     win_i: str | None,
@@ -537,7 +502,7 @@ def _pedir_janela(
     return None
 
 
-def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
+def run_chunked_search(  # noqa: PLR0913 - opções da API de divisão por datas
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     *,
     data_inicio: str | None,
@@ -550,66 +515,49 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
     origem: str = "O servidor",
     formato: str = "%d/%m/%Y",
 ) -> pd.DataFrame:
-    """Drive a search method across date windows and return a deduped DataFrame.
+    """Divide a busca em janelas e remove repetidos pela coluna ``dedup_key``.
 
-    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to ``fetch_window`` once and
-    returns its result unchanged. No dedup, no warning — auto-chunking is invisible when not needed.
-
-    Multi-window case:
-        * Rejects ``paginas != None`` (semantic ambiguity — see issue #130).
-        * Calls ``fetch_window(win_inicio, win_fim)`` for each window.
-        * Captura :class:`Exception` por janela (KeyboardInterrupt/SystemExit propagam) e segue.
-        * Junta as janelas com linhas (``juntar_tabelas``) e deduplica por ``dedup_key``, se houver a coluna.
-        * Se alguma janela falhou, levanta :class:`ColetaParcialError` com esse resultado parcial;
-          a janela que já levantou ``ColetaParcialError`` entra nele com o seu ``.resultado``.
-
-    Args:
-        fetch_window: Callable accepting ``(data_inicio, data_fim)`` strings
-            (same format as the inputs) and returning a ``pd.DataFrame``.
-        data_inicio: Start of the interval in ``DD/MM/YYYY`` (or ``formato``).
-            Either bound ``None`` forwards the search with no chunking.
-        data_fim: End of the interval, in the same format.
-        dedup_key: Column used to deduplicate concatenated results.
-        max_dias: Window cap, in days.
-        max_anos: Teto da janela em anos de calendário; substitui ``max_dias`` (ver :func:`iter_date_windows`).
-        paginas: The caller's ``paginas`` value. Forbidden in the multi-window
-            path; allowed (passthrough is the caller's responsibility) in the
-            single-window path.
-        rotulo: Forwarded to :func:`validate_intervalo_datas` for error
-            messages (e.g. ``"data_julgamento"``).
-        origem: Forwarded to :func:`validate_intervalo_datas`. Default
-            ``"O servidor"`` is intentionally generic — eSAJ-specific callers
-            override with ``"O eSAJ"`` to keep the legacy error message.
-        formato: Date format used by ``iter_date_windows``.
-
-    Returns:
-        DataFrame com todas as janelas, deduplicado por ``dedup_key`` quando há mais de uma.
+    Uma janela só devolve a tabela como veio, inclusive com repetidos.
+    Os parâmetros de data são os de :func:`iter_date_windows` e os rótulos
+    de erro são os de :func:`validate_intervalo_datas`.
 
     Raises:
-        ValueError: For invalid date input or ``paginas != None`` in the
-            multi-window path.
-        ColetaParcialError: Quando uma janela falha; ``.resultado`` traz as que passaram.
+        ValueError: Datas inválidas ou ``paginas`` em busca com várias janelas.
+        ColetaParcialError: Falha em uma ou mais janelas, com as linhas já lidas.
     """
-    validate_intervalo_datas(
-        data_inicio,
-        data_fim,
-        rotulo=rotulo,
-        max_dias=None,
-        origem=origem,
-        formato=formato,
-    )
-
+    validate_intervalo_datas(data_inicio, data_fim, rotulo=rotulo, max_dias=None, origem=origem, formato=formato)
     windows = list(iter_date_windows(data_inicio, data_fim, max_dias=max_dias, max_anos=max_anos, formato=formato))
-
-    if len(windows) <= 1:
-        win_i, win_f = windows[0] if windows else (data_inicio, data_fim)
-        return fetch_window(win_i, win_f)
-
-    # Multi-window from here. Reject paginas before iterating — multi-window
-    # semantics for paginas are ambiguous (per-window? aggregated budget?).
+    if len(windows) == 1:
+        return fetch_window(*windows[0])
     recusar_paginas_na_divisao(paginas, max_dias=max_dias, max_anos=max_anos)
+    return juntar_janelas(fetch_window, windows, dedup_key)
 
-    frames, falhas = _baixar_janelas(fetch_window, windows)
+
+def juntar_janelas(
+    fetch_window: Callable[[str | None, str | None], pd.DataFrame],
+    windows: list[tuple[str | None, str | None]],
+    dedup_key: str,
+) -> pd.DataFrame:
+    """Baixa janelas já calculadas e deduplica também o resultado de uma coleta parcial.
+
+    A falha de uma janela entra no resumo final. Se o portal bloquear a
+    coleta, as janelas seguintes entram na lista de falhas sem novo pedido.
+
+    Raises:
+        ColetaParcialError: Uma ou mais janelas falharam.
+    """
+    frames: list[pd.DataFrame] = []
+    falhas: list[tuple[str | None, str | None, Exception]] = []
+    for posicao, (win_i, win_f) in enumerate(windows):
+        erro = _pedir_janela(fetch_window, win_i, win_f, frames)
+        if erro is None:
+            continue
+        falhas.append((win_i, win_f, erro))
+        # O bloqueio dentro da janela que falhou em parte (a falha original, em qualquer etapa da cadeia)
+        # encerra as seguintes como o da janela inteira.
+        if destino_da_falha(causa_original(erro)) is Destino.ENCERRA:
+            falhas.extend((i, f, erro) for i, f in windows[posicao + 1:])
+            break
     df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
     if falhas:
         resumo = resumir_falhas(
@@ -912,6 +860,7 @@ __all__ = [
     "fill_open_ended_dates",
     "informado",
     "iter_date_windows",
+    "juntar_janelas",
     "ler_data_usuario",
     "normalize_datas",
     "normalize_paginas",

@@ -1,7 +1,7 @@
 """O laço de páginas comum dos raspadores, com coleta parcial, conferência e retomada."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
@@ -214,6 +214,21 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum com ganchos de págin
         validas, gravadas, inicial, first, pedir, conferencia, itens_da_pagina, retomada, ler_parcial, tribunal
     )
     return []
+
+
+def paginas_restantes(
+    validas: list[int], inicial: int, *, descricao: str | None,
+) -> Iterator[int]:
+    """Páginas do download em arquivos depois da inicial, na ordem pedida e com progresso opcional.
+
+    O eSAJ sempre abre a página 1, mesmo fora da seleção. O Falcão abre
+    a menor pedida. Nos dois casos ela já foi tratada antes do laço.
+    """
+    feitas = int(inicial in validas)
+    if feitas == len(validas):
+        return
+    restantes = (pagina for pagina in validas if pagina != inicial)
+    yield from tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None)
 
 
 def _executar_em_memoria(  # noqa: PLR0913 - núcleo do laço em memória
