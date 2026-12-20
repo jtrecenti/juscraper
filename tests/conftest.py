@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -155,16 +155,24 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
-# O TMP do sistema durante a suíte. Raspador sem ``download_path`` grava as
-# páginas num ``tempfile.mkdtemp()`` (o eSAJ, o Falcão), e muitos construtores
-# nem aceitam ``download_path``: cada rodada deixava uma dúzia de pastas no TMP.
-# O fixture ``raiz_temporaria`` manda o ``tempfile`` de cada teste para uma pasta
-# dele. A guarda pega o que escapa: o processo principal (o controlador do
-# xdist) troca o TMP do sistema por uma pasta da base do pytest, que os workers
-# e os subprocessos herdam, e a suíte reprova se ela não acabar vazia.
+# O TMP durante a suíte. Raspador sem ``download_path`` grava as páginas num
+# ``tempfile.mkdtemp()`` (o eSAJ, o Falcão), e muitos construtores nem aceitam
+# ``download_path``: cada rodada deixava uma dúzia de pastas no TMP do sistema.
+# Agora o TMP (o ``tempfile`` e o ``TMPDIR``, ``TEMP`` e ``TMP`` dos
+# subprocessos) é, dentro de um teste, a ``raiz_temporaria`` dele; fora de um
+# teste, nos fixtures de módulo, de classe e de sessão, a ``_tmp_da_sessao`` do
+# worker; e, no resto (coleta, hooks, o controlador do xdist), a pasta
+# ``tmp_do_sistema`` da base do pytest. A suíte reprova se esta não acabar vazia.
 _TMP_DO_SISTEMA = pytest.StashKey[Path]()
 _TMP_ORIGINAL = pytest.StashKey[pytest.MonkeyPatch]()
 _SOBRAS_NO_TMP = pytest.StashKey[list[str]]()
+
+
+def _apontar_tmp(tmp: pytest.MonkeyPatch, pasta: Path | str) -> None:
+    """Faz de ``pasta`` o TMP do processo e dos subprocessos que ele abrir."""
+    for variavel in ("TMPDIR", "TEMP", "TMP"):  # o Python lê TMPDIR primeiro, também no Windows
+        tmp.setenv(variavel, str(pasta))
+    tmp.setattr(tempfile, "tempdir", str(pasta))
 
 
 @pytest.hookimpl(trylast=True)  # depois do plugin tmpdir, que cria a ``_tmp_path_factory``
@@ -175,9 +183,7 @@ def pytest_configure(config: pytest.Config) -> None:
     pasta = base / "tmp_do_sistema"
     pasta.mkdir()
     tmp = pytest.MonkeyPatch()
-    for variavel in ("TMPDIR", "TEMP", "TMP"):  # o Python lê TMPDIR primeiro, também no Windows
-        tmp.setenv(variavel, str(pasta))
-    tmp.setattr(tempfile, "tempdir", str(pasta))
+    _apontar_tmp(tmp, pasta)
     config.stash[_TMP_DO_SISTEMA] = pasta
     config.stash[_TMP_ORIGINAL] = tmp
 
@@ -200,9 +206,9 @@ def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
         return
     terminalreporter.section("sobras no TMP do sistema", red=True)
     terminalreporter.line(
-        f"Sobrou em {config.stash[_TMP_DO_SISTEMA]}, que faz as vezes do TMP do sistema. O tempfile do teste vai "
-        "para a raiz_temporaria; o que cai aqui veio de um subprocesso, de um fixture de escopo maior ou de quem "
-        "passou o TMPDIR à mão:"
+        f"Sobrou em {config.stash[_TMP_DO_SISTEMA]}, que faz as vezes do TMP do sistema. O teste grava na "
+        "raiz_temporaria e o fixture de escopo maior na _tmp_da_sessao; o que cai aqui rodou fora dos dois, como o "
+        "código no nível do módulo de teste, que roda na coleta:"
     )
     for sobra in sobras:
         terminalreporter.line(f"  {sobra}")
@@ -237,22 +243,25 @@ def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
     monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_pasta_dos_xdg_config))
 
 
-@pytest.fixture(scope="session")
-def _pasta_das_raizes(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Pasta da sessão que guarda a ``raiz_temporaria`` de cada teste."""
-    return tmp_path_factory.mktemp("raiz_temporaria")
+@pytest.fixture(scope="session", autouse=True)
+def _tmp_da_sessao(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """TMP de quem roda fora de um teste, como os fixtures de classe da integração que baixam as páginas."""
+    pasta = tmp_path_factory.mktemp("tmp_da_sessao")
+    with pytest.MonkeyPatch.context() as tmp:
+        _apontar_tmp(tmp, pasta)
+        yield pasta
 
 
 @pytest.fixture(autouse=True)
-def raiz_temporaria(monkeypatch: pytest.MonkeyPatch, _pasta_das_raizes: Path) -> Path:
-    """Faz o ``tempfile`` do teste criar tudo numa pasta vazia dele (o eSAJ e o Falcão gravam ali as páginas).
+def raiz_temporaria(monkeypatch: pytest.MonkeyPatch, _tmp_da_sessao: Path) -> Path:
+    """Faz do TMP do teste e dos subprocessos dele uma pasta vazia (o eSAJ e o Falcão gravam ali as páginas).
 
     Vale para todo teste; quem confere o que o raspador deixou no TMP pede a
     pasta pelo nome. É um ``tempfile.mkdtemp``, e não o ``tmp_path``, pelo
     mesmo motivo de ``_isolar_credencial_pdpj``.
     """
-    raiz = tempfile.mkdtemp(dir=_pasta_das_raizes)
-    monkeypatch.setattr(tempfile, "tempdir", raiz)
+    raiz = tempfile.mkdtemp(dir=_tmp_da_sessao)
+    _apontar_tmp(monkeypatch, raiz)
     return Path(raiz)
 
 
