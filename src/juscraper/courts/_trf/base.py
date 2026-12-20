@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -38,7 +38,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
-from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
@@ -241,8 +241,11 @@ class TRFConsultaScraper(HTTPScraper):
         )
         return True
 
-    def _validar(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF, list[str]]:
-        """Valida via pydantic e devolve a entrada validada e os CNJs limpos, com 20 dígitos.
+    def _validar(self, id_cnj: str | Iterable[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF, list[str]]:
+        """Valida via pydantic e devolve a entrada validada e os CNJs, os válidos sem a máscara.
+
+        O item inválido da coleção segue como veio e sai ``entrada_invalida``
+        em :meth:`_baixar`, sem pedido.
 
         ``metodo`` é o método público chamado, citado no ``TypeError`` de kwarg
         desconhecido e, pelo ``context`` da validação, no aviso do schema
@@ -254,8 +257,7 @@ class TRFConsultaScraper(HTTPScraper):
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, rotulo, schema_cls=self.INPUT_CPOPG)
             raise
-        raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return inp, [clean_cnj(c) for c in raw]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """Run the search/detail flow for a single CNJ.
@@ -335,6 +337,7 @@ class TRFConsultaScraper(HTTPScraper):
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
             motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
@@ -381,7 +384,7 @@ class TRFConsultaScraper(HTTPScraper):
 
     def cpopg_download(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         **kwargs: Any,
     ) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
@@ -478,7 +481,7 @@ class TRFConsultaScraper(HTTPScraper):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,

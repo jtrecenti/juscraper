@@ -163,10 +163,22 @@ do eSAJ, os nomes do TJMG e do TJMT ou as siglas do Falcão:
   `id_orgao_julgador` do PDPJ e os filtros do Falcão), o valor vazio entre
   vírgulas (`"94,,1"`, `",TRT1"`) também levanta `ValidationError`.
 
-Ficam fora da regra as listas de processos a consultar (`id_cnj` dos
-`cpopg`/`cposg`, `numero_processo` do DataJud) e as colunas de ids dos
-downloads em lote, em que o item inválido vira a linha
-`motivo_falha="entrada_invalida"`, sem recusar o lote.
+Ficam fora da regra as colunas de ids dos downloads em lote, em que o item
+inválido vira a linha `motivo_falha="entrada_invalida"`, sem recusar o lote,
+e os números de processo a consultar, com regra própria:
+
+- No `id_cnj` dos `cpopg`/`cposg` (e dos `*_download`), o número de processo
+  solto inválido levanta `ValidationError` antes de qualquer pedido:
+  `trf5.cpopg("123")`, `pdpj.existe("")`. Vale o texto só com dígitos e a
+  máscara (`.`, `-`, `/`, espaço), com 20 dígitos (no TJMG, 17 ou 20); a
+  letra junto do número também é recusada.
+- Numa coleção (lista, tupla, `df["processo"]`), o número inválido, ou a
+  célula vazia (`None`, `NaN`), vira a linha
+  `motivo_falha="entrada_invalida"`, sem pedido, entra no aviso de falhas, e
+  os demais seguem.
+- No `numero_processo` do DataJud, que não devolve uma linha por número, o
+  número inválido levanta `ValidationError`, solto ou na lista, e, sem
+  `tribunal`, também o número cujo tribunal não tem índice no DataJud.
 
 ### Date Filters
 

@@ -151,6 +151,13 @@ class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     Reflete ``tjpa.parse.cjsg_parse_manager``. ``assunto`` vem como string
     com multiplas entradas separadas por ``"; "`` (parser concatena dicts).
+
+    ``data_julgamento`` e ``data_publicacao`` vêm vazias (``NaT``) quando o
+    índice não tem a data: ele a grava como 01/01/1970 ou ``null``, e as duas
+    formas saem iguais (``tjpa.parse.DATA_AUSENTE``). Em 18/12/2026, quase
+    todas as decisões monocráticas julgadas desde 2022 estavam assim no
+    julgamento, e a maior parte das decisões, na publicação. ``data_documento``
+    passa como vem: nas 1.000 decisões de 01/01/1970 sondadas, nunca veio em 1970.
     """
 
     id: int | str | None = None

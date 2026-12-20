@@ -8,13 +8,10 @@ querystring em :mod:`.params`).
 """
 from __future__ import annotations
 
-from typing import Annotated
-
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
-from ...utils.pagination import ImpressaoNaIdentidade
+from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -43,11 +40,13 @@ class InputCnjPdpj(RetomadaMixin):
 
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
-    :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
+    :meth:`PdpjScraper.partes`. ``id_cnj`` é um número CNJ ou uma coleção
+    deles (:data:`~juscraper.schemas.IdCnjDoLote`): o número solto inválido
+    levanta ``ValidationError``, e o item inválido da coleção vira a linha
+    ``entrada_invalida``, sem pedido. ``retomada`` só vale com a coleção.
     """
 
-    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
+    id_cnj: IdCnjDoLote
 
     model_config = ConfigDict(
         extra="forbid",
@@ -176,7 +175,7 @@ class OutputCpopgPdpj(BaseModel):
     resposta completa da tramitacao.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id: str | None = None
     sigla_tribunal: str | None = None
@@ -195,7 +194,7 @@ class OutputExistePdpj(BaseModel):
     ``motivo_falha``. Com um CNJ so (``str``), o metodo devolve ``bool``.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     existe: bool | None = None
 
     model_config = ConfigDict(extra="allow")
@@ -207,7 +206,7 @@ class OutputDocumentosPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id_documento: str | None = None
     id_codex: int | None = None
@@ -233,7 +232,7 @@ class OutputMovimentosPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     sequencia: int | None = None
     data_hora: str | None = None
@@ -255,7 +254,7 @@ class OutputPartesPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     polo: str | None = None
     tipo_parte: str | None = None
