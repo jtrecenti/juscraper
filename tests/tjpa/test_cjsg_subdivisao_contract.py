@@ -22,7 +22,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
-from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia, subdivisor
+from juscraper.courts.tjpa.subdivisao import Pedaco, marca_das_facetas, pedacos_do_dia, subdivisor
 from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, SubdivisaoAnotada
 from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
@@ -218,8 +218,9 @@ def test_lista_remontada_acima_do_teto_nao_e_conferida():
     no_teto = _pagina(10)
 
     listas_da_janela = subdivisor(inp, lambda _filtros, _pagina_1based: no_teto, 10)
-    anotada = SubdivisaoAnotada([pedaco.descrever(inp)], [])
-    listas = listas_da_janela(_pagina(10), JanelaDaColeta(dia, lambda buscar, pagina: buscar(pagina), anotada))
+    primeira = _pagina(10)
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp, marca_das_facetas(primeira))], [])
+    listas = listas_da_janela(primeira, JanelaDaColeta(dia, lambda buscar, pagina: buscar(pagina), anotada))
 
     assert listas is not None
     assert listas.listas[0](1) is no_teto
@@ -278,3 +279,50 @@ def test_retomada_do_dia_subdividido_nao_conta_o_dia_de_novo(portal, tmp_path):
         if pedido.get("dataJulgamentoInicio") == _DIA and len(pedido["origem"]) == 2
     ]
     assert len(dia_inteiro) == 1
+
+
+def _remontar_com(primeira: dict, anotada: SubdivisaoAnotada, resposta: dict) -> tuple[list, list[InputCJSGTJPA]]:
+    """As listas que o gancho devolve na retomada do dia com ``anotada``, e os pedidos de contagem que ele fez."""
+    contados: list[InputCJSGTJPA] = []
+
+    def pedir_pagina(filtros: InputCJSGTJPA, _pagina_1based: int) -> dict:
+        contados.append(filtros)
+        return resposta
+
+    janela: JanelaDaColeta[dict] = JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina), anotada)
+    listas = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)(primeira, janela)
+    assert listas is not None
+    return list(listas.listas), contados
+
+
+def test_retomada_com_as_facetas_do_dia_mudadas_conta_o_dia_de_novo():
+    """A contagem do dia para no teto e não muda; as facetas, sim: com outras, os pedaços gravados não valem."""
+    inp = InputCJSGTJPA(pesquisa="")
+    antes = _pagina(10, relatores=[("X", 6), ("Y", 4)])
+    agora = _pagina(10, relatores=[("X", 6), ("Y", 4), ("Z", 3)])
+    gravados = [
+        Pedaco(inp.model_copy(update={"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA, "relator": r}), n)
+        for r, n in (("X", 6), ("Y", 4))
+    ]
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp, marca_das_facetas(antes)) for pedaco in gravados], [])
+
+    listas, _ = _remontar_com(antes, anotada, _pagina(4))
+    assert [lista.nome for lista in listas] == ["relator=X", "relator=Y"]
+    listas, _ = _remontar_com(agora, anotada, _pagina(4))
+    assert [lista.nome for lista in listas] == ["relator=X", "relator=Y", "relator=Z"]
+
+
+def test_pedaco_contado_pela_propria_pagina_e_conferido_quando_remontado():
+    """A origem contada pela página 1 dela grava essa contagem: remontada, a lista com o dia inteiro levanta."""
+    inp = InputCJSGTJPA(pesquisa="", origem=[_TJ, _TR])
+    primeira = _pagina(10)
+    do_dia = {"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA}
+    origem = Pedaco(inp.model_copy(update={**do_dia, "origem": [_TR]}), pagina=_pagina(4))
+    anotada = SubdivisaoAnotada([origem.descrever(inp, marca_das_facetas(primeira))], [])
+
+    janela: JanelaDaColeta[dict] = JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina), anotada)
+    listas = subdivisor(inp, lambda _filtros, _pagina_1based: _pagina(10), 10)(primeira, janela)
+
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 4 decisões para 'origem=turmas"):
+        listas.listas[0](1)

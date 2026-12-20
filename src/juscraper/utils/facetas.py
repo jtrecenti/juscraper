@@ -7,7 +7,7 @@ TJSP (``courts/tjsp/eproc/coleta.py``), que parte o dia acima de 100, e o TJPA
 (``courts/tjpa/subdivisao.py``), que parte o dia acima de 10.000 (01/01/1970).
 Cada um lê as facetas da sua resposta e escolhe, aqui, o critério que parte o
 pedaço, o que fica fora dele e a conferência do pedaço filtrado contra a
-faceta (``paginacao.md`` > **Subdivisão do dia**).
+faceta (``paginacao.md`` > **Subdivisão do dia em listas**).
 """
 from __future__ import annotations
 

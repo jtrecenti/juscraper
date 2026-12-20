@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import hashlib
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -87,25 +88,39 @@ class Pedaco:
     contagem: int | None = None
     pagina: dict | None = None
 
-    def descrever(self, inp: InputCJSGTJPA) -> str:
-        """Os filtros que a subdivisão acrescentou a ``inp`` e a contagem, em JSON, para a pasta da retomada."""
+    def descrever(self, inp: InputCJSGTJPA, marca: str) -> str:
+        """O pedaço em JSON, para a pasta da retomada: os filtros acrescentados a ``inp``, a contagem e a ``marca``.
+
+        A contagem é a da faceta ou, no pedaço contado pela própria página
+        (a origem, o dia sem faceta que o parta), a dessa página: remontada,
+        a lista é conferida contra ela. ``marca`` é a das facetas do dia
+        (:func:`marca_das_facetas`).
+        """
         campos = {
             campo: getattr(self.filtros, campo)
             for campo in _CAMPOS
             if getattr(self.filtros, campo) != getattr(inp, campo)
         }
-        return json.dumps({"filtros": campos, "contagem": self.contagem}, ensure_ascii=False, sort_keys=True)
+        contagem = self.contagem
+        if contagem is None and self.pagina is not None:
+            contagem = RESPOSTA.n_resultados(self.pagina)
+        dados = {"filtros": campos, "contagem": contagem, "marca": marca}
+        return json.dumps(dados, ensure_ascii=False, sort_keys=True)
 
     @classmethod
-    def ler(cls, inp: InputCJSGTJPA, dia: date, descricao: str) -> Pedaco | None:
-        """O pedaço do ``dia`` gravado por :meth:`descrever`; ``None`` se a descrição não é legível."""
+    def ler(cls, inp: InputCJSGTJPA, dia: date, descricao: str, marca: str) -> Pedaco | None:
+        """O pedaço do ``dia`` gravado por :meth:`descrever`.
+
+        ``None`` se a descrição não se lê ou se foi gravada com outra ``marca``: as facetas do dia mudaram, e os
+        pedaços de antes podem passar do teto ou deixar de fora relatores e órgãos novos.
+        """
         try:
             dados = json.loads(descricao)
             filtros = {campo: valor for campo, valor in dados["filtros"].items() if campo in _CAMPOS}
-            contagem = dados["contagem"]
+            contagem, gravada = dados["contagem"], dados["marca"]
         except (TypeError, ValueError, KeyError, AttributeError):
             return None
-        if contagem is not None and not isinstance(contagem, int):
+        if gravada != marca or (contagem is not None and not isinstance(contagem, int)):
             return None
         return cls(_do_dia(inp, dia).model_copy(update=filtros), contagem)
 
@@ -194,13 +209,14 @@ def subdivisor(
             faceta vem vazia ou no teto: o portal ignorou o filtro, e a lista
             repetiria o dia inteiro.
     """
-    lista = functools.partial(_lista, inp, pedir_pagina, teto)
-
     def listas_da_janela(primeira: dict, janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict] | None:
         if janela.dia is None:
             return None
-        if janela.anotada is not None and (remontada := _remontar(inp, janela.dia, janela.anotada)) is not None:
-            return ListasDaJanela([lista(pedaco) for pedaco in remontada], janela.anotada.fora)
+        marca = marca_das_facetas(primeira)
+        lista = functools.partial(_lista, inp, pedir_pagina, teto, marca)
+        anotada = janela.anotada
+        if anotada is not None and (remontada := _remontar(inp, janela.dia, anotada, marca)) is not None:
+            return ListasDaJanela([lista(pedaco) for pedaco in remontada], anotada.fora)
 
         def contar(filtros: InputCJSGTJPA) -> dict:
             return janela.pedir(functools.partial(pedir_pagina, filtros), 1)
@@ -214,7 +230,9 @@ def subdivisor(
     return listas_da_janela
 
 
-def _lista(inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, pedaco: Pedaco) -> ListaDoIndice[dict]:
+def _lista(
+    inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, marca: str, pedaco: Pedaco
+) -> ListaDoIndice[dict]:
     """A lista do ``pedaco``, com o nome dos filtros que a subdivisão acrescentou a ``inp`` e a descrição.
 
     A página 1 guardada no pedaço é devolvida uma vez, sem pedido; a pedida na
@@ -237,13 +255,24 @@ def _lista(inp: InputCJSGTJPA, pedir_pagina: PedirPagina, teto: int, pedaco: Ped
             conferir_pedaco(repr(nome), contagem, _contagem(resposta), tribunal="TJPA", itens="decisões", teto=teto)
         return resposta
 
-    return ListaDoIndice(nome, buscar, pedaco.descrever(inp))
+    return ListaDoIndice(nome, buscar, pedaco.descrever(inp, marca))
 
 
-def _remontar(inp: InputCJSGTJPA, dia: date, anotada: SubdivisaoAnotada) -> list[Pedaco] | None:
-    """Os pedaços que a sessão anterior gravou; ``None`` se alguma descrição não se lê (e o dia é contado de novo)."""
-    pedacos = [Pedaco.ler(inp, dia, descricao) for descricao in anotada.descricoes]
+def _remontar(inp: InputCJSGTJPA, dia: date, anotada: SubdivisaoAnotada, marca: str) -> list[Pedaco] | None:
+    """Os pedaços que a sessão anterior gravou; ``None`` (e o dia é contado de novo) se algum não se remonta.
+
+    A contagem do dia para no teto e não muda entre as sessões: a ``marca`` das facetas é o que mostra se o
+    índice do dia mudou.
+    """
+    pedacos = [Pedaco.ler(inp, dia, descricao, marca) for descricao in anotada.descricoes]
     return None if any(pedaco is None for pedaco in pedacos) else [p for p in pedacos if p is not None]
+
+
+def marca_das_facetas(primeira: dict) -> str:
+    """O resumo das facetas da página 1 do dia: muda quando o índice do dia muda, mesmo com a contagem no teto."""
+    facetas = (primeira.get("data") or {}).get("facets")
+    texto = json.dumps(facetas, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
 
 
 def _do_dia(inp: InputCJSGTJPA, dia: date) -> InputCJSGTJPA:
