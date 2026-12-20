@@ -62,13 +62,19 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                   ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                   devolvem zero resultados.
                 * ``numero_processo`` (str | None): Número CNJ, com ou sem a máscara.
-                * ``relator`` (str | None): Nome do relator.
+                * ``relator`` (str | None): Nome inteiro do relator, como na coluna
+                  ``relator`` (``"ROBERTO GIL DE OLIVEIRA"``; no índice os nomes
+                  aparecem em maiúsculas e, nos casos medidos, sem acento, como
+                  ``"JOSE TORRES FERREIRA"``); maiúsculas ou minúsculas.
                 * ``orgao_julgador`` (int | str | None): ID do órgão julgador.
                 * ``orgao_julgador_colegiado`` (int | str | None): ID do órgão colegiado.
                 * ``classe`` (str | None): Nome da classe judicial, inteiro e com acento, como
                   na coluna ``classe`` (``"APELAÇÃO CÍVEL"``); maiúsculas ou minúsculas.
                 * ``instancia`` (list | None): Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
-                * ``termo_exato`` (bool): Busca por termo exato.
+                  Com o ``tipo`` padrão (``["EMENTA"]``, só 2º grau), ``[1]`` devolve
+                  zero sem incluir ``"SENTENÇA"``.
+                * ``termo_exato`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas.
+                  Termo que já traz aspas vai como veio. Default ``False``.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
                   com mais de 10.000 resultados é dividida em janelas de data de
                   julgamento que cabem no teto do portal, da mais recente para a

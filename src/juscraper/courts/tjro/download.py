@@ -109,9 +109,10 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     """Build the JSON payload for the TJRO CJSG search API.
 
     Public parameters use canonical names (``relator``, ``classe``); the
-    backend Elasticsearch field names (``ds_nome``, ``ds_classe_judicial.raw``)
-    are an internal detail of the JURIS API and stay unchanged. Filtro vazio
-    (``None``, ``""`` ou lista vazia) fica fora de ``fields``.
+    backend Elasticsearch field names (``ds_nome.raw``, ``ds_classe_judicial.raw``)
+    are an internal detail of the JURIS API and stay unchanged. ``tipo=None``
+    usa o padrão ``["EMENTA"]``; os demais filtros vazios (``None``, ``""`` ou
+    lista vazia) ficam fora de ``fields``.
 
     Args:
         inp: Entrada validada da busca; as datas de julgamento já no
@@ -119,18 +120,28 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
     """
     tipo = inp.tipo if inp.tipo is not None else ["EMENTA"]
+    pesquisa = inp.pesquisa
+    # A busca exata é o termo entre aspas. O campo ``termoExato`` que o juscraper mandava zerava qualquer busca
+    # (19/12/2026: "dano moral" em março de 2025, 2.029 ementas sem ele, 0 com ele e 1.198 entre aspas).
+    # Termo que já traz aspas segue como veio: o usuário escreveu a frase.
+    if inp.termo_exato and (termo := pesquisa.strip()) and '"' not in termo:
+        pesquisa = f'"{termo}"'
 
-    fields: dict = {"tipo.raw": tipo, "query": inp.pesquisa}
+    fields: dict = {"tipo.raw": tipo, "query": pesquisa}
     if inp.numero_processo:
         # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
         # sem erro (17/12/2026).
         fields["nr_processo"] = clean_cnj(inp.numero_processo)
     if inp.relator:
-        fields["ds_nome"] = inp.relator
-    if inp.orgao_julgador:
-        fields["id_orgao_julgador"] = str(inp.orgao_julgador)
-    if inp.orgao_julgador_colegiado:
-        fields["id_orgao_julgador_colegiado"] = str(inp.orgao_julgador_colegiado)
+        # O campo exato: em ``ds_nome`` a busca casava cada palavra do nome
+        # (19/12/2026: "ROBERTO GIL DE OLIVEIRA" trazia 221 resultados, com
+        # outro "OLIVEIRA", contra 207 no ``.raw``). O schema já o deixou como
+        # o índice o guarda.
+        fields["ds_nome.raw"] = inp.relator
+    if inp.orgao_julgador is not None and (orgao := str(inp.orgao_julgador).strip()):
+        fields["id_orgao_julgador"] = orgao
+    if inp.orgao_julgador_colegiado is not None and (colegiado := str(inp.orgao_julgador_colegiado).strip()):
+        fields["id_orgao_julgador_colegiado"] = colegiado
     if inp.classe:
         # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
         # O schema já a deixou como o índice a guarda.
@@ -141,8 +152,6 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         fields["dtjulgamento_fim"] = inp.data_julgamento_fim
     if inp.instancia:
         fields["grau_jurisdicao"] = inp.instancia
-    if inp.termo_exato:
-        fields["termoExato"] = True
 
     return {
         "from": offset,
