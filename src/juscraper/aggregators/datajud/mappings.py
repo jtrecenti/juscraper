@@ -118,6 +118,18 @@ ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
     ("2", "00"): "api_publica_stj",  # STJ
 }
 
+
+def alias_do_cnj(numero: str) -> str | None:
+    """O alias do índice do CNJ ``numero`` (20 dígitos, com ou sem máscara), pelo segmento e tribunal (``J.TR``).
+
+    ``None`` quando o par não tem alias. O schema recusa o número sem alias
+    (:class:`~juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud`),
+    e o client agrupa os números pelo alias.
+    """
+    digitos = "".join(c for c in numero if c.isdigit())
+    return ID_JUSTICA_TRIBUNAL_TO_ALIAS.get((digitos[13], digitos[14:16]))
+
+
 # Maps Tribunal Acronym to Datajud API alias
 TRIBUNAL_TO_ALIAS = {
     # Supremo Tribunal Federal

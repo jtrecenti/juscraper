@@ -139,7 +139,7 @@ O que fica fora da definição de pronto por decisão, com o motivo. A revisão 
    | `PaginaInesperadaError` (com a `MarcacaoInesperadaError`), outro `ValueError`, `ContentDecodingError`, `TooManyRedirects` e os demais `RequestException` | `resposta_inesperada` |
    | `ErroDeGravacaoError` (`core/download.py`), da gravação do processo ou de um PDF | `erro_de_gravacao`, e o lote para: os CNJs seguintes saem com o mesmo motivo, sem pedido |
    | outro `OSError` que não é de `requests` (a leitura de um arquivo já salvo) e o erro do raspador (`AttributeError`, `KeyError`, `TypeError`) | `resposta_inesperada` |
-   | CNJ que não é texto com 20 dígitos | `entrada_invalida`, sem pedido |
+   | item da coleção que não é número de processo (`numero_de_processo_valido`: texto só com dígitos e máscara, com 20 dígitos); o número solto inválido levanta `ValidationError` no schema | `entrada_invalida`, sem pedido |
    | busca sem informações, ou só com processos cuja página pede a senha | `nao_encontrado` |
 
 6. **`except` por linha pela matriz.** O lote dos dois graus segue a `falhas.md` > **Matriz de falhas**: a falha que propaga (o `ImportError`) sobe, depois de `registrar_falhas` gravar as falhas dos CNJs já tentados; o erro de gravação encerra o lote; o resto, inclusive o erro do raspador, vira a linha do CNJ. A leitura dos dois graus usa `falha_vira_linha` (`core/failures.py`), como o `cjsg` e o `cjpg` do eSAJ. Confere: `test_except_largo_classifica_ou_repassa` (`tests/test_matriz_de_falhas.py`), `test_erro_do_raspador_vira_resposta_inesperada_e_o_lote_segue` e `test_erro_que_propaga_sobe_mesmo_quando_o_registro_de_falhas_falha`.

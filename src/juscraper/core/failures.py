@@ -579,11 +579,16 @@ def consultar_processo(
     *,
     tribunal: str,
     logger: logging.Logger,
+    valido: Callable[[object], bool] | None = None,
 ) -> tuple[_Bruto | None, str | None]:
     """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo (:func:`motivo_do_item`) em vez de exceção.
 
-    ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
+    ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu. O CNJ
+    que ``valido`` recusa (a célula vazia, o número fora da forma) sai
+    :data:`MOTIVO_ENTRADA_INVALIDA`, sem chamar ``buscar``.
     """
+    if valido is not None and not valido(cnj):
+        return None, MOTIVO_ENTRADA_INVALIDA
     try:
         return buscar(cnj), None
     except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga

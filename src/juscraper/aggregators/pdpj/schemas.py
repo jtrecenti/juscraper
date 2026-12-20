@@ -8,13 +8,10 @@ querystring em :mod:`.params`).
 """
 from __future__ import annotations
 
-from typing import Annotated
-
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
-from ...utils.pagination import ImpressaoNaIdentidade
+from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -43,11 +40,13 @@ class InputCnjPdpj(RetomadaMixin):
 
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
-    :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
+    :meth:`PdpjScraper.partes`. ``id_cnj`` é um número CNJ ou uma coleção
+    deles (:data:`~juscraper.schemas.IdCnjDoLote`): o número solto inválido
+    levanta ``ValidationError``, e o item inválido da coleção vira a linha
+    ``entrada_invalida``, sem pedido. ``retomada`` só vale com a coleção.
     """
 
-    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
+    id_cnj: IdCnjDoLote
 
     model_config = ConfigDict(
         extra="forbid",

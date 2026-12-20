@@ -30,6 +30,7 @@ import jwt
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
@@ -149,21 +150,38 @@ def test_cpopg_no_results(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_cnj_invalido_nao_dispara_http(mocker):
-    """``clean_cnj("abcde")`` retorna ``""`` -> fallback sem HTTP."""
+@pytest.mark.parametrize("numero", ["abcde", "123", "", " ", f"{NEUTRAL_CNJ_1}x"])
+def test_cpopg_numero_solto_invalido_levanta_sem_http(mocker, numero):
+    """O número solto inválido levanta no schema; antes, saía a linha ``"CNJ Invalido"`` (sem dígito) ou ia à API."""
+    scraper = _authenticated_scraper()
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+
+    with pytest.raises(ValidationError, match="número de processo inválido"):
+        scraper.cpopg(numero)
+    pedido.assert_not_called()
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cpopg_item_invalido_da_lista_vira_entrada_invalida_sem_http(mocker):
+    """Na lista, o número inválido sai ``entrada_invalida`` e entra no aviso; antes, ``"123"`` ia à API."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        json={"erro": "Processo não encontrado"},
+        status=404,
+        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
+    )
 
-    df = scraper.cpopg("abcde")
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = scraper.cpopg([NEUTRAL_CNJ_1, "123", None])
 
-    assert isinstance(df, pd.DataFrame)
-    assert len(df) == 1
-    assert df.iloc[0]["status_consulta"] == "CNJ Invalido"
-    # Followup 2 da #141: ambas as colunas presentes em fallback.
-    assert df.iloc[0]["processo"] == "abcde"
-    assert df.iloc[0]["processo_pesquisado"] == "abcde"
-    # Nenhum responses.add foi feito; o fato do scraper nao tentar HTTP
-    # e a propria assertiva (responses.activate falharia em request nao mockado).
+    linhas = df.set_index("processo_pesquisado", drop=False)
+    assert linhas.loc[NEUTRAL_CNJ_1_DIGITS, "status_consulta"] == "Nao encontrado na lista inicial"
+    invalidas = df[df["motivo_falha"] == "entrada_invalida"]
+    assert invalidas["processo_pesquisado"].tolist() == ["123", None]
+    assert len(responses.calls) == 1
 
 
 def test_cpopg_sem_auth_levanta_runtime_error():

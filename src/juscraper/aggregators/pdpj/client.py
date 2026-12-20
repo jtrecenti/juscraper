@@ -7,7 +7,7 @@ A autenticacao e via JWT no header ``Authorization: Bearer <token>``.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
@@ -22,6 +22,7 @@ from ...core.celula import celula_vazia, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
@@ -33,7 +34,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
-from ...utils.cnj import clean_cnj
+from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.pagination import (
     baixar_com_retomada,
     tabela_da_retomada,
@@ -289,7 +290,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
         o aviso sai das linhas dela.
         """
-        cnjs = [clean_cnj(c) for c in ([inp.id_cnj] if isinstance(inp.id_cnj, str) else inp.id_cnj)]
+        cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
         try:
             df = coletar_linhas_por_item(
@@ -312,11 +313,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return df
 
     @staticmethod
-    def _entrada(id_cnj: str | list[str], retomada: str | Path | None, metodo: str) -> InputCnjPdpj:
+    def _entrada(id_cnj: str | Iterable[str], retomada: str | Path | None, metodo: str) -> InputCnjPdpj:
         """A entrada validada; ``retomada`` só vale com a lista de CNJs, que devolve a tabela."""
         if retomada is not None and isinstance(id_cnj, str):
             raise TypeError(f"PdpjScraper.{metodo}: retomada= exige a lista de CNJs; com um CNJ só, passe [id_cnj].")
-        return InputCnjPdpj(id_cnj=id_cnj, retomada=retomada)
+        return InputCnjPdpj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
 
     def _consultar_processo(
         self,
@@ -331,28 +332,34 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
-        :func:`~juscraper.core.failures.destino_da_falha`.
+        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido
+        da coleção sai ``entrada_invalida``, sem pedido.
         """
-        confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
-        request_fn = partial(self._request_with_retry, on_response=confirmar)
-        try:
-            data = buscar(request_fn, cnj, base_url=self.BASE_URL)
-            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
-        except ProcessoAusenteError:
-            motivo = MOTIVO_NAO_ENCONTRADO
-        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-            motivo = motivo_do_item(exc)
-            if e_status(exc, STATUS_SEM_REGISTRO):
+        if not numero_de_processo_valido(cnj):
+            motivo = MOTIVO_ENTRADA_INVALIDA
+        else:
+            confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
+            request_fn = partial(self._request_with_retry, on_response=confirmar)
+            try:
+                data = buscar(request_fn, cnj, base_url=self.BASE_URL)
+                return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
+            except ProcessoAusenteError:
                 motivo = MOTIVO_NAO_ENCONTRADO
+            except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+                motivo = motivo_do_item(exc)
+                if e_status(exc, STATUS_SEM_REGISTRO):
+                    motivo = MOTIVO_NAO_ENCONTRADO
         falhas.append(f"processo {cnj}: {motivo}")
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
         return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
-    def existe(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
+    def existe(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
         """Checa presenca de processo(s) no Data Lake.
 
         Args:
-            id_cnj: Número CNJ único (``str``) ou lista de números.
+            id_cnj: Número CNJ único (``str``) ou coleção deles.
+                O número solto inválido levanta ``ValidationError``; o item
+                inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
                 passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
@@ -397,11 +404,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ("processo", "existe"),
         )
 
-    def cpopg(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+    def cpopg(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Recupera os detalhes de processo(s) via API ``/processos/{n}``.
 
         Args:
-            id_cnj: Número CNJ ou lista de números.
+            id_cnj: Número CNJ ou coleção deles.
+                O número solto inválido levanta ``ValidationError``; o item
+                inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
                 passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
@@ -455,7 +464,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             COLUNAS_PROCESSO,
         )
 
-    def documentos(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+    def documentos(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Lista documentos do(s) processo(s) (sem baixar conteúdo).
 
         O processo cuja consulta falha sai numa linha só, com ``processo`` e
@@ -464,7 +473,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         sem documentos. O 401 interrompe; ver :meth:`cpopg`.
 
         Args:
-            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+            id_cnj: Número CNJ ou coleção deles, com ou sem formatação.
+                O número solto inválido levanta ``ValidationError``; o item
+                inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
                 passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
@@ -490,13 +501,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             COLUNAS_DOCUMENTO,
         )
 
-    def movimentos(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+    def movimentos(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Lista movimentos do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
 
         Args:
-            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+            id_cnj: Número CNJ ou coleção deles, com ou sem formatação.
+                O número solto inválido levanta ``ValidationError``; o item
+                inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
                 passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
@@ -523,13 +536,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             COLUNAS_MOVIMENTO,
         )
 
-    def partes(self, id_cnj: str | list[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+    def partes(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Lista partes do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
 
         Args:
-            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+            id_cnj: Número CNJ ou coleção deles, com ou sem formatação.
+                O número solto inválido levanta ``ValidationError``; o item
+                inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
                 passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".

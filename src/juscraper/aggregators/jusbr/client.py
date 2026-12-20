@@ -1,7 +1,7 @@
 """Cliente público do JusBR para a Plataforma Digital do Poder Judiciário."""
 
 import logging
-from collections.abc import Callable, Hashable, Iterator, Mapping
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
 from functools import partial
 from itertools import groupby
 from typing import Any, ClassVar
@@ -16,6 +16,7 @@ from ...core.celula import texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_ENTRADA_INVALIDA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
@@ -25,7 +26,7 @@ from ...core.failures import (
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
-from ...utils.cnj import clean_cnj
+from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -231,28 +232,22 @@ def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tup
         return None, motivo
 
 
-def _linha_do_cnj_invalido(cnj_input: str) -> dict[str, Any]:
-    """A linha do CNJ que não se limpa: ``status_consulta`` ``"CNJ Invalido"``, sem motivo (não houve pedido)."""
+def _linha_de_falha(cnj: object, motivo: str | None) -> dict[str, Any]:
+    """A linha do CNJ sem dados, com ``status_consulta`` ``STATUS_CONSULTA_FALHA`` e o motivo."""
     return {
-        'processo': cnj_input,
-        'processo_pesquisado': cnj_input,
-        'status_consulta': 'CNJ Invalido',
-        COLUNA_MOTIVO_FALHA: None,
+        'processo': cnj, 'processo_pesquisado': cnj,
+        'status_consulta': STATUS_CONSULTA_FALHA, COLUNA_MOTIVO_FALHA: motivo,
     }
 
 
-def _cnj_sem_pedido(cnj_input: str, motivo: str | None) -> list[dict[str, Any]]:
+def _cnj_sem_pedido(cnj_input: object, motivo: str | None) -> list[dict[str, Any]]:
     """A linha do CNJ que o encerramento do lote deixou sem pedido, como a de :meth:`JusbrScraper._consultar_cnj`.
 
-    O CNJ vai limpo, e o inválido sai como sairia consultado: sem pedido e sem motivo.
+    O CNJ vai limpo, e o inválido sai como sairia consultado: ``entrada_invalida``.
     """
-    cnj_cleaned = clean_cnj(cnj_input)
-    if not cnj_cleaned:
-        return [_linha_do_cnj_invalido(cnj_input)]
-    return [{
-        'processo': cnj_cleaned, 'processo_pesquisado': cnj_cleaned,
-        'status_consulta': STATUS_CONSULTA_FALHA, COLUNA_MOTIVO_FALHA: motivo,
-    }]
+    if not numero_de_processo_valido(cnj_input):
+        return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
+    return [_linha_de_falha(cnj_da_entrada(cnj_input), motivo)]
 
 
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
@@ -374,7 +369,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 logger.debug("  Token decodificado com %d claims.", len(claims))
         return True
 
-    def cpopg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
+    def cpopg(self, id_cnj: str | Iterable[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos pelo número CNJ (ou lista de números CNJ) via API nacional.
 
         Uma consulta que falha não interrompe o lote: a linha sai com
@@ -384,6 +379,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         ``timeout``, ``conexao`` ou ``json_invalido``). O CNJ que a listagem
         responde com 404 sai "Nao encontrado na lista inicial", com
         ``motivo_falha`` ``None``; o 404 nos detalhes é falha (``http_404``).
+        O número inválido da coleção (sem 20 dígitos, com letras, a célula
+        vazia) sai ``entrada_invalida``, sem pedido.
 
         O 403 na listagem sai ``http_403``, e o motivo não diz a causa. Em
         campo, ele apareceu junto de processo ausente do data lake da PDPJ,
@@ -393,7 +390,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         que marca o processo ausente com ``nao_encontrado``.
 
         Args:
-            id_cnj: Número CNJ, com ou sem máscara, ou lista de números.
+            id_cnj: Número CNJ, com ou sem máscara, ou uma coleção deles
+                (lista, tupla, a coluna de um DataFrame).
             **kwargs: Só o argumento abaixo; nome desconhecido levanta
                 ``TypeError``.
 
@@ -414,7 +412,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
-            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
+            ValidationError: Quando ``id_cnj`` é um número solto inválido (sem
+                20 dígitos, com letras, em branco).
+            TypeError: Quando ``id_cnj`` não é número nem coleção (a tabela
+                inteira, um dicionário).
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
@@ -436,19 +437,17 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
         """
         try:
-            inp = self.INPUT_CPOPG(id_cnj=id_cnj, **kwargs)
+            inp = self.INPUT_CPOPG.model_validate({"id_cnj": id_cnj, **kwargs})
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "JusbrScraper.cpopg()", schema_cls=self.INPUT_CPOPG)
             raise
-        id_cnj = inp.id_cnj
         if not self.token:
             raise RuntimeError(_MENSAGEM_SEM_AUTH)
 
-        id_cnj_list = [id_cnj] if isinstance(id_cnj, str) else id_cnj
         falhas: list[str] = []
         try:
             df = coletar_linhas_por_item(
-                id_cnj_list,
+                inp.id_cnj,
                 lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
                 _tabela_cpopg,
                 sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
@@ -466,18 +465,19 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
         return df
 
-    def _consultar_cnj(self, cnj_input: str, falhas: list[str]) -> list[dict[str, Any]]:
+    def _consultar_cnj(self, cnj_input: object, falhas: list[str]) -> list[dict[str, Any]]:
         """Consulta um CNJ: listagem e, para cada processo listado, os detalhes.
 
         Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu
         (inclusive "Nao encontrado na lista inicial", o 404 da listagem), e o
         motivo quando a requisição falhou, com ``status_consulta`` igual a
-        ``STATUS_CONSULTA_FALHA``. O 401 propaga.
+        ``STATUS_CONSULTA_FALHA``; o número inválido da coleção sai
+        ``entrada_invalida``, sem pedido. O 401 propaga.
         """
+        if not numero_de_processo_valido(cnj_input):
+            falhas.append(f"processo {cnj_input}: {MOTIVO_ENTRADA_INVALIDA}")
+            return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
         cnj_cleaned = clean_cnj(cnj_input)
-        if not cnj_cleaned:
-            logger.warning("CNJ inválido fornecido e não pôde ser limpo: %s", cnj_input)
-            return [_linha_do_cnj_invalido(cnj_input)]
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
         # A listagem e os detalhes de um CNJ juntos, a ``sleep_time`` ou mais dos pedidos do CNJ anterior.

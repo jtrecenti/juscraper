@@ -32,7 +32,7 @@ from ...core.failures import (
     consultar_em_lote,
     motivo_do_item,
 )
-from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.cnj import clean_cnj, format_cnj, numero_de_processo_valido
 from .processo import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
@@ -41,11 +41,6 @@ if TYPE_CHECKING:
 
 TabelaDoProcesso = Callable[[list[Path], dict[str, str]], "pd.DataFrame | dict[str, pd.DataFrame]"]
 """O que vai para a pasta da retomada de um processo: as tabelas dos arquivos dele, ou as de ``{CNJ: motivo}``."""
-
-
-def cnj_invalido(id_cnj: object) -> bool:
-    """Entrada que não é texto com 20 dígitos: sai ``entrada_invalida`` sem requisição."""
-    return not isinstance(id_cnj, str) or len(clean_cnj(id_cnj)) != 20
 
 
 def motivo_do_processo(erro: BaseException) -> str:
@@ -73,7 +68,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
-    (``nao_encontrado``). A entrada sem 20 dígitos sai ``entrada_invalida``
+    (``nao_encontrado``). A entrada que não é número de processo sai ``entrada_invalida``
     sem chamar ``baixar``. O laço é o de itens comum
     (:func:`~juscraper.core.failures.consultar_em_lote`), com ou sem
     ``retomada``: a exceção de cada CNJ sai com o motivo de
@@ -197,7 +192,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
         return _Processo(None, motivo_das_pecas(clean_cnj(str(id_cnj))))
 
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
-        do_processo = None if cnj_invalido(id_cnj) else pasta / clean_cnj(str(id_cnj))
+        do_processo = pasta / clean_cnj(id_cnj) if numero_de_processo_valido(id_cnj) else None
         sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
         arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
         tabelas = tabela_do_processo(arquivos, sem_arquivo)
@@ -222,7 +217,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
 
 def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
     """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado."""
-    if not isinstance(id_cnj, str) or cnj_invalido(id_cnj):
+    if not numero_de_processo_valido(id_cnj):
         return MOTIVO_ENTRADA_INVALIDA
     try:
         return None if baixar(id_cnj) else MOTIVO_NAO_ENCONTRADO

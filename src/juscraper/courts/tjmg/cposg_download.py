@@ -30,7 +30,8 @@ from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
-    MOTIVO_NAO_ENCONTRADO,
+    MOTIVO_ENTRADA_INVALIDA,
+    MOTIVOS_DEFINITIVOS,
     avisar_falhas,
     consultar_em_lote,
     e_status,
@@ -39,10 +40,12 @@ from juscraper.core.failures import (
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.cnj import numero_de_processo_valido
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
 from .cposg_parse import extract_partes_ids, motivo_do_resultado
+from .schemas import DIGITOS_TJMG
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -130,10 +133,14 @@ class _Lote:
         """O resultado e as partes de um numero, como o item de :func:`cposg_download`.
 
         Cada pagina sai a ``sleep_time`` ou mais do fim da anterior do lote; a primeira, sem espera.
+        O numero invalido da colecao (:data:`~.schemas.DIGITOS_TJMG`) sai ``entrada_invalida``, sem pedido.
         """
-        resultado, motivo = self.pagina(RESULTADO_URL, numero)
         partes: dict[str, str | None] = {}
         motivos_partes: dict[str, str | None] = {}
+        if numero_de_processo_valido(numero, DIGITOS_TJMG):
+            resultado, motivo = self.pagina(RESULTADO_URL, numero)
+        else:
+            resultado, motivo = None, MOTIVO_ENTRADA_INVALIDA
         if resultado is not None:
             motivo = motivo_do_resultado(resultado)
             for n in extract_partes_ids(resultado):
@@ -242,7 +249,7 @@ def avisar_falhas_do_lote(falhas: list[tuple[str, str]], sem_consulta: int, meto
             "tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou: "
             f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
         )
-    if motivos - {MOTIVO_NAO_ENCONTRADO}:
+    if motivos - MOTIVOS_DEFINITIVOS:
         frases.append("Rode o cposg de novo mais tarde para os que falharam.")
     avisar_falhas(
         [f"{pagina}: {motivo}" for pagina, motivo in falhas],
