@@ -8,8 +8,7 @@ regras que valem para todos os raspadores: o TJPE criava a consulta pública do
 ``cpopg`` sem repassar o ``sleep_time``, e o TJDFT nem o aceitava. Ficam nos
 contratos deles a pausa dos meios do TJPE
 (``tests/tjpe/test_cjsg_meios_contract.py``), a do lote de inteiros teores do
-STM e a contagem de pausas do TJPA com a página 1 fora de ordem. O ``cjsg`` do
-TJMT ainda não tem teste da pausa.
+STM e a contagem de pausas do TJPA com a página 1 fora de ordem.
 """
 import ast
 import inspect
@@ -26,12 +25,20 @@ from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
 from tests._helpers import classe_da_sigla, subclasses
 from tests.test_cjsg_samples_contract import PORTAIS, rodar
 from tests.test_contrato_paginas_explicitas import _registrar_busca
+from tests.tjmt.test_cjsg_contract import TAMANHO_DOS_SAMPLES
+from tests.tjmt.test_cjsg_contract import _add_page as _add_pagina_tjmt
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.tjrr.test_cjsg_contract import _add_post_initial
 from tests.trf3._cjsg_mock import add_page, add_search
 from tests.trf3.test_cjsg_contract import SEMESTRE, _semestre
 
 SLEEP_TIME = 0.25
+
+
+def _tjmt(**construtor: Any) -> None:
+    _add_pagina_tjmt("dano moral", 1, "cjsg/results_normal_page_01.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    _add_pagina_tjmt("dano moral", 2, "cjsg/single_page.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    jus.scraper("tjmt", **construtor).cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 def _tjrr(**construtor: Any) -> None:
@@ -48,16 +55,18 @@ def _trf3(**construtor: Any) -> None:
 
 
 # Busca de duas páginas no ``cjsg`` de cada portal, e quantas pausas ela faz.
-# No TJRR, uma antes de cada POST AJAX da página 2, o de acórdãos e o de
-# monocráticas (#319); no TRF3, uma antes da página 2.
+# No TJMT, uma antes do GET da página 2 (a API responde a página 1 sem token
+# nem visita prévia); no TJRR, uma antes de cada POST AJAX da página 2, o de
+# acórdãos e o de monocráticas (#319); no TRF3, uma antes da página 2.
 BUSCAS = {sigla: (partial(rodar, sigla, "paginado"), portal.pausas) for sigla, portal in PORTAIS.items()} | {
+    "tjmt": (_tjmt, 1),
     "tjrr": (_tjrr, 2),
     "trf3": (_trf3, 1),
 }
 
 
 @pytest.mark.parametrize("sigla", list(BUSCAS))
-@pytest.mark.usefixtures("txtcaptcha_falso", "raiz_temporaria")  # o TJMG resolve um captcha antes da busca
+@pytest.mark.usefixtures("txtcaptcha_falso")  # o TJMG resolve um captcha antes da busca
 @responses.activate
 def test_cjsg_pausa_o_sleep_time_entre_os_pedidos(sigla, pausas):
     """Toda pausa é o ``sleep_time`` do construtor: sobra de literal ou pausa a menos falham."""

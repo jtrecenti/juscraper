@@ -20,7 +20,6 @@ import pandas as pd
 
 from ...core.avisos import avisar
 from ...core.failures import (
-    MOTIVO_ENTRADA_INVALIDA,
     avisar_falhas,
     consultar_processo,
     exemplos_do_aviso,
@@ -54,10 +53,8 @@ def _baixar_um(request_fn: RequestFn, id_processo: str) -> str:
     return fragmento if ler_movimentacoes(fragmento, id_processo=id_processo) else ""
 
 
-def _consultar(request_fn: RequestFn, id_processo: object) -> ConsultaDeMovimentacoes:
-    """A consulta de um processo, com a falha no motivo; o id inválido sai sem pedido."""
-    if not id_do_portal_valido(id_processo):
-        return ConsultaDeMovimentacoes(id_processo, None, MOTIVO_ENTRADA_INVALIDA)
+def _consultar(request_fn: RequestFn, id_processo: str) -> ConsultaDeMovimentacoes:
+    """A consulta de um processo, com a falha no motivo; o id inválido não chega aqui (``valido=`` do laço)."""
     fragmento, motivo = consultar_processo(
         lambda i: _baixar_um(request_fn, i), id_processo, tribunal="STM", logger=logger
     )
@@ -66,8 +63,9 @@ def _consultar(request_fn: RequestFn, id_processo: object) -> ConsultaDeMoviment
     return ConsultaDeMovimentacoes(id_processo, fragmento, motivo)
 
 
-def _tabela_do_item(_id_processo: object, consulta: ConsultaDeMovimentacoes) -> pd.DataFrame:
-    return movimentacoes_parse_manager([consulta])
+def _tabela_do_item(id_processo: object, consulta: ConsultaDeMovimentacoes) -> pd.DataFrame:
+    # O id recusado pelo laço sai da ``falha``, sem o id: a pasta o recebe com o da entrada.
+    return movimentacoes_parse_manager([consulta._replace(id_processo=id_processo)])
 
 
 def movimentacoes_download_manager(
@@ -111,11 +109,12 @@ def movimentacoes_download_manager(
         retomada=retomada,
         tabela_do_item=_tabela_do_item,
         descricao="STM movimentações",
+        valido=id_do_portal_valido,
     )
     _avisar(ids, motivos, metodo)
     if retomada is not None:
         return consultas
-    # O item que o encerramento deixou sem pedido sai da ``falha`` sem o id.
+    # O item que o laço recusou ou que o encerramento deixou sem pedido sai da ``falha`` sem o id.
     return [c._replace(id_processo=i) for c, i in zip(consultas, ids, strict=True)]
 
 
