@@ -64,6 +64,30 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.timeout(PRAZO_INTEGRACAO))
 
 
+def _bytes_binarios(valor: object) -> bool:
+    """Diz se o valor são bytes que não são texto: fora do UTF-8 ou com caractere de controle além de tab e quebra."""
+    if not isinstance(valor, bytes):
+        return False
+    try:
+        texto = valor.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return any((ord(c) < 32 and c not in "\t\n\r") or ord(c) == 127 for c in texto)
+
+
+def pytest_make_parametrize_id(val, argname):
+    """Reprova a coleta do módulo que tiraria o id de parametrização de bytes binários.
+
+    Regra: ``docs/_dev/testes.md`` > **Ids de parametrização estáveis**.
+    """
+    if _bytes_binarios(val):
+        raise ValueError(
+            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
+            "coletas quando gerados nela: dê um id legível com ids= ou pytest.param(id=...) "
+            "(docs/_dev/testes.md > Ids de parametrização estáveis)."
+        )
+
+
 _BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
 _ESCOPOS_BLOQUEADOS = pytest.StashKey[set[str]]()
 
