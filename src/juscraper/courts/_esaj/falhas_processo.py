@@ -23,10 +23,10 @@ from typing import TYPE_CHECKING
 import pandas as pd
 from tqdm import tqdm
 
+from ...core.celula import celula_vazia, rotulo_da_celula
 from ...core.download import gravar_textos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     avisar_falhas,
     consultar_em_lote,
@@ -69,7 +69,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
     (``nao_encontrado``). A entrada que não é número de processo sai ``entrada_invalida``
-    sem chamar ``baixar``. O laço é o de itens comum
+    no laço (``valido=``), sem chamar ``baixar``. O laço é o de itens comum
     (:func:`~juscraper.core.failures.consultar_em_lote`), com ou sem
     ``retomada``: a exceção de cada CNJ sai com o motivo de
     :func:`motivo_do_processo`, com o destino de
@@ -103,7 +103,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     tentados: list = []
 
     def anotar(processo: _Processo) -> _Processo:
-        """Registra o CNJ da vez, consultado ou pulado pelo encerramento: o laço os percorre na ordem de ``ids``."""
+        """Registra o CNJ da vez, consultado, recusado ou pulado pelo encerramento: o laço os percorre na ordem."""
         id_cnj = ids[len(tentados)]
         tentados.append(id_cnj)
         if processo.motivo is not None:
@@ -117,6 +117,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
             lambda id_cnj: anotar(_Processo(_baixar_um(id_cnj, baixar, logger))),
             lambda motivo: anotar(_Processo(motivo)),
             sleep_time=0,
+            valido=numero_de_processo_valido,
         )
     except BaseException:
         try:
@@ -185,7 +186,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
 ) -> None:
     """O laço de :func:`baixar_processos` com ``retomada``."""
 
-    def consultar(id_cnj: object) -> _Processo:
+    def consultar(id_cnj: str) -> _Processo:
         falha = _baixar_um(id_cnj, baixar, logger)
         if falha is not None or motivo_das_pecas is None:
             return _Processo(falha)
@@ -212,13 +213,12 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
         retomada=retomada,
         tabela_do_item=tabela,
         motivo_na_pasta=_Processo.motivo_na_pasta,
+        valido=numero_de_processo_valido,
     )
 
 
-def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
-    """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado."""
-    if not numero_de_processo_valido(id_cnj):
-        return MOTIVO_ENTRADA_INVALIDA
+def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
+    """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado; o inválido não chega aqui."""
     try:
         return None if baixar(id_cnj) else MOTIVO_NAO_ENCONTRADO
     except Exception as erro:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
@@ -247,7 +247,7 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         if itens
     )
     avisar_falhas(
-        [f"{cnj}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis,
+        [f"{rotulo_da_celula(cnj)}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis,
         metodo,
         descricao,
         f"{onde}, com o motivo em {COLUNA_MOTIVO_FALHA}.",
@@ -263,7 +263,7 @@ def avisar_falhas_da_pasta(tabela: pd.DataFrame, coluna: str, metodo: str, onde:
     """
     com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
     avisar_falhas_de_processo(
-        dict(zip(com_motivo[coluna].astype(str), com_motivo[COLUNA_MOTIVO_FALHA].astype(str), strict=True)),
+        dict(zip(com_motivo[coluna], com_motivo[COLUNA_MOTIVO_FALHA].astype(str), strict=True)),
         [], metodo, onde,
     )
 
@@ -273,8 +273,19 @@ ARQUIVO_FALHAS = "falhas_download.json"
 
 
 def chave_do_registro(cnj: object) -> str:
-    """Chave de ``cnj`` no registro de falhas: o CNJ formatado, ou a entrada como ``str`` sem 20 dígitos."""
-    return str(format_cnj(cnj, strict=False))  # type: ignore[call-overload]  # entrada fora de str: "None", "123"
+    """Chave de ``cnj`` no registro de falhas: o CNJ formatado, a entrada como ``str`` sem 20 dígitos, ou ``""``.
+
+    A célula vazia (``None``, ``NaN``) é ``""``, e a linha dela sai com o
+    número ``None`` (:func:`numero_da_chave`), e não com o texto ``"None"``.
+    """
+    if celula_vazia(cnj):
+        return ""
+    return str(format_cnj(cnj, strict=False))  # type: ignore[call-overload]  # entrada fora de str: "123"
+
+
+def numero_da_chave(chave: str) -> str | None:
+    """O número da linha de falha de uma chave do registro (:func:`chave_do_registro`): a célula vazia, ``None``."""
+    return chave or None
 
 
 def registrar_falhas(pasta: Path, pedidos: list, falhas: dict) -> None:

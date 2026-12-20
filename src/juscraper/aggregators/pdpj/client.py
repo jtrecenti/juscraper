@@ -22,7 +22,6 @@ from ...core.celula import celula_vazia, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
@@ -30,6 +29,7 @@ from ...core.failures import (
     e_status,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    recusa_anotada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -288,7 +288,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         resolver, sai como ``ColetaParcialError``. O destino de cada falha sai da matriz de falhas
         (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
-        o aviso sai das linhas dela.
+        o aviso sai das linhas dela. O número inválido sai ``entrada_invalida``
+        no laço comum, sem pedido nem espera, e entra no aviso e na nota no
+        lugar dele (``recusa_anotada``).
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
@@ -303,6 +305,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="PDPJ",
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
+                valido=recusa_anotada(numero_de_processo_valido, falhas),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
@@ -332,12 +335,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
-        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido sai ``entrada_invalida``, sem pedido.
+        :func:`~juscraper.core.failures.destino_da_falha`.
         """
-        if not numero_de_processo_valido(cnj):
-            falhas.append(f"processo {cnj}: {MOTIVO_ENTRADA_INVALIDA}")
-            linha = {**linha_falha(cnj), COLUNA_MOTIVO_FALHA: MOTIVO_ENTRADA_INVALIDA}
-            return LinhasDoItem([linha], MOTIVO_ENTRADA_INVALIDA)
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         try:

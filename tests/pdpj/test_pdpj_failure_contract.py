@@ -297,6 +297,26 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     assert f"processo {OUTRO}: nao_encontrado" in notas
 
 
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
+def test_401_leva_na_nota_o_numero_que_o_laco_recusou_antes(metodo):
+    """O número recusado pelo laço comum (``recusa_anotada``) entra na nota no lugar dele; o de depois, não.
+
+    A conferência saiu da consulta para o ``valido=`` do laço: sem a lista
+    anotada no laço, a nota perderia os números inválidos de antes do 401.
+    """
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{PROC}{sufixo}", status=401)
+
+    with pytest.raises(requests.HTTPError) as erro:
+        getattr(_mk_scraper(), metodo)([None, "123", PROC, "456"])
+
+    notas = " ".join(notas_do_erro(erro.value))
+    assert "Antes do 401, 2 consulta(s) de processo falharam" in notas
+    assert "processo (vazio): entrada_invalida; processo 123: entrada_invalida" in notas
+    assert "456" not in notas
+
+
 @responses.activate
 def test_401_no_existe_lista_interrompe():
     _mock(f"/processos/{PROC}/existe", status=401)

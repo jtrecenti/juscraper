@@ -12,7 +12,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.celula import celula_vazia, texto_da_celula
+from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from ...core.parse_utils import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
@@ -123,7 +123,7 @@ def falhas_de_processos(df: pd.DataFrame) -> list[str]:
     if df.empty:
         return []
     return [
-        f"processo {processo}: {motivo}"
+        f"processo {rotulo_da_celula(processo)}: {motivo}"
         for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
         if isinstance(motivo, str)
     ]
