@@ -14,7 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL
-from juscraper.courts.tjpa.parse import DATA_AUSENTE, cjsg_parse_manager
+from juscraper.courts.tjpa.parse import cjsg_parse_manager
 from tests._helpers import load_sample
 
 _DATAS = ("data_julgamento", "data_publicacao", "data_documento")
@@ -49,7 +49,7 @@ def test_data_de_publicacao_em_1970_sai_vazia_e_a_real_fica():
     """``datapublicacao`` vem na mesma forma; a do sample ``nulo`` é real (2026) e passa."""
     pagina = _pagina("dia_1970_julgamento_nulo.json")
     itens = pagina["data"]["content"]
-    itens[0]["datapublicacao"] = DATA_AUSENTE
+    itens[0]["datapublicacao"] = "1970-01-01"
 
     df = cjsg_parse_manager([pagina])
 
@@ -75,7 +75,7 @@ def test_parse_nunca_entrega_1970(sample):
 
 
 @pytest.mark.parametrize("campo", ["datajulgamento", "datapublicacao"])
-@pytest.mark.parametrize("bruto", [DATA_AUSENTE, f"{DATA_AUSENTE}T00:00:00", None])
+@pytest.mark.parametrize("bruto", ["1970-01-01", "1970-01-01T00:00:00", None])
 def test_parse_da_data_ausente_em_qualquer_forma_sai_vazio(campo, bruto):
     pagina = _pagina("results_normal_page_01.json")
     pagina["data"]["content"][0][campo] = bruto
