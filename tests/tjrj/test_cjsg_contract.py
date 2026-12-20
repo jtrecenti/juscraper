@@ -8,7 +8,6 @@ subset (everything except ``__VIEWSTATE`` / ``__VIEWSTATEGENERATOR`` /
 """
 import json
 
-import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
@@ -25,12 +24,6 @@ from juscraper.courts.tjrj.download import (
 )
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import corpo_enviado, load_sample, url_enviada, urlencoded_body_subset_matcher
-
-CJSG_FIELDS = {
-    "processo", "classe", "orgao_julgador", "relator", "ementa",
-    "data_julgamento", "data_publicacao", "cod_documento",
-}
-
 
 RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
 
@@ -82,24 +75,6 @@ def _add_xhr(num_pagina_0: int, sample_filename: str, page_seq: int = 0) -> None
 
 
 @responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Two-page query: GET, POST, two XHRs (numPagina=0 then 1)."""
-    mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
-    _add_xhr(0, "xhr_page_01.json")
-    _add_xhr(1, "xhr_page_02.json")
-
-    df = jus.scraper("tjrj").cjsg(
-        "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3),
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_FIELDS
-    assert len(df) == 20  # 10 docs/page × 2 páginas
-
-
-@responses.activate
 def test_cjsg_pagina_fora_do_total_e_pulada_sem_requisicao(mocker, caplog):
     """Página além do total não vira requisição: só fica o aviso no log."""
     mocker.patch("time.sleep")
@@ -135,47 +110,6 @@ def test_cjsg_so_paginas_alem_do_total_nao_viram_requisicao(mocker, caplog):
     assert brutos == []
     assert len([c for c in responses.calls if c.request.url == RESULT_URL]) == 1
     assert f"TJRJ: página {alem_do_total} fora do intervalo" in caplog.text
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Narrow query whose hits fit on a single XHR call."""
-    mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post(
-        "usucapiao extraordinario predio rural familia",
-        ano_inicio="2024", ano_fim="2024",
-    )
-    _add_xhr(0, "xhr_single_page.json")
-
-    df = jus.scraper("tjrj").cjsg(
-        "usucapiao extraordinario predio rural familia",
-        ano_inicio=2024, ano_fim=2024, paginas=1,
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_FIELDS
-    assert len(df) == 2
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-hit query returns an empty DataFrame, not an error."""
-    mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post(
-        "juscraper_probe_zero_hits_xyzqwe",
-        ano_inicio="2024", ano_fim="2024",
-    )
-    _add_xhr(0, "xhr_no_results.json")
-
-    df = jus.scraper("tjrj").cjsg(
-        "juscraper_probe_zero_hits_xyzqwe",
-        ano_inicio=2024, ano_fim=2024, paginas=1,
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @responses.activate

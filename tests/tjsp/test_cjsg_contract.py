@@ -50,24 +50,6 @@ def _add_get(pagina: int, sample_path: str) -> None:
 
 
 @responses.activate
-def test_cjsg_typical_com_paginacao(tmp_path, mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_post("dano moral")
-    # O matcher é estrito: nenhum GET leva ``conversationId``.
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(2, "cjsg/results_normal_page_02.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=range(1, 3)
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
 def test_cjsg_pagina_repetida_baixa_uma_vez_e_alem_do_total_avisa(tmp_path, mocker, caplog):
     """Página repetida sai uma vez só; a além do total não gera GET e sai em aviso."""
     mocker.patch("time.sleep")
@@ -127,22 +109,6 @@ def test_cjsg_range_com_passo_baixa_so_as_paginas_do_range(tmp_path, mocker):
 
 
 @responses.activate
-def test_cjsg_single_page(tmp_path, mocker):
-    """Query whose hits fit in a single page skips the per-page loop."""
-    mocker.patch("time.sleep")
-    _add_post("usucapiao extraordinario predio rural familia")
-    _add_get(1, "cjsg/single_page.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "usucapiao extraordinario predio rural familia", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
 def test_cjsg_baixar_sg_false_com_ementa_que_cita_resultados(tmp_path, mocker):
     """Com ``baixar_sg=False`` (origem ``R``), a 1a página traz ementa curta com "resultados"."""
     mocker.patch("time.sleep")
@@ -161,21 +127,6 @@ def test_cjsg_baixar_sg_false_com_ementa_que_cita_resultados(tmp_path, mocker):
     assert set(df.columns) >= CJSG_MIN_COLUMNS
     assert len(df) == 20
     assert df["ementa"].str.contains("RESULTADOS").any()
-
-
-@responses.activate
-def test_cjsg_no_results(tmp_path, mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_post("juscraper_probe_zero_hits_xyzqwe")
-    _add_get(1, "cjsg/no_results.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "juscraper_probe_zero_hits_xyzqwe", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 def test_cjsg_query_too_long_raises(tmp_path):
