@@ -24,9 +24,9 @@ from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
-from juscraper.utils.texto import valores_da_lista
 
 from .parse import cjsg_parse, data_julgamento
 from .schemas import InputCJSGTJPE
@@ -237,17 +237,18 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
     """Confere ``relator``, ``classe`` e ``assunto`` nas listas de opções do formulário.
 
     Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`).
-    O valor casa com a opção por :func:`~juscraper.utils.texto.valores_da_lista`
+    O valor casa com a opção pela regra de :class:`~juscraper.utils.opcoes.Opcoes`
     (sem diferença de caixa, de acento nem de espaços), e o que vai à busca é
     o da lista (o nome do relator como o formulário o escreve, o código sem
-    espaços a mais).
+    espaços a mais). A API aceita um valor só por filtro.
 
     Returns:
         ``inp`` com cada filtro informado trocado pelo valor da lista.
 
     Raises:
         ValueError: Um valor fora da lista, com que a API responderia zero
-            decisões sem erro, ou que casa com mais de uma opção dela.
+            decisões sem erro (com os mais parecidos), ou que casa com mais de
+            uma opção dela.
         PaginaInesperadaError: Uma lista que não é de objetos.
     """
     da_lista: dict[str, str] = {}
@@ -263,24 +264,14 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
                 etapa=f"lista de {nome}",
             )
         rotulos = [str(opcao[campo]) for opcao in opcoes if opcao.get(campo) is not None]
-        da_lista[filtro] = _valor_da_lista(filtro, str(valor), rotulos, f"lista de {nome} do formulário ({url})")
+        da_lista[filtro] = Opcoes(
+            [Opcao(rotulo, rotulo) for rotulo in rotulos],
+            rotulo="TJPE cjsg",
+            filtro=filtro,
+            onde=f"na lista de {nome} do formulário ({url})",
+            dica="A API responde zero decisões, sem erro, para valor fora dela.",
+        ).valor(str(valor))
     return inp.model_copy(update=da_lista)
-
-
-def _valor_da_lista(filtro: str, valor: str, rotulos: list[str], lista: str) -> str:
-    """O rótulo de ``rotulos`` que ``valor`` escolhe, por :func:`~juscraper.utils.texto.valores_da_lista`."""
-    prefixo = f"TJPE cjsg: {filtro}={valor!r}"
-    como = "o nome" if filtro == "relator" else "o código CNJ"
-    return valores_da_lista(
-        [valor],
-        {rotulo: rotulo for rotulo in rotulos},
-        ausentes=lambda _: (
-            f"{prefixo} não está na {lista}, e a busca voltaria sem decisões. Use {como} como na lista."
-        ),
-        ambiguo=lambda _, candidatos: (
-            f"{prefixo} casa com mais de uma opção da {lista}: {candidatos}. Use {como} exatamente como na lista."
-        ),
-    )[0]
 
 
 def cjsg_download(
