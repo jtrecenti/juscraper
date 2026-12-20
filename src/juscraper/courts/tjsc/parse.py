@@ -174,14 +174,14 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJSC HTML responses.
+    """Lê as páginas HTML da busca do TJSC.
 
-    Returns a DataFrame with the decisions. ``data_julgamento`` e
+    Devolve um DataFrame com as decisões. ``data_julgamento`` e
     ``data_publicacao`` vêm vazias (``NaT``) quando o portal não tem a data,
     gravada por ele como 01/01/1900 (:data:`DATA_AUSENTE`).
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJSC search.
+        resultados_brutos: As páginas HTML da busca do TJSC, como vieram.
     """
     registros = []
     for item in _iter_result_items(resultados_brutos):

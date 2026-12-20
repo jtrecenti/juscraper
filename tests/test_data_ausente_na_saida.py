@@ -18,6 +18,7 @@ real.
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -27,6 +28,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.parse_utils import ler_data_br
+from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests.schemas.test_output_columns import LEITURAS, TESTS, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
@@ -122,3 +124,16 @@ def test_data_marcador_sai_vazia(caso):
     for coluna in caso.colunas:
         vazias = int(tabela[coluna].isna().sum())
         assert vazias == (len(tabela) if caso.vazias is None else caso.vazias), coluna
+
+
+def test_tjrn_cai_na_assinatura_da_ementa_quando_a_do_teor_e_o_marcador():
+    """``data_julgamento`` é a assinatura do teor ou, sem ela, a da ementa: o marcador no teor não esconde a ementa."""
+    resposta = json.loads((TESTS / "tjrn" / "samples" / "cjsg" / "dia_1899_sem_data.json").read_text(encoding="utf-8"))
+    fonte = resposta["hits"]["hits"][0]["_source"]
+    assert fonte["dt_assinatura_teor"] == "1899-12-30"
+    fonte["dt_assinatura_ementa"] = "2015-03-02"
+
+    tabela = cjsg_tjrn([resposta])
+
+    assert tabela["data_julgamento"].iloc[0] == date(2015, 3, 2)
+    assert tabela["data_julgamento"].iloc[1:].isna().all()
