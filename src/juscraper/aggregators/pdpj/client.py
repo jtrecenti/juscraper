@@ -660,7 +660,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Args:
             **kwargs: [Filtros](../filtros.qmd#InputContarPdpj) de
-                :class:`InputContarPdpj`. ``None`` omite o filtro. Ao contrário de :meth:`pesquisa`, a contagem
+                :class:`InputContarPdpj`. ``None`` omite o filtro. Os exemplos de
+                valores seguem a especificação pública do PDPJ, e o cliente não
+                confere se o valor está nela. Ao contrário de :meth:`pesquisa`, a contagem
                 não aceita paginação, ordenação, ``fase``, ``situacao_atual`` nem
                 ``tipo_operacao``.
 

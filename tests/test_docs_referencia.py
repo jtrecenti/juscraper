@@ -165,18 +165,21 @@ def test_filtros_publicados():
         # Cada item começa pelos nomes (um, ou o par ``*_inicio``, ``*_fim``), antes do tipo entre parênteses.
         itens = [item.get_text().split(" (", 1)[0] for item in pagina.select(f"section#{secao.ancora} li")]
         assert [nome for item in itens for nome in re.findall(r"\w+", item)] == secao.campos(), secao.ancora
-    ancoras = {secao.ancora for secao in filtros.secoes()}
     for sigla in sorted(_SCRAPERS):
         classe = classe_da_sigla(sigla)
         caminho = f"{classe.__module__}.{classe.__qualname__}"
-        referencia = None
-        for nome in dir(classe):
-            doc = getattr(getattr(classe, nome), "__doc__", None) or ""
-            for ancora in re.findall(re.escape(filtros.REMISSAO) + r"(\w+)", doc):
-                assert ancora in ancoras, f"{caminho}.{nome} remete a #{ancora}, que a página de filtros não tem"
-                if referencia is None:
-                    html = site / "reference" / f"{caminho.removeprefix('juscraper.')}.html"
-                    referencia = BeautifulSoup(html.read_text(encoding="utf-8"), "html.parser")
-                metodo = referencia.find(id=f"{caminho}.{nome}")
-                assert metodo is not None, f"{caminho}.{nome} sem seção na referência"
-                assert metodo.find("a", href=f"../filtros.html#{ancora}"), f"{caminho}.{nome} sem link para #{ancora}"
+        remissoes = [
+            (nome, ancora)
+            for nome in dir(classe)
+            for ancora in filtros.ancoras_citadas(getattr(getattr(classe, nome), "__doc__", None) or "")
+        ]
+        if not remissoes:
+            continue
+        html = site / "reference" / f"{caminho.removeprefix('juscraper.')}.html"
+        assert html.is_file(), f"{caminho} remete à página de filtros, mas {html.name} não foi gerada"
+        referencia = BeautifulSoup(html.read_text(encoding="utf-8"), "html.parser")
+        for nome, ancora in remissoes:
+            assert filtros.secao_do_schema(ancora), f"{caminho}.{nome} remete a #{ancora}, que a página não tem"
+            metodo = referencia.find(id=f"{caminho}.{nome}")
+            assert metodo is not None, f"{caminho}.{nome} sem seção na referência"
+            assert metodo.find("a", href=f"../filtros.html#{ancora}"), f"{caminho}.{nome} sem link para #{ancora}"

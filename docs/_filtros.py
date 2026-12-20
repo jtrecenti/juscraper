@@ -18,11 +18,13 @@ mesma fonte.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import types
 import typing
 from dataclasses import dataclass
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal
 
@@ -33,15 +35,29 @@ RAIZ = Path(__file__).resolve().parents[1]
 if str(RAIZ) not in sys.path:  # o Quarto roda a página com docs/ como pasta de trabalho
     sys.path.insert(0, str(RAIZ))
 
-from tests.schemas._registro import (  # noqa: E402 - depende do sys.path acima
-    EXPECTED_AGGREGATOR_SCHEMAS,
-    aceita_kwargs,
-    parametros_explicitos,
-    schemas_mapeados,
-)
+from tests._tooling import carregar_script  # noqa: E402 - depende do sys.path acima
+from tests.schemas._registro import aceita_kwargs, parametros_explicitos, schemas_mapeados  # noqa: E402
 
 #: Trecho que marca, na docstring, a remissão à página: ``(../filtros.qmd#<Schema>)``.
 REMISSAO = "../filtros.qmd#"
+_ANCORA = re.compile(re.escape(REMISSAO) + r"(\w+)")
+
+
+def ancoras_citadas(doc: str) -> list[str]:
+    """Nomes de schema que a docstring ``doc`` cita na remissão à página."""
+    return _ANCORA.findall(doc)
+
+
+@cache
+def _exibicao() -> dict[str, tuple[bool, int, str]]:
+    """Sigla -> (é agregador, posição, nome exibido), na ordem e com os nomes da tabela de cobertura."""
+    tabela = carregar_script("tabela_cobertura", RAIZ / "scripts" / "tabela_cobertura.py")
+    grupos = tabela.em_exibicao(tabela.cobertura())
+    return {
+        raspador["sigla"]: (grupo == "agregadores", posicao, raspador["nome"])
+        for grupo in ("tribunais", "agregadores")
+        for posicao, raspador in enumerate(grupos[grupo])
+    }
 
 
 @dataclass(frozen=True)
@@ -51,11 +67,14 @@ class Secao:
     schema: type[BaseModel]
     metodos: tuple[tuple[type, str], ...]
     siglas: tuple[str, ...]
-    agregador: bool
 
     @property
     def ancora(self) -> str:
         return self.schema.__name__
+
+    @property
+    def agregador(self) -> bool:
+        return _exibicao()[self.siglas[0]][0]
 
     def campos(self) -> list[str]:
         """Campos do schema fora da assinatura de todos os métodos da seção."""
@@ -74,16 +93,21 @@ def secoes() -> tuple[Secao, ...]:
             continue
         metodos.setdefault(par.schema, {})[dono, par.endpoint] = None
         siglas.setdefault(par.schema, set()).add(par.sigla)
-    agregadores = {sigla for sigla, _ in EXPECTED_AGGREGATOR_SCHEMAS}
+    exibicao = _exibicao()
     todas = [
-        Secao(schema, tuple(metodos[schema]), tuple(sorted(siglas[schema])), bool(siglas[schema] & agregadores))
+        Secao(schema, tuple(metodos[schema]), tuple(sorted(siglas[schema], key=exibicao.__getitem__)))
         for schema in metodos
     ]
-    return tuple(sorted(todas, key=lambda s: (s.agregador, s.siglas, [nome for _, nome in s.metodos])))
+    return tuple(sorted(todas, key=lambda s: ([exibicao[sigla] for sigla in s.siglas], [n for _, n in s.metodos])))
+
+
+@cache
+def _por_ancora() -> dict[str, Secao]:
+    return {secao.ancora: secao for secao in secoes()}
 
 
 def secao_do_schema(nome: str) -> Secao | None:
-    return next((secao for secao in secoes() if secao.ancora == nome), None)
+    return _por_ancora().get(nome)
 
 
 def _declarado(entrada: object) -> bool:
@@ -128,7 +152,7 @@ def formatar_tipo(tipo: object) -> str:
 
 
 def _rotulo(secao: Secao) -> str:
-    siglas = [sigla.upper().replace("_", " ") for sigla in secao.siglas]
+    siglas = [_exibicao()[sigla][2] for sigla in secao.siglas]
     quem = ", ".join(siglas[:-1]) + " e " + siglas[-1] if len(siglas) > 1 else siglas[0]
     return f"{quem}: " + ", ".join(dict.fromkeys(f"`{nome}`" for _, nome in secao.metodos))
 
@@ -141,18 +165,19 @@ def _resto(schema: type[BaseModel], nome: str) -> str:
 
 
 def _linhas(secao: Secao) -> list[str]:
-    """Uma linha por campo; o par ``*_inicio``/``*_fim`` com o mesmo tipo e descrição divide a linha."""
-    linhas: list[str] = []
+    """Uma linha por campo; o ``*_fim`` logo depois do ``*_inicio``, com o mesmo tipo e descrição, divide a linha."""
     campos = secao.campos()
-    for nome in campos:
-        resto = _resto(secao.schema, nome)
-        par = nome.removesuffix("_fim") + "_inicio"
-        if nome.endswith("_fim") and par in campos and _resto(secao.schema, par) == resto:
-            continue
-        fim = nome.removesuffix("_inicio") + "_fim"
-        mesmo = nome.endswith("_inicio") and fim in campos and _resto(secao.schema, fim) == resto
-        linhas.append(f"* `{nome}`" + (f", `{fim}`" if mesmo else "") + f" {resto}")
-    return linhas
+    restos = {nome: _resto(secao.schema, nome) for nome in campos}
+    juntos = {
+        fim
+        for inicio, fim in pairwise(campos)
+        if fim == inicio.removesuffix("_inicio") + "_fim" != inicio + "_fim" and restos[inicio] == restos[fim]
+    }
+    return [
+        f"* `{nome}`" + (f", `{seguinte}`" if seguinte in juntos else "") + f" {restos[nome]}"
+        for nome, seguinte in zip(campos, [*campos[1:], None], strict=False)  # o último não tem seguinte
+        if nome not in juntos
+    ]
 
 
 def markdown() -> str:
@@ -164,7 +189,7 @@ def markdown() -> str:
             if secao.agregador is agregador:
                 partes += [
                     f"### {_rotulo(secao)} {{#{secao.ancora}}}",
-                    f"Filtros de `{secao.schema.__name__}`, passados por `**kwargs`.",
+                    f"Filtros de `{secao.ancora}`, passados por `**kwargs`.",
                     "\n".join(_linhas(secao)) or "Sem filtros fora da assinatura.",
                 ]
     return "\n\n".join(partes) + "\n"

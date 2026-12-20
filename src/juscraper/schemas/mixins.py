@@ -39,11 +39,6 @@ from ..core.avisos import avisar
 from ..utils.pagination import selecao_de_paginas
 from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
-#: Descrição dos limites de data na página de filtros: os formatos de ``ler_data_usuario``.
-_DATA = (
-    "Dia inclusive. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``."
-)
-
 
 class PaginasMixin(BaseModel):
     """Contrato unico de ``paginas`` (refs #118).
@@ -116,17 +111,16 @@ class DataJulgamentoMixin(BaseModel):
     ``data_julgamento_*`` corretamente, sinalizando ao usuario que a busca
     nao aceita o filtro.
 
-    O campo guarda a data ja convertida para ``BACKEND_DATE_FORMAT``, por isso
-    a anotacao e ``str | None``. O metodo publico aceita tambem
-    ``datetime.date``/``datetime.datetime`` (:data:`DataConvertida`), e
-    o pipeline de input do raspador converte antes do pydantic, com
+    O campo guarda a data ja convertida para ``BACKEND_DATE_FORMAT``
+    (:data:`DataConvertida`), e o metodo publico aceita tambem
+    ``datetime.date``/``datetime.datetime``: o pipeline de input do raspador converte antes do pydantic, com
     :func:`~juscraper.utils.params.coerce_brazilian_date` (via
     :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
     dos tribunais).
     """
 
-    data_julgamento_inicio: DataConvertida = Field(default=None, description=_DATA)
-    data_julgamento_fim: DataConvertida = Field(default=None, description=_DATA)
+    data_julgamento_inicio: DataConvertida = None
+    data_julgamento_fim: DataConvertida = None
 
 
 class DataPublicacaoMixin(BaseModel):
@@ -136,11 +130,11 @@ class DataPublicacaoMixin(BaseModel):
     — ``extra="forbid"`` da classe concreta vai rejeitar ``data_publicacao_*``
     corretamente, sinalizando ao usuario que a busca nao aceita o filtro.
 
-    Anotacao ``str | None`` pelo mesmo motivo de :class:`DataJulgamentoMixin`.
+    Anotacao :data:`DataConvertida`, como em :class:`DataJulgamentoMixin`.
     """
 
-    data_publicacao_inicio: DataConvertida = Field(default=None, description=_DATA)
-    data_publicacao_fim: DataConvertida = Field(default=None, description=_DATA)
+    data_publicacao_inicio: DataConvertida = None
+    data_publicacao_fim: DataConvertida = None
 
 
 class AutoChunkMixin(BaseModel):

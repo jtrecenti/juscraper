@@ -139,7 +139,7 @@ def test_docstring_lists_schema_fields(
     if filtros.REMISSAO in doc:
         assert filtros.secao_do_schema(schema_class) is not None, f"{schema_class} não tem seção na página de filtros"
         assert f":class:`{schema_class}`" in doc, f"{scraper_class}.{endpoint} não cita :class:`{schema_class}`"
-        assert f"({filtros.REMISSAO}{schema_class})" in doc, (
+        assert schema_class in filtros.ancoras_citadas(doc), (
             f"{scraper_class}.{endpoint} não remete à seção ({filtros.REMISSAO}{schema_class})"
         )
         assert not docstring_bullets(doc), f"{scraper_class}.{endpoint}: com a remissão, a lista manual sai"

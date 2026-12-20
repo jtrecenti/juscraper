@@ -48,6 +48,7 @@ from pydantic import BeforeValidator, Field, ValidationInfo, ValidatorFunctionWr
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
+from ..utils.params import _FORMATOS_ACEITOS_TEXTO
 
 
 def _coerce_id_filtro(value: object) -> str | None:
@@ -164,14 +165,25 @@ TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
 BuscarEm = Literal["ementa", "inteiro_teor"]
 
 PaginasNormalizadas = Paginas | None
+"""``paginas`` depois da validacao: ``None`` (todas) ou :class:`~juscraper.utils.pagination.Paginas`, opaca."""
 
 
 def _ja_convertida(valor: object) -> object:
     return valor
 
 
-# O validador nao converte nada: a conversao e do raspador, que conhece o formato
-# do backend (``coerce_brazilian_date`` no pipeline de entrada, ou um
-# ``model_validator`` do schema). Ele so declara o tipo que o metodo publico aceita.
-DataConvertida = Annotated[str | None, BeforeValidator(_ja_convertida, json_schema_input_type=str | date | None)]
-"""``paginas`` depois da validacao: ``None`` (todas) ou :class:`~juscraper.utils.pagination.Paginas`, opaca."""
+DataConvertida = Annotated[
+    str | None,
+    BeforeValidator(_ja_convertida, json_schema_input_type=str | date | None),
+    Field(
+        description="Dia inclusive. Aceita "
+        + ", ".join(f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", "))
+        + ", ``date`` ou ``datetime``."
+    ),
+]
+"""Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
+
+O validador não converte nada: a conversão é do raspador, que conhece o formato
+do backend (``coerce_brazilian_date`` no pipeline de entrada, ou um
+``model_validator`` do schema). Ele só declara o tipo de entrada.
+"""

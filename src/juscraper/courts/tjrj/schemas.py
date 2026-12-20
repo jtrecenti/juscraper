@@ -11,6 +11,9 @@ from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
 Origem = Literal["1", "2", "3", "4", "5"]
+# Os mesmos valores em ``int``, que o schema converte em texto.
+CompetenciaInt = Literal[1, 2, 3]
+OrigemInt = Literal[1, 2, 3, 4, 5]
 
 
 def _int_vira_texto(value: object) -> object:
@@ -45,10 +48,10 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     # primeira opcao do form, como o navegador.
     competencia: Annotated[
         Competencia | None,
-        BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | Literal[1, 2, 3] | None),
+        BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | None),
     ] = None
     origem: Annotated[
-        Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | Literal[1, 2, 3, 4, 5])
+        Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | OrigemInt)
     ] = "1"
     tipo_acordao: bool = True
     tipo_monocratica: bool = True

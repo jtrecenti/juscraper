@@ -1,6 +1,5 @@
 """Confere parâmetros, retornos e exemplos que o quartodoc publica sem avisar quando faltam."""
 
-import re
 import textwrap
 from functools import cache
 
@@ -35,7 +34,7 @@ def _principal(funcao: griffe.Function) -> griffe.Function | None:
 def _filtros_do_principal(doc: str) -> set[str]:
     """Filtros que a docstring do principal documenta: os bullets ou os campos das seções da página que cita."""
     nomes = set(docstring_bullets(doc))
-    for ancora in re.findall(re.escape(filtros.REMISSAO) + r"(\w+)", doc):
+    for ancora in filtros.ancoras_citadas(doc):
         if secao := filtros.secao_do_schema(ancora):
             nomes |= set(secao.schema.model_fields)
     return nomes
