@@ -10,6 +10,19 @@ _Entrada = TypeVar("_Entrada")
 CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
 CNJ_FORMATADO_RE = re.compile(CNJ_FORMATADO)
 
+
+def clean_cnj(numero: str) -> str:
+    """Limpa o número do processo, mantendo apenas dígitos.
+
+    Remove pontos, traços, espaços, quebras de linha e qualquer outro
+    caractere não-numérico — útil para entradas vindas de CSV/Excel onde
+    sobra whitespace.
+
+    Exemplo: ``"0000000-00.0000.0.00.0000 "`` -> ``"00000000000000000000"``
+    """
+    return _NON_DIGIT_RE.sub("", numero)
+
+
 #: O número de processo como entrada: dígitos ASCII e os separadores da máscara (``.``, ``-``, ``/``, espaço).
 _NUMERO_DE_PROCESSO_RE = re.compile(r"[\d.\-/\s]+", re.ASCII)
 
@@ -30,24 +43,12 @@ def numero_de_processo_valido(numero: object, digitos: tuple[int, ...] = (20,)) 
     )
 
 
-def clean_cnj(numero: str) -> str:
-    """Limpa o número do processo, mantendo apenas dígitos.
-
-    Remove pontos, traços, espaços, quebras de linha e qualquer outro
-    caractere não-numérico — útil para entradas vindas de CSV/Excel onde
-    sobra whitespace.
-
-    Exemplo: ``"0000000-00.0000.0.00.0000 "`` -> ``"00000000000000000000"``
-    """
-    return _NON_DIGIT_RE.sub("", numero)
-
-
 def cnj_da_entrada(numero: _Entrada, digitos: tuple[int, ...] = (20,)) -> _Entrada | str:
     """O número válido da coleção de uma consulta só com os dígitos; o inválido como veio.
 
     O laço da consulta faz do inválido (:func:`numero_de_processo_valido`) a
-    linha ``entrada_invalida``, sem pedido, com o valor da entrada (a célula
-    vazia, ``None`` ou ``NaN``, inclusive) no ``id_cnj``.
+    linha ``entrada_invalida``, sem pedido, com o valor da entrada no
+    ``id_cnj`` (a célula vazia, que o schema já guardou como ``None``, inclusive).
     """
     return clean_cnj(numero) if numero_de_processo_valido(numero, digitos) else numero
 

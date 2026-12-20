@@ -103,7 +103,7 @@ class PJeAPIScraper(HTTPScraper):
         """Valida pelo schema e devolve a entrada validada e os CNJs, os válidos sem a máscara.
 
         O item inválido da coleção segue como veio e sai ``entrada_invalida``
-        em :meth:`_consultar`, sem pedido.
+        em :meth:`_baixar`, sem pedido.
 
         O rótulo do método segue no ``context`` da validação, para o aviso do
         schema citá-lo (:class:`~juscraper.schemas.DownloadPecasMixin`).
@@ -152,6 +152,7 @@ class PJeAPIScraper(HTTPScraper):
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
             motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+            valido=numero_de_processo_valido,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
@@ -161,7 +162,6 @@ class PJeAPIScraper(HTTPScraper):
             cnj,
             tribunal=self.TRIBUNAL_NAME,
             logger=self._logger,
-            valido=numero_de_processo_valido,
         )
         # O processo com recurso paginado que falhou sai com os dados e o motivo dele (baixar_processo).
         motivo = motivo or motivo_dos_recursos(bruto)

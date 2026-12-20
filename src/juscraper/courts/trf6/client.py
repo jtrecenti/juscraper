@@ -137,7 +137,7 @@ class TRF6Scraper(BaseScraper):
         """Valida via pydantic e devolve a entrada e os CNJs, os válidos sem a máscara; ``metodo`` é o método público.
 
         O item inválido da coleção segue como veio e sai ``entrada_invalida``
-        em :meth:`_consultar`, sem pedido.
+        em :meth:`_baixar`, sem pedido.
         """
         try:
             inp = InputCpopgTRF6.model_validate({"id_cnj": id_cnj, **kwargs})
@@ -172,6 +172,7 @@ class TRF6Scraper(BaseScraper):
             encerrar=self._captcha_errando_sempre,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
+            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:
@@ -200,9 +201,7 @@ class TRF6Scraper(BaseScraper):
 
     def _consultar(self, cnj: str) -> _Consulta:
         """A consulta de um CNJ; a falha vem no motivo, e não como exceção."""
-        return _Consulta(*consultar_processo(
-            self._fetch_one, cnj, tribunal="TRF6", logger=logger, valido=numero_de_processo_valido,
-        ))
+        return _Consulta(*consultar_processo(self._fetch_one, cnj, tribunal="TRF6", logger=logger))
 
     @staticmethod
     def _avisar(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:

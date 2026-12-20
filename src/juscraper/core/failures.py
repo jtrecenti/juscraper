@@ -30,6 +30,7 @@ import contextlib
 import enum
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard, TypeVar
 
 import requests
@@ -579,16 +580,11 @@ def consultar_processo(
     *,
     tribunal: str,
     logger: logging.Logger,
-    valido: Callable[[object], bool] | None = None,
 ) -> tuple[_Bruto | None, str | None]:
     """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo (:func:`motivo_do_item`) em vez de exceção.
 
-    ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu. O CNJ
-    que ``valido`` recusa (a célula vazia, o número fora da forma) sai
-    :data:`MOTIVO_ENTRADA_INVALIDA`, sem chamar ``buscar``.
+    ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
     """
-    if valido is not None and not valido(cnj):
-        return None, MOTIVO_ENTRADA_INVALIDA
     try:
         return buscar(cnj), None
     except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
@@ -616,6 +612,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     retomada: Retomada | None = None,
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None,
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None,
+    valido: Callable[[_Item], bool] | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -625,7 +622,9 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
     Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
     seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
-    processamento no meio, como a gravação na pasta, abate da espera.
+    processamento no meio, como a gravação na pasta, abate da espera. O
+    item que ``valido`` recusa (a célula vazia, o número fora da forma) sai
+    ``falha(MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem espera.
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
     posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
@@ -661,6 +660,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             a retomada pedir o item de novo
             (:meth:`juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`). Sem ele, o
             ``motivo`` da consulta.
+        valido: Diz se o item pode ser consultado; sem ele, todos podem.
 
     Raises:
         TypeError: ``retomada`` sem ``tabela_do_item``.
@@ -670,10 +670,10 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
     pendentes = _itens_pendentes(cnjs, retomada)
     intervalo = IntervaloEntrePedidos()
+    espera = partial(intervalo.pedido, sleep_time) if sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
     for posicao, cnj in pendentes:
-        with intervalo.pedido(sleep_time) if sleep_time else contextlib.nullcontext():
-            consulta = consultar(cnj)
+        consulta = _consulta_do_item(cnj, consultar, falha, valido, espera)
         consultas.append(consulta)
         parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (encerrar is not None and encerrar(consultas))
         if retomada is not None and tabela_do_item is not None:
@@ -684,6 +684,20 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             _completar_lote(consultas, pendentes, falha, consulta.motivo, retomada)
             break
     return consultas
+
+
+def _consulta_do_item(
+    item: _Item,
+    consultar: Callable[[_Item], _Consulta],
+    falha: Callable[[str | None], _Consulta],
+    valido: Callable[[_Item], bool] | None,
+    espera: Callable[[], contextlib.AbstractContextManager[object]],
+) -> _Consulta:
+    """A consulta do item, dentro da ``espera``; o que ``valido`` recusa sai ``falha(MOTIVO_ENTRADA_INVALIDA)``."""
+    if valido is not None and not valido(item):
+        return falha(MOTIVO_ENTRADA_INVALIDA)
+    with espera():
+        return consultar(item)
 
 
 def _completar_lote(

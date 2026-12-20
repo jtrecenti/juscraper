@@ -3,8 +3,8 @@
 Fluxo real do ``cpopg`` (de ``aggregators/jusbr/client.py``):
 
 1. Para cada CNJ no input:
-   a. ``clean_cnj`` reduz a 20 digitos. Se vazio, fallback ``CNJ Invalido``
-      (sem HTTP).
+   a. O número inválido sai na linha ``motivo_falha="entrada_invalida"``,
+      sem HTTP; o válido vai sem a máscara (``clean_cnj``).
    b. ``GET /api/v2/processos/?numeroProcesso=<cnj_limpo>`` -> lista.
       Se HTTP 404 (CNJ inexistente) ou ``content`` vazio, fallback
       ``Nao encontrado na lista inicial``.

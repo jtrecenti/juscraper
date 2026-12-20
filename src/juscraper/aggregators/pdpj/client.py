@@ -332,23 +332,23 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
-        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido
-        da coleção sai ``entrada_invalida``, sem pedido.
+        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido sai ``entrada_invalida``, sem pedido.
         """
         if not numero_de_processo_valido(cnj):
-            motivo = MOTIVO_ENTRADA_INVALIDA
-        else:
-            confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
-            request_fn = partial(self._request_with_retry, on_response=confirmar)
-            try:
-                data = buscar(request_fn, cnj, base_url=self.BASE_URL)
-                return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
-            except ProcessoAusenteError:
+            falhas.append(f"processo {cnj}: {MOTIVO_ENTRADA_INVALIDA}")
+            linha = {**linha_falha(cnj), COLUNA_MOTIVO_FALHA: MOTIVO_ENTRADA_INVALIDA}
+            return LinhasDoItem([linha], MOTIVO_ENTRADA_INVALIDA)
+        confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
+        request_fn = partial(self._request_with_retry, on_response=confirmar)
+        try:
+            data = buscar(request_fn, cnj, base_url=self.BASE_URL)
+            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
+        except ProcessoAusenteError:
+            motivo = MOTIVO_NAO_ENCONTRADO
+        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
+            motivo = motivo_do_item(exc)
+            if e_status(exc, STATUS_SEM_REGISTRO):
                 motivo = MOTIVO_NAO_ENCONTRADO
-            except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-                motivo = motivo_do_item(exc)
-                if e_status(exc, STATUS_SEM_REGISTRO):
-                    motivo = MOTIVO_NAO_ENCONTRADO
         falhas.append(f"processo {cnj}: {motivo}")
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
         return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)

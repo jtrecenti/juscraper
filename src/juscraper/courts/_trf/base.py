@@ -245,7 +245,7 @@ class TRFConsultaScraper(HTTPScraper):
         """Valida via pydantic e devolve a entrada validada e os CNJs, os válidos sem a máscara.
 
         O item inválido da coleção segue como veio e sai ``entrada_invalida``
-        em :meth:`_consultar`, sem pedido.
+        em :meth:`_baixar`, sem pedido.
 
         ``metodo`` é o método público chamado, citado no ``TypeError`` de kwarg
         desconhecido e, pelo ``context`` da validação, no aviso do schema
@@ -337,6 +337,7 @@ class TRFConsultaScraper(HTTPScraper):
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
             motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
@@ -362,9 +363,7 @@ class TRFConsultaScraper(HTTPScraper):
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
-        html, motivo = consultar_processo(
-            self._fetch_one, cnj, tribunal=self.TRIBUNAL_NAME, logger=logger, valido=numero_de_processo_valido,
-        )
+        html, motivo = consultar_processo(self._fetch_one, cnj, tribunal=self.TRIBUNAL_NAME, logger=logger)
         if html is None or pecas_dir is None:
             return _Consulta(html, motivo, [], [])
         return self._pecas_do_processo(cnj, html, pecas_dir)

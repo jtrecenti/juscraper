@@ -26,7 +26,7 @@ from ...core.failures import (
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
-from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...utils.cnj import clean_cnj, numero_de_processo_valido
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -247,7 +247,7 @@ def _cnj_sem_pedido(cnj_input: object, motivo: str | None) -> list[dict[str, Any
     """
     if not numero_de_processo_valido(cnj_input):
         return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
-    return [_linha_de_falha(cnj_da_entrada(cnj_input), motivo)]
+    return [_linha_de_falha(clean_cnj(cnj_input), motivo)]
 
 
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
