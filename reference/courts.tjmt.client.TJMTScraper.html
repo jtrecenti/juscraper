@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -332,7 +332,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, com as colunas de <code>CJSG_COLUMNS</code> em <code>juscraper.courts.tjmt.parse</code> (<code>processo</code>, <code>ementa</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>data_julgamento</code>, <code>data_publicacao</code> e outras, descritas em <code>OutputCJSGTJMT</code>). Datas vêm como <code>datetime.date</code>. Busca sem resultados devolve DataFrame vazio com as mesmas colunas. <code>id</code> vem <code>0</code> em decisões monocráticas antigas (<code>origem="Proteus"</code>); para deduplicar, use <code>uuid</code>, distinto em cada documento.</td>
+<td>Uma linha por documento, com as colunas de <code>CJSG_COLUMNS</code> em <code>juscraper.courts.tjmt.parse</code> (<code>processo</code>, <code>ementa</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>data_julgamento</code>, <code>data_publicacao</code> e outras, descritas em <code>OutputCJSGTJMT</code>). Datas vêm como <code>datetime.date</code>, e vazias quando a API grava 01/01/0001, a data que ela põe no lugar da que falta (a publicação das monocráticas sem data). Busca sem resultados devolve DataFrame vazio com as mesmas colunas. <code>id</code> vem <code>0</code> em decisões monocráticas antigas (<code>origem="Proteus"</code>); para deduplicar, use <code>uuid</code>, distinto em cada documento.</td>
 </tr>
 </tbody>
 </table>
