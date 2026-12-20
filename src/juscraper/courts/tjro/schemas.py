@@ -54,10 +54,10 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
             raise ValueError(f"numero_processo precisa do numero CNJ, com ou sem a mascara: {valor!r}.")
         return valor
 
-    @field_validator("classe")
+    @field_validator("classe", "relator")
     @classmethod
-    def _classe_como_o_indice(cls, valor: str | None) -> str | None:
-        # A classe vai ao campo exato (``ds_classe_judicial.raw``), que nao perdoa
+    def _texto_como_o_indice(cls, valor: str | None) -> str | None:
+        # ``classe`` e ``relator`` vao nos campos exatos (``*.raw``), que nao perdoam
         # minuscula, espaco sobrando nem acento decomposto (NFD); em branco, sem filtro.
         if valor is None:
             return None

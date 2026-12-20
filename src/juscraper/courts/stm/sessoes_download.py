@@ -17,7 +17,7 @@ import pandas as pd
 
 from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import MOTIVO_ENTRADA_INVALIDA, avisar_falhas, consultar_processo, exemplos_do_aviso
+from ...core.failures import avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
@@ -137,10 +137,8 @@ def baixar_pauta(request_fn: RequestFn, id_sessao: str, *, sleep_time: float = 0
     return paginas
 
 
-def _consultar_pauta(request_fn: RequestFn, id_sessao: object, sleep_time: float) -> ConsultaDePauta:
-    """A consulta da pauta de uma sessão, com a falha no motivo; o id fora da forma sai sem pedido."""
-    if not id_sessao_valido(id_sessao):
-        return ConsultaDePauta(id_sessao, None, MOTIVO_ENTRADA_INVALIDA)
+def _consultar_pauta(request_fn: RequestFn, id_sessao: str, sleep_time: float) -> ConsultaDePauta:
+    """A consulta da pauta de uma sessão, com a falha no motivo; o id fora da forma não chega aqui (``valido=``)."""
     paginas, motivo = consultar_processo(
         lambda i: baixar_pauta(request_fn, i, sleep_time=sleep_time), id_sessao, tribunal="STM", logger=logger
     )
@@ -148,8 +146,9 @@ def _consultar_pauta(request_fn: RequestFn, id_sessao: object, sleep_time: float
     return ConsultaDePauta(id_sessao, paginas, MOTIVO_RESPOSTA_VAZIA if paginas == [] else motivo)
 
 
-def _tabela_do_item(_id_sessao: object, consulta: ConsultaDePauta) -> pd.DataFrame:
-    return pautas_parse_manager([consulta])
+def _tabela_do_item(id_sessao: object, consulta: ConsultaDePauta) -> pd.DataFrame:
+    # O id recusado pelo laço sai da ``falha``, sem o id: a pasta o recebe com o da entrada.
+    return pautas_parse_manager([consulta._replace(id_sessao=id_sessao)])
 
 
 def pautas_download_manager(
@@ -187,6 +186,7 @@ def pautas_download_manager(
         retomada=retomada,
         tabela_do_item=_tabela_do_item,
         descricao="STM pautas",
+        valido=id_sessao_valido,
     )
     falhas, vazias = separar_falhas_e_vazios(ids, motivos, "sessão")
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")
@@ -198,5 +198,5 @@ def pautas_download_manager(
         )
     if retomada is not None:
         return consultas
-    # A sessão que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
+    # A sessão que o laço recusou ou que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
     return [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]

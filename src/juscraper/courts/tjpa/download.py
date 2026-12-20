@@ -184,7 +184,7 @@ def cjsg_download_manager(
         data_do_item=_data_julgamento,
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),
-        subdividir_dia=subdivisor(inp, _pedir_filtrada, MAX_RESULTS),
+        listas_da_janela=subdivisor(inp, _pedir_filtrada, MAX_RESULTS),
     )
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.

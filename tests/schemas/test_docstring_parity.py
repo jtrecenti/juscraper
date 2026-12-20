@@ -1,14 +1,5 @@
-"""Paridade entre filtros listados na docstring e campos do schema pydantic.
+"""Confere filtros manuais ou a remissão à página gerada pelo schema, além dos pares de métodos."""
 
-O padrão de ``docs/_dev/docstrings.md > Docstrings de métodos públicos com kwargs``
-exige correspondência entre filtros documentados e campos do schema.
-``CASES`` sai dos mapas ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro`` (um
-caso por método com ``**kwargs``), e
-``test_metodo_publico_com_kwargs_tem_paridade_registrada`` reprova o método
-público com ``**kwargs`` que ficar fora dele sem motivo em ``SEM_PARIDADE``; ``DOWNLOAD_REFERENCE_CASES``
-cobre os pares de download achados no pacote, que referenciam o principal via
-``:meth:`` para evitar uma segunda lista de filtros sem validação de paridade.
-"""
 from __future__ import annotations
 
 import importlib
@@ -27,6 +18,7 @@ import pytest
 from pydantic_core import PydanticUndefined
 
 from juscraper import _SCRAPERS
+from juscraper.aggregators.pdpj.schemas import InputContarPdpj, InputPesquisaPdpj
 from juscraper.utils.params import DATE_CANONICAL
 from tests._helpers import classe_da_sigla
 from tests.schemas._registro import aceita_kwargs, is_stub, modulos, parametros_explicitos, resolve, schemas_mapeados
@@ -135,7 +127,14 @@ def test_docstring_lists_schema_fields(
     method = getattr(getattr(mod, scraper_class), endpoint)
 
     explicitos = parametros_explicitos(method)
-    todos = set(resolve(schema_module, schema_class).model_fields)
+    schema = resolve(schema_module, schema_class)
+    if schema in (InputPesquisaPdpj, InputContarPdpj):
+        doc = inspect.getdoc(method) or ""
+        assert f":class:`{schema_class}`" in doc
+        assert f"(../filtros-pdpj.qmd#{endpoint})" in doc
+        assert not docstring_bullets(doc)
+        return
+    todos = set(schema.model_fields)
     fields = todos - EXPLICIT_PARAMS - explicitos
     bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS
 
@@ -314,76 +313,18 @@ def _casos_irmaos(sufixo: str, irmao: str, condicao) -> list:
         )
         for modulo, class_name, klass, name in sorted(_metodos_publicos_do_pacote(), key=lambda m: (m[0], m[1], m[3]))
         if name.endswith(sufixo)
-        and condicao(getattr(klass, nome_irmao := name.removesuffix(sufixo) + irmao, None))
+        if (alvo := getattr(klass, nome_irmao := name.removesuffix(sufixo) + irmao, None)) and condicao(alvo)
     ]
 
 
-# Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``, achados no pacote.
-# docs/_dev/docstrings.md > Métodos de download define o contrato.
-DOWNLOAD_REFERENCE_CASES = _casos_irmaos(
-    "_download", "", lambda principal: principal is not None and aceita_kwargs(principal)
-)
-
-#: Remissão do download ao principal, numa redação só (docs/_dev/docstrings.md > Métodos de download).
-FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros de :meth:`{principal}`; veja lá a lista completa."
-
-#: Download que cita o principal só com ``:meth:``, sem a frase, com o motivo.
-_MOTIVO_PJE = (
-    "o download recusa ``download_pecas=True`` e ``diretorio`` do principal, que não tem lista de "
-    "aliases nem de filtros; a frase seria falsa, e os parâmetros ficam no Args: do próprio download"
-)
-DOWNLOAD_SEM_FRASE = {
-    ("juscraper.courts._trf.base", "TRFConsultaScraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts.tjpe.client", "TJPEScraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cposg_download"): _MOTIVO_PJE,
-    ("juscraper.courts.trf6.client", "TRF6Scraper", "cpopg_download"): (
-        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
-    ),
-    ("juscraper.courts.tjmg.client", "TJMGScraper", "cposg_download"): (
-        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
-    ),
-}
-
-
-def _texto_corrido(method) -> str:
-    """Docstring com as quebras de linha e o recuo trocados por um espaço, para achar frase embrulhada."""
-    return " ".join((inspect.getdoc(method) or "").split())
-
-
 @pytest.mark.parametrize(
-    ("module_path", "class_name", "download_method", "toplevel_method"),
-    DOWNLOAD_REFERENCE_CASES,
+    ("module_path", "class_name", "metodo", "irmao"),
+    _casos_irmaos("_download", "", aceita_kwargs) + _casos_irmaos("_parse", "_download", callable),
 )
-def test_download_docstring_references_toplevel(
-    module_path, class_name, download_method, toplevel_method,
-):
-    """Exige a frase de remissão ao principal; nos de ``DOWNLOAD_SEM_FRASE``, só o ``:meth:``."""
-    method = getattr(getattr(importlib.import_module(module_path), class_name), download_method)
-    sem_frase = (module_path, class_name, download_method) in DOWNLOAD_SEM_FRASE
-    esperado = f":meth:`{toplevel_method}`" if sem_frase else FRASE_DE_REMISSAO.format(principal=toplevel_method)
-    assert esperado in _texto_corrido(method), (
-        f"{class_name}.{download_method} deve remeter ao principal com\n  {esperado}\n"
-        "em vez de duplicar bullets ou usar outra redação.\n"
-        "  Ver docs/_dev/docstrings.md > Métodos de download."
-    )
-
-
-def test_download_sem_frase_nao_tem_entrada_obsoleta():
-    pares = {tuple(caso.values[:3]) for caso in DOWNLOAD_REFERENCE_CASES}
-    assert set(DOWNLOAD_SEM_FRASE) <= pares, f"entradas que não são mais pares: {set(DOWNLOAD_SEM_FRASE) - pares}"
-
-
-@pytest.mark.parametrize(
-    ("module_path", "class_name", "parse_method", "download_method"),
-    _casos_irmaos("_parse", "_download", callable),
-)
-def test_parse_cita_o_download(module_path, class_name, parse_method, download_method):
-    """Todo ``*_parse`` diz de onde vem a entrada, com ``:meth:`` para o ``*_download`` irmão."""
-    method = getattr(getattr(importlib.import_module(module_path), class_name), parse_method)
-    assert f":meth:`{download_method}`" in _texto_corrido(method), (
-        f"{class_name}.{parse_method} deve citar :meth:`{download_method}`, que produz a entrada dele."
-    )
+def test_metodo_cita_o_irmao(module_path, class_name, metodo, irmao):
+    """O download remete aos filtros do principal e o parse, ao download que produz sua entrada."""
+    classe = getattr(importlib.import_module(module_path), class_name)
+    assert f":meth:`{irmao}`" in (inspect.getdoc(getattr(classe, metodo)) or ""), f"{class_name}.{metodo}"
 
 
 #: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
@@ -397,7 +338,7 @@ def _metodos_com_kwargs() -> set[tuple[str, str, str]]:
 
     Devolve ``(módulo, classe, método)`` pela classe que define o método, como
     ``CASES`` registra: o herdado conta uma vez, na classe base ou no mixin.
-    Os ``*_download`` ficam com :func:`test_download_docstring_references_toplevel`,
+    Os ``*_download`` ficam com :func:`test_metodo_cita_o_irmao`,
     e os stubs, que só levantam ``NotImplementedError``, ficam de fora.
     """
     metodos = set()

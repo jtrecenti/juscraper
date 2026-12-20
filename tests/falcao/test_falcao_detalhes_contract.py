@@ -130,14 +130,14 @@ def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
 
 
 @responses.activate
-def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, temporarios):
+def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, raiz_temporaria):
     _register("acordaos", total=20, pagina=1)
     _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
         falcao.listar_decisoes("dano moral", paginas=[1, 2], **_MENOS_RECENTE)
 
-    pasta, = temporarios.iterdir()
+    pasta, = raiz_temporaria.iterdir()
     assert pasta.name.startswith("falcao_")
     assert erro.value.__notes__ == [
         f"Páginas recebidas preservadas em {pasta}. "

@@ -91,6 +91,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
+| Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, `recusa_anotada`, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
 | Prazo total do pedido HTTP (`SessaoComPrazo`, `timeout` por leitura, sessão nova de raspador) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Prazo total do pedido** |
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) e peças baixadas com a consulta | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Falha por linha** > **Peças baixadas com a consulta** |
 | Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
@@ -98,6 +99,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
 | Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
 | Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
+| Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) |
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
