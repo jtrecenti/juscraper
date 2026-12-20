@@ -64,3 +64,8 @@ def test_tjes_campos_por_core_sao_campos_do_schema():
     for core, campos in CAMPOS_POR_CORE.items():
         schema = InputCJPGTJES if core == "pje1g" else InputCJSGTJES
         assert set(campos) <= set(schema.model_fields), core
+
+
+def test_tjes_cjsg_filtro_em_branco_no_core_sem_o_campo_passa():
+    """O nome em branco não vai ao servidor, e o core sem o campo não tem o que recusar."""
+    assert InputCJSGTJES(pesquisa="x", core="legado", classe="  ").classe == "  "

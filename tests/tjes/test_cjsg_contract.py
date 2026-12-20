@@ -41,7 +41,7 @@ def _params(
         "jurisdicao": jurisdicao,
         "comarca": comarca,
     }
-    clausulas = [f'{campo}:("{v}" OR "{v} " OR " {v}" OR " {v} ")' for campo, v in filtros.items() if v]
+    clausulas = [f'{campo}:("{v}" OR "{v} " OR " {v}" OR " {v} ")^=0' for campo, v in filtros.items() if v]
     termo = f'"{pesquisa}"' if busca_exata else pesquisa
     if clausulas or data_inicio or data_fim:
         termo = f"({termo})"

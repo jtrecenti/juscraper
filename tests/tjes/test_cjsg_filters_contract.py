@@ -12,8 +12,8 @@ from tests.tjes.test_cjsg_contract import BASE, _add_page
 
 
 def _clausula(campo: str, nome: str) -> str:
-    """O filtro na ``q``: o nome com e sem espaço nas pontas."""
-    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")'
+    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
+    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
 
 
 @responses.activate
@@ -150,7 +150,7 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
         "q": (
             "(dano moral) AND orgao_julgador:"
             '("TERCEIRA CÂMARA CÍVEL" OR "TERCEIRA CÂMARA CÍVEL "'
-            ' OR " TERCEIRA CÂMARA CÍVEL" OR " TERCEIRA CÂMARA CÍVEL ")'
+            ' OR " TERCEIRA CÂMARA CÍVEL" OR " TERCEIRA CÂMARA CÍVEL ")^=0'
         ),
         "page": "1",
         "per_page": "20",

@@ -165,7 +165,12 @@ class InputCJSGTJES(_InputFiltrosTJES):
     @model_validator(mode="after")
     def _filtros_do_core(self) -> InputCJSGTJES:
         campos = CAMPOS_POR_CORE[self.core]
-        sem_campo = [filtro for filtro in _FILTROS_DO_CJSG if getattr(self, filtro) and filtro not in campos]
+        # O nome em branco não vai ao servidor (``tjes.download._q``).
+        sem_campo = [
+            filtro
+            for filtro in _FILTROS_DO_CJSG
+            if (valor := getattr(self, filtro)) and valor.strip() and filtro not in campos
+        ]
         if sem_campo:
             raise ValueError(
                 f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
