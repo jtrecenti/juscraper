@@ -51,7 +51,8 @@ def _params(
         termo = f"({termo})"
     params = {
         "core": core,
-        "q": " AND ".join([termo, *clausulas]),
+        # Sem termo, a ``q`` são só os filtros.
+        "q": " AND ".join([termo, *clausulas] if pesquisa else clausulas),
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
@@ -172,3 +173,75 @@ def test_cjsg_nao_traz_comarca(mocker, core, sample_path):
     df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core)
 
     assert not {"comarca", "id_comarca"} & set(df.columns)
+
+
+# As colunas de nome do ``cjsg``, escritas à mão: saem sem espaço nas pontas.
+_COLUNAS_DE_NOME = (
+    "relator",
+    "orgao_julgador",
+    "classe",
+    "classe_judicial_sigla",
+    "assunto",
+    "lista_assunto",
+    "jurisdicao",
+    "competencia",
+    "localizacao",
+    "cargo_julgador",
+)
+
+
+def _tem_espaco_nas_pontas(valor: object) -> bool:
+    itens = valor if isinstance(valor, list) else [valor]
+    return any(isinstance(item, str) and item != item.strip() for item in itens)
+
+
+@pytest.mark.parametrize(
+    ("core", "sample_path", "pesquisa", "tamanho_pagina", "filtro", "valor"),
+    [
+        # "TERCEIRA CÂMARA CÍVEL " tem o espaço no fim em toda decisão.
+        (
+            "legado",
+            "cjsg/results_legado_orgao_com_espaco.json",
+            "dano moral",
+            5,
+            "orgao_julgador",
+            "TERCEIRA CÂMARA CÍVEL",
+        ),
+        # 16 decisões com a classe sem espaço e 12 com um espaço no começo.
+        ("pje2g", "cjsg/results_pje2g_classe_com_espaco.json", "", 30, "classe", "INCIDENTE DE SUSPEIÇÃO CÍVEL"),
+    ],
+    ids=["legado-orgao_julgador", "pje2g-classe"],
+)
+@responses.activate
+def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(
+    mocker, core, sample_path, pesquisa, tamanho_pagina, filtro, valor
+):
+    """O nome guardado com e sem espaço nas pontas sai numa grafia só, e nenhuma coluna de nome traz o espaço."""
+    mocker.patch("time.sleep")
+    _add_page(pesquisa, 1, sample_path, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
+    documentos = json.loads(load_sample("tjes", sample_path))["docs"]
+    # O sample traz o nome com espaço, senão o teste não confere nada.
+    assert any(_tem_espaco_nas_pontas(valor_bruto) for doc in documentos for valor_bruto in doc.values())
+
+    df = jus.scraper("tjes").cjsg(pesquisa, paginas=1, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
+
+    assert len(df) == len(documentos)
+    assert set(df[filtro]) == {valor}
+    for coluna in set(_COLUNAS_DE_NOME) & set(df.columns):
+        valores = df[coluna].dropna()
+        assert (valores == valores.str.strip()).all(), coluna
+
+
+@responses.activate
+def test_cjsg_lista_assunto_apara_cada_item(mocker):
+    """Cada assunto da lista sai aparado antes da junção com "; " (``single_page.json`` traz um com espaço)."""
+    mocker.patch("time.sleep")
+    _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
+    documentos = json.loads(load_sample("tjes", "cjsg/single_page.json"))["docs"]
+    listas = [doc.get("lista_assunto") for doc in documentos]
+    assert any(_tem_espaco_nas_pontas(lista) for lista in listas)
+
+    df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1)
+
+    esperado = ["; ".join(item.strip() for item in lista) if lista else None for lista in listas]
+    assert df["lista_assunto"].tolist() == esperado

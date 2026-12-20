@@ -50,11 +50,43 @@ _EXTRA_FIELDS = [
 ]
 
 
+# Colunas de nome: o índice guarda parte dos nomes com espaço no começo ou no
+# fim ("TERCEIRA CÂMARA CÍVEL ", " INCIDENTE DE SUSPEIÇÃO CÍVEL"), e o mesmo nome
+# aparece nas duas grafias. Saem aparadas, cada item no caso da lista; os textos
+# longos têm a normalização própria, e os ``id_*`` não são texto.
+_COLUNAS_DE_NOME = frozenset(
+    {
+        "relator",
+        "orgao_julgador",
+        "classe",
+        "classe_judicial_sigla",
+        "assunto",
+        "lista_assunto",
+        "jurisdicao",
+        "comarca",
+        "competencia",
+        "localizacao",
+        "cargo_julgador",
+    }
+)
+
+
+def _aparado(valor: object) -> object:
+    """O nome sem espaço nas pontas; na lista, cada item; o que não é texto segue como veio."""
+    if isinstance(valor, str):
+        return valor.strip()
+    if isinstance(valor, list):
+        return [_aparado(item) for item in valor]
+    return valor
+
+
 def _normalizar_documento(documento: dict, campos: dict[str, str]) -> dict:
-    """Seleciona campos e junta listas na ordem recebida, mantendo escalares."""
+    """Seleciona campos, apara os nomes e junta listas na ordem recebida, mantendo escalares."""
     linha = {}
     for campo, coluna in campos.items():
         valor = documento.get(campo)
+        if coluna in _COLUNAS_DE_NOME:
+            valor = _aparado(valor)
         if isinstance(valor, list):
             valor = "; ".join(str(item) for item in valor) if valor else None
         linha[coluna] = valor

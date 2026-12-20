@@ -196,6 +196,10 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     ``pje2g``; ``inteiro_teor`` no ``pje1g`` (sentencas do ``cjpg``) e no
     ``pje2g_mono`` (decisoes monocraticas do ``cjsg``), que nao trazem os
     outros dois.
+
+    As colunas de nome (relator, orgao julgador, classe, assuntos, jurisdicao,
+    comarca, competencia, localizacao, cargo) saem sem espaco nas pontas, que o
+    indice guarda em parte dos nomes (``tjes.parse._COLUNAS_DE_NOME``).
     """
 
     classe: str | None = None
