@@ -121,7 +121,10 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
             ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
-            DataFrame com as decisões.
+            DataFrame com as decisões. ``data_julgamento`` e
+                ``data_publicacao`` saem vazias quando o índice grava
+                30/12/1899, a data que ele põe no lugar da que falta nas
+                decisões do SAJ.
 
         Examples: Exemplo
             >>> import juscraper as jus

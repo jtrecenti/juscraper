@@ -68,6 +68,7 @@ from ._util import (
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
+    make_tjsp_cjpg_params,
     make_tjsp_cjsg_body,
     samples_dir_for,
     serializar_recorte,
@@ -257,6 +258,33 @@ def capture_cjpg() -> None:
         capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
     except Exception as exc:
         logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
+
+    try:
+        capture_cjpg_disponibilizacao_sem_data()
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg disponibilizacao_1899 FAILED: %s", exc)
+
+
+# O texto da sentença no cjpg: a prévia e o texto inteiro, cada um num ``<span>`` de ``div align="justify"``.
+_SENTENCA_DO_CJPG = re.compile(r'(<div align="justify"[^>]*>\s*<span>).*?(</span>)', re.S)
+
+
+def capture_cjpg_disponibilizacao_sem_data() -> None:
+    """Grava ``cjpg/disponibilizacao_1899.html``: a página 1 das sentenças de 30/12/1899, sem termo.
+
+    É como o eSAJ grava a data que falta: 65 sentenças "disponibilizadas" nesse
+    dia em 19/12/2026, de processos de 2007 a 2015. O texto das sentenças, que
+    cita réus e testemunhas pelo nome, vira :data:`TEXTO_OMITIDO`: o contrato
+    lê só os dados de cada processo.
+    """
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    session.get(f"{ESAJ_BASE}cjpg/open.do", timeout=60)
+    params = make_tjsp_cjpg_params("", data_inicio="30/12/1899", data_fim="30/12/1899")
+    resposta = session.get(f"{ESAJ_BASE}cjpg/pesquisar.do", params=params, timeout=60)
+    resposta.raise_for_status()
+    html = _SENTENCA_DO_CJPG.sub(rf"\g<1>{TEXTO_OMITIDO}\g<2>", resposta.content.decode("utf-8"))
+    dump(samples_dir_for("tjsp", "cjpg") / "disponibilizacao_1899.html", html.encode("utf-8"))
+    logger.info("[tjsp] cjpg disponibilizacao_1899 → saved")
 
 
 # ---------- cpopg html ---------------------------------------------------

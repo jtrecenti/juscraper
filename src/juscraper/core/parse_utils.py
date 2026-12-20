@@ -12,6 +12,10 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   ``pd.to_datetime`` com ``"%d/%m/%Y"``, tupla de formatos com ele e
   ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
   ``tests/core/test_datas_br.py``).
+* ``esvaziar_data_ausente`` troca por ``None`` a data com que o backend grava a
+  que falta (01/01/1970, 30/12/1899, 01/01/1900 ou 01/01/0001, conforme o
+  sistema), para ela sair como a célula sem data (``docs/_dev/datas.md`` >
+  **Data ausente na saída**).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
 * ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
@@ -379,6 +383,60 @@ def ler_data_iso(valor: object) -> date | None:
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
     except ValueError:
         return None
+
+
+def e_data_ausente(valor: object, marcador: date) -> bool:
+    """``valor`` é o ``marcador``: a data com que o backend grava a que falta.
+
+    Reconhece a data (``date``, ``datetime``, ``pd.Timestamp``) e o texto que
+    começa por ela em ISO (``"1970-01-01"``, ``"1970-01-01T00:00:00Z"``) ou em
+    ``DD/MM/AAAA`` (``"30/12/1899"``).
+
+    Examples: Exemplo
+        >>> e_data_ausente("0001-01-01T00:00:00", date(1, 1, 1))
+        True
+        >>> e_data_ausente("30/12/1899", date(1899, 12, 30))
+        True
+        >>> e_data_ausente("2024-01-01", date(1970, 1, 1))
+        False
+    """
+    if isinstance(valor, datetime):  # também pd.Timestamp; o NaT não é igual a data nenhuma
+        return bool(valor.date() == marcador)
+    if isinstance(valor, date):
+        return valor == marcador
+    if isinstance(valor, str):
+        texto = valor.strip()
+        brasileira = f"{marcador.day:02d}/{marcador.month:02d}/{marcador.year:04d}"
+        return texto.startswith((marcador.isoformat(), brasileira))
+    return False
+
+
+def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:
+    """Troca por ``None`` a data com que o backend grava a que falta.
+
+    Vários backends não deixam a data vazia: gravam no lugar um "zero" do
+    sistema, como 01/01/1970 (época Unix, TJPA), 30/12/1899 (o zero do
+    Delphi e do OLE, no eSAJ e no SAJ do TJRN), 01/01/1900 (TJSC) ou
+    01/01/0001 (o mínimo do .NET, TJMT). Quem analisa os dados tomaria esse
+    valor por uma data real. Aplicada antes da conversão das colunas, faz o
+    marcador sair igual à célula que veio sem data, sem aviso por linha. A
+    regra, os marcadores medidos e os limites estão em ``docs/_dev/datas.md``
+    > **Data ausente na saída**.
+
+    Mutação in-place + retorno; colunas ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Colunas de data a conferir.
+        marcador: A data que o backend grava no lugar da que falta, medida ao vivo.
+
+    Returns:
+        O próprio ``df``.
+    """
+    for col in cols:
+        if col in df.columns:
+            df[col] = df[col].map(lambda valor: None if e_data_ausente(valor, marcador) else valor)
+    return df
 
 
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:

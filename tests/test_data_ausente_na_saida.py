@@ -1,0 +1,124 @@
+"""A data que o backend grava no lugar da que falta sai vazia (``docs/_dev/datas.md`` > **Data ausente na saída**).
+
+Vários backends gravam um "zero" de data em vez de deixá-la vazia: 01/01/1970
+(época Unix), 30/12/1899 (Delphi e OLE), 01/01/1900 (SQL Server) e
+01/01/0001 (.NET). Quem analisa os dados tomaria esse valor por uma data
+real.
+
+- :data:`CASOS`: cada tribunal com o marcador medido tem um sample real
+  dele, e o parser o entrega vazio. Antes da regra, as colunas traziam o
+  marcador (``"30/12/1899"``, ``date(1, 1, 1)``) e o teste reprovava.
+- :func:`test_nenhum_sample_entrega_data_marcador`: guarda. O parser de todo
+  endpoint de :data:`tests.schemas.test_output_columns.LEITURAS` roda sobre
+  todos os samples, e nenhuma célula, em qualquer coluna, é uma das datas de
+  :data:`MARCADORES`. Sample novo com o marcador num tribunal sem a regra
+  reprova: medir ao vivo e aplicar ``esvaziar_data_ausente`` no parser, ou,
+  se a data for real (acervo histórico), pôr a coluna em :data:`DATAS_REAIS`
+  com o motivo.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+
+import pandas as pd
+import pytest
+
+from juscraper.core.parse_utils import ler_data_br
+from tests.schemas.test_output_columns import LEITURAS, TESTS, resultados_lidos
+
+#: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
+MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})
+
+#: ``(tribunal, endpoint, coluna)`` em que uma data de :data:`MARCADORES` é real, com o motivo.
+DATAS_REAIS: dict[tuple[str, str, str], str] = {}
+
+_ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?", re.ASCII)
+
+
+def _data(valor: Any) -> date | None:
+    """A data da célula: ``date``, ``datetime`` ou o texto que é só uma data (ISO ou ``DD/MM/AAAA``)."""
+    if isinstance(valor, datetime):
+        return None if pd.isna(valor) else valor.date()
+    if isinstance(valor, date):
+        return valor
+    if not isinstance(valor, str):
+        return None
+    if achado := _ISO.fullmatch(valor.strip()):
+        try:
+            return date(*map(int, achado.groups()))
+        except ValueError:
+            return None
+    return ler_data_br(valor, com_hora=True)
+
+
+def _celulas(resultado: Any, coluna: str = "") -> list[tuple[str, Any]]:
+    """``(coluna, valor)`` de cada célula, também dentro de listas e dicionários."""
+    if isinstance(resultado, pd.DataFrame):
+        return [par for nome in resultado.columns for valor in resultado[nome] for par in _celulas(valor, str(nome))]
+    if isinstance(resultado, dict):
+        return [par for chave, valor in resultado.items() for par in _celulas(valor, f"{coluna}.{chave}".strip("."))]
+    if isinstance(resultado, (list, tuple)):
+        return [par for item in resultado for par in _celulas(item, coluna)]
+    return [(coluna, resultado)]
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "endpoint"), [pytest.param(*chave, id=".".join(chave)) for chave in LEITURAS]
+)
+def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
+    achados = sorted(
+        f"{arquivo}: {coluna} = {valor!r}"
+        for arquivo, resultado in resultados_lidos(tribunal, endpoint).items()
+        for coluna, valor in _celulas(resultado)
+        if _data(valor) in MARCADORES and (tribunal, endpoint, coluna.split(".")[0]) not in DATAS_REAIS
+    )
+    assert not achados, (
+        f"{tribunal}.{endpoint} entrega data-marcador, que o backend grava no lugar da que falta "
+        f"(docs/_dev/datas.md > Data ausente na saída): {achados[:5]}"
+    )
+
+
+def test_datas_reais_sao_de_leituras_existentes():
+    assert all((tribunal, endpoint) in LEITURAS for tribunal, endpoint, _ in DATAS_REAIS)
+
+
+# ------------------------------------------------------------------ contratos
+
+
+@dataclass(frozen=True)
+class Caso:
+    tribunal: str
+    endpoint: str
+    arquivo: str
+    marcador: str
+    """O marcador como vem no sample, para provar que o sample o traz."""
+    colunas: tuple[str, ...]
+    vazias: int | None = None
+    """Linhas vazias esperadas em cada coluna; ``None``: todas."""
+
+
+CASOS = [
+    # Uma decisão de 6, julgada "em 30/12/1899" e publicada em 2013.
+    Caso("tjms", "cjsg", "monocratica_single_page.html", "30/12/1899", ("data_julgamento",), vazias=1),
+    Caso("tjsp", "cjpg", "disponibilizacao_1899.html", "30/12/1899", ("data_disponibilizacao",)),
+    Caso("tjrn", "cjsg", "dia_1899_sem_data.json", '"1899-12-30"', ("data_julgamento", "data_publicacao")),
+    Caso("tjsc", "cjsg", "dia_1900_sem_julgamento.html", "01/01/1900", ("data_julgamento",)),
+    Caso("tjmt", "cjsg", "monocraticas_publicacao_0001.json", '"0001-01-01T00:00:00"', ("data_publicacao",)),
+    Caso("tjpa", "cjsg", "dia_1970_julgamento_texto.json", '"1970-01-01"', ("data_julgamento",)),
+]
+
+
+@pytest.mark.parametrize("caso", CASOS, ids=[f"{c.tribunal}-{c.endpoint}-{c.arquivo}" for c in CASOS])
+def test_data_marcador_sai_vazia(caso):
+    caminho = TESTS / caso.tribunal / "samples" / (LEITURAS[(caso.tribunal, caso.endpoint)].pasta or caso.endpoint)
+    assert caso.marcador in (caminho / caso.arquivo).read_bytes().decode("utf-8", "replace")
+
+    tabela = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+
+    assert len(tabela)
+    for coluna in caso.colunas:
+        vazias = int(tabela[coluna].isna().sum())
+        assert vazias == (len(tabela) if caso.vazias is None else caso.vazias), coluna

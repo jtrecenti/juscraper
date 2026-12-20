@@ -96,7 +96,8 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
 | Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
 | Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
-| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) |
+| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
+| Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |

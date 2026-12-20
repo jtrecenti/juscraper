@@ -1,7 +1,9 @@
 """Parse raw results from the TJPA jurisprudence search."""
+from datetime import date
+
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
@@ -32,15 +34,9 @@ def _extract_assuntos(assuntos: object) -> object:
 
 #: Como o índice do portal grava a data que falta: a época Unix. A mesma ausência vem também como ``null``
 #: (18/12/2026), e o filtro de data conta as duas em 01/01/1970. Nenhuma decisão do índice é de 1970.
-DATA_AUSENTE = "1970-01-01"
+DATA_AUSENTE = date(1970, 1, 1)
 #: Onde a resposta do BFF traz a contagem, os itens e o id de cada item (download e subdivisão do dia).
 RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
-
-
-def _data(item: dict, campo: str) -> object:
-    """A data do ``campo``; ``None`` quando ela falta, venha ``null`` ou :data:`DATA_AUSENTE`."""
-    valor = item.get(campo)
-    return None if isinstance(valor, str) and valor.startswith(DATA_AUSENTE) else valor
 
 
 def _ementa(item: dict) -> str | None:
@@ -79,9 +75,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "orgao_julgador_colegiado": _extract_nested(item.get("orgaojulgadorcolegiado")),
                 "competencia": _extract_nested(item.get("competencia")),
                 "relator": (item.get("pessoas") or [None])[0],
-                "data_julgamento": _data(item, "datajulgamento"),
+                "data_julgamento": item.get("datajulgamento"),
                 "data_documento": item.get("datadocumento"),
-                "data_publicacao": _data(item, "datapublicacao"),
+                "data_publicacao": item.get("datapublicacao"),
                 "ementa": _ementa(item),
                 "sentido_decisao": item.get("sentidodecisao"),
                 "especie": item.get("especie"),
@@ -91,6 +87,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             registros.append(registro)
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
+    esvaziar_data_ausente(df, ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
     coerce_date_columns(
         df,
         ["data_julgamento", "data_documento", "data_publicacao"],
