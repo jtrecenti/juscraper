@@ -1,8 +1,8 @@
-"""Client publico do agregador PDPJ.
+"""Cliente do agregador PDPJ.
 
 Wrapper sobre a API ``DATALAKE - API Processos`` do PDPJ
 (``https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/api/v1``).
-A autenticacao e via JWT no header ``Authorization: Bearer <token>``.
+A autenticação usa JWT no cabeçalho ``Authorization: Bearer <token>``.
 """
 from __future__ import annotations
 
@@ -18,11 +18,10 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import celula_vazia, texto_da_celula
+from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
@@ -30,6 +29,7 @@ from ...core.failures import (
     e_status,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    recusa_anotada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -288,7 +288,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         resolver, sai como ``ColetaParcialError``. O destino de cada falha sai da matriz de falhas
         (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
-        o aviso sai das linhas dela.
+        o aviso sai das linhas, com ou sem a pasta. O número inválido sai
+        ``entrada_invalida`` no laço comum, sem pedido nem espera, e entra na
+        nota no lugar dele (``recusa_anotada``).
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
@@ -303,13 +305,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="PDPJ",
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
+                valido=recusa_anotada(numero_de_processo_valido, falhas),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
-        if inp.retomada is not None:
-            falhas = falhas_de_processos(df)
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
+        avisar_falhas(falhas_de_processos(df), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return df
 
     @staticmethod
@@ -332,12 +333,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
-        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido sai ``entrada_invalida``, sem pedido.
+        :func:`~juscraper.core.failures.destino_da_falha`.
         """
-        if not numero_de_processo_valido(cnj):
-            falhas.append(f"processo {cnj}: {MOTIVO_ENTRADA_INVALIDA}")
-            linha = {**linha_falha(cnj), COLUNA_MOTIVO_FALHA: MOTIVO_ENTRADA_INVALIDA}
-            return LinhasDoItem([linha], MOTIVO_ENTRADA_INVALIDA)
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         try:
@@ -583,87 +580,34 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
                 3 páginas), ``list``, ``range`` ou ``None`` (todas).
-            **kwargs: Filtros aceitos por :class:`InputPesquisaPdpj`, todos
-                opcionais (``None`` = sem filtro). Os valores citados vêm da
-                especificação pública da API (``/processo-api/v2/api-docs``,
-                Swagger v1.7.36); o cliente não os valida.
+            **kwargs: [Filtros de pesquisa](../filtros-pdpj.qmd#pesquisa) de
+                :class:`InputPesquisaPdpj`. Consulte ``pdpj.INPUT_PESQUISA.model_fields``
+                para ver nomes, tipos, padrões e descrições. ``None`` omite o filtro.
 
-                * ``numero_processo`` (str | None): número do processo
-                * ``numero_processo_sintetico`` (str | None): número sintético do processo
-                * ``id`` (str | None): id interno do processo no Data Lake
-                * ``id_fonte_dados_codex`` (str | None): ``idFonteDadosCodex`` do processo, nome da API
-                * ``numero_historico`` (str | None): número histórico da tramitação no STF, como "HC-244185"
-                * ``cpf_cnpj_parte`` (str | None): CPF ou CNPJ da parte, com ou sem formatação
-                * ``nome_parte`` (str | None): nome da parte
-                * ``outro_nome_parte`` (str | None): outro nome da parte
-                * ``polo_parte`` (str | None): "ATIVO" ou "PASSIVO"
-                * ``situacao_parte`` (str | None): situação da parte
-                * ``nome_representante`` (str | None): nome do representante
-                * ``oab_representante`` (str | None): OABs separadas por vírgula, como "GO64656,SP12345"
-                * ``cpf_representante`` (str | None): CPF do representante, com ou sem formatação
-                * ``href`` (str | None): caminho da pessoa no endpoint ``/pessoas``, como
-                  "/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09"
-                * ``id_classe`` (str | None): códigos numéricos separados por vírgula
-                * ``id_assunto_judicial`` (str | None): ids numéricos separados por vírgula
-                * ``id_orgao_julgador`` (int | str | list[int | str] | None): id ou lista de ids,
-                  que vira texto separado por vírgula; id vazio ou só de espaços, na lista ou
-                  entre vírgulas, levanta ``ValidationError``, e texto em branco não filtra
-                * ``instancia`` (str | None): "PRIMEIRO_GRAU"/"SEGUNDO_GRAU"/etc.
-                * ``segmento_justica`` (str | None): "JUSTICA_FEDERAL"/"JUSTICA_ESTADUAL"/etc.
-                * ``tribunal`` (str | None): siglas separadas por vírgula (max 5)
-                * ``fase`` (str | None): "CONHECIMENTO", "EXECUÇÃO", "INVÁLIDO", "INVESTIGATÓRIA",
-                  "NÃO INFORMADO", "OUTRO" ou "PRÉ-PROCESSUAL"
-                * ``situacao_atual`` (str | None): situação do processo, com os acentos e maiúsculas
-                  da API, como "Tramitando", "Baixado definitivamente", "Arquivado
-                  provisoriamente" ou "Suspenso/sobrestado por Recurso Repetitivo"; a lista
-                  completa está na especificação
-                * ``tipo_operacao`` (str | None): tipo de operação do processo: "Inserção de
-                  processo", "Alteração de documentos", "Alteração de metadados", "Alteração de
-                  movimentos", "Alteração de partes", "Exclusão de processo" ou "Identificação
-                  de petição inicial"
-                * ``data_atualizacao_inicio`` / ``data_atualizacao_fim`` (str | None): atualização
-                  no Data Lake, no formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``
-                * ``data_primeiro_ajuizamento_inicio`` / ``data_primeiro_ajuizamento_fim`` (str | None):
-                  primeiro ajuizamento, no mesmo formato
-                * ``campo_ordenacao`` (str | None): campo de ordenação decrescente:
-                  "dataHoraUltimoMovimento" (padrão da API), "dataHoraAtualizacao",
-                  "dataHoraPrimeiroAjuizamento" ou "dataHoraUltimoAjuizamento"
-                * ``itens_por_pagina`` (int): default 100, mínimo 1. Vai a API como
-                  ``maxElementsSize``, mas a API ignora o valor: a
-                  especificação pública do data lake traz
-                  ``maxElementsSize`` só na resposta, como o máximo por
-                  consulta, e não declara parâmetro de tamanho de página.
-                  Em campo, o pedido de 5 devolveu 100 itens. A página não
-                  se corta no cliente, porque o cursor ``searchAfter`` da
-                  página seguinte vem da última linha que a API mandou;
-                  para limitar o total, use ``paginas``.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página vai para ela com o cursor
-                  ``searchAfter`` da seguinte, e repetir a chamada com os
-                  mesmos parâmetros e a mesma pasta continua do cursor da
-                  última página gravada; a busca que chegou ao fim não é
-                  pedida de novo. O retorno e o ``resultado`` do
-                  ``ColetaParcialError`` trazem a pasta inteira. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+        O PDPJ ignora ``itens_por_pagina``. Um pedido de 5 itens trouxe 100.
+        A API só declara ``maxElementsSize`` na resposta. Como o cursor
+        ``searchAfter`` depende da última linha, a biblioteca preserva a página
+        inteira. Para limitar a coleta, use ``paginas``.
+
+        Com ``retomada``, cada página fica salva com o cursor da próxima.
+        Repita a chamada com os mesmos parâmetros e pasta para continuar.
+        Uma busca concluída não gera novos pedidos. Tanto o retorno quanto
+        ``ColetaParcialError.resultado`` incluem a pasta inteira.
 
         Returns:
-            DataFrame com uma linha por processo retornado. A API responde 404
-                ("Não foram encontrados registros") a página seguinte a última com
-                dados e a busca sem resultado; o 404 encerra a coleta, e a busca
-                sem resultado devolve DataFrame vazio com as mesmas colunas.
+            Uma linha por processo. O 404 com "Não foram encontrados registros"
+                encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado ou ``paginas`` tem tipo inválido.
-            ValidationError: Quando ``paginas`` (página < 1, vazia, ``range`` descendente) ou um filtro é inválido.
-            ColetaParcialError: Quando uma página falha depois de linhas lidas: ``resultado`` traz
-                essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
-                página (inclusive o SSO fora do ar, ``SsoPdpjIndisponivelError``, que repetir pode
-                resolver; o 401 e a renovação recusada sobem como vieram) e a mensagem diz de onde
-                faltam as páginas.
-                Antes de alguma linha lida, as falhas abaixo sobem como vieram; com ``retomada`` e
-                uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro,
-                com ``resultado`` lido da pasta.
-            requests.HTTPError: Quando a requisição falha com status diferente de 404.
+            TypeError: Filtro desconhecido ou tipo inválido de ``paginas``.
+            ValidationError: Filtro inválido, página abaixo de 1, seleção vazia ou ``range`` descendente.
+            ColetaParcialError: Falha recuperável após obter linhas ou gravar uma página,
+                mesmo em sessão anterior ou em página intermediária. Consulte ``resultado``,
+                ``falhas`` (um item ``(None, None, exc)``) e ``__cause__`` para a causa,
+                inclusive ``SsoPdpjIndisponivelError``. A mensagem indica onde retomar.
+                Sem dados prévios, o erro original sobe diretamente, assim como o 401
+                e a recusa de renovação do token em qualquer página.
+            requests.HTTPError: Erro HTTP, salvo o 404 com a mensagem de ausência.
             RetryExhaustedError: Quando a requisição falha depois das tentativas.
             requests.Timeout: Quando a requisição estoura o prazo.
             requests.ConnectionError: Quando a conexão falha.
@@ -678,10 +622,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> pdpj = jus.scraper("pdpj")
             >>> pdpj.auth_govbr()
             >>> df = pdpj.pesquisa(paginas=1, numero_processo="0000000-00.0000.0.00.0000")
-
-        See Also:
-            :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
-            verdade dos filtros aceitos.
         """
         self._check_auth()
         try:
@@ -718,22 +658,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Total de processos que casam com os filtros (``/processos:contar``).
 
         Args:
-            **kwargs: Filtros aceitos por :class:`InputContarPdpj`, todos
-                opcionais (``None`` = sem filtro), com o significado e o formato
-                descritos em :meth:`pesquisa`. Ficam de fora paginação,
-                ordenação, ``fase``, ``situacao_atual`` e ``tipo_operacao``, que
-                a especificação pública da API não declara neste endpoint.
-
-                * ``numero_processo`` / ``numero_processo_sintetico`` / ``id`` (str | None)
-                * ``id_fonte_dados_codex`` / ``numero_historico`` / ``href`` (str | None)
-                * ``cpf_cnpj_parte`` / ``nome_parte`` / ``outro_nome_parte`` (str | None)
-                * ``polo_parte`` / ``situacao_parte`` (str | None)
-                * ``nome_representante`` / ``oab_representante`` / ``cpf_representante`` (str | None)
-                * ``id_classe`` / ``id_assunto_judicial`` (str | None)
-                * ``id_orgao_julgador`` (int | str | list[int | str] | None)
-                * ``instancia`` / ``segmento_justica`` / ``tribunal`` (str | None)
-                * ``data_atualizacao_inicio`` / ``data_atualizacao_fim`` (str | None)
-                * ``data_primeiro_ajuizamento_inicio`` / ``data_primeiro_ajuizamento_fim`` (str | None)
+            **kwargs: [Filtros de contagem](../filtros-pdpj.qmd#contar) de
+                :class:`InputContarPdpj`. Consulte ``pdpj.INPUT_CONTAR.model_fields``.
+                ``None`` omite o filtro. Ao contrário de :meth:`pesquisa`, a contagem
+                não aceita paginação, ordenação, ``fase``, ``situacao_atual`` nem
+                ``tipo_operacao``.
 
         Returns:
             Total informado pela API.
@@ -752,10 +681,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> pdpj = jus.scraper("pdpj")
             >>> pdpj.auth_govbr()
             >>> pdpj.contar(numero_processo="0000000-00.0000.0.00.0000")
-
-        See Also:
-            :class:`InputContarPdpj` -- schema pydantic e a fonte da
-            verdade dos filtros aceitos.
         """
         self._check_auth()
         try:
@@ -933,12 +858,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         conteudos: Conteudos,
         falhas: list[str],
     ) -> list[dict[str, Any]]:
-        """Baixa os documentos de um processo ate o limite de linhas devolvidas.
-
-        O limite e conferido antes de cada documento, e nao com ``head(N)``
-        sobre ``grupo``: assim uma linha sem ``id_documento``, que
-        :meth:`_download_document` pula, nao ocupa uma vaga do limite.
-        """
+        """Limita as linhas devolvidas por processo. Documentos sem ID não ocupam vaga."""
         rows: list[dict[str, Any]] = []
         for _, doc_row in grupo.iterrows():
             if max_docs_per_process is not None and len(rows) >= max_docs_per_process:
@@ -955,11 +875,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         conteudos: Conteudos,
         falhas: list[str],
     ) -> dict[str, Any] | None:
-        """Baixa os conteúdos selecionados para uma linha de documento.
-
-        Falha de download de texto ou binario vira ``None`` na coluna e uma
-        entrada em ``falhas``; o 401 propaga (ver ``e_token_invalido``).
-        """
+        """Registra falhas de texto ou binário e deixa o erro 401 interromper o lote."""
         row = cast(dict[str, Any], doc_row.to_dict())
         # A célula lida como nos demais lotes: o ``NaN`` que o pandas põe no id
         # ausente (truthy, passaria por ``not``) sai ``""``, e o id, sem espaços.
@@ -977,7 +893,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if sem_arquivo(row):
             return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
-        descricao = f"processo {numero_processo}, documento {id_documento}"
+        descricao = f"processo {rotulo_da_celula(numero_processo)}, documento {id_documento}"
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):

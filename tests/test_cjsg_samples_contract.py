@@ -246,7 +246,7 @@ def rodar(sigla: str, cenario: str, **construtor: Any) -> pd.DataFrame:
 
 @pytest.mark.parametrize("cenario", list(CENARIOS))
 @pytest.mark.parametrize("sigla", list(PORTAIS))
-@pytest.mark.usefixtures("txtcaptcha_falso", "raiz_temporaria")  # o TJMG resolve um captcha antes da busca
+@pytest.mark.usefixtures("txtcaptcha_falso")  # o TJMG resolve um captcha antes da busca
 @responses.activate
 def test_cjsg_le_os_samples(sigla, cenario, mocker):
     """Colunas mínimas, todas as linhas dos samples e, na busca paginada, o processo de cada linha."""
