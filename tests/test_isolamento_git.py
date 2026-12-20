@@ -14,7 +14,7 @@ def test_gates_nao_gravam_no_repositorio_do_ambiente(tmp_path):
     ambiente = {**os.environ, "GIT_DIR": str(alheio), "GIT_INDEX_FILE": str(tmp_path / "index")}
 
     resultado = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--basetemp={tmp_path / 'basetemp'}",
          "tests/lint_policy/test_policy.py::test_codigo_antigo_passa_com_a_dispensa_existente"],
         cwd=RAIZ, env=ambiente, capture_output=True, encoding="utf-8", check=False,
     )

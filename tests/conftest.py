@@ -155,6 +155,64 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
+# O TMP do sistema durante a suíte. Raspador sem ``download_path`` grava as
+# páginas num ``tempfile.mkdtemp()`` (o eSAJ, o Falcão), e muitos construtores
+# nem aceitam ``download_path``: cada rodada deixava uma dúzia de pastas no TMP.
+# O fixture ``raiz_temporaria`` manda o ``tempfile`` de cada teste para uma pasta
+# dele. A guarda pega o que escapa: o processo principal (o controlador do
+# xdist) troca o TMP do sistema por uma pasta da base do pytest, que os workers
+# e os subprocessos herdam, e a suíte reprova se ela não acabar vazia.
+_TMP_DO_SISTEMA = pytest.StashKey[Path]()
+_TMP_ORIGINAL = pytest.StashKey[pytest.MonkeyPatch]()
+_SOBRAS_NO_TMP = pytest.StashKey[list[str]]()
+
+
+@pytest.hookimpl(trylast=True)  # depois do plugin tmpdir, que cria a ``_tmp_path_factory``
+def pytest_configure(config: pytest.Config) -> None:
+    if hasattr(config, "workerinput"):
+        return  # o worker do xdist herda o TMP do controlador
+    base = config._tmp_path_factory.getbasetemp()  # type: ignore[attr-defined]  # noqa: SLF001 - como o xdist a lê
+    pasta = base / "tmp_do_sistema"
+    pasta.mkdir()
+    tmp = pytest.MonkeyPatch()
+    for variavel in ("TMPDIR", "TEMP", "TMP"):  # o Python lê TMPDIR primeiro, também no Windows
+        tmp.setenv(variavel, str(pasta))
+    tmp.setattr(tempfile, "tempdir", str(pasta))
+    config.stash[_TMP_DO_SISTEMA] = pasta
+    config.stash[_TMP_ORIGINAL] = tmp
+
+
+@pytest.hookimpl(trylast=True)  # depois do runner, que desmonta os fixtures de sessão
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    pasta = session.config.stash.get(_TMP_DO_SISTEMA, None)
+    if pasta is None:
+        return
+    sobras = sorted(item.name for item in pasta.iterdir())
+    if sobras:
+        session.config.stash[_SOBRAS_NO_TMP] = sobras
+        if session.exitstatus == pytest.ExitCode.OK:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
+    sobras = config.stash.get(_SOBRAS_NO_TMP, None)
+    if not sobras:
+        return
+    terminalreporter.section("sobras no TMP do sistema", red=True)
+    terminalreporter.line(
+        f"Sobrou em {config.stash[_TMP_DO_SISTEMA]}, que faz as vezes do TMP do sistema. O tempfile do teste vai "
+        "para a raiz_temporaria; o que cai aqui veio de um subprocesso, de um fixture de escopo maior ou de quem "
+        "passou o TMPDIR à mão:"
+    )
+    for sobra in sobras:
+        terminalreporter.line(f"  {sobra}")
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    if (tmp := config.stash.get(_TMP_ORIGINAL, None)) is not None:
+        tmp.undo()  # a sessão do ``pytester`` roda no processo do teste que a abriu
+
+
 @pytest.fixture(scope="session")
 def _pasta_dos_xdg_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Pasta da sessão que guarda o ``XDG_CONFIG_HOME`` vazio de cada teste."""
@@ -179,11 +237,23 @@ def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
     monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_pasta_dos_xdg_config))
 
 
-@pytest.fixture
-def raiz_temporaria(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Faz o ``tempfile`` criar tudo dentro de um diretório vazio e observável (o eSAJ grava ali as páginas)."""
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    return tmp_path
+@pytest.fixture(scope="session")
+def _pasta_das_raizes(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Pasta da sessão que guarda a ``raiz_temporaria`` de cada teste."""
+    return tmp_path_factory.mktemp("raiz_temporaria")
+
+
+@pytest.fixture(autouse=True)
+def raiz_temporaria(monkeypatch: pytest.MonkeyPatch, _pasta_das_raizes: Path) -> Path:
+    """Faz o ``tempfile`` do teste criar tudo numa pasta vazia dele (o eSAJ e o Falcão gravam ali as páginas).
+
+    Vale para todo teste; quem confere o que o raspador deixou no TMP pede a
+    pasta pelo nome. É um ``tempfile.mkdtemp``, e não o ``tmp_path``, pelo
+    mesmo motivo de ``_isolar_credencial_pdpj``.
+    """
+    raiz = tempfile.mkdtemp(dir=_pasta_das_raizes)
+    monkeypatch.setattr(tempfile, "tempdir", raiz)
+    return Path(raiz)
 
 
 @pytest.fixture
