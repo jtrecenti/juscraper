@@ -18,6 +18,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
@@ -167,7 +168,7 @@ def test_cjpg_filtros_chegam_a_consulta_do_tjms(tmp_path, mocker):
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=1, **_FILTROS_CJPG)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
 
 
 @responses.activate
@@ -226,7 +227,7 @@ def test_cjpg_nao_aplica_ao_tjms_o_limite_de_120_caracteres_do_tjsp(tmp_path, mo
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg(pesquisa, paginas=1)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
 
 
 @responses.activate

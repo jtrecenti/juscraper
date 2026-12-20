@@ -1,6 +1,6 @@
 """Gate: teste não usa ``model_construct`` para alcançar recusa de entrada no download.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de
+Regra em ``docs/_dev/schemas.md`` > **A validação de
 entrada fica no schema**. O ``inp`` chega ao download já validado pelo método
 público; validação de entrada fica só no schema. ``model_construct`` pula o
 schema, e o teste que monta o ``inp`` com ele e espera ``TypeError``,
@@ -82,7 +82,7 @@ def test_nenhum_teste_alcanca_recusa_de_entrada_com_model_construct():
     ]
     assert not achados, (
         "Teste monta o inp com model_construct e espera erro de entrada; confira a recusa pelo "
-        "método público ou pelo schema (CONTRIBUTING.md > Schemas pydantic):\n" + "\n".join(achados)
+        "método público ou pelo schema (docs/_dev/schemas.md):\n" + "\n".join(achados)
     )
 
 

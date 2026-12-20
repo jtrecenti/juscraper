@@ -511,7 +511,7 @@ def test_parse_que_falha_no_parcial_deixa_subir_a_falha_da_pagina_com_nota(divid
     ("falha", "faltam", "n_linhas"), [(("b", 1), "a lista inteira", 6), (("b", 2), "as páginas [2]", 8)]
 )
 def test_falha_numa_lista_do_dia_unico_acima_do_alcance_tem_a_mensagem_do_laco_comum(falha, faltam, n_linhas):
-    """O dia único acima do alcance vai à divisão, que não o parte e baixa cada lista do índice (o TJPE em "todos").
+    """O dia único acima do alcance vai à divisão, que não o parte e baixa cada lista do índice (como no TJMG).
 
     Antes, a falha na lista "b" dizia só "a busca parou numa lista do índice"; agora a falha numa lista tem um
     texto só, o do laço comum.

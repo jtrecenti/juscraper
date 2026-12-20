@@ -23,7 +23,6 @@ def _decisao_filter(
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
-    tipo_decisoes_monocraticas: bool = True,
     ordenado_por: str = "dataPublicacao",
 ) -> dict:
     filtro = {
@@ -38,7 +37,8 @@ def _decisao_filter(
         "segundoGrau": segundo_grau,
         "turmasRecursais": turmas_recursais,
         "tipoAcordaos": tipo_acordaos,
-        "tipoDecisoesMonocraticas": tipo_decisoes_monocraticas,
+        # O servidor ignora o campo; vai sempre como o formulário o manda.
+        "tipoDecisoesMonocraticas": True,
         "ordenadoPor": ordenado_por,
     }
     if data_publicacao_fim:

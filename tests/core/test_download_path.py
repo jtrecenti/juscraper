@@ -18,13 +18,6 @@ from juscraper import _SCRAPERS
 from juscraper.core.base import BaseScraper
 
 
-@pytest.fixture
-def raiz_temporaria(tmp_path, monkeypatch):
-    """Faz o ``tempfile`` criar tudo dentro de um diretório vazio e observável."""
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    return tmp_path
-
-
 def _criados(raiz: Path) -> list[str]:
     return sorted(item.name for item in raiz.iterdir())
 

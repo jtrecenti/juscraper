@@ -15,86 +15,20 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._trf.download import extract_documento_urls
-from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, url_enviada
-
-# O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
-# samples guardam os bytes crus.
-HTML_LATIN1 = "text/html;charset=ISO-8859-1"
-LIST_URL = "https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam"
-DETAIL_URL = (
-    "https://pje1g.trf5.jus.br/pjeconsulta/"
-    "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
+from tests._helpers import chamadas_para, load_sample_bytes, params_enviados
+from tests.trf5._cpopg import (
+    CNJ_PAGINADO,
+    DOC_URL,
+    DOCUMENTO,
+    LIST_URL,
+    _busca,
+    _detalhe_paginado,
+    _formulario,
+    _peca,
+    _peca_redirecionada_ao_login,
+    _pedidos,
+    _registrar_ate_o_detalhe,
 )
-DOC_URL = (
-    "https://pje1g.trf5.jus.br/pjeconsulta/"
-    "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-)
-# Corpo da peça: o visualizador real (``peca.html``, gravado por
-# ``tests/fixtures/capture/trf5.py``), que o download confere pelo link
-# "Gerar PDF" e grava sem mudar um byte.
-DOCUMENTO = load_sample_bytes("trf5", "cpopg/peca.html")
-
-
-def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
-
-    detail = load_sample_bytes("trf5", "cpopg/detail_normal.html").decode("latin-1")
-    urls = extract_documento_urls(detail)
-    assert len(urls) >= 1
-    ids = [d for _, d in urls]
-    assert len(ids) == len(set(ids))
-
-
-def test_extract_documento_urls_empty_when_no_pecas() -> None:
-
-    assert extract_documento_urls("<html><body>nada</body></html>") == []
-
-
-def test_cpopg_default_does_not_download_pecas(tmp_path) -> None:
-    scraper = jus.scraper("trf5", sleep_time=0, download_path=str(tmp_path))
-    import inspect
-
-    sig = inspect.signature(scraper.cpopg)
-    assert sig.parameters["download_pecas"].default is False
-
-
-@responses.activate
-def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> None:
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=HTML_LATIN1,
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_one_result.html"),
-        content_type="text/xml; charset=utf-8",
-    )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
-        content_type=HTML_LATIN1,
-    )
-
-    n_pecas = len(
-        extract_documento_urls(
-            load_sample_bytes("trf5", "cpopg/detail_normal.html").decode("latin-1")
-        )
-    )
-    for _ in range(n_pecas):
-        _peca()
-
-    scraper = jus.scraper("trf5", sleep_time=0)
-    df = scraper.cpopg(
-        "08000350720234058000", download_pecas=True, diretorio=tmp_path
-    )
-    assert "pecas" in df.columns
-    saved = df.iloc[0]["pecas"]
-    assert len(saved) == n_pecas
-    for p in saved:
-        assert Path(p).is_file()
 
 
 @responses.activate
@@ -105,11 +39,7 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
     ``pecas_falhas`` com ``resposta_inesperada`` e o processo segue com o detalhe.
     """
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html")
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
-    responses.add(responses.GET, DETAIL_URL, body=detail, content_type=HTML_LATIN1)
+    _registrar_ate_o_detalhe()
     responses.add(responses.GET, DOC_URL, status=302, headers={"Location": LIST_URL})
     (id_peca,) = [doc_id for _, doc_id in extract_documento_urls(detail.decode("latin-1"))]
 
@@ -132,59 +62,6 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
 # (``peca_sessao_expirada.html``, gravado por ``tests/fixtures/capture/trf5.py``).
 # Na sessão nova, o ``ca`` antigo continua redirecionado: o detalhe refeito dá
 # outro ``ca`` à mesma peça (o mesmo ``idProcessoDoc``).
-LOGIN_URL = "https://pje1g.trf5.jus.br/pjeconsulta/login.seam"
-# O processo do detalhe paginado (24 movimentações em 2 páginas, 2 peças).
-CNJ_PAGINADO = "08102157820254058300"
-
-
-def _pedidos() -> list[str]:
-    """A etapa de cada pedido enviado, na ordem, com os saltos dos redirecionamentos."""
-    etapas = {
-        ("GET", LIST_URL): "formulario",
-        ("POST", LIST_URL): "busca",
-        ("GET", DETAIL_URL): "detalhe",
-        ("POST", DETAIL_URL): "pagina",
-        ("GET", DOC_URL): "peca",
-        ("GET", LOGIN_URL): "login",
-    }
-    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
-
-
-def _formulario() -> None:
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-
-
-def _busca(sample: str = "search_one_result.html") -> None:
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", f"cpopg/{sample}"))
-
-
-def _detalhe_paginado(detalhe: bytes) -> None:
-    """O detalhe com o paginador das movimentações e a página 2 dele."""
-    responses.add(responses.GET, DETAIL_URL, body=detalhe, content_type=HTML_LATIN1)
-    responses.add(
-        responses.POST,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
-        content_type="text/xml;charset=UTF-8",
-    )
-
-
-def _peca(status: int = 200, body: bytes = DOCUMENTO) -> None:
-    responses.add(responses.GET, DOC_URL, status=status, body=body, content_type="text/html")
-
-
-def _peca_redirecionada_ao_login() -> None:
-    """A peça com a sessão expirada: 302 para o login, 302 para o formulário de busca."""
-    responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{LOGIN_URL}?cid=1015723"})
-    responses.add(responses.GET, LOGIN_URL, status=302, headers={"Location": LIST_URL})
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/peca_sessao_expirada.html"),
-        content_type=HTML_LATIN1,
-    )
 
 
 @responses.activate

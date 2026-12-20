@@ -1,7 +1,10 @@
 """Pydantic schemas for TJRO scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar
+import unicodedata
+from typing import Annotated, ClassVar
+
+from pydantic import field_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -11,7 +14,9 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
+from ...utils.cnj import clean_cnj
 
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
@@ -31,14 +36,32 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: list | None = None
+    tipo: Annotated[list | None, SemItemVazio] = None
     numero_processo: str | None = None
     relator: str | None = None
     orgao_julgador: int | str | None = None
     orgao_julgador_colegiado: int | str | None = None
     classe: str | None = None
-    instancia: list | None = None
+    instancia: Annotated[list | None, SemItemVazio] = None
     termo_exato: bool = False
+
+    @field_validator("numero_processo")
+    @classmethod
+    def _numero_com_digitos(cls, valor: str | None) -> str | None:
+        # O download tira a mascara e manda so os digitos; sem nenhum, o campo
+        # iria vazio e a busca traria tudo, sem filtro.
+        if valor and not clean_cnj(valor):
+            raise ValueError(f"numero_processo precisa do numero CNJ, com ou sem a mascara: {valor!r}.")
+        return valor
+
+    @field_validator("classe")
+    @classmethod
+    def _classe_como_o_indice(cls, valor: str | None) -> str | None:
+        # A classe vai ao campo exato (``ds_classe_judicial.raw``), que nao perdoa
+        # minuscula, espaco sobrando nem acento decomposto (NFD); em branco, sem filtro.
+        if valor is None:
+            return None
+        return " ".join(unicodedata.normalize("NFC", valor).split()).upper() or None
 
 
 class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

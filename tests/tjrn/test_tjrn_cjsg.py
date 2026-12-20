@@ -1,11 +1,16 @@
 """Integration tests for the TJRN scraper."""
 
+from typing import Any
+
 import pytest
 
 from juscraper.courts.tjrn.client import TJRNScraper
-from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.download import _RESPOSTA, BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
-from tests._cjsg_integracao import CJSGComum
+from tests._cjsg_integracao import TERMO, CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
+
+MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1}
 
 
 @pytest.mark.integration
@@ -157,6 +162,16 @@ class TestCJSGTJRN(CJSGComum):
         assert hits
         assert {str(h["_source"]["grau"]) for h in hits} == {grau}
 
+    def test_filtro_numero_processo(self, scraper: TJRNScraper, brutos: list):
+        """Só os dígitos do número CNJ; a coluna traz o número com máscara.
+
+        Conferido na auditoria de 17/12/2026 (#1127). Em 18/12/2026, 1 resultado contra 368.122 da página 1
+        crua de ``TERMO`` (fixture ``brutos``).
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, numero_processo="08175502920248205004")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["processo"]) == {"0817550-29.2024.8.20.5004"}
+
     def test_inteiro_teor_busca_termo_em_sentencas(self, scraper: TJRNScraper):
         """Termo no inteiro teor traz sentencas, que nao tem ementa.
 
@@ -170,3 +185,26 @@ class TestCJSGTJRN(CJSGComum):
         hits = brutos[0]["hits"]["hits"]
         assert hits
         assert {h["_source"]["tipo_teor"] for h in hits} == {"Sentença"}
+
+    # Os quatro filtros abaixo vão como lista de nomes; até dezembro de 2026 iam como texto solto,
+    # que o servidor ignorava: a busca trazia os mesmos 1.185 resultados com e sem o filtro.
+
+    def test_filtro_relator_traz_so_o_relator(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", relator="PAULO LUCIANO MAIA MARQUES", **MARCO_2025)
+        assert len(df) > 0
+        assert set(df["relator"]) == {"PAULO LUCIANO MAIA MARQUES"}
+
+    def test_filtro_orgao_julgador_traz_so_o_orgao(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", orgao_julgador="Gabinete 2 da 3ª Turma Recursal", **MARCO_2025)
+        assert len(df) > 0
+        assert set(df["orgao_julgador"]) == {"Gabinete 2 da 3ª Turma Recursal"}
+
+    def test_filtro_colegiado_traz_so_o_colegiado(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", colegiado="Primeira Câmara Cível", **MARCO_2025)
+        assert len(df) > 0
+        assert set(df["colegiado"]) == {"Primeira Câmara Cível"}
+
+    def test_filtro_classe_traz_so_a_classe(self, scraper: TJRNScraper):
+        df = scraper.cjsg("dano moral", classe="APELAÇÃO CÍVEL", **MARCO_2025)
+        assert len(df) > 0
+        assert set(df["classe"]) == {"APELAÇÃO CÍVEL"}

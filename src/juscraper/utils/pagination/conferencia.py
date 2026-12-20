@@ -216,7 +216,7 @@ def exigir_avanco_do_cursor(
     portal que ignora o cursor devolve a mesma página, com o cursor enviado,
     e sem ``paginas`` o laço a pediria sem fim. Comparar só com o cursor da
     requisição não guarda nada da coleta. Chame a cada resposta, antes de
-    guardar as linhas dela (regra em ``CONTRIBUTING.md`` > **Conferência de
+    guardar as linhas dela (regra em ``docs/_dev/contagem-e-conferencia.md`` > **Conferência de
     cada resposta**).
 
     Args:

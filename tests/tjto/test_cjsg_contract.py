@@ -47,7 +47,7 @@ def test_cjsg_uses_instancia_2(mocker):
     assert "tip_criterio_inst=2" in body
 
 
-# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md > Conferência de cada resposta) ---
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,6 @@ próprios.
 """
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -30,6 +29,7 @@ from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._esaj import cjsg as esaj
 from tests._helpers import load_sample
 from tests.tjba.test_cjsg_contract import _add_page as pagina_tjba
+from tests.tjdft.test_cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJDFT
 from tests.tjdft.test_cjsg_contract import _add_page as pagina_tjdft
 from tests.tjes.test_cjsg_contract import _add_page as pagina_tjes
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
@@ -37,13 +37,14 @@ from tests.tjmg.test_cjsg_contract import _add_search as busca_tjmg
 from tests.tjpa.test_cjsg_contract import _add_page as pagina_tjpa
 from tests.tjpb._helpers import add_get_classes
 from tests.tjpb.test_cjsg_contract import _add_post as pagina_tjpb
+from tests.tjpi.test_cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJPI
 from tests.tjpi.test_cjsg_contract import _add_page as pagina_tjpi
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
+from tests.tjpr.test_cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJPR
 from tests.tjrj.test_cjsg_contract import _add_form_get, _add_form_post, _add_xhr
 from tests.tjro.test_cjsg_contract import _add_page as pagina_tjro
 from tests.tjrs.test_cjsg_contract import _add_page as pagina_tjrs
 from tests.tjsc.test_cjsg_contract import _add_page as pagina_tjsc
-from tests.tjsp.test_cjsg_contract import _add_get as get_tjsp
 from tests.tjsp.test_cjsg_contract import _add_post as post_tjsp
 from tests.tjto.test_cjsg_contract import _add_post as post_tjto
 
@@ -61,7 +62,9 @@ class Portal:
     ``pagina(pesquisa, numero, sample)`` registra a página ``numero`` da busca,
     com ``sample`` (``cjsg/<nome>.<extensao>``) no corpo; ``inicio(pesquisa)``,
     o que vem antes dela (sessão, formulário). ``linhas`` são as do cenário de
-    duas páginas e as do de página única, buscado com ``unica``.
+    duas páginas e as do de página única, buscado com ``unica``. ``pausas``
+    conta as da busca de duas páginas; ``argumentos`` vai ao ``cjsg`` (a
+    janela de anos do TJRJ).
     """
 
     pagina: Registro
@@ -71,16 +74,19 @@ class Portal:
     inicio: Registro = _nada
     extensao: str = "json"
     argumentos: dict[str, Any] = field(default_factory=dict)
+    pausas: int = 1
 
 
-def _esaj(sigla: str, linhas: tuple[int, int]) -> Portal:
+def _esaj(sigla: str, linhas: tuple[int, int], inicio: Registro | None = None) -> Portal:
+    """Portal eSAJ: uma pausa entre o POST da busca e a página 1, outra antes da página 2."""
     return Portal(
         lambda _pesquisa, numero, sample: esaj.add_get(sigla, numero, sample),
         esaj.COLUNAS,
         linhas,
         unica="usucapiao extraordinario predio rural familia",
-        inicio=partial(esaj.add_post, sigla),
+        inicio=inicio or partial(esaj.add_post, sigla),
         extensao="html",
+        pausas=2,
     )
 
 
@@ -121,14 +127,7 @@ PORTAIS: dict[str, Portal] = {
     "tjam": _esaj("tjam", (20, 1)),
     "tjce": _esaj("tjce", (40, 16)),
     "tjms": _esaj("tjms", (200, 2)),
-    "tjsp": Portal(
-        lambda _pesquisa, numero, sample: get_tjsp(numero, sample),
-        esaj.COLUNAS,
-        (40, 20),
-        unica="usucapiao extraordinario predio rural familia",
-        inicio=post_tjsp,
-        extensao="html",
-    ),
+    "tjsp": _esaj("tjsp", (40, 20), inicio=post_tjsp),
     "tjba": Portal(
         lambda pesquisa, numero, sample: pagina_tjba(pesquisa, numero - 1, sample),
         {"processo", "relator", "orgao_julgador", "classe", "data_publicacao", "ementa"},
@@ -136,9 +135,7 @@ PORTAIS: dict[str, Portal] = {
         unica="consumidor",
     ),
     "tjdft": Portal(
-        pagina_tjdft,
-        {"processo", "ementa", "relator", "orgao_julgador", "data_julgamento", "data_publicacao"},
-        (20, 10),
+        pagina_tjdft, COLUNAS_TJDFT, (20, 10),
     ),
     "tjes": Portal(
         pagina_tjes, {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}, (40, 20)
@@ -168,14 +165,14 @@ PORTAIS: dict[str, Portal] = {
     ),
     "tjpi": Portal(
         pagina_tjpi,
-        {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"},
+        COLUNAS_TJPI,
         (50, 5),
         unica="mandado de seguranca usucapiao extraordinario",
         extensao="html",
     ),
     "tjpr": Portal(
         add_search_page,
-        {"processo", "orgao_julgador", "relator", "data_julgamento", "ementa"},
+        COLUNAS_TJPR,
         (80, 5),
         unica="quilombola",
         inicio=_inicio_tjpr,
@@ -249,12 +246,11 @@ def rodar(sigla: str, cenario: str, **construtor: Any) -> pd.DataFrame:
 
 @pytest.mark.parametrize("cenario", list(CENARIOS))
 @pytest.mark.parametrize("sigla", list(PORTAIS))
-@pytest.mark.usefixtures("txtcaptcha_falso")  # o TJMG resolve um captcha antes da busca
+@pytest.mark.usefixtures("txtcaptcha_falso", "raiz_temporaria")  # o TJMG resolve um captcha antes da busca
 @responses.activate
-def test_cjsg_le_os_samples(sigla, cenario, mocker, monkeypatch, tmp_path):
+def test_cjsg_le_os_samples(sigla, cenario, mocker):
     """Colunas mínimas, todas as linhas dos samples e, na busca paginada, o processo de cada linha."""
     mocker.patch("time.sleep")
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # a pasta em que o eSAJ grava as páginas
     portal = PORTAIS[sigla]
 
     df = rodar(sigla, cenario)

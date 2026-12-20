@@ -49,10 +49,14 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
             **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
                 * ``numero_processo`` (str | None): Número CNJ do processo.
-                * ``id_classe`` (str | None): ID da classe judicial.
-                * ``id_orgao_julgador`` (str | None): ID do órgão julgador.
-                * ``id_relator`` (str | None): ID do relator.
-                * ``id_colegiado`` (str | None): ID do colegiado.
+                * ``classe`` (str | None): Nome da classe judicial, como o portal o mostra
+                  (``"APELAÇÃO CÍVEL"``).
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador, como o portal o mostra
+                  (``"Gabinete 2 da 3ª Turma Recursal"``).
+                * ``relator`` (str | None): Nome do relator, como o portal o mostra
+                  (``"PAULO LUCIANO MAIA MARQUES"``).
+                * ``colegiado`` (str | None): Nome do colegiado, como o portal o mostra
+                  (``"Primeira Câmara Cível"``).
                 * ``sistema`` (Literal["", "PJE", "SAJ"] | None): Sistema processual, com os valores do portal:
                   ``"PJE"``, ``"SAJ"`` ou vazio para todos. Outro valor (inclusive
                   ``"pje"``) levanta ``ValidationError``.

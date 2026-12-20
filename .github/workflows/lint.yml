@@ -49,7 +49,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
-      # Caches do job: CONTRIBUTING.md > Política de lint e adoção gradual > CI.
+      # Caches do job: docs/_dev/lint-e-tipos.md > CI.
       - id: cache-pre-commit
         uses: actions/cache@v6
         with:

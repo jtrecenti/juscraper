@@ -1,15 +1,16 @@
 """Guarda de desempenho dos parsers HTML pesados (#1061).
 
-Cada caso mede, alternando na mesma rodada, o parser e o parse puro do mesmo
-HTML por ``lxml.html.document_fromstring``, e reprova quando a razão entre os
-dois passa de ``MARGEM`` vezes a razão-base do caso (``RAZAO_BASE``). O que a
-guarda mede, os números e o que fazer quando ela reprova estão em
-``CONTRIBUTING.md`` > **Leitura de HTML** > **Guarda de desempenho**.
+Cada caso mede, alternando na mesma rodada, o tempo de CPU do parser e o do
+parse puro do mesmo HTML por ``lxml.html.document_fromstring``, e reprova
+quando a razão entre os dois passa de ``MARGEM`` vezes a razão-base do caso
+(``RAZAO_BASE``). O que a guarda mede, os números e o que fazer quando ela
+reprova estão em ``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
 """
 
 import gc
 import math
 import re
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -84,7 +85,7 @@ def _caso(nome: str) -> Caso:
 
 
 def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> float:
-    """Menor tempo do parser / menor tempo do parse puro, com as duas medidas alternadas e o GC parado.
+    """Menor tempo de CPU do parser / menor do parse puro, com as duas medidas alternadas e o GC parado.
 
     Para antes das ``rodadas`` quando, depois de ``RODADAS_ANTES_DE_DESISTIR``,
     a razão passa de ``desiste_acima_de``: a travessia quadrática leva segundos
@@ -97,12 +98,12 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     gc.disable()
     try:
         for _ in range(rodadas):
-            inicio = time.perf_counter()
+            inicio = time.thread_time()
             caso.parser()
-            meio = time.perf_counter()
+            meio = time.thread_time()
             lxml.html.document_fromstring(caso.html)
             do_parser.append(meio - inicio)
-            da_regua.append(time.perf_counter() - meio)
+            da_regua.append(time.thread_time() - meio)
             if len(do_parser) >= RODADAS_ANTES_DE_DESISTIR and min(do_parser) / min(da_regua) > desiste_acima_de:
                 break
     finally:
@@ -110,6 +111,9 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     return min(do_parser) / min(da_regua)
 
 
+# O tempo de CPU da thread não conta a espera fora da CPU (docs/_dev/leitura-de-html.md). No Windows, ele
+# anda em passos de ~15,6 ms, maiores que as medidas, e as pernas de Linux e macOS já pegam a regressão.
+@pytest.mark.skipif(sys.platform == "win32", reason="thread_time do Windows anda em passos de ~15,6 ms")
 @pytest.mark.parametrize("nome", list(RAZAO_BASE))
 def test_parser_nao_volta_a_ficar_lento(nome):
     caso = _caso(nome)
@@ -121,6 +125,6 @@ def test_parser_nao_volta_a_ficar_lento(nome):
 
     assert razao <= limite, (
         f"{nome}: o parser levou {razao:.1f} vezes o parse puro do mesmo HTML pelo lxml; a base é "
-        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Veja CONTRIBUTING.md > Leitura de HTML "
+        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Veja docs/_dev/leitura-de-html.md "
         "> Guarda de desempenho."
     )

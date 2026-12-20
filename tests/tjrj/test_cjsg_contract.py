@@ -458,7 +458,7 @@ def test_cjsg_filtro_fora_do_form_da_origem_levanta_antes_da_busca(mocker, orige
     assert len(responses.calls) == 2
 
 
-# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md > Conferência de cada resposta) ---
 
 
 def _add_xhr_corpo(num_pagina_0: int, corpo: dict) -> None:

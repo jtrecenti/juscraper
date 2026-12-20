@@ -19,8 +19,8 @@ from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 def tjsp(tmp_path, mocker):
     """TJSP sem rede: o download e a leitura devolvem uma linha por janela."""
     for metodo, chave in (("cjpg", "id_processo"), ("cjsg", "cd_acordao")):
-        mocker.patch.object(TJSPScraper, f"{metodo}_download", return_value=str(tmp_path))
-        mocker.patch.object(TJSPScraper, f"{metodo}_parse", return_value=pd.DataFrame({chave: ["x"]}))
+        mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value=str(tmp_path))
+        mocker.patch.object(TJSPScraper, f"_{metodo}_parse", return_value=pd.DataFrame({chave: ["x"]}))
         mocker.patch.object(TJSPScraper, f"_{metodo}_count_only", return_value=7)
     return jus.scraper("tjsp", download_path=str(tmp_path))
 
@@ -53,7 +53,19 @@ def test_avisa_uma_vez_a_busca_que_chega_ao_primeiro_dia_de_eproc(tjsp, metodo, 
     mensagem = str(aviso.message)
     assert f"desde {inicio_do_eproc:%d/%m/%Y}" in mensagem
     assert f"o {metodo} do eSAJ não as traz" in mensagem
-    assert "#164" in mensagem
+    assert f'{metodo}(..., fonte="ambos")' in mensagem
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
+@pytest.mark.parametrize("fonte", ["eproc", "ambos"])
+@pytest.mark.parametrize("count_only", [False, True])
+def test_busca_que_vai_ao_eproc_nao_avisa(tjsp, mocker, metodo, fonte, count_only):
+    """Com ``fonte="eproc"`` ou ``"ambos"``, as decisões do eproc estão no resultado, e o aviso não sai."""
+    mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
+    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=3)
+    assert _avisos(lambda: getattr(tjsp, metodo)(
+        data_julgamento_inicio="01/01/2025", data_julgamento_fim="30/11/2026", fonte=fonte, count_only=count_only,
+    )) == []
 
 
 @pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
@@ -64,12 +76,12 @@ def test_busca_sem_fim_vai_ate_hoje_e_avisa(tjsp, metodo):
 
 @pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
 def test_busca_dividida_em_janelas_avisa_uma_vez(tjsp, metodo):
-    """As janelas do auto-chunk voltam pelo método público; o aviso não se repete nelas."""
+    """As janelas do auto-chunk voltam ao template da família, e não ao ``fonte``; o aviso não se repete nelas."""
     avisos = _avisos(lambda: getattr(tjsp, metodo)(
         data_julgamento_inicio="01/01/2023", data_julgamento_fim="30/06/2026",
     ))
     assert len(avisos) == 1
-    assert getattr(TJSPScraper, f"{metodo}_download").call_count == 4
+    assert getattr(TJSPScraper, f"_{metodo}_baixar").call_count == 4
 
 
 @pytest.mark.parametrize("metodo", ["cjpg", "cjsg"])
@@ -89,8 +101,8 @@ def test_aviso_aponta_para_quem_chamou(tjsp):
 
 def test_outro_tribunal_do_esaj_nao_avisa(tmp_path, mocker):
     tjms = jus.scraper("tjms", download_path=str(tmp_path))
-    mocker.patch.object(type(tjms), "cjpg_download", return_value=str(tmp_path))
-    mocker.patch.object(type(tjms), "cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(type(tjms), "_cjpg_baixar", return_value=str(tmp_path))
+    mocker.patch.object(type(tjms), "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
     assert _avisos(lambda: tjms.cjpg(
         "dano moral", data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026",
     )) == []

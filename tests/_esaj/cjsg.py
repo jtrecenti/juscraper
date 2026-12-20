@@ -1,9 +1,11 @@
-"""Mocks do ``cjsg`` do eSAJ de TJAC, TJAL, TJAM, TJCE e TJMS, com os samples de cada tribunal.
+"""Mocks do ``cjsg`` do eSAJ, com os samples de cada tribunal.
 
 A busca é o POST de ``resultadoCompleta.do``, seguido de um GET de
-``trocaDePagina.do`` por página. O TJSP manda outro corpo no POST e tem os
-mocks em ``tests/tjsp/test_cjsg_contract.py``.
+``trocaDePagina.do`` por página. O TJSP manda outro corpo no POST, que fica
+em ``tests/tjsp/test_cjsg_contract.py``; o GET é o mesmo.
 """
+from typing import Any
+
 import responses
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
@@ -16,12 +18,13 @@ BASES = {
     "tjam": "https://consultasaj.tjam.jus.br/cjsg",
     "tjce": "https://esaj.tjce.jus.br/cjsg",
     "tjms": "https://esaj.tjms.jus.br/cjsg",
+    "tjsp": "https://esaj.tjsp.jus.br/cjsg",
 }
 COLUNAS = {"processo", "cd_acordao", "cd_foro", "ementa"}
 
 
-def add_post(sigla: str, pesquisa: str, tipo_decisao: str = "acordao", **filtros: str) -> None:
-    """POST da busca, com o corpo exato; responde o ``post_initial.html`` do tribunal."""
+def add_post(sigla: str, pesquisa: str, tipo_decisao: str = "acordao", **filtros: Any) -> None:
+    """POST da busca, com o corpo exato dos eSAJ que não o TJSP; responde o ``post_initial.html`` do tribunal."""
     responses.add(
         responses.POST,
         f"{BASES[sigla]}/resultadoCompleta.do",

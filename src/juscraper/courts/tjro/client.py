@@ -5,11 +5,12 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
+import requests
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
 
-from .download import cjsg_download_manager
+from .download import CJSG_HEADERS, SITE_URL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
@@ -27,7 +28,11 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
-    BASE_URL = "https://juris.tjro.jus.br"
+    BASE_URL = SITE_URL  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
+
+    def _configure_session(self, session: requests.Session) -> None:
+        """Os cabeçalhos da página do JURIS, sem os quais o WAF bloqueia a busca (ver ``CJSG_HEADERS``)."""
+        session.headers.update(CJSG_HEADERS)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
@@ -56,11 +61,12 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                   e em maiúsculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
                   ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                   devolvem zero resultados.
-                * ``numero_processo`` (str | None): Número CNJ.
+                * ``numero_processo`` (str | None): Número CNJ, com ou sem a máscara.
                 * ``relator`` (str | None): Nome do relator.
                 * ``orgao_julgador`` (int | str | None): ID do órgão julgador.
                 * ``orgao_julgador_colegiado`` (int | str | None): ID do órgão colegiado.
-                * ``classe`` (str | None): Nome da classe judicial.
+                * ``classe`` (str | None): Nome da classe judicial, inteiro e com acento, como
+                  na coluna ``classe`` (``"APELAÇÃO CÍVEL"``); maiúsculas ou minúsculas.
                 * ``instancia`` (list | None): Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
                 * ``termo_exato`` (bool): Busca por termo exato.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
@@ -88,7 +94,8 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
             BotChallengeBlockedError: Quando o WAF do portal serve a página
                 "Página Bloqueada" ("suspeita de robotização") no lugar do
                 JSON; sai na primeira resposta, sem nova tentativa, com o texto
-                da página.
+                da página. O WAF também bloqueia por alguns minutos o IP que
+                faz muitos pedidos seguidos; a mensagem diz o que fazer.
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.

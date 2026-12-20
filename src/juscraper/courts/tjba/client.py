@@ -87,7 +87,9 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
                 * ``numero_recurso`` (str | None): Número do processo/recurso.
                 * ``orgaos`` (list | None): Lista de IDs de órgão julgador.
-                * ``relatores`` (list | None): Lista de IDs de relator.
+                * ``relatores`` (list[str] | None): Lista de nomes de relator, como a coluna ``relator`` os
+                  traz (completos e em maiúsculas). O portal compara o nome exato: o id do relator, o nome
+                  parcial ou em minúsculas não filtram.
                 * ``classe`` (list | None): Lista de IDs de classe.
                 * ``data_publicacao_inicio`` (str | date | None): Data inicial de publicação: ``DD/MM/AAAA``,
                   ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
@@ -96,9 +98,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 * ``segundo_grau`` (bool): Inclui resultados do segundo grau (default ``True``).
                 * ``turmas_recursais`` (bool): Inclui resultados das turmas recursais (default
                   ``True``).
-                * ``tipo_acordaos`` (bool): Inclui acórdãos (default ``True``).
-                * ``tipo_decisoes_monocraticas`` (bool): Inclui decisões monocráticas (default
-                  ``True``).
+                * ``tipo_acordaos`` (bool): ``True`` (default) traz os acórdãos; ``False`` traz só as
+                  decisões monocráticas, que o portal não mistura aos acórdãos.
                 * ``ordenado_por`` (Literal["dataPublicacao", "relevancia"]):
                   ``"dataPublicacao"`` (default) ou ``"relevancia"``.
                 * ``tamanho_pagina`` (int): Resultados por página (default 10).

@@ -14,12 +14,14 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from urllib3.response import HTTPResponse
 
-from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._helpers import relogio_do_intervalo
@@ -62,6 +64,36 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.timeout(PRAZO_INTEGRACAO))
 
 
+_BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
+_ESCOPOS_BLOQUEADOS = pytest.StashKey[set[str]]()
+
+
+def _escopo_anti_bot(item: pytest.Item) -> str | None:
+    """Identificador do nó mais externo (módulo, classe ou função) que aplica ``anti_bot`` a ``item``."""
+    nos = [no for no, _ in item.iter_markers_with_node("anti_bot")]
+    return nos[-1].nodeid if nos else None
+
+
+def _so_bloqueio(erro: BaseException) -> bool:
+    """Se ``erro`` é bloqueio anti-bot, ou ``ColetaParcialError`` em que toda entrada de ``falhas`` é bloqueio."""
+    if isinstance(erro, ColetaParcialError):
+        return bool(erro.falhas) and all(isinstance(excecao, _BLOQUEIOS) for _, _, excecao in erro.falhas)
+    return isinstance(erro, _BLOQUEIOS)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Pula com xfail o resto da classe ou do módulo ``anti_bot`` depois do primeiro bloqueio.
+
+    Roda antes do setup das fixtures (``tryfirst=True``) para que os testes
+    seguintes do mesmo backend bloqueado não façam novos pedidos HTTP que
+    estendam o bloqueio do WAF.
+    """
+    escopo = _escopo_anti_bot(item)
+    if escopo is not None and escopo in item.config.stash.get(_ESCOPOS_BLOQUEADOS, set()):
+        pytest.xfail("bloqueio anti-bot em teste anterior do mesmo escopo — pulado sem nova requisição")
+
+
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     """Converte um bloqueio anti-bot em xfail para testes marcados ``anti_bot``.
@@ -75,20 +107,27 @@ def pytest_runtest_makereport(item, call):
     texto, que cita só as primeiras falhas. Isso é
     falha *ambiental* — depende do IP do cliente, não é regressão —, então vira
     xfail em vez de vermelho. Vale também no ``setup``, onde chega o bloqueio
-    de uma busca compartilhada por fixture. Qualquer outra exceção continua falhando
+    de uma busca compartilhada por fixture, e no ``ColetaParcialError`` em que
+    toda entrada de ``falhas`` é bloqueio: a busca de várias páginas
+    bloqueada depois da primeira, como no TJRO. O primeiro bloqueio marca o
+    escopo que carrega ``anti_bot`` (classe ou módulo), para que
+    :func:`pytest_runtest_setup` dê xfail nos testes seguintes sem novos
+    pedidos HTTP. Qualquer outra exceção continua falhando
     normalmente, preservando o sinal de regressão real (parser quebrado, schema
     rejeitando input antes válido, coluna renomeada). De IP residencial, sem
     bloqueio, o teste passa de forma limpa. Ver issue #292.
     """
     report = yield
+    escopo = _escopo_anti_bot(item)
     if (
         report.when in ("setup", "call")
         and call.excinfo is not None
-        and item.get_closest_marker("anti_bot") is not None
-        and call.excinfo.errisinstance((BotChallengeBlockedError, BloqueioAntiBotWarning))
+        and escopo is not None
+        and _so_bloqueio(call.excinfo.value)
     ):
+        item.config.stash.setdefault(_ESCOPOS_BLOQUEADOS, set()).add(escopo)
         report.outcome = "skipped"
-        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare) — falha ambiental, não regressão"
+        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare, WAF) — falha ambiental, não regressão"
     return report
 
 
@@ -117,6 +156,13 @@ def _isolar_credencial_pdpj(monkeypatch, _pasta_dos_xdg_config):
 
 
 @pytest.fixture
+def raiz_temporaria(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Faz o ``tempfile`` criar tudo dentro de um diretório vazio e observável (o eSAJ grava ali as páginas)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    return tmp_path
+
+
+@pytest.fixture
 def pausas(mocker) -> list[float]:
     """As pausas do intervalo entre pedidos, sem dormir, com o relógio parado (``relogio_do_intervalo``).
 
@@ -124,6 +170,16 @@ def pausas(mocker) -> list[float]:
     ``pytestmark = pytest.mark.usefixtures("pausas")``.
     """
     return relogio_do_intervalo(mocker)
+
+
+@pytest.fixture
+def sem_brotli(monkeypatch):
+    """O urllib3 como sem o brotli e sem o zstd, também onde eles estão instalados: o ``br`` chega cru.
+
+    Para o gancho ``conferir_compressao`` (``core/http.py``), que compara o
+    ``Content-Encoding`` com ``HTTPResponse.CONTENT_DECODERS``.
+    """
+    monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
 
 
 @pytest.fixture
@@ -206,12 +262,39 @@ def _loopback(host: object) -> bool:
     return (getattr(endereco, "ipv4_mapped", None) or endereco).is_loopback
 
 
+ESPERA_MAXIMA_OFFLINE = 5.0
+"""Segundos de ``time.sleep`` de verdade que um teste offline pode pedir numa chamada."""
+
+
+@pytest.fixture(autouse=True)
+def _sem_espera_longa(monkeypatch, request):
+    """Nos testes offline, recusa o ``time.sleep`` de verdade de ``ESPERA_MAXIMA_OFFLINE`` segundos ou mais.
+
+    As pausas do código (as de ``tentativas_no_zero`` do cjpg vão de 10 a 90 s)
+    passariam no ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em
+    18/12/2026, um teste novo dormiu 190 s. O teste troca a espera por
+    ``mocker.patch("time.sleep")`` ou :func:`~tests._helpers.relogio_do_intervalo`.
+    """
+    if request.node.get_closest_marker("integration") is None:
+        dormir = time.sleep
+
+        def dormir_pouco(segundos: float) -> None:
+            if segundos >= ESPERA_MAXIMA_OFFLINE:
+                raise RuntimeError(
+                    f"teste offline pediu time.sleep({segundos}) de verdade; troque a espera por "
+                    'mocker.patch("time.sleep") ou relogio_do_intervalo(mocker)'
+                )
+            dormir(segundos)
+
+        monkeypatch.setattr(time, "sleep", dormir_pouco)
+
+
 @pytest.fixture(autouse=True)
 def _sem_rede_externa(monkeypatch, request):
     """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
-    e o teste passaria. Caso e limites: ``CONTRIBUTING.md`` > **CI da suíte
+    e o teste passaria. Caso e limites: ``docs/_dev/ci.md`` > **CI da suíte
     offline**.
     """
     if request.node.get_closest_marker("integration") is not None:

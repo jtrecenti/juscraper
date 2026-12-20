@@ -13,7 +13,6 @@ TJMT ainda não tem teste da pausa.
 """
 import ast
 import inspect
-import tempfile
 from functools import partial
 from typing import Any
 
@@ -24,8 +23,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
-from tests._esaj.cjsg import BASES as ESAJ
-from tests._helpers import classe_da_sigla, relogio_do_intervalo, subclasses
+from tests._helpers import classe_da_sigla, subclasses
 from tests.test_cjsg_samples_contract import PORTAIS, rodar
 from tests.test_contrato_paginas_explicitas import _registrar_busca
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
@@ -49,34 +47,34 @@ def _trf3(**construtor: Any) -> None:
     jus.scraper("trf3", **construtor).cjsg("medicamento", paginas=range(1, 3), **SEMESTRE)
 
 
-# Busca de duas páginas no ``cjsg`` de cada portal, e as pausas dela: uma antes
-# da página 2; no eSAJ, outra entre o POST da busca e a página 1; no TJRR, uma
-# antes de cada POST AJAX da página 2, o de acórdãos e o de monocráticas (#319).
-BUSCAS = {sigla: partial(rodar, sigla, "paginado") for sigla in PORTAIS} | {"tjrr": _tjrr, "trf3": _trf3}
-PAUSAS = dict.fromkeys(BUSCAS, 1) | dict.fromkeys([*ESAJ, "tjsp", "tjrr"], 2)
+# Busca de duas páginas no ``cjsg`` de cada portal, e quantas pausas ela faz.
+# No TJRR, uma antes de cada POST AJAX da página 2, o de acórdãos e o de
+# monocráticas (#319); no TRF3, uma antes da página 2.
+BUSCAS = {sigla: (partial(rodar, sigla, "paginado"), portal.pausas) for sigla, portal in PORTAIS.items()} | {
+    "tjrr": (_tjrr, 2),
+    "trf3": (_trf3, 1),
+}
 
 
 @pytest.mark.parametrize("sigla", list(BUSCAS))
-@pytest.mark.usefixtures("txtcaptcha_falso")  # o TJMG resolve um captcha antes da busca
+@pytest.mark.usefixtures("txtcaptcha_falso", "raiz_temporaria")  # o TJMG resolve um captcha antes da busca
 @responses.activate
-def test_cjsg_pausa_o_sleep_time_entre_os_pedidos(sigla, mocker, monkeypatch, tmp_path):
+def test_cjsg_pausa_o_sleep_time_entre_os_pedidos(sigla, pausas):
     """Toda pausa é o ``sleep_time`` do construtor: sobra de literal ou pausa a menos falham."""
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # a pasta em que o eSAJ grava as páginas
-    pausas = relogio_do_intervalo(mocker)
+    buscar, n_pausas = BUSCAS[sigla]
 
-    BUSCAS[sigla](sleep_time=SLEEP_TIME)
+    buscar(sleep_time=SLEEP_TIME)
 
-    assert pausas == [SLEEP_TIME] * PAUSAS[sigla]
+    assert pausas == [SLEEP_TIME] * n_pausas
 
 
 @pytest.mark.parametrize("sigla", ["tjba", "tjes", "tjpa", "tjpb", "tjrs"])
 @responses.activate
-def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, mocker):
+def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
     """``paginas=[2, 3]``: uma pausa, entre os dois pedidos, e nenhuma antes do primeiro.
 
     Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801).
     """
-    pausas = relogio_do_intervalo(mocker)
     _registrar_busca(sigla)
 
     jus.scraper(sigla, sleep_time=SLEEP_TIME).cjsg_download("dano moral", paginas=[2, 3])

@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
+from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -40,23 +42,14 @@ if TYPE_CHECKING:
     from .base import EsajSearchScraper
     from .schemas import InputCJSGEsajBase
 
-_ESAJ_HEADERS = {
+HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
-    "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-}
-
-_CHROME_HEADERS = {
-    **_ESAJ_HEADERS,
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
-    ),
-}
+    "User-Agent": USER_AGENT_DO_JUSCRAPER,
+})
+"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
 
 
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
@@ -94,12 +87,11 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
 
 def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
     """Abre a busca pelo POST e lê a primeira página, também usada na contagem sem download."""
-    scraper.session.headers.update(_CHROME_HEADERS if scraper.CJSG_CHROME_UA else _ESAJ_HEADERS)
     link_cjsg = f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"
     intervalo = scraper.intervalo_entre_pedidos
     with intervalo.pedido(scraper.sleep_time):
         scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
+            "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True
         )
     return _pedir_pagina_cjsg(scraper, tipo_decisao, 1).text
 
@@ -172,7 +164,8 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
             params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},
             perfil="cjsg",
             headers={
-                "Accept": "text/html; charset=latin1;", "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
+                "Accept": "text/html; charset=latin1;",
+                "Referer": f"{scraper.BASE_URL}cjsg/resultadoCompleta.do",
             },
         )
     resp.encoding = "latin1"
@@ -181,14 +174,14 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
 
 def itens_da_pagina_esaj(
     n_itens: Callable[[HtmlElement], int | None], chaves: Callable[[HtmlElement], list[str]]
-) -> Callable[[str], tuple[int, list[str]] | None]:
+) -> Callable[[str | HtmlElement], tuple[int, list[str]] | None]:
     """O gancho ``itens_da_pagina`` do laço comum para o cjsg e o cjpg do eSAJ, com uma leitura só da página.
 
     A página de erro ou de captcha levanta (``_raise_page_error``); a que não é
     de resultados dá ``None``, que a conferência do laço recusa.
     """
 
-    def itens(pagina: str) -> tuple[int, list[str]] | None:
+    def itens(pagina: str | HtmlElement) -> tuple[int, list[str]] | None:
         soup = parse_html(pagina)
         _raise_page_error(soup)
         n = n_itens(soup)
@@ -197,4 +190,4 @@ def itens_da_pagina_esaj(
     return itens
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]
+__all__ = ["HEADERS_DO_ESAJ", "download_cjsg_pages", "fetch_cjsg_first_page"]

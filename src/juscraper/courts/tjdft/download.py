@@ -13,8 +13,6 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGTJDFT
 
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
-# Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
-MAX_TAMANHO_PAGINA = 40
 
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
@@ -88,7 +86,7 @@ def cjsg_download(
         inp: Entrada validada de ``cjsg``: termo, ``paginas`` (1-based;
             ``None`` baixa todas), ``sinonimos``, ``espelho``, ``buscar_em``,
             ``tamanho_pagina`` (campo ``tamanho``, até
-            :data:`MAX_TAMANHO_PAGINA`) e as datas, já em ``%Y-%m-%d``. Cada
+            :data:`~.schemas.MAX_TAMANHO_PAGINA`) e as datas, já em ``%Y-%m-%d``. Cada
             intervalo de data só vale com as duas pontas: o par vira o termo
             acessório ``dataJulgamento`` ou ``dataPublicacao``.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.

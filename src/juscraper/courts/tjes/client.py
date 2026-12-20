@@ -12,8 +12,8 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, DEFAULT_PER_PAGE, cjsg_download
-from .parse import cjsg_parse
+from .download import DEFAULT_PER_PAGE, cjsg_download
+from .parse import CJPG_CORE, cjpg_parse, cjsg_parse
 from .schemas import InputCJPGTJES, InputCJSGTJES
 
 
@@ -70,9 +70,14 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
 
                 * ``core`` (CoreCJSG): Core do Solr a consultar: ``pje2g`` (default), ``pje2g_mono``,
                   ``legado``, ``turma_recursal_legado``. Para o primeiro grau
-                  (``pje1g``), usar :meth:`cjpg`.
-                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
-                * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas).
+                  (``pje1g``), usar :meth:`cjpg`. Os cores legados filtram por
+                  ``relator`` e ``orgao_julgador``, e o ``turma_recursal_legado``
+                  também por ``classe``; neles, os demais filtros levantam
+                  ``ValidationError``.
+                * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
+                  como na "Busca Exata" do portal.
+                * ``relator`` (str | None): Nome do magistrado (exato, em maiúsculas), como na
+                  coluna ``relator``.
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
                 * ``jurisdicao`` (str | None): Jurisdição.
@@ -188,7 +193,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Returns:
             Uma linha por decisão.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")
+        return tabela_da_retomada(resultados_brutos, cjpg_parse, tribunal="TJES", metodo="cjpg")
 
     def cjpg(
         self,
@@ -207,15 +212,18 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
             tamanho_pagina: Resultados por página (default 20).
             **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
-                :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
+                :meth:`cjsg` exceto ``core`` e ``jurisdicao``, mais ``comarca``;
+                a semântica de cada um está lá:
 
-                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
+                * ``busca_exata`` (bool): Se ``True``, busca a expressão exata: o termo vai entre aspas,
+                  como na "Busca Exata" do portal.
                 * ``relator`` (str | None): Nome do magistrado (exato, em
                   maiúsculas).
                 * ``orgao_julgador`` (str | None): Órgão julgador.
                 * ``classe`` (str | None): Classe judicial.
-                * ``jurisdicao`` (str | None): Jurisdição.
                 * ``assunto`` (str | None): Assunto.
+                * ``comarca`` (str | None): Comarca, com acento, como na coluna
+                  ``comarca`` (ex.: ``"Vitória"``).
                 * ``ordenacao`` (OrdenacaoCJPG | None): Ordem dos resultados:
                   ``"dt_juntada desc"``, ``"dt_juntada asc"``,
                   ``"nr_processo asc"`` ou ``"nr_processo desc"``; ``None``
@@ -242,4 +250,4 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
-        return tabela_da_retomada(brutos, cjsg_parse, tribunal="TJES", metodo="cjpg")
+        return tabela_da_retomada(brutos, cjpg_parse, tribunal="TJES", metodo="cjpg")

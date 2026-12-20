@@ -6,7 +6,9 @@ com ``extra="forbid"`` herdado de :class:`SearchBase`.
 """
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
+
+from pydantic import field_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -16,6 +18,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
     TamanhoPagina,
 )
 
@@ -38,17 +41,30 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     numero_recurso: str | None = None
-    orgaos: list | None = None
-    relatores: list | None = None
-    classe: list | None = None
+    orgaos: Annotated[list | None, SemItemVazio] = None
+    # O GraphQL tipa ``relatores`` como ``[String]`` e compara com o nome do
+    # relator, como a coluna ``relator`` o traz; o id do relator devolve 0
+    # resultados sem erro (17/12/2026).
+    relatores: Annotated[list[str] | None, SemItemVazio] = None
+    classe: Annotated[list | None, SemItemVazio] = None
     segundo_grau: bool = True
     turmas_recursais: bool = True
     tipo_acordaos: bool = True
-    tipo_decisoes_monocraticas: bool = True
     # Valores do seletor "Ordenar por" do portal; o GraphQL tipa ``ordenadoPor``
     # como ``String`` e responde erro interno para qualquer outro valor.
     ordenado_por: OrdenadoPor = "dataPublicacao"
     tamanho_pagina: TamanhoPagina = 10
+
+    @field_validator("relatores")
+    @classmethod
+    def _relator_pelo_nome(cls, valor: list[str] | None) -> list[str] | None:
+        ids = [nome for nome in valor or [] if nome.strip().isdigit()]
+        if ids:
+            raise ValueError(
+                "relatores leva o nome do relator, como a coluna relator o traz, e nao o id: "
+                f"{ids} devolveria 0 resultados."
+            )
+        return valor
 
 
 class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

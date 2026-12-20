@@ -54,9 +54,12 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
             **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
                 * ``relator`` (list | None): Lista de nomes regimentais de
-                  magistrados (ex.: ``["ALMIRO PADILHA", "ERICK LINHARES"]``).
-                  O backend usa um ``SelectManyCheckbox``
-                  (``menuinicial:relatorList``) cujos values são beans Java
+                  magistrados, como na coluna ``relator`` (ex.:
+                  ``["ALMIRO PADILHA", "ERICK LINHARES"]``). Vale para as três
+                  listas do formulário: 2º grau (``menuinicial:relatorList``),
+                  Turma Recursal (``relatorList2``) e magistrados aposentados e
+                  ex-convocados (``relatorList3``), e nomes de listas diferentes
+                  vão juntos. Os values dessas listas são beans Java
                   serializados; o scraper baixa o form GET inicial e resolve
                   cada nome regimental para o bean correspondente. Match
                   sem diferença de acento, caixa e espaços —
@@ -64,17 +67,31 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                   ``"CRISTÓVÃO SUTER"`` resolvem para o mesmo magistrado.
                   ``ValueError`` se algum nome não bater (a mensagem lista
                   os nomes na forma canônica: UPPERCASE com acento).
-                  Refs #158.
+                  Antes da busca, o scraper marca os relatores no servidor
+                  com o AJAX que o checkbox de cada lista dispara; sem ele, o
+                  servidor ignora o filtro. Refs #158.
                 * ``orgao_julgador`` (list | None): Códigos do órgão julgador
                   (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
                   ``menuinicial:tipoOrgaoList``.
-                * ``especie`` (list | None): Códigos do tipo de decisão
-                  (ex.: ``["ACORDAO"]``). Backend: ``menuinicial:tipoEspecieList``.
+                * ``classe`` (str | None): Nome da "Espécie de Recurso", como no
+                  formulário (ex.: ``"Apelação Cível"``, que a coluna ``classe``
+                  traz como ``"AC - Apelação Cível"``). Mesmo match do
+                  ``relator``; ``ValueError`` se o nome não bater. Backend:
+                  ``menuinicial:tipoClasseList``, com o código da opção.
+                * ``numero_processo`` (str | None): Número do processo, CNJ
+                  (20 dígitos) ou SISCOM (13), com ou sem máscara. Backend:
+                  ``menuinicial:numProcesso``, só com os dígitos.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Backend: ``menuinicial:datainicial_input``
-                  / ``menuinicial:datafinal_input``.
+                  / ``menuinicial:datafinal_input``, com
+                  ``menuinicial:tipoProcedimento=JULGAMENTO``.
+                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
+                  (str | date | None): Mesmos formatos. O portal tem um
+                  intervalo de datas só: vai nos mesmos campos, com
+                  ``menuinicial:tipoProcedimento=PUBLICACAO``, e não pode vir
+                  junto com ``data_julgamento_*`` (``ValidationError``).
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
@@ -83,8 +100,10 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando ``relator`` contém nome não encontrado no form.
-            PaginaInesperadaError: Quando a resposta da busca não é a página
+            ValueError: Quando ``relator`` ou ``classe`` contém nome não
+                encontrado no form.
+            PaginaInesperadaError: Quando o servidor não confirma os relatores
+                escolhidos; quando a resposta da busca não é a página
                 de resultados (formulário, página de erro), também com
                 ``paginas=1``; ou, com páginas além da 1: a página de
                 resultados não traz tabela, uma tabela vem sem o elemento dela

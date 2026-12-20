@@ -8,9 +8,9 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 from __future__ import annotations
 
 import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import BeforeValidator, field_validator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -22,9 +22,24 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
 from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
+
+
+def _nome_vira_lista(valor: object) -> object:
+    """Um nome vira lista; o nome em branco e o item vazio, :data:`SemItemVazio` já tratou."""
+    return [valor] if isinstance(valor, str) else valor
+
+
+# Um nome ou uma lista de nomes de opcoes do formulario; o download os resolve nos codigos.
+# O nome em branco e filtro ausente, e o item vazio na lista e recusado (:data:`SemItemVazio`).
+NomesDoFormulario = Annotated[
+    list[str] | None,
+    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
+    SemItemVazio,
+]
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
@@ -37,24 +52,36 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     portal recusa por passar de 5.000 resultados ("muitos resultados").
     ``retomada`` (de :class:`RetomadaMixin`) é a pasta da coleta retomável.
     ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
-    do captcha: o formulario exige as palavras ou um campo que a biblioteca
-    nao envia (orgao julgador, relator, referencia legislativa).
+    do captcha, salvo com ``orgao_julgador`` ou ``relator``: o formulario exige
+    as palavras ou um campo do grupo obrigatorio (orgao julgador, relator,
+    referencia legislativa).
+    ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` recebem nomes,
+    como no formulario, e viram lista; o download os resolve nos codigos das
+    opcoes do formulario.
     """
 
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"
     order_by: Literal[0, 1, 2, "0", "1", "2"] = 2
     tamanho_pagina: Literal[10, 20, 50] = 10
+    orgao_julgador: NomesDoFormulario = None
+    relator: NomesDoFormulario = None
+    classe: NomesDoFormulario = None
+    assunto: NomesDoFormulario = None
 
     @model_validator(mode="after")
     def _exige_palavras(self) -> InputCJSGTJMG:
         # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
         # ao formulario com "Informe o(a) Criterio de pesquisa "palavras". ...
         # * pelo menos um dos campos e obrigatorio."; as datas nao estao no grupo.
+        # Com o órgão julgador ou o relator, a busca sem palavras é listada (18/12/2026: 538 e 114
+        # acórdãos de 01 a 15/03/2024); a referência legislativa a biblioteca não envia.
         exigir_algum_criterio(
             "TJMG cjsg",
             'O formulário exige "palavras" ou outro campo do grupo obrigatório (órgão julgador, relator, '
-            "referência legislativa), que a biblioteca não envia; as datas não bastam.",
+            "referência legislativa); as datas não bastam.",
             pesquisa=self.pesquisa,
+            orgao_julgador=self.orgao_julgador,
+            relator=self.relator,
         )
         return self
 

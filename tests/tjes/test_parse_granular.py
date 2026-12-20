@@ -85,6 +85,7 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
         "dt_juntada": datetime.date(2026, 4, 17),
         "id": "doc-1",
         "acordao": False,
+        "inteiro_teor": None,
         "lista_assunto": "Consumidor; 42; None",
         "localizacao": "Gabinete",
         "cargo_julgador": "Desembargador",

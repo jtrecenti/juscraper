@@ -11,7 +11,7 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
 
-from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
+from .download import PRODUCTION_API_URL, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
 from .schemas import InputCJSGTJMT
 
@@ -26,7 +26,6 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
     BASE_URL = PRODUCTION_API_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "configuracao": RequestPolicy(timeout=30),
         "busca": RequestPolicy(timeout=60, expect_json=True),
     }
 
@@ -38,30 +37,12 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                 primeira. Default 1.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+                ``{"busca": {"timeout": 90, "max_retries": 5}}``.
         """
         super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
-        self._api_config: dict[str, str] | None = None
-
-    def _get_cached_api_config(self, *, force_refresh: bool = False) -> dict[str, str]:
-        """Descobre a configuração do portal uma vez por instância.
-
-        A descoberta não envia o token em cache: ``headers={"token": None}``
-        o retira só dessas requisições, sem mexer na sessão.
-        """
-        if force_refresh or self._api_config is None:
-            sem_token = {"token": None}  # nosec B105  # remove o header, não é senha
-            self._api_config = _get_api_config(partial(self._request_with_retry, headers=sem_token))
-        return self._api_config
 
     def _baixar_cjsg(self, inp: InputCJSGTJMT, retomada: Retomada | None) -> list:
-        busca = montar_busca(
-            inp,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            api_config_provider=self._get_cached_api_config,
-            sleep_time=self.sleep_time,
-        )
+        busca = montar_busca(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
         return baixar_cjsg(inp, busca, retomada=retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
@@ -92,12 +73,9 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 
-        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
-        busca de cada instância, lê a configuração pública do portal (URL da
-        API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
-        reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
-        403), lê a configuração de novo e repete a consulta; se a recusa
-        persistir, propaga ``requests.HTTPError`` ou ``RetryExhaustedError``.
+        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Consulta a
+        API sem token: desde dezembro de 2026, o portal não o publica e a API
+        responde sem ele.
 
         A API devolve no máximo os 10.000 primeiros resultados de uma
         consulta; páginas além desse teto respondem HTTP 500. Com
@@ -153,8 +131,9 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                   dentro de uma lista
                   (``["Exceção de Incompetência, Suspeição e Impedimento"]``),
                   e chega à API com a vírgula trocada por U+FF0C, a forma que
-                  filtrou essas classes em 16/11/2026. Lista sem nomes levanta
-                  ``ValidationError``. ``None`` não filtra.
+                  filtrou essas classes em 16/11/2026. Item vazio ou só de
+                  espaços na lista levanta ``ValidationError``. ``None``, ``[]``
+                  e texto em branco não filtram.
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
                   com mais de 10.000 resultados é dividida em janelas de data de
                   publicação que cabem no teto da API, da mais recente para a
@@ -183,13 +162,11 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                 (subclasse de ``ValueError``): ``relator``,
                 ``orgao_julgador`` ou ``classe`` passados como número ou só
                 com dígitos; ``relator``, ``orgao_julgador`` ou ``classe``
-                em texto com vírgula; ``classe`` em lista sem nomes;
+                em texto com vírgula; ``classe`` com item vazio na lista;
                 ``tipo_consulta`` ou ``tipo_processo`` desconhecido;
                 ``tamanho_pagina`` menor que 1, acima de 10.000 ou booleano.
             ValueError: Data inválida ou início depois do fim; página além do
                 teto de 10.000 resultados.
-            TJMTConfigError: A configuração pública do portal não foi
-                encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro no envelope ou sem a
                 lista ou a contagem de resultados. A mensagem traz a URL, o
                 status e o começo do corpo.
