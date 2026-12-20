@@ -87,6 +87,14 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 - **`pytest-recording`** (vcr.py): para fluxos com estado (ViewState, JWT, sessão crypto). Adotar caso a caso e medir o peso agregado antes de generalizar; limite indicativo de 20 MB de cassetes no repositório.
 - **`unittest.mock`** — continua disponivel para o que o `responses` e o `mocker` não cobrem.
 
+## Ids de parametrização estáveis
+
+Cada worker do `pytest-xdist` coleta a suíte por conta própria e compara os ids com os dos outros; se um id mudar de uma coleta para outra, a suíte inteira cai com "Different tests were collected between gw0 and gw1". No CI do #1163, um `parametrize` com `gzip.compress(CORPO)` em `tests/core/test_compressao.py` pôs no id o cabeçalho do gzip, que grava a hora da coleta (até o Python 3.13), e o job do piso das dependências caiu quando dois workers coletaram em segundos diferentes.
+
+- Valor de `parametrize` gerado na coleta (bytes comprimidos, data de hoje, número aleatório, `uuid`) leva id legível e fixo, por `ids=` ou `pytest.param(id=...)`.
+- A guarda é o `pytest_make_parametrize_id` do `tests/conftest.py`: o id que sairia de bytes binários (fora do UTF-8 ou com caractere de controle) reprova a coleta do módulo, em qualquer versão do Python. Bytes de texto (`b"2972172"`, HTML em UTF-8) ficam com o id do pytest. O teste da guarda é `tests/test_ids_de_parametrizacao.py`.
+- Limite conhecido: a guarda não vê id de texto ou número tirado da hora ou do acaso (`str(date.today())`, `random.randint`). Para conferir, coletar duas vezes, com intervalo e `PYTHONHASHSEED` diferente, num Python 3.13 ou anterior, e comparar: `uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > a.txt; sleep 2; PYTHONHASHSEED=1 uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > b.txt; diff a.txt b.txt`. Cada coleta leva de 10 a 30 s, por isso a comparação não roda na suíte; em 19/12/2026 ela só achou o caso do gzip. Para não trocar o `.venv` da worktree, definir antes `UV_PROJECT_ENVIRONMENT` para uma pasta à parte.
+
 ## Convergência com a refatoração #84
 
 Antes de refatorar um tribunal pela #84, ele precisa ter contratos passando. A camada de contrato valida só a API pública e sobrevive à mudança estrutural; serve como rede de segurança da refatoração. Granulares vêm depois, na estrutura já refatorada. **TJSP refatora por último** (mais usado, mais complexo).

@@ -64,6 +64,34 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.timeout(PRAZO_INTEGRACAO))
 
 
+def _bytes_binarios(valor: object) -> bool:
+    """Diz se o valor são bytes que não são texto: fora do UTF-8 ou com caractere de controle além de tab e quebra."""
+    if not isinstance(valor, bytes):
+        return False
+    try:
+        texto = valor.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return any((ord(c) < 32 and c not in "\t\n\r") or ord(c) == 127 for c in texto)
+
+
+def pytest_make_parametrize_id(val, argname):
+    """Reprova a coleta do módulo que tiraria o id de parametrização de bytes binários.
+
+    Bytes gerados na coleta mudam de uma coleta para outra (o ``gzip.compress``
+    grava a hora no cabeçalho até o Python 3.13), e o xdist derruba a suíte
+    inteira quando dois workers coletam ids diferentes. Bytes de texto
+    (``b"2972172"``, HTML em UTF-8) ficam com o id que o pytest dá. O hook só
+    roda nos valores sem id explícito: ``ids=`` ou ``pytest.param(id=...)``
+    resolvem.
+    """
+    if _bytes_binarios(val):
+        raise ValueError(
+            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que podem mudar "
+            "entre coletas e quebrar o xdist; dê um id legível com ids= ou pytest.param(id=...)."
+        )
+
+
 _BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
 _ESCOPOS_BLOQUEADOS = pytest.StashKey[set[str]]()
 
