@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -653,7 +653,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>Um item vazio na lista levanta <code>ValidationError</code> antes de qualquer pedido: texto em branco (<code>["", "94"]</code>, <code>["Apelação Cível", " "]</code>) ou o valor que falta numa coluna (<code>None</code>, <code>NaN</code>, <code>pd.NA</code>, comum em <code>df["coluna"].tolist()</code>). Antes, alguns raspadores descartavam o item e buscavam com menos filtros do que o pedido, ou sem filtro nenhum (<code>relator=["", ""]</code>).</li>
 <li>Onde o filtro aceita também texto separado por vírgula (os ids do eSAJ, <code>id_orgao_julgador</code> do PDPJ e os filtros do Falcão), o valor vazio entre vírgulas (<code>"94,,1"</code>, <code>",TRT1"</code>) também levanta <code>ValidationError</code>.</li>
 </ul>
-<p>Ficam fora da regra as listas de processos a consultar (<code>id_cnj</code> dos <code>cpopg</code>/<code>cposg</code>, <code>numero_processo</code> do DataJud) e as colunas de ids dos downloads em lote, em que o item inválido vira a linha <code>motivo_falha="entrada_invalida"</code>, sem recusar o lote.</p>
+<p>Ficam fora da regra as colunas de ids dos downloads em lote, em que o item inválido vira a linha <code>motivo_falha="entrada_invalida"</code>, sem recusar o lote, e os números de processo a consultar, com regra própria:</p>
+<ul>
+<li>No <code>id_cnj</code> dos <code>cpopg</code>/<code>cposg</code> (e dos <code>*_download</code>), o número de processo solto inválido levanta <code>ValidationError</code> antes de qualquer pedido: <code>trf5.cpopg("123")</code>, <code>pdpj.existe("")</code>. Vale o texto só com dígitos e a máscara (<code>.</code>, <code>-</code>, <code>/</code>, espaço), com 20 dígitos (no TJMG, 17 ou 20); a letra junto do número também é recusada.</li>
+<li>Numa coleção (lista, tupla, <code>df["processo"]</code>), o número inválido, ou a célula vazia (<code>None</code>, <code>NaN</code>), vira a linha <code>motivo_falha="entrada_invalida"</code>, sem pedido, entra no aviso de falhas, e os demais seguem.</li>
+<li>No <code>numero_processo</code> do DataJud, que não devolve uma linha por número, o número inválido levanta <code>ValidationError</code>, solto ou na lista, e, sem <code>tribunal</code>, também o número cujo tribunal não tem índice no DataJud.</li>
+</ul>
 </section>
 <section id="date-filters" class="level3">
 <h3 class="anchored" data-anchor-id="date-filters">Date Filters</h3>

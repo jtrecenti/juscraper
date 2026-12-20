@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -585,8 +585,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>id_cnj</td>
-<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números.</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
+<td>Número CNJ ou coleção deles. O número solto inválido levanta <code>ValidationError</code>; o item inválido da coleção sai <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -630,10 +630,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
+<td><code>ValidationError</code></td>
+<td>Quando <code>id_cnj</code> é um número solto inválido; nada é pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
 <td>No 401 (token ausente, expirado ou inválido), com as falhas anteriores numa nota do erro.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
 <td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro. Com <code>retomada</code>, o SSO fora do ar (<code>SsoPdpjIndisponivelError</code>) depois de um processo gravado sai como <code>ColetaParcialError</code>, com a pasta em <code>.resultado</code>.</td>
@@ -676,8 +681,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>id_cnj</td>
-<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números, com ou sem formatação.</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
+<td>Número CNJ ou coleção deles, com ou sem formatação. O número solto inválido levanta <code>ValidationError</code>; o item inválido da coleção sai <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -858,8 +863,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>id_cnj</td>
-<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Número CNJ único (<code>str</code>) ou lista de números.</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
+<td>Número CNJ único (<code>str</code>) ou coleção deles. O número solto inválido levanta <code>ValidationError</code>; o item inválido da coleção sai <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -903,30 +908,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
+<td><code>ValidationError</code></td>
+<td>Quando <code>id_cnj</code> é um número solto inválido; nada é pedido.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
 <td>No 401, e com <code>str</code> em qualquer erro HTTP.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
 <td>Quando o SSO do PJe recusa ou não consegue renovar o token; na lista, com as falhas anteriores numa nota do erro. Com <code>retomada</code>, o SSO fora do ar (<code>SsoPdpjIndisponivelError</code>) depois de um processo gravado sai como <code>ColetaParcialError</code>, com a pasta em <code>.resultado</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>RetryExhaustedError</code></td>
 <td>Com <code>str</code>, quando a consulta falha.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>Timeout</code></td>
 <td>Com <code>str</code>, quando a consulta falha.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>requests</code>.<code>ConnectionError</code></td>
 <td>Com <code>str</code>, quando a consulta falha.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
 <td>Com <code>str</code>, quando a consulta falha ou a resposta não traz <code>true</code>/<code>false</code>.</td>
@@ -965,8 +975,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>id_cnj</td>
-<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números, com ou sem formatação.</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
+<td>Número CNJ ou coleção deles, com ou sem formatação. O número solto inválido levanta <code>ValidationError</code>; o item inválido da coleção sai <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -1024,8 +1034,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>id_cnj</td>
-<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Número CNJ ou lista de números, com ou sem formatação.</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
+<td>Número CNJ ou coleção deles, com ou sem formatação. O número solto inválido levanta <code>ValidationError</code>; o item inválido da coleção sai <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
