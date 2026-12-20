@@ -2,7 +2,8 @@
 
 O rótulo dos downloads em lote (:func:`~juscraper.core.lote.rotulo_da_linha`),
 os códigos do eSAJ e do TSE e os ids do STM, do PDPJ e do JusBR leem a célula
-por aqui, e a mesma célula dá o mesmo resultado em todos. O módulo não depende
+por aqui, e a mesma célula dá o mesmo resultado em todos. O item nos avisos de
+falhas dos lotes sai de :func:`rotulo_da_celula`. O módulo não depende
 de outro do juscraper, para os schemas e os agregadores o importarem sem
 carregar o laço dos lotes.
 """
@@ -52,6 +53,25 @@ def texto_da_celula(valor: object) -> str | None:
     if _inteiro_exato(valor):
         return str(int(valor))
     return str(valor)
+
+
+ROTULO_DA_CELULA_VAZIA = "(vazio)"
+"""Como a célula vazia aparece nos avisos de falhas dos itens: ``processo (vazio): entrada_invalida``."""
+
+
+def rotulo_da_celula(valor: object) -> str:
+    """O item da coleção (o número, o id) nos avisos de falhas: o texto da célula, ou :data:`ROTULO_DA_CELULA_VAZIA`.
+
+    Sem ele, ``str`` escreveria a célula vazia como ``None`` ou ``nan``,
+    conforme ela tivesse passado ou não por um DataFrame.
+
+    Examples: Exemplo
+        >>> rotulo_da_celula(None), rotulo_da_celula(float("nan")), rotulo_da_celula(" 123 ")
+        ('(vazio)', '(vazio)', '123')
+    """
+    if celula_vazia(valor):
+        return ROTULO_DA_CELULA_VAZIA
+    return texto_da_celula(valor) or str(valor)
 
 
 def _inteiro_exato(valor: object) -> TypeGuard[float | np.floating[Any]]:

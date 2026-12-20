@@ -287,6 +287,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     metodo: str = "",
     identidade: dict[str, Any] | None = None,
     ordenar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
+    valido: Callable[[_Item], bool] | None = None,
 ) -> pd.DataFrame:
     """A tabela das linhas de cada item, pelo laço de itens comum; com ``inp.retomada``, a da pasta.
 
@@ -300,7 +301,10 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     das linhas de uma tabela de entrada). ``ordenar`` põe as colunas da
     pasta lida na ordem que ``tabela`` daria ao lote inteiro: a tabela de
     cada item tem só as colunas das linhas dele, e a junção as põe na ordem
-    em que aparecem.
+    em que aparecem. ``valido`` é o de
+    :func:`~juscraper.core.failures.consultar_em_lote`: o item que ele recusa
+    não é consultado nem espera ``sleep_time``, e as linhas dele saem de
+    ``sem_consulta(item, "entrada_invalida")``.
 
     Raises:
         ColetaParcialError: Com ``retomada``, a exceção que derruba o lote,
@@ -313,7 +317,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
         return consulta.linhas if consulta.linhas is not None else sem_consulta(item, consulta.motivo)
 
     if inp is None or inp.retomada is None:
-        consultas = consultar_em_lote(itens, consultar, falha, sleep_time=sleep_time)
+        consultas = consultar_em_lote(itens, consultar, falha, sleep_time=sleep_time, valido=valido)
         return tabela([
             linha for item, consulta in zip(itens, consultas, strict=True) for linha in linhas(item, consulta)
         ])
@@ -324,7 +328,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
         unidade="item",
         identidade=identidade,
         baixar=lambda retomada: consultar_em_lote(
-            itens, consultar, falha, sleep_time=sleep_time, retomada=retomada,
+            itens, consultar, falha, sleep_time=sleep_time, retomada=retomada, valido=valido,
             tabela_do_item=lambda item, consulta: tabela(linhas(item, consulta)),
         ),
     )

@@ -29,9 +29,17 @@ Tipos disponiveis:
 - :data:`PaginasNormalizadas` — ``paginas`` depois da normalizacao, opaca
   (:class:`~juscraper.utils.pagination.Paginas`); tipo de
   :attr:`PaginasMixin.paginas_normalizadas`.
+- :data:`DataConvertida` — data que o raspador converte de ``date``/``datetime``
+  para o texto do backend antes do pydantic.
+
+Campo que aceita mais do que a anotacao declara o tipo de entrada em
+``json_schema_input_type`` (no ``BeforeValidator`` do campo ou no
+``field_validator(mode="before")``): e dali que ``docs/_filtros.py`` tira o tipo
+da pagina de filtros e o teste de paridade, o das docstrings.
 """
 from __future__ import annotations
 
+from datetime import date
 from numbers import Integral
 from typing import Annotated, Literal
 
@@ -40,6 +48,7 @@ from pydantic import BeforeValidator, Field, ValidationInfo, ValidatorFunctionWr
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
+from ..utils.params import _FORMATOS_ACEITOS_TEXTO
 
 
 def _coerce_id_filtro(value: object) -> str | None:
@@ -157,3 +166,24 @@ BuscarEm = Literal["ementa", "inteiro_teor"]
 
 PaginasNormalizadas = Paginas | None
 """``paginas`` depois da validacao: ``None`` (todas) ou :class:`~juscraper.utils.pagination.Paginas`, opaca."""
+
+
+def _ja_convertida(valor: object) -> object:
+    return valor
+
+
+DataConvertida = Annotated[
+    str | None,
+    BeforeValidator(_ja_convertida, json_schema_input_type=str | date | None),
+    Field(
+        description="Dia inclusive. Aceita "
+        + ", ".join(f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", "))
+        + ", ``date`` ou ``datetime``."
+    ),
+]
+"""Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
+
+O validador não converte nada: a conversão é do raspador, que conhece o formato
+do backend (``coerce_brazilian_date`` no pipeline de entrada, ou um
+``model_validator`` do schema). Ele só declara o tipo de entrada.
+"""

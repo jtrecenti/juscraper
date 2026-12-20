@@ -22,7 +22,15 @@ from typing import Annotated, ClassVar
 
 from pydantic import ConfigDict, ValidationInfo, field_validator, model_validator
 
-from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase, SemItemVazio
+from ...schemas import (
+    AutoChunkMixin,
+    DataConvertida,
+    InteiroSemBool,
+    OutputCJSGBase,
+    RetomadaMixin,
+    SearchBase,
+    SemItemVazio,
+)
 
 # ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
 # visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
@@ -126,8 +134,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     tem_ementa: bool | None = None
     somente_ementa: bool | None = None
     ordenacao: str | None = None
-    data_juntada_inicio: str | None = None
-    data_juntada_fim: str | None = None
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = None
 
     model_config = ConfigDict(
         extra="forbid",

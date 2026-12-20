@@ -33,11 +33,11 @@ from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
 from ..core.avisos import avisar
 from ..utils.pagination import selecao_de_paginas
-from .types import InteiroSemBool, PaginasNormalizadas
+from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
 
 class PaginasMixin(BaseModel):
@@ -111,17 +111,16 @@ class DataJulgamentoMixin(BaseModel):
     ``data_julgamento_*`` corretamente, sinalizando ao usuario que a busca
     nao aceita o filtro.
 
-    O campo guarda a data ja convertida para ``BACKEND_DATE_FORMAT``, por isso
-    a anotacao e ``str | None``. O metodo publico aceita tambem
-    ``datetime.date``/``datetime.datetime`` (anotado ``str | date | None``), e
-    o pipeline de input do raspador converte antes do pydantic, com
+    O campo guarda a data ja convertida para ``BACKEND_DATE_FORMAT``
+    (:data:`DataConvertida`), e o metodo publico aceita tambem
+    ``datetime.date``/``datetime.datetime``: o pipeline de input do raspador converte antes do pydantic, com
     :func:`~juscraper.utils.params.coerce_brazilian_date` (via
     :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
     dos tribunais).
     """
 
-    data_julgamento_inicio: str | None = None
-    data_julgamento_fim: str | None = None
+    data_julgamento_inicio: DataConvertida = None
+    data_julgamento_fim: DataConvertida = None
 
 
 class DataPublicacaoMixin(BaseModel):
@@ -131,11 +130,11 @@ class DataPublicacaoMixin(BaseModel):
     — ``extra="forbid"`` da classe concreta vai rejeitar ``data_publicacao_*``
     corretamente, sinalizando ao usuario que a busca nao aceita o filtro.
 
-    Anotacao ``str | None`` pelo mesmo motivo de :class:`DataJulgamentoMixin`.
+    Anotacao :data:`DataConvertida`, como em :class:`DataJulgamentoMixin`.
     """
 
-    data_publicacao_inicio: str | None = None
-    data_publicacao_fim: str | None = None
+    data_publicacao_inicio: DataConvertida = None
+    data_publicacao_fim: DataConvertida = None
 
 
 class AutoChunkMixin(BaseModel):
@@ -174,7 +173,11 @@ class AutoChunkMixin(BaseModel):
     lido dele.
     """
 
-    auto_chunk: bool = True
+    auto_chunk: bool = Field(
+        default=True,
+        description="Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; "
+        "``False`` mantém a busca inteira, e o teto vale.",
+    )
 
 
 class RetomadaMixin(BaseModel):
@@ -190,7 +193,11 @@ class RetomadaMixin(BaseModel):
     mesmo banco SQLite (``retomada.sqlite``).
     """
 
-    retomada: str | Path | None = None
+    retomada: str | Path | None = Field(
+        default=None,
+        description="Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, "
+        "a chamada baixa só o que falta.",
+    )
     _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
 
     @property
@@ -288,7 +295,9 @@ class CountOnlyMixin(BaseModel):
     via paridade de assinatura/docstring.
     """
 
-    count_only: bool = False
+    count_only: bool = Field(
+        default=False, description="Devolve só o total de resultados (``int``), sem baixar as páginas."
+    )
 
 
 class OutputRelatoriaMixin(BaseModel):

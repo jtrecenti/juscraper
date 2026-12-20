@@ -25,6 +25,7 @@ from juscraper.core.exceptions import (
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXEMPLOS_NO_AVISO,
+    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
@@ -43,6 +44,7 @@ from juscraper.core.failures import (
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
+    recusa_anotada,
     resumir_falhas,
     status_http,
     texto_do_erro,
@@ -404,6 +406,32 @@ def test_consultar_em_lote_item_que_valido_recusa_sai_entrada_invalida_sem_consu
     assert consultados == ["a", "b"]
     assert [c.motivo for c in consultas] == [None, "entrada_invalida", "entrada_invalida", None]
     assert pausas == [1]  # só entre a e b
+
+
+def test_consultar_em_lote_item_que_valido_recusa_depois_do_encerramento_sai_entrada_invalida():
+    """O encerramento preenche os itens seguintes com o motivo dele, menos o inválido, que sai ``entrada_invalida``.
+
+    Repetir a chamada não muda o inválido: o motivo do bloqueio diria o contrário.
+    """
+    consultas = consultar_em_lote(
+        ["a", "x", "b"],
+        lambda cnj: _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT, []),
+        lambda motivo: _Consulta(None, motivo, []),
+        sleep_time=0,
+        valido=lambda cnj: cnj != "x",
+    )
+
+    assert [c.motivo for c in consultas] == [MOTIVO_BLOQUEIO_ANTI_BOT, "entrada_invalida", MOTIVO_BLOQUEIO_ANTI_BOT]
+
+
+def test_recusa_anotada_poe_o_recusado_na_lista_na_ordem_do_laco():
+    falhas: list[str] = ["processo 1: nao_encontrado"]
+    conferir = recusa_anotada(lambda item: item == "ok", falhas)
+
+    assert [conferir(item) for item in ["ok", None, "123"]] == [True, False, False]
+    assert falhas == [
+        "processo 1: nao_encontrado", "processo (vazio): entrada_invalida", "processo 123: entrada_invalida",
+    ]
 
 
 def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):

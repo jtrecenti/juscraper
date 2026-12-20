@@ -18,11 +18,10 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import celula_vazia, texto_da_celula
+from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
@@ -30,6 +29,7 @@ from ...core.failures import (
     e_status,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    recusa_anotada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -288,7 +288,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         resolver, sai como ``ColetaParcialError``. O destino de cada falha sai da matriz de falhas
         (``destino_da_falha``), e o bloqueio anti-bot encerra o lote.
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
-        o aviso sai das linhas dela.
+        o aviso sai das linhas, com ou sem a pasta. O número inválido sai
+        ``entrada_invalida`` no laço comum, sem pedido nem espera, e entra na
+        nota no lugar dele (``recusa_anotada``).
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
@@ -303,13 +305,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="PDPJ",
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
+                valido=recusa_anotada(numero_de_processo_valido, falhas),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
-        if inp.retomada is not None:
-            falhas = falhas_de_processos(df)
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
+        avisar_falhas(falhas_de_processos(df), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return df
 
     @staticmethod
@@ -332,12 +333,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
-        :func:`~juscraper.core.failures.destino_da_falha`. O número inválido sai ``entrada_invalida``, sem pedido.
+        :func:`~juscraper.core.failures.destino_da_falha`.
         """
-        if not numero_de_processo_valido(cnj):
-            falhas.append(f"processo {cnj}: {MOTIVO_ENTRADA_INVALIDA}")
-            linha = {**linha_falha(cnj), COLUNA_MOTIVO_FALHA: MOTIVO_ENTRADA_INVALIDA}
-            return LinhasDoItem([linha], MOTIVO_ENTRADA_INVALIDA)
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         try:
@@ -583,9 +580,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
                 3 páginas), ``list``, ``range`` ou ``None`` (todas).
-            **kwargs: [Filtros de pesquisa](../filtros-pdpj.qmd#pesquisa) de
-                :class:`InputPesquisaPdpj`. Consulte ``pdpj.INPUT_PESQUISA.model_fields``
-                para ver nomes, tipos, padrões e descrições. ``None`` omite o filtro.
+            **kwargs: [Filtros](../filtros.qmd#InputPesquisaPdpj) de
+                :class:`InputPesquisaPdpj`. ``None`` omite o filtro. Os exemplos de
+                valores seguem a especificação pública do PDPJ (Swagger v1.7.36), e o
+                cliente não confere se o valor está nela.
 
         O PDPJ ignora ``itens_por_pagina``. Um pedido de 5 itens trouxe 100.
         A API só declara ``maxElementsSize`` na resposta. Como o cursor
@@ -661,9 +659,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Total de processos que casam com os filtros (``/processos:contar``).
 
         Args:
-            **kwargs: [Filtros de contagem](../filtros-pdpj.qmd#contar) de
-                :class:`InputContarPdpj`. Consulte ``pdpj.INPUT_CONTAR.model_fields``.
-                ``None`` omite o filtro. Ao contrário de :meth:`pesquisa`, a contagem
+            **kwargs: [Filtros](../filtros.qmd#InputContarPdpj) de
+                :class:`InputContarPdpj`. ``None`` omite o filtro. Os exemplos de
+                valores seguem a especificação pública do PDPJ, e o cliente não
+                confere se o valor está nela. Ao contrário de :meth:`pesquisa`, a contagem
                 não aceita paginação, ordenação, ``fase``, ``situacao_atual`` nem
                 ``tipo_operacao``.
 
@@ -896,7 +895,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if sem_arquivo(row):
             return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
-        descricao = f"processo {numero_processo}, documento {id_documento}"
+        descricao = f"processo {rotulo_da_celula(numero_processo)}, documento {id_documento}"
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):

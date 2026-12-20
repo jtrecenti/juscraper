@@ -13,13 +13,14 @@ from .mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-from .types import BuscarEm, IdFiltro, InteiroSemBool, PaginasNormalizadas, SemItemVazio, TamanhoPagina
+from .types import BuscarEm, DataConvertida, IdFiltro, InteiroSemBool, PaginasNormalizadas, SemItemVazio, TamanhoPagina
 
 __all__ = [
     "AutoChunkMixin",
     "BuscarEm",
     "CnjInputBase",
     "CountOnlyMixin",
+    "DataConvertida",
     "DataJulgamentoMixin",
     "DataPublicacaoMixin",
     "DiretorioMixin",

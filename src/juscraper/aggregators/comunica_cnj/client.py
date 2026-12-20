@@ -124,11 +124,11 @@ class ComunicaCNJScraper(HTTPScraper):
                   dígitos. Use este filtro para as comunicações de um
                   processo: o termo livre não encontra o processo pelo
                   número.
-                * ``data_disponibilizacao_inicio`` (str | None): Início do
+                * ``data_disponibilizacao_inicio`` (str | date | None): Início do
                   intervalo de ``dataDisponibilizacao``. Aceita ISO
-                  ``YYYY-MM-DD`` ou formato brasileiro ``DD/MM/YYYY``
-                  (convertido para ISO antes do schema).
-                * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
+                  ``YYYY-MM-DD``, formato brasileiro ``DD/MM/YYYY``, ``date`` ou
+                  ``datetime`` (convertidos para ISO antes do schema).
+                * ``data_disponibilizacao_fim`` (str | date | None): Fim do intervalo de
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
                   Cada limite pode ir sozinho: a API aceita
                   ``dataDisponibilizacaoInicio`` ou ``dataDisponibilizacaoFim``

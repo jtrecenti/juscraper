@@ -12,21 +12,21 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import texto_da_celula
+from ...core.celula import rotulo_da_celula, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    recusa_anotada,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
-from ...utils.cnj import clean_cnj, numero_de_processo_valido
+from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -155,7 +155,7 @@ def _falhas_da_tabela(df: pd.DataFrame, coluna: str) -> list[str]:
     if df.empty:
         return []
     return [
-        f"processo {processo}: {motivo}"
+        f"processo {rotulo_da_celula(processo)}: {motivo}"
         for processo, motivo in zip(df[coluna], df[COLUNA_MOTIVO_FALHA], strict=True)
         if isinstance(motivo, str)
     ]
@@ -241,13 +241,11 @@ def _linha_de_falha(cnj: object, motivo: str | None) -> dict[str, Any]:
 
 
 def _cnj_sem_pedido(cnj_input: object, motivo: str | None) -> list[dict[str, Any]]:
-    """A linha do CNJ que o encerramento do lote deixou sem pedido, como a de :meth:`JusbrScraper._consultar_cnj`.
+    """A linha do CNJ sem pedido, a do número que o laço recusa (``entrada_invalida``) ou a do lote encerrado.
 
-    O CNJ vai limpo, e o inválido sai como sairia consultado: ``entrada_invalida``.
+    O CNJ válido vai limpo, como em :meth:`JusbrScraper._consultar_cnj`; o inválido, como veio.
     """
-    if not numero_de_processo_valido(cnj_input):
-        return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
-    return [_linha_de_falha(clean_cnj(cnj_input), motivo)]
+    return [_linha_de_falha(cnj_da_entrada(cnj_input), motivo)]
 
 
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
@@ -456,6 +454,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="JusBR",
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
+                valido=recusa_anotada(numero_de_processo_valido, falhas),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
@@ -465,18 +464,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
         return df
 
-    def _consultar_cnj(self, cnj_input: object, falhas: list[str]) -> list[dict[str, Any]]:
+    def _consultar_cnj(self, cnj_input: str, falhas: list[str]) -> list[dict[str, Any]]:
         """Consulta um CNJ: listagem e, para cada processo listado, os detalhes.
 
         Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu
         (inclusive "Nao encontrado na lista inicial", o 404 da listagem), e o
         motivo quando a requisição falhou, com ``status_consulta`` igual a
-        ``STATUS_CONSULTA_FALHA``; o número inválido da coleção sai
-        ``entrada_invalida``, sem pedido. O 401 propaga.
+        ``STATUS_CONSULTA_FALHA``. O 401 propaga. O número inválido da coleção
+        não chega aqui: o laço comum o recusa (``valido=``).
         """
-        if not numero_de_processo_valido(cnj_input):
-            falhas.append(f"processo {cnj_input}: {MOTIVO_ENTRADA_INVALIDA}")
-            return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
         cnj_cleaned = clean_cnj(cnj_input)
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
