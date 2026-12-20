@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -133,7 +134,7 @@ class _Lote:
         """O resultado e as partes de um numero, como o item de :func:`cposg_download`.
 
         Cada pagina sai a ``sleep_time`` ou mais do fim da anterior do lote; a primeira, sem espera.
-        O numero invalido da colecao nao chega aqui: o laco comum o recusa (:func:`_numero_valido`).
+        O numero invalido da colecao nao chega aqui: o laco comum o recusa (:func:`baixar_numeros`).
         """
         partes: dict[str, str | None] = {}
         motivos_partes: dict[str, str | None] = {}
@@ -189,11 +190,6 @@ class _Consulta(NamedTuple):
         """O ``motivo_falha`` do item; sem ele, o bloqueio numa pagina de partes, para o lote encerrar nele."""
         motivo: str | None = self.item["motivo_falha"]
         return motivo or motivo_que_encerra(self.item["motivo_falha_partes"].values())
-
-
-def _numero_valido(numero: object) -> bool:
-    """O ``valido=`` do laco: 17 ou 20 digitos (:data:`~.schemas.DIGITOS_TJMG`)."""
-    return numero_de_processo_valido(numero, DIGITOS_TJMG)
 
 
 def _sem_pedido(motivo: str | None) -> _Consulta:
@@ -335,7 +331,7 @@ def baixar_numeros(
             None if tabela_do_item is None
             else lambda numero, consulta: tabela_do_item({**consulta.item, "id_cnj": numero})
         ),
-        valido=_numero_valido,
+        valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
     )
     itens = [consulta.item for consulta in consultas]
     # Sem retomada, os itens seguem a entrada; com ela, o lote encerrado levanta antes, e os sem pedido nao voltam.

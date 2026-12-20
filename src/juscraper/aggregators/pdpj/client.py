@@ -310,8 +310,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
-        # O aviso sai das linhas, com ou sem a pasta: a lista ``falhas`` é a da nota, e não tem os processos
-        # que o encerramento do lote deixou sem pedido.
         avisar_falhas(falhas_de_processos(df), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return df
 

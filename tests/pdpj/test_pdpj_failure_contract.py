@@ -32,7 +32,7 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
-from tests._helpers import load_sample, timeout_enviado, urls_enviadas
+from tests._helpers import avisos_de_falha, load_sample, timeout_enviado, urls_enviadas
 from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
 
@@ -307,7 +307,7 @@ def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(m
     with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
         getattr(_mk_scraper(), metodo)([OUTRO, PROC, None])
 
-    texto = " ".join(str(aviso.message) for aviso in avisos)
+    texto = " ".join(avisos_de_falha(avisos))
     assert "3 consulta(s) de processo falharam" in texto
     assert f"processo {PROC}: bloqueio_anti_bot" in texto
     assert "processo (vazio): entrada_invalida" in texto

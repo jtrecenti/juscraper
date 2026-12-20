@@ -620,8 +620,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     O bloqueio anti-bot e o erro de disco valem para os itens seguintes: a
     consulta que sai com um motivo de :data:`MOTIVOS_QUE_ENCERRAM` encerra o
     lote. ``encerrar`` acrescenta outra condição. No encerramento, cada CNJ seguinte recebe
-    ``falha(motivo)``, com o motivo da última consulta, sem novo pedido (o
-    que ``valido`` recusa, ``falha(MOTIVO_ENTRADA_INVALIDA)``).
+    ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
     Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
     seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
     processamento no meio, como a gravação na pasta, abate da espera. O
@@ -683,7 +682,7 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
             retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
         if parar:
-            _completar_lote(consultas, pendentes, partial(_falha_do_item, falha, valido, consulta.motivo), retomada)
+            _completar_lote(consultas, pendentes, falha, valido, retomada)
             break
     return consultas
 
@@ -721,24 +720,23 @@ def _consulta_do_item(
         return consultar(item)
 
 
-def _falha_do_item(
-    falha: Callable[[str | None], _Consulta], valido: Callable[[_Item], bool] | None, motivo: str | None, item: _Item,
-) -> _Consulta:
-    """A falha do item que o encerramento deixou sem consulta: ``motivo``; a do recusado, ``entrada_invalida``."""
-    return falha(motivo if valido is None or valido(item) else MOTIVO_ENTRADA_INVALIDA)
-
-
 def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
-    falha_do_item: Callable[[_Item], _Consulta],
+    falha: Callable[[str | None], _Consulta],
+    valido: Callable[[_Item], bool] | None,
     retomada: Retomada | None,
 ) -> None:
-    """Preenche só os itens pendentes, sem pedido nem gravação na pasta; o motivo é o da última consulta."""
+    """Preenche só os itens pendentes, sem pedido nem gravação na pasta, com o motivo da última consulta.
+
+    O item que ``valido`` recusa sai ``entrada_invalida``: repetir a chamada não o muda.
+    """
     motivo = consultas[-1].motivo
     logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", motivo)
     feitas = len(consultas)
-    consultas.extend(falha_do_item(item) for _, item in pendentes)
+    consultas.extend(
+        falha(MOTIVO_ENTRADA_INVALIDA if valido is not None and not valido(item) else motivo) for _, item in pendentes
+    )
     if retomada is not None and len(consultas) > feitas:
         retomada.levantar_parcial(LoteEncerradoError(motivo, len(consultas) - feitas))
 

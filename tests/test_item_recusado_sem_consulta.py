@@ -27,8 +27,9 @@ import responses
 import juscraper as jus
 from juscraper.core.celula import celula_vazia
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
-from tests._helpers import relogio_do_intervalo
+from tests._helpers import avisos_de_falha, relogio_do_intervalo
 from tests.pdpj._raspador import FAKE_TOKEN
+from tests.test_numeros_de_processo_nas_consultas import CONSULTAS
 
 SLEEP_TIME = 3.0
 #: Inválidos em toda consulta: o número curto, a célula vazia e o texto sem dígito. Distintos, porque o eSAJ junta
@@ -69,11 +70,8 @@ def _basicos(resultado: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 LOTES = [
-    *(Lote(sigla, metodo, "id_cnj") for sigla, metodo in [
-        ("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"),
-        ("trf5", "cpopg"), ("tjpe", "cpopg"), ("trf6", "cpopg"),
-    ]),
-    *(Lote("pdpj", metodo, "processo") for metodo in ["cpopg", "existe", "documentos", "movimentos", "partes"]),
+    # As consultas com uma linha por número (TRFs, TJPE, PDPJ), as mesmas da regra dos números de processo.
+    *(Lote(sigla, metodo, coluna) for sigla, metodo, coluna in CONSULTAS),
     Lote("jusbr", "cpopg", "processo"),
     Lote("tjmg", "cposg", "id_cnj"),
     Lote("tjsp", "cpopg", "id_processo", _basicos),
@@ -99,7 +97,7 @@ def test_item_recusado_sai_sem_pedido_nem_espera_e_o_vazio_no_aviso(lote: Lote, 
     assert pausas == []
     assert set(df["motivo_falha"]) == {"entrada_invalida"}
     assert {None if celula_vazia(valor) else valor for valor in df[lote.coluna]} == set(_INVALIDOS)
-    texto = " ".join(str(aviso.message) for aviso in avisos)
+    texto = " ".join(avisos_de_falha(avisos))
     assert "(vazio): entrada_invalida" in texto, texto
 
 
