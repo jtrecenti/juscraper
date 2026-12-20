@@ -80,7 +80,6 @@ def test_atribuicao_direta_continua_valendo(raiz_temporaria):
     assert _criados(raiz_temporaria) == []
 
 
-@pytest.mark.usefixtures("raiz_temporaria")
 def test_datajud_mantem_o_prefixo_do_diretorio():
     raspador = jus.scraper("datajud")
 
