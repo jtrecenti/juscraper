@@ -25,7 +25,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.download import _build_params, _listas
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, url_enviada
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
 pytestmark = pytest.mark.skipif(
@@ -141,11 +141,46 @@ def test_nome_com_duas_opcoes_no_formulario_leva_as_duas(txtcaptcha_falso, mocke
     assert sorted(_busca_enviada()["listaClasse"]) == ["232", "254"]
 
 
+_NEWTON = '<option value="0-11643">Newton Teixeira Carvalho</option>'
+# Opção inventada: o formulário de 18/12/2026 lista 22 relatores "(JD Convocado)" sem o nome sem sufixo ao lado.
+_NEWTON_CONVOCADO = '<option value="0-99999">Newton Teixeira Carvalho (JD Convocado)</option>'
+
+
+@pytest.mark.parametrize(
+    ("relator", "codigos"),
+    [
+        ("Newton Teixeira Carvalho", ["0-11643", "0-99999"]),
+        ("Des.(a) newton teixeira carvalho", ["0-11643", "0-99999"]),
+        ("Newton Teixeira Carvalho (JD Convocado)", ["0-99999"]),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado(txtcaptcha_falso, mocker, relator, codigos):
+    """"X" e "X (JD Convocado)" têm códigos diferentes: o nome sem sufixo leva os dois; com ele, só o convocado."""
+    mocker.patch("time.sleep")
+    form = load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1")
+    assert form.count(_NEWTON) == 1
+    responses.add(
+        responses.GET,
+        FORM_URL,
+        body=form.replace(_NEWTON, _NEWTON + _NEWTON_CONVOCADO).encode("iso-8859-1"),
+        status=200,
+        content_type="text/html; charset=ISO-8859-1",
+    )
+    add_captcha()
+    add_dwr()
+    _add_search({"palavras": "dano moral"})
+
+    jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator=relator)
+
+    assert _busca_enviada()["listaRelator"] == codigos
+
+
 @pytest.mark.parametrize(
     ("filtro", "valor", "mensagem"),
     [
         ("relator", "Newton Carvalho", "Newton Teixeira Carvalho"),
-        ("assunto", "Indenização por Dano Moral", "mais de um caminho"),
+        ("assunto", "Indenização por Dano Moral", "casa com mais de uma opção no formulário"),
         ("orgao_julgador", "1a camara civil", "1ª CÂMARA CÍVEL"),
     ],
 )

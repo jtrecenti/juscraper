@@ -10,20 +10,20 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BeforeValidator, model_validator
+from pydantic import model_validator
 
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NomeOuLista,
     NumeroDeProcessoConferido,
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
-    SemItemVazio,
 )
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
 from ...utils.pagination import ImpressaoNaIdentidade
@@ -31,20 +31,6 @@ from ...utils.params import exigir_algum_criterio
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
 DIGITOS_TJMG = (17, 20)
-
-
-def _nome_vira_lista(valor: object) -> object:
-    """Um nome vira lista; o nome em branco e o item vazio, :data:`SemItemVazio` já tratou."""
-    return [valor] if isinstance(valor, str) else valor
-
-
-# Um nome ou uma lista de nomes de opcoes do formulario; o download os resolve nos codigos.
-# O nome em branco e filtro ausente, e o item vazio na lista e recusado (:data:`SemItemVazio`).
-NomesDoFormulario = Annotated[
-    list[str] | None,
-    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
-    SemItemVazio,
-]
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
@@ -68,10 +54,10 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"
     order_by: Literal[0, 1, 2, "0", "1", "2"] = 2
     tamanho_pagina: Literal[10, 20, 50] = 10
-    orgao_julgador: NomesDoFormulario = None
-    relator: NomesDoFormulario = None
-    classe: NomesDoFormulario = None
-    assunto: NomesDoFormulario = None
+    orgao_julgador: NomeOuLista = None
+    relator: NomeOuLista = None
+    classe: NomeOuLista = None
+    assunto: NomeOuLista = None
 
     @model_validator(mode="after")
     def _exige_palavras(self) -> InputCJSGTJMG:

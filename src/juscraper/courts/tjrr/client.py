@@ -53,9 +53,9 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 linhas); com ``None``, o download vai até o fim da mais longa.
             **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
-                * ``relator`` (list | None): Lista de nomes regimentais de
-                  magistrados, como na coluna ``relator`` (ex.:
-                  ``["ALMIRO PADILHA", "ERICK LINHARES"]``). Vale para as três
+                * ``relator`` (str | list[str] | None): Nome regimental de um
+                  magistrado, ou lista deles, como na coluna ``relator`` (ex.:
+                  ``"ALMIRO PADILHA"`` ou ``["ALMIRO PADILHA", "ERICK LINHARES"]``). Vale para as três
                   listas do formulário: 2º grau (``menuinicial:relatorList``),
                   Turma Recursal (``relatorList2``) e magistrados aposentados e
                   ex-convocados (``relatorList3``), e nomes de listas diferentes
@@ -65,8 +65,8 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                   sem diferença de acento, caixa e espaços —
                   ``"cristovao suter"``, ``" Cristóvão  Suter "`` e
                   ``"CRISTÓVÃO SUTER"`` resolvem para o mesmo magistrado.
-                  ``ValueError`` se algum nome não bater (a mensagem lista
-                  os nomes na forma canônica: UPPERCASE com acento).
+                  ``ValueError`` se algum nome não bater, com os nomes mais
+                  parecidos do formulário.
                   Antes da busca, o scraper marca os relatores no servidor
                   com o AJAX que o checkbox de cada lista dispara; sem ele, o
                   servidor ignora o filtro. Refs #158.
@@ -76,7 +76,8 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 * ``classe`` (str | None): Nome da "Espécie de Recurso", como no
                   formulário (ex.: ``"Apelação Cível"``, que a coluna ``classe``
                   traz como ``"AC - Apelação Cível"``). Mesmo match do
-                  ``relator``; ``ValueError`` se o nome não bater. Backend:
+                  ``relator``; ``ValueError`` se o nome não bater ou casar
+                  com mais de uma opção. Backend:
                   ``menuinicial:tipoClasseList``, com o código da opção.
                 * ``numero_processo`` (str | None): Número do processo, CNJ
                   (20 dígitos) ou SISCOM (13), com ou sem máscara. Backend:
@@ -101,7 +102,7 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando ``relator`` ou ``classe`` contém nome não
-                encontrado no form.
+                encontrado no form, ou a ``classe`` casa com mais de uma opção.
             PaginaInesperadaError: Quando o servidor não confirma os relatores
                 escolhidos; quando a resposta da busca não é a página
                 de resultados (formulário, página de erro), também com
