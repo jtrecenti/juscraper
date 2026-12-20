@@ -133,6 +133,53 @@ Limites conhecidos:
 - **Fora da convenção por desenho:** `paginas` (seleção de páginas, com contrato próprio em `PaginasMixin`) e STM `tipos` do `baixar_modais` (quais modais baixar, em que `None` são os três e `[]` levanta `ValidationError`, porque não pediria modal nenhum) recusam o item vazio pelo tipo (`Literal` ou inteiro), com a mensagem do pydantic, sem `SemItemVazio`.
 - **Listas de processos e de ids de lote:** `id_cnj` dos `cpopg`/`cposg` e `numero_processo` do DataJud são a lista de processos a consultar, e o item vazio é um número de processo inválido, tratado pela consulta; os campos de `IdsDoLote` fazem do item vazio a linha `entrada_invalida`, sem recusar o lote (seção **Registro, paridade e wiring**).
 
+## Números de processo nas consultas
+
+Proposta, à espera da decisão sobre o erro que o número inválido dá; o estado-alvo abaixo é o da opção recomendada (C: erro no número solto, linha `entrada_invalida` na lista). A área são os campos com a **lista de processos a consultar**: o `id_cnj` dos `cpopg`/`cposg` (e dos `*_download`) e o `numero_processo` do DataJud. O filtro de busca por número e a coluna de processo de uma tabela de entrada ficam fora (limites, no fim).
+
+Levantamento de 19/12/2026 (`main` em `1cb1ed25`), conferido no schema por `model_validate` e na consulta com `responses`, ou pela leitura do código onde indicado. "Inválido" é o texto sem 20 dígitos depois de `clean_cnj` (`"123"`) ou só com letras (`"abc"`).
+
+| Campo (schemas) | O schema confere | Outra conferência | Item vazio (`""`, `" "`) | Número inválido | Tribunal fora |
+| --- | --- | --- | --- | --- | --- |
+| eSAJ `id_cnj` (`InputCPOPGEsaj` de TJAC, TJAL, TJAM e TJCE, `InputCPOPGTJSP`, `InputCPOSGTJSP`) | nada: `IdsDoLote` guarda a coleção (`_esaj/schemas.py:320`) | o laço, por `cnj_invalido` (`_esaj/falhas_processo.py:46` e `:225`) | linha `entrada_invalida`, sem pedido, também solto (`cpopg("")`) | `entrada_invalida`; com 20 dígitos e letras (`"...0100x"`) passa, porque `clean_cnj` tira as letras | não confere: o portal não acha (`nao_encontrado`) |
+| TJMG `id_cnj` (`InputCPOSGTJMG`) | `field_validator`: 17 ou 20 dígitos depois de `clean_cnj` (`tjmg/schemas.py:112`) | nenhuma | `ValidationError`, solto e na lista | `ValidationError`; letras com 17 ou 20 dígitos passam | não confere |
+| TRF5 e TJPE `id_cnj` (`InputCpopgTRF`, de `CnjInputBase`, `schemas/consulta.py:22`) | nada | `format_cnj` dentro da consulta (`_trf/base.py:295`), depois do `GET` do formulário que abre a sessão (`_trf/base.py:193`) | linha `resposta_inesperada` (o `ValueError` do `format_cnj` cai em `consultar_processo`, `core/failures.py:576`), com o pedido do formulário se a sessão não estava aberta | como o vazio | não confere: linha sem dado e sem motivo |
+| TRF1 e TRF3 `id_cnj` (`InputCpopgTRF1`, `InputCposgTRF1`, `InputCpopgTRF3`, `InputCposgTRF3`) | nada | `format_cnj` na consulta (`_pje_api/base.py:157`) | linha `resposta_inesperada`, sem pedido | como o vazio | não confere |
+| TRF6 `id_cnj` (`InputCpopgTRF6`) | nada | `format_cnj` na consulta (`trf6/client.py:147`) | linha `resposta_inesperada`, sem pedido (leitura) | como o vazio | não confere |
+| JusBR `id_cnj` (`InputCPOPGJusBR`) | nada | `_consultar_cnj` recusa só o texto sem dígito nenhum (`jusbr/client.py:478`) | linha `status_consulta="CNJ Invalido"` com `motivo_falha` `None`, sem pedido e fora do aviso | vai à API: `"123"` sai `"Nao encontrado na lista inicial"`, como processo inexistente | não confere |
+| PDPJ `id_cnj` (`InputCnjPdpj`: `cpopg`, `existe`, `documentos`, `movimentos`, `partes`) | nada | nenhuma: `clean_cnj` e o pedido (`pdpj/client.py:292`) | pedido a `/processos/` (no `existe`, `/processos//existe`), e a linha sai pelo que a API responder; com 404, `nao_encontrado` | pedido; com 404, `nao_encontrado`, como processo ausente | não confere |
+| DataJud `numero_processo` (`InputListarProcessosDataJud`, `InputContarProcessosDataJud`) | só "`tribunal` ou `numero_processo`" (`datajud/schemas.py:184`): `""` solto levanta por isso, `" "` passa | sem `tribunal`, `_resolve_cnj_alias` no client (`datajud/client.py:84`) | `UserWarning` "Processo será ignorado" e o item some; se somem todos, tabela vazia sem pedido | como o vazio | sem `tribunal`, `UserWarning` e o item some. Com `tribunal`, nada é conferido: `["", "123"]` vai em `terms.numeroProcesso` e conta 0, e o CNJ de outro tribunal é buscado no índice informado |
+
+Os documentos também divergem: `docs/api-conventions.qmd` > **Filtros que aceitam lista** promete que o item inválido das listas de processos "vira a linha `entrada_invalida`", e a seção **Registro, paridade e wiring**, acima, diz que `CnjInputBase`, PDPJ e DataJud "conferem cada item" e recusam a chamada. O código faz uma das duas coisas só no eSAJ e no TJMG.
+
+No mesmo schema do DataJud, `_coerce_to_int_list` (`datajud/schemas.py:31`) faz de `movimentos_codigo=[True]` o código `1`: separa o `bool` no primeiro ramo e o aceita no `int(x)` do segundo.
+
+Estado-alvo (opção C):
+
+- Todo campo da área declara o tipo comum de número de processo, um `IdsDoLote` que também confere o número: aceita um número (texto) ou uma coleção (lista, tupla, a coluna de um DataFrame), guarda a lista como veio, sem normalizar os itens, e leva `ImpressaoNaIdentidade`. A identidade da `retomada` não muda: o texto solto e a lista dele já davam a mesma impressão (`utils/pagination/_identidade.py:41`).
+- O número válido é texto só com dígitos e separadores (`.`, `-`, `/`, espaço), com 20 dígitos; no TJMG, 17 ou 20. Uma função só, em `utils/cnj.py`, decide, para o schema e para os laços.
+- O número solto inválido (vazio, em branco, tamanho errado, letras) levanta `ValidationError` no schema, antes de qualquer pedido. O `existe("123")` do PDPJ não devolve `bool`.
+- Na coleção, o item inválido, incluída a célula vazia (`None`, `NaN`, `pd.NA`, `""`), vira a linha `motivo_falha="entrada_invalida"`, sem pedido, entra no `UserWarning` agregado, e os demais seguem; na `retomada`, o motivo é definitivo (`MOTIVOS_DEFINITIVOS`). É a regra que `api-conventions.qmd` já promete e que o eSAJ, o STM e o TSE seguem.
+- No DataJud, o resultado não tem uma linha por número: o número inválido, solto ou na lista, levanta `ValidationError` no schema, e, sem `tribunal`, também o número cujo segmento e tribunal (`J.TR`) não têm alias em `ID_JUSTICA_TRIBUNAL_TO_ALIAS`. O client não confere nem avisa.
+- `movimentos_codigo` recusa `bool`, como o `list[int]` estrito.
+- Saem: o `field_validator` do TJMG, a linha `"CNJ Invalido"` do JusBR, o `format_cnj` como conferência de entrada nas consultas dos TRFs e o aviso "Processo será ignorado" do DataJud.
+
+Pronto:
+
+1. `tests/schemas/test_numeros_de_processo.py` passa: percorre os `Input*` de `tests/schemas/_registro.py`, reprova o campo `id_cnj` ou `numero_processo` de lista sem o tipo comum e confere, em cada um, que `""`, `" "`, `"123"`, `"abc"` e o número com letra levantam `ValidationError` e que `[<válido>, ""]` é aceito (no DataJud, levanta).
+2. `FORA_DA_CONVENCAO` de `tests/schemas/test_filtro_de_lista_sem_item_vazio.py` fica vazio: os campos saem pela marca do `IdsDoLote`, como os outros lotes.
+3. Cada consulta tem um teste de contrato com `[<válido>, "", "123"]`: um pedido, e duas linhas `entrada_invalida`; e outro com o número solto inválido, que levanta sem pedido. Os dois falham no código de 19/12/2026.
+4. Os contratos de `listar_processos` e `contar_processos` do DataJud com CNJ válido passam sem mudar o corpo da consulta.
+5. `api-conventions.qmd` e a seção **Registro, paridade e wiring** descrevem a mesma regra.
+
+Limites conhecidos:
+
+- **Filtro de busca por número** (texto solto, que filtra a busca e não consulta o processo): `numero_processo` do TJPB, TJRN, TJRO, TJRR, TJTO (`cjsg` e `cjpg`), do `cjsg` do TRF3, da `pesquisa` e do `contar` do PDPJ (com `numero_processo_sintetico`) e do ComunicaCNJ; `processo` do TJSC; `id_processo` do `cjpg` do eSAJ. Conferem o número só o TJRR (13 ou 20 dígitos, `tjrr/schemas.py:45`), o TJRO (`tjro/schemas.py:48`) e o ComunicaCNJ (sem dígito conta como ausente); os demais vão ao portal como vieram. Segue o limite **Filtro só de texto, sem lista** da seção anterior: o portal pode aceitar parte do número, e isso não foi medido.
+- **Coluna de processo de uma tabela de entrada** (`baixar_acordaos_por_processo`, `download_documents` do PDPJ e do JusBR): segue a regra da célula de `falhas.md`.
+- **Tribunal do número nos raspadores de um tribunal só:** o `J.TR` não é conferido, e o número de outro tribunal sai como processo não encontrado. O TJMG aceita o número interno de 17 dígitos, e o efeito de um `J.TR` de outro tribunal em cada portal não foi medido.
+- **DataJud com `tribunal`:** o número de outro tribunal é buscado no índice informado, sem aviso; quem passa `tribunal` escolheu o índice.
+- **Dígito verificador:** não é conferido; o número com o dígito errado sai como processo não encontrado.
+
 ## `session=` fica fora do schema pydantic (decisão #185)
 
 Métodos públicos que aceitam `session: requests.Session | None = None` (caminho de transporte para reuso de cookies/TLS) **não declaram esse parâmetro no schema pydantic**. O parâmetro é detalhe de transporte, não filtro de backend, e a validação `isinstance(session, requests.Session)` fica centralizada em `juscraper.core.http.HTTPScraper._request_with_retry` — que levanta `TypeError` na fronteira quando recebe valor inválido. Tribunais ainda não migrados para `HTTPScraper` chamam essa mesma validação assim que migrarem (Fases 1-4 do refactor #194). Resolve #185.
