@@ -119,13 +119,13 @@ jobs:
         with:
           python-version: "3.13"
           cache-dependency-glob: uv.lock
-      - name: Gerar a referência e as páginas do PDPJ
+      - name: Gerar a referência e a página de filtros
         run: |
           uv sync --frozen --extra dev --extra docs
           cd docs
           uv run --frozen quartodoc build
-          uv run --frozen quarto render filtros-pdpj.qmd
-          uv run --frozen quarto render reference/aggregators.pdpj.client.PdpjScraper.qmd
+          uv run --frozen quarto render filtros.qmd
+          uv run --frozen quarto render reference
       - name: Conferir o filtro de papéis Sphinx e a referência
         env:
           JUSCRAPER_EXIGE_QUARTO: "1"
