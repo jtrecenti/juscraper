@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -29,7 +30,9 @@ import pytest
 
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
-from tests.schemas.test_output_columns import LEITURAS, TESTS, resultados_lidos
+from tests._helpers import load_sample
+from tests.schemas.test_output_columns import CASOS as LEITURAS_DE_SAMPLES
+from tests.schemas.test_output_columns import LEITURAS, _pasta, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
 MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})
@@ -56,20 +59,23 @@ def _data(valor: Any) -> date | None:
     return ler_data_br(valor, com_hora=True)
 
 
-def _celulas(resultado: Any, coluna: str = "") -> list[tuple[str, Any]]:
+def _celulas(resultado: Any, coluna: str = "") -> Iterator[tuple[str, Any]]:
     """``(coluna, valor)`` de cada célula, também dentro de listas e dicionários."""
     if isinstance(resultado, pd.DataFrame):
-        return [par for nome in resultado.columns for valor in resultado[nome] for par in _celulas(valor, str(nome))]
-    if isinstance(resultado, dict):
-        return [par for chave, valor in resultado.items() for par in _celulas(valor, f"{coluna}.{chave}".strip("."))]
-    if isinstance(resultado, (list, tuple)):
-        return [par for item in resultado for par in _celulas(item, coluna)]
-    return [(coluna, resultado)]
+        for nome in resultado.columns:
+            for valor in resultado[nome]:
+                yield from _celulas(valor, str(nome))
+    elif isinstance(resultado, dict):
+        for chave, valor in resultado.items():
+            yield from _celulas(valor, f"{coluna}.{chave}".strip("."))
+    elif isinstance(resultado, (list, tuple)):
+        for item in resultado:
+            yield from _celulas(item, coluna)
+    else:
+        yield coluna, resultado
 
 
-@pytest.mark.parametrize(
-    ("tribunal", "endpoint"), [pytest.param(*chave, id=".".join(chave)) for chave in LEITURAS]
-)
+@pytest.mark.parametrize(("tribunal", "endpoint"), LEITURAS_DE_SAMPLES)
 def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     achados = sorted(
         f"{arquivo}: {coluna} = {valor!r}"
@@ -115,8 +121,8 @@ CASOS = [
 
 @pytest.mark.parametrize("caso", CASOS, ids=[f"{c.tribunal}-{c.endpoint}-{c.arquivo}" for c in CASOS])
 def test_data_marcador_sai_vazia(caso):
-    caminho = TESTS / caso.tribunal / "samples" / (LEITURAS[(caso.tribunal, caso.endpoint)].pasta or caso.endpoint)
-    assert caso.marcador in (caminho / caso.arquivo).read_bytes().decode("utf-8", "replace")
+    caminho = _pasta(caso.tribunal, caso.endpoint, LEITURAS[(caso.tribunal, caso.endpoint)]) / caso.arquivo
+    assert caso.marcador in caminho.read_bytes().decode("utf-8", "replace")
 
     tabela = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
 
@@ -128,7 +134,7 @@ def test_data_marcador_sai_vazia(caso):
 
 def test_tjrn_cai_na_assinatura_da_ementa_quando_a_do_teor_e_o_marcador():
     """``data_julgamento`` é a assinatura do teor ou, sem ela, a da ementa: o marcador no teor não esconde a ementa."""
-    resposta = json.loads((TESTS / "tjrn" / "samples" / "cjsg" / "dia_1899_sem_data.json").read_text(encoding="utf-8"))
+    resposta = json.loads(load_sample("tjrn", "cjsg/dia_1899_sem_data.json"))
     fonte = resposta["hits"]["hits"][0]["_source"]
     assert fonte["dt_assinatura_teor"] == "1899-12-30"
     fonte["dt_assinatura_ementa"] = "2015-03-02"

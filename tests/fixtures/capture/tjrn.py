@@ -86,8 +86,10 @@ def capturar_dia_sem_data(session: requests.Session, dest) -> None:
     1899-12-30 (388 decisões em 20/12/2026). O filtro vai em ``DD-MM-AAAA``,
     como o raspador o manda.
     """
-    dia = {"data_julgamento_inicio": "30-12-1899", "data_julgamento_fim": "30-12-1899"}
-    _capture(session, dest, "", 1, "dia_1899_sem_data.json", **dia)
+    _capture(
+        session, dest, "", 1, "dia_1899_sem_data.json",
+        data_julgamento_inicio="30-12-1899", data_julgamento_fim="30-12-1899",
+    )
 
 
 if __name__ == "__main__":

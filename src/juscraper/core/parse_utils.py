@@ -13,8 +13,7 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
   ``tests/core/test_datas_br.py``).
 * ``esvaziar_data_ausente`` troca por ``None`` a data com que o backend grava a
-  que falta (01/01/1970, 30/12/1899, 01/01/1900 ou 01/01/0001, conforme o
-  sistema), para ela sair como a célula sem data (``docs/_dev/datas.md`` >
+  que falta, para ela sair como a célula sem data (``docs/_dev/datas.md`` >
   **Data ausente na saída**).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
@@ -49,6 +48,7 @@ A migração dos tribunais para esses helpers acontece nas issues #202–#205.
 """
 from __future__ import annotations
 
+import functools
 import html
 import re
 from collections.abc import Iterable
@@ -401,24 +401,30 @@ def e_data_ausente(valor: object, marcador: date) -> bool:
         False
     """
     if isinstance(valor, datetime):  # também pd.Timestamp; o NaT não é igual a data nenhuma
-        return bool(valor.date() == marcador)
+        return valor.date() == marcador
     if isinstance(valor, date):
         return valor == marcador
     if isinstance(valor, str):
-        texto = valor.strip()
-        brasileira = f"{marcador.day:02d}/{marcador.month:02d}/{marcador.year:04d}"
-        return texto.startswith((marcador.isoformat(), brasileira))
+        return valor.strip().startswith(_prefixos(marcador))
     return False
+
+
+@functools.cache
+def _prefixos(marcador: date) -> tuple[str, str]:
+    """O ``marcador`` em ISO e em ``DD/MM/AAAA``.
+
+    O ``strftime("%Y")`` não completa com zeros o ano 1 na glibc (``"1"``, e
+    não ``"0001"``): por isso o f-string.
+    """
+    return marcador.isoformat(), f"{marcador.day:02d}/{marcador.month:02d}/{marcador.year:04d}"
 
 
 def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:
     """Troca por ``None`` a data com que o backend grava a que falta.
 
     Vários backends não deixam a data vazia: gravam no lugar um "zero" do
-    sistema, como 01/01/1970 (época Unix, TJPA), 30/12/1899 (o zero do
-    Delphi e do OLE, no eSAJ e no SAJ do TJRN), 01/01/1900 (TJSC) ou
-    01/01/0001 (o mínimo do .NET, TJMT). Quem analisa os dados tomaria esse
-    valor por uma data real. Aplicada antes da conversão das colunas, faz o
+    sistema, como 01/01/1970 (época Unix) ou 30/12/1899 (o zero do Delphi e
+    do OLE). Quem analisa os dados tomaria esse valor por uma data real. Aplicada antes da conversão das colunas, faz o
     marcador sair igual à célula que veio sem data, sem aviso por linha. A
     regra, os marcadores medidos e os limites estão em ``docs/_dev/datas.md``
     > **Data ausente na saída**.

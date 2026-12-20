@@ -68,7 +68,6 @@ from ._util import (
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
-    make_tjsp_cjpg_params,
     make_tjsp_cjsg_body,
     samples_dir_for,
     serializar_recorte,
@@ -278,10 +277,7 @@ def capture_cjpg_disponibilizacao_sem_data() -> None:
     lê só os dados de cada processo.
     """
     session = build_session(headers=TJSP_CHROME_HEADERS)
-    session.get(f"{ESAJ_BASE}cjpg/open.do", timeout=60)
-    params = make_tjsp_cjpg_params("", data_inicio="30/12/1899", data_fim="30/12/1899")
-    resposta = session.get(f"{ESAJ_BASE}cjpg/pesquisar.do", params=params, timeout=60)
-    resposta.raise_for_status()
+    resposta = fetch_cjpg_page1(session, ESAJ_BASE, "", data_inicio="30/12/1899", data_fim="30/12/1899")
     html = _SENTENCA_DO_CJPG.sub(rf"\g<1>{TEXTO_OMITIDO}\g<2>", resposta.content.decode("utf-8"))
     dump(samples_dir_for("tjsp", "cjpg") / "disponibilizacao_1899.html", html.encode("utf-8"))
     logger.info("[tjsp] cjpg disponibilizacao_1899 → saved")
