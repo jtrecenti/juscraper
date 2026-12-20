@@ -105,7 +105,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
-| Estrutura dos testes, samples, ferramentas, rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
+| Estrutura dos testes, samples, ferramentas, ids de parametrização estáveis (xdist), rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
 | Gravar, regravar ou editar sample, script de captura, nome em teste (pseudonimização) | [docs/_dev/testes.md](docs/_dev/testes.md) > **Dados pessoais nos samples** |
 | Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO`, `FILTROS_SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
 | CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |
