@@ -15,7 +15,9 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
+    JanelaDaColeta,
     ListaDoIndice,
+    ListasDaJanela,
     RespostaInesperadaDaDivisaoError,
     baixar_com_teto,
     baixar_dividindo_por_data,
@@ -387,10 +389,10 @@ def test_janela_com_indice_de_listas_baixa_cada_lista_sem_a_pagina_do_indice(tmp
     itens = [{**item, "lista": "b" if item["id"] == 2 else "a"} for item in _um_por_dia(10)]
     portal = _Misto(itens, teto=6)
 
-    def listas_da_janela(pagina: dict) -> list | None:
+    def listas_da_janela(pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict] | None:
         if "janela" not in pagina:
             return None
-        return [functools.partial(portal.lista, pagina["janela"], lista) for lista in ("a", "b")]
+        return ListasDaJanela([functools.partial(portal.lista, pagina["janela"], lista) for lista in ("a", "b")])
 
     busca = replace(portal.busca(), listas_da_janela=listas_da_janela)
     paginas = baixar_dividindo_por_data(busca, None, None)
@@ -1095,13 +1097,13 @@ class _PortalComIndice(_Portal):
         corte = (pagina - 1) * POR_PAGINA
         return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
 
-    def listas_da_janela(self, pagina: dict) -> list:
+    def listas_da_janela(self, pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict]:
         janela = pagina["janela"]
-        return [
+        return ListasDaJanela([
             ListaDoIndice(nome, functools.partial(self.lista, janela, nome))
             for nome in self.pedidas
             if self._na_janela(janela, nome)
-        ]
+        ])
 
     def busca(self, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
         return replace(
@@ -1576,9 +1578,11 @@ def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tm
 class _PortalComListasVazias(_PortalComIndice):
     """O índice oferece todas as listas, também a que não tem item na janela (total 0)."""
 
-    def listas_da_janela(self, pagina: dict) -> list:
+    def listas_da_janela(self, pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict]:
         janela = pagina["janela"]
-        return [ListaDoIndice(nome, functools.partial(self.lista, janela, nome)) for nome in self.pedidas]
+        return ListasDaJanela([
+            ListaDoIndice(nome, functools.partial(self.lista, janela, nome)) for nome in self.pedidas
+        ])
 
 
 def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple[date, date]:
@@ -1623,3 +1627,26 @@ def test_lista_incompleta_cujo_total_mudou_recomeca_com_aviso(tmp_path):
 
     assert any(f"da lista a da janela de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
     assert df["id"].tolist() == esperado
+
+
+def test_dia_acima_do_alcance_cujas_listas_cabem_nao_vai_para_o_aviso_de_dias_cortados(recwarn):
+    """O dia de 10 resultados, acima do alcance de 6, vem em duas listas de 6 e 4: nada fica de fora, e não há aviso.
+
+    Antes, o aviso dos dias cortados era registrado com a contagem do índice, antes de as listas serem baixadas, e
+    dizia que o dia tinha perdido resultados que vieram todos.
+    """
+    dia = PISO.isoformat()
+    portal = _PortalComIndice([{**item, "data": PISO} for item in _itens_em_listas(10, em_b=4)], teto=6)
+
+    paginas = baixar_dividindo_por_data(portal.busca(), dia, dia)
+
+    assert sorted(_ids(paginas)) == list(range(10))
+    assert not [aviso for aviso in recwarn.list if "não foram baixados" in str(aviso.message)]
+
+
+def test_lista_do_dia_que_ainda_passa_do_alcance_vai_para_o_aviso_com_o_nome():
+    dia = PISO.isoformat()
+    portal = _PortalComIndice([{**item, "data": PISO} for item in _itens_em_listas(12, em_b=4)], teto=6)
+
+    with pytest.warns(UserWarning, match=rf"{dia}, na lista 'a' \(8\)"):
+        baixar_dividindo_por_data(portal.busca(), dia, dia)
