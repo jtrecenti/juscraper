@@ -372,6 +372,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 (ver a classe).
 
         Raises:
+            ValidationError: Quando ``id_cnj`` é um número solto inválido; nada é pedido.
             requests.HTTPError: No 401, e com ``str`` em qualquer erro HTTP.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token; na lista, com as falhas anteriores numa nota do erro. Com ``retomada``, o SSO fora do ar
@@ -430,6 +431,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 DataFrame vazio com as colunas da linha encontrada.
 
         Raises:
+            ValidationError: Quando ``id_cnj`` é um número solto inválido; nada é pedido.
             requests.HTTPError: No 401 (token ausente, expirado ou inválido),
                 com as falhas anteriores numa nota do erro.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o

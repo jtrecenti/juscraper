@@ -10,8 +10,8 @@ _Entrada = TypeVar("_Entrada")
 CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
 CNJ_FORMATADO_RE = re.compile(CNJ_FORMATADO)
 
-#: O número de processo como entrada: dígitos e os separadores da máscara (``.``, ``-``, ``/``, espaço).
-_NUMERO_DE_PROCESSO_RE = re.compile(r"[\d.\-/\s]+")
+#: O número de processo como entrada: dígitos ASCII e os separadores da máscara (``.``, ``-``, ``/``, espaço).
+_NUMERO_DE_PROCESSO_RE = re.compile(r"[\d.\-/\s]+", re.ASCII)
 
 
 def numero_de_processo_valido(numero: object, digitos: tuple[int, ...] = (20,)) -> TypeGuard[str]:

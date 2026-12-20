@@ -25,7 +25,9 @@ from pydantic import ValidationError
 import juscraper as jus
 from tests.pdpj._raspador import _mk_scraper as _pdpj
 
-_INVALIDOS = ["123", None, "", "0000000-00.0000.0.00.0000x"]
+_INVALIDOS = ["123", None, "", float("nan"), "0000000-00.0000.0.00.0000x"]
+#: A coluna do número nas linhas: a célula vazia sai ``None``.
+_NA_LINHA = ["123", None, None, None, "0000000-00.0000.0.00.0000x"]
 
 
 def _raspador(sigla: str) -> Any:
@@ -70,7 +72,7 @@ def test_item_invalido_da_colecao_vira_entrada_invalida_sem_pedido(sigla: str, m
 
     assert len(responses.calls) == 0
     assert df["motivo_falha"].tolist() == ["entrada_invalida"] * len(_INVALIDOS)
-    assert df[coluna].tolist() == _INVALIDOS
+    assert df[coluna].tolist() == _NA_LINHA
 
 
 @responses.activate

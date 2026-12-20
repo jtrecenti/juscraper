@@ -25,8 +25,7 @@ from ...schemas import (
     SearchBase,
     SemItemVazio,
 )
-from ...schemas.consulta import RECUSA_ID_CNJ
-from ...schemas.lote import IdsDoLote
+from ...schemas.consulta import IDS_CNJ_DO_LOTE
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import exigir_algum_criterio
 
@@ -119,7 +118,7 @@ class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
 
     id_cnj: Annotated[
         list[Any],
-        IdsDoLote(str, recusa=RECUSA_ID_CNJ),
+        IDS_CNJ_DO_LOTE,
         NumeroDeProcessoConferido(DIGITOS_TJMG),
         ImpressaoNaIdentidade(),
     ]

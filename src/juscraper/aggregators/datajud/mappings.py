@@ -122,11 +122,13 @@ ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
 def alias_do_cnj(numero: str) -> str | None:
     """O alias do índice do CNJ ``numero`` (20 dígitos, com ou sem máscara), pelo segmento e tribunal (``J.TR``).
 
-    ``None`` quando o par não tem alias. O schema recusa o número sem alias
+    ``None`` quando o par não tem alias ou ``numero`` não tem 20 dígitos. O schema recusa o número sem alias
     (:class:`~juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud`),
     e o client agrupa os números pelo alias.
     """
     digitos = "".join(c for c in numero if c.isdigit())
+    if len(digitos) != 20:
+        return None
     return ID_JUSTICA_TRIBUNAL_TO_ALIAS.get((digitos[13], digitos[14:16]))
 
 

@@ -175,7 +175,7 @@ class OutputCpopgPdpj(BaseModel):
     resposta completa da tramitacao.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id: str | None = None
     sigla_tribunal: str | None = None
@@ -194,7 +194,7 @@ class OutputExistePdpj(BaseModel):
     ``motivo_falha``. Com um CNJ so (``str``), o metodo devolve ``bool``.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     existe: bool | None = None
 
     model_config = ConfigDict(extra="allow")
@@ -206,7 +206,7 @@ class OutputDocumentosPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id_documento: str | None = None
     id_codex: int | None = None
@@ -232,7 +232,7 @@ class OutputMovimentosPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     sequencia: int | None = None
     data_hora: str | None = None
@@ -254,7 +254,7 @@ class OutputPartesPdpj(BaseModel):
     ``_raw`` guarda o item completo da resposta.
     """
 
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     polo: str | None = None
     tipo_parte: str | None = None

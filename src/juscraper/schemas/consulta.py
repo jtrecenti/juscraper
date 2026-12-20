@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
+from ..core.celula import celula_vazia
 from ..utils.cnj import numero_de_processo_valido
 from ..utils.pagination import ImpressaoNaIdentidade
 from .lote import IdsDoLote, Recusa
@@ -27,11 +28,13 @@ class NumeroDeProcessoConferido:
     Confere, no valor cru, o número solto (texto) por
     :func:`~juscraper.utils.cnj.numero_de_processo_valido` e, com
     ``na_lista``, também cada item da lista ou da tupla; o inválido levanta
-    ``ValueError``, que o pydantic embrulha em ``ValidationError``. Sem
-    ``na_lista``, os itens da coleção não são conferidos aqui: o laço da
-    consulta faz do inválido a linha ``entrada_invalida``. Vai depois do
-    :class:`~juscraper.schemas.lote.IdsDoLote` no ``Annotated``, para ver o
-    valor antes dele.
+    ``ValueError``, que o pydantic embrulha em ``ValidationError``. O número
+    solto é conferido antes do tipo, que o guarda como lista; os itens, depois
+    dele, já na lista (o conjunto, a ``Series`` e o gerador que o tipo aceita
+    também são conferidos). Sem ``na_lista``, os itens da coleção não são
+    conferidos aqui: o laço da consulta faz do inválido a linha
+    ``entrada_invalida``. Vai depois do :class:`~juscraper.schemas.lote.IdsDoLote`
+    no ``Annotated``, para ver o valor antes dele.
 
     Attributes:
         digitos: Os tamanhos aceitos, depois de tirar a máscara.
@@ -48,33 +51,50 @@ class NumeroDeProcessoConferido:
         return next((marca for marca in campo.metadata if isinstance(marca, NumeroDeProcessoConferido)), None)
 
     def validar(self, valor: object) -> object:
-        """``valor`` como veio; levanta ``ValueError`` com os números inválidos."""
+        """``valor`` como veio; levanta ``ValueError`` se é um número solto inválido."""
         if isinstance(valor, str):
-            itens: list[object] = [valor]
-        elif self.na_lista and isinstance(valor, (list, tuple)):
-            itens = list(valor)
-        else:
-            return valor
-        invalidos = [item for item in itens if not numero_de_processo_valido(item, self.digitos)]
+            self._conferir([valor])
+        return valor
+
+    def validar_itens(self, valor: object) -> object:
+        """``valor`` como o tipo o guardou; levanta ``ValueError`` com os itens inválidos da lista."""
+        if isinstance(valor, list):
+            self._conferir(valor)
+        return valor
+
+    def _conferir(self, numeros: list[object]) -> None:
+        invalidos = [numero for numero in numeros if not numero_de_processo_valido(numero, self.digitos)]
         if invalidos:
             tamanhos = " ou ".join(str(d) for d in self.digitos)
             raise ValueError(
                 f"número de processo inválido: {invalidos!r}. Passe o número com {tamanhos} dígitos, "
                 "com ou sem a máscara, sem letras."
             )
-        return valor
 
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
-        """O schema do tipo, com :meth:`validar` antes."""
-        return core_schema.no_info_before_validator_function(self.validar, handler(source_type))
+        """O schema do tipo, com :meth:`validar` antes e, com ``na_lista``, :meth:`validar_itens` depois."""
+        schema: CoreSchema = core_schema.no_info_before_validator_function(self.validar, handler(source_type))
+        if self.na_lista:
+            schema = core_schema.no_info_after_validator_function(self.validar_itens, schema)
+        return schema
 
 
-RECUSA_ID_CNJ = Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")
-"""A recusa do ``id_cnj`` que não é número nem coleção, a mesma em toda consulta."""
+def _sem_celula_vazia(item: object) -> object:
+    """A célula vazia (``None``, ``NaN``, texto em branco) como ``None``; o resto como veio."""
+    return None if celula_vazia(item) else item
+
+
+IDS_CNJ_DO_LOTE = IdsDoLote(
+    str,
+    recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj"),
+    item=_sem_celula_vazia,
+)
+"""O ``id_cnj`` como lista, a mesma em toda consulta: o ``id_cnj`` que não é número nem coleção levanta
+``TypeError``, e a célula vazia é guardada como ``None``, que a linha ``entrada_invalida`` repete."""
 
 IdCnjDoLote = Annotated[
     list[Any],
-    IdsDoLote(str, recusa=RECUSA_ID_CNJ),
+    IDS_CNJ_DO_LOTE,
     NumeroDeProcessoConferido(),
     ImpressaoNaIdentidade(),
 ]
@@ -102,9 +122,10 @@ class OutputCnjConsultaBase(BaseModel):
     """Colunas minimas do DataFrame de uma consulta CNJ.
 
     ``id_cnj`` identifica qual processo gerou a linha — essencial quando o
-    metodo recebe varios CNJs.
+    metodo recebe varios CNJs. É ``None`` na linha ``entrada_invalida`` da
+    célula vazia.
     """
 
-    id_cnj: str
+    id_cnj: str | None
 
     model_config = ConfigDict(extra="allow")

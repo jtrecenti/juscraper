@@ -10,20 +10,25 @@ número de processo (:data:`_NOMES`) que aceita lista, pela anotação ou por
   levanta ``ValidationError``, e o válido passa;
 - na lista, o campo de lote (``IdsDoLote``) aceita o item inválido, que a
   consulta faz linha ``entrada_invalida`` sem pedido (os testes de contrato de
-  cada tribunal conferem); o campo sem lote (DataJud, que não tem uma linha por
-  número) confere cada item e levanta.
+  cada tribunal conferem), e guarda a célula vazia como ``None``; o campo sem
+  lote (DataJud, que não tem uma linha por número) confere cada item, em toda
+  coleção que o tipo aceita, e levanta.
 
 Antes, nove desses campos não conferiam nada, e o DataJud conferia no client,
 com um aviso, e ignorava o processo.
 """
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Callable, Iterable
 from typing import Any
 
+import pandas as pd
 import pytest
 from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 
+from juscraper.core.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._registro import payload_minimo, resolve, schemas_mapeados
@@ -33,8 +38,11 @@ from tests.schemas.test_filtro_de_lista_sem_item_vazio import _tem_lista
 _NOMES = frozenset({"id_cnj", "numero_processo", "numeros_processo", "processo", "processos"})
 
 _CNJ = "1000000-00.2024.8.26.0100"
-#: Número solto que nenhum campo aceita: vazio, em branco, curto, só letras e com letra junto dos 20 dígitos.
-_INVALIDOS = ("", " ", "123", "abc", f"{_CNJ}x")
+#: Número solto que nenhum campo aceita: vazio, em branco, curto, só letras, com letra junto dos 20 dígitos
+#: e com os 20 dígitos fora do ASCII (de largura cheia), que ``clean_cnj`` guardaria.
+_INVALIDOS = ("", " ", "123", "abc", f"{_CNJ}x", "１０００００００００２０２４８２６０１００")
+#: As coleções que o pydantic aceita como ``list``, além da própria lista.
+_COLECOES: tuple[Callable[[list[Any]], Iterable[Any]], ...] = (list, tuple, set, frozenset, deque, pd.Series, iter)
 
 
 def _e_lote(info: FieldInfo) -> bool:
@@ -102,9 +110,12 @@ def test_numero_solto_invalido_levanta(schema: type[BaseModel], campo: str):
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS)
 def test_item_invalido_da_lista(schema: type[BaseModel], campo: str):
-    for invalido in (*_INVALIDOS, None):
+    for invalido in (*_INVALIDOS, None, float("nan")):
         if _e_lote(schema.model_fields[campo]):
-            assert getattr(_valida(schema, campo, [_CNJ, invalido]), campo) == [_CNJ, invalido]
+            guardado = None if celula_vazia(invalido) else invalido
+            assert getattr(_valida(schema, campo, [_CNJ, invalido]), campo) == [_CNJ, guardado]
         else:
-            with pytest.raises(ValidationError):
-                _valida(schema, campo, [_CNJ, invalido])
+            for colecao in _COLECOES:
+                _valida(schema, campo, colecao([_CNJ]))
+                with pytest.raises(ValidationError):
+                    _valida(schema, campo, colecao([_CNJ, invalido]))
