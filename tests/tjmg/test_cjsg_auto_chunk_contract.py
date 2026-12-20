@@ -37,7 +37,7 @@ from juscraper.courts.tjmg.parse import (
     total_da_busca_categorizada,
     total_de_muitos_resultados,
 )
-from tests._helpers import PortalComTeto, load_sample
+from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
 TETO = 30  # múltiplo das 10 linhas por página: o teto inteiro fica ao alcance
@@ -136,8 +136,7 @@ class _Portal(PortalComTeto):
         return 200, {}, _lista(itens[(pagina - 1) * por_pagina:pagina * por_pagina], len(itens))
 
 
-@pytest.fixture
-def portal(mocker):
+def _portal(mocker):
     estado = _Portal(mocker, download, TETO, HOJE)
     with responses.mock:
         add_form()
@@ -145,6 +144,22 @@ def portal(mocker):
         add_dwr()
         responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)
         yield estado
+
+
+portal = pytest.fixture(_portal, name="portal")
+AUTO_CHUNK = CasoAutoChunk(
+    "tjmg", _portal, "data_julgamento",
+    datas=lambda consulta: (
+        _data(consulta["dataJulgamentoInicial"], date.min), _data(consulta["dataJulgamentoFinal"], date.max)
+    ),
+    janela=(
+        {"data_julgamento_inicio": "2025-01-01", "data_julgamento_fim": "31/12/2025"},
+        sum(acordao.data.year == 2025 for acordao in _acordaos()),
+    ),
+    teto=None,
+    # Cai a lista de repetitivos das janelas de 2025: a busca não chega aos anos anteriores.
+    falha=(lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta, {}, 51),
+)
 
 
 def _ids(blocos: list[str]) -> list[str]:
@@ -183,21 +198,6 @@ def test_busca_recusada_e_dividida_por_data_e_vem_inteira(portal):
     assert sum(str(chamada.request.url).startswith(download.FORM_URL) for chamada in responses.calls) == 1
 
 
-def test_datas_de_quem_chamou_limitam_a_divisao(portal):
-    df = jus.scraper("tjmg").cjsg(
-        "dano moral", data_julgamento_inicio="2025-01-01", data_julgamento_fim="31/12/2025"
-    )
-
-    esperados = [acordao for acordao in _acordaos() if acordao.data.year == 2025]
-    assert len(df) == len(esperados) > TETO
-    assert all(
-        date(2025, 1, 1) <= _data(pedido["dataJulgamentoInicial"], date.min)
-        and _data(pedido["dataJulgamentoFinal"], date.max) <= date(2025, 12, 31)
-        for pedido in portal.pedidos
-    )
-    assert all(data.year == 2025 for data in df["data_julgamento"])
-
-
 def test_muitos_resultados_abaixo_do_teto_medido_tambem_divide(portal):
     """O teto de 5.000 é medido entre os dois lados; a página "muitos resultados" sem lista é partida mesmo abaixo."""
     portal.teto_do_portal = TETO - 5
@@ -229,19 +229,6 @@ def test_dia_acima_do_teto_nao_e_baixado_e_avisa(portal, mocker):
         "Restrinja a busca por outro filtro para alcançá-los."
     ) in mensagens
     assert any(f"as janelas de data_julgamento somaram {len(df)}" in mensagem for mensagem in mensagens)
-
-
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    """As janelas mais recentes são baixadas; a mais antiga cai, e o erro leva as primeiras."""
-    portal.falhar = lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta
-
-    with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
-        jus.scraper("tjmg").cjsg("dano moral")
-
-    assert isinstance(erro.value.__cause__, requests.ConnectionError)
-    assert 0 < len(erro.value.resultado) < len(_acordaos())
-    assert erro.value.resultado["data_julgamento"].min() >= date(2025, 12, 17)
-    assert "Falta o intervalo de 1990-01-01" in str(erro.value)
 
 
 def test_erro_do_banco_numa_janela_vira_coleta_parcial(portal):

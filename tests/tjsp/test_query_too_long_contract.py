@@ -25,7 +25,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts._esaj.cjpg_download import TENTATIVAS_NO_ZERO
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import corpo_enviado, load_sample_bytes, url_enviada
 

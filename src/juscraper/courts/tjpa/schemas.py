@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unicodedata
 from datetime import date
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import ValidationInfo, field_validator, model_validator
 
@@ -17,6 +17,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
 )
 from ...utils.params import ler_data_usuario
 from ...utils.texto import chave_de_comparacao
@@ -88,8 +89,8 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     classe: str | None = None
     assunto: str | None = None
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``_valores_do_catalogo``.
-    origem: list | None = None
-    tipo: list | None = None
+    origem: Annotated[list | None, SemItemVazio] = None
+    tipo: Annotated[list | None, SemItemVazio] = None
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = "datajulgamento"
 

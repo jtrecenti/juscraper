@@ -353,7 +353,8 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             ValueError: Quando uma página pedida passa da 100, a última do
                 teto de 10.000 decisões, ou quando ``relator``, ``classe`` ou
                 ``assunto`` não está na lista do formulário (a API responderia
-                zero decisões sem erro); antes da busca.
+                zero decisões sem erro) ou casa com mais de uma opção dela (sem
+                diferença de caixa, acento e espaços); antes da busca.
             ValidationError: Quando um filtro tem formato inválido (data fora
                 dos formatos aceitos, ``tipo_decisao`` ou ``meio_tramitacao``
                 fora do enum, ``pesquisa`` com mais de 100 caracteres), ou sem
@@ -366,15 +367,18 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada, inclusive depois da divisão por data de
                 ``auto_chunk``. ``resultado`` traz as linhas já lidas, e a
-                mensagem diz as páginas ou o intervalo a pedir de novo. Há
-                decisões que a API não consegue servir: a página que contém
-                uma delas responde HTTP 500 sempre (uma nas 2.000 primeiras decisões de
-                "dano moral", em 18/12/2026).
+                mensagem diz as páginas ou o intervalo a pedir de novo.
+                Também quando duas decisões da mesma página falham (ver
+                ``Avisos``).
 
         Avisos:
             ``UserWarning``: Quando a busca chega ao teto de 10.000 decisões:
                 na primeira divisão por data, ou, com ``auto_chunk=False``,
-                porque a coleta para no teto.
+                porque a coleta para no teto. Também quando a API não serve
+                uma decisão: a página que a contém responde HTTP 500 sempre
+                (uma nas 2.000 primeiras decisões de "dano moral", em 18 e
+                19/12/2026). Essa página vem uma decisão por vez, sem a que
+                falha, e o aviso diz a posição dela na busca.
 
         Returns:
             Uma linha por decisão. Colunas: ``processo`` (o NPU, ou o número

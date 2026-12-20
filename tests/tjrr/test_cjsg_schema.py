@@ -25,3 +25,10 @@ def test_datas_de_julgamento_e_de_publicacao_juntas_levantam():
     """O portal tem um intervalo de datas só; o "Procedimento" diz a que data ele vale."""
     with pytest.raises(ValidationError, match="intervalo de datas so"):
         InputCJSGTJRR(pesquisa="", data_julgamento_inicio="01/06/2025", data_publicacao_fim="30/06/2025")
+
+
+@pytest.mark.parametrize("campo", ["relator", "orgao_julgador"])
+@pytest.mark.parametrize("valor", [[""], ["FULANO", " "], ["FULANO", None]])
+def test_item_vazio_na_lista_e_recusado(campo, valor):
+    with pytest.raises(ValidationError, match=f"{campo} não aceita item vazio"):
+        InputCJSGTJRR(pesquisa="x", **{campo: valor})

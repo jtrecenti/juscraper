@@ -346,7 +346,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return self._buscar_por_fonte("cjsg", pesquisa, paginas, kwargs, super().cjsg)
+        return self._buscar_por_fonte(self._busca_cjsg(), pesquisa, paginas, kwargs)
 
     def cjsg_download(
         self,
@@ -382,7 +382,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte("cjsg", pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
+        return self._baixar_por_fonte(self._busca_cjsg(), pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -575,7 +575,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             schema pydantic e a fonte da verdade dos filtros aceitos.
             :meth:`EsajCjpgScraper.cjpg` — o auto-chunking do eSAJ.
         """
-        return self._buscar_por_fonte("cjpg", pesquisa, paginas, kwargs, super().cjpg)
+        return self._buscar_por_fonte(self._busca_cjpg(), pesquisa, paginas, kwargs)
 
     def cjpg_download(
         self,
@@ -612,7 +612,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte("cjpg", pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
+        return self._baixar_por_fonte(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.

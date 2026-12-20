@@ -141,7 +141,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
     html = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
     pastas: list[Path] = []
 
-    def baixar(**_kwargs):
+    def baixar(*_args, **_kwargs):
         pasta = tmp_path / "cjsg" / f"janela_{len(pastas) + 1}"
         pasta.mkdir(parents=True)
         (pasta / "cjsg_00001.html").write_bytes(html)
@@ -149,7 +149,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
         pastas.append(pasta)
         return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "_cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_baixar", side_effect=baixar)  # cada janela
     falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
@@ -170,7 +170,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
     html = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
     pastas: list[Path] = []
 
-    def baixar(**_kwargs):
+    def baixar(*_args, **_kwargs):
         with pasta_da_chamada(str(tmp_path), "cjsg") as pasta:
             pastas.append(pasta)
             (pasta / "cjsg_00001.html").write_bytes(html)
@@ -178,7 +178,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
                 raise ValueError("captcha na página 2")
             return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "_cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_baixar", side_effect=baixar)  # cada janela
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
@@ -210,7 +210,7 @@ def test_download_do_cjsg_que_falha_mantem_a_pasta_com_as_paginas_gravadas(tmp_p
 def _cjpg_com_falha_no_download(tmp_path, mocker, paginas):
     mocker.patch("time.sleep")
     _registrar_cjpg()
-    mocker.patch("juscraper.courts._esaj.cjpg_download._baixar_pagina", side_effect=OSError("disco cheio"))
+    mocker.patch("juscraper.courts._esaj.cjpg_download._pedir_pagina", side_effect=OSError("disco cheio"))
     with pytest.raises(OSError, match="disco cheio") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=paginas)
     return excecao.value

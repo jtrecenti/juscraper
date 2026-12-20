@@ -371,7 +371,9 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
     """``fonte="ambos"``: o eSAJ volta com uma linha, e a busca no eproc levanta ``exc``."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    monkeypatch.setattr(EsajSearchScraper, "cjsg", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]}))
+    monkeypatch.setattr(
+        EsajSearchScraper, "_executar_busca", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]})
+    )
     monkeypatch.setattr(type(scraper), "_buscar_no_eproc", levantar(exc))
     return sobe_ou(exc, lambda: scraper.cjsg(
         "dano moral", fonte="ambos", data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026",

@@ -146,6 +146,28 @@ ids = comarcas.loc[comarcas["nome"].isin(["Campinas", "Jundiaí"]), "id"].tolist
 tjsp.cjsg("dano moral", comarca=ids)
 ```
 
+### Filtros que aceitam lista
+
+A regra vale para todo filtro que aceita um valor ou uma lista, como os ids
+do eSAJ, os nomes do TJMG e do TJMT ou as siglas do Falcão:
+
+- `None`, a lista vazia (`[]`) e o texto em branco (`""`, `" "`) buscam
+  sem o filtro, como não passar o argumento.
+- Um item vazio na lista levanta `ValidationError` antes de qualquer
+  pedido: texto em branco (`["", "94"]`, `["Apelação Cível", " "]`) ou o
+  valor que falta numa coluna (`None`, `NaN`, `pd.NA`, comum em
+  `df["coluna"].tolist()`). Antes, alguns raspadores descartavam o item e
+  buscavam com menos filtros do que o pedido, ou sem filtro nenhum
+  (`relator=["", ""]`).
+- Onde o filtro aceita também texto separado por vírgula (os ids do eSAJ,
+  `id_orgao_julgador` do PDPJ e os filtros do Falcão), o valor vazio entre
+  vírgulas (`"94,,1"`, `",TRT1"`) também levanta `ValidationError`.
+
+Ficam fora da regra as listas de processos a consultar (`id_cnj` dos
+`cpopg`/`cposg`, `numero_processo` do DataJud) e as colunas de ids dos
+downloads em lote, em que o item inválido vira a linha
+`motivo_falha="entrada_invalida"`, sem recusar o lote.
+
 ### Date Filters
 
 | Parameter | Description |
@@ -1561,15 +1583,23 @@ Each entry gives the measurement date; the portals change without notice.
   (`www.tjpe.jus.br/consultajurisprudenciaweb`) answers every term this way
   (17 and 18/12/2026, also in a browser). `cjsg` uses the new API since then.
 - **A decision the API cannot serve.** A few decisions make the API answer
-  HTTP 500 ("Erro ao processar a consulta.") to every page that contains them
-  (one in the first 2,000 of "dano moral", on 18/12/2026); with 100 per page,
-  the 99 around it are lost as well. After the retries, `cjsg` raises
-  `ColetaParcialError` with the pages already downloaded.
+  HTTP 500 ("Erro ao processar a consulta.") to every page that contains them,
+  also when requested alone (one in the first 2,000 of "dano moral", on 18 and
+  19/12/2026). When a page still fails after the retries, `cjsg` downloads it
+  one decision at a time, leaves out the decision that fails and emits a
+  `UserWarning` with its position in the search (and the date window, if
+  any); the other decisions of the page come as usual, and the collection
+  goes on. A second failing decision in the same page means the API is down:
+  the collection stops with `ColetaParcialError`, with the pages already
+  downloaded. With `retomada`, the folder keeps the page without the skipped
+  decision, and resuming does not warn again.
 - **Filter values outside the form lists return zero.** A `relator` that is
   not in the form list (or only part of the name), or a `classe` or `assunto`
   that is not a CNJ code of the list, makes the API answer zero decisions
   without an error. `cjsg` checks the three against the form lists and raises
-  `ValueError` before searching.
+  `ValueError` before searching. A value that matches more than one entry of
+  the list (ignoring case, accents and spaces) also raises `ValueError`,
+  listing the entries; the value written exactly as one of them picks it.
 
 ### TJDFT `cjsg`
 

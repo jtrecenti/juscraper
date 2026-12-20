@@ -64,7 +64,38 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.timeout(PRAZO_INTEGRACAO))
 
 
+def _bytes_binarios(valor: object) -> bool:
+    """Diz se o valor são bytes que não são texto: fora do UTF-8 ou com caractere de controle além de tab e quebra."""
+    if not isinstance(valor, bytes):
+        return False
+    try:
+        texto = valor.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return any((ord(c) < 32 and c not in "\t\n\r") or ord(c) == 127 for c in texto)
+
+
+def pytest_make_parametrize_id(val, argname):
+    """Reprova a coleta do módulo que tiraria o id de parametrização de bytes binários.
+
+    Regra: ``docs/_dev/testes.md`` > **Ids de parametrização estáveis**.
+    """
+    if _bytes_binarios(val):
+        raise ValueError(
+            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
+            "coletas quando gerados nela: dê um id legível com ids= ou pytest.param(id=...) "
+            "(docs/_dev/testes.md > Ids de parametrização estáveis)."
+        )
+
+
 _BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
+_ESCOPOS_BLOQUEADOS = pytest.StashKey[set[str]]()
+
+
+def _escopo_anti_bot(item: pytest.Item) -> str | None:
+    """Identificador do nó mais externo (módulo, classe ou função) que aplica ``anti_bot`` a ``item``."""
+    nos = [no for no, _ in item.iter_markers_with_node("anti_bot")]
+    return nos[-1].nodeid if nos else None
 
 
 def _so_bloqueio(erro: BaseException) -> bool:
@@ -72,6 +103,19 @@ def _so_bloqueio(erro: BaseException) -> bool:
     if isinstance(erro, ColetaParcialError):
         return bool(erro.falhas) and all(isinstance(excecao, _BLOQUEIOS) for _, _, excecao in erro.falhas)
     return isinstance(erro, _BLOQUEIOS)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Pula com xfail o resto da classe ou do módulo ``anti_bot`` depois do primeiro bloqueio.
+
+    Roda antes do setup das fixtures (``tryfirst=True``) para que os testes
+    seguintes do mesmo backend bloqueado não façam novos pedidos HTTP que
+    estendam o bloqueio do WAF.
+    """
+    escopo = _escopo_anti_bot(item)
+    if escopo is not None and escopo in item.config.stash.get(_ESCOPOS_BLOQUEADOS, set()):
+        pytest.xfail("bloqueio anti-bot em teste anterior do mesmo escopo — pulado sem nova requisição")
 
 
 @pytest.hookimpl(wrapper=True)
@@ -89,18 +133,23 @@ def pytest_runtest_makereport(item, call):
     xfail em vez de vermelho. Vale também no ``setup``, onde chega o bloqueio
     de uma busca compartilhada por fixture, e no ``ColetaParcialError`` em que
     toda entrada de ``falhas`` é bloqueio: a busca de várias páginas
-    bloqueada depois da primeira, como no TJRO. Qualquer outra exceção continua falhando
+    bloqueada depois da primeira, como no TJRO. O primeiro bloqueio marca o
+    escopo que carrega ``anti_bot`` (classe ou módulo), para que
+    :func:`pytest_runtest_setup` dê xfail nos testes seguintes sem novos
+    pedidos HTTP. Qualquer outra exceção continua falhando
     normalmente, preservando o sinal de regressão real (parser quebrado, schema
     rejeitando input antes válido, coluna renomeada). De IP residencial, sem
     bloqueio, o teste passa de forma limpa. Ver issue #292.
     """
     report = yield
+    escopo = _escopo_anti_bot(item)
     if (
         report.when in ("setup", "call")
         and call.excinfo is not None
-        and item.get_closest_marker("anti_bot") is not None
+        and escopo is not None
         and _so_bloqueio(call.excinfo.value)
     ):
+        item.config.stash.setdefault(_ESCOPOS_BLOQUEADOS, set()).add(escopo)
         report.outcome = "skipped"
         report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare, WAF) — falha ambiental, não regressão"
     return report

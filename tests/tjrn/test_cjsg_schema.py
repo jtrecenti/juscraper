@@ -122,3 +122,10 @@ def test_tjrn_recusa_termo_com_palavra_que_o_portal_nao_ignora(pesquisa):
 )
 def test_tjrn_aceita_termo_na_ementa_de_quem_tem(pesquisa, filtros):
     InputCJSGTJRN(pesquisa=pesquisa, **filtros)
+
+
+@pytest.mark.parametrize("campo", ["classe", "orgao_julgador", "relator", "colegiado"])
+@pytest.mark.parametrize("valor", ["", " "])
+def test_nome_em_branco_e_sem_filtro(campo, valor):
+    """O download mandava ``" "`` como a lista ``[" "]``, um filtro por nome em branco."""
+    assert getattr(InputCJSGTJRN(pesquisa="x", **{campo: valor}), campo) is None

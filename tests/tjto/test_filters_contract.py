@@ -105,7 +105,7 @@ def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
     assert df["processo"].notna().all()
 
 
-# --- Auto-fill de data parcial (TJTO não passa por run_auto_chunk) -----------
+# --- Auto-fill de data parcial (TJTO não passa por dividir_em_janelas) -----------
 # Refs bug TJSP cjpg: o pipeline canônico (``apply_input_pipeline_search``)
 # autopreenche a data faltante para que backends sem auto-chunk (como TJTO
 # cjpg) também recebam ambas as datas.

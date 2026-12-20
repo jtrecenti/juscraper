@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import urlencode
 
 import pandas as pd
@@ -61,6 +61,7 @@ from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
 from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import MOTIVO_RESPOSTA_VAZIA, SEGUNDA_RODADA_JA_PEDIU, consultar_em_duas_rodadas, id_do_portal_valido
+from .schemas import TIPOS_MODAL, TipoModal
 
 if TYPE_CHECKING:
     from .schemas import AcordaoComModais
@@ -68,10 +69,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger("juscraper.stm")
 
 MODAL_URL = BASE_URL.replace("consulta.php", "modal_jurisprudencia.php")
-
-TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
-TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
-"""Os modais do acórdão, na ordem dos botões do portal: referência legislativa, notas e indexação (tesauro)."""
 
 COLUNAS_MODAIS = ["id_documento", "tipo", "texto", "html", "vazio", "motivo_falha"]
 

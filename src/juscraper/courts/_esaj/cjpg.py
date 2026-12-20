@@ -7,22 +7,21 @@ schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
 """
 from __future__ import annotations
 
-import functools
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 import numpy as np
 import pandas as pd
 
-from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
-from ...utils.params import apply_input_pipeline_search, sem_repetidos, validate_intervalo_datas
-from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
+from ...utils.params import apply_input_pipeline_search, sem_repetidos
+from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
+from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj, baixar_entrada
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
-from .retomada import baixar_no_esaj, ler_pasta_do_esaj
+from .retomada import ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
 
@@ -92,9 +91,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
     # --- cjpg -----------------------------------------------------------
     # A orquestracao (probe count_only -> auto-chunk -> download -> parse)
     # e compartilhada com ``cjsg`` via ``EsajSearchScraper._run_search``
-    # (Template Method, #205). Os internals de download/parse
-    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram em
-    # ``_run_search`` como hooks resolvidos por nome.
+    # (Template Method, #205). Os ganchos privados de download/parse
+    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram nele pela
+    # ``BuscaDoEsaj`` de :meth:`_busca_cjpg`.
 
     # Mesmas overloads de ``EsajSearchScraper.cjsg``, pelo ``count_only``.
     @overload
@@ -144,7 +143,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse`, pelos ganchos
-        privados da família (``_cjpg_download`` e ``_cjpg_parse``), e remove
+        privados da família (``_cjpg_baixar`` e ``_cjpg_parse``), e remove
         o diretório temporário antes de retornar. Cada decisão
         (``cd_documento``) sai uma vez só, ainda que o portal a liste em mais
         de uma página. Sem ``paginas``, as decisões distintas são comparadas
@@ -286,83 +285,42 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        return self._run_search(
+        return self._run_search(self._busca_cjpg(), pesquisa=pesquisa, paginas=paginas, kwargs=kwargs)
+
+    def _busca_cjpg(self) -> BuscaDoEsaj:
+        """O ``cjpg`` para o :meth:`_run_search`, pelos ganchos privados da família."""
+        return BuscaDoEsaj(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
             dedup_key=CHAVE_DA_DECISAO,
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-        )
-
-    def _cjpg_count_only(
-        self,
-        pesquisa: str,
-        paginas: int | np.integer | list | range | None,
-        **kwargs: Any,
-    ) -> int:
-        """Probe leve para ``cjpg(count_only=True)`` — refs #92.
-
-        Faz o GET inicial por janela, extrai ``n_results`` via
-        :func:`cjpg_n_results` e retorna a soma. ``paginas`` é ignorado.
-
-        Multi-janela: se o intervalo ``data_julgamento_*`` excede 1 ano
-        e ``auto_chunk=True``, itera janelas disjuntas via
-        :func:`iter_date_windows`. ``auto_chunk=False`` + janela > 1 ano
-        levanta :class:`ValueError` (consistencia com caminho normal).
-
-        **Fail-fast no auto-chunk**: o caminho normal (:func:`run_auto_chunk`)
-        tenta todas as janelas e levanta
-        :class:`~juscraper.core.exceptions.ColetaParcialError` com o parcial;
-        este probe usa ``sum()``, e a primeira janela que falha aborta a
-        iteracao. Contagem parcial nao tem uso, entao nao vale carrega-la.
-        """
-        if paginas is not None:
-            avisar(
-                "paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).",
-                UserWarning,
-            )
-
-        inp = apply_input_pipeline_search(
-            self.INPUT_CJPG,
-            f"{type(self).__name__}.cjpg(count_only=True)",
-            pesquisa=pesquisa,
-            paginas=None,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
+            baixar=self._cjpg_baixar,
+            parse=self._cjpg_parse,
+            contar=self._cjpg_count_only,
             nullable_pesquisa=True,
-            max_dias=None,
-            origem_mensagem="O eSAJ",
         )
-        auto_chunk = inp.auto_chunk
-        di = inp.data_julgamento_inicio
-        df_ = inp.data_julgamento_fim
 
-        if not auto_chunk:
-            validate_intervalo_datas(
-                di, df_, max_anos=ESAJ_JANELA_ANOS, rotulo="data_julgamento", origem="O eSAJ",
-            )
+    def _cjpg_count_only(self, inp: InputCJPGEsaj) -> int:
+        """Probe leve de uma janela para ``cjpg(count_only=True)`` — refs #92.
 
-        def _probe(win_i: str | None, win_f: str | None) -> int:
-            r0 = fetch_cjpg_first_page(
-                pesquisa=inp.pesquisa,
-                session=self.session,
-                u_base=self.BASE_URL,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                vara=inp.vara,
-                relator=inp.relator,
-                id_processo=inp.id_processo,
-                data_inicio=win_i,
-                data_fim=win_f,
-                tentativas_no_zero=inp.tentativas_no_zero,
-            )
-            return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
-
-        if not auto_chunk or di is None or df_ is None:
-            return _probe(di, df_)
-
-        return somar_contagens_por_janela(_probe, di, df_)
+        Faz o GET inicial da janela em ``inp`` e extrai o total via
+        :func:`cjpg_n_results`. A validação e a divisão em janelas ficam em
+        :func:`~juscraper.courts._esaj.janelas.dividir_em_janelas` e
+        :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
+        """
+        r0 = fetch_cjpg_first_page(
+            pesquisa=inp.pesquisa,
+            session=self.session,
+            u_base=self.BASE_URL,
+            classe=inp.classe,
+            assunto=inp.assunto,
+            vara=inp.vara,
+            relator=inp.relator,
+            id_processo=inp.id_processo,
+            data_inicio=inp.data_julgamento_inicio,
+            data_fim=inp.data_julgamento_fim,
+            tentativas_no_zero=inp.tentativas_no_zero,
+        )
+        return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
     def cjpg_download(
         self,
@@ -411,7 +369,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
-        """O :meth:`cjpg_download` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
+        """O :meth:`cjpg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -424,12 +382,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             origem_mensagem="O eSAJ",
         )
 
-        return baixar_no_esaj(
-            inp,
-            tribunal=self.tribunal_name,
-            metodo="cjpg",
-            baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
-        )
+        return baixar_entrada(self._busca_cjpg(), inp, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""

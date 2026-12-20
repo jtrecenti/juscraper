@@ -109,7 +109,7 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     """Build the JSON payload for the TJRO CJSG search API.
 
     Public parameters use canonical names (``relator``, ``classe``); the
-    backend Elasticsearch field names (``ds_nome``, ``ds_classe_judicial``)
+    backend Elasticsearch field names (``ds_nome``, ``ds_classe_judicial.raw``)
     are an internal detail of the JURIS API and stay unchanged. Filtro vazio
     (``None``, ``""`` ou lista vazia) fica fora de ``fields``.
 
@@ -132,7 +132,9 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     if inp.orgao_julgador_colegiado:
         fields["id_orgao_julgador_colegiado"] = str(inp.orgao_julgador_colegiado)
     if inp.classe:
-        fields["ds_classe_judicial"] = inp.classe
+        # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
+        # O schema já a deixou como o índice a guarda.
+        fields["ds_classe_judicial.raw"] = inp.classe
     if inp.data_julgamento_inicio:
         fields["dtjulgamento_inicio"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:

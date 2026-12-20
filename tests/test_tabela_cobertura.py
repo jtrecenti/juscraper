@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._helpers import classe_da_sigla
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -109,6 +110,17 @@ class _Exemplos:
 )
 def test_e_stub(nome, esperado):
     assert tabela_cobertura.e_stub(getattr(_Exemplos, nome)) is esperado
+
+
+def test_auxiliares_existem():
+    """Nome da lista única de auxiliares que nenhum raspador registrado implementa (fora stub) sai da lista."""
+    raspadores = [classe_da_sigla(sigla) for sigla in tabela_cobertura.REGISTRO]
+    sobram = {
+        nome
+        for nome in tabela_cobertura.AUXILIARES
+        if not any((m := getattr(r, nome, None)) is not None and not tabela_cobertura.e_stub(m) for r in raspadores)
+    }
+    assert not sobram, f"AUXILIARES cita métodos que nenhum raspador tem (remover): {sorted(sobram)}"
 
 
 def test_heranca_e_stubs_na_cobertura():

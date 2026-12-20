@@ -6,7 +6,7 @@ com ``extra="forbid"`` herdado de :class:`SearchBase`.
 """
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import field_validator
 
@@ -18,6 +18,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
     TamanhoPagina,
 )
 
@@ -40,12 +41,12 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     numero_recurso: str | None = None
-    orgaos: list | None = None
+    orgaos: Annotated[list | None, SemItemVazio] = None
     # O GraphQL tipa ``relatores`` como ``[String]`` e compara com o nome do
     # relator, como a coluna ``relator`` o traz; o id do relator devolve 0
     # resultados sem erro (17/12/2026).
-    relatores: list[str] | None = None
-    classe: list | None = None
+    relatores: Annotated[list[str] | None, SemItemVazio] = None
+    classe: Annotated[list | None, SemItemVazio] = None
     segundo_grau: bool = True
     turmas_recursais: bool = True
     tipo_acordaos: bool = True

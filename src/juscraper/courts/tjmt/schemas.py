@@ -18,6 +18,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
     TamanhoPagina,
 )
 from ...utils.texto import sem_acento
@@ -68,8 +69,8 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     maiúsculas, e a API só casa o nome exato. ``classe`` vai como
     ``fqTipoProcesso``, a faceta de classe do portal (#493), e aceita também
     uma lista de nomes, que a API soma. O modelo recusa nome só com dígitos,
-    nome com vírgula (salvo o de dentro da lista de classes) e lista de
-    classes sem nomes. ``tipo_processo`` aceita ``"Criminal"``, ``"Civel"``
+    nome com vírgula (salvo o de dentro da lista de classes) e item vazio na
+    lista de classes. ``tipo_processo`` aceita ``"Criminal"``, ``"Civel"``
     ou ``"Cível"``, e ``tamanho_pagina`` vai até :data:`MAX_RESULTS`.
 
     ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de publicação
@@ -86,7 +87,7 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     relator: str | None = None
     orgao_julgador: str | None = None
     tipo_processo: TipoProcesso | None = None
-    classe: str | list[str] | None = None
+    classe: Annotated[str | list[str] | None, SemItemVazio] = None
     thesaurus: bool = False
     tamanho_pagina: Annotated[TamanhoPagina, Field(le=MAX_RESULTS)] = 10
 
@@ -114,12 +115,13 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     @field_validator("classe")
     @classmethod
     def _classes(cls, valor: str | list[str] | None) -> str | list[str] | None:
-        """Recusa classe em texto com vírgula, nome só com dígitos e lista sem nomes.
+        """Recusa classe em texto com vírgula e nome só com dígitos.
 
         Medido em 16/11/2026: a API parte ``fqTipoProcesso`` na vírgula e
         soma as classes. Numa string, a vírgula tanto pode ser do nome quanto
         de uma lista escrita como texto, que devolveria busca vazia; por isso
-        só a lista aceita nome com vírgula.
+        só a lista aceita nome com vírgula. O texto em branco e o item vazio da
+        lista, :data:`SemItemVazio` já tratou.
         """
         if isinstance(valor, str):
             if "," in valor:
@@ -132,8 +134,6 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         elif valor is not None:
             for nome in valor:
                 _recusar_identificador(nome, "classe")
-            if not any(normalizar_nome(nome) for nome in valor):
-                raise ValueError("classe recebeu uma lista sem nomes; use None para não filtrar.")
         return valor
 
     @field_validator("tipo_processo", mode="before")
