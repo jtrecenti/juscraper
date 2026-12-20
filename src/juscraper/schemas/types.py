@@ -23,6 +23,10 @@ Tipos disponiveis:
 - :data:`SemItemVazio` — marca de ``Annotated`` para o filtro que aceita lista
   e não é id (nomes, siglas, códigos de domínio próprio): recusa item vazio na
   lista e faz do texto solto em branco "sem filtro" (:func:`_sem_item_vazio`).
+- :data:`NomeOuLista` — filtro de nomes (ou de valores de um catálogo) que aceita
+  vários: um nome ou uma lista, guardado como ``list[str] | None``, com a regra
+  de :data:`SemItemVazio`. O download leva os nomes ao valor do portal por
+  :class:`~juscraper.utils.opcoes.Opcoes`.
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
   proprio declara o seu ``Literal`` (STM: ``"numero"``).
@@ -149,6 +153,24 @@ SemItemVazio = WrapValidator(_sem_item_vazio)
 
 Vai por último no ``Annotated``, para envolver os outros validadores do campo:
 vê o valor cru antes deles e a lista validada depois.
+"""
+
+
+def _nome_vira_lista(valor: object) -> object:
+    """Um nome solto vira lista; o nome em branco e o item vazio, :data:`SemItemVazio` já tratou."""
+    return [valor] if isinstance(valor, str) else valor
+
+
+NomeOuLista = Annotated[
+    list[str] | None,
+    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
+    SemItemVazio,
+]
+"""Um nome ou uma lista de nomes: ``relator="Fulano"`` e ``relator=["Fulano", "Beltrano"]``.
+
+Guardado como lista; o nome em branco é filtro ausente, e o item vazio na
+lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
+**Filtros pelo nome da opção**.
 """
 InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
 TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]

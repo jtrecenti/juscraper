@@ -110,7 +110,7 @@ def test_cjsg_filtro_fora_da_lista_levanta_antes_da_busca(tjpe, filtro, valor, u
     """Fora da lista do formulário, a API responde zero sem erro (18/12/2026): o raspador levanta antes."""
     registrar_catalogo(url)
 
-    with pytest.raises(ValueError, match=f"{filtro}=.*não está na lista"):
+    with pytest.raises(ValueError, match=f"TJPE cjsg: {filtro} '{valor}' não está na lista de .* do formulário"):
         tjpe.cjsg("dano moral", paginas=1, **{filtro: valor})
     assert not chamadas_para(SEARCH_URL)
 
@@ -127,7 +127,7 @@ def test_cjsg_relator_que_casa_com_dois_da_lista_levanta(tjpe):
     )
     registrar_busca(sample("no_results"))
 
-    ambiguo = r"relator='jose silva' casa com mais de uma opção.*\['José Silva', 'JOSE SILVA'\]"
+    ambiguo = r"relator 'jose silva' casa com mais de uma opção.*\['JOSE SILVA', 'José Silva'\]"
     with pytest.raises(ValueError, match=ambiguo):
         tjpe.cjsg("dano moral", paginas=1, relator="jose silva")
     assert not chamadas_para(SEARCH_URL)

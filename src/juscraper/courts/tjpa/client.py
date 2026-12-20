@@ -65,14 +65,17 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 * ``orgao_julgador_colegiado`` (str | None): Órgão colegiado.
                 * ``classe`` (str | None): Classe processual.
                 * ``assunto`` (str | None): Assunto.
-                * ``origem`` (list | None): Lista de origens: ``"tribunal de justiça do
-                  estado do pará"`` (default) e ``"turmas recursais dos juizados
-                  especiais"``.
-                * ``tipo`` (list | None): Lista de tipos de decisão: ``"acórdão"`` e
-                  ``"decisão monocrática"`` (default: os dois). Em ``origem`` e
-                  ``tipo``, maiúsculas não importam, mas o portal devolve 0
-                  resultados para o valor sem acento ou fora da lista, e o
-                  juscraper levanta ``ValidationError`` antes do pedido.
+                * ``origem`` (str | list[str] | None): Uma origem ou lista delas:
+                  ``"tribunal de justiça do estado do pará"`` (default) e
+                  ``"turmas recursais dos juizados especiais"``.
+                * ``tipo`` (str | list[str] | None): Um tipo de decisão ou lista
+                  deles: ``"acórdão"`` e ``"decisão monocrática"`` (default: os
+                  dois). Em ``origem`` e ``tipo``, o valor casa com o do catálogo
+                  sem diferença de acento, caixa e espaços (``"acordao"`` vale
+                  ``"acórdão"``) e vai ao portal como o catálogo o escreve, porque
+                  o portal devolve 0 resultados para o valor sem acento; o valor
+                  fora do catálogo levanta ``ValidationError`` antes do pedido,
+                  com os mais parecidos.
                 * ``sort_by`` (SortBy): ``"datajulgamento"`` (default), ``"datapublicacao"``
                   ou ``"relevancia"``. O índice do portal tem decisões com data
                   de julgamento impossível, como o ano 8201 ou 2106 (observado

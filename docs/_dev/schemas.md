@@ -90,7 +90,7 @@ O aviso sobre a entrada segue a mesma regra: a combinação aceita, mas sem efei
 
 Ficam fora do schema, cada um com o motivo:
 
-- **Resposta do portal:** envelope com erro, opção que o formulário não tem, nome ambíguo entre as opções lidas (TRF3), o teto de páginas da paginação (`recusar_alem_do_teto`) e o limite de registros por busca da API do STF. São erros da resposta ou do portal, não da entrada.
+- **Resposta do portal:** envelope com erro, opção que o formulário não tem, nome fora das opções lidas ou ambíguo entre elas (seção **Filtros pelo nome da opção**), o teto de páginas da paginação (`recusar_alem_do_teto`) e o limite de registros por busca da API do STF. São erros da resposta ou do portal, não da entrada.
 - **Argumento que o método não aceita:** `TypeError` de nome desconhecido com dica de onde o argumento vale, como `incluir_corte_idh` em `TJPRScraper.cjsg_download`, `diretorio` em `FalcaoScraper.listar_decisoes` e `recusar_kwargs_sem_efeito`. Segue a regra do kwarg desconhecido.
 - **Argumento sem schema:** construtor (`timeout`, `max_captcha_*`, `politica`), setter (`TJSPScraper.set_method`), método de parse (`htmls` e `id_cnj_list` do mesmo tamanho, `incluir_corte_idh` em `TJPRScraper.cjsg_parse`, que chama a mesma função do validator do schema), catálogo sem schema (`tribunal` dos catálogos do TSE, `tree_key` das árvores do eSAJ).
 - **Estado do raspador ou do disco:** checkpoint gravado com a busca dividida no Falcão, `retomada` com `diretorio` no Falcão (o `diretorio` é destino do download, fora do schema, como o `session=`).
@@ -119,7 +119,7 @@ O filtro que aceita um valor ou uma lista segue uma convenção só, que `docs/a
 - `None`, `[]` e o texto solto em branco (`""`, `" "`) são "sem filtro" e saem do schema como `None`.
 - O item vazio na lista (texto em branco, `None`, `NaN`, `pd.NA`, por `celula_vazia` de `core/celula.py`) levanta `ValidationError` no schema. O download não descarta item vazio (`if nome`, `if id_.strip()`) e confia no `inp`.
 - Onde o campo aceita texto separado por vírgula, que o raspador ou o backend parte em itens, o valor vazio entre vírgulas (`"94,,1"`, `",TRT1"`) também é recusado: `IdFiltro` e os filtros do Falcão.
-- O id usa `IdFiltro` (`schemas/types.py`), que monta o CSV: os do eSAJ e o `id_orgao_julgador` do PDPJ. O filtro que não é id (nome, sigla, código de domínio próprio) declara `Annotated[<tipo>, SemItemVazio]`, com o `SemItemVazio` por último no `Annotated`: é um `WrapValidator`, que vê o valor cru antes dos outros validadores do campo e confere de novo a lista validada (o pydantic também a monta de `set` e de gerador). Usam-no TJMG (`NomesDoFormulario`), TJMT `classe`, TJPA `origem` e `tipo`, STF `classe`, Falcão, TJBA, TJRO, TJRR e DataJud `assunto`, `tipos_movimentacao` e `movimentos_codigo`. O `SemItemVazio` não monta CSV: nome pode ter vírgula, e cada raspador a trata do seu jeito (o TJMT a troca por U+FF0C).
+- O id usa `IdFiltro` (`schemas/types.py`), que monta o CSV: os do eSAJ e o `id_orgao_julgador` do PDPJ. O filtro que não é id (nome, sigla, código de domínio próprio) declara `Annotated[<tipo>, SemItemVazio]`, com o `SemItemVazio` por último no `Annotated`: é um `WrapValidator`, que vê o valor cru antes dos outros validadores do campo e confere de novo a lista validada (o pydantic também a monta de `set` e de gerador). Usam-no `NomeOuLista` (TJMG, TJRR `relator`, TJPA `origem` e `tipo`, TJBA `relatores` e DataJud `tipos_movimentacao`; seção **Filtros pelo nome da opção**), TJMT `classe`, STF `classe`, Falcão, TJBA `orgaos` e `classe`, TJRO, TJRR `orgao_julgador` e DataJud `assunto` e `movimentos_codigo`. O `SemItemVazio` não monta CSV: nome pode ter vírgula, e cada raspador a trata do seu jeito (o TJMT a troca por U+FF0C).
 
 Pronto, para cada filtro de lista novo:
 
@@ -131,9 +131,57 @@ Pronto, para cada filtro de lista novo:
 Limites conhecidos:
 
 - **Filtro só de texto, sem lista:** o texto em branco segue cada raspador e está fora da guarda. É "sem filtro" no TJRS (códigos), no TJRN (`classe`, `orgao_julgador`, `relator`, `colegiado`, que o download manda como lista de um nome), no TJRO (`classe`), no `relator`, `orgao_julgador` e `tipo_processo` do TJMT, e nos filtros de nome do TJES (`relator`, `orgao_julgador`, `classe`, `assunto`, `jurisdicao` e `comarca`, que saem aparados); nos demais, vai ao portal como veio. Uniformizar pediria tocar todo filtro de texto do repositório, e o efeito de `" "` em cada portal não foi medido.
-- **Campo só de lista** (TJBA, TJRO, TJRR, TJPA e DataJud): o `SemItemVazio` não sabe se o campo aceita texto e devolve `None` para o texto solto em branco, que o tipo recusaria; o texto com conteúdo continua recusado pelo tipo.
+- **Campo só de lista** (os ids e códigos de `SO_LISTA` em `tests/test_filtros_pelo_nome_gates.py`: TJBA `orgaos` e `classe`, TJRO, TJRR `orgao_julgador` e DataJud `assunto` e `movimentos_codigo`): o `SemItemVazio` não sabe se o campo aceita texto e devolve `None` para o texto solto em branco, que o tipo recusaria; o texto com conteúdo continua recusado pelo tipo.
 - **Fora da convenção por desenho:** `paginas` (seleção de páginas, com contrato próprio em `PaginasMixin`) e STM `tipos` do `baixar_modais` (quais modais baixar, em que `None` são os três e `[]` levanta `ValidationError`, porque não pediria modal nenhum) recusam o item vazio pelo tipo (`Literal` ou inteiro), com a mensagem do pydantic, sem `SemItemVazio`.
 - **Listas de processos e de ids de lote:** os campos de `IdsDoLote` fazem do item vazio a linha `entrada_invalida`, sem recusar o lote (seção **Registro, paridade e wiring**); o `id_cnj` dos `cpopg`/`cposg` e o `numero_processo` do DataJud seguem a seção **Números de processo nas consultas**.
+
+## Filtros pelo nome da opção
+
+A área são os filtros que recebem o nome de uma opção do formulário do portal ou de um catálogo (o relator, a classe, o órgão, o valor de um catálogo fixo) e mandam ao portal o valor dela (o código, o bean, o nome como o portal o escreve); com eles, o tipo de entrada dos filtros de nomes e a regra de uma data só, do portal que tem um intervalo de datas e um seletor de qual data ele filtra. A área está fechada (20/12/2026); mudança nela confere a lista abaixo.
+
+O levantamento que motivou o fechamento, em 20/12/2026 (`main` em `184047bb`, antes da mudança), por `grep` de `chave_de_comparacao`, `difflib`, `valores_da_lista`, dos campos de lista dos schemas e das comparações de `data_julgamento_*` com `data_publicacao_*` em `courts/` e `aggregators/`:
+
+| Filtro | Opções | Antes | Agora |
+| --- | --- | --- | --- |
+| TJRR `relator` | as três listas de relatores do formulário (bean) | `valores_da_lista` (`utils/texto.py`); só lista; dois nomes de mesma chave levantavam, salvo o nome exato; o desconhecido listava todos os nomes | `NomeOuLista`; `Opcoes.valores`; os de mesma chave vão juntos |
+| TJRR `classe` | "Espécie de Recurso" do formulário | `valores_da_lista(...)[0]` | `Opcoes.valor` (o portal aceita uma) |
+| TJMG `orgao_julgador`, `relator`, `classe`, `assunto` | caixas do formulário | `_opcao` e `_codigos` próprios, com `difflib`; o último nível do assunto num índice à parte | `Opcoes.valores`; o último nível do assunto é atalho; o relator sem o sufixo do juiz de direito é apelido |
+| TRF3 `orgao_julgador` | dropdown da aba (rótulo e nome indexado) | comparação própria; o texto fora do dropdown ia como veio | `Opcoes.procurar`, com a chave do órgão; o texto fora segue como veio |
+| TRF3 `sistema_interamericano` | dropdown da aba | trecho próprio; o desconhecido listava todas as opções com o ID | `Opcoes.valor` com `por_trecho` |
+| TJPA `origem`, `tipo` | catálogo fixo (`ORIGENS`, `TIPOS`) | `_valores_do_catalogo` no schema; só lista; o valor sem acento levantava com o valor com acento | `NomeOuLista`; `Opcoes.valores` no schema; o valor sem acento vai como o catálogo o escreve |
+| TJPE `relator`, `classe`, `assunto` | listas do formulário (um `GET` por filtro) | `valores_da_lista(...)[0]` | `Opcoes.valor` (a API aceita um) |
+| DataJud `tipos_movimentacao` | `TIPOS_MOVIMENTACAO` | igualdade exata no schema; só lista | `NomeOuLista`; `Opcoes.valores` no schema |
+| TJBA `relatores` | nenhuma lida (o portal compara o nome exato) | só lista | `NomeOuLista` (limite abaixo) |
+| Uma data só: TJRR e TRF3 | | `_um_intervalo_de_datas` (TJRR) e o começo de `_combinacoes_do_formulario` (TRF3), com mensagens diferentes; `_consultar_janela` (`tests/_helpers.py`) descobria a regra pelo `ValidationError` | `UmaDataSoMixin`; o teste de release lê a herança |
+
+Estado-alvo:
+
+1. **Tipo.** O filtro de nomes, ou de valores de um catálogo, que aceita vários declara `NomeOuLista` (`schemas/types.py`): um nome ou uma lista, guardado como `list[str] | None`, com a regra de `SemItemVazio` (seção **Item vazio e texto em branco nos filtros de lista**): `relator="Fulano"` vale `["Fulano"]` em todo tribunal. O filtro que o portal aceita com um valor só fica `str`. Confere: `test_filtro_de_lista_aceita_um_nome_solto` (`tests/test_filtros_pelo_nome_gates.py`), em que o campo de lista com `SemItemVazio` sem texto solto (ids, códigos, valores de domínio) fica em `SO_LISTA`, com o motivo.
+2. **Resolvedor.** O nome vai ao valor da opção por `Opcoes` (`utils/opcoes.py`), com uma regra só:
+   - casa pela `chave_de_comparacao`: sem acento, sem caixa e com os espaços juntados;
+   - o nome ou um apelido da opção (`Opcao.apelidos`) leva todas as opções com a mesma chave (as grafias "Responsabilidade Fiscal" e "Responsabilidade fiscal" do TJMG vão juntas);
+   - o atalho (`Opcao.atalhos`, o último nível do caminho do assunto do TJMG) ou o trecho (`por_trecho`, o caso do TRF3) vale quando alcança um nome só; com nomes diferentes, levanta `ValueError` com eles e manda passar o nome inteiro;
+   - no filtro de valor único (`Opcoes.valor`), o nome que casa com opções de valores diferentes levanta, salvo quando é exatamente o nome de uma delas; a opção repetida na lista, com o mesmo valor, não é ambígua;
+   - no filtro de vários valores (`Opcoes.valores`), a opção alcançada por dois nomes vai uma vez, e os nomes desconhecidos saem todos numa mensagem;
+   - o nome desconhecido levanta `ValueError` com os nomes mais parecidos (`SUGESTOES`, pela semelhança com o nome inteiro ou com um trecho dele de tantas palavras quantas as digitadas; nenhum para o nome vazio), e a `dica` do filtro diz o que fazer com o valor fora da lista; com `com_valor`, as mensagens mostram o valor ao lado do nome, quando ele também vale como entrada (o ID do Sistema Interamericano do TRF3, cuja `dica` lista as 12 opções com o ID, como antes).
+   Confere: `tests/utils/test_opcoes.py`.
+3. **Antes do pedido caro.** As opções são lidas antes de qualquer pedido que custa: no TJMG, o formulário antes do captcha; no TJRR, o formulário antes do AJAX dos relatores; com catálogo fixo, no schema (TJPA, DataJud). Confere: `test_nome_fora_do_formulario_levanta_antes_do_captcha` (TJMG), `test_classe_desconhecida_levanta_antes_da_busca` e `test_cjsg_relator_unknown_name_raises_value_error` (TJRR), `test_cjsg_filtro_fora_da_lista_levanta_antes_da_busca` (TJPE), `test_cjsg_tipo_e_origem_fora_do_catalogo_levantam` (TJPA) e `test_cjsg_sistema_interamericano_nome_sem_opcao_unica_levanta_sem_buscar` (TRF3).
+4. **Mensagem única.** `<rótulo>: <filtro> '<nome>' não está <onde> (<n> opções). Os nomes mais parecidos: [...]` e `<rótulo>: <filtro> '<nome>' casa com mais de uma opção <onde>: [...]. Passe o nome inteiro de uma delas, exatamente como está lá.`, montadas só em `Opcoes`.
+5. **Relator do TJMG com sufixo** (decisão do Bruno em 20/12/2026). O formulário lista "X" e "X (JD Convocado)" com códigos diferentes; o sufixo `(JD...)` vira apelido: `"X"` leva os dois, e `"X (JD Convocado)"` só o convocado. Confere: `test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado`.
+6. **Uma data só.** O portal com um intervalo de datas e um seletor de qual data ele filtra herda `UmaDataSoMixin` (`schemas/mixins.py`), que recusa `data_julgamento_*` com `data_publicacao_*` pela `MENSAGEM_UMA_DATA_SO` e dá `por_publicacao` ao download. O teste de release (`_conjuntos_de_datas` em `tests/_helpers.py`) lê a herança e não pede as duas juntas; o `ValidationError` de qualquer conjunto é regressão. Confere: `tests/tjrr/test_cjsg_schema.py` e `tests/trf3/test_cjsg_schema.py`.
+7. **Guarda.** `tests/test_filtros_pelo_nome_gates.py` reprova, em `courts/` e `aggregators/`, `difflib` e `chave_de_comparacao` fora de `PERMITIDOS` (os usos que não resolvem nome de opção, pelo escopo, com o motivo), o `if` que lê as duas datas e levanta, e o filtro de lista sem texto solto fora de `SO_LISTA`. As fragilidades estão na docstring dele.
+
+Pronto, para filtro novo pelo nome da opção: as opções vão a `Opcoes` (com `apelidos`, `atalhos`, `chave` ou `por_trecho` quando o portal pede), lidas antes do pedido caro; o filtro que aceita vários declara `NomeOuLista`; o contrato do tribunal testa o nome desconhecido sem o pedido caro; e o gate passa.
+
+Limites conhecidos:
+
+- **eSAJ** (`comarca`, `relator`, `juiz_prolator`): recebem ids, que os `listar_*` dão; não resolvem nome (`esaj.md` > **Filtros de seleção múltipla do formulário**, área fechada).
+- **TJBA `relatores`:** o portal compara o nome exato (completo e em maiúsculas), e o juscraper não lê a lista de relatores; o nome em minúsculas busca sem erro e volta vazio. Ler a lista pediria achar no GraphQL a consulta dos relatores, não medida.
+- **Filtro de texto sem lista de opções** (os do STM, TJRO `classe`, TJMT `relator`): vai ao portal como veio, porque o juscraper não lê lista para comparar; segue o limite **Filtro só de texto, sem lista** da seção **Item vazio e texto em branco nos filtros de lista**.
+- **TJPA `relator`, `orgao_julgador_colegiado`, `classe` e `assunto`:** vão como vieram, embora o BFF compare o valor exato (`tjpa.md`) e publique o catálogo deles em `GET /bff/api/decisoes/filtros`. Resolvê-los por `Opcoes` pede um pedido a mais por busca e a medição de como o BFF trata caixa e acento nesses campos, que não foi feita; fica para outra sessão.
+- **Siglas e domínios** (DataJud e TSE `tribunal`, TJRS `secao`): comparam sigla ou `Literal`, sem lista de nomes; ficam fora.
+- **TRF3 `orgao_julgador` fora do dropdown:** segue como veio, com log `INFO`, e não levanta: o portal filtra pelo texto, e o órgão que não está no dropdown da aba ainda acha documentos (comportamento publicado antes desta área).
+- **Opções repetidas com o mesmo nome no filtro de valor único:** `Opcoes.valor` levanta, e o nome exato não desempata. Nenhuma lista do TJPE, do TJRR ou do TRF3 tinha nomes assim em 18/12/2026.
 
 ## Números de processo nas consultas
 
