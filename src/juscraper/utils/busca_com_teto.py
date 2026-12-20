@@ -8,8 +8,8 @@ de onde estes nomes também se importam.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Hashable, Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -21,10 +21,43 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
-# O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
-# 8 partes.
+#: ``pedir(buscar, pagina)``: a página de ``buscar`` pedida com a pausa da coleta (``BuscaComTeto.subdividir_dia``).
+PedirDaColeta = Callable[[Callable[[int], _Pagina], int], _Pagina]
+# O corte proporcional (:func:`partes_do_corte`): cada parte mira 80% do alcance, e um corte faz no máximo 8 partes.
 _OCUPACAO_DO_CORTE = 0.8
 _MAXIMO_DE_PARTES = 8
+
+
+def partes_do_corte(total: int, alcance: int) -> int:
+    """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima de ``alcance``.
+
+    Cada parte fica, na distribuição uniforme, com cerca de 80% do
+    alcance: a margem absorve a desigualdade entre os dias, e a parte que
+    ainda passa dele é cortada de novo. De duas a oito partes: o máximo
+    limita as partes vazias quando os resultados ocupam só um trecho da
+    janela (a busca sem data inicial, fechada em ``piso``). Serve à
+    :class:`BuscaComTeto` e à coleta do eproc do TJSP.
+    """
+    return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * alcance))))
+
+
+@dataclass(frozen=True)
+class ForaDasListas:
+    """Resultados do dia subdividido que nenhuma lista alcança (``BuscaComTeto.subdividir_dia``).
+
+    ``nome`` diz o pedaço de onde eles faltam, e ``n``, quantos são (``None`` quando o portal não diz).
+    """
+
+    nome: str
+    n: int | None
+
+
+@dataclass(frozen=True)
+class Subdivisao(Generic[_Pagina]):
+    """O que ``BuscaComTeto.subdividir_dia`` devolve: as listas do dia e o que nenhuma delas alcança."""
+
+    listas: Sequence[Callable[[int], _Pagina]]
+    fora: list[ForaDasListas] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -102,6 +135,21 @@ class BuscaComTeto(Generic[_Pagina]):
             para cada lista. Com ``retomada``, cada lista grava na sua parte
             da pasta, pelo nome da :class:`ListaDoIndice` (ou pela posição no
             índice), e a lista completa não é pedida de novo.
+        subdividir_dia: Para o portal que restringe a busca por outros
+            filtros: ``subdividir_dia(dia, primeira, pedir)`` recebe o dia que
+            sozinho passa do alcance na divisão e a página 1 dele, e devolve as
+            listas que o cobrem, cada uma a busca do dia restrita por outros
+            filtros (:class:`ListaDoIndice`, como em ``listas_da_janela``), e
+            os resultados que nenhuma lista alcança (:class:`ForaDasListas`).
+            ``pedir(buscar, pagina)`` faz o pedido de que a subdivisão precisa
+            para contar um pedaço, com a pausa da coleta. As listas são
+            baixadas e conferidas como as do índice; o item que reaparece numa
+            lista seguinte do mesmo dia sai dela, e a lista que ainda passa do
+            alcance é baixada até ele e vai, com o nome, para o aviso dos dias
+            cortados. Os :class:`ForaDasListas` saem noutro aviso ao fim da
+            coleta, também na retomada. ``None`` quando o dia não se subdivide
+            (TJPA: por origem, relator, órgão julgador e classe, com as
+            contagens das facetas).
         recusas: As exceções com que o portal recusa a busca, que no laço
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
@@ -127,6 +175,7 @@ class BuscaComTeto(Generic[_Pagina]):
     nota_da_divisao: str = ""
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
+    subdividir_dia: Callable[[date, _Pagina, PedirDaColeta[_Pagina]], Subdivisao[_Pagina]] | None = None
     recusas: tuple[type[Exception], ...] = ()
 
     def __post_init__(self) -> None:
@@ -170,7 +219,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     @property
     def ultima_pagina(self) -> int:
-        """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
+        """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
@@ -206,15 +255,8 @@ class BuscaComTeto(Generic[_Pagina]):
         return True
 
     def partes_do_corte(self, total: int) -> int:
-        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima do alcance.
-
-        Cada parte fica, na distribuição uniforme, com cerca de 80% do
-        alcance: a margem absorve a desigualdade entre os dias, e a parte que
-        ainda passa dele é cortada de novo. De duas a oito partes: o máximo
-        limita as partes vazias quando os resultados ocupam só um trecho da
-        janela (a busca sem data inicial, fechada em ``piso``).
-        """
-        return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance))))
+        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados (:func:`partes_do_corte`)."""
+        return partes_do_corte(total, self.alcance)
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""

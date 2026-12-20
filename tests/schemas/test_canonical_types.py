@@ -111,6 +111,20 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
     # a falha vem antes de saber os processos. Excecao permanente.
     ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
+    # A célula vazia da coleção de ``id_cnj`` vira a linha ``entrada_invalida``
+    # com ``processo=None``: não há número a repetir. Exceção permanente, como
+    # ``OutputCnjConsultaBase.id_cnj`` (docs/_dev/schemas.md > Números de processo nas consultas).
+    **{
+        (classe, "processo"): "a linha entrada_invalida da célula vazia não tem processo"
+        for classe in (
+            "OutputCPOPGJusBR",
+            "OutputCpopgPdpj",
+            "OutputExistePdpj",
+            "OutputDocumentosPdpj",
+            "OutputMovimentosPdpj",
+            "OutputPartesPdpj",
+        )
+    },
 }
 
 

@@ -11,6 +11,7 @@ out-of-range ``tamanho_pagina``) surface as ``ValidationError``.
 """
 from datetime import date, datetime, timezone
 
+import numpy as np
 import pandas as pd
 import pytest
 import responses
@@ -78,17 +79,14 @@ def test_listar_processos_all_filters_land_in_body(mocker):
 
 @responses.activate
 def test_listar_processos_cnj_invalido_nao_chama_api():
-    """CNJ shorter than 20 digits fails ``clean_cnj`` length check; the
-    client emits a ``UserWarning`` and returns an empty DataFrame
-    *without* ever calling the API. With no ``responses.add`` registered,
-    a hit on the API would surface as ``ConnectionError``."""
-    with pytest.warns(UserWarning):
-        df = jus.scraper("datajud").listar_processos(
-            numero_processo="123-invalido"
-        )
+    """CNJ sem 20 dígitos levanta ``ValidationError`` no schema, sem pedido.
 
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
+    Antes, o client avisava e devolvia um DataFrame vazio. Sem
+    ``responses.add``, um pedido à API sairia como ``ConnectionError``.
+    """
+    with pytest.raises(ValidationError, match="número de processo inválido"):
+        jus.scraper("datajud").listar_processos(numero_processo="123-invalido")
+
     assert len(responses.calls) == 0
 
 
@@ -518,3 +516,12 @@ def test_movimentos_codigo_str_nao_numerica_rejeita():
             tribunal="TJSP",
             movimentos_codigo=["abc"],
         )
+
+
+@responses.activate
+@pytest.mark.parametrize("valor", [True, False, np.True_])
+def test_movimentos_codigo_bool_rejeita_sem_pedido(valor):
+    """``bool`` não é código TPU: antes, ``[True]`` virava o código ``1`` pelo ``int(x)``."""
+    with pytest.raises(ValidationError, match="nao bool"):
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", movimentos_codigo=[valor])
+    assert len(responses.calls) == 0

@@ -24,7 +24,7 @@ from juscraper.utils.pagination import (
     contagem_pelos_resultados,
 )
 
-from .download import baixar_pagina, total_de_documentos
+from .download import baixar_pagina, total_de_documentos, valor_do_filtro
 from .listar_processos_parse import chave, paineis, processos_parse_manager
 
 # O portal corta em 200 processos por página, mesmo pedindo mais.
@@ -62,7 +62,7 @@ def build_processos_params(pesquisa: str, pagina: int = 1, **filtros: str | None
     }
     for nome, valor in filtros.items():
         if valor:
-            params[FILTROS[nome]] = valor
+            params[FILTROS[nome]] = valor_do_filtro(valor)
     return params
 
 

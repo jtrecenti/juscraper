@@ -3,8 +3,8 @@
 Fluxo real do ``cpopg`` (de ``aggregators/jusbr/client.py``):
 
 1. Para cada CNJ no input:
-   a. ``clean_cnj`` reduz a 20 digitos. Se vazio, fallback ``CNJ Invalido``
-      (sem HTTP).
+   a. O número inválido sai na linha ``motivo_falha="entrada_invalida"``,
+      sem HTTP; o válido vai sem a máscara (``clean_cnj``).
    b. ``GET /api/v2/processos/?numeroProcesso=<cnj_limpo>`` -> lista.
       Se HTTP 404 (CNJ inexistente) ou ``content`` vazio, fallback
       ``Nao encontrado na lista inicial``.
@@ -17,6 +17,10 @@ Fluxo real do ``cpopg`` (de ``aggregators/jusbr/client.py``):
    ``extra='allow'`` no schema). A reordenacao ``[processo_pesquisado,
    ...resto]`` so dispara quando o fallback ocorre.
 
+``cpopg`` aceita so ``id_cnj`` (str ou ``list[str]``): o CNJ formatado chega
+a query string so com digitos, e a lista dispara um par (lista, detalhes) por
+CNJ, na ordem.
+
 Samples sao capturados via ``tests/fixtures/capture/jusbr.py`` (regra do
 projeto: nunca sintetizar a mao).
 """
@@ -26,12 +30,13 @@ import jwt
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.jusbr.download import USER_AGENT
-from tests._helpers import load_sample
+from tests._helpers import assert_unknown_kwarg_raises, load_sample
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 DETAILS_URL_PREFIX = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
@@ -56,40 +61,36 @@ def _authenticated_scraper(sleep_time: float = 0.0):
     return scraper
 
 
-def _numero_oficial_from_sample(sample_relpath: str) -> str:
-    """Extrai o ``numeroProcesso`` do primeiro item de um sample de lista.
+def _lista_e_detalhes(sample: str, cnj_digitos: str) -> None:
+    """A lista ``cpopg/<sample>.json``, pedida so com os digitos do CNJ, e os detalhes do 1o item dela.
 
-    Usar o valor do sample (em vez de hardcode) deixa o contrato robusto a
-    mudancas no CNJ neutro adotado pelo capture script.
+    O ``numeroProcesso`` dos detalhes vem do sample (em vez de hardcode), o que
+    deixa o contrato robusto a mudancas no CNJ neutro adotado pelo capture script.
     """
-    data = json.loads(load_sample("jusbr", sample_relpath))
-    numero: str = data["content"][0]["numeroProcesso"]
-    return numero
+    lista = load_sample("jusbr", f"cpopg/{sample}.json")
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        body=lista,
+        status=200,
+        content_type="application/json",
+        match=[query_param_matcher({"numeroProcesso": cnj_digitos})],
+    )
+    responses.add(
+        responses.GET,
+        f"{DETAILS_URL_PREFIX}{json.loads(lista)['content'][0]['numeroProcesso']}",
+        body=load_sample("jusbr", f"cpopg/{sample}_details.json"),
+        status=200,
+        content_type="application/json",
+    )
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_typical_single_processo(mocker):
-    """Um CNJ -> 1 lista + 1 detalhes -> DataFrame com colunas do parser."""
+    """Um CNJ formatado -> 1 lista (so com digitos, pelo matcher) + 1 detalhes -> DataFrame com colunas do parser."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
-
-    numero_oficial = _numero_oficial_from_sample("cpopg/typical_single.json")
-
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample("jusbr", "cpopg/typical_single.json"),
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
-    )
-    responses.add(
-        responses.GET,
-        f"{DETAILS_URL_PREFIX}{numero_oficial}",
-        body=load_sample("jusbr", "cpopg/typical_single_details.json"),
-        status=200,
-        content_type="application/json",
-    )
+    _lista_e_detalhes("typical_single", NEUTRAL_CNJ_1_DIGITS)
 
     df = scraper.cpopg(NEUTRAL_CNJ_1)
 
@@ -110,40 +111,8 @@ def test_cpopg_lista_de_cnjs(mocker):
     """``id_cnj`` como ``list[str]`` -> 2 listas + 2 detalhes em ordem."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
-
-    numero_1 = _numero_oficial_from_sample("cpopg/list_two_first.json")
-    numero_2 = _numero_oficial_from_sample("cpopg/list_two_second.json")
-
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample("jusbr", "cpopg/list_two_first.json"),
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
-    )
-    responses.add(
-        responses.GET,
-        f"{DETAILS_URL_PREFIX}{numero_1}",
-        body=load_sample("jusbr", "cpopg/list_two_first_details.json"),
-        status=200,
-        content_type="application/json",
-    )
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample("jusbr", "cpopg/list_two_second.json"),
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_2_DIGITS})],
-    )
-    responses.add(
-        responses.GET,
-        f"{DETAILS_URL_PREFIX}{numero_2}",
-        body=load_sample("jusbr", "cpopg/list_two_second_details.json"),
-        status=200,
-        content_type="application/json",
-    )
+    _lista_e_detalhes("list_two_first", NEUTRAL_CNJ_1_DIGITS)
+    _lista_e_detalhes("list_two_second", NEUTRAL_CNJ_2_DIGITS)
 
     df = scraper.cpopg([NEUTRAL_CNJ_1, NEUTRAL_CNJ_2])
 
@@ -181,21 +150,38 @@ def test_cpopg_no_results(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_cnj_invalido_nao_dispara_http(mocker):
-    """``clean_cnj("abcde")`` retorna ``""`` -> fallback sem HTTP."""
+@pytest.mark.parametrize("numero", ["abcde", "123", "", " ", f"{NEUTRAL_CNJ_1}x"])
+def test_cpopg_numero_solto_invalido_levanta_sem_http(mocker, numero):
+    """O número solto inválido levanta no schema; antes, saía a linha ``"CNJ Invalido"`` (sem dígito) ou ia à API."""
+    scraper = _authenticated_scraper()
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+
+    with pytest.raises(ValidationError, match="número de processo inválido"):
+        scraper.cpopg(numero)
+    pedido.assert_not_called()
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cpopg_item_invalido_da_lista_vira_entrada_invalida_sem_http(mocker):
+    """Na lista, o número inválido sai ``entrada_invalida`` e entra no aviso; antes, ``"123"`` ia à API."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        json={"erro": "Processo não encontrado"},
+        status=404,
+        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
+    )
 
-    df = scraper.cpopg("abcde")
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = scraper.cpopg([NEUTRAL_CNJ_1, "123", None])
 
-    assert isinstance(df, pd.DataFrame)
-    assert len(df) == 1
-    assert df.iloc[0]["status_consulta"] == "CNJ Invalido"
-    # Followup 2 da #141: ambas as colunas presentes em fallback.
-    assert df.iloc[0]["processo"] == "abcde"
-    assert df.iloc[0]["processo_pesquisado"] == "abcde"
-    # Nenhum responses.add foi feito; o fato do scraper nao tentar HTTP
-    # e a propria assertiva (responses.activate falharia em request nao mockado).
+    linhas = df.set_index("processo_pesquisado", drop=False)
+    assert linhas.loc[NEUTRAL_CNJ_1_DIGITS, "status_consulta"] == "Nao encontrado na lista inicial"
+    invalidas = df[df["motivo_falha"] == "entrada_invalida"]
+    assert invalidas["processo_pesquisado"].tolist() == ["123", None]
+    assert len(responses.calls) == 1
 
 
 def test_cpopg_sem_auth_levanta_runtime_error():
@@ -203,3 +189,11 @@ def test_cpopg_sem_auth_levanta_runtime_error():
     scraper = jus.scraper("jusbr")
     with pytest.raises(RuntimeError, match=r"[Aa]utentica"):
         scraper.cpopg(NEUTRAL_CNJ_1)
+
+
+def test_kwarg_desconhecido_e_rejeitado():
+    """Kwarg desconhecido vira ``TypeError`` canonico via ``InputCPOPGJusBR``, com o nome do metodo no prefixo.
+
+    A validacao precede a checagem de auth, por isso o teste nao chama ``auth()``.
+    """
+    assert_unknown_kwarg_raises(jus.scraper("jusbr").cpopg, "filtro_inexistente", NEUTRAL_CNJ_1)

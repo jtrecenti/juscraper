@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Iterable
 from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
-import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
@@ -31,9 +31,9 @@ from ...core.failures import (
     linha_com_colunas,
     linhas_de_processos,
 )
-from ...core.http import timeout_em_tupla, timeout_valido
+from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
-from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination import exigir_pagina
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -122,7 +122,7 @@ class TRF6Scraper(BaseScraper):
                 f"recebido {timeout!r}"
             )
         super().__init__("TRF6")
-        self.session = requests.Session()
+        self.session = nova_sessao()
         self.session.headers.update(HEADERS)
         self.set_verbose(verbose)
         self.set_download_path(download_path)
@@ -133,15 +133,18 @@ class TRF6Scraper(BaseScraper):
 
     # --- internal helpers -----------------------------------------------
 
-    def _validar(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF6, list[str]]:
-        """Valida via pydantic e devolve a entrada e os CNJs limpos; ``metodo`` é o método público chamado."""
+    def _validar(self, id_cnj: str | Iterable[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF6, list[str]]:
+        """Valida via pydantic e devolve a entrada e os CNJs, os válidos sem a máscara; ``metodo`` é o método público.
+
+        O item inválido da coleção segue como veio e sai ``entrada_invalida``
+        em :meth:`_baixar`, sem pedido.
+        """
         try:
-            inp = InputCpopgTRF6(id_cnj=id_cnj, **kwargs)
+            inp = InputCpopgTRF6.model_validate({"id_cnj": id_cnj, **kwargs})
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, f"TRF6Scraper.{metodo}", schema_cls=InputCpopgTRF6)
             raise
-        raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return inp, [clean_cnj(c) for c in raw]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """Fetch the detail HTML for a single CNJ. ``None`` when not found."""
@@ -169,6 +172,7 @@ class TRF6Scraper(BaseScraper):
             encerrar=self._captcha_errando_sempre,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
+            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:
@@ -208,7 +212,7 @@ class TRF6Scraper(BaseScraper):
 
     def cpopg_download(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         **kwargs: Any,
     ) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
@@ -290,7 +294,7 @@ class TRF6Scraper(BaseScraper):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos no eproc do TRF6 (download e parse).

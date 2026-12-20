@@ -42,9 +42,10 @@ def main() -> None:
 def capture_getarquivo_recaptcha() -> None:
     """Grava ``getarquivo_recaptcha.html``, a página de reCAPTCHA que ``cjsg/getArquivo.do`` serve no TJAC.
 
-    No TJMS e no TJCE esta rota serve o PDF (``EsajAcordaoCjsgScraper``), e o
-    contrato do TJMS usa esta página como a resposta que não é PDF. Se o TJAC
-    passar a servir o PDF, avisa e o sample gravado fica como está.
+    No TJCE, TJMS e TJSP esta rota serve o PDF com ``casChecked=true``
+    (``EsajAcordaoCjsgScraper``; o TJCE também sem ele), e o contrato do TJMS
+    usa esta página como a resposta que não é PDF. Se o TJAC passar a servir o
+    PDF, avisa e o sample gravado fica como está.
 
     Raises:
         RuntimeError: Qualquer outro status, ou HTTP 200 que não é o PDF nem

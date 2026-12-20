@@ -65,12 +65,12 @@ class RespostaFalsa:
     status_code = 200
     apparent_encoding = "utf-8"
 
-    def __init__(self, corpo: str | bytes | dict | list) -> None:
+    def __init__(self, corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> None:
         if isinstance(corpo, dict | list):
             corpo = json.dumps(corpo, ensure_ascii=False)
         self.content = corpo.encode("utf-8") if isinstance(corpo, str) else corpo
         self.encoding: str | None = "utf-8"
-        self.headers: dict[str, str] = {}
+        self.headers: dict[str, str] = dict(headers or {})
         self.cookies = {"XSRF-TOKEN": "token-falso"}
         self.url = "https://portal.invalid/busca"
 
@@ -87,14 +87,18 @@ class RespostaFalsa:
         """Sempre 200."""
 
 
-def responder(*corpos: str | bytes | dict | list) -> RequestFn:
-    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso."""
+def responder(*corpos: str | bytes | dict | list | RespostaFalsa) -> RequestFn:
+    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso.
+
+    A ``RespostaFalsa`` já montada (com cabeçalhos, como a contagem do TJPE) vai como está.
+    """
     fila = list(corpos)
 
     def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> RespostaFalsa:
         if not fila:
             raise AssertionError("o download fez mais pedidos que as respostas do caso")
-        return RespostaFalsa(fila.pop(0))
+        corpo = fila.pop(0)
+        return corpo if isinstance(corpo, RespostaFalsa) else RespostaFalsa(corpo)
 
     return cast("RequestFn", request_fn)
 

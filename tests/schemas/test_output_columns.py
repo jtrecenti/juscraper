@@ -144,6 +144,11 @@ def _pauta_stm(arquivo: Path) -> tuple:
     return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
 
 
+def _busca_tjpe(arquivo: Path) -> tuple:
+    """A página como o download do TJPE a monta: a lista de decisões do corpo, sob ``jurisprudencias``."""
+    return ([{"jurisprudencias": _json(arquivo)["corpo"]}],)
+
+
 def _registros_tjdft(arquivo: Path) -> tuple:
     """O download do TJDFT entrega a lista ``registros`` de cada página ao parser."""
     return (_json(arquivo)["registros"],)
@@ -330,11 +335,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjpa", "cjsg"): _PAGINAS,
     ("tjpb", "cjsg"): _PAGINAS,
     ("tjpe", "cjsg"): Leitura(
-        ignorar={
-            "step_01_consulta.html": "formulário de busca, não chega ao parser",
-            "step_02_escolha.html": "escolha de tipo de decisão, não chega ao parser",
-            "relator_invalido.html": f"formulário com a recusa do portal, {PARSER_LEVANTA}",
-        },
+        _busca_tjpe,
+        ignorar=dict.fromkeys(
+            ("relatores.json", "classes.json", "assuntos.json"),
+            "lista de opções do formulário, lida no download para conferir o filtro",
+        ),
     ),
     ("tjpi", "cjsg"): _PAGINAS,
     ("stm", "cjsg"): Leitura(
@@ -379,6 +384,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={
             "bloqueio_robotizacao.html": (
                 "página de bloqueio do WAF em HTML, que não chega ao parser: o download a levanta "
+                "antes de decodificar o JSON, a única entrada do parser"
+            ),
+            "desafio_f5.html": (
+                "desafio em JavaScript do F5 em HTML, que não chega ao parser: o download o levanta "
                 "antes de decodificar o JSON, a única entrada do parser"
             ),
         },
@@ -547,7 +556,7 @@ _COLUNAS_CODIGO_TJRS = (
 )
 AUXILIARES_NAO_DECLARADAS: dict[tuple[str, str], dict[str, str]] = {
     ("tjes", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
-    ("tjes", "cjpg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
+    ("tjes", "cjpg"): dict.fromkeys((*_COLUNAS_CODIGO_TJES, "id_comarca"), _CODIGOS_TJES),
     ("tjrs", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJRS, _CODIGOS_TJRS),
 }
 

@@ -1,10 +1,11 @@
 """Filter-propagation contract for TJRN cjsg.
 
-``id_classe`` is the canonical kwarg in ``TJRNScraper.cjsg`` (refs #129).
-The legacy ``id_classe_judicial`` alias was removed in 0.7.0 and raises
-``TypeError``. The backend PJe payload keeps
-the original field name (``id_classe_judicial``) — that is an internal
-detail of the PJe API and not exposed in the public signature.
+``classe``, ``orgao_julgador``, ``relator`` and ``colegiado`` are the public
+kwargs of ``TJRNScraper.cjsg``; the PJe payload keeps its own field names
+(``id_classe_judicial``, ``id_orgao_julgador``, ``id_relator``,
+``id_colegiado``), which carry the name, not the id. The old public names
+(``id_classe_judicial`` and the ``id_*`` kwargs) were removed in 0.7.0 and
+raise ``TypeError``.
 """
 import json
 
@@ -42,11 +43,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
             pesquisa="dano moral",
-            numero_processo="00000000000000000000",
-            id_classe="123",
-            id_orgao_julgador="456",
-            id_relator="789",
-            id_colegiado="10",
+            numero_processo="08175502920248205004",
+            classe="APELAÇÃO CÍVEL",
+            orgao_julgador="Gabinete 2 da 3ª Turma Recursal",
+            relator="PAULO LUCIANO MAIA MARQUES",
+            colegiado="Primeira Câmara Cível",
             data_julgamento_inicio="01-01-2024",
             data_julgamento_fim="31-03-2024",
             sistema="PJE",
@@ -59,11 +60,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     df = jus.scraper("tjrn").cjsg(
         "dano moral",
         paginas=1,
-        numero_processo="00000000000000000000",
-        id_classe="123",
-        id_orgao_julgador="456",
-        id_relator="789",
-        id_colegiado="10",
+        numero_processo="08175502920248205004",
+        classe="APELAÇÃO CÍVEL",
+        orgao_julgador="Gabinete 2 da 3ª Turma Recursal",
+        relator="PAULO LUCIANO MAIA MARQUES",
+        colegiado="Primeira Câmara Cível",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         sistema="PJE",
@@ -78,11 +79,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "jurisprudencia": {
             "ementa": "dano moral",
             "inteiro_teor": "",
-            "nr_processo": "00000000000000000000",
-            "id_classe_judicial": "123",
-            "id_orgao_julgador": "456",
-            "id_relator": "789",
-            "id_colegiado": "10",
+            "nr_processo": "08175502920248205004",
+            "id_classe_judicial": ["APELAÇÃO CÍVEL"],
+            "id_orgao_julgador": ["Gabinete 2 da 3ª Turma Recursal"],
+            "id_relator": ["PAULO LUCIANO MAIA MARQUES"],
+            "id_colegiado": ["Primeira Câmara Cível"],
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": "01-01-2024",
@@ -152,6 +153,14 @@ def test_cjsg_decisoes_fora_do_portal_levanta_validation_error(valor):
     agora levantam ``ValidationError`` antes de qualquer requisicao."""
     with pytest.raises(ValidationError, match="decisoes"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, decisoes=valor)
+
+
+@pytest.mark.parametrize("campo", ["classe", "orgao_julgador", "relator", "colegiado"])
+@pytest.mark.parametrize("valor", ["123", "8gq8bpMBAvzXeQJ1MmEr"])
+def test_cjsg_id_em_vez_do_nome_levanta_validation_error(campo, valor):
+    """Esses filtros vão pelo nome; um id (numérico ou o ``_id`` do Elasticsearch) dava 0 resultados."""
+    with pytest.raises(ValidationError, match=campo):
+        jus.scraper("tjrn").cjsg("dano moral", paginas=1, **{campo: valor})
 
 
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])

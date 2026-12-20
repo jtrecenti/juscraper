@@ -186,8 +186,10 @@ max-branches = 15
 max-statements = 50
 max-parents = 7
 # A herança do BaseModel vem do pydantic, não do projeto: ele não conta no
-# max-parents dos schemas, que já somam vários mixins do projeto.
-ignored-parents = ["pydantic.main.BaseModel"]
+# max-parents dos schemas, que já somam vários mixins do projeto. O mixin das
+# listagens dos popups do eSAJ só divide o arquivo da base da família, sem
+# aprofundar a hierarquia, e também não conta.
+ignored-parents = ["pydantic.main.BaseModel", "juscraper.courts._esaj.pessoas.ListasDosPopupsMixin"]
 max-attributes = 10
 min-public-methods = 1
 max-public-methods = 25
@@ -378,6 +380,10 @@ filterwarnings = [
     "error",
     # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
+    # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
+    # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
 ]
 # Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
 timeout = 300

@@ -24,29 +24,38 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.html import css_first, parse_html
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
-from juscraper.courts._esaj.cjpg_download import PaginaNaoBaixadaError, _extract_page_count, _pedir_pagina
+from juscraper.courts._esaj.base import EsajSearchScraper
+from juscraper.courts._esaj.cjpg_download import (
+    PaginaNaoBaixadaError,
+    _consultar_de_novo,
+    _extract_page_count,
+    _pedir_pagina,
+)
 from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
+from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import com_novas_tentativas
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjpe import download as tjpe_download
-from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_dos_meios
 from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
+from juscraper.courts.tjsp.eproc import coleta as eproc_coleta
+from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
+from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
+from juscraper.courts.tjsp.eproc.parse import PaginaDoEproc
+from juscraper.courts.tjsp.eproc.parse import ler_tabela as eproc_ler_tabela
 from tests._amostras_de_falha import (
     ENCERRA,
-    JUNTA,
     LINHA,
     NOVA_TENTATIVA,
-    PARCIAL,
     SOBE,
     UMA_TENTATIVA,
     Ponto,
@@ -62,20 +71,43 @@ from tests._amostras_de_falha import (
 LOG = logging.getLogger("juscraper.testes.matriz")
 
 
-def esperado_nos_meios(exc: BaseException) -> str:
-    """Os meios do TJPE: o ``ColetaParcialError`` de um meio é juntado ao do laço (linha da tabela); o resto, página."""
-    return JUNTA if isinstance(exc, ColetaParcialError) else esperado_na_pagina(exc)
+_CAPTURADAS_NA_PAGINA_DO_CJPG = (requests.RequestException, CompressaoNaoSuportadaError)
+"""O que o pedido de uma página do ``cjpg`` captura: a falha de transporte e a compressão que não descomprime."""
 
 
 def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
-    """O pedido de uma página do ``cjpg``: só ``requests.RequestException`` é capturada, e a que propaga sobe.
+    """O pedido de uma página do ``cjpg``: só o que :data:`_CAPTURADAS_NA_PAGINA_DO_CJPG` lista é capturado.
 
-    A capturada que não propaga é tentada de novo pela regra própria (D5),
+    A capturada que propaga sobe; a que não propaga é tentada de novo pela regra própria (D5),
     subconjunto de :func:`repetir_resolve`.
     """
-    if falha_propaga(exc) or not isinstance(exc, requests.RequestException):
+    if falha_propaga(exc) or not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
         return SOBE
     return esperado_na_tentativa_imediata(exc)
+
+
+VALE_O_ZERO = "vale o zero que já chegou"
+"""A nova consulta à busca vazia do ``cjpg`` falhou, e a busca devolve o zero da consulta anterior."""
+
+
+def esperado_na_nova_consulta_do_zero(exc: BaseException) -> str:
+    """A nova consulta à busca que voltou vazia: a falha passageira de transporte mantém o zero; o resto sobe."""
+    if falha_propaga(exc) or not isinstance(exc, requests.RequestException) or not falha_de_transporte_passageira(exc):
+        return SOBE
+    return VALE_O_ZERO
+
+
+def _nova_consulta_do_zero(exc: BaseException, _request: pytest.FixtureRequest, _mp: pytest.MonkeyPatch) -> str:
+    """A nova consulta levanta ``exc``: ``None`` é o zero anterior mantido."""
+    sessao = Mock()
+    sessao.get.side_effect = exc
+    try:
+        resposta = _consultar_de_novo(sessao, "https://esaj.exemplo/cjpg", {}, IntervaloEntrePedidos(), 0.0)
+    except BaseException as erro:
+        if erro is exc:
+            return SOBE
+        raise
+    return VALE_O_ZERO if resposta is None else "voltou sem erro"
 
 
 def _sobe_ou_traduz(exc: BaseException, chamar: Any) -> str:
@@ -126,7 +158,7 @@ def _pagina_do_cjpg(exc: BaseException, _request: pytest.FixtureRequest, _monkey
     try:
         _pedir_pagina(sessao, "https://esaj.exemplo/cjpg", 1, IntervaloEntrePedidos(), 0.0)
     except BaseException as erro:
-        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, requests.RequestException):
+        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
             return SOBE
         if erro is exc and falha_propaga(exc):
             return SOBE
@@ -209,57 +241,24 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 # ---------------------------------------------------------------------------
-# TJMG, TJPE, TJPR
+# TJMG, TJPR
 # ---------------------------------------------------------------------------
 
 
 def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois números; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     pedidos: list[str] = []
+    numeros = ["00003597920208130205", "10000264083767001"]
 
     def get(_request_fn: object, _url: str, numero: str) -> str:
         pedidos.append(numero)
-        if numero == "1":
+        if numero == numeros[0]:
             raise exc
         return "<html></html>"
 
     monkeypatch.setattr(tjmg_cposg, "_get", get)
-    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(["1", "2"], Mock(), sleep_time=0))
-    return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
-
-
-class _InputDosMeios:
-    meio_tramitacao = None
-    tipo_decisao = "acordaos"
-    pesquisa = "dano"
-
-    def model_copy(self, update: dict[str, Any]) -> SimpleNamespace:
-        return SimpleNamespace(**{"tipo_decisao": self.tipo_decisao, "pesquisa": self.pesquisa, **update})
-
-
-def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A busca do 1º meio traz uma página; a do 2º levanta ``exc``."""
-    primeiro = MEIOS_DE_TRAMITACAO[0]
-
-    def cjsg_download(inp: Any, **_kwargs: object) -> list[str]:
-        if inp.meio_tramitacao == primeiro:
-            return ["<html>pagina</html>"]
-        raise exc
-
-    monkeypatch.setattr(tjpe_download, "cjsg_download", cjsg_download)
-    monkeypatch.setattr(tjpe_download, "cjsg_parse", lambda *_args, **_kwargs: pd.DataFrame({"x": [1]}))
-    try:
-        cjsg_download_dos_meios(_InputDosMeios(), request_fn=Mock(), sleep_time=0)  # type: ignore[arg-type]
-    except BaseException as erro:
-        if erro is exc:
-            return SOBE
-        # Antes do PARCIAL: o de dentro também é a causa do novo, e o JUNTA diz mais.
-        if isinstance(exc, ColetaParcialError) and isinstance(erro, ColetaParcialError):
-            return JUNTA
-        if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:
-            return PARCIAL
-        raise
-    return "voltou sem erro"
+    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(numeros, Mock(), sleep_time=0))
+    return subiu or (LINHA if pedidos == numeros else ENCERRA)
 
 
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
@@ -342,9 +341,52 @@ def _leitura_do_cposg(exc: BaseException, request: pytest.FixtureRequest, monkey
     return subiu or (LINHA if lidos[0][1] else "sem falha")
 
 
+# ---------- eproc do TJSP (fonte="eproc" e "ambos") -------------------------
+
+
+def _pagina_do_eproc(total: int, ids: list[str]) -> PaginaDoEproc:
+    return PaginaDoEproc(total, [{"id_jurisprudencia": i, "processo": i} for i in ids])
+
+
+def _coleta_do_eproc(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Dois dias de 90 decisões: o 1º sai inteiro, e o pedido do 2º levanta ``exc``."""
+    primeiro, segundo = date(2026, 12, 1), date(2026, 12, 2)
+    paginas = {
+        ("01/12/2026", "02/12/2026"): _pagina_do_eproc(180, [f"a{n}" for n in range(100)]),
+        ("01/12/2026", "01/12/2026"): _pagina_do_eproc(90, [f"a{n}" for n in range(90)]),
+    }
+
+    def pedir(corpo: list[tuple[str, str]]) -> bytes:
+        campos = dict(corpo)
+        chave = (campos["dtDecisaoInicio"], campos["dtDecisaoFim"])
+        if chave not in paginas:
+            raise exc
+        return "|".join(chave).encode()
+
+    monkeypatch.setattr(eproc_coleta, "ler_pagina", lambda bruto, **_: paginas[tuple(bruto.decode().split("|"))])
+    coleta = ColetaNoEproc(pedir, BuscaNoEproc("3"), primeiro, segundo)
+    return sobe_ou(exc, lambda: coleta.coletar(None, eproc_ler_tabela)) or LINHA
+
+
+def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """``fonte="ambos"``: o eSAJ volta com uma linha, e a busca no eproc levanta ``exc``."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    monkeypatch.setattr(
+        EsajSearchScraper, "_executar_busca", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]})
+    )
+    monkeypatch.setattr(type(scraper), "_buscar_no_eproc", levantar(exc))
+    return sobe_ou(exc, lambda: scraper.cjsg(
+        "dano moral", fonte="ambos", data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026",
+    )) or LINHA
+
+
 PONTOS: dict[str, Ponto] = {
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
+    ),
+    "courts/_esaj/cjpg_download.py:_consultar_de_novo": Ponto(
+        esperado_na_nova_consulta_do_zero, _nova_consulta_do_zero
     ),
     "courts/_esaj/cjpg_download.py:_extract_page_count": Ponto(esperado_sem_encerramento, _contagem_do_cjpg),
     "courts/_esaj/cjpg_download.py:_pedir_pagina": Ponto(esperado_na_pagina_do_cjpg, _pagina_do_cjpg),
@@ -354,7 +396,6 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
-    "courts/tjpe/download.py:cjsg_download_dos_meios": Ponto(esperado_nos_meios, _meios_do_tjpe),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
@@ -363,4 +404,6 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
+    "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
+    "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),
 }

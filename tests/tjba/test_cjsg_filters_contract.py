@@ -2,11 +2,13 @@
 from typing import Any
 
 import pandas as pd
+import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from tests._helpers import load_sample
+from tests._helpers import corpo_json_enviado, load_sample
 from tests.tjba.test_cjsg_contract import BASE, _payload
 
 
@@ -16,15 +18,14 @@ def test_cjsg_all_filters_land_in_graphql_body(mocker):
     mocker.patch("time.sleep")
     filters: dict[str, Any] = {
         "numero_recurso": "8000001-11.2024.8.05.0001",
-        "orgaos": [10, 20],
-        "relatores": [1],
-        "classe": [100],
+        "orgaos": [5, 4],
+        "relatores": ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"],
+        "classe": [198],
         "data_publicacao_inicio": "2024-01-01",
         "data_publicacao_fim": "2024-03-31",
         "segundo_grau": False,
         "turmas_recursais": True,
         "tipo_acordaos": False,
-        "tipo_decisoes_monocraticas": True,
         "ordenado_por": "relevancia",
         "tamanho_pagina": 5,
     }
@@ -75,3 +76,25 @@ def test_cjsg_data_publicacao_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@responses.activate
+def test_relatores_vao_pelo_nome(mocker):
+    """``relatores`` vai em ``decisaoFilter.relatores`` com o nome; o id do relator dava 0 resultados."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.POST, BASE, body=load_sample("tjba", "cjsg/no_results.json"), status=200,
+        content_type="application/json",
+    )
+
+    jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"])
+
+    filtro = corpo_json_enviado(responses.calls[0].request)["variables"]["decisaoFilter"]
+    assert filtro["relatores"] == ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"]
+
+
+@pytest.mark.parametrize("relatores", [[10], ["10"], ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA", " 7 "]])
+def test_relatores_recusa_id_numerico(relatores):
+    """O id numérico do relator não filtra; o schema o recusa em vez de devolver 0 resultados."""
+    with pytest.raises(ValidationError, match="relatores"):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=relatores)

@@ -105,6 +105,7 @@ def test_vocabulario_publicado():
         "http_<status>", "retry_esgotado_<status>", "timeout", "conexao", "json_invalido", "nao_encontrado",
         "sem_acordao", "nao_pdf", "resposta_inesperada", "entrada_invalida", "bloqueio_anti_bot",
         "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao", "resposta_parcial",
+        "compressao_nao_suportada",
     }
 
 
@@ -381,6 +382,28 @@ def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_item_que_valido_recusa_sai_entrada_invalida_sem_consulta_nem_espera(mocker):
+    """Antes, o item inválido passava pelo intervalo: sem pedido, esperava ``sleep_time`` mesmo assim."""
+    pausas = relogio_do_intervalo(mocker)
+    consultados: list[str] = []
+
+    def consultar(cnj: str) -> _Consulta:
+        consultados.append(cnj)
+        return _Consulta(cnj, None, [])
+
+    consultas = consultar_em_lote(
+        ["a", "x", "y", "b"],
+        consultar,
+        lambda motivo: _Consulta(None, motivo, []),
+        sleep_time=1,
+        valido=lambda cnj: cnj in {"a", "b"},
+    )
+
+    assert consultados == ["a", "b"]
+    assert [c.motivo for c in consultas] == [None, "entrada_invalida", "entrada_invalida", None]
+    assert pausas == [1]  # só entre a e b
 
 
 def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):

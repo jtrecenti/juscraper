@@ -393,8 +393,10 @@ GRAVACOES_DE_ARQUIVO = {
     "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
-    "courts/_esaj/cjpg_download.py": "as páginas do cjpg, em pasta nova a cada chamada, e o HTML de depuração",
+    "courts/_esaj/cjpg_download.py": "o HTML de depuração da contagem que falha, na pasta do download",
+    "courts/_esaj/cjpg_passadas.py": "as páginas de todas as passadas do cjpg, na pasta nova da chamada",
     "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
+    "courts/tjsp/eproc/coleta.py": "as respostas da busca do eproc, em pasta nova a cada chamada (pasta_da_chamada)",
 }
 
 

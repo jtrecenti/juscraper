@@ -52,7 +52,6 @@ from ...utils.pagination import (
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
-    DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     FALHA_PASSAGEIRA,
     NOTA_DO_BLOQUEIO,
@@ -67,7 +66,7 @@ from .download import (
     verificar_resposta,
 )
 from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
-from .schemas import COLECOES, InputListarDecisoesFalcao
+from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
@@ -258,8 +257,9 @@ class FalcaoScraper(HTTPScraper):
                   resultados sem erro. Backend: ``classeProcesso``.
                 * ``fase_processual`` (str | list[str] | None): Backend: ``faseProcessual``.
                 * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
-                * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
-                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
+                * ``tem_ementa`` (bool | None): Restringe a documentos com (``True``) ou sem (``False``) ementa.
+                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas, e então só nos documentos
+                  com ementa; ``True`` com ``tem_ementa=False`` levanta ``ValidationError``.
                 * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
                   ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
                   coleta de todas as páginas (``paginas=None``) e com

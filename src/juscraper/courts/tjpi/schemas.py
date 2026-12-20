@@ -1,13 +1,17 @@
 """Pydantic schemas for TJPI scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar
+import unicodedata
+from typing import ClassVar, Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
 from ...utils.params import exigir_algum_criterio
+
+TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
+"""Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -30,10 +34,17 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: str | None = None
+    # O portal compara o valor exato: sem acento, devolve 0 resultados sem
+    # erro (17/12/2026). Por isso o ``Literal`` recusa os valores sem acento.
+    tipo: TipoTJPI | None = None
     relator: str | None = None
     classe: str | None = None
     orgao: str | None = None
+
+    @field_validator("tipo", mode="before")
+    @classmethod
+    def _tipo_do_formulario(cls, valor: object) -> object:
+        return unicodedata.normalize("NFC", valor) if isinstance(valor, str) else valor
 
     @model_validator(mode="after")
     def _exige_termo(self) -> InputCJSGTJPI:

@@ -2,20 +2,18 @@
 
 Com ``retomada``, o ``*_download`` do eSAJ passa ao laço comum de páginas,
 que grava pelo motor de :mod:`juscraper.utils.pagination.retomada`; a busca
-dividida em janelas (``auto_chunk``) grava cada janela na sua parte da pasta.
+dividida em janelas (``auto_chunk``) grava cada janela na sua parte da pasta
+(:func:`~.janelas.baixar_janelas`).
 """
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from pydantic import BaseModel
 
-from ...core.exceptions import ColetaParcialError
-from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
 from ...utils.pagination.retomada import (
     Retomada,
@@ -23,7 +21,6 @@ from ...utils.pagination.retomada import (
     e_pasta_de_retomada,
     tabela_da_retomada,
 )
-from ...utils.params import sem_repetidos
 
 
 def baixar_no_esaj(
@@ -58,7 +55,7 @@ def ler_pasta_do_esaj(
     """A tabela do ``*_parse`` do eSAJ: a pasta de ``retomada`` (com o banco SQLite) ou a das páginas HTML.
 
     As linhas vêm todas, como as páginas trazem; quem tira as repetidas
-    entre janelas é :class:`JanelasNaRetomada`. A pasta de outra coleta
+    entre janelas é :func:`~.janelas.baixar_janelas`. A pasta de outra coleta
     (``tribunal`` e ``metodo``) é recusada, como em
     :func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`.
     """
@@ -67,59 +64,4 @@ def ler_pasta_do_esaj(
     return tabela_da_retomada(path, ler_paginas, tribunal=tribunal, metodo=metodo)
 
 
-@dataclass(frozen=True)
-class JanelasNaRetomada:
-    """A busca dividida em janelas com ``retomada``: cada janela grava na sua parte da pasta.
-
-    A pasta guarda a busca inteira (o intervalo pedido, com o fim aberto da
-    primeira sessão); a retomada não pede a janela completa, e a falha numa
-    janela para a coleta com o que está na pasta
-    (:class:`~juscraper.core.exceptions.ColetaParcialError`). Como na divisão
-    sem retomada (:func:`~juscraper.utils.params.run_chunked_search`), a
-    linha repetida pela ``dedup_key`` (de outra janela) sai, no resultado e
-    no parcial do erro.
-
-    Attributes:
-        tribunal: Sigla, para as mensagens.
-        metodo: ``"cjsg"`` ou ``"cjpg"``.
-        baixar_janela: O download do endpoint com a entrada já validada e a
-            parte da pasta (``_cjsg_baixar``, ``_cjpg_baixar``).
-        parse: O ``*_parse`` do endpoint, que lê a pasta.
-        dedup_key: A coluna das linhas repetidas entre janelas.
-    """
-
-    tribunal: str
-    metodo: str
-    baixar_janela: Callable[[Any, Retomada], str]
-    parse: Callable[[str], pd.DataFrame]
-    dedup_key: str
-
-    def baixar(self, inp: BaseModel, janelas: list[tuple[str | None, str | None]]) -> pd.DataFrame:
-        """Baixa cada janela que falta na sua parte da pasta de ``inp.retomada`` e lê a pasta."""
-
-        def todas(retomada: Retomada | None) -> str:
-            if retomada is None:
-                raise TypeError("JanelasNaRetomada: a busca não tem 'retomada'.")
-            for inicio, fim in janelas:
-                parte = retomada.parte(chave_da_janela(inicio, fim))
-                if coleta_completa(parte, None, None, tribunal=self.tribunal):
-                    continue
-                janela = inp.model_copy(
-                    update={"paginas": None, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
-                )
-                self.baixar_janela(janela, parte)
-            return str(retomada.pasta)
-
-        def sem_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
-            return sem_repetidos(tabela, self.dedup_key)
-
-        try:
-            pasta = baixar_com_retomada(inp, tribunal=self.tribunal, metodo=self.metodo, baixar=todas)
-            tabela = self.parse(pasta)
-        except ColetaParcialError as erro:
-            erro.ajustar_resultado(sem_repetidas)
-            raise
-        return sem_repetidas(tabela)
-
-
-__all__ = ["JanelasNaRetomada", "baixar_no_esaj", "ler_pasta_do_esaj"]
+__all__ = ["baixar_no_esaj", "ler_pasta_do_esaj"]

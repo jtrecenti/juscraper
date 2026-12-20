@@ -149,7 +149,7 @@ class BuscaRecusadaError(PaginaInesperadaError):
 
     É a página de recusa que o raspador reconhece: o formulário de volta com
     a mensagem de validação do portal (eSAJ ``#mensagemRetorno``, TJMG
-    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados, numa resposta
+    ``p.erro``) no lugar dos resultados, numa resposta
     HTTP 200, ou o envelope JSON de erro com status de erro (Falcão e STF).
     A mensagem do
     erro traz o texto do portal, para quem usa a biblioteca saber o que
@@ -461,6 +461,30 @@ class WafChallengeError(BotChallengeBlockedError):
         super().__init__(tribunal, url, bot_manager="AWS WAF", mensagem=mensagem)
 
 
+class DesafioF5Error(BotChallengeBlockedError):
+    """O bot manager F5 (TSPD) serviu, com HTTP 200, um desafio JavaScript no lugar da resposta.
+
+    O raspador não executa nem resolve o desafio: reconhece a página
+    (:func:`juscraper.core.anti_bot.conferir_desafio_f5`) e levanta, sem nova
+    tentativa. Herda de :class:`BotChallengeBlockedError` para ser tratada
+    pelos mesmos ``try/except`` por item e pelo marker ``anti_bot``.
+    """
+
+    def __init__(self, tribunal: str, url: str, dica: str) -> None:
+        """Monta a mensagem do desafio com o que fazer no tribunal.
+
+        Args:
+            tribunal: Sigla do tribunal.
+            url: Endereço desafiado.
+            dica: O que leva o portal do tribunal a desafiar e o que fazer.
+        """
+        mensagem = (
+            f"O bot manager (F5) do {tribunal} serviu um desafio JavaScript em {url} no lugar da "
+            f"resposta, e o juscraper não resolve o desafio. {dica}"
+        )
+        super().__init__(tribunal, url, bot_manager="F5", mensagem=mensagem)
+
+
 class FalhaDeAutenticacaoError(Exception):
     """Base da falha de autenticação que vale para todo pedido seguinte: o token ou a sessão de login.
 
@@ -491,11 +515,20 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
     pegando. Propaga em todo laço, como toda
     :class:`FalhaDeAutenticacaoError`: o token recusado vale para todo pedido
     seguinte. O 401 dos demais raspadores é a sessão que o portal abre (o
-    captcha do TJMG, a configuração da API do TJMT): vira a linha do item
-    (``http_401``) ou a coleta parcial, porque a chamada repetida abre outra.
+    captcha do TJMG): vira a linha do item (``http_401``) ou a coleta
+    parcial, porque a chamada repetida abre outra.
     """
 
     interrupcao = "do 401"
+
+
+class PrazoTotalEsgotadoError(requests.Timeout):
+    """O pedido HTTP passou do prazo total (``juscraper.core.http.prazo_total``), embora cada leitura viesse a tempo.
+
+    Levantado pela ``SessaoComPrazo``. É ``requests.Timeout``: ``retry_on_timeout``,
+    o motivo de falha ``timeout`` e ``except requests.Timeout`` o tratam como
+    qualquer timeout. Regra: ``docs/_dev/falhas.md`` > **Prazo total do pedido**.
+    """
 
 
 class PastaRecusadaError(ValueError):
@@ -560,12 +593,12 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     a pasta antes.
 
     O ``__cause__`` é a exceção de uma entrada de ``falhas``: a da primeira
-    falha. Quando o erro de uma etapa vira o de outra (o meio de tramitação
-    do TJPE, o alias do DataJud, a pasta do Falcão), o novo leva as falhas do
+    falha. Quando o erro de uma etapa vira o de outra (o alias do DataJud,
+    a pasta do Falcão), o novo leva as falhas do
     de dentro em ``falhas``, e o ``__cause__`` dele é o de dentro, cujo
     ``__cause__`` continua a falha original: o traceback mostra as duas
     etapas. :func:`causa_original` percorre a cadeia até a falha original.
-    Na mensagem, o TJPE e o DataJud repetem o texto e as notas do de dentro,
+    Na mensagem, o DataJud repete o texto e as notas do de dentro,
     e o Falcão cita só a falha original, com as notas dela.
     """
 
@@ -633,8 +666,8 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
 def causa_original(exc: BaseException) -> BaseException:
     """A falha original de ``exc``: a primeira exceção da cadeia de ``__cause__`` que não é ``ColetaParcialError``.
 
-    Quando o ``ColetaParcialError`` de uma etapa vira o de outra (o meio de
-    tramitação do TJPE, o alias do DataJud, a pasta do Falcão), o
+    Quando o ``ColetaParcialError`` de uma etapa vira o de outra (o alias
+    do DataJud, a pasta do Falcão), o
     ``__cause__`` do de fora é o de dentro, e o do de dentro, a falha
     original: ``causa_original(erro)`` chega a ela, quantas etapas houver.
     O ``ColetaParcialError`` sem ``__cause__`` segue para a exceção da

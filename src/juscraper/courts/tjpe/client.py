@@ -1,21 +1,22 @@
 """Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
-import functools
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
-from .download import cjsg_download_dos_meios
+from .download import BASE_URL as _CJSG_URL
+from .download import cjsg_download
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJPE, TipoDecisao
 
@@ -25,14 +26,14 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
 
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJPE
-    _cjsg_download = staticmethod(cjsg_download_dos_meios)
+    _cjsg_download = staticmethod(cjsg_download)
 
-    BASE_URL = "https://www.tjpe.jus.br/consultajurisprudenciaweb"
+    BASE_URL = _CJSG_URL
     #: Schema do ``cpopg``, o mesmo da família PJe ConsultaPública dos TRFs.
     INPUT_CPOPG = InputCpopgTRF
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
         "cpopg": TJPEConsultaPublicaScraper.perfis_http["cpopg"],
     }
 
@@ -108,7 +109,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         """
         self._consulta_publica.set_download_path(path)
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None] | str:
+    def cpopg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
@@ -183,7 +184,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
 
     def cpopg(
         self,
-        id_cnj: str | list[str],
+        id_cnj: str | Iterable[str],
         *,
         download_pecas: bool = False,
         diretorio: str | Path | None = None,
@@ -260,26 +261,30 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao | None = None) -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
             raw_pages: Lista devolvida por :meth:`cjsg_download`, ou a pasta
                 de ``retomada``, cujas tabelas são juntadas.
-            tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
-                resultado não diz o tipo, e a busca vazia traz as colunas da
-                busca com resultados desse tipo (em ``"todos"``, as dos dois).
+            tipo_decisao: Deprecado, sem efeito. A consulta antiga só dizia o
+                tipo nas colunas, e a busca vazia precisava dele para tê-las; a
+                API nova traz o tipo em cada decisão (coluna ``tipo_decisao``),
+                e as colunas são sempre as mesmas. Emite ``DeprecationWarning``.
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
 
         Raises:
-            BuscaRecusadaError: Quando uma página é o formulário com a
-                mensagem de validação do portal, como em :meth:`cjsg`.
+            PaginaInesperadaError: Quando uma página não traz a lista de decisões.
         """
-        return tabela_da_retomada(
-            raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao), tribunal="TJPE", metodo="cjsg",
-        )
+        if tipo_decisao is not None:
+            avisar(
+                "TJPEScraper.cjsg_parse(tipo_decisao=...) não tem mais efeito e será removido: "
+                "as colunas não dependem mais do tipo, que sai na coluna tipo_decisao. Retire o argumento.",
+                DeprecationWarning,
+            )
+        return tabela_da_retomada(raw_pages, cjsg_parse, tribunal="TJPE", metodo="cjsg")
 
     def cjsg(
         self,
@@ -287,166 +292,118 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJPE.
+        """Busca jurisprudência no TJPE, no +Jurisprudência.
 
         Wrapper trivial (``download → parse``) sobre :meth:`cjsg_download`.
-        O backend e JSF/RichFaces: o fluxo carrega o ``ViewState`` da
-        ``consulta.xhtml`` e propaga entre requests; a paginação usa
-        AJAX RichFaces em ``resultado.xhtml`` retornando XML envolto em
-        ``<![CDATA[HTML]]>``.
+        Desde dezembro de 2026, a pesquisa é a do +Jurisprudência
+        (``consultajurisprudencia.app.tjpe.jus.br``), uma API JSON; a consulta
+        JSF antiga responde "Nenhum documento encontrado" a toda busca.
 
         Args:
-            pesquisa: Termo de busca livre (ementa).
-            paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``. O portal entrega no máximo 1000
-                documentos por busca (200 páginas de 5), somados acórdãos e
-                monocráticas: a página além da 200 levanta ``ValueError``
-                antes de qualquer requisição, e ``None`` numa busca que chega
-                a esse teto divide a busca por data de julgamento (ver
-                ``auto_chunk``).
+            pesquisa: Termo de busca livre, até 100 caracteres, com os
+                operadores do portal (``E``, ``OU``, ``NAO``, ``PROX``, aspas e
+                ``*``).
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas.
+                Default ``None``. O portal entrega no máximo 10.000 decisões por
+                busca (100 páginas): a página além da 100 levanta
+                ``ValueError`` antes de qualquer requisição, e ``None`` numa
+                busca que chega a esse teto divide a busca por data de
+                julgamento (ver ``auto_chunk``).
             **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
 
                 * ``data_julgamento_inicio`` (str | date | None): Data inicial de julgamento
                   (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
                   :class:`datetime.date` ou :class:`datetime.datetime`).
                 * ``data_julgamento_fim`` (str | date | None): Data final de julgamento (mesmos
-                  formatos de ``data_julgamento_inicio``).
-                * ``relator`` (str | None): Nome do relator (deve bater exatamente com o valor
-                  do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
-                * ``classe`` (str | None): Código CNJ da classe, como no dropdown do formulário.
-                * ``assunto`` (str | None): Código CNJ do assunto, como no dropdown do formulário.
-                * ``meio_tramitacao`` (str | None): ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
-                  busca só; sozinho, não basta como critério. Sem ele (ou em
-                  branco), o raspador faz duas buscas, a dos processos físicos e depois a
-                  dos eletrônicos, e junta as linhas; a coluna
-                  ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
-                  do portal não serve: em 01/12/2026, também no navegador,
-                  "dano moral" e ``classe="202"`` trouxeram com ela só os
-                  processos físicos (535 agravos, contra 1000 eletrônicos). Com
-                  as duas buscas, ``paginas`` vale para cada meio
-                  (``paginas=1`` traz a página 1 dos físicos e a dos
-                  eletrônicos, até 10 linhas), e o número de requisições
-                  dobra. Um meio sem documentos é comum (as monocráticas de
-                  "dano moral" vieram só nos físicos; os acórdãos de "dano"
-                  julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
+                  formatos de ``data_julgamento_inicio``), inclusiva.
+                * ``relator`` (str | None): Nome do relator, como na lista do
+                  formulário; sem diferença de caixa nem de acento, mas
+                  inteiro. Fora da lista, ``ValueError``.
+                * ``classe`` (str | None): Código CNJ da classe, como na lista do
+                  formulário (``"198"``, apelação cível). Fora dela, ``ValueError``.
+                * ``assunto`` (str | None): Código CNJ do assunto, como na lista
+                  do formulário. Fora dela, ``ValueError``.
+                * ``meio_tramitacao`` (Literal["FISICO", "ELETRONICO"] | None):
+                  Sem ele (ou em branco), os dois meios, numa busca só.
                 * ``tipo_decisao`` (Literal["acordaos", "monocraticas", "todos"]):
-                  ``"acordaos"`` (default), ``"monocraticas"`` ou
-                  ``"todos"``. A busca marca sempre os dois tipos e passa pela
-                  página de escolha (``escolhaResultado.xhtml``), que traz a
-                  contagem de cada um, e o tipo pedido é escolhido nela. A busca
-                  de um tipo só perdia documentos: em janeiro de 2010, "dano
-                  moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
-                  mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
-                  acórdãos e depois as monocráticas de cada busca (de cada meio
-                  e de cada janela da divisão por data), baixados na mesma
-                  sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
-                  até 5 acórdãos e 5 monocráticas por meio). As linhas de
-                  acórdão têm ``acordao``, e as de monocrática, ``decisao``.
-                * ``auto_chunk`` (bool): Default ``True``. O portal entrega no máximo 1000
-                  documentos por busca, somados acórdãos e monocráticas, e só
-                  depois separa os tipos: a contagem de um tipo só pode ficar
-                  bem abaixo de 1000, até em zero, numa busca cortada (em
-                  01/12/2026, as monocráticas de "dano moral" em 2025 davam
-                  "Nenhum documento encontrado", com 107 só em janeiro). Com
-                  ``paginas=None``, a busca cuja escolha soma 1000 é dividida
-                  em janelas de data de julgamento que caibam no teto, da mais
-                  recente para a mais antiga, e baixada inteira; a primeira
-                  divisão emite ``UserWarning``. Sem data inicial, as janelas
-                  começam em 01/01/1979 (o acórdão mais antigo do acervo é de
-                  22/10/1979). Cada janela abre uma busca nova, com duas
-                  requisições a mais que a paginação. O dia que sozinho chega
-                  ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
-                  requisição falha depois de outra página baixada, também no
-                  dia único, levanta ``ColetaParcialError``: ``.resultado`` traz
-                  o que foi baixado, e a mensagem, o intervalo ou as páginas. Com
-                  ``False``, ``None`` baixa a lista como o portal a entrega e
-                  emite ``UserWarning`` quando a busca chega ao teto. Sem
-                  efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
-                  vale para cada meio.
+                  ``"acordaos"`` (default), ``"monocraticas"`` ou ``"todos"``,
+                  numa busca só.
+                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``,
+                  a busca cuja contagem chega ao teto de 10.000 é dividida em
+                  janelas de data de julgamento que caibam nele, da mais recente
+                  para a mais antiga, e baixada inteira; a primeira divisão
+                  emite ``UserWarning``. Sem data inicial, as janelas começam
+                  em 01/01/1979 (a decisão mais antiga do acervo é de
+                  22/10/1979). O dia que sozinho chega ao teto vem até 10.000
+                  decisões, com ``UserWarning``. Se uma requisição falha depois
+                  de outra página baixada, levanta ``ColetaParcialError``:
+                  ``.resultado`` traz o que foi baixado, e a mensagem, o
+                  intervalo ou as páginas. Com ``False``, ``None`` baixa a lista
+                  até o teto e emite ``UserWarning`` quando a busca chega a ele.
+                  Sem efeito com ``paginas`` explícito.
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
                   páginas que faltam; na busca dividida por data, a janela
-                  completa não é aberta de novo. Sem ``meio_tramitacao``, cada
-                  meio grava na sua parte da pasta. Cada retomada abre de novo
-                  a busca de cada meio (três requisições), para ler o total
-                  de agora. Detalhes em
+                  completa não é aberta de novo. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando uma página pedida passa da 200, a última do
-                teto de 1000 documentos do portal, antes de qualquer
-                requisição.
-            ValidationError: Quando um filtro tem formato inválido (ex.: data
-                fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
-                sem ``pesquisa`` nem filtro, busca que o portal responde com
-                "Nenhum documento encontrado".
-            BuscaRecusadaError: Quando o portal devolve o formulário com a
-                mensagem de validação (``relator``, ``classe``, ``assunto`` ou
-                ``meio_tramitacao`` fora das opções do formulário); a mensagem
-                do portal vai no erro.
-            PaginaInesperadaError: Quando uma etapa do fluxo devolve outra
-                página: o formulário de busca, a resposta da busca (nem
-                resultados, nem escolha do tipo, nem "Nenhum documento
-                encontrado", nem a recusa), a escolha do tipo ou uma página
-                da paginação sem a lista de resultados (sessão JSF expirada);
-                quando a página de resultados vem sem o cabeçalho "Documentos
-                encontrados: N" ou com mais documentos que ele; quando a
-                primeira página de uma busca de várias não vem cheia; quando
-                uma página dentro do total vem sem documentos ou repete
-                outra; ou quando a lista de um tipo de decisão vem com
-                blocos do outro tipo. Subclasse de ``ValueError``; com outra página
-                pedida já baixada, vem dentro do ``ColetaParcialError``.
+            ValueError: Quando uma página pedida passa da 100, a última do
+                teto de 10.000 decisões, ou quando ``relator``, ``classe`` ou
+                ``assunto`` não está na lista do formulário (a API responderia
+                zero decisões sem erro) ou casa com mais de uma opção dela (sem
+                diferença de caixa, acento e espaços); antes da busca.
+            ValidationError: Quando um filtro tem formato inválido (data fora
+                dos formatos aceitos, ``tipo_decisao`` ou ``meio_tramitacao``
+                fora do enum, ``pesquisa`` com mais de 100 caracteres), ou sem
+                ``pesquisa`` nem filtro, busca que traria o acervo inteiro.
+            PaginaInesperadaError: Quando uma página vem sem o cabeçalho
+                ``X-Total-Count``, ou, dentro do total, sem decisões, com
+                decisões a menos ou repetindo outra. Subclasse de
+                ``ValueError``; com outra página pedida já baixada, vem dentro
+                do ``ColetaParcialError``.
             ColetaParcialError: Quando uma página falha depois de outra já
-                baixada, inclusive quando a busca dos eletrônicos falha depois
-                da dos físicos, ou quando uma requisição falha depois da
-                divisão por data de ``auto_chunk``, ou quando, com ``"todos"``,
-                a lista das monocráticas falha depois da dos acórdãos.
-                ``resultado`` traz as linhas já lidas, e a mensagem diz o
-                ``meio_tramitacao`` ou a lista do tipo que falhou e as páginas
-                a pedir de novo.
+                baixada, inclusive depois da divisão por data de
+                ``auto_chunk``. ``resultado`` traz as linhas já lidas, e a
+                mensagem diz as páginas ou o intervalo a pedir de novo.
+                Também quando duas decisões da mesma página falham (ver
+                ``Avisos``).
 
         Avisos:
-            ``UserWarning``: Quando a busca chega ao teto de 1000
-                documentos: na primeira divisão por data, ou, com
-                ``auto_chunk=False``, porque a coleta para no teto; e, sem
-                divisão, quando o tipo pedido vem zerado na escolha no teto
-                e fica fora do resultado.
-            ``UserWarning``: Quando o portal responde "Nenhum documento
-                encontrado" (sem ``meio_tramitacao``, nos dois meios); o
-                resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim mesmo a buscas com documentos, às
-                vezes só num tipo de decisão (as monocráticas, com os acórdãos
-                respondendo) ou só nas buscas com data de julgamento (com a
-                busca só por termo respondendo); nos dois casos, de madrugada.
+            ``UserWarning``: Quando a busca chega ao teto de 10.000 decisões:
+                na primeira divisão por data, ou, com ``auto_chunk=False``,
+                porque a coleta para no teto. Também quando a API não serve
+                uma decisão: a página que a contém responde HTTP 500 sempre
+                (uma nas 2.000 primeiras decisões de "dano moral", em 18 e
+                19/12/2026). Essa página vem uma decisão por vez, sem a que
+                falha, e o aviso diz a posição dela na busca.
 
         Returns:
-            Uma linha por decisão. Colunas canônicas:
-                ``processo``, ``classe``, ``assunto``, ``relator``,
-                ``orgao_julgador``, ``data_julgamento``, ``data_publicacao``,
-                ``ementa``, ``acordao``, ``decisao``, ``meio_tramitacao``,
-                ``url_inteiro_teor``. As decisões monocráticas não têm
-                ementa no portal e saem com ``ementa`` ``None``; o texto
-                delas sai em ``decisao``, coluna que só existe quando a
-                busca traz monocráticas (nos acórdãos, o texto sai em
-                ``acordao``). O portal não publica ``orgao_julgador`` nem
-                ``data_julgamento`` das monocráticas, nem a
-                ``data_publicacao`` dos processos eletrônicos, que sai
-                ``NaT``: as monocráticas eletrônicas ficam sem data. O
-                campo que o portal mostra como "-" sai ``None``.
-                ``processo`` vem como o portal o mostra, com a classe junto
-                do número.
+            Uma linha por decisão. Colunas: ``processo`` (o NPU, ou o número
+                antigo do processo físico sem NPU), ``numero_antigo``,
+                ``classe``, ``assunto``, ``relator``, ``orgao_julgador``,
+                ``data_julgamento``, ``data_publicacao``, ``ementa``,
+                ``acordao``, ``decisao``, ``meio_tramitacao`` (``"FISICO"`` ou
+                ``"ELETRONICO"``), ``tipo_decisao`` (``"acordao"`` ou
+                ``"monocratica"``) e ``id_documento`` (a chave da decisão na
+                API). Os textos vêm como a API os dá, sem as entidades HTML: o
+                inteiro teor sai em ``acordao`` (nas monocráticas, em
+                ``decisao``); nos físicos, ``decisao`` traz o dispositivo. A
+                ``ementa`` sai ``None`` quando a API não a tem, o que acontece
+                em parte dos acórdãos eletrônicos e em todas as monocráticas.
+                A API não tem link para o inteiro teor.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjpe = jus.scraper("tjpe")
-            >>> df = tjpe.cjsg("dano moral", paginas=range(1, 3),
-            ...                tipo_decisao="acordaos")
+            >>> df = tjpe.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="01/03/2025",
+            ...                data_julgamento_fim="31/03/2025")
 
         See Also:
             :class:`InputCJSGTJPE` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
-        return self.cjsg_parse(brutos, tipo_decisao=kwargs.get("tipo_decisao", "acordaos"))
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

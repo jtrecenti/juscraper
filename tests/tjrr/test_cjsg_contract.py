@@ -8,7 +8,7 @@ distinguishes requests by HTTP method and body shape:
    the form body.
 2. ``POST /index.xhtml`` form-urlencoded — initial search (page 1
    inline). Body carries every form default plus ``pesquisa``,
-   ``ViewState``, dates, ``orgao_julgador``/``especie`` lists.
+   ``ViewState``, dates, ``orgao_julgador`` list.
 3. ``POST /index.xhtml`` partial-response — pagination via
    ``javax.faces.partial.ajax=true``. Response is XML with the result
    HTML wrapped inside a ``<![CDATA[...]]>`` block of the table's
@@ -19,8 +19,6 @@ Because the same URL serves three request kinds, the contract uses
 request in sequence.
 """
 from __future__ import annotations
-
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -37,16 +35,6 @@ CJSG_MIN_COLUMNS = {
     "processo", "classe", "relator", "orgao_julgador",
     "data_julgamento", "data_publicacao", "ementa",
 }
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
 
 
 def _add_post_initial(sample_path: str):

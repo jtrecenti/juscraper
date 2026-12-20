@@ -15,7 +15,6 @@ from juscraper.courts.tjrs.download import TJRSBuscaError
 from tests._helpers import load_sample, timeout_enviado
 
 BASE = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
-CJSG_MIN_COLUMNS = {"processo", "ementa", "url", "relator", "orgao_julgador", "data_julgamento"}
 
 
 def _inner_params(
@@ -93,45 +92,6 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
         content_type="application/json",
         match=[urlencoded_params_matcher(_form_payload(pesquisa, pagina, **kwargs), allow_blank=True)],
     )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjrs").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Single requested page returns parsed records."""
-    mocker.patch("time.sleep")
-    _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
-
-    df = jus.scraper("tjrs").cjsg("mandado de seguranca", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
-
-    df = jus.scraper("tjrs").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @pytest.mark.parametrize(

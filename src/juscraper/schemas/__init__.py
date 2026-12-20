@@ -1,6 +1,6 @@
 """Shared pydantic schemas for juscraper public APIs (refs #93)."""
 from .cjsg import OutputCJSGBase, SearchBase
-from .consulta import CnjInputBase, OutputCnjConsultaBase
+from .consulta import CnjInputBase, IdCnjDoLote, NumeroDeProcessoConferido, OutputCnjConsultaBase
 from .mixins import (
     AutoChunkMixin,
     CountOnlyMixin,
@@ -13,7 +13,7 @@ from .mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-from .types import BuscarEm, IdFiltro, IdFiltroUnico, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
+from .types import BuscarEm, IdFiltro, InteiroSemBool, PaginasNormalizadas, SemItemVazio, TamanhoPagina
 
 __all__ = [
     "AutoChunkMixin",
@@ -24,9 +24,10 @@ __all__ = [
     "DataPublicacaoMixin",
     "DiretorioMixin",
     "DownloadPecasMixin",
+    "IdCnjDoLote",
     "IdFiltro",
-    "IdFiltroUnico",
     "InteiroSemBool",
+    "NumeroDeProcessoConferido",
     "OutputCJSGBase",
     "OutputCnjConsultaBase",
     "OutputDataPublicacaoMixin",
@@ -35,5 +36,6 @@ __all__ = [
     "PaginasNormalizadas",
     "RetomadaMixin",
     "SearchBase",
+    "SemItemVazio",
     "TamanhoPagina",
 ]

@@ -9,6 +9,10 @@ Passe os filtros pelo nome, como em `pdpj.pesquisa(tribunal="TJSP", paginas=1)`.
 #| echo: false
 #| output: asis
 from inspect import formatannotation, signature
+from typing import Any
+
+from pydantic import BeforeValidator
+from pydantic_core import PydanticUndefined
 
 from juscraper.aggregators.pdpj.client import PdpjScraper
 
@@ -22,7 +26,9 @@ for metodo, schema in [
     explicitos = signature(metodo).parameters
     for campo, info in schema.model_fields.items():
         if campo not in explicitos:
-            tipo = formatannotation(info.annotation)
+            # O tipo de entrada do validador (IdFiltro), e não o já convertido.
+            entrada = [m.json_schema_input_type for m in info.metadata if isinstance(m, BeforeValidator)]
+            tipo = formatannotation(next((t for t in entrada if t not in (Any, PydanticUndefined)), info.annotation))
             padrao = "obrigatório" if info.is_required() else f"padrão `{info.default!r}`"
             print(f"* `{campo}` (`{tipo}`, {padrao}). {info.description or ''}")
     print()

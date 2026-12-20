@@ -8,10 +8,12 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
+from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
+from .parse import RESPOSTA as _RESPOSTA
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPA
+from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
+from .subdivisao import subdivisor
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -24,8 +26,6 @@ MAX_RESULTS = 10_000
 #: O índice tem decisões com o ano errado, como 0015 e 1015 (01/12/2026): o
 #: piso no ano 1 as alcança, ao custo de poucas janelas vazias.
 PISO_DATA_JULGAMENTO = date(1, 1, 1)
-#: ``buscar_em`` -> valor de ``queryScope`` no front do portal.
-QUERY_SCOPE = {"ementa": "ementa", "inteiro_teor": "inteiroTeor"}
 
 CJSG_HEADERS = {
     "Content-Type": "application/json",
@@ -33,10 +33,6 @@ CJSG_HEADERS = {
     "Referer": SITE_URL + "/",
     "Origin": SITE_URL,
 }
-
-
-# Onde a resposta traz a contagem, os itens e o id de cada item.
-_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
@@ -52,13 +48,16 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
     Returns:
         O corpo JSON do ``POST`` de :data:`BASE_URL`.
     """
-    origem = inp.origem if inp.origem is not None else ["tribunal de justiça do estado do pará"]
-    tipo = inp.tipo if inp.tipo is not None else ["acórdão", "decisão monocrática"]
+    origem = inp.origem if inp.origem is not None else [ORIGENS[0]]
+    tipo = inp.tipo if inp.tipo is not None else list(TIPOS)
 
     payload = {
         "query": inp.pesquisa,
-        "queryType": inp.query_type,
-        "queryScope": QUERY_SCOPE[inp.buscar_em],
+        # O servidor ignora ``queryType`` e ``queryScope``: qualquer valor, até
+        # lixo, dá o mesmo total, e o termo é procurado na ementa e no inteiro
+        # teor (26/11 e 17/12/2026). Vão com os valores padrão do front.
+        "queryType": "free",
+        "queryScope": "ementa",
         "origem": origem,
         "tipo": tipo,
         "page": pagina_0based,
@@ -142,7 +141,9 @@ def cjsg_download_manager(
             ``inp.paginas_normalizadas`` diz as páginas (1-based; ``None``
             baixa todas). Com ``inp.auto_chunk`` e ``paginas=None``, divide por
             data de julgamento a busca cuja contagem chega a ``MAX_RESULTS``
-            (ver :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+            (ver :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`),
+            e o dia que sozinho chega a ela, como 01/01/1970, por origem,
+            relator, órgão julgador e classe (:func:`.subdivisao.subdivisor`).
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
@@ -158,12 +159,15 @@ def cjsg_download_manager(
             dentro do total vem sem a lista ``data.content``, sem decisão ou
             com as decisões de outra.
     """
-    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
-        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
-        payload = build_cjsg_payload(janela, pagina_0based=pagina_1based - 1)
+    def _pedir_filtrada(filtros: InputCJSGTJPA, pagina_1based: int) -> dict:
+        payload = build_cjsg_payload(filtros, pagina_0based=pagina_1based - 1)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
         return _conferir_teto(exigir_json(resp, dict), pagina_1based)
+
+    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
+        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        return _pedir_filtrada(janela, pagina_1based)
 
     # Acima do teto, ``totalElements`` para em ``MAX_RESULTS``: a contagem não diz o total real.
     busca: BuscaComTeto[dict] = BuscaComTeto(
@@ -180,6 +184,7 @@ def cjsg_download_manager(
         data_do_item=_data_julgamento,
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),
+        subdividir_dia=subdivisor(inp, _pedir_filtrada, MAX_RESULTS),
     )
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.

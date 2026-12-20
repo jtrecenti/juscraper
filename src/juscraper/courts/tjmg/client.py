@@ -1,7 +1,7 @@
 """Scraper for the Court of Justice of Minas Gerais (TJMG)."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar
 
 import numpy as np
@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.cnj import cnj_da_entrada
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
@@ -22,7 +22,7 @@ from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
-from .schemas import InputCJSGTJMG, InputCPOSGTJMG
+from .schemas import DIGITOS_TJMG, InputCJSGTJMG, InputCPOSGTJMG
 
 
 class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
@@ -154,6 +154,29 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                   baixado, com ``UserWarning``. Com ``False``, a busca recusada
                   levanta ``ValueError``. Sem efeito com ``paginas`` explícito
                   ou na busca que o portal lista.
+                * ``orgao_julgador`` (str | list[str] | None): Nome do órgão
+                  julgador, como no formulário (ex.: ``"1ª CÂMARA CÍVEL"``); com
+                  lista, traz os acórdãos de qualquer um deles. A tabela não traz
+                  o órgão. Backend: ``listaOrgaoJulgador``, com o código de cada
+                  opção. Basta sem ``pesquisa``.
+                * ``relator`` (str | list[str] | None): Nome do relator, como no
+                  formulário ou na coluna ``relator``, com ou sem o
+                  ``"Des.(a)"`` (ex.: ``"Newton Teixeira Carvalho"``). Backend:
+                  ``listaRelator``. Basta sem ``pesquisa``.
+                * ``classe`` (str | list[str] | None): Nome da classe, como no
+                  formulário e na coluna ``tipo_ato`` (ex.: ``"Apelação Cível"``).
+                  Backend: ``listaClasse``.
+                * ``assunto`` (str | list[str] | None): Caminho do assunto, como
+                  no formulário (ex.: ``"CIVIL > Responsabilidade Civil >
+                  Indenização por Dano Moral"``), ou só o último nível, quando
+                  ele não se repete em outro caminho. A tabela não traz o
+                  assunto. Backend: ``listaAssunto``.
+
+                  Nesses quatro filtros, o nome casa sem diferença de acento,
+                  caixa e espaços, e o nome que não está no formulário (ou o
+                  último nível de assunto que aparece em mais de um caminho)
+                  levanta ``ValueError`` com os nomes mais parecidos (ou os
+                  caminhos), antes do captcha.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
@@ -175,14 +198,17 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou
-                ``pesquisa`` está vazia: o formulário exige as palavras, e as
-                datas não bastam.
+                ``pesquisa`` está vazia sem ``orgao_julgador`` nem ``relator``:
+                o formulário exige as palavras ou um desses campos, e as datas
+                não bastam.
             BuscaRecusadaError: Quando o formulário volta com a recusa do
                 portal ("Informe o(a) ..."); a mensagem do portal vai no erro.
             ValueError: A busca comum teve resultados demais ("muitos
                 resultados") com ``paginas`` explícito ou
                 ``auto_chunk=False``; passe ``paginas=None`` ou restrinja as
-                datas ou os termos.
+                datas ou os termos. Também quando ``orgao_julgador``,
+                ``relator``, ``classe`` ou ``assunto`` traz nome que não está no
+                formulário, ou último nível de assunto ambíguo.
             ColetaParcialError: Uma página falhou depois das tentativas do
                 perfil ``"cjsg"``, com outra já baixada antes dela. A busca
                 para nessa página; ``.resultado`` traz as anteriores, e a
@@ -220,7 +246,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
+    def _download_cposg(self, id_cnj: str | Iterable[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
         """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.
 
         O aviso de falhas abre com ``TJMGScraper.<metodo>`` e sai por
@@ -229,12 +255,11 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         ``retomada``, sai das linhas da pasta, depois que ela fecha.
         """
         try:
-            inp = InputCPOSGTJMG(id_cnj=id_cnj, **kwargs)
+            inp = InputCPOSGTJMG.model_validate({"id_cnj": id_cnj, **kwargs})
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
-        raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        numeros = [clean_cnj(c) for c in raw]
+        numeros = [cnj_da_entrada(c, DIGITOS_TJMG) for c in inp.id_cnj]
         if inp.retomada is None:
             return _cposg_download(
                 numeros,
@@ -258,7 +283,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
         return pasta
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict] | str:
+    def cposg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict] | str:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
         Veja :meth:`cposg` para os formatos de número aceitos e o
@@ -301,7 +326,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return tabela_da_retomada(raw, _cposg_parse, tribunal="TJMG", metodo="cposg")
 
-    def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
+    def cposg(self, id_cnj: str | Iterable[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
 
         Usa a consulta processual pública de 2a instância

@@ -1,6 +1,10 @@
 """Remoção de acentos, transliteração para ASCII e chave de comparação de texto, sem dependência externa."""
 
 import unicodedata
+from collections.abc import Callable, Mapping, Sequence
+from typing import TypeVar
+
+_V = TypeVar("_V")
 
 #: Exceções à decomposição NFKD, geradas a partir do ``unidecode``; os blocos
 #: cobertos e a conferência caractere a caractere estão em ``tests/utils/test_texto.py``.
@@ -203,3 +207,52 @@ def chave_de_comparacao(texto: str) -> str:
         True
     """
     return " ".join(para_ascii(texto).split()).casefold()
+
+
+def valores_da_lista(
+    digitados: Sequence[str],
+    opcoes: Mapping[str, _V],
+    *,
+    ausentes: Callable[[list[str]], str],
+    ambiguo: Callable[[str, list[str]], str],
+) -> list[_V]:
+    """Os valores que o formulário espera para os nomes que o usuário digitou.
+
+    Cada nome digitado acha a opção de ``opcoes`` (o rótulo da lista do
+    formulário e o valor que vai ao portal) pela :func:`chave_de_comparacao`:
+    ``"cristovao suter"`` acha ``"CRISTÓVÃO SUTER"``. É igualdade, não
+    trecho: ``"Eurico"`` não acha ``"Eurico Brandão"``. Quando dois rótulos
+    chegam à mesma chave, o nome digitado exatamente como um deles escolhe o
+    seu; fora disso, a escolha seria às cegas, e o nome é recusado.
+
+    Args:
+        digitados: Os nomes, na ordem em que vão ao portal.
+        opcoes: Rótulo da lista do formulário -> valor que vai ao portal.
+        ausentes: Monta a mensagem para os nomes que não estão na lista.
+        ambiguo: Monta a mensagem para o nome que casa com mais de um rótulo,
+            com os rótulos.
+
+    Returns:
+        O valor de cada nome, na ordem de ``digitados``.
+
+    Raises:
+        ValueError: Um nome casa com mais de um rótulo (no primeiro deles) ou
+            algum não está na lista (com todos os que não estão, depois de
+            conferir os demais), com a mensagem de ``ambiguo`` ou ``ausentes``.
+    """
+    por_chave: dict[str, list[str]] = {}
+    for rotulo in opcoes:
+        por_chave.setdefault(chave_de_comparacao(rotulo), []).append(rotulo)
+    valores: list[_V] = []
+    fora: list[str] = []
+    for nome in digitados:
+        candidatos = [nome] if nome in opcoes else por_chave.get(chave_de_comparacao(nome), [])
+        if len(candidatos) > 1:
+            raise ValueError(ambiguo(nome, candidatos))
+        if candidatos:
+            valores.append(opcoes[candidatos[0]])
+        else:
+            fora.append(nome)
+    if fora:
+        raise ValueError(ausentes(fora))
+    return valores

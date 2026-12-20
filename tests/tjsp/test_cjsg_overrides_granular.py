@@ -1,7 +1,8 @@
-"""Hook de cjsg que o TJSP liga sobre a base eSAJ.
+"""O que o TJSP troca no cjsg da base eSAJ.
 
-``CJSG_CHROME_UA`` vale ``True`` só no TJSP. O TJAC entra como caminho base,
-com o hook desligado. O corpo do POST (``_build_cjsg_body``) e o limite de 120
+Os headers de Chrome nos pedidos ao eSAJ (``headers_por_perfil``) são só do
+TJSP. O TJAC entra como caminho base, com os headers da família e o
+``User-Agent`` do juscraper, com a versão. O corpo do POST (``_build_cjsg_body``) e o limite de 120
 caracteres já são cobertos por ``test_cjsg_filters_contract.py`` e
 ``test_query_too_long_contract.py``.
 """
@@ -9,6 +10,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from tests._helpers import load_sample_bytes
 
 
@@ -31,7 +33,7 @@ def _baixar_duas_paginas(sigla: str, tmp_path, mocker) -> list:
 @responses.activate
 @pytest.mark.parametrize(
     ("sigla", "user_agent"),
-    [("tjsp", "Mozilla/5.0"), ("tjac", "juscraper/")],
+    [("tjsp", "Mozilla/5.0"), ("tjac", USER_AGENT_DO_JUSCRAPER)],
 )
 def test_user_agent_do_cjsg(tmp_path, mocker, sigla, user_agent):
     requisicoes = _baixar_duas_paginas(sigla, tmp_path, mocker)
