@@ -78,18 +78,13 @@ def _bytes_binarios(valor: object) -> bool:
 def pytest_make_parametrize_id(val, argname):
     """Reprova a coleta do módulo que tiraria o id de parametrização de bytes binários.
 
-    Bytes gerados na coleta mudam de uma coleta para outra (o ``gzip.compress``
-    grava a hora no cabeçalho até o Python 3.13), e o xdist derruba a suíte
-    inteira quando dois workers coletam ids diferentes. Bytes de texto
-    (``b"2972172"``, HTML em UTF-8) ficam com o id que o pytest dá. O hook só
-    roda nos valores sem id explícito: ``ids=`` ou ``pytest.param(id=...)``
-    resolvem.
+    Regra: ``docs/_dev/testes.md`` > **Ids de parametrização estáveis**.
     """
     if _bytes_binarios(val):
         raise ValueError(
-            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...): dê um id legível "
-            "com ids= ou pytest.param(id=...). Bytes gerados na coleta, como os do gzip.compress, mudam de uma "
-            "coleta para outra e quebram o xdist."
+            f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
+            "coletas quando gerados nela: dê um id legível com ids= ou pytest.param(id=...) "
+            "(docs/_dev/testes.md > Ids de parametrização estáveis)."
         )
 
 

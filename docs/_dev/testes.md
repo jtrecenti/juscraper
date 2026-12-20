@@ -93,7 +93,14 @@ Cada worker do `pytest-xdist` coleta a suíte por conta própria e compara os id
 
 - Valor de `parametrize` gerado na coleta (bytes comprimidos, data de hoje, número aleatório, `uuid`) leva id legível e fixo, por `ids=` ou `pytest.param(id=...)`.
 - A guarda é o `pytest_make_parametrize_id` do `tests/conftest.py`: o id que sairia de bytes binários (fora do UTF-8 ou com caractere de controle) reprova a coleta do módulo, em qualquer versão do Python. Bytes de texto (`b"2972172"`, HTML em UTF-8) ficam com o id do pytest. O teste da guarda é `tests/test_ids_de_parametrizacao.py`.
-- Limite conhecido: a guarda não vê id de texto ou número tirado da hora, do acaso ou de bytes gerados na coleta (`str(date.today())`, `random.randint`, `gzip.compress(...).decode("latin-1")`). Para conferir, coletar a suíte duas vezes, com intervalo e `PYTHONHASHSEED` diferente, num Python 3.13 ou anterior e num ambiente à parte, para não trocar o `.venv` da worktree, e comparar: `export UV_PROJECT_ENVIRONMENT=<pasta fora da worktree>; uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > a.txt; sleep 2; PYTHONHASHSEED=1 uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > b.txt; diff a.txt b.txt`. A comparação pede duas coletas inteiras noutro Python, por isso não entra na suíte; em 19/12/2026 ela só achou o caso do gzip.
+- Limite conhecido: a guarda não vê id de texto ou número tirado da hora, do acaso ou de bytes gerados na coleta (`str(date.today())`, `random.randint`, `gzip.compress(...).decode("latin-1")`). Se o xdist acusar "Different tests were collected", coletar a suíte duas vezes, com intervalo e `PYTHONHASHSEED` diferente, num Python 3.13 ou anterior (do 3.14 em diante o `gzip.compress` grava hora zero) e num ambiente à parte, para não trocar o `.venv` da worktree, e comparar. A comparação pede duas coletas inteiras noutro Python, por isso não entra na suíte.
+
+  ```console
+  $ export UV_PROJECT_ENVIRONMENT=<pasta fora da worktree>
+  $ uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > a.txt
+  $ sleep 2; PYTHONHASHSEED=1 uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > b.txt
+  $ diff a.txt b.txt
+  ```
 
 ## Convergência com a refatoração #84
 
