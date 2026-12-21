@@ -14,6 +14,7 @@ import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import (
+    DataConvertida,
     NomeOuLista,
     NumeroDeProcessoConferido,
     PaginasMixin,
@@ -113,11 +114,19 @@ class _InputFiltrosDataJud(BaseModel):
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None
-    assunto: Annotated[list[str] | None, BeforeValidator(_coerce_to_str_list), SemItemVazio] = None
-    data_ajuizamento_inicio: str | None = None
-    data_ajuizamento_fim: str | None = None
+    assunto: Annotated[
+        list[str] | None,
+        BeforeValidator(_coerce_to_str_list, json_schema_input_type=list[str | int] | None),
+        SemItemVazio,
+    ] = None
+    data_ajuizamento_inicio: DataConvertida = None
+    data_ajuizamento_fim: DataConvertida = None
     tipos_movimentacao: NomeOuLista = None
-    movimentos_codigo: Annotated[list[int] | None, BeforeValidator(_coerce_to_int_list), SemItemVazio] = None
+    movimentos_codigo: Annotated[
+        list[int] | None,
+        BeforeValidator(_coerce_to_int_list, json_schema_input_type=list[int | str] | None),
+        SemItemVazio,
+    ] = None
     orgao_julgador: str | None = None
     query: dict[str, Any] | None = None
 
