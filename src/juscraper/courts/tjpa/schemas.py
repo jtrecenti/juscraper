@@ -18,7 +18,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.opcoes import Opcao, Opcoes
+from ...utils.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...utils.params import ler_data_usuario
 from .exceptions import FiltroDeDataIncompletoWarning
 
@@ -71,12 +71,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(
         default=None,
-        description="``tribunal de justiça do estado do pará`` (sem valor, só ela) e ``turmas recursais dos "
-        "juizados especiais``. Acento, caixa e espaços não importam; outro valor levanta ``ValidationError``.",
+        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {PELO_NOME_DA_OPCAO}.",
     )
     tipo: NomeOuLista = Field(
         default=None,
-        description="``acórdão`` e ``decisão monocrática`` (sem valor, os dois), com a regra de ``origem``.",
+        description=f"``{TIPOS[0]}`` ou ``{TIPOS[1]}`` (sem valor, os dois), {PELO_NOME_DA_OPCAO}.",
     )
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = Field(
@@ -137,12 +136,7 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJPAScraper.cjsg`; ``assunto`` junta os assuntos com ``"; "``.
-
-    ``data_julgamento`` e ``data_publicacao`` vêm vazias (``NaT``) quando o
-    índice não tem a data, que ele grava como 01/01/1970 ou ``null``
-    (``tjpa.parse.DATA_AUSENTE``). ``data_documento`` passa como vem.
-    """
+    """Colunas de :meth:`TJPAScraper.cjsg`."""
 
     id: int | str | None = None
     tipo: str | None = None

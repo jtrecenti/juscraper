@@ -119,13 +119,8 @@ class CnjInputBase(BaseModel):
 
 
 class OutputCnjConsultaBase(BaseModel):
-    """Colunas minimas do DataFrame de uma consulta CNJ.
+    """Colunas comuns às consultas por número CNJ (``cpopg`` e ``cposg``)."""
 
-    ``id_cnj`` identifica qual processo gerou a linha — essencial quando o
-    metodo recebe varios CNJs. É ``None`` na linha ``entrada_invalida`` da
-    célula vazia.
-    """
-
-    id_cnj: str | None
+    id_cnj: str | None  # None na linha entrada_invalida da célula vazia
 
     model_config = ConfigDict(extra="allow")

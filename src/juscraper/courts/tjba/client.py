@@ -90,8 +90,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
                 requisição; nome de ``relatores`` fora da lista de relatores do
-                portal, com os mais parecidos, antes da busca; ou erro na
-                resposta da API GraphQL.
+                portal, antes da busca; ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
             PaginaInesperadaError: Lista de relatores do portal que não vem,

@@ -240,13 +240,15 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
                 ``ValueError`` antes da requisição.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPE) de :class:`InputCJSGTJPE`.
 
-        ``relator``, ``classe`` e ``assunto`` são conferidos na lista do
-        formulário antes da busca, sem diferença de caixa, acento e espaços:
-        fora dela, a API responderia zero decisões sem erro. Cada lista é lida
-        na primeira busca que a usa e guardada na instância do raspador, sem
-        validade: para a lista nova, crie outro raspador. Com ``paginas=None`` e ``auto_chunk``, a busca que chega ao
-        teto é dividida por data de julgamento, a partir de 01/01/1979 sem
-        data inicial; o dia que sozinho chega ao teto vem até 10.000 decisões.
+        ``relator``, ``classe`` e ``assunto`` seguem a regra dos [filtros pelo
+        nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), na
+        lista do formulário, conferida antes da busca: fora dela, a API
+        responderia zero decisões sem erro. Cada lista é lida na primeira busca
+        que a usa e guardada na instância do raspador, sem validade: para a
+        lista nova, crie outro raspador. Com ``paginas=None`` e
+        ``auto_chunk``, a busca que chega ao teto é dividida por data de
+        julgamento, a partir de 01/01/1979 sem data inicial; o dia que sozinho
+        chega ao teto vem até 10.000 decisões.
         Com ``auto_chunk=False``, a coleta para no teto, com aviso.
 
         Raises:

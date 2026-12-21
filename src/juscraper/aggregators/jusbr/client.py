@@ -388,11 +388,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     def auth(self, token: str, **kwargs: Any) -> bool:
         """Define o token JWT para autenticação e o decodifica para verificação.
 
+        A decodificação não confere a assinatura: só o formato e a validade.
         Um token recusado não muda o estado: o token anterior, se havia, continua
         em ``token`` e no header.
 
         Args:
-            token: JWT da PDPJ, como o que ``auth_govbr()`` obtém.
+            token: JWT da PDPJ, como o que ``auth_govbr()`` obtém ou o copiado
+                do devtools do navegador logado no PJe.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
         Returns:
@@ -447,22 +449,20 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             id_cnj: Número CNJ, com ou sem máscara, ou uma coleção deles
                 (lista, tupla, a coluna de um DataFrame).
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada CNJ vai para ela assim que consultado, e repetir a
-                  chamada com os mesmos CNJs e a mesma pasta consulta só o que falta
-                  ou falhou por motivo passageiro; a tabela devolvida é a da
-                  pasta. Detalhes em ``docs/api-conventions.qmd``,
-                  "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputCPOPGJusBR) de
+                :class:`InputCPOPGJusBR`. Com ``retomada``, cada CNJ vai para a
+                pasta assim que consultado, e repetir a chamada com os mesmos
+                CNJs e a mesma pasta consulta só o que falta ou falhou por
+                motivo passageiro; a tabela devolvida é a da pasta.
 
         Returns:
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
-                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
+                detalhes do processo. ``processo`` sai ``None`` na linha
+                ``entrada_invalida`` da célula vazia. Sem nenhuma linha, um
+                DataFrame vazio com ``processo`` e ``motivo_falha``, as colunas
+                que toda linha traz.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
@@ -705,16 +705,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 e ``detalhes``, como retornados por :meth:`cpopg`.
             max_docs_per_process: Limite de documentos por processo.
                 ``None`` baixa todos; ``0`` não faz downloads. Default ``None``.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada processo, com os documentos dele, vai para ela assim que baixado, e repetir a
-                  chamada com a mesma tabela e a mesma pasta baixa só o que falta
-                  ou falhou por motivo passageiro; a tabela devolvida é a da
-                  pasta. Outra tabela levanta
-                  ``PastaRecusadaError``. Detalhes em ``docs/api-conventions.qmd``,
-                  "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputDownloadDocumentsJusBR) de
+                :class:`InputDownloadDocumentsJusBR`. Com ``retomada``, cada
+                processo, com os documentos dele, vai para a pasta assim que
+                baixado, e repetir a chamada com a mesma tabela e a mesma pasta
+                baixa só o que falta ou falhou por motivo passageiro; a tabela
+                devolvida é a da pasta. Outra tabela levanta
+                ``PastaRecusadaError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
@@ -736,8 +733,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             chamada, emitido quando a coleta termina.
 
         Returns:
-            Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``. Sem
+            Uma linha por documento, com ``numero_processo``, que a liga ao
+                processo de ``base_df``, metadados (id, tipo, data, URL), texto
+                limpo, respostas brutas disponíveis e ``motivo_falha``. Sem
                 documento a baixar, sai vazio com as colunas fixas da saída.
 
         Examples: Exemplo
@@ -746,10 +744,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr.auth_govbr()
             >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
             >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
-
-        See Also:
-            :class:`InputDownloadDocumentsJusBR` — schema pydantic e fonte da
-            verdade dos parâmetros aceitos.
         """
         try:
             inp = self.INPUT_DOWNLOAD_DOCUMENTS(

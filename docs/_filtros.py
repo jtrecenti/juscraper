@@ -2,9 +2,9 @@
 
 Cada schema ``Input*`` de um método público com ``**kwargs`` ganha uma seção,
 com âncora no nome do schema (``filtros.qmd#InputCJSGTJSP``), que lista os
-campos fora da assinatura do método: nome, tipo aceito, padrão e a
-``Field(description=...)``. A docstring do método remete a essa seção
-(``docs/_dev/docstrings.md`` > **Filtros e aliases**).
+campos fora da assinatura do método: nome, tipo aceito, padrão, limite
+(:func:`limite`) e a ``Field(description=...)``. A docstring do método
+remete a essa seção (``docs/_dev/docstrings.md`` > **Filtros e aliases**).
 
 Os pares (raspador, método, schema) vêm do registro que os testes já mantêm,
 ``tests/schemas/_registro.py``: a âncora é do schema, e não do raspador, porque
@@ -167,11 +167,32 @@ def _rotulo(secao: Secao) -> str:
     return f"{quem}: " + ", ".join(dict.fromkeys(f"`{nome}`" for _, nome in secao.metodos))
 
 
+def _numero(valor: float) -> str:
+    return f"{valor:,}".replace(",", ".")
+
+
+def limite(schema: type[BaseModel], nome: str) -> str | None:
+    """O limite das restrições ``ge`` e ``le`` do campo, como a página o escreve: ``de 1 a 250``, ``mínimo 1``.
+
+    A descrição do campo não repete o número (``docs/_dev/docstrings.md`` > **Estado-alvo e definição de pronto**).
+    """
+    metadados = schema.model_fields[nome].metadata
+    # O tipo (``TamanhoPagina``, ``ge=1``) e o campo (``ge=5``) somam restrições: vale a mais estreita.
+    minimo = max((m.ge for m in metadados if getattr(m, "ge", None) is not None), default=None)
+    maximo = min((m.le for m in metadados if getattr(m, "le", None) is not None), default=None)
+    if minimo is not None and maximo is not None:
+        return f"de {_numero(minimo)} a {_numero(maximo)}"
+    if minimo is not None:
+        return f"mínimo {_numero(minimo)}"
+    return None if maximo is None else f"máximo {_numero(maximo)}"
+
+
 def _resto(schema: type[BaseModel], nome: str) -> str:
-    """O que a linha do campo diz depois do nome: tipo, padrão e descrição."""
+    """O que a linha do campo diz depois do nome: tipo, padrão, limite e descrição."""
     info = schema.model_fields[nome]
     padrao = "obrigatório" if info.is_required() else f"padrão `{info.get_default(call_default_factory=True)!r}`"
-    return f"(`{formatar_tipo(tipo_de_entrada(schema, nome))}`, {padrao}). {info.description or ''}".rstrip()
+    partes = [f"`{formatar_tipo(tipo_de_entrada(schema, nome))}`", padrao, limite(schema, nome)]
+    return f"({', '.join(filter(None, partes))}). {info.description or ''}".rstrip()
 
 
 def _linhas(secao: Secao) -> list[str]:

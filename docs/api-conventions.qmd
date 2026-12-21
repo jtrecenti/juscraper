@@ -180,7 +180,7 @@ e os números de processo a consultar, com regra própria:
   número inválido levanta `ValidationError`, solto ou na lista, e, sem
   `tribunal`, também o número cujo tribunal não tem índice no DataJud.
 
-### Filtros pelo nome da opção
+### Filtros pelo nome da opção {#filtros-pelo-nome-da-opcao}
 
 O filtro que recebe o nome de uma opção do formulário do portal ou de um
 catálogo (o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
