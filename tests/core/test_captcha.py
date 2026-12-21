@@ -1,10 +1,12 @@
 """Leitura de captcha de imagem pelo ``txtcaptcha`` (``core/captcha.py``), com a regressão #271 (CWE-377)."""
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sys
 import tempfile
+import types
 
 import pytest
 
@@ -77,6 +79,33 @@ def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) 
         assert "pip install 'juscraper[captcha]'" in str(erro.value)
         assert isinstance(erro.value.__cause__, ImportError)
     assert txtcaptcha_falso.chamadas == []
+
+
+@pytest.mark.parametrize("resposta", [["12345"], RuntimeError("modelo quebrado")], ids=["leu", "falhou"])
+def test_le_com_o_onednn_desligado_e_o_devolve_depois(monkeypatch: pytest.MonkeyPatch, resposta: object) -> None:
+    """Com o oneDNN ligado, o torch 2.16.0 num Mac Apple Silicon não lia captcha nenhum.
+
+    O erro era "could not create a primitive", em toda imagem.
+
+    A leitura o desliga, e o valor de quem chamou volta depois, também quando ela falha.
+    """
+    mkldnn = types.SimpleNamespace(enabled=True)
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(backends=types.SimpleNamespace(mkldnn=mkldnn)))
+    durante: list[bool] = []
+
+    def decrypt(_caminhos: list[str]) -> object:
+        durante.append(mkldnn.enabled)
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+
+    monkeypatch.setitem(sys.modules, "txtcaptcha", types.SimpleNamespace(decrypt=decrypt))
+
+    with pytest.raises(RuntimeError) if isinstance(resposta, Exception) else contextlib.nullcontext():
+        decifrar_captcha(PNG, tribunal="TJMG")
+
+    assert durante == [False]
+    assert mkldnn.enabled is True
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")

@@ -8,10 +8,18 @@ leitura, mesmo quando ela falha.
 
 Sem o pacote, sai :class:`~juscraper.core.exceptions.TxtcaptchaAusenteError`,
 com o tribunal e o que instalar na mensagem.
+
+A leitura roda com o oneDNN (``mkldnn``) do torch desligado: com ele, o torch
+2.16.0 num Mac Apple Silicon levantava ``RuntimeError: could not create a
+primitive`` no modelo do ``txtcaptcha``, em toda imagem; sem ele, a mesma
+imagem foi lida (21/12/2026, ``tests/tjmg/samples/cjsg/captcha.png``).
 """
 from __future__ import annotations
 
+import contextlib
+import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -35,6 +43,27 @@ def exigir_txtcaptcha(tribunal: str) -> ModuleType:
     with importando_extra(TxtcaptchaAusenteError(tribunal)):
         import txtcaptcha  # noqa: PLC0415 - extra opcional
     return cast(ModuleType, txtcaptcha)  # o pacote não tem tipos (override do mypy)
+
+
+@contextlib.contextmanager
+def _sem_onednn() -> Iterator[None]:
+    """Desliga o oneDNN do torch durante o bloco e devolve o valor de antes.
+
+    O torch é o que o ``txtcaptcha`` já carregou; sem ele em ``sys.modules``
+    (o ``txtcaptcha`` falso dos testes), o bloco roda sem mudança.
+    """
+    torch = sys.modules.get("torch")
+    if torch is None:
+        yield
+        return
+    # ``torch.backends.mkldnn.flags`` avisaria de TF32 a cada leitura.
+    mkldnn = torch.backends.mkldnn
+    antes = mkldnn.enabled
+    mkldnn.enabled = False
+    try:
+        yield
+    finally:
+        mkldnn.enabled = antes
 
 
 def decifrar_captcha(png: bytes, *, tribunal: str, **opcoes: Any) -> str:
@@ -66,7 +95,8 @@ def decifrar_captcha(png: bytes, *, tribunal: str, **opcoes: Any) -> str:
         arquivo.write(png)
         caminho = Path(arquivo.name)
     try:
-        lidos = txtcaptcha.decrypt([str(caminho)], **opcoes)
+        with _sem_onednn():
+            lidos = txtcaptcha.decrypt([str(caminho)], **opcoes)
     finally:
         caminho.unlink(missing_ok=True)
     if not isinstance(lidos, list):

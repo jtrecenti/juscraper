@@ -412,6 +412,40 @@ def capture_cpopg_outros_assuntos() -> None:
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
 
 
+# Ação penal de 2011 cuja última movimentação, "Trânsito em Julgado ao Réu",
+# vem em 30/12/1899, depois da distribuição de 21/02/2011: é como o eSAJ grava
+# a data que falta (21/12/2026; ``_esaj.parse.DATA_AUSENTE``).
+CPOPG_CNJ_MOVIMENTACAO_1899 = "0000607-71.2011.8.26.0246"
+CPOPG_CODIGO_MOVIMENTACAO_1899 = "6UY0B00GV0000"
+_LINHA_DE_MOVIMENTACAO = re.compile(r'<tr class="fundo(?:Claro|Escuro) containerMovimentacao".*?</tr>', re.S)
+
+
+def capture_cpopg_movimentacao_1899() -> None:
+    """Grava ``cpopg/movimentacao_1899.html`` como o ``cpopg_download`` o salva, só com quatro movimentações.
+
+    Ficam as duas primeiras e as duas últimas (a última é a de 30/12/1899),
+    para o sample não carregar as outras 214, que citam pessoas no texto; o
+    :func:`~._util.dump` troca os nomes.
+
+    Raises:
+        RuntimeError: O download não salvou a página do processo, ou a última
+            movimentação não está mais em 30/12/1899; nada é gravado.
+    """
+    with tempfile.TemporaryDirectory() as pasta:
+        jus.scraper("tjsp", download_path=pasta).cpopg_download(CPOPG_CNJ_MOVIMENTACAO_1899)
+        salvos = list(Path(pasta).rglob(f"*_{CPOPG_CODIGO_MOVIMENTACAO_1899}.html"))
+        if len(salvos) != 1:
+            raise RuntimeError(f"[tjsp] cpopg movimentacao_1899: {len(salvos)} páginas do processo salvas")
+        html = salvos[0].read_text(encoding="utf-8")
+    linhas = list(_LINHA_DE_MOVIMENTACAO.finditer(html))
+    if len(linhas) < 4 or "30/12/1899" not in linhas[-1].group():
+        raise RuntimeError("[tjsp] cpopg movimentacao_1899: a última movimentação não está mais em 30/12/1899")
+    for linha in reversed(linhas[2:-2]):
+        html = html[: linha.start()] + html[linha.end():]
+    dump(samples_dir_for("tjsp", "cpopg") / "movimentacao_1899.html", html.encode("utf-8"))
+    logger.info("[tjsp] cpopg movimentacao_1899 (%s) → saved", CPOPG_CNJ_MOVIMENTACAO_1899)
+
+
 # Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
 # Em 16/12/2026, a ação penal trazia os dados da delegacia (comunicação de
 # prisão em flagrante), duas audiências (uma redesignada), o histórico de
@@ -914,7 +948,8 @@ def main() -> None:
         default=[],
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
-            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores", "eproc",
+            "cpopg_partes_criminais", "cpopg_secoes", "cpopg_movimentacao_1899",
+            "cposg_html", "acordao", "documentos", "arvores", "eproc",
         ],
         help="Flows to skip",
     )
@@ -928,6 +963,7 @@ def main() -> None:
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
         ("cpopg_secoes", capture_cpopg_secoes),
         ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
+        ("cpopg_movimentacao_1899", capture_cpopg_movimentacao_1899),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),

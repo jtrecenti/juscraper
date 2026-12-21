@@ -337,13 +337,14 @@ OPEN_ENDED_DATE_FLOOR_DATE = date(1990, 1, 1)
 OPEN_ENDED_DATE_FLOOR = OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")
 
 
-def fill_open_ended_dates(
+def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, rótulo, retomada, aviso e piso
     datas: dict,
     *,
     formato: str = "%d/%m/%Y",
     rotulo: str = "data_julgamento",
     fim_da_retomada: str | None = None,
     aviso: bool = True,
+    piso: date = OPEN_ENDED_DATE_FLOOR_DATE,
 ) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
@@ -353,8 +354,8 @@ def fill_open_ended_dates(
     paginador iterar sobre dezenas de milhares de páginas.
 
     - Só ``_inicio``: ``_fim = data de hoje`` (no formato canônico).
-    - Só ``_fim``: ``_inicio = OPEN_ENDED_DATE_FLOOR`` no formato
-      canônico (``"01/01/1990"`` em BR, ``"1990-01-01"`` em ISO).
+    - Só ``_fim``: ``_inicio = piso`` no formato canônico (por padrão
+      ``OPEN_ENDED_DATE_FLOOR``: ``"01/01/1990"`` em BR, ``"1990-01-01"`` em ISO).
 
     Em ambos os casos emite :class:`UserWarning` orientando o usuário a
     passar a data explicitamente para restringir a janela.
@@ -371,6 +372,9 @@ def fill_open_ended_dates(
         aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
             eSAJ completa o par só para decidir as janelas, e o aviso sai de
             quem o preenche de fato.
+        piso: O ``_inicio`` de quem informa só o ``_fim``. O portal que recusa
+            data anterior a 01/01/1990 declara a mais antiga que aceita no
+            ``PISO_DA_DATA`` do schema (TJRR: 01/01/2006).
     """
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
@@ -378,8 +382,8 @@ def fill_open_ended_dates(
     val_fim = datas.get(key_fim)
 
     if val_inicio is None and val_fim is not None:
-        # Floor pragmático: 01/01/1990 no formato canônico do backend.
-        floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
+        # Floor pragmático: 01/01/1990, ou o piso do portal, no formato canônico do backend.
+        floor = piso.strftime(formato)
         datas[key_inicio] = floor
         if aviso:
             avisar(
@@ -742,7 +746,8 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     The date format used by :func:`validate_intervalo_datas` (and by
     :func:`converter_intervalo_usuario`) is read from the schema's
     ``BACKEND_DATE_FORMAT`` :class:`ClassVar`, defaulting to ``"%d/%m/%Y"``
-    (eSAJ). Tribunals whose backend speaks ISO declare
+    (eSAJ). Do mesmo jeito, o ``PISO_DA_DATA`` do schema, se houver, é o
+    início que :func:`fill_open_ended_dates` põe quando só o fim é informado. Tribunals whose backend speaks ISO declare
     ``BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"`` in their schema. This
     keeps the format coupled to the schema (where it logically belongs) instead
     of being passed redundantly by every caller.
@@ -825,6 +830,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
 
     origem_resolvida = origem_mensagem if origem_mensagem is not None else "O backend"
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
+    piso = getattr(schema_cls, "PISO_DA_DATA", OPEN_ENDED_DATE_FLOOR_DATE)
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
@@ -838,7 +844,11 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         converter_intervalo_usuario(datas, rotulo, date_format)
         aberto = datas.get(f"{rotulo}_fim") is None and datas.get(f"{rotulo}_inicio") is not None
         fill_open_ended_dates(
-            datas, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim")
+            datas,
+            formato=date_format,
+            rotulo=rotulo,
+            fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim"),
+            piso=piso,
         )
         if aberto:
             fins_abertos[f"{rotulo}_fim"] = datas[f"{rotulo}_fim"]

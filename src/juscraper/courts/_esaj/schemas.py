@@ -425,4 +425,7 @@ class OutputCPOPGEsaj(OutputCnjConsultaBase):
     a coluna minima compartilhada (``id_cnj``, herdada). Campos especificos de
     cada frame fluem via ``extra='allow'``; as colunas de cada um estão no
     ``Returns`` de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.cpopg`.
+    A coluna ``data`` das tabelas e ``data_distribuicao`` vêm em texto e vazias
+    quando o eSAJ grava a data que falta como 30/12/1899
+    (``_esaj.parse.DATA_AUSENTE``).
     """
