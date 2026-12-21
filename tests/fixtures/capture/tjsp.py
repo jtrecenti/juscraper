@@ -363,6 +363,10 @@ def capture_cpopg_busca_com_erro() -> None:
     marcação (o formulário com ``#mensagemRetorno``, sem listagem nem
     processo) e sai sempre que ``dadosConsulta.tipoNuProcesso`` não é um tipo
     do eSAJ (30/11/2026: "O tipo de pesquisa informado é inválido.").
+
+    Raises:
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem
+            ``#mensagemRetorno``; nada é gravado.
     """
     dest = samples_dir_for("tjsp", "cpopg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -378,9 +382,11 @@ def capture_cpopg_busca_com_erro() -> None:
         "dadosConsulta.tipoNuProcesso": "INVALIDO",
     }
     resposta = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params, timeout=60)
-    resposta.raise_for_status()
-    if "mensagemRetorno" not in resposta.text:
-        raise RuntimeError("cpopg search.do com tipo inválido não trouxe #mensagemRetorno")
+    if resposta.status_code != 200 or b"mensagemRetorno" not in resposta.content:
+        raise RuntimeError(
+            "[tjsp] esperava em cpopg/search.do com tipo inválido a página com #mensagemRetorno, "
+            f"veio HTTP {resposta.status_code} sem ela; nada foi gravado"
+        )
     dump(dest / "search_mensagem_de_erro.html", resposta.content)
     logger.info("[tjsp] cpopg html search com erro → saved")
 
@@ -595,7 +601,8 @@ def capture_verificar_acesso_nao_listado() -> None:
     como está.
 
     Raises:
-        RuntimeError: Nem a recusa nem a URL da pasta; nada é gravado.
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem a recusa nem a
+            URL da pasta; nada é gravado.
     """
     cnj = "1502870-48.2020.8.26.0161"
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -608,13 +615,13 @@ def capture_verificar_acesso_nao_listado() -> None:
     r = session.get(f"{ESAJ_BASE}cposg/verificarAcessoMovimentacao.do", params={
         "cdDocumento": "16", "origemRecurso": "M", "cdProcesso": "RI009HVDD0000", "conversationId": "",
     }, timeout=60)
-    if r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
+    if r.status_code == 200 and r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
         logger.warning(
             "[tjsp] verificarAcesso liberou o documento sem as movimentações carregadas; "
             "verificar_acesso_nao_listado.html fica como está"
         )
         return
-    if OPERACAO_RECUSADA not in r.content:
+    if r.status_code != 200 or OPERACAO_RECUSADA not in r.content:
         raise RuntimeError(
             f"[tjsp] esperava a recusa de verificarAcessoMovimentacao.do, veio HTTP {r.status_code} sem ela; "
             "nada foi gravado"
@@ -648,12 +655,13 @@ def gravar_acesso_nao_validado(resposta: requests.Response) -> None:
     está.
 
     Raises:
-        RuntimeError: Nem a recusa nem a pasta; nada é gravado.
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem a recusa nem a
+            pasta; nada é gravado.
     """
-    if parse_parametros_pasta(resposta.text) is not None:
+    if resposta.status_code == 200 and parse_parametros_pasta(resposta.text) is not None:
         logger.warning("[tjsp] a pasta abriu sem listar o documento; acesso_nao_validado.html fica como está")
         return
-    if _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
+    if resposta.status_code != 200 or _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
         raise RuntimeError(
             f"[tjsp] esperava a recusa da pasta ({_ACESSO_NAO_VALIDADO!r}), veio HTTP {resposta.status_code} "
             "sem ela; nada foi gravado"
