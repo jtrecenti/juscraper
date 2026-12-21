@@ -43,6 +43,10 @@ class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     usa o texto de ``decisao`` como ``ementa``. ``classe`` vem do ``<span>``
     ``<código> - <classe>`` do campo PROCESSO, sem o código e com a grafia do
     portal (``ApCiv - Apelação`` vira ``Apelação``).
+
+    ``data_julgamento`` e ``data_publicacao`` vêm vazias quando o portal não
+    tem a data: ele grava o julgamento que falta como 01/01/1900
+    (``tjsc.parse.DATA_AUSENTE``), que sai como a célula sem data.
     """
 
     classe: str | None = None

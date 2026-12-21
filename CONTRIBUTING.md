@@ -88,7 +88,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
 | Filtro pelo nome da opção do formulário ou de um catálogo (`Opcoes`), filtro de nomes que aceita um nome ou uma lista (`NomeOuLista`), portal com um intervalo de datas só (`UmaDataSoMixin`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Filtros pelo nome da opção** |
 | Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |
-| Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
+| Docstrings com filtros em `**kwargs` e a página de filtros gerada dos schemas (`docs/_filtros.py`) | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
 | Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, o item no `falha` do laço, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
@@ -100,7 +100,8 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
 | Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
 | Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
-| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) |
+| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
+| Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |

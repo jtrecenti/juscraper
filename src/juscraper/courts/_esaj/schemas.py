@@ -113,6 +113,11 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     ``"Relator(a):"`` vira ``relator``); ``data_publicacao`` via
     :class:`OutputDataPublicacaoMixin`, quando presente. ``extra='allow'``
     e herdado, entao colunas proprias de um tribunal nao quebram a validacao.
+
+    ``data_julgamento`` e ``data_publicacao`` vêm em texto, como o portal as
+    mostra (``DD/MM/AAAA``), e vazias quando o eSAJ não tem a data: ele a
+    grava como 30/12/1899 (``_esaj.parse.DATA_AUSENTE``), que sai como a
+    célula sem data.
     """
 
     cd_acordao: str | None = None
@@ -223,6 +228,10 @@ class OutputCJPGEsaj(BaseModel):
     ``relator``, o nome canonico do ``cjsg``. O campo e declarado aqui, e nao
     herdado de ``OutputRelatoriaMixin``, porque o mixin traz tambem
     ``orgao_julgador``, que o ``cjpg`` nao tem.
+
+    ``data_disponibilizacao`` vem em texto (``DD/MM/AAAA``) e vazia quando o
+    eSAJ não tem a data, gravada por ele como 30/12/1899
+    (``_esaj.parse.DATA_AUSENTE``).
     """
 
     id_processo: str

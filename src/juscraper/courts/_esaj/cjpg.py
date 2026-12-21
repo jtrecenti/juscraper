@@ -254,6 +254,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``classe``, ``assunto``, ``relator``, ``comarca``,
                 ``foro``, ``vara``, ``data_disponibilizacao``, ``decisao``);
                 ``int`` com o total de resultados quando ``count_only=True``.
+                ``data_disponibilizacao`` sai vazia quando o eSAJ grava
+                30/12/1899, a data que ele põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

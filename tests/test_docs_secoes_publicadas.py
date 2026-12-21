@@ -6,7 +6,7 @@ from functools import cache
 import griffe
 
 from tests._api_publicada import e_stub, metodos_publicados, rotulo, secoes
-from tests.schemas.test_docstring_parity import docstring_bullets
+from tests.schemas.test_docstring_parity import docstring_bullets, filtros
 
 _PREFIXO = {griffe.ParameterKind.var_positional: "*", griffe.ParameterKind.var_keyword: "**"}
 
@@ -31,13 +31,22 @@ def _principal(funcao: griffe.Function) -> griffe.Function | None:
     return principal if isinstance(principal, griffe.Function) else None
 
 
+def _filtros_do_principal(doc: str) -> set[str]:
+    """Filtros que a docstring do principal documenta: os bullets ou os campos das seções da página que cita."""
+    nomes = set(docstring_bullets(doc))
+    for ancora in filtros.ancoras_citadas(doc):
+        if secao := filtros.secao_do_schema(ancora):
+            nomes |= set(secao.schema.model_fields)
+    return nomes
+
+
 def _documentados(funcao: griffe.Function) -> set[str]:
-    """O que a docstring documenta: entradas de ``Args:`` e, num download, também as do principal e os bullets dele."""
+    """O que a docstring documenta: entradas de ``Args:`` e, num download, também as do principal e os filtros dele."""
     nomes = _nomes_em_args(funcao)
     principal = _principal(funcao)
     if principal is not None:
         nomes |= _nomes_em_args(principal)
-        nomes |= set(docstring_bullets(principal.docstring.value if principal.docstring else ""))
+        nomes |= _filtros_do_principal(principal.docstring.value if principal.docstring else "")
     return nomes
 
 
