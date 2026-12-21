@@ -16,6 +16,7 @@ from .mixins import (
 )
 from .types import (
     BuscarEm,
+    DataConvertida,
     IdFiltro,
     InteiroSemBool,
     NomeOuLista,
@@ -29,6 +30,7 @@ __all__ = [
     "BuscarEm",
     "CnjInputBase",
     "CountOnlyMixin",
+    "DataConvertida",
     "DataJulgamentoMixin",
     "DataPublicacaoMixin",
     "DiretorioMixin",

@@ -1,5 +1,6 @@
 """Parse raw HTML results from the TJSC jurisprudence search (eproc)."""
 from collections.abc import Iterator
+from datetime import date
 
 import pandas as pd
 
@@ -13,7 +14,7 @@ from juscraper.core.html import (
     inner_html,
     parse_html,
 )
-from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, esvaziar_data_ausente, html_para_texto
 from juscraper.utils.cnj import format_cnj
 from juscraper.utils.texto import sem_acento
 
@@ -158,6 +159,12 @@ def _avisar_campos_vazios(registros: list[dict]) -> None:
             )
 
 
+#: Como o portal grava a data de julgamento que falta: 01/01/1900, o "zero" de data do SQL Server.
+#: Em 20/12/2026, sem termo, 29 decisões tinham esse dia, de turmas recursais (criadas nos anos
+#: 1990) e de processos de 2009 a 2013; nenhuma tinha 30/12/1899, 01/01/1970 ou 01/01/0001, e a
+#: publicação dessas decisões vinha vazia.
+DATA_AUSENTE = date(1900, 1, 1)
+
 # Colunas da busca sem resultado, as mesmas da busca com resultados. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
@@ -167,12 +174,14 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJSC HTML responses.
+    """Lê as páginas HTML da busca do TJSC.
 
-    Returns a DataFrame with the decisions.
+    Devolve um DataFrame com as decisões. ``data_julgamento`` e
+    ``data_publicacao`` vêm vazias (``NaT``) quando o portal não tem a data,
+    gravada por ele como 01/01/1900 (:data:`DATA_AUSENTE`).
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJSC search.
+        resultados_brutos: As páginas HTML da busca do TJSC, como vieram.
     """
     registros = []
     for item in _iter_result_items(resultados_brutos):
@@ -186,6 +195,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
 
+    esvaziar_data_ausente(df, ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     principais = [
