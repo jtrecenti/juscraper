@@ -41,12 +41,14 @@ from juscraper.core.failures import (
     destino_da_falha,
     e_status,
     e_token_invalido,
+    falhas_de_documentos,
     falhas_de_processos,
     linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    rotulo_do_documento,
     status_http,
     texto_do_erro,
 )
@@ -465,6 +467,24 @@ def test_falhas_de_processos_le_a_coluna_e_escreve_a_celula_vazia_como_vazio():
 
     assert falhas_de_processos(tabela, "numero") == ["processo 1: timeout", "processo (vazio): entrada_invalida"]
     assert falhas_de_processos(pd.DataFrame(), "numero") == []
+
+
+def test_falhas_de_documentos_dao_o_processo_e_o_documento_da_tabela_e_das_linhas():
+    """A tabela (a da pasta) e as linhas do item sem pedido dão a mesma entrada, com o rótulo do consultado."""
+    linhas: list[dict[str, object]] = [
+        {"numero": "1", "doc": "a", "motivo_falha": "timeout"},
+        {"numero": "1", "doc": "b", "motivo_falha": None},
+        {"numero": None, "doc": 7.0, "motivo_falha": "bloqueio_anti_bot"},  # o id ``float`` de CSV, sem o ``.0``
+    ]
+    esperadas = ["processo 1, documento a: timeout", "processo (vazio), documento 7: bloqueio_anti_bot"]
+
+    def ler(coluna):
+        return lambda linha: linha.get(coluna)
+
+    assert falhas_de_documentos(linhas, ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(linhas), ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(), ler("numero"), ler("doc")) == []
+    assert esperadas[0].startswith(rotulo_do_documento("1", "a"))
 
 
 def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
