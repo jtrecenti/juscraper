@@ -211,15 +211,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg">cjsg</a></td>
-<td>Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.</td>
+<td>Pesquisa jurisprudência do TJPR.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download">cjsg_download</a></td>
-<td>Baixa as páginas brutas da busca de jurisprudência do TJPR.</td>
+<td>Baixa o HTML das páginas de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>, sem <code>incluir_corte_idh</code>.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Lê as páginas HTML baixadas por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td>Lê as páginas de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, completando as ementas truncadas.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.set_download_path">set_download_path</a></td>
@@ -234,9 +234,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpr.client.TJPRScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpr.client.TJPRScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjpr.client.TJPRScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.</p>
-<p>O portal mistura à tabela até 10 precedentes da Corte Interamericana de Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora: uma página rende menos de 50 linhas e o total fica abaixo da contagem “registro(s) encontrado(s)” do portal, que soma as duas fontes.</p>
-<p><code>ementa</code> sai <code>None</code> em dois casos, ambos do portal: a decisão monocrática, que ele publica sem ementa, e a decisão cuja ementa ele ainda não liberou ao público, que mostra “Conteúdo pendente de análise e liberação para consulta pública.” no lugar do texto. Este segundo caso é comum (em 30/11/2026, 79 das 100 primeiras linhas de <code>cjsg('"apostas online"')</code>) e gera um <code>EmentaPendenteWarning</code> (subclasse de <code>UserWarning</code>) com a contagem.</p>
+<p>Pesquisa jurisprudência do TJPR.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -258,17 +256,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; None busca todas.</td>
+<td>Páginas 1-based; <code>None</code> busca todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>data_julgamento_inicio</code> (str | date | None): Início do intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_julgamento_fim</code> (str | date | None): Fim do intervalo de julgamento, nos mesmos formatos. * <code>data_publicacao_inicio</code> (str | date | None): Início do intervalo de publicação, nos mesmos formatos. * <code>data_publicacao_fim</code> (str | date | None): Fim do intervalo de publicação, nos mesmos formatos. * <code>incluir_corte_idh</code> (bool): Mantém os precedentes da Corte IDH no resultado. Default <code>False</code>. Ligado, o DataFrame ganha as colunas <code>fonte</code> (“TJPR” ou “Corte IDH”) e <code>caso</code> (nome do caso, só nas linhas da Corte IDH); nessas linhas <code>processo</code>, <code>orgao_julgador</code> e <code>relator</code> ficam vazios, porque o portal não os tem. O portal não aplica a esses casos os filtros de data: eles vêm com a própria <code>data_julgamento</code>, fora do intervalo pedido. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”. Com <code>retomada</code>, a tabela gravada de cada página já traz as ementas completas (uma requisição por linha truncada, no download) e as linhas da Corte IDH só se <code>incluir_corte_idh</code> estava ligado; a mesma pasta não serve às duas opções.</td>
+<td><a href="../filtros.html#InputCJSGTJPR">Filtros</a> de <code>InputCJSGTJPR</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O portal mistura à tabela até 10 precedentes da Corte IDH por página. Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a contagem do portal soma as duas fontes. Com <code>retomada</code>, cada página gravada já traz as ementas completas (uma requisição por linha truncada) e a Corte IDH só se <code>incluir_corte_idh</code> estava ligado; a mesma pasta não serve às duas opções.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -284,30 +283,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando todos os erros são kwargs desconhecidos, ou quando <code>incluir_corte_idh</code> não é <code>bool</code>.</td>
+<td>Filtro desconhecido, ou <code>incluir_corte_idh</code> que não é <code>bool</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Para os demais erros de validação do schema.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando a primeira página baixada (a menor pedida) não permite fixar o total de páginas; ver <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td>A primeira página baixada não permite fixar o total de páginas (<code>juscraper.utils.pagination.resolve_total_pages</code>).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Uma resposta não é a página de resultados, ou uma página dentro do total vem sem linhas ou repete outra; ver <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td>Resposta que não é a página de resultados (a da intranet, uma página de erro), ou página dentro do total vazia ou repetida.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma página falhou (prazo estourado, erro HTTP depois das tentativas) quando outras já tinham sido baixadas. A busca para ali: <code>resultado</code> traz as páginas anteriores, já lidas, e a mensagem diz as que faltam, para pedir de novo com <code>paginas=</code>. Nesse parcial as ementas longas ficam truncadas em “Leia mais..”, porque completá-las custaria uma requisição por linha a um portal que acabou de falhar. Com <code>retomada</code>, <code>resultado</code> traz as páginas da pasta, com as ementas completas, e a mensagem manda repetir a chamada. Se a falha é na primeira requisição, sobe a exceção original.</td>
+<td>Falha depois de outras páginas baixadas. <code>resultado</code> traz as anteriores, com as ementas longas truncadas em “Leia mais..” (com <code>retomada</code>, completas), e a mensagem diz as que faltam. Na primeira requisição, sobe a exceção original.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="avisos" class="level4 doc-section doc-section-avisos">
+<h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
+<p><code>EmentaPendenteWarning</code>: Decisões cuja ementa o portal ainda não liberou (“Conteúdo pendente de análise e liberação para consulta pública.”), com a contagem; é comum (79 das 100 primeiras linhas de <code>cjsg('"apostas online"')</code> em 30/11/2026). Subclasse de <code>UserWarning</code>, em <code>juscraper.courts.tjpr.exceptions</code>.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -323,7 +326,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão, com <code>processo</code>, <code>orgao_julgador</code>, <code>relator</code>, <code>data_julgamento</code> e <code>ementa</code>, mais <code>fonte</code> e <code>caso</code> quando <code>incluir_corte_idh=True</code>. <code>ementa</code> é <code>None</code> na decisão monocrática que o portal manda sem ementa.</td>
+<td>Uma linha por decisão, mais <code>fonte</code> e <code>caso</code> com <code>incluir_corte_idh=True</code>; nas linhas da Corte IDH, <code>processo</code>, <code>orgao_julgador</code> e <code>relator</code> vêm vazios. <code>ementa</code> é <code>None</code> na decisão monocrática, que o portal publica sem ementa, e na que tem a ementa pendente.</td>
 </tr>
 </tbody>
 </table>
@@ -335,10 +338,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjpr.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>, incluir_corte_idh<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> corte_idh <span class="op">=</span> df[df[<span class="st">"fonte"</span>] <span class="op">==</span> <span class="st">"Corte IDH"</span>]</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJPR</code>: fonte dos filtros aceitos.</p>
-</section>
 </section>
 <section id="juscraper.courts.tjpr.client.TJPRScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpr.client.TJPRScraper.cjsg_download">cjsg_download</h3>
@@ -347,8 +346,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as páginas brutas da busca de jurisprudência do TJPR.</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Baixa o HTML das páginas de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>, sem <code>incluir_corte_idh</code>.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -363,7 +361,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>list</code> | <code>str</code></td>
-<td>Os HTMLs das páginas baixadas, um por página, que <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a> lê; com <code>retomada</code>, a pasta, gravada sem as linhas da Corte IDH.</td>
+<td>Um HTML por página, que <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a> lê; com <code>retomada</code>, a pasta, gravada sem as linhas da Corte IDH.</td>
 </tr>
 </tbody>
 </table>
@@ -382,22 +380,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Com <code>incluir_corte_idh</code>, que não muda o download: as páginas brutas sempre trazem as linhas da Corte IDH. Para mantê-las, passe <code>incluir_corte_idh=True</code> a <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a>.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando a primeira página baixada (a menor pedida) não permite fixar o total de páginas: sem a contagem “N registro(s) encontrado(s)”, ou com o link “Última Página” divergente dela (<code>juscraper.utils.pagination.resolve_total_pages</code>). O scraper levanta depois da primeira página, em vez de estimar.</td>
-</tr>
-<tr class="odd">
-<td></td>
-<td><code>PaginaInesperadaError</code></td>
-<td>A resposta não é a página de resultados (a da intranet, uma página de erro), ou uma página dentro do total vem sem linhas ou repete outra. Subclasse de <code>ValueError</code>; com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ColetaParcialError</code></td>
-<td>Uma página falhou depois de outras já baixadas, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; <code>resultado</code> traz as baixadas já lidas, em DataFrame, sem as linhas da Corte IDH e com as ementas longas truncadas (com <code>retomada</code>, completas, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a>).</td>
+<td>Com <code>incluir_corte_idh</code>: as páginas sempre trazem a Corte IDH; para mantê-la, passe a opção a <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a>.</td>
 </tr>
 </tbody>
 </table>
@@ -411,7 +394,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    incluir_corte_idh<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
+<p>Lê as páginas de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, completando as ementas truncadas.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -427,19 +410,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>resultados_brutos</td>
 <td><code>list</code> | <code>PastaDeRetomada</code></td>
-<td>HTMLs devolvidos por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas (já com as ementas completas) são juntadas.</td>
+<td>HTMLs de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, já com as ementas completas.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>criterio</td>
 <td><code>str</code> | None</td>
-<td>Termo da busca, repassado ao portal ao buscar a ementa completa das linhas truncadas em “Leia mais..”. Só muda o destaque do termo, que o texto descarta: sem ele as ementas também vêm completas.</td>
+<td>Termo da busca, repassado ao portal ao buscar a ementa completa; só muda o destaque, que o texto descarta.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>incluir_corte_idh</td>
 <td><code>bool</code></td>
-<td>Mantém os precedentes da Corte IDH que o portal mistura à tabela, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>. Default <code>False</code>.</td>
+<td>Mantém os precedentes da Corte IDH, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>.</td>
 <td><code>False</code></td>
 </tr>
 </tbody>
@@ -459,7 +442,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão, com as colunas descritas em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>.</td>
+<td>Uma linha por decisão, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 </tbody>
 </table>
@@ -478,17 +461,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando <code>incluir_corte_idh</code> não é <code>bool</code>.</td>
+<td><code>incluir_corte_idh</code> que não é <code>bool</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando um HTML não é página de resultados (a da intranet, uma página de erro), como no download.</td>
+<td>HTML que não é página de resultados.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Com <code>incluir_corte_idh=True</code> e uma pasta de <code>retomada</code> coletada sem as linhas da Corte IDH (por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, ou por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a> sem a opção).</td>
+<td><code>incluir_corte_idh=True</code> com uma pasta de <code>retomada</code> coletada sem a Corte IDH.</td>
 </tr>
 </tbody>
 </table>

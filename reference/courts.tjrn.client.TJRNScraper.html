@@ -256,23 +256,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca, procurado no campo indicado por <code>buscar_em</code> (por padrão, a ementa).</td>
+<td>Termo procurado no campo de <code>buscar_em</code> (por padrão, a ementa). O portal ignora as preposições e as conjunções <code>e</code> e <code>ou</code> em minúsculas: termo só com elas, como <code>"de"</code>, conta como busca vazia.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>numero_processo</code> (str | None): Número CNJ do processo. * <code>classe</code> (str | None): Nome da classe judicial, como o portal o mostra (<code>"APELAÇÃO CÍVEL"</code>). * <code>orgao_julgador</code> (str | None): Nome do órgão julgador, como o portal o mostra (<code>"Gabinete 2 da 3ª Turma Recursal"</code>). * <code>relator</code> (str | None): Nome do relator, como o portal o mostra (<code>"PAULO LUCIANO MAIA MARQUES"</code>). * <code>colegiado</code> (str | None): Nome do colegiado, como o portal o mostra (<code>"Primeira Câmara Cível"</code>). * <code>sistema</code> (Literal[““,”PJE”, “SAJ”] | None): Sistema processual, com os valores do portal: <code>"PJE"</code>, <code>"SAJ"</code> ou vazio para todos. Outro valor (inclusive <code>"pje"</code>) levanta <code>ValidationError</code>. * <code>decisoes</code> (Literal[““,”Decisão”, “Acórdão”, “Sentença”] | None): Tipo de decisão, com os valores do portal: <code>"Decisão"</code> (monocráticas), <code>"Acórdão"</code> (colegiadas), <code>"Sentença"</code> ou vazio para todas. Outro valor levanta <code>ValidationError</code>. <code>"Sentença"</code> só existe no 1o grau e <code>"Acórdão"</code> só no 2o; <code>"Decisão"</code> existe nos dois. Como o portal não devolve resultados para as combinações cruzadas, <code>"Sentença"</code> com <code>grau="2"</code>, <code>"TJ"</code> ou <code>"TR"</code> e <code>"Acórdão"</code> com <code>grau="1"</code> levantam <code>ValidationError</code>. Por padrão, <code>pesquisa</code> busca na ementa, e no portal só os acórdãos têm ementa: com termo na ementa, <code>"Sentença"</code> e <code>"Decisão"</code> com <code>jurisdicoes</code> ou <code>sistema="PJE"</code> levantam <code>ValidationError</code>. <code>"Decisão"</code> sem esses filtros segue aceita, mas só algumas monocráticas do SAJ, de 2008, têm ementa. Para buscar termo nesses tipos, ver <code>buscar_em</code>. * <code>jurisdicoes</code> (Literal[““,”TJ”, “TR”] | None): Jurisdição, com os valores do portal: <code>"TJ"</code> (órgãos do Tribunal de Justiça), <code>"TR"</code> (Turmas Recursais e Turma de Uniformização) ou vazio para todas. Outro valor levanta <code>ValidationError</code>. <code>"TJ"</code> e <code>"TR"</code> só trazem decisões de 2o grau: com <code>grau="1"</code> ou <code>decisoes="Sentença"</code>, em que o portal não devolve resultados, levantam <code>ValidationError</code>. * <code>grau</code> (Literal[““,”1”, “2”] | None): <code>"1"</code> (primeiro), <code>"2"</code> (segundo) ou vazio para todos, sempre como texto. Outro valor (inclusive o inteiro <code>2</code>) levanta <code>ValidationError</code>. <code>grau="1"</code> com <code>decisoes="Acórdão"</code> e <code>grau="2"</code> com <code>decisoes="Sentença"</code> também levantam, porque o portal não devolve resultados para elas. Decisões de 1o grau não tem ementa: <code>grau="1"</code> com termo na ementa levanta <code>ValidationError</code>; buscar o termo com <code>buscar_em="inteiro_teor"</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default) ou <code>"inteiro_teor"</code> (texto integral da decisão, campo “Inteiro teor” do portal). No portal só os acórdãos têm ementa; o inteiro teor existe em acórdãos, monocráticas e sentenças. Outro valor levanta <code>ValidationError</code>. Com <code>"ementa"</code> e termo, <code>decisoes="Sentença"</code>, <code>grau="1"</code> e <code>decisoes="Decisão"</code> com <code>jurisdicoes</code> ou <code>sistema="PJE"</code> levantam <code>ValidationError</code>, porque o portal não devolve resultados. O portal ignora as preposições e as conjunções <code>"e"</code> e <code>"ou"</code> em minúsculas: termo só com elas (<code>"a"</code>, <code>"de"</code>) conta como busca vazia e não levanta. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD-MM-YYYY</code> antes do envio ao backend. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJRN">Filtros</a> de <code>InputCJSGTJRN</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>As combinações a que o portal responderia zero resultados sem erro levantam <code>ValidationError</code>: graus diferentes entre <code>decisoes</code>, <code>jurisdicoes</code> e <code>grau</code> e, com termo na ementa, <code>decisoes="Sentença"</code>, <code>grau="1"</code> ou <code>decisoes="Decisão"</code> com <code>jurisdicoes</code> ou <code>sistema="PJE"</code>; nesses casos, busque o termo com <code>buscar_em="inteiro_teor"</code>. <code>decisoes="Decisão"</code> sem esses filtros passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -288,17 +289,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou traz JSON que não é objeto. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou JSON que não é objeto.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido, combinação que o portal não atende, ou id no lugar do nome em <code>classe</code>, <code>orgao_julgador</code>, <code>relator</code> ou <code>colegiado</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -317,7 +318,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões. <code>data_julgamento</code> e <code>data_publicacao</code> saem vazias quando o índice grava 30/12/1899, a data que ele põe no lugar da que falta nas decisões do SAJ.</td>
+<td>Uma linha por decisão. <code>relator</code> é o juiz na sentença, e <code>tipo_decisao</code> diz se é acórdão, decisão monocrática ou sentença. As datas saem vazias quando o índice grava 30/12/1899 no lugar da que falta, nas decisões do SAJ.</td>
 </tr>
 </tbody>
 </table>
@@ -327,10 +328,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrn <span class="op">=</span> jus.scraper(<span class="st">"tjrn"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjrn.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJRN</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjrn.client.TJRNScraper.cjsg_download" class="level3">

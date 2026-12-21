@@ -220,7 +220,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Parse downloaded CJSG JSON responses.</td>
+<td>Lê as respostas de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>, sem o refiltro por data de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpb.client.TJPBScraper.set_download_path">set_download_path</a></td>
@@ -251,23 +251,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca livre (busca na ementa).</td>
+<td>Termo livre, buscado na ementa.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (1000 páginas): página pedida além da 1000 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca maior divide a busca por data (ver <code>auto_chunk</code>).</td>
+<td>Páginas 1-based, de 10 resultados; <code>None</code> baixa todas. O portal entrega só os 10.000 primeiros resultados.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>numero_processo</code> (str | None): Número CNJ do processo. * <code>id_classe</code> (str | None): ID da classe judicial. * <code>id_orgao_julgador</code> (str | None): ID do órgão julgador. * <code>id_relator</code> (str | None): ID do relator. * <code>id_origem</code> (Literal[“8”, “2”, “8,2”]): Filtro de origem. <code>"8,2"</code> para todos (default), <code>"8"</code> para Turmas Recursais, <code>"2"</code> para Tribunal Pleno/Câmaras. O índice do portal quase não marca a origem das turmas: em 17/12/2026, <code>"8"</code> trazia 13 decisões em todo o acervo. Para as turmas recursais, filtre por <code>id_orgao_julgador</code>. * <code>decisoes</code> (bool): Se <code>True</code>, traz só as decisões monocráticas, sem os acórdãos (é o seletor “Decisões Monocráticas” do portal). Default <code>False</code>: a busca padrão do portal. * <code>auto_chunk</code> (bool): Default <code>True</code>. Com <code>paginas=None</code>, a busca com mais de 10.000 resultados é dividida em janelas da data que o backend filtra em <code>data_julgamento_*</code> (a de disponibilização, ver abaixo), que cabem no teto do portal, da mais recente para a mais antiga, e todas são baixadas: a ordem por relevância vale dentro de cada janela, não entre elas, e a soma pode diferir do total inicial, porque o portal segue indexando. A primeira divisão emite <code>UserWarning</code> com o total e o número aproximado de requisições (~1 s cada, 10 resultados por página). A busca sem data é dividida de 01/01/1990 até hoje. O dia que sozinho passa do teto vem até o teto, com <code>UserWarning</code>. Com <code>False</code>, <code>None</code> baixa as 1000 primeiras páginas e emite <code>UserWarning</code>. Sem efeito com <code>paginas</code> explícito. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD/MM/YYYY</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJPB">Filtros</a> de <code>InputCJSGTJPB</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O backend aplica <code>data_julgamento_*</code> a uma data interna de disponibilização, não à do julgamento, e devolve decisões fora da janela; o <code>cjsg</code> refiltra o resultado por <code>data_julgamento</code>. Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca acima de 10.000 resultados é dividida pela data que o backend filtra, a partir de 01/01/1990 sem data inicial; a ordem por relevância vale dentro de cada janela, e o dia que sozinho passa do teto vem até o teto.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -283,25 +284,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou traz JSON que não é objeto. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem JSON depois das tentativas do perfil <code>"cjsg"</code>, ou JSON que não é objeto.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="even">
 <td></td>
+<td><code>ValueError</code></td>
+<td>Página além da 1000, antes da requisição.</td>
+</tr>
+<tr class="odd">
+<td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página baixada, com <code>paginas</code> explícito ou na busca de <code>auto_chunk</code>, dividida por data ou não; <code>resultado</code> traz o que foi baixado, com o mesmo pós-filtro de <code>data_julgamento</code>, e a mensagem diz as páginas ou o intervalo que falta.</td>
+<td>Falha depois de outra página baixada; <code>resultado</code> traz o que foi baixado, com o mesmo refiltro por data, e a mensagem, as páginas ou o intervalo que faltam.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="avisos" class="level4 doc-section doc-section-avisos">
+<h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
+<p><code>UserWarning</code>: Busca acima de 10.000 resultados, na primeira divisão por data ou, com <code>auto_chunk=False</code>, ao parar no teto.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -317,7 +327,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões.</td>
+<td>Uma linha por decisão, só com <code>processo</code>, <code>ementa</code> e <code>data_julgamento</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -328,10 +338,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjpb <span class="op">=</span> jus.scraper(<span class="st">"tjpb"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjpb.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJPB</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjpb.client.TJPBScraper.cjsg_download" class="level3">
@@ -429,7 +435,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjpb.client.TJPBScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Parse downloaded CJSG JSON responses.</p>
+<p>Lê as respostas de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>, sem o refiltro por data de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -445,7 +451,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>resultados_brutos</td>
 <td><code>list</code> | <code>PastaDeRetomada</code></td>
-<td>Lista devolvida por <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas. O pós-filtro de <code>data_julgamento</code> de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a> não é aplicado aqui.</td>
+<td>Lista de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -465,7 +471,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões.</td>
+<td>Uma linha por decisão, como em <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 </tbody>
 </table>

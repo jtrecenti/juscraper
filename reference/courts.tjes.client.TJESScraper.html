@@ -214,19 +214,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjes.client.TJESScraper.cjpg">cjpg</a></td>
-<td>Pesquisa jurisprudência de primeiro grau do TJES (download + parse).</td>
+<td>Busca sentenças de 1º grau do TJES, no core <code>pje1g</code>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download">cjpg_download</a></td>
-<td>Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core <code>pje1g</code>).</td>
+<td>Baixa as respostas JSON de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>, sem montar a tabela.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjes.client.TJESScraper.cjpg_parse">cjpg_parse</a></td>
-<td>Converte os resultados brutos de primeiro grau do TJES em DataFrame.</td>
+<td>Lê as respostas de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjes.client.TJESScraper.cjsg">cjsg</a></td>
-<td>Pesquisa jurisprudência do TJES (download + parse).</td>
+<td>Busca jurisprudência de 2º grau do TJES.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download">cjsg_download</a></td>
@@ -254,8 +254,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span>DEFAULT_PER_PAGE,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência de primeiro grau do TJES (download + parse).</p>
-<p>Atalho para <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a> + <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_parse"><code>cjpg_parse</code></a>. Consulta o core <code>pje1g</code>.</p>
+<p>Busca sentenças de 1º grau do TJES, no core <code>pje1g</code>.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -277,23 +276,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas a baixar (1-based); <code>None</code> baixa todas.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>tamanho_pagina</td>
 <td><code>int</code></td>
-<td>Resultados por página (default 20).</td>
+<td>Resultados por página.</td>
 <td><code>DEFAULT_PER_PAGE</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJPGTJES</code>, os mesmos de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg"><code>cjsg</code></a> exceto <code>core</code> e <code>jurisdicao</code>, mais <code>comarca</code>; a semântica de cada um está lá: * <code>busca_exata</code> (bool): Se <code>True</code>, busca a expressão exata: o termo vai entre aspas, como na “Busca Exata” do portal. * <code>relator</code> (str | None): Nome do magistrado (exato, em maiúsculas). * <code>orgao_julgador</code> (str | None): Órgão julgador. * <code>classe</code> (str | None): Classe judicial. * <code>assunto</code> (str | None): Assunto. * <code>comarca</code> (str | None): Comarca, com acento, como na coluna <code>comarca</code> (ex.: <code>"Vitória"</code>). * <code>ordenacao</code> (OrdenacaoCJPG | None): Ordem dos resultados: <code>"dt_juntada desc"</code>, <code>"dt_juntada asc"</code>, <code>"nr_processo asc"</code> ou <code>"nr_processo desc"</code>; <code>None</code> (default) ordena por relevância. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de datas, que o TJES aplica a <code>dt_juntada</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJPGTJES">Filtros</a> de <code>InputCJPGTJES</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O TJES aplica o intervalo de <code>data_julgamento_*</code> a <code>dt_juntada</code>.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -309,12 +309,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando todos os erros são kwargs desconhecidos.</td>
+<td>Filtro desconhecido, inclusive <code>data_publicacao_*</code>, <code>core</code> e <code>jurisdicao</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Para os demais erros de validação do schema.</td>
+<td>Filtro inválido.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Primeira página sem <code>total</code>, ou página dentro do total sem <code>docs</code>, vazia ou com os de outra.</td>
 </tr>
 </tbody>
 </table>
@@ -333,7 +338,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão.</td>
+<td>Uma linha por sentença, com o texto em <code>inteiro_teor</code> e a comarca em <code>comarca</code> e <code>id_comarca</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -353,8 +358,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span>DEFAULT_PER_PAGE,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core <code>pje1g</code>).</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa.</p>
+<p>Baixa as respostas JSON de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>, sem montar a tabela.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -378,7 +382,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjes.client.TJESScraper.cjpg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjes.client.TJESScraper.cjpg_parse">cjpg_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjes.client.TJESScraper.cjpg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Converte os resultados brutos de primeiro grau do TJES em DataFrame.</p>
+<p>Lê as respostas de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -394,7 +398,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>resultados_brutos</td>
 <td><code>list</code> | <code>PastaDeRetomada</code></td>
-<td>Respostas JSON brutas devolvidas por <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
+<td>Respostas de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -414,7 +418,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão.</td>
+<td>O DataFrame de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>.</td>
 </tr>
 </tbody>
 </table>
@@ -423,8 +427,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjes.client.TJESScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjes.client.TJESScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjes.client.TJESScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência do TJES (download + parse).</p>
-<p>Devolve um DataFrame pronto para análise.</p>
+<p>Busca jurisprudência de 2º grau do TJES.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -446,17 +449,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas a baixar (1-based). <code>int</code> n significa as páginas 1..n. <code>None</code> baixa todas as páginas disponíveis.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>core</code> (CoreCJSG): Core do Solr a consultar: <code>pje2g</code> (default), <code>pje2g_mono</code>, <code>legado</code>, <code>turma_recursal_legado</code>. Para o primeiro grau (<code>pje1g</code>), usar <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>. Os cores legados filtram por <code>relator</code> e <code>orgao_julgador</code>, e o <code>turma_recursal_legado</code> também por <code>classe</code>; neles, os demais filtros levantam <code>ValidationError</code>. * <code>busca_exata</code> (bool): Se <code>True</code>, busca a expressão exata: o termo vai entre aspas, como na “Busca Exata” do portal. * <code>relator</code> (str | None): Nome do magistrado (exato, em maiúsculas), como na coluna <code>relator</code>. * <code>orgao_julgador</code> (str | None): Órgão julgador. * <code>classe</code> (str | None): Classe judicial. * <code>jurisdicao</code> (str | None): Jurisdição. * <code>assunto</code> (str | None): Assunto. * <code>ordenacao</code> (OrdenacaoCJSG | None): Ordem dos resultados; <code>None</code> (default) ordena por relevância. As opções dependem do <code>core</code>: <code>"dt_juntada desc"</code>, <code>"dt_juntada asc"</code>, <code>"nr_processo asc"</code>, <code>"nr_processo desc"</code> para <code>pje2g</code>, <code>pje2g_mono</code> e <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a> (<code>pje1g</code>); <code>"data_julgamento desc\|asc"</code>, <code>"data_publicacao desc\|asc"</code>, <code>"numero_processo_legado asc\|desc"</code> para <code>legado</code>; <code>"data_julgamento desc\|asc"</code>, <code>"num_processo asc\|desc"</code> para <code>turma_recursal_legado</code>. * <code>tamanho_pagina</code> (int): Resultados por página (default 20 — particularidade do backend Elasticsearch do TJES; demais tribunais usam 10). * <code>data_julgamento_inicio</code> (str | date | None): Início do intervalo de datas: <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>, enviado ao backend como <code>AAAA-MM-DD</code>. O TJES usa <code>dataIni</code>/<code>dataFim</code>, que filtram por <code>dt_juntada</code>. O backend não expõe um filtro separado de data de publicação; passar <code>data_publicacao_*</code> levanta <code>TypeError</code>. * <code>data_julgamento_fim</code> (str | date | None): Fim do intervalo de datas (mesmos formatos e mesmo campo do backend). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJES">Filtros</a> de <code>InputCJSGTJES</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O TJES aplica o intervalo de <code>data_julgamento_*</code> a <code>dt_juntada</code>. Para o 1º grau, use <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>.</p>
 </section>
 <section id="raises-1" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
@@ -472,12 +476,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando todos os erros são kwargs desconhecidos, inclusive <code>data_publicacao_*</code>.</td>
+<td>Filtro desconhecido, inclusive <code>data_publicacao_*</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Para os demais erros de validação do schema, inclusive <code>core</code> fora dos cores de segundo grau (para <code>pje1g</code>, usar <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>).</td>
+<td>Filtro inválido, <code>core</code> fora dos de 2º grau, <code>ordenacao</code> de outro core ou filtro que o core não tem, que o Solr trataria como busca no texto.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Primeira página sem <code>total</code>, ou página dentro do total sem <code>docs</code>, vazia ou com os de outra.</td>
 </tr>
 </tbody>
 </table>
@@ -496,7 +505,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão.</td>
+<td>Uma linha por decisão. O texto sai em <code>ementa</code> e <code>acordao</code> no <code>pje2g</code> e em <code>inteiro_teor</code> no <code>pje2g_mono</code>; nos cores legados, a data vem em <code>data_julgamento</code>, sem <code>dt_juntada</code>.</td>
 </tr>
 </tbody>
 </table>

@@ -188,7 +188,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do Tribunal Superior Eleitoral.</p>
-<p>Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos do formulário (classes, relatores, eleições e normas), do TSE e dos Três. A busca de jurisprudência exige um token de captcha validado no servidor, que requisições HTTP puras não têm como gerar, e não está implementada; ver <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.cjsg"><code>cjsg</code></a>.</p>
+<p>Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos do formulário (classes, relatores, eleições e normas), do TSE e dos TREs. A busca de jurisprudência exige um token de captcha validado no servidor, que requisições HTTP puras não têm como gerar, e não está implementada; ver <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -273,19 +273,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tse.client.TSEScraper.listar_classes">listar_classes</a></td>
-<td>Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.</td>
+<td>Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tse.client.TSEScraper.listar_eleicoes">listar_eleicoes</a></td>
-<td>Lista as eleições do formulário de jurisprudência do TSE ou dos Três.</td>
+<td>Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tse.client.TSEScraper.listar_normas">listar_normas</a></td>
-<td>Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos Três.</td>
+<td>Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tse.client.TSEScraper.listar_relatores">listar_relatores</a></td>
-<td>Lista os relatores do formulário de jurisprudência do TSE ou dos Três.</td>
+<td>Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tse.client.TSEScraper.set_download_path">set_download_path</a></td>
@@ -301,8 +301,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor">baixar_inteiro_teor</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.baixar_inteiro_teor(codigo_decisao, diretorio<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.</p>
-<p>Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o tribunal o publica; a extração de texto fica com quem usa a biblioteca. O serviço é o mesmo para o TSE e os Três, e o código basta para achar a decisão. Pedidos seguidos guardam <code>sleep_time</code> entre si, também entre instâncias diferentes do raspador no mesmo processo; processos diferentes não se enxergam.</p>
-<p>O PDF que já está no destino (o arquivo começa com <code>%PDF-</code>) volta sem pedido nem espera; o arquivo que não começa assim (vazio, uma página HTML) é baixado outra vez.</p>
+<p>Um pedido por decisão, sem login nem captcha; o código basta para achar a decisão, do TSE ou de um TRE. Pedidos seguidos guardam <code>sleep_time</code> entre si, também entre instâncias do raspador no mesmo processo. O PDF que já está no destino (começa com <code>%PDF-</code>) volta sem pedido; o arquivo que não começa assim é baixado outra vez.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -318,13 +317,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>codigo_decisao</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>float</code> | <code>str</code></td>
-<td>Código da decisão no portal (o <code>codigoDecisao</code> da busca, que também aparece no fim do link de inteiro teor, <code>.../rest/download/pdf/&lt;codigo&gt;</code>).</td>
+<td>O <code>codigoDecisao</code> da busca, que também fecha o link de inteiro teor (<code>.../rest/download/pdf/&lt;codigo&gt;</code>).</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>diretorio</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/inteiro_teor/&lt;codigo_decisao&gt;.pdf</code>.</td>
+<td>Pasta de destino; <code>None</code> usa <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/inteiro_teor/&lt;codigo_decisao&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -344,17 +343,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>CodigoInvalidoError</code></td>
-<td>Código que não é inteiro nem texto só de dígitos, antes de qualquer pedido. Herda de <code>ValueError</code>.</td>
+<td>Código que não é inteiro nem texto só de dígitos, antes do pedido; subclasse de <code>ValueError</code>. As três exceções ficam em <code>juscraper.courts.tse.download</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>LimiteDeRequisicoesError</code></td>
-<td>O serviço recusou o pedido por excesso de requisições; nada é gravado. Não herda de <code>InteiroTeorIndisponivelError</code>: espere e peça de novo.</td>
+<td>O serviço recusou o pedido por excesso de requisições; espere e peça de novo.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>InteiroTeorIndisponivelError</code></td>
-<td>O serviço respondeu sem PDF, como faz com código que não existe; nada é gravado. As três exceções ficam em <code>juscraper.courts.tse.download</code>.</td>
+<td>Resposta sem PDF, como a de código que não existe; nada é gravado.</td>
 </tr>
 </tbody>
 </table>
@@ -394,7 +393,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do inteiro teor de várias decisões, uma linha por código.</p>
-<p>Chama <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a> para cada código, na ordem da entrada, com <code>sleep_time</code> entre os pedidos: são 10 s por decisão no default. A falha de uma decisão não interrompe o lote; duas recusas seguidas por excesso de requisições, sim, e as linhas seguintes saem <code>limite_de_requisicoes</code> sem pedido. O erro ao gravar um PDF também encerra o lote: a linha e as seguintes saem <code>erro_de_gravacao</code>.</p>
+<p>Chama <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a> para cada código, na ordem da entrada (10 s por decisão no default). A falha de uma decisão não interrompe o lote; duas recusas seguidas por excesso de requisições, ou o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com o mesmo motivo, sem pedido.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -410,7 +409,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>codigos_decisao</td>
 <td><code>Iterable</code>[<code>int</code> | <code>np</code>.<code>integer</code> | <code>float</code> | <code>str</code>]</td>
-<td>Códigos das decisões, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>; uma lista ou a coluna de um DataFrame. Código repetido, como o que já está em <code>diretorio</code>, sai com o caminho do PDF gravado, sem pedido nem espera.</td>
+<td>Códigos, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>, numa lista ou coluna de DataFrame. O repetido, como o que já está em <code>diretorio</code>, sai com o caminho, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -422,7 +421,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>retomada</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma lista de códigos e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra lista levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
+<td>Pasta da coleta retomável. Repetir a chamada com a mesma lista e a mesma pasta baixa só as linhas que faltam ou que falharam por motivo passageiro; a tabela devolvida é a da pasta.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -442,15 +441,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td><code>codigos_decisao</code> é um código só (texto, bytes ou inteiro), a tabela inteira (passe a coluna), um dicionário ou outro valor que não é coleção deles.</td>
+<td><code>codigos_decisao</code> é um código só, a tabela inteira (passe a coluna), um dicionário ou outro valor que não é coleção.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>pydantic</code>.<code>ValidationError</code></td>
 <td><code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
+<tr class="odd">
+<td></td>
+<td><code>PastaRecusadaError</code></td>
+<td>Pasta de <code>retomada</code> com outra lista, antes do pedido.</td>
+</tr>
 </tbody>
 </table>
+</section>
+<section id="avisos" class="level4 doc-section doc-section-avisos">
+<h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
+<p><code>UserWarning</code>: Ao fim do lote, com as falhas.</p>
 </section>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
@@ -466,7 +474,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Colunas <code>codigo_decisao</code> (como veio na entrada), <code>caminho_inteiro_teor</code> (<code>None</code> na falha) e <code>motivo_falha</code>: <code>None</code> no sucesso, <code>nao_pdf</code> (resposta sem PDF, como a de código que não existe), <code>limite_de_requisicoes</code> (o serviço recusou o pedido; basta pedir de novo as linhas que falharam), <code>entrada_invalida</code> (código que não é inteiro nem texto só de dígitos, como a célula vazia; nada é pedido), <code>erro_de_gravacao</code> (o PDF chegou, mas não pôde ser gravado: disco cheio, pasta sem permissão) ou um motivo de rede de <code>MOTIVOS_FALHA</code>. As falhas saem também num único <code>UserWarning</code> ao fim.</td>
+<td>Uma linha por código, com <code>caminho_inteiro_teor</code> (<code>None</code> na falha) e <code>motivo_falha</code>: <code>nao_pdf</code> (resposta sem PDF), <code>limite_de_requisicoes</code> (basta pedir de novo), <code>entrada_invalida</code> (código inválido ou célula vazia, sem pedido), <code>erro_de_gravacao</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -505,7 +513,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tse.client.TSEScraper.listar_classes" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tse.client.TSEScraper.listar_classes">listar_classes</h3>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.listar_classes(tribunal<span class="op">=</span><span class="st">'tse'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.</p>
+<p>Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -521,7 +529,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>tribunal</td>
 <td><code>str</code></td>
-<td><code>"tse"</code> (default), um TRE (<code>"tre-sp"</code>) ou <code>"tres"</code>, os 27 Três juntos. Vale o mesmo nos demais <code>listar_*</code>.</td>
+<td><code>"tse"</code> (default), um TRE (<code>"tre-sp"</code>) ou <code>"tres"</code>, os 27 TREs juntos. Vale o mesmo nos demais <code>listar_*</code>.</td>
 <td><code>'tse'</code></td>
 </tr>
 </tbody>
@@ -576,7 +584,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tse.client.TSEScraper.listar_eleicoes" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tse.client.TSEScraper.listar_eleicoes">listar_eleicoes</h3>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.listar_eleicoes(tribunal<span class="op">=</span><span class="st">'tse'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista as eleições do formulário de jurisprudência do TSE ou dos Três.</p>
+<p>Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">
@@ -627,7 +635,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tse.client.TSEScraper.listar_normas" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tse.client.TSEScraper.listar_normas">listar_normas</h3>
 <div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.listar_normas(tribunal<span class="op">=</span><span class="st">'tse'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos Três.</p>
+<p>Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <table class="caption-top table">
@@ -678,7 +686,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tse.client.TSEScraper.listar_relatores" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tse.client.TSEScraper.listar_relatores">listar_relatores</h3>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.listar_relatores(tribunal<span class="op">=</span><span class="st">'tse'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista os relatores do formulário de jurisprudência do TSE ou dos Três.</p>
+<p>Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
 <table class="caption-top table">
@@ -714,7 +722,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Coluna <code>relator</code>, com o nome como o portal o devolve. Nos Três a lista traz também textos que não são nomes, digitados no campo do relator.</td>
+<td>Coluna <code>relator</code>, com o nome como o portal o devolve. Nos TREs a lista traz também textos que não são nomes, digitados no campo do relator.</td>
 </tr>
 </tbody>
 </table>

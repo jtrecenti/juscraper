@@ -217,7 +217,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudência no TJRR.</td>
+<td>Busca acórdãos e decisões monocráticas no TJRR.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg_download">cjsg_download</a></td>
@@ -240,7 +240,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrr.client.TJRRScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudência no TJRR.</p>
+<p>Busca acórdãos e decisões monocráticas no TJRR.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -256,23 +256,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca livre (busca na ementa).</td>
+<td>Termo de busca livre, procurado na ementa.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal mostra duas tabelas, cada uma com paginador próprio: acórdãos e decisões monocráticas. A página <code>n</code> traz a página <code>n</code> de cada uma (até 10 + 10 linhas); com <code>None</code>, o download vai até o fim da mais longa.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Acórdãos e monocráticas têm paginação própria no portal: a página <code>n</code> traz a página <code>n</code> de cada tabela (até 10 + 10 linhas), e <code>None</code> vai até o fim da mais longa.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>relator</code> (str | list[str] | None): Nome regimental de um magistrado, ou lista deles, como na coluna <code>relator</code> (ex.: <code>"ALMIRO PADILHA"</code> ou <code>["ALMIRO PADILHA", "ERICK LINHARES"]</code>). Vale para as três listas do formulário: 2º grau (<code>menuinicial:relatorList</code>), Turma Recursal (<code>relatorList2</code>) e magistrados aposentados e ex-convocados (<code>relatorList3</code>), e nomes de listas diferentes vão juntos. Os values dessas listas são beans Java serializados; o scraper baixa o form GET inicial e resolve cada nome regimental para o bean correspondente. Match sem diferença de acento, caixa e espaços — <code>"cristovao suter"</code>, <code>" Cristóvão  Suter "</code> e <code>"CRISTÓVÃO SUTER"</code> resolvem para o mesmo magistrado. <code>ValueError</code> se algum nome não bater, com os nomes mais parecidos do formulário. Antes da busca, o scraper marca os relatores no servidor com o AJAX que o checkbox de cada lista dispara; sem ele, o servidor ignora o filtro. Refs #158. * <code>orgao_julgador</code> (list | None): Códigos do órgão julgador (ex.: <code>["PRIMEIRA_TURMA_CIVEL"]</code>). Backend: <code>menuinicial:tipoOrgaoList</code>. * <code>classe</code> (str | None): Nome da “Espécie de Recurso”, como no formulário (ex.: <code>"Apelação Cível"</code>, que a coluna <code>classe</code> traz como <code>"AC - Apelação Cível"</code>). Mesmo match do <code>relator</code>; <code>ValueError</code> se o nome não bater ou casar com mais de uma opção. Backend: <code>menuinicial:tipoClasseList</code>, com o código da opção. * <code>numero_processo</code> (str | None): Número do processo, CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara. Backend: <code>menuinicial:numProcesso</code>, só com os dígitos. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Backend: <code>menuinicial:datainicial_input</code> / <code>menuinicial:datafinal_input</code>, com <code>menuinicial:tipoProcedimento=JULGAMENTO</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Mesmos formatos. O portal tem um intervalo de datas só: vai nos mesmos campos, com <code>menuinicial:tipoProcedimento=PUBLICACAO</code>, e não pode vir junto com <code>data_julgamento_*</code> (<code>ValidationError</code>). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJRR">Filtros</a> de <code>InputCJSGTJRR</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>relator</code> e <code>classe</code> casam com o formulário sem diferença de acento, caixa e espaços; o portal tem um intervalo de datas só.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -288,22 +289,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>relator</code> ou <code>classe</code> contém nome não encontrado no form, ou a <code>classe</code> casa com mais de uma opção.</td>
+<td><code>relator</code> ou <code>classe</code> fora do formulário, com os mais parecidos na mensagem, ou <code>classe</code> que casa com mais de uma opção.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando o servidor não confirma os relatores escolhidos; quando a resposta da busca não é a página de resultados (formulário, página de erro), também com <code>paginas=1</code>; ou, com páginas além da 1: a página de resultados não traz tabela, uma tabela vem sem o elemento dela ou sem o paginador (“(1 of N)”), a resposta parcial de uma página não traz a tabela pedida (sessão JSF expirada), ou uma página dentro do total vem sem resultados ou repete outra. Subclasse de <code>ValueError</code> e <code>RuntimeError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>O servidor não confirma os relatores, a busca não volta a página de resultados, ou, além da página 1, a tabela ou o paginador faltam, a sessão JSF expirou ou a página vem vazia ou repetida.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido, ou <code>data_julgamento_*</code> e <code>data_publicacao_*</code> juntas.</td>
 </tr>
 </tbody>
 </table>
@@ -322,7 +323,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões: acórdãos e decisões monocráticas juntos. A coluna <code>tipo_decisao</code> diz a origem de cada linha (<code>"acordao"</code> ou <code>"monocratica"</code>).</td>
+<td>Acórdãos e monocráticas juntos; <code>tipo_decisao</code> diz de que tabela veio a linha (<code>"acordao"</code> ou <code>"monocratica"</code>).</td>
 </tr>
 </tbody>
 </table>
@@ -333,10 +334,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrr <span class="op">=</span> jus.scraper(<span class="st">"tjrr"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjrr.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJRR</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cjsg_download" class="level3">

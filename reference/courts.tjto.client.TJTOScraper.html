@@ -220,19 +220,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjpg">cjpg</a></td>
-<td>Busca jurisprudência de 1º grau no TJTO (download e parse).</td>
+<td>Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjpg_download">cjpg_download</a></td>
-<td>Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.</td>
+<td>Baixa as páginas HTML de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>, com os mesmos argumentos.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjpg_parse">cjpg_parse</a></td>
-<td>Lê as páginas HTML baixadas por <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>.</td>
+<td>Lê as páginas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudência de 2o grau no TJTO (download + parse).</td>
+<td>Busca jurisprudência de 2º grau no TJTO.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_download">cjsg_download</a></td>
@@ -270,8 +270,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudência de 1º grau no TJTO (download e parse).</p>
-<p>Recebe os mesmos parâmetros de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>; a única diferença é que consulta a instância 1 em vez da 2.</p>
+<p>Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -293,19 +292,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> (default) baixa todas.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>tipo_documento</td>
 <td><code>Literal</code>['acordaos', 'decisoes', 'sentencas']</td>
-<td><code>"acordaos"</code> (default), <code>"decisoes"</code> ou <code>"sentencas"</code>.</td>
+<td>Acórdãos, decisões monocráticas ou sentenças.</td>
 <td><code>'acordaos'</code></td>
 </tr>
 <tr class="even">
 <td>ordenacao</td>
 <td><code>Literal</code>['ASC', 'DESC', 'RELEV']</td>
-<td><code>"DESC"</code> (mais recentes, default), <code>"ASC"</code> (mais antigos) ou <code>"RELEV"</code> (mais relevantes).</td>
+<td><code>"DESC"</code> (mais recentes), <code>"ASC"</code> (mais antigos) ou <code>"RELEV"</code> (mais relevantes).</td>
 <td><code>'DESC'</code></td>
 </tr>
 <tr class="odd">
@@ -317,25 +316,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>data_julgamento_inicio</td>
 <td><code>str</code> | <code>date</code> | None</td>
-<td>Data inicial, em <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</td>
+<td>Data inicial de julgamento, como <code>"01/03/2024"</code> ou <code>date</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>data_julgamento_fim</td>
 <td><code>str</code> | <code>date</code> | None</td>
-<td>Data final, nos mesmos formatos.</td>
+<td>Data final de julgamento, nos mesmos formatos.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>soementa</td>
 <td><code>bool</code></td>
-<td>Se <code>True</code>, restringe a busca ao texto da ementa.</td>
+<td>Se <code>True</code>, busca só no texto da ementa.</td>
 <td><code>False</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema <code>InputCJPGTJTO</code>; nome desconhecido levanta <code>TypeError</code>: * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJPGTJTO">Filtros</a> de <code>InputCJPGTJTO</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -355,27 +354,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o AWS WAF do portal desafia ou pede CAPTCHA antes de qualquer página.</td>
+<td>O AWS WAF desafia ou pede CAPTCHA antes de qualquer página.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma página falha depois de outra já baixada; <code>.resultado</code> traz as anteriores.</td>
+<td>Página que falha depois de outra baixada; <code>.resultado</code> traz as anteriores.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando a resposta não é a lista de resultados, ou uma página dentro do total vem sem documentos ou repete outra; com outra página já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>A resposta não é a lista de resultados, ou uma página dentro do total vem vazia ou repetida.</td>
 </tr>
 </tbody>
 </table>
@@ -394,7 +393,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão, com as colunas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>.</td>
+<td>Uma linha por decisão, com as colunas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>; <code>relator</code> traz o juiz.</td>
 </tr>
 </tbody>
 </table>
@@ -404,10 +403,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjto <span class="op">=</span> jus.scraper(<span class="st">"tjto"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjto.cjpg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>, tipo_documento<span class="op">=</span><span class="st">"sentencas"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJPGTJTO</code>: fonte dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjpg_download" class="level3">
@@ -424,8 +419,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. É o download de segundo grau com <code>instancia='1'</code>.</p>
+<p>Baixa as páginas HTML de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>, com os mesmos argumentos.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -440,7 +434,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>list</code> | <code>str</code></td>
-<td>Lista de páginas HTML cruas; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_parse"><code>cjpg_parse</code></a> lê.</td>
+<td>Uma string HTML por página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_parse"><code>cjpg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -449,7 +443,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjpg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjpg_parse">cjpg_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjpg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>.</p>
+<p>Lê as páginas de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -465,7 +459,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>resultados_brutos</td>
 <td><code>list</code> | <code>PastaDeRetomada</code></td>
-<td>Lista devolvida por <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
+<td>Lista de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -485,7 +479,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão, o mesmo DataFrame de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>.</td>
+<td>O DataFrame de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>.</td>
 </tr>
 </tbody>
 </table>
@@ -494,7 +488,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudência de 2o grau no TJTO (download + parse).</p>
+<p>Busca jurisprudência de 2º grau no TJTO.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -516,13 +510,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. A menor página pedida sai primeiro, e o total dela descarta as páginas além do fim da busca, sem pedi-las ao portal, com aviso no logger <code>juscraper.tjto</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. A menor página pedida sai primeiro, e o total dela descarta as páginas além do fim da busca, sem pedi-las, com aviso no logger <code>juscraper.tjto</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>tipo_documento</code> (Literal[“acordaos”, “decisoes”, “sentencas”]): <code>"acordaos"</code> (default), <code>"decisoes"</code> ou <code>"sentencas"</code>. * <code>ordenacao</code> (Literal[“ASC”, “DESC”, “RELEV”]): <code>"DESC"</code> (mais recentes, default), <code>"ASC"</code> (mais antigos), <code>"RELEV"</code> (mais relevantes). * <code>numero_processo</code> (str | None): Filtro por número CNJ do processo. * <code>data_julgamento_inicio</code> (str | date | None): Data inicial. Aceita <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_julgamento_fim</code> (str | date | None): Data final (mesmos formatos). * <code>soementa</code> (bool): Se <code>True</code>, restringe busca ao texto da ementa. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJTO">Filtros</a> de <code>InputCJSGTJTO</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -542,27 +536,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o AWS WAF do portal desafia ou pede CAPTCHA, o que acontece depois de algumas buscas seguidas do mesmo IP, antes de qualquer página pedida.</td>
+<td>O AWS WAF desafia ou pede CAPTCHA, o que acontece depois de algumas buscas seguidas do mesmo IP, antes de qualquer página.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma página falhou (o bloqueio do WAF, por exemplo) com outra já baixada antes dela. A busca para nessa página; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam.</td>
+<td>Página que falha (o bloqueio do WAF, por exemplo) depois de outra baixada; <code>.resultado</code> traz as anteriores, e a mensagem, as que faltam.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>A resposta não é a lista de resultados, ou uma página dentro do total vem sem documentos ou repete outra. Com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
+<td>A resposta não é a lista de resultados, ou uma página dentro do total vem vazia ou repetida.</td>
 </tr>
 </tbody>
 </table>
@@ -581,7 +575,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões.</td>
+<td>Uma linha por decisão, sem a ementa, que <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa"><code>cjsg_ementa</code></a> busca pelo <code>uuid</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -592,10 +586,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjto <span class="op">=</span> jus.scraper(<span class="st">"tjto"</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjto.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also-1" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
-<p><code>InputCJSGTJTO</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg_download" class="level3">
@@ -748,12 +738,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o AWS WAF do portal desafia ou pede CAPTCHA.</td>
+<td>O AWS WAF desafia ou pede CAPTCHA.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"ementa"</code>, ou traz JSON fora da forma <code>{"response": {"docs": [...]}}</code>. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem JSON depois das tentativas do perfil <code>"ementa"</code>, ou fora da forma <code>{"response": {"docs": [...]}}</code>.</td>
 </tr>
 </tbody>
 </table>

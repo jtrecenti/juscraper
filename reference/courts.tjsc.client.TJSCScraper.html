@@ -256,19 +256,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca livre, procurado no campo indicado por <code>buscar_em</code>.</td>
+<td>Termo de busca livre, procurado no campo de <code>buscar_em</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default; <code>None</code> também) ou <code>"inteiro_teor"</code> (texto integral da decisão, que inclui a ementa). Outro valor levanta <code>ValidationError</code>. * <code>processo</code> (str | None): Filtro por número do processo. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Mapeado para <code>dt_decisao_*</code> no backend, que recebe <code>DD/MM/YYYY</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJSC">Filtros</a> de <code>InputCJSGTJSC</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -288,34 +288,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando a página lida não traz “N documentos encontrados”, por exemplo depois de uma mudança de markup do portal, também com <code>paginas=1</code>.</td>
+<td>Página sem “N documentos encontrados”, como depois de uma mudança do portal, também com <code>paginas=1</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando o portal redireciona a busca (mudança de endereço).</td>
+<td>O portal redireciona a busca (mudança de endereço).</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>ConnectionError</code></td>
-<td>Quando o portal derruba a conexão em todas as tentativas do perfil HTTP <code>"cjsg"</code> (ajustável com <code>politica={"cjsg": {...}}</code> no construtor).</td>
+<td>O portal derruba a conexão em todas as tentativas do perfil <code>"cjsg"</code> (ajustável com <code>politica=</code>).</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando algum registro sai sem número de processo (nem link nem texto <code>&lt;numero&gt;/TJSC</code>); a coluna <code>processo</code> fica vazia nessas linhas.</p>
+<p><code>UserWarning</code>: Registro sem número de processo (nem link nem texto <code>&lt;numero&gt;/TJSC</code>), que sai com <code>processo</code> vazio.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -331,7 +331,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões. <code>data_julgamento</code> sai vazia quando o portal grava 01/01/1900, a data que ele põe no lugar da que falta.</td>
+<td>Uma linha por decisão. <code>data_julgamento</code> sai vazia quando o portal grava 01/01/1900 no lugar da que falta.</td>
 </tr>
 </tbody>
 </table>
@@ -342,10 +342,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjsc <span class="op">=</span> jus.scraper(<span class="st">"tjsc"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsc.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_publicacao_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJSC</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjsc.client.TJSCScraper.cjsg_download" class="level3">

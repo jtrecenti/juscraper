@@ -211,7 +211,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpa.client.TJPAScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudência no TJPA (download + parse).</td>
+<td>Busca jurisprudência no TJPA.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download">cjsg_download</a></td>
@@ -234,7 +234,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpa.client.TJPAScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpa.client.TJPAScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjpa.client.TJPAScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudência no TJPA (download + parse).</p>
+<p>Busca jurisprudência no TJPA.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -250,23 +250,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca livre, procurado na ementa e no inteiro teor; o portal não deixa escolher o campo. Palavras soltas trazem as decisões com qualquer uma delas; para exigir todas, ligue-as com <code>E</code> (<code>"furto E roubo"</code>).</td>
+<td>Termo livre, procurado na ementa e no inteiro teor; o portal não deixa escolher o campo. Palavras soltas trazem as decisões com qualquer uma delas; para exigir todas, ligue-as com <code>E</code> (<code>"furto E roubo"</code>).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (400 páginas de 25): página pedida além da 400 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca que chega a esse teto divide a busca por data de julgamento (ver <code>auto_chunk</code>).</td>
+<td>Páginas 1-based, de 25 decisões; <code>None</code> baixa todas. O portal entrega só os 10.000 primeiros resultados.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>relator</code> (str | None): Nome do relator. * <code>orgao_julgador_colegiado</code> (str | None): Órgão colegiado. * <code>classe</code> (str | None): Classe processual. * <code>assunto</code> (str | None): Assunto. * <code>origem</code> (str | list[str] | None): Uma origem ou lista delas: <code>"tribunal de justiça do estado do pará"</code> (default) e <code>"turmas recursais dos juizados especiais"</code>. * <code>tipo</code> (str | list[str] | None): Um tipo de decisão ou lista deles: <code>"acórdão"</code> e <code>"decisão monocrática"</code> (default: os dois). Em <code>origem</code> e <code>tipo</code>, o valor casa com o do catálogo sem diferença de acento, caixa e espaços (<code>"acordao"</code> vale <code>"acórdão"</code>) e vai ao portal como o catálogo o escreve, porque o portal devolve 0 resultados para o valor sem acento; o valor fora do catálogo levanta <code>ValidationError</code> antes do pedido, com os mais parecidos. * <code>sort_by</code> (SortBy): <code>"datajulgamento"</code> (default), <code>"datapublicacao"</code> ou <code>"relevancia"</code>. O índice do portal tem decisões com data de julgamento impossível, como o ano 8201 ou 2106 (observado em 15/11/2026), e, com o default (<code>"datajulgamento"</code> em ordem <code>"desc"</code>), elas vêm primeiro. O juscraper repassa a data como a fonte a entrega; para exclui-las, filtre <code>data_julgamento_fim</code>. Outra ordenação só as tira do topo. * <code>sort_order</code> (Literal[“asc”, “desc”]): <code>"asc"</code> ou <code>"desc"</code>. Default <code>"desc"</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Acima de 10.000 resultados, o portal informa 10.000 (com <code>excedeuLimiteTecnico</code>) e não diz o total real. Com <code>paginas=None</code>, a busca que chega a esse número é dividida em janelas de data de julgamento que cabem no teto, da mais recente para a mais antiga, e todas são baixadas; a busca sem data começa no ano 1, porque o índice tem datas como 0015. A ordem pedida em <code>sort_by</code> vale dentro de cada janela, não entre elas. A primeira divisão emite <code>UserWarning</code> com o mínimo de requisições, e a coleta de um termo amplo pode ser muito longa. O dia que sozinho fica no teto, como 01/01/1970, onde o índice põe a decisão sem data de julgamento (118.505 do Tribunal de Justiça em 18/12/2026), é baixado em pedaços restritos por origem, relator, órgão julgador colegiado e classe, com as contagens que o portal manda na resposta, até cada um caber no teto. O pedaço que nenhum desses filtros parte vem até 10.000 decisões, com <code>UserWarning</code>, e as decisões das classes que a contagem do portal não traz (só as 10 mais frequentes) ficam de fora, com outro, ao fim da coleta. Ficam fora de toda janela a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem aviso, porque a contagem no teto não permite conferir a soma das janelas. A decisão que reaparece em outra janela sai uma vez só. Se uma requisição falha depois de outra página baixada, levanta <code>ColetaParcialError</code>, com a busca dividida ou não: <code>.resultado</code> traz o DataFrame do que foi baixado (também em <code>cjsg_download</code>), e a mensagem diz o intervalo de datas ou as páginas que faltam. Com <code>False</code>, <code>None</code> baixa as 400 primeiras páginas e emite <code>UserWarning</code> quando a contagem chega ao teto. Sem efeito com <code>paginas</code> explícito. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. O índice do portal grava a data que falta como 01/01/1970, e quase todas as decisões monocráticas julgadas desde 2022 estão assim (18/12/2026): o filtro as deixa de fora e, com decisões monocráticas no <code>tipo</code>, emite <code>FiltroDeDataIncompletoWarning</code>. A data delas está na coluna <code>data_documento</code>, que o portal não filtra. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. A maior parte das decisões não tem data de publicação no índice (nos acórdãos, só parte dos publicados em 2026), e o filtro emite <code>FiltroDeDataIncompletoWarning</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJPA">Filtros</a> de <code>InputCJSGTJPA</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>O índice grava a data que falta como 01/01/1970: quase todas as decisões monocráticas julgadas desde 2022 estão assim no julgamento, e a maior parte das decisões, na publicação. O filtro de data as deixa de fora; a data delas está na coluna <code>data_documento</code>, que o portal não filtra.</p>
+<p>Acima do teto, o portal informa 10.000 e não o total real. Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca que chega a ele é dividida por data de julgamento a partir do ano 1 (o índice tem datas como 0015); <code>sort_by</code> vale dentro de cada janela. O dia que sozinho fica no teto, como 01/01/1970, é baixado em pedaços por origem, relator, órgão colegiado e classe, com as contagens da resposta; o pedaço que nenhum deles parte vem até 10.000 decisões, e as classes fora das 10 que a contagem traz ficam de fora. A decisão sem data de julgamento ou datada depois de hoje fica fora de toda janela, sem aviso.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -282,39 +284,39 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou traz JSON que não é objeto. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem JSON depois das tentativas do perfil <code>"cjsg"</code>, ou JSON que não é objeto.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido, quando <code>tipo</code> ou <code>origem</code> traz valor fora do catálogo do portal, ou quando <code>tipo</code> pede só decisões monocráticas com <code>data_julgamento_inicio</code> de 2023 em diante, busca que o portal devolve vazia.</td>
+<td>Filtro inválido, <code>tipo</code> ou <code>origem</code> fora do catálogo do portal, ou só monocráticas com <code>data_julgamento_inicio</code> de 2023 em diante.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando uma página pedida passa da 400, a última do teto de 10.000 resultados do portal.</td>
+<td>Página além da 400, antes da requisição.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando a resposta não traz a contagem ou a lista de decisões, ou quando o portal sinaliza um teto diferente de 10.000 resultados. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem a contagem ou a lista, ou teto diferente de 10.000.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não; <code>.resultado</code> traz o que foi baixado.</td>
+<td>Falha depois de outra página baixada; <code>.resultado</code> traz o que foi baixado, e a mensagem, o intervalo ou as páginas que faltam.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>FiltroDeDataIncompletoWarning</code>: Quando o filtro de data deixa de fora decisões que o índice guarda sem essa data. Subclasse de <code>UserWarning</code>, em <code>juscraper.courts.tjpa.exceptions</code>.</p>
+<p><code>FiltroDeDataIncompletoWarning</code>: Filtro de data que deixa de fora decisões guardadas sem essa data (subclasse de <code>UserWarning</code>, em <code>juscraper.courts.tjpa.exceptions</code>). <code>UserWarning</code>: Primeira divisão por data, com o mínimo de requisições, ou busca no teto com <code>auto_chunk=False</code>; pedaço do dia que fica no teto e classes que nenhum pedaço alcança.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -330,7 +332,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões. <code>ementa</code> e <code>None</code> na decisão monocrática, que o portal manda sem ementa. <code>data_julgamento</code> e <code>data_publicacao</code> vêm vazias (<code>NaT</code>) quando o índice não tem a data, que ele grava como 01/01/1970 ou <code>null</code>: em 18/12/2026, quase todas as decisões monocráticas julgadas desde 2022 estavam assim no julgamento. A data delas está em <code>data_documento</code>. Não há aviso por linha.</td>
+<td>Uma linha por decisão. <code>ementa</code> é <code>None</code> na decisão monocrática, que o portal manda sem ela. <code>data_julgamento</code> e <code>data_publicacao</code> vêm vazias (<code>NaT</code>) quando o índice não tem a data; <code>data_documento</code> traz a data dessas decisões.</td>
 </tr>
 </tbody>
 </table>
@@ -341,10 +343,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjpa <span class="op">=</span> jus.scraper(<span class="st">"tjpa"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjpa.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJPA</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjpa.client.TJPAScraper.cjsg_download" class="level3">

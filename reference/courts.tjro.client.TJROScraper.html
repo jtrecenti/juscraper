@@ -262,17 +262,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (1000 páginas): página pedida além da 1000 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca maior divide a busca por data de julgamento (ver <code>auto_chunk</code>).</td>
+<td>Páginas 1-based, de 10 decisões; <code>None</code> baixa todas. O portal entrega só os 10.000 primeiros resultados.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por nome. Nome desconhecido levanta <code>TypeError</code>. * <code>tipo</code> (list | None): Tipos de documento. Default backend <code>["EMENTA"]</code>. O backend compara o valor exato, com acento e em maiúsculas: <code>"EMENTA"</code>, <code>"ACÓRDÃO"</code>, <code>"DECISÃO"</code>, <code>"SENTENÇA"</code> e <code>"VOTO"</code>. <code>"ACORDAO"</code> ou <code>"ementa"</code> devolvem zero resultados. * <code>numero_processo</code> (str | None): Número CNJ, com ou sem a máscara. * <code>relator</code> (str | None): Nome inteiro do relator, como na coluna <code>relator</code> (<code>"ROBERTO GIL DE OLIVEIRA"</code>; no índice os nomes aparecem em maiúsculas e, nos casos medidos, sem acento, como <code>"JOSE TORRES FERREIRA"</code>); maiúsculas ou minúsculas. * <code>orgao_julgador</code> (int | str | None): ID do órgão julgador. * <code>orgao_julgador_colegiado</code> (int | str | None): ID do órgão colegiado. * <code>classe</code> (str | None): Nome da classe judicial, inteiro e com acento, como na coluna <code>classe</code> (<code>"APELAÇÃO CÍVEL"</code>); maiúsculas ou minúsculas. * <code>instancia</code> (list | None): Instâncias (ex.: <code>[1]</code>, <code>[2]</code>, <code>[1, 2]</code>). Com o <code>tipo</code> padrão (<code>["EMENTA"]</code>, só 2º grau), <code>[1]</code> devolve zero sem incluir <code>"SENTENÇA"</code>. * <code>termo_exato</code> (bool): Se <code>True</code>, busca a expressão exata: o termo vai entre aspas. Termo que já traz aspas vai como veio. Default <code>False</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Com <code>paginas=None</code>, a busca com mais de 10.000 resultados é dividida em janelas de data de julgamento que cabem no teto do portal, da mais recente para a mais antiga, e todas são baixadas: a ordem por relevância vale dentro de cada janela, não entre elas, e a soma pode diferir do total inicial, porque o portal segue indexando. A primeira divisão emite <code>UserWarning</code> com o total e o número aproximado de requisições (~1 s cada, 10 resultados por página). O dia que sozinho passa do teto vem até o teto, com <code>UserWarning</code>. Com <code>False</code>, <code>None</code> baixa as 1000 primeiras páginas e emite <code>UserWarning</code>. Sem efeito com <code>paginas</code> explícito. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJRO">Filtros</a> de <code>InputCJSGTJRO</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca com mais de 10.000 resultados é dividida por data de julgamento, a partir de 01/01/1990 sem data inicial, com <code>UserWarning</code> na primeira divisão; a ordem por relevância vale dentro de cada janela, e a soma pode diferir do total inicial, porque o portal segue indexando. O dia que sozinho passa do teto vem até o teto, também com aviso. Com <code>auto_chunk=False</code>, <code>None</code> baixa as 1.000 primeiras páginas, com aviso.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -288,27 +289,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o WAF do portal serve a página “Página Bloqueada” (“suspeita de robotização”) no lugar do JSON; sai na primeira resposta, sem nova tentativa, com o texto da página. O WAF também bloqueia por alguns minutos o IP que faz muitos pedidos seguidos; a mensagem diz o que fazer.</td>
+<td>O firewall serve a “Página Bloqueada” no lugar do JSON, sem nova tentativa. Ele também bloqueia por alguns minutos o IP que faz muitos pedidos seguidos; a mensagem diz o que fazer.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou traz JSON que não é objeto. Subclasse de <code>ValueError</code>.</td>
+<td>Resposta sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou JSON que não é objeto.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Filtro inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
+<td><code>ValueError</code></td>
+<td>Página além da 1.000, antes da requisição.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo de datas ou as páginas que faltam.</td>
+<td>Falha depois de outra página baixada, também na divisão por data; <code>.resultado</code> traz o que foi baixado, e a mensagem, o intervalo ou as páginas que faltam.</td>
 </tr>
 </tbody>
 </table>
@@ -327,7 +333,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisões. <code>id_documento</code> traz a chave do documento no portal (o <code>_id</code> da resposta). O portal indexa algumas decisões duas vezes, como dois documentos de conteúdo igual: as linhas saem iguais em todas as outras colunas, e nenhuma é removida.</td>
+<td>Uma linha por documento; <code>id_documento</code> é a chave dele no portal. O portal indexa algumas decisões duas vezes, com conteúdo igual: as linhas só diferem em <code>id_documento</code>, e nenhuma é removida.</td>
 </tr>
 </tbody>
 </table>
@@ -338,10 +344,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjro <span class="op">=</span> jus.scraper(<span class="st">"tjro"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjro.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJRO</code> — schema pydantic e a fonte da verdade dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjro.client.TJROScraper.cjsg_download" class="level3">

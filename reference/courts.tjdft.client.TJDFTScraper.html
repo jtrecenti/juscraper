@@ -211,7 +211,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cjsg">cjsg</a></td>
-<td>Pesquisa jurisprudência do TJDFT (download + parse).</td>
+<td>Busca jurisprudência na API do <code>jurisdf.tjdft.jus.br</code>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cjsg_download">cjsg_download</a></td>
@@ -234,8 +234,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjdft.client.TJDFTScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjdft.client.TJDFTScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjdft.client.TJDFTScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Pesquisa jurisprudência do TJDFT (download + parse).</p>
-<p>Consulta a API REST do portal <code>jurisdf.tjdft.jus.br</code>. Os filtros de data viram entradas de <code>termosAcessorios</code> no JSON enviado à API.</p>
+<p>Busca jurisprudência na API do <code>jurisdf.tjdft.jus.br</code>.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -257,17 +256,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> busca todas. <code>paginas=3</code> baixa as páginas 1 a 3.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJSGTJDFT</code>: * <code>sinonimos</code> (bool): Inclui sinônimos do termo na busca. Default <code>True</code>. Backend: <code>sinonimos</code>. * <code>espelho</code> (bool): Pesquisa no espelho do acórdão. Default <code>True</code>. Backend: <code>espelho</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>. <code>"ementa"</code> (default) busca no espelho do acórdão, que traz a ementa, quando <code>espelho=True</code>. <code>"inteiro_teor"</code> busca também no inteiro teor, o que amplia o resultado. Outro valor levanta <code>ValidationError</code>. Backend: <code>inteiroTeor</code>. * <code>tamanho_pagina</code> (int): Resultados por página, de 1 a 40; acima de 40 a API responde HTTP 400, e o schema recusa antes da requisição. Default <code>10</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. <code>None</code> não filtra. Backend: <code>dataJulgamento</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de publicação, nos mesmos formatos. <code>None</code> não filtra. Backend: <code>dataPublicacao</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCJSGTJDFT">Filtros</a> de <code>InputCJSGTJDFT</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
+<p>Cada intervalo de data vai à API só com as duas pontas: a que falta é preenchida, o fim com a data atual e o início com 01/01/1990. A API compara a data em UTC do instante que guarda, a mesma das colunas de data.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -282,30 +282,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou traz JSON que não é objeto. Subclasse de <code>ValueError</code>.</td>
+<td><code>TypeError</code></td>
+<td><code>pesquisa</code> ausente, ou filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
-<td><code>TypeError</code></td>
-<td>Quando <code>pesquisa</code> falta ou quando todos os erros são kwargs desconhecidos.</td>
+<td><code>ValueError</code></td>
+<td>Data inválida, ou início posterior ao fim.</td>
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando uma data é inválida ou o início é posterior ao fim.</td>
+<td><code>ValidationError</code></td>
+<td>Filtro inválido, como <code>tamanho_pagina</code> acima de 40.</td>
 </tr>
 <tr class="even">
 <td></td>
-<td><code>ValidationError</code></td>
-<td>Para os demais erros de validação do schema, como <code>tamanho_pagina</code> acima de 40.</td>
+<td><code>InvalidJSONResponseError</code></td>
+<td>Resposta sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>, ou JSON que não é objeto.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Primeira página sem <code>hits.value</code>, ou página dentro do total sem <code>registros</code>, vazia ou com os de outra.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando um intervalo de datas vem só com o início ou só com o fim. O fim que falta vira a data atual; o início que falta vira 01/01/1990.</p>
+<p><code>UserWarning</code>: Intervalo de datas com uma ponta só.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -321,7 +326,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão ou decisão monocrática, com <code>processo</code>, <code>ementa</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>data_julgamento</code> e <code>data_publicacao</code>; as demais chaves do JSON da API (<code>decisao</code>, <code>codigoClasseCnj</code>, <code>turmaRecursal</code>…) saem com o nome da API. As duas datas saem como <code>datetime.date</code>, a data em UTC do instante que a API devolve (<code>2026-10-28T03:00:00.000Z</code> vira 28/10/2026), a mesma que os filtros <code>data_*</code> usam. Decisões monocráticas (<code>base == "decisoes"</code>) não têm data de julgamento: <code>data_julgamento</code> fica vazia nelas.</td>
+<td>Uma linha por acórdão ou decisão monocrática; as chaves da API sem nome canônico (<code>decisao</code>, <code>codigoClasseCnj</code>, <code>turmaRecursal</code>…) saem com o nome da API. As datas são a data em UTC do instante da API (<code>2026-10-28T03:00:00.000Z</code> vira 28/10/2026); nas monocráticas (<code>base == "decisoes"</code>), <code>data_julgamento</code> fica vazia.</td>
 </tr>
 </tbody>
 </table>
@@ -336,10 +341,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>...     data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2024"</span>,</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>...     data_julgamento_fim<span class="op">=</span><span class="st">"31/03/2024"</span>,</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>... )</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><code>InputCJSGTJDFT</code>: fonte dos filtros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjdft.client.TJDFTScraper.cjsg_download" class="level3">
