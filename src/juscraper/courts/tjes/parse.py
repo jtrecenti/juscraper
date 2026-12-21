@@ -76,7 +76,7 @@ def _aparado(valor: object) -> object:
     if isinstance(valor, str):
         return valor.strip()
     if isinstance(valor, list):
-        return [_aparado(item) for item in valor]
+        return [item.strip() if isinstance(item, str) else item for item in valor]
     return valor
 
 

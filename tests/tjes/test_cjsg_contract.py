@@ -46,13 +46,16 @@ def _params(
         "comarca": comarca,
     }
     clausulas = [_clausula(campo, v) for campo, v in filtros.items() if v]
-    termo = f'"{pesquisa}"' if busca_exata else pesquisa
-    if clausulas or data_inicio or data_fim:
-        termo = f"({termo})"
+    if not pesquisa:
+        q = " AND ".join(clausulas) or "*"
+    else:
+        termo = f'"{pesquisa}"' if busca_exata else pesquisa
+        if clausulas or data_inicio or data_fim:
+            termo = f"({termo})"
+        q = " AND ".join([termo, *clausulas])
     params = {
         "core": core,
-        # Sem termo, a ``q`` são só os filtros.
-        "q": " AND ".join([termo, *clausulas] if pesquisa else clausulas),
+        "q": q,
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
@@ -190,13 +193,8 @@ _COLUNAS_DE_NOME = (
 )
 
 
-def _tem_espaco_nas_pontas(valor: object) -> bool:
-    itens = valor if isinstance(valor, list) else [valor]
-    return any(isinstance(item, str) and item != item.strip() for item in itens)
-
-
 @pytest.mark.parametrize(
-    ("core", "sample_path", "pesquisa", "tamanho_pagina", "filtro", "valor"),
+    ("core", "sample_path", "pesquisa", "tamanho_pagina", "filtro", "campo", "valor"),
     [
         # "TERCEIRA CÂMARA CÍVEL " tem o espaço no fim em toda decisão.
         (
@@ -205,23 +203,32 @@ def _tem_espaco_nas_pontas(valor: object) -> bool:
             "dano moral",
             5,
             "orgao_julgador",
+            "orgao_julgador",
             "TERCEIRA CÂMARA CÍVEL",
         ),
         # 16 decisões com a classe sem espaço e 12 com um espaço no começo.
-        ("pje2g", "cjsg/results_pje2g_classe_com_espaco.json", "", 30, "classe", "INCIDENTE DE SUSPEIÇÃO CÍVEL"),
+        (
+            "pje2g",
+            "cjsg/results_pje2g_classe_com_espaco.json",
+            "",
+            30,
+            "classe",
+            "classe_judicial",
+            "INCIDENTE DE SUSPEIÇÃO CÍVEL",
+        ),
     ],
     ids=["legado-orgao_julgador", "pje2g-classe"],
 )
 @responses.activate
 def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(
-    mocker, core, sample_path, pesquisa, tamanho_pagina, filtro, valor
+    mocker, core, sample_path, pesquisa, tamanho_pagina, filtro, campo, valor
 ):
     """O nome guardado com e sem espaço nas pontas sai numa grafia só, e nenhuma coluna de nome traz o espaço."""
     mocker.patch("time.sleep")
     _add_page(pesquisa, 1, sample_path, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
     documentos = json.loads(load_sample("tjes", sample_path))["docs"]
     # O sample traz o nome com espaço, senão o teste não confere nada.
-    assert any(_tem_espaco_nas_pontas(valor_bruto) for doc in documentos for valor_bruto in doc.values())
+    assert any(doc[campo] != doc[campo].strip() for doc in documentos)
 
     df = jus.scraper("tjes").cjsg(pesquisa, paginas=1, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
 
@@ -238,8 +245,8 @@ def test_cjsg_lista_assunto_apara_cada_item(mocker):
     mocker.patch("time.sleep")
     _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
     documentos = json.loads(load_sample("tjes", "cjsg/single_page.json"))["docs"]
-    listas = [doc.get("lista_assunto") for doc in documentos]
-    assert any(_tem_espaco_nas_pontas(lista) for lista in listas)
+    listas = [doc.get("lista_assunto") or [] for doc in documentos]
+    assert any(item != item.strip() for lista in listas for item in lista)
 
     df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1)
 
