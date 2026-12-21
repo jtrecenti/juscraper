@@ -64,6 +64,18 @@ query filter(
 RELATORES_QUERY = "query relatores { findAllRelatores { nome } }"
 
 
+def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
+    """O ``POST`` de ``payload`` ao GraphQL, com o JSON da resposta.
+
+    Raises:
+        ValueError: Quando a API responde com ``errors``.
+    """
+    data: dict = exigir_json(request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg"), dict)
+    if "errors" in data:
+        raise ValueError(f"GraphQL errors: {data['errors']}")
+    return data
+
+
 def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJBA:
     """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
 
@@ -77,12 +89,13 @@ def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJ
         ``inp`` com ``relatores`` trocado pelos nomes da lista.
 
     Raises:
-        ValueError: Um nome fora da lista, com os mais parecidos.
+        ValueError: Um nome fora da lista, com os mais parecidos, ou a API
+            responde com ``errors``.
         PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
     """
     if not inp.relatores:
         return inp
-    resposta = exigir_json(request_fn("POST", GRAPHQL_URL, json={"query": RELATORES_QUERY}, perfil="cjsg"), dict)
+    resposta = _post_graphql(request_fn, {"query": RELATORES_QUERY})
     relatores = (resposta.get("data") or {}).get("findAllRelatores")
     relatores = relatores if isinstance(relatores, list) else []
     lista = [r["nome"] for r in relatores if isinstance(r, dict) and isinstance(r.get("nome"), str)]
@@ -218,11 +231,7 @@ def cjsg_download(
             },
             "query": FILTER_QUERY,
         }
-        resp = request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg")
-        data: dict = exigir_json(resp, dict)
-        if "errors" in data:
-            raise ValueError(f"GraphQL errors: {data['errors']}")
-        return data
+        return _post_graphql(request_fn, payload)
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         **leitores_json(_RESPOSTA),

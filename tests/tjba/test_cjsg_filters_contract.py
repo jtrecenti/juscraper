@@ -102,25 +102,14 @@ def test_cjsg_data_publicacao_aceita_formato_brasileiro(mocker):
 
 
 @responses.activate
-def test_relatores_vao_pelo_nome(mocker):
-    """``relatores`` vai em ``decisaoFilter.relatores`` com o nome; o id do relator dava 0 resultados."""
-    mocker.patch("time.sleep")
-    _add_relatores()
-    _add_busca()
-
-    jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"])
-
-    filtro = corpo_json_enviado(responses.calls[1].request)["variables"]["decisaoFilter"]
-    assert filtro["relatores"] == ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA"]
-
-
-@responses.activate
 @pytest.mark.parametrize(
     "relatores",
     ["vera lúcia freire de carvalho", ["Vera Lucia  Freire de Carvalho "], ["VERA LUCIA FREIRE DE CARVALHO"]],
 )
 def test_relator_sem_acento_e_caixa_vai_como_a_lista_o_escreve(mocker, relatores):
-    """O portal compara o nome exato: em 20/12/2026, o nome em minúsculas, com acento ou com espaço no fim dava 0.
+    """``relatores`` vai em ``decisaoFilter.relatores`` com o nome (o id dava 0); o portal compara o nome exato.
+
+    Em 20/12/2026, o nome em minúsculas, com acento ou com espaço no fim dava 0.
 
     O nome casa com a lista sem diferença de acento, caixa e espaços, solto ou em lista, e vai como ela o escreve.
     """
@@ -177,6 +166,17 @@ def test_relator_sem_nome_na_lista_fica_de_fora_sem_derrubar_o_filtro(mocker):
 
 
 @responses.activate
+def test_lista_de_relatores_com_erro_do_graphql_levanta_como_a_busca(mocker):
+    mocker.patch("time.sleep")
+    _add_relatores(json.dumps({"data": None, "errors": [{"message": "x"}]}))
+
+    with pytest.raises(ValueError, match="GraphQL errors"):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores="VERA LUCIA FREIRE DE CARVALHO")
+
+    assert len(responses.calls) == 1
+
+
+@responses.activate
 def test_busca_sem_relatores_nao_pede_a_lista(mocker):
     mocker.patch("time.sleep")
     _add_busca()
@@ -191,7 +191,7 @@ def test_busca_sem_relatores_nao_pede_a_lista(mocker):
 @pytest.mark.parametrize(
     "corpo",
     [
-        {"data": None, "errors": [{"message": "x"}]},
+        {"data": {"findAllRelatores": None}},
         {"data": {"findAllRelatores": [{"id": "1"}]}},
         {"data": {"findAllRelatores": []}},
     ],

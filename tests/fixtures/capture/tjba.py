@@ -40,8 +40,8 @@ def _payload(pesquisa: str, page_number: int, items_per_page: int = 10) -> dict:
     }
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, page_number: int, filename: str) -> None:
-    response = session.post(BASE_URL, json=_payload(pesquisa, page_number), timeout=60)
+def _capture(session: requests.Session, dest, payload: dict, filename: str) -> None:
+    response = session.post(BASE_URL, json=payload, timeout=60)
     response.raise_for_status()
     dump(dest / filename, response.content)
     logger.info("[tjba] wrote %s", filename)
@@ -49,10 +49,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, page_number: int, f
 
 def capture_relatores(session: requests.Session, dest) -> None:
     """A lista de relatores que ``relatores`` confere antes da busca (``findAllRelatores``): magistrados, que ficam."""
-    response = session.post(BASE_URL, json={"query": RELATORES_QUERY}, timeout=60)
-    response.raise_for_status()
-    dump(dest / "relatores.json", response.content)
-    logger.info("[tjba] wrote relatores.json")
+    _capture(session, dest, {"query": RELATORES_QUERY}, "relatores.json")
 
 
 def main() -> None:
@@ -61,12 +58,12 @@ def main() -> None:
     session = sessao_de_captura()
     session.headers["Content-Type"] = "application/json"
 
-    _capture(session, dest, "dano moral", 0, "results_normal_page_01.json")
-    _capture(session, dest, "dano moral", 1, "results_normal_page_02.json")
-    _capture(session, dest, "consumidor", 0, "single_page.json")
-    _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 0, "no_results.json")
+    _capture(session, dest, _payload("dano moral", 0), "results_normal_page_01.json")
+    _capture(session, dest, _payload("dano moral", 1), "results_normal_page_02.json")
+    _capture(session, dest, _payload("consumidor", 0), "single_page.json")
+    _capture(session, dest, _payload("juscraper_probe_zero_hits_xyzqwe", 0), "no_results.json")
     # pageNumber 900 de uma busca com 65 páginas: além do total, dentro do teto de 10.000.
-    _capture(session, dest, "enfiteuse laudêmio", 900, "alem_do_total.json")
+    _capture(session, dest, _payload("enfiteuse laudêmio", 900), "alem_do_total.json")
     capture_relatores(session, dest)
 
 
