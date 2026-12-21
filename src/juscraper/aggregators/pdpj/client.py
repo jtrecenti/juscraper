@@ -18,7 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -31,6 +31,7 @@ from ...core.failures import (
     falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    rotulo_do_documento,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -67,7 +68,7 @@ from .linhas import (
     Conteudos,
     colunas_download,
     documentos_da_base,
-    falhas_de_documentos,
+    falhas_do_download,
     linha_cpopg_vazia,
     linha_documentos,
     linha_processo,
@@ -847,13 +848,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 metodo="download_documents",
                 identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
                 # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_de_documentos(linhas)),
+                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)
             raise
         if inp.retomada is not None:
-            falhas = falhas_de_documentos(df)
+            falhas = falhas_do_download(df)
         avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)
         return df
 
@@ -900,7 +901,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if sem_arquivo(row):
             return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
-        descricao = f"processo {rotulo_da_celula(numero_processo)}, documento {id_documento}"
+        descricao = rotulo_do_documento(numero_processo, id_documento)
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):

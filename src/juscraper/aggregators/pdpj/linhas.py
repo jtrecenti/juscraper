@@ -12,8 +12,8 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
-from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
+from ...core.celula import celula_vazia, texto_da_celula
+from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
 from ...core.parse_utils import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
@@ -95,30 +95,19 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     return df[ordem]
 
 
-def falhas_de_documentos(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> list[str]:
+def _processo_do_documento(linha: Mapping[str, Any]) -> object:
+    """O processo do documento no aviso: o ``numero_processo``, senão o ``processo``, como em ``_download_document``."""
+    return texto_da_celula(linha.get("numero_processo")) or linha.get("processo")
+
+
+def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> list[str]:
     """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada) ou das linhas.
 
     As linhas são as do processo sem pedido, que entram na lista montada
-    durante o laço. A tabela guarda um motivo por documento (o do texto, se
-    ele falhou), e não o de cada conteúdo: a entrada sai sem o conteúdo que falhou.
+    durante o laço. O documento sai como na entrada do documento consultado
+    (:func:`~juscraper.core.failures.falhas_de_documentos`).
     """
-    if isinstance(linhas, pd.DataFrame):
-        if linhas.empty:
-            return []
-        vazia = [None] * len(linhas)
-        colunas = (linhas.get(coluna, vazia) for coluna in ("numero_processo", "processo", "id_documento"))
-        quadras: Iterable[tuple[object, ...]] = zip(*colunas, linhas[COLUNA_MOTIVO_FALHA], strict=True)
-    else:
-        quadras = (
-            tuple(linha.get(chave) for chave in ("numero_processo", "processo", "id_documento", COLUNA_MOTIVO_FALHA))
-            for linha in linhas
-        )
-    # O processo lido como em ``_download_document``, para o aviso da pasta ser o da chamada sem ela.
-    return [
-        f"processo {rotulo_da_celula(texto_da_celula(numero) or processo)}, documento {documento}: {motivo}"
-        for numero, processo, documento, motivo in quadras
-        if isinstance(motivo, str)
-    ]
+    return falhas_de_documentos(linhas, _processo_do_documento, lambda linha: linha.get("id_documento"))
 
 
 def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:

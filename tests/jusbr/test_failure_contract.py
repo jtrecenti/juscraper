@@ -713,19 +713,63 @@ def test_aviso_do_cpopg_sem_retomada_tem_o_processo_sem_pedido():
 
 
 @responses.activate
-def test_aviso_do_download_documents_sem_retomada_tem_o_processo_sem_pedido():
-    """Os documentos do processo que o bloqueio deixou sem pedido entram no aviso, como no da pasta."""
+def test_aviso_do_download_documents_sem_retomada_tem_o_documento_sem_pedido():
+    """Cada documento que o bloqueio deixou sem pedido entra no aviso com o uuid, como o documento consultado.
+
+    Antes, a entrada era só ``processo <n>: <motivo>``, repetida a cada documento do processo.
+    """
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
-    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2)], cnj=CNJ_2)])
+    documentos_2 = [_doc(UUID_TEXT_2, cnj=CNJ_2), _doc(None, UUID_BIN_1, cnj=CNJ_2)]
+    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df(documentos_2, cnj=CNJ_2)])
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
         df = _scraper().download_documents(base)
 
-    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot"] * 3
     texto = " ".join(avisos_de_falha(avisos))
-    assert "2 download(s) de documento falharam" in texto
-    assert f"documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
-    assert f"processo {CNJ_2}: bloqueio_anti_bot" in texto
+    assert "3 download(s) de documento falharam" in texto
+    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2}, documento {UUID_BIN_1}: bloqueio_anti_bot" in texto  # o uuid do binário
+
+
+@responses.activate
+def test_documento_sem_uuid_nao_sai_do_processo_sem_pedido_nem_ocupa_o_limite():
+    """Como no processo consultado, o documento sem uuid é pulado, e o limite vale para o processo, não para a linha."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    uuid_3 = "44444444-4444-4444-4444-444444444444"
+    documentos_2 = [_doc(None, cnj=CNJ_2), _doc(UUID_TEXT_2, cnj=CNJ_2)]
+    base = pd.concat([
+        _base_df([_doc(UUID_TEXT_1)]),
+        _base_df(documentos_2, cnj=CNJ_2),
+        _base_df([_doc(uuid_3, cnj=CNJ_2)], cnj=CNJ_2),
+    ])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base, max_docs_per_process=1)
+
+    assert df["idDocumento"].tolist() == [UUID_TEXT_1, UUID_TEXT_2]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert "(vazio)" not in texto
+    assert uuid_3 not in texto
+
+
+@responses.activate
+def test_aviso_do_download_documents_com_retomada_tem_o_documento_lido_da_pasta(tmp_path):
+    """O documento que falhou, lido da pasta da retomada, entra no aviso com o uuid do pedido que falhou."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
+    responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
+
+    with pytest.warns(UserWarning, match="2 download") as avisos:
+        df = _scraper().download_documents(
+            _base_df([_doc(UUID_TEXT_1), _doc(None, UUID_BIN_1)]), retomada=tmp_path / "docs",
+        )
+
+    assert df["motivo_falha"].tolist() == ["http_404", "http_403"]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}: http_404" in texto
+    assert f"processo {CNJ_1}, documento {UUID_BIN_1}: http_403" in texto
 
 
 @responses.activate
