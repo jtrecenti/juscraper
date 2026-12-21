@@ -19,11 +19,11 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
+from tests._esaj.cjsg import COLUNAS, add_get
 from tests._helpers import load_sample_bytes, params_enviados, url_enviada
 from tests.fixtures.capture._util import make_tjsp_cjsg_body
 
 BASE = "https://esaj.tjsp.jus.br/cjsg"
-CJSG_MIN_COLUMNS = {"processo", "cd_acordao", "cd_foro", "ementa"}
 
 
 def _add_post(pesquisa: str) -> None:
@@ -37,43 +37,13 @@ def _add_post(pesquisa: str) -> None:
     )
 
 
-def _add_get(pagina: int, sample_path: str) -> None:
-    params = {"tipoDeDecisao": "A", "pagina": str(pagina)}
-    responses.add(
-        responses.GET,
-        f"{BASE}/trocaDePagina.do",
-        body=load_sample_bytes("tjsp", sample_path),
-        status=200,
-        content_type="text/html; charset=latin-1",
-        match=[query_param_matcher(params)],
-    )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(tmp_path, mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_post("dano moral")
-    # O matcher é estrito: nenhum GET leva ``conversationId``.
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(2, "cjsg/results_normal_page_02.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=range(1, 3)
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
 @responses.activate
 def test_cjsg_pagina_repetida_baixa_uma_vez_e_alem_do_total_avisa(tmp_path, mocker, caplog):
     """Página repetida sai uma vez só; a além do total não gera GET e sai em aviso."""
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(2, "cjsg/results_normal_page_02.html")
+    add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
+    add_get("tjsp", 2, "cjsg/results_normal_page_02.html")
 
     with caplog.at_level("WARNING", logger="juscraper.tjsp"):
         jus.scraper("tjsp", download_path=str(tmp_path)).cjsg_download(
@@ -96,7 +66,7 @@ def test_cjsg_download_aceita_path_em_diretorio_so_nesta_chamada(tmp_path, mocke
     """``diretorio`` como ``Path`` vale só na chamada, e o caminho devolvido continua texto."""
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
+    add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(tmp_path / "padrao"))
 
@@ -113,8 +83,8 @@ def test_cjsg_range_com_passo_baixa_so_as_paginas_do_range(tmp_path, mocker):
     # Antes, o passo era ignorado: ``range(1, 4, 2)`` baixava as páginas 1 a 3.
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(3, "cjsg/results_normal_page_02.html")
+    add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
+    add_get("tjsp", 3, "cjsg/results_normal_page_02.html")
 
     jus.scraper("tjsp", download_path=str(tmp_path)).cjsg_download("dano moral", paginas=range(1, 4, 2))
 
@@ -124,22 +94,6 @@ def test_cjsg_range_com_passo_baixa_so_as_paginas_do_range(tmp_path, mocker):
         if "trocaDePagina" in url_enviada(call.request)
     ]
     assert paginas_pedidas == ["1", "3"]
-
-
-@responses.activate
-def test_cjsg_single_page(tmp_path, mocker):
-    """Query whose hits fit in a single page skips the per-page loop."""
-    mocker.patch("time.sleep")
-    _add_post("usucapiao extraordinario predio rural familia")
-    _add_get(1, "cjsg/single_page.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "usucapiao extraordinario predio rural familia", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
 
 
 @responses.activate
@@ -154,28 +108,13 @@ def test_cjsg_baixar_sg_false_com_ementa_que_cita_resultados(tmp_path, mocker):
         content_type="text/html; charset=latin-1",
         match=[urlencoded_params_matcher(make_tjsp_cjsg_body("direito", baixar_sg=False), allow_blank=True)],
     )
-    _add_get(1, "cjsg/ementa_com_resultados.html")
+    add_get("tjsp", 1, "cjsg/ementa_com_resultados.html")
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg("direito", baixar_sg=False, paginas=1)
 
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
+    assert set(df.columns) >= COLUNAS
     assert len(df) == 20
     assert df["ementa"].str.contains("RESULTADOS").any()
-
-
-@responses.activate
-def test_cjsg_no_results(tmp_path, mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_post("juscraper_probe_zero_hits_xyzqwe")
-    _add_get(1, "cjsg/no_results.html")
-
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
-        "juscraper_probe_zero_hits_xyzqwe", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 def test_cjsg_query_too_long_raises(tmp_path):
@@ -198,7 +137,7 @@ def test_cjsg_busca_aberta_sem_pesquisa(tmp_path, mocker):
     """
     mocker.patch("time.sleep")
     _add_post("")
-    _add_get(1, "cjsg/no_results.html")
+    add_get("tjsp", 1, "cjsg/no_results.html")
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(paginas=1)
 
@@ -219,12 +158,12 @@ def test_cjsg_post_inicial_retenta_403(tmp_path, mocker):
     # validar payload). Segunda tentativa: 200 com o sample habitual (com matcher).
     responses.add(responses.POST, f"{BASE}/resultadoCompleta.do", status=403)
     _add_post(pesquisa)
-    _add_get(1, "cjsg/single_page.html")
+    add_get("tjsp", 1, "cjsg/single_page.html")
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(pesquisa, paginas=1)
 
     assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
+    assert set(df.columns) >= COLUNAS
     # POST 403 + POST 200 + GET 200 = 3 chamadas. Trava regressão caso o retry
     # do POST inicial pare de acontecer (ex.: alguém remove o wrapping em
     # ``_request_with_retry``).
@@ -236,7 +175,7 @@ def test_cjsg_count_only_returns_int(tmp_path, mocker):
     """``count_only=True`` short-circuits to an int after page 1 (issue #92)."""
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
+    add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
         "dano moral", count_only=True,
@@ -255,7 +194,7 @@ def test_cjsg_count_only_zero_results(tmp_path, mocker):
     """``count_only=True`` em busca sem hits retorna 0 (issue #92)."""
     mocker.patch("time.sleep")
     _add_post("juscraper_probe_zero_hits_xyzqwe")
-    _add_get(1, "cjsg/no_results.html")
+    add_get("tjsp", 1, "cjsg/no_results.html")
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
         "juscraper_probe_zero_hits_xyzqwe", count_only=True,
@@ -269,7 +208,7 @@ def test_cjsg_count_only_ignora_paginas_com_warning(tmp_path, mocker):
     """``count_only=True`` + ``paginas != None`` emite UserWarning e ignora."""
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
+    add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
 
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     with pytest.warns(UserWarning, match="paginas e ignorado"):
@@ -389,12 +328,12 @@ def test_cjsg_get_1a_pagina_retenta_503(tmp_path, mocker):
     _add_post(pesquisa)
     # Primeira tentativa do GET pagina=1: 503. Segunda: 200 via _add_get.
     responses.add(responses.GET, f"{BASE}/trocaDePagina.do", status=503)
-    _add_get(1, "cjsg/single_page.html")
+    add_get("tjsp", 1, "cjsg/single_page.html")
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(pesquisa, paginas=1)
 
     assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
+    assert set(df.columns) >= COLUNAS
     # POST 200 + GET 503 + GET 200 = 3 chamadas. Trava regressão simétrica
     # à do POST inicial.
     assert len(responses.calls) == 3

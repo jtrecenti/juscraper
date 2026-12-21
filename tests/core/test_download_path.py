@@ -18,13 +18,6 @@ from juscraper import _SCRAPERS
 from juscraper.core.base import BaseScraper
 
 
-@pytest.fixture
-def raiz_temporaria(tmp_path, monkeypatch):
-    """Faz o ``tempfile`` criar tudo dentro de um diretório vazio e observável."""
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    return tmp_path
-
-
 def _criados(raiz: Path) -> list[str]:
     return sorted(item.name for item in raiz.iterdir())
 
@@ -87,7 +80,6 @@ def test_atribuicao_direta_continua_valendo(raiz_temporaria):
     assert _criados(raiz_temporaria) == []
 
 
-@pytest.mark.usefixtures("raiz_temporaria")
 def test_datajud_mantem_o_prefixo_do_diretorio():
     raspador = jus.scraper("datajud")
 

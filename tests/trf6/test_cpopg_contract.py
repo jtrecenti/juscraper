@@ -322,9 +322,9 @@ def test_cpopg_sem_polos_avisa_uma_vez_ao_fim(fake_captcha_solver):
         df = scraper.cpopg(["10052295520234063801", "10052295520234063801"])
 
     assert [str(a.message) for a in avisos] == [
-        "TRF6Scraper.cpopg: 2 processo(s) sem polo ativo nem passivo (10052295520234063801, 10052295520234063801). "
+        ("TRF6Scraper.cpopg: 2 processo(s) sem polo ativo nem passivo (10052295520234063801, 10052295520234063801). "
         "A tabela de partes não traz a faixa dos polos nem os rótulos AUTOR/RÉU; polo_ativo e polo_passivo "
-        "saem vazios."
+        "saem vazios.")
     ]
     assert list(df["processo"]) == ["1005229-55.2023.4.06.3801"] * 2
     assert list(df["motivo_falha"]) == [None, None]

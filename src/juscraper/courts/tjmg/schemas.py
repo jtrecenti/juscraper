@@ -1,73 +1,59 @@
-"""Pydantic schemas for TJMG scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjmg.client` via
-:func:`juscraper.utils.params.apply_input_pipeline_search` (refs #93/#165).
-A lista de campos bate byte-a-byte com a assinatura publica de
-:meth:`TJMGScraper.cjsg` / :meth:`TJMGScraper.cjsg_download`.
-"""
+"""Schemas do ``cjsg`` e do ``cposg`` do TJMG."""
 from __future__ import annotations
 
 import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BeforeValidator, field_validator, model_validator
+from pydantic import Field, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NomeOuLista,
+    NumeroDeProcessoConferido,
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.cnj import clean_cnj
-from ...utils.params import exigir_algum_criterio, informado
+from ...schemas.consulta import IDS_CNJ_DO_LOTE
+from ...utils.pagination import ImpressaoNaIdentidade
+from ...utils.params import exigir_algum_criterio
 
-
-def _nome_ou_lista(valor: object) -> object:
-    """Um nome vira lista; nomes em branco saem, e a lista que fica vazia vale como filtro ausente."""
-    if isinstance(valor, str):
-        valor = [valor]
-    if isinstance(valor, list):
-        valor = [nome for nome in valor if informado(nome)]
-        return valor or None
-    return valor
-
-
-# Um nome ou uma lista de nomes de opcoes do formulario; o download os resolve nos codigos.
-NomesDoFormulario = Annotated[
-    list[str] | None, BeforeValidator(_nome_ou_lista, json_schema_input_type=str | list[str] | None)
-]
+#: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
+DIGITOS_TJMG = (17, 20)
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
+    """Filtros do ``cjsg`` do TJMG; o download troca os nomes pelos códigos do formulário."""
 
-    Endpoint HTML com captcha numerico de 5 digitos decodificado via
-    ``txtcaptcha``. Kwargs desconhecidos sao rejeitados por
-    ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
-    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
-    portal recusa por passar de 5.000 resultados ("muitos resultados").
-    ``retomada`` (de :class:`RetomadaMixin`) é a pasta da coleta retomável.
-    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
-    do captcha, salvo com ``orgao_julgador`` ou ``relator``: o formulario exige
-    as palavras ou um campo do grupo obrigatorio (orgao julgador, relator,
-    referencia legislativa).
-    ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` recebem nomes,
-    como no formulario, e viram lista; o download os resolve nos codigos das
-    opcoes do formulario.
-    """
-
-    pesquisar_por: Literal["ementa", "acordao"] = "ementa"
-    order_by: Literal[0, 1, 2, "0", "1", "2"] = 2
+    pesquisar_por: Literal["ementa", "acordao"] = Field(
+        default="ementa", description="``acordao`` busca no inteiro teor."
+    )
+    order_by: Literal[0, 1, 2, "0", "1", "2"] = Field(
+        default=2, description="``2`` data de julgamento, ``1`` data de publicação, ``0`` precisão."
+    )
     tamanho_pagina: Literal[10, 20, 50] = 10
-    orgao_julgador: NomesDoFormulario = None
-    relator: NomesDoFormulario = None
-    classe: NomesDoFormulario = None
-    assunto: NomesDoFormulario = None
+    orgao_julgador: NomeOuLista = Field(
+        default=None,
+        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um.",
+    )
+    relator: NomeOuLista = Field(
+        default=None,
+        description="Nome como no formulário ou na coluna ``relator``, com ou sem ``Des.(a)``, como "
+        "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele.",
+    )
+    classe: NomeOuLista = Field(
+        default=None, description="Nome como no formulário e na coluna ``tipo_ato``, como ``Apelação Cível``."
+    )
+    assunto: NomeOuLista = Field(
+        default=None,
+        description="Caminho como no formulário, como ``CIVIL > Responsabilidade Civil > Indenização por Dano "
+        "Moral``, ou só o último nível, se ele não se repete.",
+    )
 
     @model_validator(mode="after")
     def _exige_palavras(self) -> InputCJSGTJMG:
@@ -88,11 +74,9 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJMGScraper.cjsg`.
+    """Colunas de :meth:`TJMGScraper.cjsg`, sem ``orgao_julgador``, que o portal não traz.
 
-    Reflete ``tjmg.parse.cjsg_parse``. TJMG nao entrega ``orgao_julgador``
-    no HTML; extensoes internas (``processo_interno``, ``proc_ano``,
-    ``proc_numero``) sao IDs do sistema interno do TJ.
+    ``processo_interno``, ``proc_ano`` e ``proc_numero`` são números do sistema interno do TJMG.
     """
 
     processo_interno: str | None = None
@@ -103,24 +87,14 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
-    """Accepted input for :meth:`TJMGScraper.cposg` / :meth:`TJMGScraper.cposg_download`.
+    """Entrada de :meth:`TJMGScraper.cposg`."""
 
-    ``id_cnj`` aceita CNJ (20 digitos) ou numero TJMG (17 digitos, ex.:
-    ``1.0000.26.408376-7/001`` — a coluna ``processo_interno`` do ``cjsg``).
-    Mascara e opcional.
-    """
-
-    @field_validator("id_cnj")
-    @classmethod
-    def _vinte_ou_dezessete_digitos(cls, id_cnj: str | list[str]) -> str | list[str]:
-        numeros = [clean_cnj(numero) for numero in ([id_cnj] if isinstance(id_cnj, str) else id_cnj)]
-        invalidos = [numero for numero in numeros if len(numero) not in (17, 20)]
-        if invalidos:
-            raise ValueError(
-                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
-                f"recebido: {invalidos}"
-            )
-        return id_cnj
+    id_cnj: Annotated[
+        list[Any],
+        IDS_CNJ_DO_LOTE,
+        NumeroDeProcessoConferido(DIGITOS_TJMG),
+        ImpressaoNaIdentidade(),
+    ]
 
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):

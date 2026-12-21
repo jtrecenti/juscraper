@@ -42,7 +42,6 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
 
     INPUT_CJSG: type[_Entrada]
     _cjsg_download: Callable[..., list]
-    _padrao_se_none: ClassVar[tuple[str, ...]] = ()
 
     def cjsg_download(
         self,
@@ -72,9 +71,6 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             >>> tjba = jus.scraper("tjba")
             >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
         """
-        for nome in self._padrao_se_none:
-            if kwargs.get(nome) is None:
-                kwargs.pop(nome, None)
         inp = apply_input_pipeline_search(
             self.INPUT_CJSG,
             f"{type(self).__name__}.cjsg_download()",

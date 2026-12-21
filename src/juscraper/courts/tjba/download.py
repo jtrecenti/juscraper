@@ -1,10 +1,12 @@
-"""Downloads raw results from the TJBA jurisprudence search (GraphQL API)."""
+"""Baixa a pesquisa de jurisprudência do TJBA na API GraphQL."""
 
 from datetime import date
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -55,18 +57,71 @@ query filter(
 """.strip()
 
 
-def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
-    """Monta o ``DecisaoFilter`` da consulta GraphQL com os filtros de ``inp`` e a janela de publicação.
+#: A lista dos relatores, que a busca compara pelo nome exato. Em 20/12/2026, trazia 216 nomes, todos em
+#: maiúsculas e sem acento, e cobria os relatores das 3.888.202 decisões da faceta (``relatores`` da busca sem
+#: termo, acórdãos e monocráticas): as 265 ids da faceta estão em ``findAllRelatoresGroupByInstancia.todos``, que
+#: dá uma id por instância e os mesmos 216 nomes.
+RELATORES_QUERY = "query relatores { findAllRelatores { nome } }"
 
-    Args:
-        inp: Filtros já validados por :class:`InputCJSGTJBA`.
-        inicio: Data inicial de publicação da janela, em ``AAAA-MM-DD``;
-            ``None`` usa :data:`PISO_DATA_PUBLICACAO`.
-        fim: Data final de publicação da janela, no mesmo formato; ``None``
-            não manda ``dataFinal``.
+
+def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
+    """O ``POST`` de ``payload`` ao GraphQL, com o JSON da resposta.
+
+    Raises:
+        ValueError: Quando a API responde com ``errors``.
+    """
+    data: dict = exigir_json(request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg"), dict)
+    if "errors" in data:
+        raise ValueError(f"GraphQL errors: {data['errors']}")
+    return data
+
+
+def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJBA:
+    """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
+
+    O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
+    acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
+    casa com a lista pela regra de :class:`~juscraper.utils.opcoes.Opcoes` (sem
+    diferença de acento, de caixa e de espaços) e vai à busca como a lista o
+    escreve. Custa um pedido, só quando ``relatores`` vem.
 
     Returns:
-        O dicionário de ``variables.decisaoFilter``.
+        ``inp`` com ``relatores`` trocado pelos nomes da lista.
+
+    Raises:
+        ValueError: Um nome fora da lista, com os mais parecidos, ou a API
+            responde com ``errors``.
+        PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
+    """
+    if not inp.relatores:
+        return inp
+    resposta = _post_graphql(request_fn, {"query": RELATORES_QUERY})
+    relatores = (resposta.get("data") or {}).get("findAllRelatores")
+    relatores = relatores if isinstance(relatores, list) else []
+    lista = [r["nome"] for r in relatores if isinstance(r, dict) and isinstance(r.get("nome"), str)]
+    # O item sem nome não tem o que casar e fica de fora; a lista sem nome nenhum é outra resposta.
+    if not lista:
+        raise PaginaInesperadaError(
+            f"TJBA cjsg: a lista de relatores do portal ({GRAPHQL_URL}, findAllRelatores) não veio: "
+            f"{str(resposta)[:300]}",
+            tribunal="TJBA",
+            etapa="lista de relatores",
+        )
+    nomes = Opcoes(
+        [Opcao(nome, nome) for nome in dict.fromkeys(lista)],
+        rotulo="TJBA cjsg",
+        filtro="relatores",
+        onde="na lista de relatores do portal",
+        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
+    ).valores(inp.relatores)
+    return inp.model_copy(update={"relatores": nomes})
+
+
+def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
+    """O ``DecisaoFilter`` da consulta, com os filtros de ``inp`` e a janela de publicação em ``AAAA-MM-DD``.
+
+    Sem ``inicio``, a janela começa em :data:`PISO_DATA_PUBLICACAO`; sem ``fim``,
+    não vai ``dataFinal``.
     """
     filtro = {
         "assunto": inp.pesquisa or "",
@@ -126,34 +181,28 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 def cjsg_download(
     inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
-    """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA (várias páginas).
+    """Baixa as páginas da pesquisa, divididas por data de publicação quando a busca passa do teto.
 
     Args:
-        inp: Filtros já validados por :class:`InputCJSGTJBA`. As páginas
-            saem de ``inp.paginas_normalizadas`` (``None`` baixa todas); as
-            datas de publicação, em ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT``
-            do schema), limitam a busca; ``inp.tamanho_pagina`` é o número de
-            resultados por página; e ``inp.auto_chunk``, com ``paginas=None``,
-            divide por data de publicação a busca que passa de
-            ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
-            uso normal, ``TJBAScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), que centraliza o backoff exponencial para
-            429/5xx.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        inp: Filtros validados da busca.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Returns:
-        Lista dos dicionários brutos da resposta GraphQL, um por página.
+        As respostas GraphQL, uma por página.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz o
-            ``itemCount``, ou quando uma página dentro do total vem sem a
-            lista de decisões, sem decisão ou com as decisões de outra.
+        ValueError: Um nome de ``relatores`` fora da lista de relatores do
+            portal, antes da busca (:func:`conferir_relatores`).
+        PaginaInesperadaError: Quando a lista de relatores não vem, quando a
+            primeira página pedida não traz o ``itemCount``, ou quando uma
+            página dentro do total vem sem a lista de decisões, sem decisão ou
+            com as decisões de outra.
     """
+    inp = conferir_relatores(inp, request_fn)
+
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",
@@ -164,11 +213,7 @@ def cjsg_download(
             },
             "query": FILTER_QUERY,
         }
-        resp = request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg")
-        data: dict = exigir_json(resp, dict)
-        if "errors" in data:
-            raise ValueError(f"GraphQL errors: {data['errors']}")
-        return data
+        return _post_graphql(request_fn, payload)
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         **leitores_json(_RESPOSTA),

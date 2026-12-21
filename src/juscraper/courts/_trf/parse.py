@@ -1,13 +1,7 @@
-"""HTML parser for TRF PJe ``ConsultaPublica`` detail pages (TRF5, TJPE).
+"""Parser do detalhe da consulta pública do PJe (TRF5, TJPE).
 
-PJe renders the detail page as XHTML with stable ID suffixes
-(``processoEvento``, ``processoPartesPoloAtivoResumidoList``, etc.) and
-labeled ``<div class="propertyView">`` panels. This parser walks the
-labels by visible text and the tables by ID suffix, so deployment-specific
-``j_idNNN`` prefixes don't matter. The same parser serves all the PJe
-ConsultaPública JSF deployments; the only known markup difference (number of
-``<td>`` cells in the polo tables) is absorbed defensively (see
-:func:`_parse_polo`).
+Lê os painéis ``propertyView`` pelo rótulo visível e as tabelas pelo sufixo do
+id, então os prefixos ``j_idNNN`` de cada implantação não importam.
 """
 from __future__ import annotations
 
@@ -51,10 +45,8 @@ def _iterar_textos_em_negrito(el: HtmlElement) -> Iterator[tuple[bool, str]]:
 def _pares_em_negrito(value_el: HtmlElement) -> Iterator[tuple[str | None, str | None]]:
     """Pares ``rótulo -> valor`` de um painel sem rótulo que os traz em negrito.
 
-    O painel do órgão julgador tem o ``<label>`` vazio e o conteúdo
+    É o painel do órgão julgador:
     ``<b>Órgão Julgador</b><br/>valor<div><b>Endereço</b><br/>valor</div>``.
-    O valor de cada ``<b>`` é o texto que vem depois dele, até o próximo
-    ``<b>`` ou o fim do painel.
     """
     rotulo: str | None = None
     textos: list[str] = []
@@ -70,7 +62,7 @@ def _pares_em_negrito(value_el: HtmlElement) -> Iterator[tuple[str | None, str |
 
 
 def _parse_property_views(doc: HtmlElement) -> dict[str, str | None]:
-    """Pull ``label -> value`` pairs out of the top ``propertyView`` panels."""
+    """Pares ``rótulo -> valor`` dos painéis ``propertyView`` do topo."""
     out: dict[str, str | None] = dict.fromkeys(_PROCESS_LABELS.values())
     for div in css_select(doc, "div.propertyView"):
         label_el = css_first(div, ".name")
@@ -99,12 +91,9 @@ def _tabela_por_sufixo(doc: HtmlElement, suffix: str) -> HtmlElement | None:
 
 
 def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
-    """Parse a polo (ativo/passivo) participants table into a list of dicts.
+    """Lê a tabela de um polo como ``[{participante, situacao}, ...]``.
 
-    TRF1 renders 3 ``<td>`` cells per row (an empty leading cell, then
-    participant text and status); TRF5 renders 2 (participant text, then
-    status). Reading the *last two* non-empty cells handles both shapes and
-    stays forward-compatible if a leading cell is added or dropped.
+    Usa as duas últimas células da linha, porque há implantação com uma célula vazia antes.
     """
     table = _tabela_por_sufixo(doc, suffix)
     if table is None:
@@ -128,11 +117,7 @@ _MOV_RE = re.compile(
 
 
 def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, str | None]]:
-    """Parse the movimentações table into ``[{data, descricao, documento}, ...]``.
-
-    Each row's first cell carries the timestamped movement; the second carries
-    a related document descriptor when there is one (most rows leave it empty).
-    """
+    """Lê a tabela de movimentações como ``[{data, descricao, documento}, ...]``."""
     table = _tabela_por_sufixo(doc, "processoEvento")
     if table is None:
         return []
@@ -167,11 +152,8 @@ _DOC_RE = re.compile(
 def _parse_documentos(doc: HtmlElement) -> list[dict[str, str | None]]:
     """Lê a tabela de documentos como ``[{id, data, descricao}, ...]``.
 
-    O PJe escreve cada linha como
-    ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>``. A linha fora desse
-    formato guarda o texto inteiro em ``descricao``, para não perder dado
-    quando o formato muda. As páginas do TRF1 e do TRF5 dos samples listam os
-    documentos sem o prefixo ``ID:`` e caem nesse caso.
+    A linha fora do formato ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>``
+    (como as dos samples, sem ``ID:``) vai inteira para ``descricao``.
     """
     table = _tabela_por_sufixo(doc, "processoDocumentoGridTab")
     if table is None:
@@ -208,23 +190,14 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "movimentacoes",
     "documentos",
 )
-"""Colunas de :func:`parse_detail`, na ordem do registro.
-
-O DataFrame do ``cpopg`` as traz mesmo quando nenhum CNJ do lote foi lido,
-em vez de sair só com ``id_cnj`` e ``motivo_falha``.
-"""
+"""Colunas de :func:`parse_detail`, que o DataFrame do ``cpopg`` traz mesmo sem nenhum CNJ lido."""
 
 
 def parse_detail(html: str) -> dict[str, Any]:
-    """Parse a TRF PJe detail page into a flat record.
+    """Lê o detalhe como um registro plano, com as colunas de ``COLUNAS_DETALHE``.
 
-    Returns a dict with the canonical scalar columns
-    (``processo``, ``data_distribuicao``, ``classe``, ``assunto``,
-    ``jurisdicao``, ``orgao_julgador``, ``endereco_orgao``) plus four
-    list-typed columns (``polo_ativo``, ``polo_passivo``, ``movimentacoes``,
-    ``documentos``). Missing sections come back as empty lists / ``None``
-    rather than raising — sigilo or partially-rendered pages still yield
-    a row.
+    Seção ausente sai como lista vazia ou ``None``, sem erro: página sob sigilo
+    ou incompleta ainda rende uma linha.
     """
     doc = parse_html(html)
     record: dict[str, Any] = _parse_property_views(doc)

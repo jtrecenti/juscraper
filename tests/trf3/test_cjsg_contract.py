@@ -30,7 +30,6 @@ from tests._helpers import (
     assert_no_mojibake,
     leituras_do_corpo,
     load_sample_bytes,
-    relogio_do_intervalo,
 )
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
@@ -305,25 +304,6 @@ def test_cjsg_bloqueio_akamai_levanta_bot_challenge(mocker, corpo, referencia):
 
     assert exc_info.value.reference == referencia
     assert len(responses.calls) == 1
-
-
-SLEEP_VALUE = 0.42
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_respeita_sleep_time_do_construtor(mocker):
-    """``sleep_time`` from the constructor reaches ``time.sleep`` before page 2.
-
-    Every call must use that value: a leftover literal (``time.sleep(1)``) or a
-    missing pause both fail.
-    """
-    pausas = relogio_do_intervalo(mocker)
-    add_search(_semestre("medicamento"), "results_normal_page_01.html")
-    add_page(2, "results_normal_page_02.html")
-
-    jus.scraper("trf3", sleep_time=SLEEP_VALUE).cjsg("medicamento", paginas=range(1, 3), **SEMESTRE)
-
-    assert pausas == [SLEEP_VALUE]
 
 
 @responses.activate

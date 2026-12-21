@@ -23,6 +23,7 @@ from juscraper.core.exceptions import (
     WafChallengeError,
     causa_original,
 )
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
@@ -34,9 +35,9 @@ URL = "https://example.test/consulta"
 def test_mensagem_padrao_descreve_o_403():
     erro = BotChallengeBlockedError("TRF3", URL, reference="18.abc")
     assert erro.args == (
-        f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
+        (f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
         "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
-        "(VPN, hotspot). Reference: 18.abc.",
+        "(VPN, hotspot). Reference: 18.abc."),
     )
 
 
@@ -90,10 +91,11 @@ def test_desafio_f5_passa_a_propria_mensagem():
         HtmlForaDosLimitesError("O HTML tem 60 MB"),
         TxtcaptchaAusenteError("TJMG"),
         ExtraAusenteError("playwright", "navegador", uso="o login pelo gov.br", complemento="Ou passe um token."),
+        CompressaoNaoSuportadaError(URL, "gzip, br", ("br",)),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
          "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
-         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente"],
+         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente", "compressao"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):

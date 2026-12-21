@@ -1,7 +1,6 @@
 """HTTP-level helpers for the TJMG jurisprudence search."""
 from __future__ import annotations
 
-import difflib
 import functools
 import re
 from collections.abc import Callable, Mapping
@@ -14,13 +13,19 @@ import requests
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    JanelaDaColeta,
+    ListaDoIndice,
+    ListasDaJanela,
+    baixar_com_teto,
+)
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
-from juscraper.utils.texto import chave_de_comparacao
 
 if TYPE_CHECKING:
     from juscraper.utils.pagination import Retomada
@@ -144,84 +149,39 @@ _LISTAS_DO_FORMULARIO = {
 }
 # O prefixo com que a coluna ``relator`` traz o nome ("Des.(a) Newton Teixeira Carvalho").
 _PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
+# O sufixo do juiz de direito no nome do relator: "(JD)", "(JD Convocado)", "(JD 2G)".
+_SUFIXO_DO_JD = re.compile(r"\s*\(\s*jd\b[^)]*\)\s*$", re.IGNORECASE)
 
 
-Opcoes = dict[str, list[tuple[str, str]]]
-"""As opções de uma caixa do formulário pela chave de comparação do nome: ``[(nome, código)]``."""
-
-
-def _opcoes(form: HtmlElement, caixa: str) -> Opcoes:
-    """As opções de ``caixa`` no formulário, pela chave de comparação do nome: ``[(nome, código)]``.
+def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
+    """As opções de ``caixa`` no formulário, com o código de cada uma, pela regra de :class:`Opcoes`.
 
     Dois códigos com o mesmo nome, a menos de caixa e acento (a classe "Arg
-    Inconstitucionalidade", sete caminhos de assunto), ficam juntos: a busca
-    leva os dois, como o nome que o usuário vê.
+    Inconstitucionalidade", sete caminhos de assunto), vão juntos: a busca
+    leva os dois, como o nome que o usuário vê. No assunto, o último nível
+    do caminho ("Indenização por Dano Moral") é atalho, que vale quando não
+    se repete em outro caminho. No relator, o nome sem o sufixo do juiz de
+    direito ("X" de "X (JD Convocado)") é apelido: ``"X"`` leva ``"X"`` e
+    ``"X (JD Convocado)"``, que têm códigos diferentes, e o nome com o
+    sufixo leva só o dele.
     """
-    opcoes: Opcoes = {}
+    opcoes = []
     for opt in css_select(form, f'select[name="{caixa}"] option'):
         nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
-        if codigo and nome:
-            opcoes.setdefault(chave_de_comparacao(nome), []).append((nome, codigo))
-    return opcoes
+        if not (codigo and nome):
+            continue
+        sem_sufixo = _SUFIXO_DO_JD.sub("", nome) if filtro == "relator" else nome
+        apelidos = (sem_sufixo,) if sem_sufixo != nome else ()
+        atalhos = (nome.rsplit(">", 1)[-1],) if filtro == "assunto" and ">" in nome else ()
+        opcoes.append(Opcao(nome, codigo, apelidos=apelidos, atalhos=atalhos))
+    return Opcoes(opcoes, rotulo="TJMG cjsg", filtro=filtro, onde="no formulário")
 
 
-def _por_folha(opcoes: Opcoes) -> Opcoes:
-    """Os assuntos pelo último nível do caminho ("Indenização por Dano Moral"), para quem não digita o caminho."""
-    folhas: Opcoes = {}
-    for candidatos in opcoes.values():
-        for nome, codigo in candidatos:
-            folhas.setdefault(chave_de_comparacao(nome.rsplit(">", 1)[-1]), []).append((nome, codigo))
-    return folhas
-
-
-def _opcao(filtro: str, nome: str, chave: str, opcoes: Opcoes, folhas: Opcoes) -> list[tuple[str, str]]:
-    """As opções que ``nome`` (com a ``chave`` de comparação) escolhe: as do nome inteiro ou as do último nível.
-
-    ``folhas`` são as opções pelo último nível do caminho (:func:`_por_folha`),
-    vazias fora do assunto.
-
-    Raises:
-        ValueError: Nome que não está no formulário, com os mais parecidos, ou
-            último nível de assunto que aparece em mais de um caminho, com os
-            caminhos.
-    """
-    candidatos = opcoes.get(chave) or folhas.get(chave, [])
-    if not candidatos:
-        # No assunto, o nome digitado costuma ser o último nível; os caminhos inteiros, longos, quase não casam.
-        sugeridas = folhas or opcoes
-        parecidas = difflib.get_close_matches(chave, list(sugeridas), n=5, cutoff=0.6)
-        nomes = [candidato for c in parecidas for candidato, _ in sugeridas[c]][:5]
-        raise ValueError(
-            f"TJMG: {filtro} {nome!r} não está no formulário ({len(opcoes)} opções). "
-            f"Os nomes mais parecidos: {nomes or '(nenhum)'}."
-        )
-    # Grafias do mesmo caminho ("Responsabilidade Fiscal" e "Responsabilidade fiscal") vão juntas.
-    caminhos = {chave_de_comparacao(candidato): candidato for candidato, _ in candidatos}
-    if len(caminhos) > 1:
-        raise ValueError(
-            f"TJMG: {filtro} {nome!r} aparece em mais de um caminho do formulário: "
-            f"{sorted(caminhos.values())}. Passe o caminho inteiro."
-        )
-    return candidatos
-
-
-def _codigos(filtro: str, nomes: list[str], opcoes: Opcoes) -> list[str]:
-    """Os códigos das opções de ``nomes`` (:func:`_opcao`), sem diferença de acento, caixa e espaços.
-
-    No ``relator``, o ``"Des.(a)"`` da coluna sai do nome. No ``assunto``, vale
-    o caminho inteiro ("CIVIL > Responsabilidade Civil > ...") ou só o último
-    nível, quando ele não se repete em outro caminho; o mapa do último nível
-    só é montado quando algum nome não é um caminho inteiro.
-    """
+def _codigos(filtro: str, nomes: list[str], opcoes: Opcoes[str]) -> list[str]:
+    """Os códigos das opções de ``nomes``; no ``relator``, o ``"Des.(a)"`` da coluna sai do nome."""
     if filtro == "relator":
         nomes = [_PREFIXO_DO_RELATOR.sub("", nome) for nome in nomes]
-    chaves = [chave_de_comparacao(nome) for nome in nomes]
-    folhas = _por_folha(opcoes) if filtro == "assunto" and any(c not in opcoes for c in chaves) else {}
-    return [
-        codigo
-        for nome, chave in zip(nomes, chaves, strict=True)
-        for _, codigo in _opcao(filtro, nome, chave, opcoes, folhas)
-    ]
+    return opcoes.valores(nomes)
 
 
 def _selecoes_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]:
@@ -230,7 +190,7 @@ def _selecoes_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]
         return {}
     arvore = parse_html(form)
     return {
-        lista: _codigos(filtro, nomes, _opcoes(arvore, caixa))
+        lista: _codigos(filtro, nomes, _opcoes(arvore, filtro, caixa))
         for filtro, (lista, caixa) in _LISTAS_DO_FORMULARIO.items()
         if (nomes := getattr(inp, filtro))
     }
@@ -358,26 +318,14 @@ def cjsg_download(
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
     Args:
-        inp: Entrada validada de ``cjsg``, com as datas já em
-            ``DD/MM/AAAA``. ``inp.paginas_normalizadas`` são as páginas a
-            baixar (1-based) em cada lista da busca (``None`` baixa todas), e
-            ``inp.tamanho_pagina``, os resultados por página.
-            ``inp.auto_chunk``: com ``paginas=None``, a busca que o portal
-            recusa por passar de :data:`MAX_RESULTS` ("muitos resultados") é
-            dividida por data de julgamento (:func:`_baixar`). Sem
-            ele, ou com ``paginas`` explícito, ela levanta ``ValueError``.
+        inp: Entrada validada de ``cjsg``, com as datas em ``DD/MM/AAAA``; a
+            divisão por data fica em :func:`_baixar`.
         sleep_time: Pausa, em segundos, entre as páginas.
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
-            uso normal, ``TJMGScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), chamada com o perfil
-            :data:`PERFIL_CJSG`, que centraliza o backoff exponencial para
-            403/429/500/502/503/504, timeout e conexão derrubada.
-        session: Compartilhada com ``request_fn`` (mesma session do
-            :class:`HTTPScraper`). Precisamos do handle direto para ler o
-            ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
-        retomada: A pasta da coleta retomável, repassada a
-            :func:`~juscraper.utils.divisao_por_data.baixar_com_teto`; com
-            ela, as páginas vão para a pasta, e o retorno é vazio.
+        request_fn: Função HTTP com retry e ``raise_for_status``, chamada com o
+            perfil :data:`PERFIL_CJSG`.
+        session: A sessão de ``request_fn``, de onde sai o ``JSESSIONID`` que
+            vai no corpo DWR do captcha.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
 
     Returns:
         HTML bruto de cada página baixada.
@@ -530,21 +478,23 @@ class _Consulta:
     def buscar(self, inicio: str | None, fim: str | None, numero: int) -> _Pagina:
         return self.pedir_pagina(_datas_da_janela(inicio, fim), numero)
 
-    def listas_da_janela(self, pagina: _Pagina) -> list[Callable[[int], _Pagina]] | None:
+    def listas_da_janela(self, pagina: _Pagina, _janela: JanelaDaColeta[_Pagina]) -> ListasDaJanela[_Pagina] | None:
         """As listas da busca categorizada; ``None`` quando a página já é a lista.
 
         A página "muitos resultados" levanta ``ValueError``
         (:func:`~.parse.levantar_se_muitos_resultados`): a divisão não chega
-        aqui com ela, e o laço comum não tem o que baixar.
+        aqui com ela, e o laço comum não tem o que baixar. O dia acima do teto
+        não chega aqui (``lista_acima_do_teto=False``), e o índice não depende
+        da janela.
         """
         levantar_se_muitos_resultados(pagina.html)
         if total_da_busca_categorizada(pagina.html) is None:
             exigir_pagina(pagina.html, _LISTA, pagina=1, url=SEARCH_URL)
             return None
-        return [
+        return ListasDaJanela([
             ListaDoIndice(nome or "", functools.partial(self.pedir_da_lista, {**pagina.extra, **extra}))
             for nome, extra in _listas(pagina.html, {**self.base, **pagina.extra})
-        ]
+        ])
 
 
 def _baixar(
@@ -557,17 +507,12 @@ def _baixar(
 ) -> list[str]:
     """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
 
-    A busca que passa de :data:`MAX_RESULTS` vem recusada ("muitos
-    resultados"): com ``paginas=None`` e ``inp.auto_chunk``, ela é dividida
-    por data de julgamento até caber. O portal não lista nada acima do teto,
-    só a contagem (``lista_acima_do_teto=False``), e a busca ou janela que
-    cabe nele pode vir como a busca categorizada, baixada lista a lista
-    (``listas_da_janela``); ``paginas`` vale para cada lista.
+    O portal não lista nada acima de :data:`MAX_RESULTS`, só a contagem
+    (``lista_acima_do_teto=False``), e a busca ou janela que cabe pode vir
+    categorizada, baixada lista a lista (``listas_da_janela``).
 
     Args:
-        inp: Entrada validada de ``cjsg``: o intervalo de julgamento pedido
-            (``DD/MM/AAAA``, ou ``None``), as páginas e os resultados por
-            página (``tamanho_pagina``).
+        inp: Entrada validada de ``cjsg``.
         primeira: A página 1 da busca, já baixada, que não é pedida de novo.
         consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.

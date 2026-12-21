@@ -4,7 +4,7 @@
 (refs #129). The legacy ``magistrado`` / ``classe_judicial`` aliases were
 removed in 0.7.0 and raise ``TypeError``. The
 backend Elasticsearch payload keeps the original field names
-(``ds_nome``, ``ds_classe_judicial``) — that is an internal detail of
+(``ds_nome.raw``, ``ds_classe_judicial.raw``) — that is an internal detail of
 the JURIS API and not exposed in the public signature.
 """
 
@@ -26,7 +26,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 
     Public filters are passed in canonical form (``relator``, ``classe``).
     The matcher only checks that the request matches ``build_cjsg_payload``;
-    the backend field names (``tipo.raw``, ``ds_nome``, ``ds_classe_judicial``)
+    the backend field names (``tipo.raw``, ``ds_nome.raw``, ``ds_classe_judicial.raw``)
     are pinned by the literal ``fields`` dict asserted against the sent body.
 
     Note: ``TJROScraper.cjsg`` exposes only ``data_julgamento_inicio``/``fim``;
@@ -34,6 +34,18 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     date filter does not enter the matcher.
     """
     mocker.patch("time.sleep")
+    filtros = {
+        "tipo": ["ACÓRDÃO"],
+        "numero_processo": "7003840-67.2024.8.22.0001",
+        "relator": "Roberto Gil de Oliveira",
+        "orgao_julgador": 12,
+        "orgao_julgador_colegiado": 22,
+        "classe": "Apelação Cível",
+        "data_julgamento_inicio": "2024-01-01",
+        "data_julgamento_fim": "2024-03-31",
+        "instancia": [2],
+        "termo_exato": True,
+    }
     responses.add(
         responses.POST,
         BASE_URL,
@@ -41,53 +53,88 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            InputCJSGTJRO(
-                pesquisa="dano moral",
-                tipo=["ACÓRDÃO"],
-                numero_processo="7003840-67.2024.8.22.0001",
-                relator="ROBERTO GIL DE OLIVEIRA",
-                orgao_julgador=12,
-                orgao_julgador_colegiado=22,
-                classe="APELAÇÃO CÍVEL",
-                data_julgamento_inicio="2024-01-01",
-                data_julgamento_fim="2024-03-31",
-                instancia=[2],
-                termo_exato=True,
-            ),
+            InputCJSGTJRO.model_validate({"pesquisa": "dano moral", **filtros}),
             offset=0,
         ))],
     )
 
-    df = jus.scraper("tjro").cjsg(
-        "dano moral",
-        paginas=1,
-        tipo=["ACÓRDÃO"],
-        numero_processo="7003840-67.2024.8.22.0001",
-        relator="ROBERTO GIL DE OLIVEIRA",
-        orgao_julgador=12,
-        orgao_julgador_colegiado=22,
-        classe="APELAÇÃO CÍVEL",
-        data_julgamento_inicio="2024-01-01",
-        data_julgamento_fim="2024-03-31",
-        instancia=[2],
-        termo_exato=True,
-    )
+    df = jus.scraper("tjro").cjsg("dano moral", paginas=1, **filtros)
 
     assert isinstance(df, pd.DataFrame)
     campos = corpo_json_enviado(responses.calls[0].request)["fields"]
     assert campos == {
         "tipo.raw": ["ACÓRDÃO"],
-        "query": "dano moral",
+        "query": '"dano moral"',
         "nr_processo": "70038406720248220001",
-        "ds_nome": "ROBERTO GIL DE OLIVEIRA",
+        "ds_nome.raw": "ROBERTO GIL DE OLIVEIRA",
         "id_orgao_julgador": "12",
         "id_orgao_julgador_colegiado": "22",
-        "ds_classe_judicial": "APELAÇÃO CÍVEL",
+        "ds_classe_judicial.raw": "APELAÇÃO CÍVEL",
         "dtjulgamento_inicio": "2024-01-01",
         "dtjulgamento_fim": "2024-03-31",
         "grau_jurisdicao": [2],
-        "termoExato": True,
     }
+
+
+@pytest.mark.parametrize(
+    ("filtro", "campo", "entrada", "esperado"),
+    [
+        ("classe", "ds_classe_judicial.raw", " apelac\u0327a\u0303o  ci\u0301vel ", "APELAÇÃO CÍVEL"),
+        ("relator", "ds_nome.raw", "  roberto   gil de oliveira ", "ROBERTO GIL DE OLIVEIRA"),
+    ],
+)
+def test_cjsg_campo_exato_normaliza_valor(filtro, campo, entrada, esperado):
+    """Espaço sobrando, caixa e acento decomposto (NFD) não zeram o campo exato; em branco, não há filtro."""
+    payload = build_cjsg_payload(InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: entrada}), offset=0)
+    assert payload["fields"][campo] == esperado
+    for vazio in ("", "   "):
+        inp_vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: vazio})
+        assert campo not in build_cjsg_payload(inp_vazio, offset=0)["fields"]
+
+
+@pytest.mark.parametrize(
+    ("filtro", "campo"),
+    [
+        ("orgao_julgador", "id_orgao_julgador"),
+        ("orgao_julgador_colegiado", "id_orgao_julgador_colegiado"),
+    ],
+)
+def test_cjsg_orgao_julgador_preserva_zero_e_omite_branco(filtro, campo):
+    """ID ``0`` (int) vai como ``"0"`` (não é confundido com vazio); string em branco fica fora de ``fields``."""
+    inp_zero = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: 0})
+    assert build_cjsg_payload(inp_zero, offset=0)["fields"][campo] == "0"
+    for vazio in ("", "   "):
+        inp_vazio = InputCJSGTJRO.model_validate({"pesquisa": "dano moral", filtro: vazio})
+        assert campo not in build_cjsg_payload(inp_vazio, offset=0)["fields"]
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "query"),
+    [
+        ("dano moral", '"dano moral"'),
+        ("  dano moral ", '"dano moral"'),
+        ('"dano moral"', '"dano moral"'),
+        ('dano "moral"', 'dano "moral"'),
+        ('"dano moral" e "lucros cessantes"', '"dano moral" e "lucros cessantes"'),
+        ("", ""),
+        ("   ", "   "),
+    ],
+)
+def test_cjsg_termo_exato_poe_o_termo_entre_aspas(pesquisa, query):
+    """O termo vai entre aspas, a busca exata; o campo ``termoExato``, que zera qualquer busca, não vai.
+
+    Em 19/12/2026, "dano moral" em março de 2025: 2.029 ementas sem filtro, 0 com ``termoExato`` e 1.198 com o
+    termo entre aspas. A pesquisa que já traz aspas vai como veio.
+    """
+    campos = build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa, termo_exato=True), offset=0)["fields"]
+    assert campos["query"] == query
+    assert "termoExato" not in campos
+
+
+def test_cjsg_sem_termo_exato_a_pesquisa_vai_como_veio():
+    campos = build_cjsg_payload(InputCJSGTJRO(pesquisa=" dano moral "), offset=0)["fields"]
+    assert campos["query"] == " dano moral "
+    assert "termoExato" not in campos
 
 
 def test_cjsg_unknown_kwarg_suggests_close_match():

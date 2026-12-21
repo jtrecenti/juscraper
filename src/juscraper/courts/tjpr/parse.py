@@ -1,4 +1,4 @@
-"""Functions for parsing specific to TJPR."""
+"""Lê o HTML da pesquisa de jurisprudência do TJPR."""
 import pandas as pd
 
 from juscraper.core.avisos import avisar
@@ -207,20 +207,12 @@ def cjsg_parse(
     request_fn: RequestFn | None = None,
     incluir_corte_idh: bool = False,
 ) -> pd.DataFrame:
-    """Extracts relevant data from the HTMLs returned by TJPR.
-
-    Returns a DataFrame with the decisions.
+    """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
     ``request_fn`` busca a ementa completa das linhas truncadas em "Leia
-    mais..", com ou sem ``criterio``. Sem ele a ementa fica truncada, o que
-    serve ao parse offline de páginas já baixadas.
-
-    ``incluir_corte_idh``: ver :meth:`TJPRScraper.cjsg`.
-
-    A decisão cuja ementa o portal ainda não liberou ao público (ele mostra
-    :data:`EMENTA_PENDENTE` no lugar do texto) sai com ``ementa`` ``None``, e
-    um :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning` diz
-    quantas linhas ficaram assim.
+    mais.."; sem ele, a ementa fica truncada, o que serve ao parse offline.
+    A ementa que o portal não liberou (:data:`EMENTA_PENDENTE`) sai ``None``,
+    contada num :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`.
 
     Raises:
         PaginaInesperadaError: Um HTML não é página de resultados

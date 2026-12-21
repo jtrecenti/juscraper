@@ -14,7 +14,10 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
-from tests._cjsg_integracao import conferir_filtro_de_lista
+from tests._cjsg_integracao import conferir_filtro_de_lista, conferir_lista_de_comarcas
+
+COMARCAS = ((94, 'Brodowski'), (1, 'Adamantina'))
+"""As comarcas de :meth:`TestCJSGIntegration.test_cjsg_comarca_filtra`: (id de ``listar_comarcas()``, nome)."""
 
 NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
@@ -127,8 +130,12 @@ class TestCJSGIntegration:
                 data_julgamento_inicio='01/01/2025', data_julgamento_fim='31/12/2025',
             ),
             'comarca',
-            ((94, 'Brodowski'), (1, 'Adamantina')),
+            COMARCAS,
         )
+
+    def test_listar_comarcas(self):
+        """Os ids de :meth:`test_cjsg_comarca_filtra` saem de ``listar_comarcas()``, com o nome."""
+        conferir_lista_de_comarcas(self.scraper, COMARCAS)
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):

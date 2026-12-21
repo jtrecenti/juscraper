@@ -10,7 +10,9 @@ de vários dias se parte por data, em até oito janelas proporcionais ao total
 os valores de até 100 se juntam em lotes de até 100 (o filtro com vários
 valores devolve a soma deles), e o valor acima de 100 vira um pedaço só dele,
 partido pelo campo seguinte. O campo cujas contagens não somam o total do
-pedaço (decisão sem o campo, ou contada em dois valores) é pulado. Por isso a
+pedaço (decisão sem o campo, ou contada em dois valores) é pulado; a escolha
+e a conferência do pedaço contra a faceta são as de :mod:`juscraper.utils.facetas`,
+comuns com a subdivisão do dia do TJPA. Por isso a
 coleta é própria, e não a divisão por data comum
 (:mod:`juscraper.utils.divisao_por_data`), que só parte até o dia.
 
@@ -33,10 +35,11 @@ from typing import TYPE_CHECKING
 
 from ....core.avisos import avisar, listar_com_resto
 from ....core.download import gravar_arquivo
-from ....core.exceptions import PaginaInesperadaError, PastaRecusadaError
+from ....core.exceptions import PastaRecusadaError
 from ....core.failures import descrever_erro
 from ....core.parse_utils import tabela
 from ....utils.busca_com_teto import partes_do_corte
+from ....utils.facetas import Faceta, conferir_pedaco, escolher_faceta
 from ....utils.janelas_de_data import partir_em
 from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela
@@ -57,10 +60,6 @@ _ROTULO_DO_CAMPO = {
     "assunto_principal": "assunto",
     "relator": "relator",
 }
-
-
-class FacetaQueNaoFechaError(PaginaInesperadaError):
-    """O pedaço filtrado por faceta trouxe outro total que o da faceta, contado no mesmo momento."""
 
 
 def dia_da_pasta(texto: object) -> date:
@@ -265,15 +264,14 @@ class ColetaNoEproc:
         return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
-        if pedaco.esperado is None or total == pedaco.esperado:
+        if pedaco.esperado is None:
             return
         if contado_agora:
-            raise FacetaQueNaoFechaError(
-                f"{TRIBUNAL} eproc: a faceta contou {pedaco.esperado} decisões para {pedaco.rotulo}, e a busca "
-                f"filtrada por ela trouxe {total}. O portal pode ter ignorado o filtro; repita a chamada.",
-                tribunal=TRIBUNAL, etapa="divisão por faceta", url=URL,
+            conferir_pedaco(
+                pedaco.rotulo, pedaco.esperado, total, tribunal=f"{TRIBUNAL} eproc", itens="decisões", url=URL
             )
-        self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
+        elif total != pedaco.esperado:
+            self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
 
     def _coletar_filhos(
         self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, dividido_agora: bool
@@ -293,16 +291,19 @@ class ColetaNoEproc:
         if not pedaco.filtros and pedaco.inicio < pedaco.fim:
             partes = partir_em(pedaco.inicio, pedaco.fim, partes_do_corte(pagina.total, RESULTADOS_POR_PAGINA))
             return [Pedaco(inicio, fim) for inicio, fim in partes]
-        usados = {campo for campo, _ in pedaco.filtros}
-        for campo in CAMPOS_DA_DIVISAO:
-            contagens = pagina.facetas.get(campo, {})
-            if campo in usados or len(contagens) < 2 or sum(contagens.values()) != pagina.total:
-                continue
-            return [
-                Pedaco(pedaco.inicio, pedaco.fim, (*pedaco.filtros, (campo, valores)), esperado=soma)
-                for valores, soma in agrupar(contagens)
-            ]
-        return []
+        # A faceta que não soma o total (decisão sem o campo, ou contada em dois valores) não parte o pedaço.
+        facetas = (
+            Faceta(campo, contagens, completa=True)
+            for campo in CAMPOS_DA_DIVISAO
+            if (contagens := pagina.facetas.get(campo, {})) and sum(contagens.values()) == pagina.total
+        )
+        faceta = escolher_faceta(facetas, {campo for campo, _ in pedaco.filtros})
+        if faceta is None:
+            return []
+        return [
+            Pedaco(pedaco.inicio, pedaco.fim, (*pedaco.filtros, (faceta.campo, valores)), esperado=soma)
+            for valores, soma in agrupar(faceta.valores)
+        ]
 
     # ------------------------------------------------------------------ folhas
 

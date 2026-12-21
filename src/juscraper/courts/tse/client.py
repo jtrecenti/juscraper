@@ -55,7 +55,7 @@ class TSEScraper(HTTPScraper):
 
     Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do
     inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos
-    do formulário (classes, relatores, eleições e normas), do TSE e dos Três.
+    do formulário (classes, relatores, eleições e normas), do TSE e dos TREs.
     A busca de jurisprudência exige um token de captcha validado no servidor,
     que requisições HTTP puras não têm como gerar, e não está implementada;
     ver :meth:`cjsg`.
@@ -114,11 +114,11 @@ class TSEScraper(HTTPScraper):
         return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: ``"tse"`` (default), um TRE (``"tre-sp"``) ou
-                ``"tres"``, os 27 Três juntos. Vale o mesmo nos demais
+                ``"tres"``, os 27 TREs juntos. Vale o mesmo nos demais
                 ``listar_*``.
 
         Raises:
@@ -138,13 +138,13 @@ class TSEScraper(HTTPScraper):
         return parse_registros(self._catalogo("classes", tribunal), "classes", COLUNAS_CLASSES)
 
     def listar_relatores(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista os relatores do formulário de jurisprudência do TSE ou dos Três.
+        """Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
 
         Returns:
-            Coluna ``relator``, com o nome como o portal o devolve. Nos Três
+            Coluna ``relator``, com o nome como o portal o devolve. Nos TREs
                 a lista traz também textos que não são nomes, digitados no
                 campo do relator.
 
@@ -156,7 +156,7 @@ class TSEScraper(HTTPScraper):
         return parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
 
     def listar_eleicoes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as eleições do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -172,7 +172,7 @@ class TSEScraper(HTTPScraper):
         return parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
 
     def listar_normas(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -193,34 +193,26 @@ class TSEScraper(HTTPScraper):
     ) -> str:
         """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
 
-        Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
-        tribunal o publica; a extração de texto fica com quem usa a
-        biblioteca. O serviço é o mesmo para o TSE e os Três, e o código
-        basta para achar a decisão. Pedidos seguidos guardam ``sleep_time``
-        entre si, também entre instâncias diferentes do raspador no mesmo
-        processo; processos diferentes não se enxergam.
-
-        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
-        sem pedido nem espera; o arquivo que não começa assim (vazio, uma
-        página HTML) é baixado outra vez.
+        Um pedido por decisão, sem login nem captcha; o código basta para achar
+        a decisão, do TSE ou de um TRE. Pedidos seguidos guardam ``sleep_time``
+        entre si, também entre instâncias do raspador no mesmo processo. O PDF
+        que já está no destino (começa com ``%PDF-``) volta sem pedido; o
+        arquivo que não começa assim é baixado outra vez.
 
         Args:
-            codigo_decisao: Código da decisão no portal (o
-                ``codigoDecisao`` da busca, que também aparece no fim do link
-                de inteiro teor, ``.../rest/download/pdf/<codigo>``).
-            diretorio: Pasta de destino. Default
-                :attr:`download_path`. O PDF vai para
-                ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
+            codigo_decisao: O ``codigoDecisao`` da busca, que também fecha o
+                link de inteiro teor (``.../rest/download/pdf/<codigo>``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
 
         Raises:
             CodigoInvalidoError: Código que não é inteiro nem texto só de
-                dígitos, antes de qualquer pedido. Herda de ``ValueError``.
+                dígitos, antes do pedido; subclasse de ``ValueError``. As três
+                exceções ficam em :mod:`juscraper.courts.tse.download`.
             LimiteDeRequisicoesError: O serviço recusou o pedido por excesso
-                de requisições; nada é gravado. Não herda de
-                ``InteiroTeorIndisponivelError``: espere e peça de novo.
-            InteiroTeorIndisponivelError: O serviço respondeu sem PDF, como
-                faz com código que não existe; nada é gravado. As três
-                exceções ficam em ``juscraper.courts.tse.download``.
+                de requisições; espere e peça de novo.
+            InteiroTeorIndisponivelError: Resposta sem PDF, como a de código
+                que não existe; nada é gravado.
 
         Returns:
             Caminho do PDF gravado.
@@ -250,47 +242,38 @@ class TSEScraper(HTTPScraper):
         """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
 
         Chama :meth:`baixar_inteiro_teor` para cada código, na ordem da
-        entrada, com ``sleep_time`` entre os pedidos: são 10 s por decisão no
-        default. A falha de uma decisão não interrompe o lote; duas recusas
-        seguidas por excesso de requisições, sim, e as linhas seguintes saem
-        ``limite_de_requisicoes`` sem pedido. O erro ao gravar um PDF também
-        encerra o lote: a linha e as seguintes saem ``erro_de_gravacao``.
+        entrada (10 s por decisão no default). A falha de uma decisão não
+        interrompe o lote; duas recusas seguidas por excesso de requisições, ou
+        o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com
+        o mesmo motivo, sem pedido.
 
         Args:
-            codigos_decisao: Códigos das decisões, como
-                em :meth:`baixar_inteiro_teor`; uma lista ou a coluna de um
-                DataFrame. Código repetido, como o que já está em ``diretorio``, sai com o caminho do
-                PDF gravado, sem pedido nem espera.
-            diretorio: Pasta de destino, como em
-                :meth:`baixar_inteiro_teor`.
-            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
-                pasta assim que baixada, e repetir a chamada com a mesma lista de códigos e
-                a mesma pasta baixa só as que faltam ou que falharam por motivo
-                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
-                tabela devolvida é a da pasta, com índice novo. A pasta com
-                outra lista levanta ``PastaRecusadaError`` antes de qualquer
-                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+            codigos_decisao: Códigos, como em :meth:`baixar_inteiro_teor`, numa
+                lista ou coluna de DataFrame. O repetido, como o que já está em
+                ``diretorio``, sai com o caminho, sem pedido.
+            diretorio: Pasta de destino, como em :meth:`baixar_inteiro_teor`.
+            retomada: Pasta da coleta retomável. Repetir a chamada com a mesma
+                lista e a mesma pasta baixa só as linhas que faltam ou que
+                falharam por motivo passageiro; a tabela devolvida é a da pasta.
 
         Raises:
-            TypeError: ``codigos_decisao`` é um código só (texto, bytes
-                ou inteiro), a tabela inteira (passe a coluna), um dicionário
-                ou outro valor que não é coleção deles.
+            TypeError: ``codigos_decisao`` é um código só, a tabela inteira
+                (passe a coluna), um dicionário ou outro valor que não é coleção.
             pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
                 errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` com outra lista, antes
+                do pedido.
+
+        Avisos:
+            ``UserWarning``: Ao fim do lote, com as falhas.
 
         Returns:
-            Colunas ``codigo_decisao`` (como veio na entrada),
-                ``caminho_inteiro_teor`` (``None`` na falha) e
-                ``motivo_falha``: ``None`` no sucesso, ``nao_pdf`` (resposta
-                sem PDF, como a de código que não existe),
-                ``limite_de_requisicoes`` (o serviço recusou o pedido; basta
-                pedir de novo as linhas que falharam), ``entrada_invalida``
-                (código que não é inteiro nem texto só de dígitos, como a
-                célula vazia; nada é pedido), ``erro_de_gravacao`` (o PDF
-                chegou, mas não pôde ser gravado: disco cheio, pasta sem
-                permissão) ou um motivo de rede de
-                :data:`~juscraper.core.failures.MOTIVOS_FALHA`. As falhas
-                saem também num único ``UserWarning`` ao fim.
+            Uma linha por código, com ``caminho_inteiro_teor`` (``None`` na
+                falha) e ``motivo_falha``: ``nao_pdf`` (resposta sem PDF),
+                ``limite_de_requisicoes`` (basta pedir de novo),
+                ``entrada_invalida`` (código inválido ou célula vazia, sem
+                pedido), ``erro_de_gravacao`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`.
 
         Examples: Exemplo
             >>> import juscraper as jus
