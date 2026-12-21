@@ -37,7 +37,9 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
     # os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
     # 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
     # paginas e o deslocamento sairiam errados, por isso o schema o recusa.
-    itens_por_pagina: TamanhoPagina = Field(default=100, ge=5, le=100)
+    itens_por_pagina: TamanhoPagina = Field(
+        default=100, ge=5, le=100, description="Abaixo de 5, a API serve 5 por página assim mesmo."
+    )
 
     model_config = ConfigDict(
         extra="forbid",

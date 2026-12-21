@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from juscraper.courts.stf.download import MAX_TAMANHO_PAGINA
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+from juscraper.schemas import TamanhoPagina
 from tests._tooling import carregar_script
 from tests.schemas._registro import schemas_definidos
 
@@ -60,7 +61,7 @@ def test_descricao_nao_repete_limite() -> None:
 
 
 class _Limites(BaseModel):
-    os_dois: int = Field(default=1, ge=1, le=10_000)
+    os_dois: TamanhoPagina = Field(default=10, ge=5, le=10_000)
     so_minimo: int = Field(default=1, ge=1)
     so_maximo: int = Field(default=1, le=40)
     sem_limite: int = 1
@@ -68,13 +69,14 @@ class _Limites(BaseModel):
 
 def test_pagina_escreve_o_limite() -> None:
     assert [filtros.limite(_Limites, nome) for nome in _Limites.model_fields] == [
-        "de 1 a 10.000",
+        "de 5 a 10.000",
         "mínimo 1",
         "máximo 40",
         None,
     ]
     assert filtros.limite(InputListarDecisoesSTF, "tamanho_pagina") == f"de 1 a {MAX_TAMANHO_PAGINA}"
-    assert f"padrão `{MAX_TAMANHO_PAGINA}`, de 1 a {MAX_TAMANHO_PAGINA})" in filtros.markdown()
+    limite_do_stf = filtros.limite(InputListarDecisoesSTF, "tamanho_pagina")
+    assert f"padrão `{MAX_TAMANHO_PAGINA}`, {limite_do_stf})" in filtros.markdown()
 
 
 def test_remissao_as_convencoes_aponta_para_secao_que_existe() -> None:

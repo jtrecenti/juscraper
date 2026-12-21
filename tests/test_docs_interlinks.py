@@ -101,7 +101,7 @@ def test_ha_secoes_see_also_para_conferir():
     # Protege o teste de formato de passar vazio se a varredura deixar de
     # reconhecer o título da seção. Sobram 7 desde a migração dos agregadores
     # para a página de filtros; o piso desce junto quando uma seção sai.
-    assert len(CASOS_SEE_ALSO) >= 5
+    assert len(CASOS_SEE_ALSO) >= 7
 
 
 def test_quarto_declara_filtro_interlinks_depois_do_quarto():

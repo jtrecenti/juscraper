@@ -167,8 +167,9 @@ def limite(schema: type[BaseModel], nome: str) -> str | None:
     A descrição do campo não repete o número (``docs/_dev/docstrings.md`` > **Estado-alvo e definição de pronto**).
     """
     metadados = schema.model_fields[nome].metadata
-    minimo = next((m.ge for m in metadados if getattr(m, "ge", None) is not None), None)
-    maximo = next((m.le for m in metadados if getattr(m, "le", None) is not None), None)
+    # O tipo (``TamanhoPagina``, ``ge=1``) e o campo (``ge=5``) somam restrições: vale a mais estreita.
+    minimo = max((m.ge for m in metadados if getattr(m, "ge", None) is not None), default=None)
+    maximo = min((m.le for m in metadados if getattr(m, "le", None) is not None), default=None)
     if minimo is not None and maximo is not None:
         return f"de {_numero(minimo)} a {_numero(maximo)}"
     if minimo is not None:

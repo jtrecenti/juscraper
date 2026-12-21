@@ -88,7 +88,7 @@ _FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto", "jurisdica
 
 def _lista(itens: tuple[str, ...]) -> str:
     """``a``, ``b`` e ``c``."""
-    nomes = [f"``{item}``" for item in itens]
+    nomes = [f"``{item}``" for item in itens] or ["nenhum"]
     return ", ".join(nomes[:-1]) + " e " + nomes[-1] if len(nomes) > 1 else nomes[0]
 
 
@@ -96,7 +96,7 @@ def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
     """Os valores de cada core do ``cjsg``, juntando os cores de valores iguais, para a descrição do filtro."""
     cores_por_valores: dict[tuple[str, ...], list[str]] = {}
     for core in get_args(CoreCJSG):
-        cores_por_valores.setdefault(valores[core], []).append(f"``{core}``")
+        cores_por_valores.setdefault(valores.get(core, ()), []).append(f"``{core}``")
     return "; ".join(f"{_lista(itens)} no {' e no '.join(cores)}" for itens, cores in cores_por_valores.items())
 
 
