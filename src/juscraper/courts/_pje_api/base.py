@@ -1,11 +1,4 @@
-"""Base dos raspadores da consulta pública do PJe que consome a API JSON ``/v1``.
-
-A subclasse declara as instalações de 1º e 2º grau
-(:attr:`PJeAPIScraper.APLICACAO_1G` e :attr:`PJeAPIScraper.APLICACAO_2G`), a
-sigla e os schemas de entrada; o ``cpopg``, o ``cposg`` e os pares
-``*_download``/``*_parse`` ficam aqui. A instalação que declara
-``tls_navegador`` recebe o transporte de :mod:`juscraper.core.tls_navegador`.
-"""
+"""Base dos raspadores da consulta pública do PJe pela API JSON ``/v1`` (TRF1 e TRF3)."""
 from __future__ import annotations
 
 import os
@@ -53,10 +46,8 @@ def _id_documento(doc: object) -> object:
 class PJeAPIScraper(HTTPScraper):
     """Consulta processual de 1º e 2º grau na consulta pública do PJe (API JSON).
 
-    A subclasse define :attr:`TRIBUNAL_NAME`, :attr:`APLICACAO_1G`,
-    :attr:`APLICACAO_2G`, :attr:`INPUT_CPOPG`, :attr:`INPUT_CPOSG` e os perfis
-    HTTP ``"api"`` (busca e detalhe) e ``"documento"`` (PDF das peças) em
-    ``perfis_http``.
+    A subclasse define os atributos abaixo e os perfis HTTP ``"api"`` (busca e
+    detalhe) e ``"documento"`` (PDF das peças).
     """
 
     #: Sigla do tribunal: logger ``juscraper.<sigla>``, barra de progresso e mensagens.
@@ -100,14 +91,7 @@ class PJeAPIScraper(HTTPScraper):
     def _validar(
         self, schema: type[CnjInputPJe], endpoint: str, id_cnj: str | Iterable[str], **kwargs: Any
     ) -> tuple[CnjInputPJe, list[str]]:
-        """Valida pelo schema e devolve a entrada validada e os CNJs, os válidos sem a máscara.
-
-        O item inválido da coleção segue como veio e sai ``entrada_invalida``
-        em :meth:`_baixar`, sem pedido.
-
-        O rótulo do método segue no ``context`` da validação, para o aviso do
-        schema citá-lo (:class:`~juscraper.schemas.DownloadPecasMixin`).
-        """
+        """A entrada validada e os CNJs, os válidos sem máscara e os inválidos como vieram."""
         rotulo = f"{type(self).__name__}.{endpoint}"
         try:
             inp = schema.model_validate({"id_cnj": id_cnj, **kwargs}, context={"metodo": rotulo})
@@ -130,12 +114,9 @@ class PJeAPIScraper(HTTPScraper):
         pecas_dir: str | None = None,
         retomada: Retomada | None = None,
     ) -> list[_Consulta]:
-        """A consulta de cada CNJ, na ordem da entrada; o CNJ que falha sai com ``bruto`` ``None`` e o motivo.
+        """A consulta de cada CNJ, na ordem da entrada; com ``pecas_dir``, com as peças.
 
-        Com ``pecas_dir``, as peças de cada processo vêm logo depois dos seus
-        envelopes. O bloqueio anti-bot encerra o lote: o CNJ bloqueado e os
-        seguintes saem ``bloqueio_anti_bot``, sem pedido. Com ``retomada``, cada
-        CNJ vai para a pasta como a linha de :meth:`_tabela`.
+        Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
@@ -166,19 +147,12 @@ class PJeAPIScraper(HTTPScraper):
     def _linhas(
         self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str], motivos: list[str | None]
     ) -> list[dict[str, Any]]:
-        """Uma linha por CNJ, com ``id_cnj`` primeiro e ``motivo_falha`` por último.
-
-        Bruto ``None`` ou recusado pelo parser vira linha com ``id_cnj`` e as
-        colunas de :data:`COLUNAS_DETALHE` em ``None``; o recusado ganha
-        ``resposta_inesperada`` quando não trazia motivo.
-        """
+        """Uma linha por CNJ, com ``id_cnj`` primeiro e ``motivo_falha`` por último."""
         if len(brutos) != len(id_cnj_list):
             raise ValueError(
                 f"brutos e id_cnj_list precisam ter o mesmo tamanho ({len(brutos)} != {len(id_cnj_list)})"
             )
-        # O HTML do portal JSF antigo (o que ``cpopg_download`` devolvia antes
-        # da API) viraria linha só com ``id_cnj``. Recusar a entrada inteira
-        # deixa a migração explícita.
+        # O HTML do portal JSF antigo viraria linha só com ``id_cnj``.
         invalidos = sorted({type(b).__name__ for b in brutos if b is not None and not isinstance(b, dict)})
         if invalidos:
             raise TypeError(
@@ -202,11 +176,7 @@ class PJeAPIScraper(HTTPScraper):
         endpoint: str,
         metodo: str,
     ) -> pd.DataFrame:
-        """DataFrame do fluxo em duas etapas, sem a coluna ``motivo_falha``; o da pasta da retomada, com ela.
-
-        Um ``None`` do download pode ser processo ausente ou consulta que
-        falhou, e só o método composto sabe qual.
-        """
+        """DataFrame do fluxo em duas etapas, sem ``motivo_falha``; o da pasta da retomada, com ela."""
         if isinstance(brutos, (str, os.PathLike)):
             return tabela_da_retomada(
                 brutos, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo=endpoint,
@@ -289,10 +259,9 @@ class PJeAPIScraper(HTTPScraper):
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:
         """Grava o PDF de cada documento em ``<base_dir>/<cnj>/<id do documento>.pdf``.
 
-        O PDF que já está lá não é pedido de novo, e a peça que falha vai para
-        ``pecas_falhas``. O bloqueio anti-bot e o erro de gravação param as
-        peças do processo e o lote (:func:`~juscraper.core.pecas.encerrar_pecas`).
-        Lista de documentos fora do formato fica sem peças, com aviso no log.
+        Segue as regras de :func:`~juscraper.core.pecas.baixar_pecas`. Lista de
+        documentos fora do formato esperado deixa o processo sem peças, com
+        aviso no log.
         """
         # A 1ª peça também espera o intervalo, contado do fim dos envelopes, que acabaram de chegar.
         self._intervalo_pecas.marcar_pedido()
@@ -305,11 +274,7 @@ class PJeAPIScraper(HTTPScraper):
         return baixar_pecas(bruto, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger)
 
     def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
-        """``idProcesso`` e documentos de um processo; ``None`` quando não há peças a baixar.
-
-        O envelope malformado já virou linha só com ``id_cnj``; sem este
-        ``try``, levantaria aqui e derrubaria o lote.
-        """
+        """``idProcesso`` e documentos de um processo; ``None`` com envelope malformado, que já virou linha."""
         try:
             id_processo = bruto["busca"]["idProcesso"]
             documentos: list[object] = list(_itens(bruto.get("documentos") or []))
@@ -325,9 +290,8 @@ class PJeAPIScraper(HTTPScraper):
     ) -> Peca | dict[str, Any]:
         """A peça de um documento (para ``baixar_pecas``), ou a falha da peça pulada.
 
-        O ``id`` do documento vira nome de arquivo: ausente, fora de
-        :func:`token_valido` ou fora do diretório do processo, sai
-        ``resposta_inesperada`` antes do pedido.
+        O ``id`` vem do servidor e vira nome de arquivo: o recusado por
+        :func:`token_valido` ou que sai do diretório do processo não é pedido.
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
@@ -348,16 +312,16 @@ class PJeAPIScraper(HTTPScraper):
     # --- API pública ----------------------------------------------------
 
     def cpopg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
-        """Baixa os envelopes JSON de 1º grau de cada CNJ, com os argumentos de :meth:`cpopg`, sem as peças.
+        """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
-        ``download_pecas=True`` ou ``diretorio`` levantam ``TypeError``. As
-        falhas saem num único ``UserWarning`` ao fim, e o bloqueio anti-bot
-        encerra o lote.
+        Aceita os argumentos de :meth:`cpopg`, menos ``download_pecas`` e
+        ``diretorio``, que levantam ``TypeError``.
 
         Returns:
-            Lista alinhada à entrada, com o dicionário de envelopes JSON de
-                cada processo ou ``None``; com ``retomada``, a pasta, que
-                :meth:`cpopg_parse` lê.
+            Lista alinhada à entrada, com um dicionário por processo (chaves
+                ``busca``, ``dados`` e uma por recurso paginado) ou ``None``
+                para o CNJ ausente ou cuja consulta falhou; com ``retomada``,
+                a pasta.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
@@ -366,22 +330,20 @@ class PJeAPIScraper(HTTPScraper):
         brutos: list[dict[str, Any] | None] | PastaDeRetomada,
         id_cnj_list: list[str] | None = None,
     ) -> pd.DataFrame:
-        """Lê a saída de :meth:`cpopg_download`, uma linha por CNJ.
+        """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
         Args:
-            brutos: Lista de :meth:`cpopg_download` (``None`` vira linha só com
-                ``id_cnj``), ou a pasta de ``retomada``.
-            id_cnj_list: CNJs na ordem de ``brutos``; dispensado com a pasta.
-
-        Raises:
-            TypeError: Item que não é dicionário nem ``None`` (o HTML do portal
-                antigo, por exemplo), ou lista sem ``id_cnj_list``.
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
+            brutos: Lista devolvida por :meth:`cpopg_download` ou a pasta de
+                ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``; dispensado com a pasta.
 
         Returns:
-            As colunas de :meth:`cpopg`, sem ``motivo_falha``, que só
-                :meth:`cpopg` sabe (a pasta o traz). O bruto que o parser recusa
-                entra num ``UserWarning``.
+            As colunas de :meth:`cpopg`; ``motivo_falha`` só com a pasta, porque
+                um ``None`` da lista pode ser processo ausente ou consulta que falhou.
+
+        Raises:
+            TypeError: Item que não é dicionário nem ``None``, ou lista sem ``id_cnj_list``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cpopg", "cpopg_parse")
 
@@ -397,43 +359,48 @@ class PJeAPIScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            download_pecas: Se ``True``, baixa o PDF de cada documento do
-                processo, logo depois dos dados; o PDF que já está em
-                ``diretorio`` não é pedido de novo. Só por nome.
-            diretorio: Pasta das peças, em ``<diretorio>/<cnj>/<id>.pdf``;
-                ``None`` usa ``download_path``. Só vale com ``download_pecas=True``.
-            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF1) de :class:`InputCpopgTRF1`.
+            download_pecas: Baixa o PDF de cada documento do processo, logo
+                depois dos dados; o PDF que já está em ``diretorio`` não é
+                pedido de novo.
+            diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``;
+                omitido, usa ``download_path`` do construtor.
+            **kwargs: Filtros de :class:`InputCpopgTRF1`
+                ([TRF1](../filtros.qmd#InputCpopgTRF1)) e de
+                :class:`InputCpopgTRF3` ([TRF3](../filtros.qmd#InputCpopgTRF3)).
 
         Returns:
-            Uma linha por CNJ, com ``motivo_falha`` e, com ``download_pecas``,
-                ``pecas`` (caminhos gravados) e ``pecas_falhas``
-                (``{"id", "motivo_falha"}``). O CNJ que a consulta não devolve
-                (inexistente ou em segredo) sai só com ``id_cnj`` e motivo
-                ``None``; o que falha, com o motivo de
-                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, e o lote segue.
-                O bloqueio anti-bot encerra o lote: ele e os seguintes saem
-                ``bloqueio_anti_bot``. O erro de gravação de uma peça para as
-                peças do processo, com ``erro_de_gravacao``. As falhas saem num
-                ``UserWarning`` ao fim.
+            Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
+                ``assunto``, ``data_distribuicao`` (``DD/MM/AAAA``),
+                ``orgao_julgador``, ``orgao_julgador_colegiado``,
+                ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
+                ``polo_passivo``, ``outros_interessados``, ``movimentacoes``,
+                ``documentos`` e ``motivo_falha``; com ``download_pecas=True``,
+                também ``pecas`` (caminhos gravados) e ``pecas_falhas``
+                (``{"id", "motivo_falha"}`` das que faltam).
+                ``motivo_falha`` é ``None`` quando a consulta respondeu, mesmo
+                para o CNJ ausente ou em segredo de justiça (linha só com
+                ``id_cnj``). As falhas saem num ``UserWarning`` ao fim. O bloqueio
+                anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
+                pedidos.
 
         Raises:
-            TypeError: Argumento desconhecido.
+            ExtraAusenteError: A instalação exige TLS de navegador e o extra
+                ``juscraper[tls]`` não está instalado.
 
         Avisos:
-            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``; a
-            consulta segue sem as peças.
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> trf1 = jus.scraper("trf1")
-            >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
+            >>> trf = jus.scraper("trf1")  # ou "trf3"
+            >>> df = trf.cpopg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
 
     def cposg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
-        """Baixa os envelopes JSON de 2º grau de cada CNJ, com os argumentos de :meth:`cposg`, sem as peças.
+        """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
 
-        Mesmo retorno e mesmos avisos de :meth:`cpopg_download`.
+        Como :meth:`cpopg_download`, com os argumentos de :meth:`cposg`.
 
         Returns:
             Lista alinhada à entrada, com o dicionário de envelopes JSON de
@@ -444,18 +411,15 @@ class PJeAPIScraper(HTTPScraper):
     def cposg_parse(
         self, brutos: list[dict[str, Any] | None] | PastaDeRetomada, id_cnj_list: list[str] | None = None
     ) -> pd.DataFrame:
-        """Lê a saída de :meth:`cposg_download`, como :meth:`cpopg_parse`.
+        """Transforma a saída de :meth:`cposg_download` num DataFrame, como :meth:`cpopg_parse`.
 
         Args:
-            brutos: Lista de :meth:`cposg_download`, ou a pasta de ``retomada``.
-            id_cnj_list: CNJs na ordem de ``brutos``; dispensado com a pasta.
+            brutos: Lista devolvida por :meth:`cposg_download` ou a pasta de
+                ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``; dispensado com a pasta.
 
         Returns:
-            As colunas de :meth:`cposg`, sem ``motivo_falha``.
-
-        Raises:
-            TypeError: Item que não é dicionário nem ``None``, ou lista sem ``id_cnj_list``.
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
+            As colunas de :meth:`cposg`; ``motivo_falha`` só com a pasta.
         """
         return self._parse(brutos, id_cnj_list, "cposg", "cposg_parse")
 
@@ -471,32 +435,31 @@ class PJeAPIScraper(HTTPScraper):
 
         O CNJ do recurso costuma ser o do processo de origem. Se a busca
         devolver mais de um processo com o número, só o primeiro é consultado,
-        com aviso no logger ``juscraper.<sigla>``. No TRF1 e no TRF3, exige o
-        extra ``juscraper[tls]``: a API de 2º grau só responde a TLS de
-        navegador.
+        com aviso no logger ``juscraper.<sigla>``.
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Como em :meth:`cpopg`.
             diretorio: Como em :meth:`cpopg`.
-            **kwargs: [Filtros](../filtros.qmd#InputCposgTRF1) de :class:`InputCposgTRF1`.
+            **kwargs: Filtros de :class:`InputCposgTRF1`
+                ([TRF1](../filtros.qmd#InputCposgTRF1)) e de
+                :class:`InputCposgTRF3` ([TRF3](../filtros.qmd#InputCposgTRF3)).
 
         Returns:
-            As colunas e as falhas de :meth:`cpopg`. ``orgao_julgador_colegiado``
-                traz a turma, e o CNJ sem recurso no 2º grau sai só com
-                ``id_cnj`` e motivo ``None``.
+            As colunas de :meth:`cpopg`, com a turma em
+                ``orgao_julgador_colegiado``. O CNJ sem recurso no 2º grau sai
+                como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
 
         Raises:
-            TypeError: Argumento desconhecido.
-            ExtraAusenteError: O extra ``juscraper[tls]`` não está instalado.
+            ExtraAusenteError: A instalação exige TLS de navegador e o extra
+                ``juscraper[tls]`` não está instalado.
 
         Avisos:
-            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``; a
-            consulta segue sem as peças.
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> trf1 = jus.scraper("trf1")
-            >>> df = trf1.cposg("0000000-00.0000.0.00.0000")
+            >>> trf = jus.scraper("trf1")  # ou "trf3"
+            >>> df = trf.cposg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cposg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
