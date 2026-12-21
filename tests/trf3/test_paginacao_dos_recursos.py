@@ -187,6 +187,6 @@ def test_documento_conferido_pelo_corpo_e_nao_pelo_content_type() -> None:
     responses.add(responses.GET, url, body=b"<html>erro</html>", content_type="application/pdf")
 
     assert baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO) == pdf
-    with pytest.raises(RespostaSemPdfError, match="não veio em PDF") as erro:
+    with pytest.raises(RespostaSemPdfError, match=r"sem PDF \('<html>erro</html>'\)") as erro:
         baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO)
     assert erro.value.motivo == "nao_pdf"

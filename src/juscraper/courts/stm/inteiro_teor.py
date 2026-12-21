@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
+from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit
 from ...core.failures import EntradaInvalidaError
 
@@ -99,7 +99,4 @@ def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:
     """
     if tem_cabecalho_pdf(resposta.content):
         return resposta.content
-    inicio = resposta.content[:200].decode("utf-8", "replace").strip()
-    raise InteiroTeorIndisponivelError(
-        url, f"o STM respondeu {resposta.headers.get('Content-Type')!r} sem PDF ({inicio!r}); nada foi gravado."
-    )
+    raise InteiroTeorIndisponivelError(url, mensagem_sem_pdf("o STM", resposta, limite=200))

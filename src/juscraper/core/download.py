@@ -10,14 +10,76 @@ por :func:`arquivo_ja_baixado`. Ver ``docs/_dev/falhas.md`` > **Download de PDF*
 from __future__ import annotations
 
 import contextlib
+import re
 import stat
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
 from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo, ErroQueEncerra
 
+if TYPE_CHECKING:
+    import requests
+
 INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
+
+
+class PaginaNoLugarDoPdf(NamedTuple):
+    """Página conhecida que um portal serve no lugar do PDF, reconhecida pela ``marca`` no corpo."""
+
+    marca: bytes
+    diagnostico: str
+    """O que a página é e o que fazer, para a mensagem do erro."""
+
+
+PAGINAS_NO_LUGAR_DO_PDF: tuple[PaginaNoLugarDoPdf, ...] = (
+    # TJSP e TJMS, cjsg/getArquivo.do sem casChecked (#714, #1114).
+    PaginaNoLugarDoPdf(
+        b"sajcas/verificarLogin.js",
+        "o eSAJ desviou para a conferência de login do CAS (página com sajcas/verificarLogin.js), "
+        "que manda quem não está logado de volta à mesma URL com casChecked=true. O juscraper já pede "
+        "o cjsg/getArquivo.do com esse parâmetro: se ele deixou de valer, ou se esta rota passou a "
+        "pedir a conferência, pedir de novo traz a mesma página; atualize o juscraper ou abra uma "
+        "issue com o código do documento",
+    ),
+    # TJAC, cjsg/getArquivo.do (tests/fixtures/capture/tjac.py).
+    PaginaNoLugarDoPdf(
+        b'class="g-recaptcha"',
+        "o portal pediu um reCAPTCHA (página com o widget g-recaptcha), que o juscraper não resolve; "
+        "tente mais tarde ou abra o documento no navegador",
+    ),
+)
+"""As páginas que :func:`mensagem_sem_pdf` reconhece; cada uma tem sample real em ``tests/core/test_download.py``."""
+
+_TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_COMENTARIOS_INICIAIS = re.compile(r"^(?:\s*<!--.*?-->)+", re.DOTALL)
+
+
+def mensagem_sem_pdf(origem: str, resposta: requests.Response, limite: int = 60) -> str:
+    """A mensagem do erro de resposta sem PDF, que diz o que veio no lugar dele.
+
+    A página conhecida (:data:`PAGINAS_NO_LUGAR_DO_PDF`) sai com o diagnóstico
+    dela. As outras, com o ``<title>`` ou, sem título, os primeiros ``limite``
+    caracteres do corpo, sem os comentários HTML iniciais (o ``<!-- Nodo 5 -->``
+    do eSAJ) e com os espaços juntados.
+
+    Args:
+        origem: Quem respondeu, no começo da mensagem (``"getArquivo.do"``, ``"o TSE"``).
+        resposta: A resposta sem PDF.
+        limite: Quantos caracteres do corpo mostrar quando a página não tem título.
+    """
+    tipo = resposta.headers.get("Content-Type")
+    for pagina in PAGINAS_NO_LUGAR_DO_PDF:
+        if pagina.marca in resposta.content:
+            return f"{origem} respondeu {tipo!r} sem PDF: {pagina.diagnostico}; nada foi gravado."
+    inicio = resposta.content[:4096].decode("utf-8", "replace")
+    titulo = _TITULO.search(inicio)
+    if titulo:
+        descricao = " ".join(titulo.group(1).split())
+    else:
+        descricao = " ".join(_COMENTARIOS_INICIAIS.sub("", inicio).split())[:limite]
+    return f"{origem} respondeu {tipo!r} sem PDF ({descricao!r}); nada foi gravado."
 
 
 def tem_cabecalho_pdf(conteudo: bytes, inicio: int = 0) -> bool:
