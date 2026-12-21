@@ -121,8 +121,8 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     for coluna in ("processo", "ementa", "relator", "orgao_julgador", "classe", "data_julgamento"):
         assert df[coluna].notna().all(), coluna
     primeira = df.iloc[0]
-    # O número vem como a fonte o entrega: só dígitos, sem os zeros à esquerda.
-    assert primeira["processo"] == "145275020158080545"
+    # A fonte manda só os dígitos, sem os zeros à esquerda ("145275020158080545").
+    assert primeira["processo"] == "0014527-50.2015.8.08.0545"
     assert primeira["relator"] == "PAULA CHEIM JORGE"
     assert primeira["classe"] == "Recurso Inominado"
     assert "ACÓRDÃO" in primeira["ementa"]

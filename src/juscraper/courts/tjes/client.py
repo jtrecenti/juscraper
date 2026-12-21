@@ -81,8 +81,11 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
                 é a juntada do documento, distinta de ``data_julgamento``; nos
                 cores legados, a data vem só em ``data_julgamento`` (e em
-                ``data_publicacao``, no ``legado``). As colunas de nome saem sem
-                o espaço nas pontas que o índice guarda em parte dos nomes.
+                ``data_publicacao``, no ``legado``). No ``turma_recursal_legado``,
+                ``processo`` sai no formato CNJ, completado com os zeros à
+                esquerda que o portal tira, quando o número completado é do TJES
+                e o dígito verificador confere. As colunas de nome saem sem o
+                espaço nas pontas que o índice guarda em parte dos nomes.
 
         Examples: Exemplo
             >>> import juscraper as jus

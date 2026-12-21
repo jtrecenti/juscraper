@@ -16,6 +16,25 @@ quando a captura recusa um sample estão em `docs/_dev/testes.md` >
 `lote_pseudonimizado` ou pela `gravacao_conjunta` de fora, que passam aos
 lotes de dentro, e, no acórdão do eSAJ, pelo `CasoDeAcordao` de cada caso.
 
+## Páginas de recusa e de erro
+
+A captura que grava uma página de recusa ou de erro conferindo um marcador no
+corpo (um texto, uma chave do JSON) exige também o status HTTP que o portal
+devolve para ela, conferido ao vivo, com a data na docstring ou num
+comentário. É 200 na maioria das páginas (`capture_getarquivo_nao_pdf` em
+`_util.py`); quando é outro, a captura exige o observado (500 no
+`erro_api.json` de `comunica_cnj.py`, 401 no `chave_invalidada_401.json` de
+`datajud.py`). Sem o status ou sem o marcador, a captura levanta e nada é
+gravado; se vier a outra resposta aceitável (o PDF, a pasta, o resultado da
+busca), avisa e o sample gravado fica como está. O teste da captura cobre os
+quatro casos: grava a página, não grava a outra resposta aceitável e para sem
+gravar sem o marcador ou com status errado, como em
+`tests/_esaj/test_capture_getarquivo_nao_pdf.py`.
+
+A captura que confere a página com o parser do raspador (a exceção que ele
+levanta, como em `capture_cjpg_sem_campo` ou `tjro.capture_bloqueio`) segue o
+que o raspador aceita, e não precisa desta regra.
+
 ## Quando rodar
 
 - Ao adicionar um scraper novo (gera a primeira leva de samples).

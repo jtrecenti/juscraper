@@ -4,6 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjes              # todos os cenários
     python -m tests.fixtures.capture.tjes monocratica  # só o do core pje2g_mono
+    python -m tests.fixtures.capture.tjes turma_recursal  # só o de números curtos do core turma_recursal_legado
     python -m tests.fixtures.capture.tjes nomes        # só os de nomes com espaço nas pontas
 """
 import json
@@ -85,10 +86,25 @@ def _capture_nomes_com_espaco(session: requests.Session) -> None:
     _capture_com_textos_cortados(session, pje2g, "results_pje2g_classe_com_espaco.json")
 
 
+def _capture_turma_recursal(session: requests.Session) -> None:
+    # O portal manda ``num_processo`` sem os zeros à esquerda, e na ordem decrescente
+    # os números curtos vêm primeiro. Em 18/12/2026, a página 5 trazia números de 16 e
+    # 17 dígitos, um deles com o dígito verificador errado na fonte.
+    inp = InputCJSGTJES(pesquisa="recurso", core="turma_recursal_legado", ordenacao="num_processo desc")
+    # "Habitacional" é da COHAB (Companhia Habitacional do Espírito Santo) e de um
+    # conjunto habitacional, que o extrator toma por nome de pessoa.
+    with lote_pseudonimizado(ignorar=("Habitacional",)):
+        _capture(session, samples_dir_for("tjes", "cjsg"), inp, 5, "results_turma_recursal_numeros_curtos.json")
+
+
 def main() -> None:
     """Capture cjsg and cjpg JSON samples for TJES."""
     argumentos = sys.argv[1:]
-    cenarios = {"monocratica": _capture_monocratica, "nomes": _capture_nomes_com_espaco}
+    cenarios = {
+        "monocratica": _capture_monocratica,
+        "nomes": _capture_nomes_com_espaco,
+        "turma_recursal": _capture_turma_recursal,
+    }
     if len(argumentos) > 1 or (argumentos and argumentos[0] not in cenarios):
         sys.exit(f"uso: python -m tests.fixtures.capture.tjes [{'|'.join(cenarios)}], não {' '.join(argumentos)!r}")
     session = sessao_de_captura()
@@ -103,6 +119,7 @@ def main() -> None:
     _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="juscraper_probe_zero_hits_xyzqwe"), 1, "no_results.json")
     _capture_monocratica(session)
     _capture_nomes_com_espaco(session)
+    _capture_turma_recursal(session)
 
     cjpg_dest = samples_dir_for("tjes", "cjpg")
     _capture(session, cjpg_dest, InputCJPGTJES(pesquisa="obrigacao de fazer"), 1, "results_normal_page_01.json")
