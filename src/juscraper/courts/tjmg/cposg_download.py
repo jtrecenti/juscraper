@@ -237,8 +237,8 @@ def avisar_falhas_do_lote(falhas: list[tuple[str, str]], sem_consulta: int, meto
     """
     motivos = {motivo for _, motivo in falhas}
     frases = [
-        f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
-        "de partes no recurso, com partes=None."
+        (f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
+        "de partes no recurso, com partes=None.")
     ]
     if sem_consulta:
         frases.append(

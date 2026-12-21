@@ -281,8 +281,8 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
     ("texto", "partes", "representantes"),
     [
         (
-            "APELANTE: JOANA EXEMPLAR TEIXEIRA ADVOGADO: OTAVIO ZANETTI QUINTELA, RUI PRETO MOREIRA E EDES PRADO "
-            "RELATOR: DES. FULANO",
+            ("APELANTE: JOANA EXEMPLAR TEIXEIRA ADVOGADO: OTAVIO ZANETTI QUINTELA, RUI PRETO MOREIRA E EDES PRADO "
+            "RELATOR: DES. FULANO"),
             ["JOANA EXEMPLAR TEIXEIRA"],
             ["OTAVIO ZANETTI QUINTELA", "RUI PRETO MOREIRA", "EDES PRADO"],
         ),
