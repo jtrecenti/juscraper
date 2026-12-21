@@ -231,6 +231,18 @@ def test_data_anterior_a_minima_do_portal_levanta_antes_da_rede(mocker):
     assert len(responses.calls) == 0
 
 
+@pytest.mark.parametrize("campo", ["julgamento", "publicacao"])
+@responses.activate(registry=OrderedRegistry)
+def test_so_o_fim_anterior_a_data_minima_levanta_por_ela(mocker, campo):
+    """O fim sozinho antes de 2006 não ganha o início de 01/01/2006, que o deixaria invertido."""
+    mocker.patch("time.sleep")
+
+    with pytest.raises(ValidationError, match=rf"data_{campo}_fim \(31/12/2005\) é anterior a 01/01/2006"):
+        jus.scraper("tjrr").cjsg("", paginas=1, **{f"data_{campo}_fim": "2005-12-31"})
+
+    assert len(responses.calls) == 0
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_sem_datas_o_procedimento_fica_o_do_formulario(mocker):
     mocker.patch("time.sleep")

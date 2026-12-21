@@ -344,7 +344,7 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
     rotulo: str = "data_julgamento",
     fim_da_retomada: str | None = None,
     aviso: bool = True,
-    piso: date = OPEN_ENDED_DATE_FLOOR_DATE,
+    piso: date | None = None,
 ) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
@@ -354,8 +354,8 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
     paginador iterar sobre dezenas de milhares de páginas.
 
     - Só ``_inicio``: ``_fim = data de hoje`` (no formato canônico).
-    - Só ``_fim``: ``_inicio = piso`` no formato canônico (por padrão
-      ``OPEN_ENDED_DATE_FLOOR``: ``"01/01/1990"`` em BR, ``"1990-01-01"`` em ISO).
+    - Só ``_fim``: ``_inicio = OPEN_ENDED_DATE_FLOOR`` (``"01/01/1990"`` em
+      BR, ``"1990-01-01"`` em ISO), ou ``piso``, no formato canônico.
 
     Em ambos os casos emite :class:`UserWarning` orientando o usuário a
     passar a data explicitamente para restringir a janela.
@@ -372,9 +372,10 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
         aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
             eSAJ completa o par só para decidir as janelas, e o aviso sai de
             quem o preenche de fato.
-        piso: O ``_inicio`` de quem informa só o ``_fim``. O portal que recusa
-            data anterior a 01/01/1990 declara a mais antiga que aceita no
-            ``PISO_DA_DATA`` do schema (TJRR: 01/01/2006).
+        piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do
+            schema (TJRR: 01/01/2006), no lugar de ``OPEN_ENDED_DATE_FLOOR``.
+            O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
+            recusar pela data mínima, e não pelo início que ninguém passou.
     """
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
@@ -382,8 +383,11 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
     val_fim = datas.get(key_fim)
 
     if val_inicio is None and val_fim is not None:
+        fim = _ler_limite(val_fim, formato, key_fim)
+        if piso is not None and fim is not None and fim.date() < piso:
+            return
         # Floor pragmático: 01/01/1990, ou o piso do portal, no formato canônico do backend.
-        floor = piso.strftime(formato)
+        floor = (piso or OPEN_ENDED_DATE_FLOOR_DATE).strftime(formato)
         datas[key_inicio] = floor
         if aviso:
             avisar(
@@ -830,7 +834,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
 
     origem_resolvida = origem_mensagem if origem_mensagem is not None else "O backend"
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
-    piso = getattr(schema_cls, "PISO_DA_DATA", OPEN_ENDED_DATE_FLOOR_DATE)
+    piso = getattr(schema_cls, "PISO_DA_DATA", None)
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto

@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import sys
 import tempfile
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
@@ -45,9 +46,13 @@ def exigir_txtcaptcha(tribunal: str) -> ModuleType:
     return cast(ModuleType, txtcaptcha)  # o pacote não tem tipos (override do mypy)
 
 
+# A chave do oneDNN é do processo: duas leituras em threads trocariam o valor uma da outra.
+_ONEDNN = threading.Lock()
+
+
 @contextlib.contextmanager
 def _sem_onednn() -> Iterator[None]:
-    """Desliga o oneDNN do torch durante o bloco e devolve o valor de antes.
+    """Desliga o oneDNN do torch durante o bloco e devolve o valor de antes; uma leitura por vez.
 
     O torch é o que o ``txtcaptcha`` já carregou; sem ele em ``sys.modules``
     (o ``txtcaptcha`` falso dos testes), o bloco roda sem mudança.
@@ -58,12 +63,13 @@ def _sem_onednn() -> Iterator[None]:
         return
     # ``torch.backends.mkldnn.flags`` avisaria de TF32 a cada leitura.
     mkldnn = torch.backends.mkldnn
-    antes = mkldnn.enabled
-    mkldnn.enabled = False
-    try:
-        yield
-    finally:
-        mkldnn.enabled = antes
+    with _ONEDNN:
+        antes = mkldnn.enabled
+        mkldnn.enabled = False
+        try:
+            yield
+        finally:
+            mkldnn.enabled = antes
 
 
 def decifrar_captcha(png: bytes, *, tribunal: str, **opcoes: Any) -> str:
