@@ -333,6 +333,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         Returns:
             Uma linha por acórdão, com as colunas de :class:`OutputCJSGEsaj`;
                 ``int`` com o total de resultados quando ``count_only=True``.
+                ``data_julgamento`` e ``data_publicacao`` saem vazias quando o
+                eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

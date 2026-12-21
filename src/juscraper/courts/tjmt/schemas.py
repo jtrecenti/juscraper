@@ -153,6 +153,11 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     monocráticas antigas (``origem="Proteus"``): nelas, não serve de chave.
     ``uuid`` é o campo ``id`` da API, distinto em cada documento; use-o
     para deduplicar (#490).
+
+    ``data_julgamento`` e ``data_publicacao`` vêm vazias quando a API não
+    tem a data: ela a grava como 01/01/0001 (``tjmt.parse.DATA_AUSENTE``),
+    como na publicação das decisões monocráticas sem data, que sai como a
+    célula sem data.
     """
 
     id: int | str | None = None
