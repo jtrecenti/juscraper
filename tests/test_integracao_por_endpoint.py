@@ -554,8 +554,8 @@ _MARCADO = "import pytest\n" + _MARCA
         "import pytest\nclass TestA:\n    @pytest.mark.integration\n    def test_a(self, s):\n        s.alvo()\n",
         "import pytest\ndef dados(s):\n    return s.alvo()\n" + _MARCA
         + "def test_a(dados):\n    assert dados\n",
-        "import pytest\nclass TestA:\n    def dados(self, s):\n        return s.alvo()\n"
-        "    @pytest.mark.integration\n    def test_a(self, dados):\n        assert dados\n",
+        ("import pytest\nclass TestA:\n    def dados(self, s):\n        return s.alvo()\n"
+        "    @pytest.mark.integration\n    def test_a(self, dados):\n        assert dados\n"),
     ],
     ids=[
         "pytestmark", "pytestmark_anotado", "funcao_marcada", "classe_marcada", "metodo_marcado",
@@ -572,13 +572,13 @@ def test_detector_conta_o_codigo_ao_vivo(tmp_path, fonte):
         'def test_a(s):\n    """Chama s.alvo()."""\n    s.outro()\n',
         _MARCADO + "def test_a(s):\n    metodo = s.alvo\n    s.outro()\n",
         "import pytest\ndef test_a(s):\n    s.alvo()\n@pytest.mark.integration\ndef test_b(s):\n    s.outro()\n",
-        "import pytest\ndef dados(s):\n    return s.alvo()\ndef test_a(dados):\n    assert dados\n"
-        "@pytest.mark.integration\ndef test_b(s):\n    s.outro()\n",
-        "import pytest\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n"
-        "    @pytest.mark.integration\n    def test_b(self, s):\n        s.outro()\n",
+        ("import pytest\ndef dados(s):\n    return s.alvo()\ndef test_a(dados):\n    assert dados\n"
+        "@pytest.mark.integration\ndef test_b(s):\n    s.outro()\n"),
+        ("import pytest\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n"
+        "    @pytest.mark.integration\n    def test_b(self, s):\n        s.outro()\n"),
         _MARCADO + "@pytest.mark.xfail(reason='bloqueio permanente')\ndef test_a(s):\n    s.alvo()\n",
-        "import pytest\nBLOQUEIO = pytest.mark.xfail(strict=True)\n"
-        "@pytest.mark.integration\n@BLOQUEIO\ndef test_a(s):\n    s.alvo()\n",
+        ("import pytest\nBLOQUEIO = pytest.mark.xfail(strict=True)\n"
+        "@pytest.mark.integration\n@BLOQUEIO\ndef test_a(s):\n    s.alvo()\n"),
         _MARCADO + "@pytest.mark.skip\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n",
         "import pytest\npytestmark = [pytest.mark.integration, pytest.mark.xfail]\ndef test_a(s):\n    s.alvo()\n",
     ],

@@ -62,8 +62,8 @@ TIPO_APAGADO = "ContagemComTeto"
 EXCECOES_PELO_MENOS: dict[str, tuple[int, str]] = {
     "aggregators/datajud/paginacao.py": (
         1,
-        "a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
-        "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)",
+        ("a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
+        "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)"),
     ),
 }
 

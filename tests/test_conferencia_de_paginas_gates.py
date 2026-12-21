@@ -81,18 +81,18 @@ EXCECOES_DEFAULT: dict[str, tuple[int, str]] = {}
 EXCECOES_ITENS_DA_PAGINA = {
     "courts/trf3/cjsg_download.py": (
         1,
-        "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
+        ("conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
         "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
-        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
+        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem"),
     ),
 }
 
 EXCECOES_N_RESULTADOS = {
     "courts/tjrr/download.py": (
         1,
-        "o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
+        ("o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
         "de resultados; a busca vazia também traz \"(1 of 1)\", e por isso a página única sem linhas não se "
-        "distingue dela",
+        "distingue dela"),
     ),
 }
 
@@ -100,13 +100,13 @@ EXCECOES_N_RESULTADOS = {
 EXCECOES_LEITURA_JSON = {
     "courts/tjro/download.py": (
         2,
-        "a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
-        "_total; itens e chave saem da RespostaJson",
+        ("a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
+        "_total; itens e chave saem da RespostaJson"),
     ),
     "courts/_pje_api/download.py": (
         2,
-        "size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
-        "contagem nem a lista de itens; essas saem da RespostaJson",
+        ("size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
+        "contagem nem a lista de itens; essas saem da RespostaJson"),
     ),
 }
 
