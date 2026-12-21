@@ -31,7 +31,7 @@ import enum
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard, TypeVar, cast
 
 import requests
 
@@ -833,6 +833,42 @@ def falhas_de_processos(linhas: pd.DataFrame | Sequence[Mapping[str, Any]], colu
     else:
         pares = zip(linhas[coluna], linhas[COLUNA_MOTIVO_FALHA], strict=True)
     return [falha_de_processo(processo, motivo) for processo, motivo in pares if isinstance(motivo, str)]
+
+
+def rotulo_do_documento(processo: object, documento: object) -> str:
+    """O documento no aviso e na nota do 401: ``processo <rótulo>, documento <id>``.
+
+    O processo e o documento saem por
+    :func:`~juscraper.core.celula.rotulo_da_celula`. A entrada do documento
+    consultado acrescenta o pedido que falhou (``, texto: <motivo>``); a do
+    documento sem pedido ou lido da pasta da retomada, só o motivo
+    (:func:`falhas_de_documentos`). O mesmo documento sai com o mesmo rótulo nas duas.
+    """
+    return f"processo {rotulo_da_celula(processo)}, documento {rotulo_da_celula(documento)}"
+
+
+def falhas_de_documentos(
+    linhas: pd.DataFrame | Sequence[Mapping[str, Any]],
+    processo: Callable[[Mapping[str, Any]], object],
+    documento: Callable[[Mapping[str, Any]], object],
+) -> list[str]:
+    """As entradas do aviso de ``download_documents``, uma por linha com motivo: ``<rótulo do documento>: <motivo>``.
+
+    ``linhas`` é a tabela (a da pasta da retomada) ou as linhas de um item,
+    as do processo sem pedido que entra na lista montada durante o laço
+    (``anotar`` de :func:`~juscraper.core.lote.coletar_linhas_por_item`).
+    ``processo`` e ``documento`` leem de cada linha o que vai em
+    :func:`rotulo_do_documento`, como a entrada do documento consultado o
+    escreve. A linha guarda um motivo por documento, e não o de cada
+    conteúdo: a entrada sai sem o pedido que falhou.
+    """
+    if not isinstance(linhas, Sequence):  # a tabela; o DataFrame não é Sequence
+        linhas = cast(list[dict[str, Any]], linhas.to_dict("records"))
+    return [
+        f"{rotulo_do_documento(processo(linha), documento(linha))}: {motivo}"
+        for linha in linhas
+        if isinstance(motivo := linha.get(COLUNA_MOTIVO_FALHA), str)
+    ]
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
