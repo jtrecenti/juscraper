@@ -264,32 +264,12 @@ def cposg_download(
     sleep_time: float = 1.0,
     metodo: str,
 ) -> list[dict]:
-    """Baixa resultado + partes de cada numero.
+    """Baixa resultado e partes de cada número, no formato de :meth:`TJMGScraper.cposg_download`.
 
-    A falha de uma pagina que vira linha (:meth:`_Lote.pagina`) deixa o numero, ou o
-    recurso, sem dados, e o lote segue. Com o captcha falhando em
-    :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas, o lote para: as
-    paginas que faltam, do numero corrente e dos seguintes, saem
-    ``captcha_esgotado`` sem requisicao. Um unico ``UserWarning`` no fim
-    resume as falhas, inclusive o numero que o portal diz nao ter
-    (``nao_encontrado``), com ``metodo`` na abertura.
-
-    Retorna uma lista alinhada com ``numeros``; cada item e::
-
-        {
-            "id_cnj": numero,
-            "resultado": html | None,
-            "partes": {numero_tjmg: html | None},
-            "motivo_falha": motivo | None,
-            "motivo_falha_partes": {numero_tjmg: motivo | None},
-        }
-
-    ``motivo_falha`` e o da pagina de resultado (vocabulario de
-    :data:`juscraper.core.failures.MOTIVOS_FALHA`), tambem com HTML:
-    ``nao_encontrado`` para "Nenhum processo encontrado" e
-    ``resposta_inesperada`` para a pagina sem recurso que nao e esse aviso
-    (:func:`~.cposg_parse.motivo_do_resultado`). ``motivo_falha_partes`` tem
-    as chaves de ``partes``.
+    A falha de uma página deixa o número, ou o recurso, sem dados, e o lote
+    segue; com o captcha falhando em :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS`
+    páginas seguidas, o lote para, e o que falta sai ``captcha_esgotado``. Um
+    único ``UserWarning`` no fim, aberto por ``metodo``, resume as falhas.
     """
     out, sem_consulta = baixar_numeros(numeros, request_fn, sleep_time=sleep_time)
     falhas: list[tuple[str, str]] = []
