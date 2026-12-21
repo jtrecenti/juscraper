@@ -46,6 +46,7 @@ def _catalogo(campo: str, valores: tuple[str, ...]) -> Opcoes[str]:
 #: ``tipo`` e ``origem`` pelo catálogo: o valor casa sem diferença de acento, caixa e espaços, e vai
 #: ao portal como o catálogo o escreve (o portal ignora maiúsculas, mas não acentos).
 CATALOGOS = {"origem": _catalogo("origem", ORIGENS), "tipo": _catalogo("tipo", TIPOS)}
+_PELO_NOME = "[pelo nome da opção](api-conventions.qmd#filtros-pelo-nome-da-opcao)"
 
 
 #: Desde quando nenhuma decisão monocrática tem data de julgamento no índice:
@@ -71,12 +72,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(
         default=None,
-        description="``tribunal de justiça do estado do pará`` (sem valor, só ela) e ``turmas recursais dos "
-        "juizados especiais``. Acento, caixa e espaços não importam; outro valor levanta ``ValidationError``.",
+        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {_PELO_NOME}.",
     )
     tipo: NomeOuLista = Field(
         default=None,
-        description="``acórdão`` e ``decisão monocrática`` (sem valor, os dois), com a regra de ``origem``.",
+        description=f"``{TIPOS[0]}`` ou ``{TIPOS[1]}`` (sem valor, os dois), {_PELO_NOME}.",
     )
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = Field(
@@ -137,12 +137,7 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJPAScraper.cjsg`; ``assunto`` junta os assuntos com ``"; "``.
-
-    ``data_julgamento`` e ``data_publicacao`` vêm vazias (``NaT``) quando o
-    índice não tem a data, que ele grava como 01/01/1970 ou ``null``
-    (``tjpa.parse.DATA_AUSENTE``). ``data_documento`` passa como vem.
-    """
+    """Colunas de :meth:`TJPAScraper.cjsg`."""
 
     id: int | str | None = None
     tipo: str | None = None

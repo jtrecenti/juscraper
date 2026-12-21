@@ -35,9 +35,9 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome do relator, como na coluna ``relator``. Casa com a lista de relatores do portal sem "
-        "diferença de acento, de caixa e de espaços e vai à busca como a lista o escreve; nome fora da lista "
-        "levanta ``ValueError`` com os mais parecidos, antes da busca, e o id levanta ``ValidationError``.",
+        description="Nome do relator, como na coluna ``relator``, [pelo nome da opção]"
+        "(api-conventions.qmd#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da "
+        "busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."

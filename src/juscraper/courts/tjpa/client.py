@@ -95,9 +95,11 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
 
         Returns:
             Uma linha por decisão. ``ementa`` é ``None`` na decisão monocrática,
-                que o portal manda sem ela. ``data_julgamento`` e
-                ``data_publicacao`` vêm vazias (``NaT``) quando o índice não tem a
-                data; ``data_documento`` traz a data dessas decisões.
+                que o portal manda sem ela, e ``assunto`` junta os assuntos com
+                ``"; "``. ``data_julgamento`` e ``data_publicacao`` vêm vazias
+                (``NaT``) quando o índice não tem a data, que ele grava como
+                01/01/1970 ou ``null``; ``data_documento`` traz a data dessas
+                decisões, como vem.
 
         Examples: Exemplo
             >>> import juscraper as jus

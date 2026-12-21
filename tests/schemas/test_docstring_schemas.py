@@ -75,3 +75,19 @@ def test_pagina_escreve_o_limite() -> None:
     ]
     assert filtros.limite(InputListarDecisoesSTF, "tamanho_pagina") == f"de 1 a {MAX_TAMANHO_PAGINA}"
     assert f"padrão `{MAX_TAMANHO_PAGINA}`, de 1 a {MAX_TAMANHO_PAGINA})" in filtros.markdown()
+
+
+def test_remissao_as_convencoes_aponta_para_secao_que_existe() -> None:
+    raiz = Path(__file__).resolve().parents[2]
+    ids = set(re.findall(r"\{#([\w-]+)\}", (raiz / "docs" / "api-conventions.qmd").read_text(encoding="utf-8")))
+    citados = {
+        (str(arquivo.relative_to(raiz)), alvo)
+        for arquivo in (raiz / "src" / "juscraper").rglob("*.py")
+        for alvo in re.findall(r"api-conventions\.qmd#([\w-]+)", arquivo.read_text(encoding="utf-8"))
+    }
+    assert citados, "a varredura não achou nenhuma remissão às convenções"
+    quebrados = sorted(f"{arquivo}: #{alvo}" for arquivo, alvo in citados if alvo not in ids)
+    assert not quebrados, (
+        "Remissão a uma seção de docs/api-conventions.qmd sem o id explícito ({#...}) no título:\n"
+        + "\n".join(quebrados)
+    )
