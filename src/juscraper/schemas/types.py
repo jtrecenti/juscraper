@@ -13,6 +13,8 @@ Tipos disponiveis:
   dominio proprio que o ``ge=1`` atropelaria na mensagem (Falcao: 5 ou 10).
 - :data:`TamanhoPagina` — :data:`InteiroSemBool` positivo. Limites proprios do
   endpoint entram como ``Field(...)`` no campo.
+- :data:`NoneUsaOPadrao` — ``NoneUsaOPadrao[T]``: o campo aceita ``None`` e o
+  troca pelo padrao do campo.
 - :data:`IdFiltro` — IDs internos do tribunal que aceitam ``int``, ``str`` ou
   ``list[int | str]``. Coage para ``str | None``, montando CSV quando lista;
   recusa id vazio (:func:`_coerce_id_filtro`). Use em campos cujo backend
@@ -43,12 +45,23 @@ da pagina de filtros e o teste de paridade, o das docstrings.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from numbers import Integral
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeVar
 
 import numpy as np
-from pydantic import BeforeValidator, Field, ValidationInfo, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic import (
+    BeforeValidator,
+    Field,
+    GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import PydanticUseDefault, core_schema
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
@@ -181,8 +194,48 @@ Guardado como lista; o nome em branco é filtro ausente, e o item vazio na
 lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
 **Filtros pelo nome da opção**.
 """
-InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
+
+
+class _RecusaBool(BeforeValidator):
+    """O ``BeforeValidator`` de :data:`InteiroSemBool`, com classe própria.
+
+    No pydantic 2.9, o campo com ``Field()`` no ``Annotated`` e ``= Field(...)``
+    atribuído guarda um metadado só de cada classe, e outro ``BeforeValidator``
+    apagaria este. Ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
+    """
+
+
+InteiroSemBool = Annotated[int, _RecusaBool(_reject_bool)]
 TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
+
+
+def _none_usa_o_padrao(valor: object) -> object:
+    if valor is None:
+        raise PydanticUseDefault
+    return valor
+
+
+@dataclass(frozen=True)
+class _MarcaNoneUsaOPadrao:
+    """Marca de :data:`NoneUsaOPadrao`, com classe própria pelo mesmo motivo de :class:`_RecusaBool`."""
+
+    def __get_pydantic_core_schema__(self, origem: object, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+        return core_schema.no_info_before_validator_function(_none_usa_o_padrao, handler(origem))
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        tipo = handler(schema)
+        return {"anyOf": [tipo, {"type": "null"}]} if handler.mode == "validation" else tipo
+
+
+_T = TypeVar("_T")
+NoneUsaOPadrao = Annotated[_T, _MarcaNoneUsaOPadrao()]
+"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo (``buscar_em`` do TJDFT e do TJSC).
+
+O valor validado é sempre ``T``; a página de filtros e o JSON schema de entrada
+mostram ``T | None``.
+"""
 
 BuscarEm = Literal["ementa", "inteiro_teor"]
 

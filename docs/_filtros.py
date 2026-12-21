@@ -31,6 +31,8 @@ from typing import Any, Literal
 from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
+from juscraper.schemas import NoneUsaOPadrao
+
 RAIZ = Path(__file__).resolve().parents[1]
 if str(RAIZ) not in sys.path:  # o Quarto roda a página com docs/ como pasta de trabalho
     sys.path.insert(0, str(RAIZ))
@@ -40,6 +42,8 @@ from tests.schemas._registro import aceita_kwargs, parametros_explicitos, schema
 
 #: Trecho que marca, na docstring, a remissão à página: ``(../filtros.qmd#<Schema>)``.
 REMISSAO = "../filtros.qmd#"
+#: A marca que :data:`~juscraper.schemas.NoneUsaOPadrao` põe no ``Annotated``.
+_NONE_USA_O_PADRAO = typing.get_args(NoneUsaOPadrao)[1]
 _ANCORA = re.compile(re.escape(REMISSAO) + r"(\w+)")
 
 
@@ -120,12 +124,16 @@ def tipo_de_entrada(schema: type[BaseModel], nome: str) -> object:
     Campo que aceita mais do que a anotação declara o tipo de entrada no
     validador: no ``field_validator(mode="before")`` (TJRS ``secao``) ou no
     ``BeforeValidator`` do ``Annotated`` (``IdFiltro``, ``DataConvertida``).
+    O campo :data:`~juscraper.schemas.NoneUsaOPadrao` aceita a anotação ou ``None``.
     """
     for decorador in schema.__pydantic_decorators__.field_validators.values():
         if nome in decorador.info.fields and _declarado(decorador.info.json_schema_input_type):
             return decorador.info.json_schema_input_type
     campo = schema.model_fields[nome]
     for metadado in campo.metadata:
+        if metadado == _NONE_USA_O_PADRAO:
+            anotacao: Any = campo.annotation
+            return anotacao | None
         entrada = getattr(metadado, "json_schema_input_type", PydanticUndefined)
         if _declarado(entrada):
             return entrada
