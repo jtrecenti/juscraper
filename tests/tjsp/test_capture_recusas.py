@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
 from unittest.mock import MagicMock
 
 import pytest
@@ -61,18 +60,16 @@ def test_verificar_acesso_liberado_avisa_e_nao_grava(dump: MagicMock, caplog: py
 @pytest.mark.parametrize(
     ("corpo", "status"),
     [
-        (lambda: load_sample_bytes("tjsp", OUTRA_PAGINA), 200),
-        (lambda: load_sample_bytes("tjsp", NAO_LISTADO), 403),
-        (lambda: load_sample_bytes("tjsp", NAO_LISTADO), 500),
-        (lambda: URL_DA_PASTA, 500),
+        (load_sample_bytes("tjsp", OUTRA_PAGINA), 200),
+        (load_sample_bytes("tjsp", NAO_LISTADO), 403),
+        (load_sample_bytes("tjsp", NAO_LISTADO), 500),
+        (URL_DA_PASTA, 500),
     ],
     ids=["sem-marcador", "http-403", "http-500", "pasta-http-500"],
 )
 @responses.activate
-def test_verificar_acesso_outra_resposta_interrompe(
-    dump: MagicMock, corpo: Callable[[], bytes], status: int
-) -> None:
-    _registrar_verificar(corpo(), status)
+def test_verificar_acesso_outra_resposta_interrompe(dump: MagicMock, corpo: bytes, status: int) -> None:
+    _registrar_verificar(corpo, status)
     with pytest.raises(RuntimeError, match="nada foi gravado"):
         tjsp.capture_verificar_acesso_nao_listado()
     dump.assert_not_called()

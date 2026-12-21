@@ -38,6 +38,7 @@ builders públicos").
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import sys
@@ -106,10 +107,10 @@ def capture_erro_api(session: requests.Session, dest: Path) -> None:
     """
     params_erro = build_params(pesquisa="resolucao", pagina=150, itens_por_pagina=100)
     response = session.get(BASE_URL, params=params_erro, timeout=60)
-    try:
-        body = response.json() if response.status_code == 500 else None
-    except ValueError:
-        body = None
+    body = None
+    if response.status_code == 500:
+        with contextlib.suppress(ValueError):
+            body = response.json()
     if not isinstance(body, dict) or body.get("status") != "error":
         raise SystemExit(
             f"[comunica_cnj] esperava o corpo de erro com HTTP 500, veio HTTP {response.status_code}: "

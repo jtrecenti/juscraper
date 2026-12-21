@@ -101,19 +101,21 @@ def gancho_de_gravacao(
 ) -> Callable[..., requests.Response]:
     """O gancho de resposta da sessão: grava em ``dest`` cada arquivo do cenário em ``state["scenario"]`` uma vez.
 
-    ``erro_ora.html`` só é gravado com HTTP 200 e o erro do banco
-    (``ORA-20000``): o erro veio com HTTP 200 em 15/11/2026; em 21/12/2026, a
-    mesma busca sem data respondeu "muitos resultados", com HTTP 200, e o erro
-    não se repetiu.
+    Só grava resposta com HTTP 200: o gancho vê também as tentativas que o
+    raspador repete (503, por exemplo), que tomariam o nome do arquivo e
+    avançariam a contagem das páginas. ``erro_ora.html`` precisa ainda do erro
+    do banco (``ORA-20000``), que veio com HTTP 200 em 15/11/2026; em
+    21/12/2026, a mesma busca sem data respondeu "muitos resultados", com HTTP
+    200, e o erro não se repetiu.
     """
 
     def hook(resp: requests.Response, *_args: object, **_kwargs: object) -> requests.Response:
         scenario = state.get("scenario")
-        if scenario is None:
+        if scenario is None or resp.status_code != 200:
             return resp
         method = (resp.request.method or "GET").upper()
         filename = _classify(resp.url, method, scenario, counters)
-        if filename == "erro_ora.html" and (resp.status_code != 200 or b"ORA-20000" not in resp.content):
+        if filename == "erro_ora.html" and b"ORA-20000" not in resp.content:
             return resp
         if filename and filename not in seen_files:
             dump(dest / filename, resp.content)
