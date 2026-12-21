@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.utils.opcoes import SUGESTOES, Opcao, Opcoes
+from juscraper.utils.opcoes import SUGESTOES, CatalogosLidos, Opcao, Opcoes
 
 
 def _opcoes(*opcoes: Opcao[str], **kwargs) -> Opcoes[str]:
@@ -136,3 +136,22 @@ def test_mesmo_nome_com_valores_diferentes_mostra_o_valor():
 def test_nome_vazio_nao_sugere_nada():
     with pytest.raises(ValueError, match=r"Os nomes mais parecidos: \(nenhum\)"):
         _RELATORES.valor("")
+
+
+def test_catalogos_lidos_le_cada_lista_uma_vez_e_nao_guarda_a_falha():
+    lidas: list[str] = []
+
+    def ler(nome: str) -> Opcoes[str]:
+        lidas.append(nome)
+        if len(lidas) == 1:
+            raise ConnectionError("portal fora")
+        return Opcoes([Opcao(nome, nome)], rotulo="X", filtro=nome, onde="na lista")
+
+    catalogos = CatalogosLidos()
+    with pytest.raises(ConnectionError):
+        catalogos.ler("relator", lambda: ler("relator"))
+    relatores = catalogos.ler("relator", lambda: ler("relator"))
+
+    assert catalogos.ler("relator", lambda: ler("relator")) is relatores
+    assert catalogos.ler("classe", lambda: ler("classe")).valor("classe") == "classe"
+    assert lidas == ["relator", "relator", "classe"]

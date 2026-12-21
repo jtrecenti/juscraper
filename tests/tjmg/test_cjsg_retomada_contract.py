@@ -51,10 +51,6 @@ def _pedido(consulta: dict) -> tuple:
     return tuple(sorted((chave, valor) for chave, valor in consulta.items() if chave != "totalLinhas"))
 
 
-def _n_capturas() -> int:
-    return sum(str(chamada.request.url).startswith(download.FORM_URL) for chamada in responses.calls)
-
-
 def test_busca_categorizada_interrompida_retoma_sem_pedir_a_lista_completa(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
     sem_retomada = _categorizada(tjmg)
@@ -106,18 +102,19 @@ def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal
     assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos) == 1
 
 
-def test_coleta_completa_so_abre_a_sessao_e_pede_a_pagina_1(portal, tmp_path):
+def test_coleta_completa_volta_da_pasta_sem_formulario_captcha_nem_busca(portal, tmp_path):
+    """A pasta completa volta sem pedido nenhum: nem o formulário, que traz as opções e abre a sessão, nem o captcha."""
     tjmg = jus.scraper("tjmg")
     primeira = tjmg.cjsg("dano moral", retomada=tmp_path)
     portal.pedidos.clear()
-    capturas = _n_capturas()
+    n_pedidos = len(responses.calls)
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        segunda = tjmg.cjsg("dano moral", retomada=tmp_path)
+        segunda = jus.scraper("tjmg").cjsg("dano moral", retomada=tmp_path)
 
-    assert [consulta["dataJulgamentoInicial"] for consulta in portal.pedidos] == [""]
-    assert _n_capturas() == capturas + 1
+    assert not portal.pedidos
+    assert len(responses.calls) == n_pedidos
     assert not any("Ela será dividida" in str(aviso.message) for aviso in avisos)
     pd.testing.assert_frame_equal(primeira, segunda)
 

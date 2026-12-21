@@ -216,3 +216,29 @@ class Opcoes(Generic[_V]):
             f"{sorted(dict.fromkeys(map(self._mostrar, candidatas)))}. Passe {entrada} de uma delas, "
             "exatamente como está lá."
         )
+
+
+class CatalogosLidos:
+    """As listas de opções que um raspador lê do portal, guardadas na instância dele.
+
+    Cada lista é lida na primeira busca que precisa dela e serve às buscas
+    seguintes da mesma instância, sem outro pedido. Ela fica guardada enquanto a
+    instância existir, sem validade e sem jeito de limpar: para a lista nova,
+    crie outro raspador. A leitura que falha não fica guardada; a busca
+    seguinte a repete.
+
+    Serve à lista lida de um endereço próprio, que não depende da sessão (a de
+    relatores do TJBA, as do formulário do TJPE). A que vem do formulário que
+    abre a sessão da busca (TJMG, TJRR, TRF3) é lida de novo em cada busca, com
+    o formulário (``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**).
+    """
+
+    def __init__(self) -> None:
+        """Começa sem nenhuma lista lida."""
+        self._lidas: dict[str, Opcoes] = {}
+
+    def ler(self, chave: str, ler: Callable[[], Opcoes[_V]]) -> Opcoes[_V]:
+        """A lista guardada em ``chave``; na primeira vez, a que ``ler()`` devolve, que fica guardada."""
+        if chave not in self._lidas:
+            self._lidas[chave] = ler()
+        return self._lidas[chave]

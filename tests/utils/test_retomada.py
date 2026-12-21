@@ -886,3 +886,40 @@ def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
         assert retomada.gravadas("j/a") == {}
         assert retomada.atualizar_total(1, janela="k") == (None, 0)
         assert retomada.total("k") == 1
+
+
+def test_concluir_marca_a_coleta_e_a_seguinte_volta_sem_chamar_o_download(tmp_path):
+    """Com ``concluir``, a pasta concluída volta sem chamar ``baixar``: nem o que ele pede antes da primeira página."""
+    inp = _Entrada(retomada=tmp_path / "coleta")
+    chamadas: list[str] = []
+
+    def baixar(retomada):
+        chamadas.append("formulario")  # o pedido que o download faz antes do laço, mesmo com a pasta completa
+        return baixar_paginas_pedidas(
+            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+            itens_da_pagina=_itens, retomada=retomada,
+        )
+
+    for _ in range(2):
+        caminho = baixar_com_retomada(inp, tribunal="TESTE", metodo="cjsg", baixar=baixar, concluir=True)
+
+    assert chamadas == ["formulario"]
+    pd.testing.assert_frame_equal(_da_pasta(caminho, _parse), _parse([_pagina(n) for n in (1, 2, 3)]))
+
+
+def test_concluir_nao_marca_a_coleta_que_falha(tmp_path):
+    inp = _Entrada(retomada=tmp_path / "coleta")
+    portal = _Portal(falhar=(2,))
+
+    def baixar(retomada):
+        return baixar_paginas_pedidas(
+            None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+            itens_da_pagina=_itens, retomada=retomada,
+        )
+
+    with pytest.raises(ColetaParcialError):
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cjsg", baixar=baixar, concluir=True)
+    portal.falhar.clear()
+    baixar_com_retomada(inp, tribunal="TESTE", metodo="cjsg", baixar=baixar, concluir=True)
+
+    assert portal.pedidas == [1, 2, 1, 2, 3]

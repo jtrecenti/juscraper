@@ -8,6 +8,8 @@ import pandas as pd
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.utils.opcoes import CatalogosLidos
+from juscraper.utils.pagination import Retomada
 
 from .download import cjsg_download
 from .parse import cjsg_parse
@@ -39,6 +41,16 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+        self._catalogos = CatalogosLidos()
+
+    def _baixar_cjsg(self, inp: InputCJSGTJBA, retomada: Retomada | None) -> list:
+        return cjsg_download(
+            inp,
+            request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
+            retomada=retomada,
+            catalogos=self._catalogos,
+        )
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.
@@ -76,6 +88,10 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         01/02/1980 sem data inicial; a soma pode diferir do total inicial,
         porque o portal segue indexando. O dia que sozinho passa do teto vem até
         10.000 resultados, com ``UserWarning``.
+
+        ``relatores`` é conferido na lista de relatores do portal, lida na
+        primeira busca que a usa e guardada na instância do raspador, sem
+        validade: para a lista nova, crie outro raspador.
 
         Raises:
             TypeError: Filtro desconhecido.

@@ -201,6 +201,12 @@ segue uma regra só:
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos; o nome que casa com mais de uma opção diferente levanta
   com elas.
+- A lista de opções que o portal publica à parte (os relatores do TJBA, as
+  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
+  guardada no raspador, sem validade: as buscas seguintes da mesma instância
+  não a pedem de novo. Para a lista nova, crie outro raspador
+  (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
+  ler lista nenhuma.
 
 Onde o portal filtra um intervalo de datas só e um seletor diz a que data
 ele vale (TJRR, TRF3), `data_julgamento_*` e `data_publicacao_*` juntos

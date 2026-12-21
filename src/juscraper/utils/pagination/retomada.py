@@ -765,7 +765,7 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
         )
 
 
-def baixar_com_retomada(  # noqa: PLR0913 - entrada, identidade da coleta e função de download
+def baixar_com_retomada(  # noqa: PLR0913 - entrada, identidade da coleta, função de download e conclusão
     inp: BaseModel,
     *,
     tribunal: str,
@@ -773,10 +773,24 @@ def baixar_com_retomada(  # noqa: PLR0913 - entrada, identidade da coleta e fun�
     baixar: Callable[[Retomada | None], _Brutos],
     unidade: str = "pagina",
     identidade: dict[str, Any] | None = None,
+    concluir: bool = False,
 ) -> _Brutos | str:
-    """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela."""
+    """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela.
+
+    Com ``concluir``, a coleta que ``baixar`` termina sem erro fica marcada na
+    pasta como concluída, e a chamada seguinte com a mesma pasta volta dela sem
+    chamar ``baixar``: nenhum pedido, nem o do formulário, o da lista de opções
+    ou o do captcha que o download faz antes da primeira página. Serve à busca
+    de páginas (o ``cjsg``), que só volta sem erro com todas as páginas pedidas
+    gravadas; a coleta de itens não o usa, porque reconsulta na sessão seguinte
+    o item gravado com falha passageira.
+    """
     with abrir_retomada(inp, tribunal=tribunal, metodo=metodo, unidade=unidade, identidade=identidade) as retomada:
+        if retomada is not None and concluir and retomada.concluida:
+            return str(retomada.pasta)
         brutos = baixar(retomada)
+        if retomada is not None and concluir:
+            retomada.concluir()
     return brutos if retomada is None else str(retomada.pasta)
 
 
