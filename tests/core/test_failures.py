@@ -355,6 +355,10 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
+def _falha(_cnj: str, motivo: str | None) -> _Consulta:
+    return _Consulta(None, motivo, [])
+
+
 def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
     pausas = relogio_do_intervalo(mocker)
@@ -368,7 +372,7 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     consultas = consultar_em_lote(
         ["a", "b", "c", "d", "e"],
         consultar,
-        lambda _cnj, motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=0.5,
     )
 
@@ -381,7 +385,7 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
 def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
     pausas = relogio_do_intervalo(mocker)
     consultas = consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda _cnj, motivo: _Consulta(None, motivo, []), sleep_time=1
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
@@ -399,7 +403,7 @@ def test_consultar_em_lote_item_que_valido_recusa_sai_entrada_invalida_sem_consu
     consultas = consultar_em_lote(
         ["a", "x", "y", "b"],
         consultar,
-        lambda _cnj, motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=1,
         valido=lambda cnj: cnj in {"a", "b"},
     )
@@ -417,7 +421,7 @@ def test_consultar_em_lote_item_que_valido_recusa_depois_do_encerramento_sai_ent
     consultas = consultar_em_lote(
         ["a", "x", "b"],
         lambda cnj: _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT, []),
-        lambda _cnj, motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=0,
         valido=lambda cnj: cnj != "x",
     )
@@ -471,7 +475,7 @@ def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
     # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
     pausas = relogio_do_intervalo(mocker, 10.0, 10.4, 11.4)
     consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda _cnj, motivo: _Consulta(None, motivo, []), sleep_time=1
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1
     )
     assert pausas == [pytest.approx(0.6)]
 
@@ -487,7 +491,7 @@ def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():
     consultas = consultar_em_lote(
         ["a", "b", "c", "d"],
         lambda _cnj: _Consulta(None, "captcha_esgotado", []),
-        lambda _cnj, motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=0,
         encerrar=encerrar,
     )

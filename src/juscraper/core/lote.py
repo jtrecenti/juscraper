@@ -287,6 +287,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     identidade: dict[str, Any] | None = None,
     ordenar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
     valido: Callable[[_Item], bool] | None = None,
+    anotar: Callable[[list[dict[str, Any]]], object] | None = None,
 ) -> pd.DataFrame:
     """A tabela das linhas de cada item, pelo laço de itens comum; com ``inp.retomada``, a da pasta.
 
@@ -303,17 +304,20 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     em que aparecem. ``valido`` é o de
     :func:`~juscraper.core.failures.consultar_em_lote`: o item que ele recusa
     não é consultado nem espera ``sleep_time``, e as linhas dele saem de
-    ``sem_consulta(item, "entrada_invalida")``. ``sem_consulta`` é o
-    ``falha`` do laço: chamado na ordem da entrada, no lugar do item, ele
-    pode anotar o item sem pedido na lista de falhas de quem a monta
-    durante o laço (a da nota do 401).
+    ``sem_consulta(item, "entrada_invalida")``. ``anotar`` recebe as linhas
+    de cada item sem consulta (o recusado e o que o encerramento deixou), na
+    ordem da entrada e no lugar do item: é como quem monta a lista de falhas
+    durante o laço (a da nota do 401, a do aviso sem a pasta) a completa.
 
     Raises:
         ColetaParcialError: Com ``retomada``, a exceção que derruba o lote,
             ou o lote encerrado com itens sem consulta, com o que está na pasta.
     """
     def falha(item: _Item, motivo: str | None) -> LinhasDoItem:
-        return LinhasDoItem(sem_consulta(item, motivo), motivo)
+        linhas = sem_consulta(item, motivo)
+        if anotar is not None:
+            anotar(linhas)
+        return LinhasDoItem(linhas, motivo)
 
     if inp is None or inp.retomada is None:
         consultas = consultar_em_lote(itens, consultar, falha, sleep_time=sleep_time, valido=valido)

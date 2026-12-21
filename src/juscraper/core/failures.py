@@ -818,19 +818,21 @@ def falha_de_processo(processo: object, motivo: str) -> str:
     return f"processo {rotulo_da_celula(processo)}: {motivo}"
 
 
-def falhas_de_processos(df: pd.DataFrame, coluna: str) -> list[str]:
-    """As entradas do aviso lidas da tabela, uma por linha com motivo: o processo da ``coluna`` e o motivo.
+def falhas_de_processos(linhas: pd.DataFrame | Sequence[Mapping[str, Any]], coluna: str) -> list[str]:
+    """As entradas do aviso, uma por linha com motivo: o processo da ``coluna`` e o motivo.
 
-    Para o lote cujo aviso sai das linhas (a pasta da retomada, o laço do
-    PDPJ) e para o item sem pedido que entra na lista montada durante o laço.
+    ``linhas`` é a tabela (a da pasta da retomada, a do laço do PDPJ) ou as
+    linhas de um item, as do item sem pedido que entra na lista montada
+    durante o laço (``anotar`` de :func:`~juscraper.core.lote.coletar_linhas_por_item`).
     """
-    if df.empty:
+    pares: Iterable[tuple[object, object]]
+    if isinstance(linhas, Sequence):  # as linhas de um item; o DataFrame não é Sequence
+        pares = ((linha.get(coluna), linha.get(COLUNA_MOTIVO_FALHA)) for linha in linhas)
+    elif linhas.empty:
         return []
-    return [
-        falha_de_processo(processo, motivo)
-        for processo, motivo in zip(df[coluna], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
-    ]
+    else:
+        pares = zip(linhas[coluna], linhas[COLUNA_MOTIVO_FALHA], strict=True)
+    return [falha_de_processo(processo, motivo) for processo, motivo in pares if isinstance(motivo, str)]
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:

@@ -290,28 +290,23 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
         o aviso sai das linhas, com ou sem a pasta. O número inválido sai
         ``entrada_invalida`` no laço comum, sem pedido nem espera, e entra na
-        nota no lugar dele: o laço chama ``sem_consulta`` na ordem da entrada.
+        nota no lugar dele (``anotar``, chamado na ordem da entrada).
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
-
-        def sem_consulta(cnj: str, motivo: str | None) -> list[dict[str, Any]]:
-            if motivo is not None:
-                falhas.append(falha_de_processo(cnj, motivo))
-            return [{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}]
-
         try:
             df = coletar_linhas_por_item(
                 cnjs,
                 lambda cnj: self._consultar_processo(cnj, buscar, montar, linha_falha, falhas),
                 lambda linhas: ordenar_colunas(linhas, colunas),
                 sleep_time=self.sleep_time,
-                sem_consulta=sem_consulta,
+                sem_consulta=lambda cnj, motivo: [{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}],
                 inp=inp,
                 tribunal="PDPJ",
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
                 valido=numero_de_processo_valido,
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
@@ -829,17 +824,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
 
             Como em :meth:`_download_process_documents`, o documento sem id não
-            sai nem ocupa uma vaga do limite. Eles entram no aviso como a pasta
-            da retomada os escreve (:func:`falhas_de_documentos`).
+            sai nem ocupa uma vaga do limite.
             """
             linhas = [
                 {**{str(coluna): valor for coluna, valor in linha.items()}, COLUNA_MOTIVO_FALHA: motivo}
                 for linha in grupo[1].to_dict("records")
                 if texto_da_celula(linha.get("id_documento"))
             ]
-            linhas = linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
-            falhas.extend(falhas_de_documentos(pd.DataFrame(linhas)))
-            return linhas
+            return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
 
         try:
             df = coletar_linhas_por_item(
@@ -854,6 +846,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="PDPJ",
                 metodo="download_documents",
                 identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
+                # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
+                anotar=lambda linhas: falhas.extend(falhas_de_documentos(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)

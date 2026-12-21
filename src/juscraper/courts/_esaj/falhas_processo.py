@@ -100,7 +100,7 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
         _baixar_na_retomada(ids, pasta, baixar, logger, retomada, tabela_do_processo, motivo_das_pecas)
         return {}
     falhas: dict[str, str] = {}
-    tentados: list = []
+    tentados: list[object] = []
 
     def anotar(id_cnj: object, processo: _Processo) -> _Processo:
         """Registra o CNJ consultado, recusado ou pulado pelo encerramento."""

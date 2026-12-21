@@ -150,17 +150,6 @@ def _tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _anotadas(linhas: list[dict[str, Any]], coluna: str, falhas: list[str]) -> list[dict[str, Any]]:
-    """As ``linhas`` do item sem pedido, que entram também em ``falhas`` como a pasta da retomada as escreve.
-
-    O item sem pedido (o recusado e o que o encerramento deixou) entra no
-    aviso sem a pasta, e na nota do 401 o que veio antes dele: o laço chama
-    ``sem_consulta`` na ordem da entrada.
-    """
-    falhas.extend(falhas_de_processos(pd.DataFrame(linhas), coluna))
-    return linhas
-
-
 def _build_documents_dataframe(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if len(rows) == 0:
@@ -449,12 +438,14 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
                 _tabela_cpopg,
                 sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
-                sem_consulta=lambda cnj, motivo: _anotadas(_cnj_sem_pedido(cnj, motivo), "processo", falhas),
+                sem_consulta=_cnj_sem_pedido,
                 inp=inp,
                 tribunal="JusBR",
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
                 valido=numero_de_processo_valido,
+                # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
@@ -795,14 +786,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 _build_documents_dataframe,
                 sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda grupo, motivo: _anotadas(
-                    _documentos_sem_pedido(grupo, motivo, max_docs_per_process), "numero_processo", falhas
-                ),
+                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="download_documents",
                 identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
                 ordenar=_build_documents_dataframe,
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "numero_processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
