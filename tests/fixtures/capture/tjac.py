@@ -7,6 +7,7 @@ Run from repo root::
 import logging
 
 import juscraper as jus
+from juscraper.core.download import MARCA_DO_RECAPTCHA
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
 from ._util import PaginaNoLugarDoPdf, capture_acordao_samples, capture_cjsg_samples, capture_getarquivo_nao_pdf
@@ -24,7 +25,7 @@ ACORDAO_CASOS = [
 # do reCAPTCHA. No TJCE, TJMS e TJSP a rota serve o PDF com ``casChecked=true``
 # (``EsajAcordaoCjsgScraper``; o TJCE também sem ele), e o contrato do TJMS usa
 # esta página como a resposta que não é PDF.
-RECAPTCHA = PaginaNoLugarDoPdf("getarquivo_recaptcha.html", b'class="g-recaptcha"')
+RECAPTCHA = PaginaNoLugarDoPdf("getarquivo_recaptcha.html", MARCA_DO_RECAPTCHA)
 ACORDAO_RECAPTCHA = "1978313"
 
 
