@@ -56,13 +56,25 @@ até cinco vezes, com pausas crescentes de 30 s.
 class FiltrosComunsEsajMixin(BaseModel):
     """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
 
-    Ids de :data:`IdFiltro` (``int``, ``str`` ou lista). ``relator`` é o
-    relator no ``cjsg`` e o magistrado no ``cjpg`` (:mod:`~juscraper.courts._esaj.pessoas`).
+    Ids de :data:`IdFiltro` (``int``, ``str`` ou lista); a lista de cada um vem
+    de :mod:`~juscraper.courts._esaj.pessoas` e das árvores do eSAJ.
     """
 
-    classe: IdFiltro = None
-    assunto: IdFiltro = None
-    relator: IdFiltro = None
+    classe: Annotated[
+        IdFiltro,
+        Field(description='A coluna ``id`` de ``listar_classes()`` (no ``cjpg``, com ``grau="1"``); com lista, as de '
+              "qualquer uma."),
+    ] = None
+    assunto: Annotated[
+        IdFiltro,
+        Field(description='A coluna ``id`` de ``listar_assuntos()`` (no ``cjpg``, com ``grau="1"``); com lista, os de '
+              "qualquer um."),
+    ] = None
+    relator: Annotated[
+        IdFiltro,
+        Field(description='A coluna ``id`` de ``listar_relatores()`` (no ``cjpg``, com ``grau="1"``, o magistrado que '
+              "deu a sentença); com lista, as decisões de qualquer um."),
+    ] = None
 
 
 class InputCJSGEsajBase(
@@ -73,34 +85,41 @@ class InputCJSGEsajBase(
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
     o schema de cada tribunal herda daqui, e o codigo compartilhado le
     ``data_julgamento_*``, ``auto_chunk``, ``tipo_decisao``, ``paginas`` e
-    os filtros do formulario sem depender do schema concreto.
-
-    ``classe``/``assunto``/``comarca``/``orgao_julgador`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232); a lista de comarcas vai
-    como ``dados.comarcas[<i>].cdComarca``. ``relator`` e ``juiz_prolator``
-    também aceitam lista; o id vem de ``listar_relatores()`` e ``listar_juizes_prolatores()``.
+    os filtros do formulario sem depender do schema concreto. A lista de
+    comarcas vai como ``dados.comarcas[<i>].cdComarca``.
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
-    ementa: str | None = None
-    numero_recurso: str | None = None
-    comarca: IdFiltro = None
-    orgao_julgador: IdFiltro = None
-    juiz_prolator: IdFiltro = None
+    ementa: Annotated[
+        str | None, Field(description="Termo exigido na ementa; ``pesquisa`` procura no texto todo.")
+    ] = None
+    numero_recurso: Annotated[
+        str | None, Field(description="Número do recurso (a coluna ``processo``), com ou sem máscara.")
+    ] = None
+    comarca: Annotated[
+        IdFiltro, Field(description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma.")
+    ] = None
+    orgao_julgador: Annotated[
+        IdFiltro, Field(description="A coluna ``id`` de ``listar_orgaos()``; com lista, os de qualquer um.")
+    ] = None
+    juiz_prolator: Annotated[
+        IdFiltro,
+        Field(
+            description="Juiz de primeiro grau que deu a decisão recorrida: a coluna ``id`` de "
+            "``listar_juizes_prolatores()``; com lista, as de qualquer um."
+        ),
+    ] = None
 
 
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
-    """Accepted input for TJAC/TJAL/TJAM/TJCE/TJMS ``cjsg``.
+    """Entrada aceita pelo ``cjsg`` de TJAC, TJAL, TJAM, TJCE e TJMS: a base, mais ``data_publicacao_*`` e ``origem``.
 
-    Inherits ``extra='forbid'`` from :class:`SearchBase`, so unknown keyword
-    arguments raise ``ValidationError`` instead of being silently ignored.
-    Herda tambem os filtros de data de julgamento e de publicacao via
-    :class:`DataJulgamentoMixin` / :class:`DataPublicacaoMixin`, e os
-    filtros do formulario (``classe``, ``comarca`` etc.) via
-    :class:`InputCJSGEsajBase`.
+    Kwarg desconhecido falha por ``extra='forbid'``, herdado de :class:`SearchBase`.
     """
 
-    origem: Literal["T", "R"] = "T"
+    origem: Annotated[
+        Literal["T", "R"], Field(description='``"T"``, segundo grau; ``"R"``, colégio recursal.')
+    ] = "T"
 
 
 class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
@@ -143,29 +162,46 @@ class InputCJPGEsaj(
     filtro, levanta ``ValidationError`` antes da requisicao: o eSAJ recusa a
     busca com "Preencha ao menos um campo de pesquisa.".
 
-    ``classe``/``assunto``/``vara`` aceitam ``int``, ``str`` ou
-    ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
-    seguem o singular do projeto; os plurais ``classes``/``assuntos``/``varas``
-    falham por ``extra='forbid'``.
+    Os plurais ``classes``/``assuntos``/``varas`` falham por ``extra='forbid'``.
 
-    ``max_passadas`` limita as passadas pela busca inteira, contando a
-    primeira; a nova passada só sai quando faltam decisões distintas
-    (:class:`~juscraper.courts._esaj.cjpg_passadas.PassadasDoCjpg`, #1089).
-    Fica fora da busca guardada na pasta de ``retomada`` (``exclude``): não
-    muda o que a busca pede, e com ``retomada`` não há novas passadas. O
-    teto de 10 poupa o portal: cada passada pede a busca inteira de novo.
-
-    ``tentativas_no_zero`` limita as consultas à busca que volta sem
-    resultados, contando a primeira (:func:`~juscraper.courts._esaj.cjpg_download.fetch_cjpg_first_page`,
-    #1089); vale em todos os caminhos e também fica fora da busca guardada.
-    ``1`` desliga a confirmação do zero.
+    ``max_passadas`` (:class:`~juscraper.courts._esaj.cjpg_passadas.PassadasDoCjpg`)
+    e ``tentativas_no_zero`` (:func:`~juscraper.courts._esaj.cjpg_download.fetch_cjpg_first_page`)
+    ficam fora da busca guardada na pasta de ``retomada`` (``exclude``): não
+    mudam o que a busca pede. O teto de 10 poupa o portal, porque cada
+    passada pede a busca inteira de novo.
     """
 
     pesquisa: str = ""
-    vara: IdFiltro = None
-    id_processo: str | None = None
-    max_passadas: Annotated[int, Field(ge=1, le=10, exclude=True)] = MAX_PASSADAS
-    tentativas_no_zero: Annotated[int, Field(ge=1, le=10, exclude=True)] = TENTATIVAS_NO_ZERO
+    vara: Annotated[
+        IdFiltro,
+        Field(description='A coluna ``id`` de ``listar_varas()`` (ex.: ``"1-1-1"``); com lista, as de qualquer uma.'),
+    ] = None
+    id_processo: Annotated[
+        str | None, Field(description="Número CNJ, com ou sem máscara: as decisões de um processo.")
+    ] = None
+    max_passadas: Annotated[
+        int,
+        Field(
+            ge=1,
+            le=10,
+            exclude=True,
+            description="De 1 a 10. O portal embaralha as decisões entre as páginas, e uma passada pode perder "
+            "algumas. Na busca inteira (sem ``paginas``, ``retomada`` nem ``count_only``), se as "
+            "decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até ``max_passadas`` "
+            "vezes contando a primeira, ou até uma passada não trazer nada novo. ``1`` desliga.",
+        ),
+    ] = MAX_PASSADAS
+    tentativas_no_zero: Annotated[
+        int,
+        Field(
+            ge=1,
+            le=10,
+            exclude=True,
+            description="De 1 a 10. Consultas à busca que volta sem resultados, contando a primeira, com pausas "
+            "crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do "
+            "portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
+        ),
+    ] = TENTATIVAS_NO_ZERO
 
     @model_validator(mode="after")
     def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:

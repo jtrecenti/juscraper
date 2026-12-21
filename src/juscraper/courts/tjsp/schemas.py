@@ -90,7 +90,14 @@ class _FonteDaBusca(BaseModel):
     NUMERO_NO_EPROC: ClassVar[str]
     """O campo do número do processo, que basta ao eproc como critério."""
 
-    fonte: Fonte = Field(default="esaj", exclude=True)
+    fonte: Fonte = Field(
+        default="esaj",
+        exclude=True,
+        description="Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que "
+        'estiver nos dois. Com ``"eproc"`` ou ``"ambos"``, o filtro que só o eSAJ entende (os ids de '
+        "``listar_*``; no ``cjsg``, também ``ementa``) levanta ``ValidationError`` antes de qualquer pedido, e "
+        "também a busca sem ``pesquisa``, número nem data de julgamento.",
+    )
 
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
@@ -137,7 +144,7 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
-    baixar_sg: bool = True
+    baixar_sg: bool = Field(default=True, description="``True`` busca no segundo grau; ``False``, no colégio recursal.")
 
 
 class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):

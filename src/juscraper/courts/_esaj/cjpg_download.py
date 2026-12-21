@@ -157,15 +157,10 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
     relator: str | None = None,
 ) -> requests.Response:
-    """Run the CJPG initial GET and return the raw :class:`requests.Response`.
+    """Faz a consulta inicial do CJPG e devolve a :class:`requests.Response` crua.
 
-    Shared by :func:`cjpg_download` (continues into paginated download) and
-    by the ``count_only=True`` short-circuit in :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg`
-    (issue #92), which only needs the first-page HTML.
-
-    Returns the response (not just ``.text``) so that the download path can
-    persist it to disk and the count-only path can extract ``n_results``
-    from ``.text`` without an extra request.
+    Serve a :func:`cjpg_download`, que grava a resposta e segue pelas páginas,
+    e ao ``count_only=True``, que tira o total do texto dela.
 
     A busca que volta com o aviso de nenhum resultado é feita de novo,
     depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
@@ -303,16 +298,11 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
     relator: str | None = None,
 ) -> str:
-    """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
+    """Baixa as páginas da busca de primeiro grau do eSAJ (TJSP, TJMS).
 
-    Internal helper — the public scraper entry point
-    (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`) runs the
-    pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
-    Direct callers must validate ``pesquisa`` upstream.
-
-    ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
-    de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
-    :data:`IdFiltro`. Refs #232.
+    Recebe a entrada já validada por
+    :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`, com
+    ``classe``/``assunto``/``vara`` já em CSV (:data:`IdFiltro`).
 
     Cada página a partir da 2 tem até cinco pedidos. A que vem sem sentenças
     ou fora da busca (a sessão perdeu a busca) é pedida de novo depois de uma
@@ -338,8 +328,8 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     (``ColetaParcialError``), e a retomada a pede de novo.
 
     Raises:
-        ValueError: If the page count cannot be extracted from the first-page
-            HTML. The response is saved for diagnosis before raising.
+        ValueError: Quando a primeira página não traz o número de páginas; a
+            resposta fica gravada para o diagnóstico.
     """
     r0 = fetch_cjpg_first_page(
         pesquisa=pesquisa,
