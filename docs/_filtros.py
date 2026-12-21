@@ -126,14 +126,16 @@ def tipo_de_entrada(schema: type[BaseModel], nome: str) -> object:
     ``BeforeValidator`` do ``Annotated`` (``IdFiltro``, ``DataConvertida``).
     O campo :data:`~juscraper.schemas.NoneUsaOPadrao` aceita a anotação ou ``None``.
     """
+    tipo: Any = _tipo_declarado(schema, nome)
+    return tipo | None if _NONE_USA_O_PADRAO in schema.model_fields[nome].metadata else tipo
+
+
+def _tipo_declarado(schema: type[BaseModel], nome: str) -> object:
     for decorador in schema.__pydantic_decorators__.field_validators.values():
         if nome in decorador.info.fields and _declarado(decorador.info.json_schema_input_type):
             return decorador.info.json_schema_input_type
     campo = schema.model_fields[nome]
     for metadado in campo.metadata:
-        if metadado == _NONE_USA_O_PADRAO:
-            anotacao: Any = campo.annotation
-            return anotacao | None
         entrada = getattr(metadado, "json_schema_input_type", PydanticUndefined)
         if _declarado(entrada):
             return entrada

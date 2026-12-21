@@ -1,6 +1,6 @@
 """``InteiroSemBool``, ``TamanhoPagina`` e ``NoneUsaOPadrao`` embrulhados em outro ``Annotated``.
 
-No pydantic 2.9 (o piso), o campo com ``Field()`` dentro do ``Annotated`` e outro
+Do pydantic 2.9 (o piso) ao 2.11, o campo com ``Field()`` dentro do ``Annotated`` e outro
 ``= Field(...)`` atribuído junta os dois e guarda só um metadado de cada classe:
 um segundo ``BeforeValidator`` apagava a recusa de ``bool`` e ``True`` passava
 como 1 (run 50717944736, #1185). Os validadores comuns têm classe própria, e os
@@ -79,7 +79,7 @@ def test_none_usa_o_padrao_no_json_schema() -> None:
     entrada = _TamanhoNoneUsaOPadrao.model_json_schema(mode="validation")["properties"]["tamanho"]
     inteiro, nulo = entrada["anyOf"]
     assert nulo == {"type": "null"}
-    assert (inteiro["type"], inteiro["maximum"]) == ("integer", 40)
+    assert inteiro == {"type": "integer", "minimum": 1, "maximum": 40}
     assert {"type": "null"} not in _TamanhoNoneUsaOPadrao.model_json_schema(mode="serialization")["properties"][
         "tamanho"
     ].get("anyOf", [])

@@ -199,14 +199,17 @@ lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
 class _RecusaBool(BeforeValidator):
     """O ``BeforeValidator`` de :data:`InteiroSemBool`, com classe própria.
 
-    No pydantic 2.9, o campo com ``Field()`` no ``Annotated`` e ``= Field(...)``
+    Do pydantic 2.9 ao 2.11, o campo com ``Field()`` no ``Annotated`` e ``= Field(...)``
     atribuído guarda um metadado só de cada classe, e outro ``BeforeValidator``
     apagaria este. Ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
     """
 
 
-InteiroSemBool = Annotated[int, _RecusaBool(_reject_bool)]
-TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
+_RECUSA_BOOL = _RecusaBool(_reject_bool)
+InteiroSemBool = Annotated[int, _RECUSA_BOOL]
+# O ``ge=1`` antes da recusa de ``bool``, colado no ``int``: depois dela, o JSON
+# schema sairia com ``"ge": 1``, que não é chave de JSON schema, no lugar de ``"minimum": 1``.
+TamanhoPagina = Annotated[int, Field(ge=1), _RECUSA_BOOL]
 
 
 def _none_usa_o_padrao(valor: object) -> object:
@@ -231,10 +234,12 @@ class _MarcaNoneUsaOPadrao:
 
 _T = TypeVar("_T")
 NoneUsaOPadrao = Annotated[_T, _MarcaNoneUsaOPadrao()]
-"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo (``buscar_em`` do TJDFT e do TJSC).
+"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo.
 
-O valor validado é sempre ``T``; a página de filtros e o JSON schema de entrada
-mostram ``T | None``.
+Usam-no ``buscar_em`` do TJDFT e do TJSC e ``tamanho_pagina`` do TJDFT. O campo
+precisa de ``default``: sem ele, o ``None`` levanta ``SchemaError`` em vez de
+``ValidationError``. O valor validado é sempre ``T``; a página de filtros e o
+JSON schema de entrada mostram ``T | None``.
 """
 
 BuscarEm = Literal["ementa", "inteiro_teor"]
