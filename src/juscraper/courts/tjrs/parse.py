@@ -56,16 +56,6 @@ def clean_value(val: object) -> object:
     return val
 
 
-def _processo(doc: dict) -> object:
-    """Número do processo no formato CNJ, como no ``cjsg`` dos outros tribunais.
-
-    O portal manda só os 20 dígitos (``50517078820228210001``); sai
-    ``5051707-88.2022.8.21.0001``. O que não tem 20 dígitos segue como veio.
-    """
-    numero = clean_value(doc.get('numero_processo'))
-    return format_cnj(numero, strict=False) if isinstance(numero, str) else numero
-
-
 def _relator(doc: dict) -> object:
     """Nome do relator.
 
@@ -114,7 +104,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                     f"{clean_value(doc.get('numero_processo'))}"
                 )
             resultado = {
-                'processo': _processo(doc),
+                'processo': clean_value(doc.get('numero_processo')),
                 'relator': _relator(doc),
                 'orgao_julgador': clean_value(doc.get('orgao_julgador')),
                 'data_julgamento': clean_value(doc.get('data_julgamento')),
@@ -152,6 +142,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             }
             resultados.append(resultado)
     df = pd.DataFrame(resultados, columns=_COLUNAS)
+    # O portal manda só os 20 dígitos; ``processo`` sai no formato CNJ, como nos outros tribunais.
+    df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
     normalizar_colunas_texto(df, ["ementa", "ementa_text", "ementa_referencia"])
     return df

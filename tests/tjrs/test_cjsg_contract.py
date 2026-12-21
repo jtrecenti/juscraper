@@ -276,28 +276,18 @@ def test_cjsg_parse_relator_quando_o_redator_e_outro():
     assert sem_redator["nome_redator"] is None
 
 
-_CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
-
-
-@pytest.mark.parametrize(
-    "sample",
-    [
-        "cjsg/results_normal_page_01.json",
-        "cjsg/results_normal_page_02.json",
-        "cjsg/single_page.json",
-        "cjsg/relator_redator_multi.json",
-    ],
-)
-def test_cjsg_parse_processo_no_formato_cnj(sample):
+def test_cjsg_parse_processo_no_formato_cnj():
     """O portal manda ``numero_processo`` só com os 20 dígitos; ``processo`` sai formatado."""
-    bruto = json.loads(load_sample("tjrs", sample))
-    digitos = [doc["numero_processo"] for doc in bruto["response"]["docs"]]
-    assert digitos
+    brutos = [
+        json.loads(load_sample("tjrs", f"cjsg/{nome}.json"))
+        for nome in ("results_normal_page_01", "results_normal_page_02", "single_page", "relator_redator_multi")
+    ]
+    digitos = [doc["numero_processo"] for bruto in brutos for doc in bruto["response"]["docs"]]
     assert all(len(d) == 20 and d.isdigit() for d in digitos)
 
-    df = jus.scraper("tjrs").cjsg_parse([bruto])
+    df = jus.scraper("tjrs").cjsg_parse(brutos)
 
-    assert df["processo"].str.fullmatch(_CNJ_FORMATADO).all()
+    assert df["processo"].str.fullmatch(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}").all()
     assert df["processo"].str.replace(r"\D", "", regex=True).tolist() == digitos
 
 
