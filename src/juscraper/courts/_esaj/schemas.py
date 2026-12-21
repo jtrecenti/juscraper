@@ -38,7 +38,7 @@ from ...schemas.cjsg import OutputCJSGBase
 from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
-# Os defaults do cjpg moram aqui, no schema que os confere; o download os importa daqui.
+# Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 MAX_PASSADAS = 3
 """Passadas pela busca, contando a primeira, por padrão (``max_passadas``).
 
@@ -52,6 +52,22 @@ Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
 até cinco vezes, com pausas crescentes de 30 s.
 """
 
+PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
+"""Segundos entre a busca que voltou vazia e a segunda consulta que confirma o zero, como no tjsp-criminal (#1089)."""
+
+PAUSA_DO_ZERO = 30.0
+"""Base das pausas depois da segunda consulta à busca vazia: 30, 60, 90 s..., como no pacote ``tjsp``."""
+
+ZERO_DEMORADO = 25.0
+"""Segundos a partir dos quais a resposta sem resultados tem a marca do tempo estourado do portal (#1089).
+
+Numa rajada de zeros falsos em 16/12/2026, as 16 respostas "nenhum
+resultado" a buscas com resultados levaram de 31 a 34 s, como registra o
+pacote ``tjsp``, de José de Jesus Filho (cerca de 30 s). Naquela tarde, com
+o portal lento, a única resposta certa levou 31 s, e a busca vazia de
+verdade, 33 s: o tempo não prova o zero falso, só o torna possível.
+"""
+
 
 class FiltrosComunsEsajMixin(BaseModel):
     """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
@@ -60,21 +76,15 @@ class FiltrosComunsEsajMixin(BaseModel):
     de :mod:`~juscraper.courts._esaj.pessoas` e das árvores do eSAJ.
     """
 
-    classe: Annotated[
-        IdFiltro,
-        Field(description='A coluna ``id`` de ``listar_classes()`` (no ``cjpg``, com ``grau="1"``); com lista, as de '
-              "qualquer uma."),
-    ] = None
-    assunto: Annotated[
-        IdFiltro,
-        Field(description='A coluna ``id`` de ``listar_assuntos()`` (no ``cjpg``, com ``grau="1"``); com lista, os de '
-              "qualquer um."),
-    ] = None
-    relator: Annotated[
-        IdFiltro,
-        Field(description='A coluna ``id`` de ``listar_relatores()`` (no ``cjpg``, com ``grau="1"``, o magistrado que '
-              "deu a sentença); com lista, as decisões de qualquer um."),
-    ] = None
+    classe: IdFiltro = Field(
+        default=None, description="A coluna ``id`` de ``listar_classes()``; com lista, as de qualquer uma."
+    )
+    assunto: IdFiltro = Field(
+        default=None, description="A coluna ``id`` de ``listar_assuntos()``; com lista, os de qualquer um."
+    )
+    relator: IdFiltro = Field(
+        default=None, description="A coluna ``id`` de ``listar_relatores()``; com lista, as decisões de qualquer um."
+    )
 
 
 class InputCJSGEsajBase(
@@ -90,25 +100,19 @@ class InputCJSGEsajBase(
     """
 
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
-    ementa: Annotated[
-        str | None, Field(description="Termo exigido na ementa; ``pesquisa`` procura no texto todo.")
-    ] = None
-    numero_recurso: Annotated[
-        str | None, Field(description="Número do recurso, enviado ao portal em ``dados.nuProcOrigem``.")
-    ] = None
-    comarca: Annotated[
-        IdFiltro, Field(description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma.")
-    ] = None
-    orgao_julgador: Annotated[
-        IdFiltro, Field(description="A coluna ``id`` de ``listar_orgaos()``; com lista, os de qualquer um.")
-    ] = None
-    juiz_prolator: Annotated[
-        IdFiltro,
-        Field(
-            description="Juiz de primeiro grau que deu a decisão recorrida: a coluna ``id`` de "
-            "``listar_juizes_prolatores()``; com lista, as de qualquer um."
-        ),
-    ] = None
+    ementa: str | None = Field(default=None, description="Termo exigido na ementa.")
+    numero_recurso: str | None = None
+    comarca: IdFiltro = Field(
+        default=None, description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma."
+    )
+    orgao_julgador: IdFiltro = Field(
+        default=None, description="A coluna ``id`` de ``listar_orgaos()``; com lista, os de qualquer um."
+    )
+    juiz_prolator: IdFiltro = Field(
+        default=None,
+        description="Juiz de primeiro grau que deu a decisão recorrida: a coluna ``id`` de "
+        "``listar_juizes_prolatores()``; com lista, as de qualquer um.",
+    )
 
 
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
@@ -117,9 +121,7 @@ class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disa
     Kwarg desconhecido falha por ``extra='forbid'``, herdado de :class:`SearchBase`.
     """
 
-    origem: Annotated[
-        Literal["T", "R"], Field(description='``"T"``, segundo grau; ``"R"``, colégio recursal.')
-    ] = "T"
+    origem: Literal["T", "R"] = Field(default="T", description='``"T"``, segundo grau; ``"R"``, colégio recursal.')
 
 
 class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
@@ -177,13 +179,24 @@ class InputCJPGEsaj(
     """
 
     pesquisa: str = ""
-    vara: Annotated[
-        IdFiltro,
-        Field(description='A coluna ``id`` de ``listar_varas()`` (ex.: ``"1-1-1"``); com lista, as de qualquer uma.'),
-    ] = None
-    id_processo: Annotated[
-        str | None, Field(description="Número CNJ, com ou sem máscara: as decisões de um processo.")
-    ] = None
+    classe: IdFiltro = Field(
+        default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
+    )
+    assunto: IdFiltro = Field(
+        default=None, description='A coluna ``id`` de ``listar_assuntos(grau="1")``; com lista, os de qualquer um.'
+    )
+    relator: IdFiltro = Field(
+        default=None,
+        description='Magistrado que deu a sentença: a coluna ``id`` de ``listar_relatores(grau="1")``; com lista, as '
+        "decisões de qualquer um.",
+    )
+    vara: IdFiltro = Field(
+        default=None,
+        description='A coluna ``id`` de ``listar_varas()`` (ex.: ``"1-1-1"``); com lista, as de qualquer uma.',
+    )
+    id_processo: str | None = Field(
+        default=None, description="Número CNJ, com ou sem máscara: as decisões de um processo."
+    )
     max_passadas: Annotated[
         int,
         Field(
@@ -203,7 +216,8 @@ class InputCJPGEsaj(
             le=10,
             exclude=True,
             description="De 1 a 10. Consultas à busca que volta sem resultados, contando a primeira, com pausas "
-            "crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do "
+            f"crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 * PAUSA_DO_ZERO:g}, "
+            f"{3 * PAUSA_DO_ZERO:g} s); se o último zero demora {ZERO_DEMORADO:g} s ou mais (o tempo estourado do "
             "portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
         ),
     ] = TENTATIVAS_NO_ZERO

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ....schemas import (
     AutoChunkMixin,
@@ -46,7 +46,7 @@ class InputCJSGEprocTJSP(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountO
     """
 
     numero_recurso: str | None = None
-    baixar_sg: bool = True
+    baixar_sg: bool = Field(default=True, description="``True`` busca no segundo grau; ``False``, no colégio recursal.")
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
 
 

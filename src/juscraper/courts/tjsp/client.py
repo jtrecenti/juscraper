@@ -239,11 +239,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJSP) de :class:`InputCJSGTJSP`.
-                Só o eSAJ entende ``ementa``, ``classe``, ``assunto``,
-                ``comarca``, ``orgao_julgador``, ``relator`` e
-                ``juiz_prolator``. Com ``"ambos"``, ``count_only`` soma as
-                duas fontes, e ``retomada`` grava cada uma na sua subpasta,
-                ``eproc`` e ``esaj``.
+                Com ``"ambos"``, ``count_only`` soma as duas fontes, e
+                ``retomada`` grava cada uma na sua subpasta, ``eproc`` e
+                ``esaj``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -405,12 +403,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 vale para cada fonte; ignorado com ``count_only=True``, com
                 ``UserWarning``.
             **kwargs: [Filtros](../filtros.qmd#InputCJPGTJSP) de :class:`InputCJPGTJSP`.
-                Só o eSAJ entende ``classe``, ``assunto``, ``vara`` e
-                ``relator``, e só nele valem ``max_passadas`` e
-                ``tentativas_no_zero``. ``id_processo`` vai ao eSAJ sem
-                máscara e ao eproc em ``txtProcesso``. Com ``"ambos"``,
-                ``count_only`` soma as duas fontes, e ``retomada`` grava cada
-                uma na sua subpasta, ``eproc`` e ``esaj``.
+                ``max_passadas`` e ``tentativas_no_zero`` só valem no eSAJ.
+                Com ``"ambos"``, ``count_only`` soma as duas fontes, e
+                ``retomada`` grava cada uma na sua subpasta, ``eproc`` e
+                ``esaj``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

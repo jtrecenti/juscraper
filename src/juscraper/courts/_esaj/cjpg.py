@@ -155,19 +155,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
         maior é dividido em janelas; com ``count_only=True``, o total é a soma
         das janelas, com as decisões repetidas.
 
-        No TJSP, a busca traz só o que foi decidido no eSAJ, e não o que o
-        primeiro grau decide no eproc (o Juizado Especial Cível desde
-        31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a
-        16/11/2026); a busca que chega a 31/03/2025, ou que não tem fim, emite
-        :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`, uma
-        vez por chamada, e o ``fonte`` de
-        :meth:`~juscraper.courts.tjsp.client.TJSPScraper.cjpg` busca também
-        no eproc. A medição está em ``docs/condutas-dos-sistemas.qmd``.
-
         Args:
             pesquisa: Termo livre buscado na decisão. Vazio, a busca vai só
                 pelos filtros (ex.: as decisões de uma vara num intervalo de
-                datas). No TJSP, até 120 caracteres.
+                datas).
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
                 ``count_only=True``, com ``UserWarning``.
             **kwargs: [Filtros](../filtros.qmd#InputCJPGEsaj) de :class:`InputCJPGEsaj`.
@@ -181,8 +172,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``paginas`` (fora de ``count_only``) ou com ``auto_chunk=False``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
-            QueryTooLongError: No TJSP, quando ``pesquisa`` passa de 120
-                caracteres.
             ColetaParcialError: Quando a coleta para depois de baixar parte
                 do resultado, ou parte das páginas baixadas não pode ser lida;
                 o que foi lido vai em ``.resultado``.
@@ -198,13 +187,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
-            >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
+            >>> tjms = jus.scraper("tjms")
+            >>> df = tjms.cjpg("dano moral", paginas=range(1, 3))
             >>> # Só filtros, sem termo:
-            >>> df = tjsp.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
+            >>> df = tjms.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
             ...                data_julgamento_inicio="01/01/2024",
             ...                data_julgamento_fim="31/03/2024")
-            >>> n = tjsp.cjpg("dano moral", count_only=True)
+            >>> n = tjms.cjpg("dano moral", count_only=True)
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
@@ -256,11 +245,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Recebe os parâmetros de :meth:`cjpg`. Se o download falha depois de
         gravar alguma página, o diretório fica, e o erro leva o caminho dele
-        numa nota. No TJSP, as páginas também não trazem o que foi decidido no
-        eproc, mas o aviso disso sai só de :meth:`cjpg`.
+        numa nota.
 
         Args:
-            pesquisa: Termo livre. Default ``""``. No TJSP, até 120 caracteres.
+            pesquisa: Termo livre. Default ``""``.
             paginas: Páginas 1-based; ``None`` baixa todas.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
             **kwargs: Os filtros de :meth:`cjpg`.
