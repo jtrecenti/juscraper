@@ -148,6 +148,9 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     Reflete ``tjrn.parse.cjsg_parse_manager`` apos renomeacao canonica
     (``classe_judicial`` -> ``classe``). ``data_publicacao`` vem de
     ``dt_publicacao`` do backend Elasticsearch, convertida para ``date``.
+    ``data_julgamento`` e ``data_publicacao`` vêm vazias quando o índice não
+    tem a data: nas decisões do SAJ, ele a grava como 30/12/1899
+    (``tjrn.parse.DATA_AUSENTE``), que sai como a célula sem data.
     ``relator`` vem de ``magistrado`` (na sentenca, o juiz de 1o grau) e
     ``tipo_decisao`` de ``tipo_teor``: ``"Acórdão"``, ``"Decisão"``
     (monocratica) ou ``"Sentença"``.

@@ -74,7 +74,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
                 )
         return valor
 
-    @field_validator("secao", mode="before")
+    @field_validator("secao", mode="before", json_schema_input_type=str | None)
     @classmethod
     def _normalizar_secao(cls, valor: object) -> object:
         # Caixa, acento ("cível") e espaços não mudam a seção; ``""`` é sem filtro.

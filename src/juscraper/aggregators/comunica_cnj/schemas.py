@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ...schemas import AutoChunkMixin, PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import AutoChunkMixin, DataConvertida, PaginasMixin, RetomadaMixin, TamanhoPagina
 from ...utils.cnj import clean_cnj
 from ...utils.params import informado
 
@@ -49,8 +49,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
 
     pesquisa: str = ""
     numero_processo: str | None = None
-    data_disponibilizacao_inicio: str | None = None
-    data_disponibilizacao_fim: str | None = None
+    data_disponibilizacao_inicio: DataConvertida = None
+    data_disponibilizacao_fim: DataConvertida = None
     # Medicao ao vivo em 29/11/2026 (``texto=resolucao``, disponibilizacao em
     # 03/11/2026): com ``itensPorPagina`` de 1 a 4 a API devolve 5 itens, os mesmos
     # do pedido de 5, e pagina com 5 itens (``itensPorPagina=2&pagina=2`` trouxe

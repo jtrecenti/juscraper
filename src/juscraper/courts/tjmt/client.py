@@ -192,7 +192,9 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
                 ``CJSG_COLUMNS`` em :mod:`juscraper.courts.tjmt.parse`
                 (``processo``, ``ementa``, ``relator``, ``orgao_julgador``,
                 ``data_julgamento``, ``data_publicacao`` e outras, descritas em
-                :class:`OutputCJSGTJMT`). Datas vêm como ``datetime.date``. Busca
+                :class:`OutputCJSGTJMT`). Datas vêm como ``datetime.date``, e
+                vazias quando a API grava 01/01/0001, a data que ela põe no
+                lugar da que falta (a publicação das monocráticas sem data). Busca
                 sem resultados devolve DataFrame vazio com as mesmas colunas.
                 ``id`` vem ``0`` em decisões monocráticas antigas
                 (``origem="Proteus"``); para deduplicar, use ``uuid``,
