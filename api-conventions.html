@@ -675,6 +675,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>O filtro que aceita vários nomes aceita também um nome solto: <code>relator="Fulano"</code> vale <code>relator=["Fulano"]</code>.</li>
 <li>No filtro que aceita vários nomes, as opções que só diferem por acento, caixa ou espaços vão juntas; no que aceita um só (a <code>classe</code> do TJRR, o <code>relator</code> do TJPE), elas levantam <code>ValueError</code>, salvo quando o nome vem exatamente como uma delas. No relator do TJMG, o nome sem o sufixo do juiz de direito leva também a opção com ele (<code>"X"</code> traz <code>"X"</code> e <code>"X (JD Convocado)"</code>).</li>
 <li>O nome que não está entre as opções levanta <code>ValueError</code> (ou <code>ValidationError</code>, quando o catálogo é fixo) antes da busca, com os nomes mais parecidos; o nome que casa com mais de uma opção diferente levanta com elas.</li>
+<li>A lista de opções que o portal publica à parte (os relatores do TJBA, as listas do formulário do TJPE) é lida na primeira busca que a usa e fica guardada no raspador, sem validade: as buscas seguintes da mesma instância não a pedem de novo. Para a lista nova, crie outro raspador (<code>jus.scraper("tjba")</code>). Com <code>retomada</code>, a pasta já completa volta sem ler lista nenhuma.</li>
 </ul>
 <p>Onde o portal filtra um intervalo de datas só e um seletor diz a que data ele vale (TJRR, TRF3), <code>data_julgamento_*</code> e <code>data_publicacao_*</code> juntos levantam <code>ValidationError</code>.</p>
 </section>

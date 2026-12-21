@@ -273,6 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca acima do teto é dividida por data de publicação, da mais recente para a mais antiga, a partir de 01/02/1980 sem data inicial; a soma pode diferir do total inicial, porque o portal segue indexando. O dia que sozinho passa do teto vem até 10.000 resultados, com <code>UserWarning</code>.</p>
+<p><code>relatores</code> é conferido na lista de relatores do portal, lida na primeira busca que a usa e guardada na instância do raspador, sem validade: para a lista nova, crie outro raspador.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
