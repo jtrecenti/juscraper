@@ -31,11 +31,13 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     orgaos: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de órgão julgador, como na coluna ``orgao_julgador_id``."
     )
-    # O GraphQL compara ``relatores`` com o nome; o id devolve 0 resultados sem erro (17/12/2026).
+    # O GraphQL compara ``relatores`` com o nome exato; o id devolve 0 resultados sem erro (17/12/2026). O
+    # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome completo, em maiúsculas, como na coluna ``relator``; o nome parcial não filtra, e o id "
-        "levanta ``ValidationError``.",
+        description="Nome do relator, como na coluna ``relator``. Casa com a lista de relatores do portal sem "
+        "diferença de acento, de caixa e de espaços e vai à busca como a lista o escreve; nome fora da lista "
+        "levanta ``ValueError`` com os mais parecidos, antes da busca, e o id levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."
