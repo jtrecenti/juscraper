@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -291,7 +291,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p><code>relator</code>, <code>classe</code> e <code>assunto</code> são conferidos na lista do formulário antes da busca, sem diferença de caixa, acento e espaços: fora dela, a API responderia zero decisões sem erro. Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca que chega ao teto é dividida por data de julgamento, a partir de 01/01/1979 sem data inicial; o dia que sozinho chega ao teto vem até 10.000 decisões. Com <code>auto_chunk=False</code>, a coleta para no teto, com aviso.</p>
+<p><code>relator</code>, <code>classe</code> e <code>assunto</code> seguem a regra dos <a href="../api-conventions.html#filtros-pelo-nome-da-opcao">filtros pelo nome da opção</a>, na lista do formulário, conferida antes da busca: fora dela, a API responderia zero decisões sem erro. Com <code>paginas=None</code> e <code>auto_chunk</code>, a busca que chega ao teto é dividida por data de julgamento, a partir de 01/01/1979 sem data inicial; o dia que sozinho chega ao teto vem até 10.000 decisões. Com <code>auto_chunk=False</code>, a coleta para no teto, com aviso.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>

@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -461,7 +461,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão).</td>
+<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc, sem <code>cd_acordao</code>, sai com <code>entrada_invalida</code>, sem pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -562,7 +562,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>int</code></td>
-<td>Uma linha por acórdão, com as colunas de <code>OutputCJSGEsaj</code>; <code>int</code> com o total de resultados quando <code>count_only=True</code>. <code>data_julgamento</code> e <code>data_publicacao</code> saem vazias quando o eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.</td>
+<td>Uma linha por acórdão, com as colunas de <code>OutputCJSGEsaj</code>; <code>int</code> com o total de resultados quando <code>count_only=True</code>. <code>data_julgamento</code> e <code>data_publicacao</code> vêm em texto, como o portal as mostra (<code>DD/MM/AAAA</code>), e saem vazias quando o eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.</td>
 </tr>
 </tbody>
 </table>

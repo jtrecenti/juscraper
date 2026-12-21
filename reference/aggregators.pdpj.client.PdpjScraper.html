@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -280,7 +280,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.auth">auth</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.auth(token)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o JWT usado em todas as chamadas autenticadas.</p>
-<p>O token passa por <code>juscraper.core.auth.validar_jwt</code>, que recusa token malformado ou vencido antes do primeiro uso. O conteúdo do JWT não é logado.</p>
+<p>O token passa por <code>juscraper.core.auth.validar_jwt</code>, que, sem conferir a assinatura, recusa token malformado ou vencido antes do primeiro uso. O conteúdo do JWT não é logado.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -296,7 +296,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>token</td>
 <td><code>str</code></td>
-<td>JWT da PDPJ, sem o prefixo <code>Bearer</code>.</td>
+<td>JWT da PDPJ, sem o prefixo <code>Bearer</code>, como o que <code>auth_govbr()</code> obtém, o copiado do devtools do PDPJ logado ou o de um fluxo OAuth próprio.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -608,7 +608,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por tramitação do processo. Colunas principais: <code>processo</code> (CNJ pesquisado, dignos de dígito), <code>numero_processo</code> (formatado pela API), <code>sigla_tribunal</code>, <code>segmento_justica</code>, <code>data_atualizacao</code>, <code>detalhes</code> (dict com a resposta completa) e <code>motivo_falha</code>. A API que responde lista vazia gera uma linha com <code>status_consulta="Nao encontrado"</code>; a consulta que falha gera uma linha com <code>status_consulta</code> igual a <code>juscraper.core.failures.STATUS_CONSULTA_FALHA</code> e o motivo. O processo ausente do data lake (ver a classe) sai nessa linha, com o motivo <code>nao_encontrado</code>. A lista vazia de CNJs devolve DataFrame vazio com as colunas da linha encontrada.</td>
+<td>DataFrame com uma linha por tramitação do processo. Colunas principais: <code>processo</code> (CNJ pesquisado, só os dígitos), <code>numero_processo</code> (formatado pela API), <code>sigla_tribunal</code>, <code>segmento_justica</code>, <code>data_atualizacao</code>, <code>detalhes</code> (dict com a resposta completa) e <code>motivo_falha</code>. A API que responde lista vazia gera uma linha com <code>status_consulta="Nao encontrado"</code>; a consulta que falha gera uma linha com <code>status_consulta</code> igual a <code>juscraper.core.failures.STATUS_CONSULTA_FALHA</code> e o motivo. O processo ausente do data lake (ver a classe) sai nessa linha, com o motivo <code>nao_encontrado</code>. A lista vazia de CNJs devolve DataFrame vazio com as colunas da linha encontrada.</td>
 </tr>
 </tbody>
 </table>
@@ -704,7 +704,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code> e os metadados do documento. Sem documento, sai vazio com as mesmas colunas.</td>
+<td>Uma linha por documento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, os metadados do documento e <code>_raw</code>, com o item completo da resposta. Sem documento, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -790,7 +790,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por documento. Inclui colunas <code>texto</code> e <code>binario</code> (quando solicitados), <code>None</code> nos documentos cujo download falhou, e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as mesmas colunas.</td>
+<td>DataFrame com uma linha por documento. Inclui <code>processo</code>, que liga a linha à tabela de origem, <code>texto</code> e <code>binario</code> (quando solicitados), <code>None</code> nos documentos cujo download falhou, e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -998,7 +998,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por movimento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>sequencia</code>, <code>data_hora</code>, <code>descricao</code> e o tipo do movimento. Sem movimento, sai vazio com as mesmas colunas.</td>
+<td>Uma linha por movimento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>sequencia</code>, <code>data_hora</code>, <code>descricao</code>, o tipo do movimento e <code>_raw</code>, com o item completo da resposta. Sem movimento, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1057,7 +1057,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por parte, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>polo</code>, <code>tipo_parte</code>, <code>nome</code> e o documento principal da parte. Sem parte, sai vazio com as mesmas colunas.</td>
+<td>Uma linha por parte, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>polo</code>, <code>tipo_parte</code>, <code>nome</code>, o documento principal da parte e <code>_raw</code>, com o item completo da resposta. Sem parte, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1117,7 +1117,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo. O 404 com “Não foram encontrados registros” encerra a busca. Sem resultados, o DataFrame mantém as colunas.</td>
+<td>Uma linha por processo, com <code>_raw</code> guardando o item completo da resposta. O 404 com “Não foram encontrados registros” encerra a busca. Sem resultados, o DataFrame mantém as colunas.</td>
 </tr>
 </tbody>
 </table>

@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -247,7 +247,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.auth">auth</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth(token, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o token JWT para autenticação e o decodifica para verificação.</p>
-<p>Um token recusado não muda o estado: o token anterior, se havia, continua em <code>token</code> e no header.</p>
+<p>A decodificação não confere a assinatura: só o formato e a validade. Um token recusado não muda o estado: o token anterior, se havia, continua em <code>token</code> e no header.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -263,7 +263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>token</td>
 <td><code>str</code></td>
-<td>JWT da PDPJ, como o que <code>auth_govbr()</code> obtém.</td>
+<td>JWT da PDPJ, como o que <code>auth_govbr()</code> obtém ou o copiado do devtools do navegador logado no PJe.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -467,7 +467,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só o que falta ou falhou por motivo passageiro; a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputCPOPGJusBR">Filtros</a> de <code>InputCPOPGJusBR</code>. Com <code>retomada</code>, cada CNJ vai para a pasta assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só o que falta ou falhou por motivo passageiro; a tabela devolvida é a da pasta.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -487,7 +487,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo encontrado (ou por CNJ, quando a consulta falha ou não acha o processo), com <code>processo_pesquisado</code> na primeira coluna, <code>status_consulta</code>, <code>motivo_falha</code> e os detalhes do processo. Sem nenhuma linha, um DataFrame vazio com <code>processo</code> e <code>motivo_falha</code>, as colunas que toda linha traz.</td>
+<td>Uma linha por processo encontrado (ou por CNJ, quando a consulta falha ou não acha o processo), com <code>processo_pesquisado</code> na primeira coluna, <code>status_consulta</code>, <code>motivo_falha</code> e os detalhes do processo. <code>processo</code> sai <code>None</code> na linha <code>entrada_invalida</code> da célula vazia. Sem nenhuma linha, um DataFrame vazio com <code>processo</code> e <code>motivo_falha</code>, as colunas que toda linha traz.</td>
 </tr>
 </tbody>
 </table>
@@ -586,7 +586,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada processo, com os documentos dele, vai para ela assim que baixado, e repetir a chamada com a mesma tabela e a mesma pasta baixa só o que falta ou falhou por motivo passageiro; a tabela devolvida é a da pasta. Outra tabela levanta <code>PastaRecusadaError</code>. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><a href="../filtros.html#InputDownloadDocumentsJusBR">Filtros</a> de <code>InputDownloadDocumentsJusBR</code>. Com <code>retomada</code>, cada processo, com os documentos dele, vai para a pasta assim que baixado, e repetir a chamada com a mesma tabela e a mesma pasta baixa só o que falta ou falhou por motivo passageiro; a tabela devolvida é a da pasta. Outra tabela levanta <code>PastaRecusadaError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -649,7 +649,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, com metadados, texto limpo, respostas brutas disponíveis e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as colunas fixas da saída.</td>
+<td>Uma linha por documento, com <code>numero_processo</code>, que a liga ao processo de <code>base_df</code>, metadados (id, tipo, data, URL), texto limpo, respostas brutas disponíveis e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as colunas fixas da saída.</td>
 </tr>
 </tbody>
 </table>
@@ -661,10 +661,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> processos <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> docs <span class="op">=</span> jusbr.download_documents(processos, max_docs_per_process<span class="op">=</span><span class="dv">5</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also-1" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
-<p><code>InputDownloadDocumentsJusBR</code> — schema pydantic e fonte da verdade dos parâmetros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.set_download_path" class="level3">

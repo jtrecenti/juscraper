@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -629,7 +629,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão e modal, na ordem da entrada, com <code>texto</code> (sem HTML, um item por linha), <code>html</code>, <code>vazio</code> e <code>motivo_falha</code>: <code>nao_encontrado</code>, <code>entrada_invalida</code>, <code>resposta_inesperada</code>, <code>bloqueio_anti_bot</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>. As falhas saem num <code>UserWarning</code> ao fim.</td>
+<td>Uma linha por acórdão e modal (<code>tipo</code>), na ordem da entrada, com <code>id_documento</code> como veio, <code>texto</code> (sem HTML, um item por linha), <code>html</code> (o fragmento bruto), <code>vazio</code> (<code>None</code> na falha) e <code>motivo_falha</code>: <code>nao_encontrado</code>, <code>entrada_invalida</code>, <code>resposta_inesperada</code>, <code>bloqueio_anti_bot</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>. As falhas saem num <code>UserWarning</code> ao fim.</td>
 </tr>
 </tbody>
 </table>
@@ -728,7 +728,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, do julgamento mais recente ao mais antigo. <code>url_inteiro_teor</code> vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>, e <code>modais</code> lista os modais do acórdão, que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_modais"><code>baixar_modais</code></a> baixa. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
+<td>Uma linha por documento, do julgamento mais recente ao mais antigo. <code>processo</code>, <code>classe</code>, <code>relator</code> e <code>data_julgamento</code> vêm em todo documento; as demais colunas ficam vazias quando o portal não as publica. <code>url_inteiro_teor</code> vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>, e <code>modais</code> lista os modais do acórdão, que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_modais"><code>baixar_modais</code></a> baixa. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -922,7 +922,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo, da autuação mais recente à mais antiga, com a capa, <code>assunto</code>, <code>partes</code>, <code>representantes</code> e <code>feitos_relacionados</code> em listas, e o rótulo novo da capa em <code>outros_campos</code>. <code>id_processo</code> (processos em papel) vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes"><code>movimentacoes</code></a>. O mesmo número aparece em classes e órgãos diferentes: a chave é <code>processo</code>, <code>classe</code> e <code>orgao</code>. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
+<td>Uma linha por processo, da autuação mais recente à mais antiga, com a capa, <code>assunto</code>, <code>partes</code>, <code>representantes</code> e <code>feitos_relacionados</code> em listas, e o rótulo novo da capa em <code>outros_campos</code>. <code>processo</code>, <code>classe</code>, <code>orgao</code>, <code>meio</code> e <code>situacao</code> vêm em todo processo; o resto da capa, só quando o portal o publica (<code>relator</code> e <code>revisor</code> nos do STM, <code>juiz</code> e <code>conselho</code> nos das Auditorias, <code>data_autuacao</code> nos eletrônicos e em parte dos em papel). <code>id_processo</code> (processos em papel) vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes"><code>movimentacoes</code></a>. O mesmo número aparece em classes e órgãos diferentes: a chave é <code>processo</code>, <code>classe</code> e <code>orgao</code>. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1053,7 +1053,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td><a href="../filtros.html#InputListarSessoesSTM">Filtros</a> de <code>InputListarSessoesSTM</code>. As datas recortam a data da sessão, e o lado que falta fica aberto.</td>
+<td><a href="../filtros.html#InputListarSessoesSTM">Filtros</a> de <code>InputListarSessoesSTM</code>. As datas recortam a data da sessão, e o lado que falta fica aberto (sem data, todas as sessões).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -1097,7 +1097,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por sessão; <code>id_sessao</code> vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>, <code>hora_inicio</code> é nula na sessão que não começou, e as chaves do eproc sem coluna própria vão para <code>outros_campos</code>. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
+<td>Uma linha por sessão; <code>id_sessao</code> vai para <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>, <code>hora_inicio</code> é nula na sessão que não começou, <code>url_pauta</code> e <code>url_ata</code> são os relatórios do eproc, nulos quando ele não os publica, e as chaves do eproc sem coluna própria vão para <code>outros_campos</code>. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1267,7 +1267,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por movimentação; <code>ordem</code> 1 é a mais recente. O processo sem movimentação sai numa linha com <code>vazio=True</code>, e o que falhou, com <code>motivo_falha</code>, num <code>UserWarning</code> ao fim.</td>
+<td>Uma linha por movimentação; <code>ordem</code> 1 é a mais recente, <code>complemento</code> traz as quebras de linha do portal, e <code>url_documento</code>, o PDF anexado à movimentação, quando há. O processo sem movimentação sai numa linha com <code>vazio=True</code>, e o que falhou, com <code>motivo_falha</code>, num <code>UserWarning</code> ao fim; nessas linhas, <code>ordem</code> e <code>data</code> saem nulos.</td>
 </tr>
 </tbody>
 </table>
@@ -1433,7 +1433,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo pautado, na ordem da pauta; <code>sigilo</code> é o nível de sigilo no eproc (0 sem sigilo). A sessão cuja consulta falhou sai numa linha com <code>motivo_falha</code>, num <code>UserWarning</code>.</td>
+<td>Uma linha por processo pautado, na ordem da pauta (<code>ordem</code> é a posição); <code>processo</code> sai no formato CNJ com máscara, e <code>sigilo</code> é o nível de sigilo no eproc (0 sem sigilo). A sessão cuja consulta falhou sai numa linha com <code>motivo_falha</code> e os demais campos nulos, num <code>UserWarning</code>.</td>
 </tr>
 </tbody>
 </table>

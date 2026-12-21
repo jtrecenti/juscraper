@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -627,7 +627,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão).</td>
+<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc, sem <code>cd_acordao</code>, sai com <code>entrada_invalida</code>, sem pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -917,7 +917,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>As linhas de entrada com <code>caminho_sentenca</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code>, <code>resposta_inesperada</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão).</td>
+<td>As linhas de entrada com <code>caminho_sentenca</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code>, <code>resposta_inesperada</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc, sem os códigos do eSAJ, sai com <code>entrada_invalida</code>, sem pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -1033,7 +1033,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>int</code></td>
-<td>Uma linha por decisão (colunas de <code>OutputCJPGTJSP</code> — <code>id_processo</code>, <code>classe</code>, <code>relator</code>, <code>vara</code> e <code>decisao</code> nas duas fontes; <code>cd_processo</code>, <code>assunto</code>, <code>comarca</code>, <code>foro</code> e <code>data_disponibilizacao</code> nas do eSAJ; <code>id_jurisprudencia</code>, <code>tipo_documento</code>, <code>data_julgamento</code> e <code>data_publicacao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>. A <code>data_disponibilizacao</code> que o eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.</td>
+<td>Uma linha por decisão (colunas de <code>OutputCJPGTJSP</code> — <code>id_processo</code>, <code>classe</code>, <code>relator</code>, <code>vara</code> e <code>decisao</code> nas duas fontes; <code>cd_processo</code>, <code>assunto</code>, <code>comarca</code>, <code>foro</code> e <code>data_disponibilizacao</code> nas do eSAJ; <code>id_jurisprudencia</code>, <code>tipo_documento</code>, <code>data_julgamento</code> e <code>data_publicacao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>. Nas linhas do eproc, <code>vara</code> é o órgão julgador e <code>relator</code>, o magistrado, como no eSAJ. A <code>data_disponibilizacao</code> que o eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.</td>
 </tr>
 </tbody>
 </table>
@@ -1263,7 +1263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>int</code></td>
-<td>Uma linha por decisão (colunas de <code>OutputCJSGTJSP</code> — <code>processo</code>, <code>ementa</code>, <code>data_julgamento</code>, <code>relator</code>, <code>orgao_julgador</code>, mais <code>cd_acordao</code> e <code>classe_assunto</code> nas linhas do eSAJ e <code>id_jurisprudencia</code>, <code>classe</code>, <code>tipo_documento</code>, <code>relator_para_acordao</code> e <code>decisao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>. A data que o eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.</td>
+<td>Uma linha por decisão (colunas de <code>OutputCJSGTJSP</code> — <code>processo</code>, <code>ementa</code>, <code>data_julgamento</code>, <code>relator</code>, <code>orgao_julgador</code>, mais <code>cd_acordao</code> e <code>classe_assunto</code> nas linhas do eSAJ e <code>id_jurisprudencia</code>, <code>classe</code>, <code>tipo_documento</code>, <code>relator_para_acordao</code> e <code>decisao</code> nas do eproc), com <code>fonte</code> dizendo de onde veio cada linha; <code>int</code> com o total de resultados quando <code>count_only=True</code>. Nas linhas do eproc, <code>processo</code> é o CNJ sem o sufixo <code>/TJSP</code>, <code>classe</code>, o nome da classe sem a sigla, e <code>tipo_documento</code>, <code>"Acórdão"</code> ou <code>"Decisão monocrática"</code>. A data que o eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.</td>
 </tr>
 </tbody>
 </table>

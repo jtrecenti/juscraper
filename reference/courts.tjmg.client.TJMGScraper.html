@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -283,7 +283,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Em <code>orgao_julgador</code>, <code>relator</code>, <code>classe</code> e <code>assunto</code>, o nome casa sem diferença de acento, caixa e espaços; fora do formulário, ou último nível de assunto ambíguo, levanta <code>ValueError</code> com os nomes mais parecidos, antes do captcha.</p>
+<p><code>orgao_julgador</code>, <code>relator</code>, <code>classe</code> e <code>assunto</code> seguem a regra dos <a href="../api-conventions.html#filtros-pelo-nome-da-opcao">filtros pelo nome da opção</a>, conferida antes do captcha; o último nível de assunto que se repete na árvore também levanta <code>ValueError</code>.</p>
 <p>O portal recusa a busca com mais de 5.000 resultados (“muitos resultados”), salvo a categorizada. Com <code>paginas=None</code> e <code>auto_chunk</code>, ela vira janelas de data de julgamento de até 5.000 resultados, da mais recente para a mais antiga (sem data, de 01/01/1990 até hoje), com <code>UserWarning</code> na primeira divisão; a ordem de <code>order_by</code> vale dentro de cada janela. O dia que sozinho passa de 5.000 não é baixado, também com aviso. Cada <code>retomada</code> abre a sessão do captcha e pede a página 1.</p>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
@@ -359,7 +359,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto.</td>
+<td>Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto; <code>processo_interno</code>, <code>proc_ano</code> e <code>proc_numero</code> são números do sistema interno do TJMG.</td>
 </tr>
 </tbody>
 </table>
@@ -613,7 +613,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por recurso; <code>partes</code> é uma lista de dicts com <code>advogados</code>. O número sem recurso sai numa linha só com <code>id_cnj</code> e <code>motivo_falha</code> (<code>MOTIVOS_FALHA</code>). Recurso com <code>partes=None</code> e <code>motivo_falha</code> teve a página de partes falhando; sem motivo, está em segredo de justiça.</td>
+<td>Uma linha por recurso; <code>partes</code> é uma lista de dicts com <code>tipo</code>, <code>nome</code>, <code>baixa</code> e <code>advogados</code>, e cada advogado, um dict com <code>oab</code> (<code>None</code> quando ausente) e <code>nome</code>. O número sem recurso sai numa linha só com <code>id_cnj</code> e <code>motivo_falha</code> (<code>MOTIVOS_FALHA</code>). Recurso com <code>partes=None</code> e <code>motivo_falha</code> teve a página de partes falhando; sem motivo, está em segredo de justiça (<code>segredo_justica=True</code>).</td>
 </tr>
 </tbody>
 </table>
