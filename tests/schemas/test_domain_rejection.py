@@ -165,7 +165,7 @@ _PARAMETRIZA_CAMPO_DE_TAMANHO = pytest.mark.parametrize(
 )
 
 
-#: O ``BeforeValidator`` de ``InteiroSemBool`` (``Annotated[int, BeforeValidator(...)]``).
+#: A recusa de ``bool`` de ``InteiroSemBool`` e ``TamanhoPagina``.
 _VALIDADOR_SEM_BOOL = get_args(InteiroSemBool)[1]
 
 
