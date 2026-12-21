@@ -23,6 +23,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.download import PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
@@ -31,6 +32,8 @@ GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "122903", "0"
 RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
 SEM_CASCHECKED = ("tjms", "acordao/getarquivo_sem_caschecked.html")
+DIAGNOSTICO_RECAPTCHA = PAGINAS_NO_LUGAR_DO_PDF[b'class="g-recaptcha"']
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[b"casChecked=true"]
 
 
 def _cjsg():
@@ -82,7 +85,7 @@ def test_baixar_acordao_recusa_pagina_de_captcha(tjms, tmp_path):
         tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
-    assert "pediu um reCAPTCHA" in str(erro.value)
+    assert DIAGNOSTICO_RECAPTCHA in str(erro.value)
     assert "Consulta de Jurisprudência" not in str(erro.value)  # o título da página engana
     assert not list(tmp_path.rglob("*.pdf"))
 
@@ -96,12 +99,10 @@ def test_baixar_acordao_diz_que_o_esaj_desviou_para_o_login_do_cas(tjms, tmp_pat
         tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
-    assert str(erro.value).startswith(
+    assert str(erro.value) == (
         f"Documento {CD_ACORDAO}: getArquivo.do respondeu 'text/html;charset=UTF-8' sem PDF: "
-        "o eSAJ desviou para a conferência de login do CAS"
+        f"{DIAGNOSTICO_CAS}; nada foi gravado."
     )
-    assert "casChecked=true" in str(erro.value)
-    assert "Nodo" not in str(erro.value)
     assert not list(tmp_path.rglob("*.pdf"))
 
 

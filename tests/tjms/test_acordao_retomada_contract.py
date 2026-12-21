@@ -18,7 +18,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from tests._amostras_de_falha import levantar
 from tests._helpers import PDF_FALSO, LoteRetomavel, load_sample_bytes
-from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _cjsg
+from tests.tjms.test_acordao_contract import CD_FORO, DIAGNOSTICO_RECAPTCHA, GET_ARQUIVO, RECAPTCHA, _cjsg
 
 
 def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
@@ -84,7 +84,7 @@ def test_falha_definitiva_fica_e_a_passageira_e_pedida_de_novo(tjms, cjsg, tmp_p
     with pytest.warns(UserWarning, match="entrada_invalida"):
         primeira = tjms.baixar_acordaos(cjsg, retomada=pasta)
     assert primeira["motivo_falha"].tolist() == [None, "entrada_invalida", "conexao", "nao_pdf"]
-    assert "pediu um reCAPTCHA" in caplog.text  # o aviso traz só o motivo; o log, a mensagem
+    assert DIAGNOSTICO_RECAPTCHA in caplog.text  # o aviso traz só o motivo; o log, a mensagem
 
     responses.reset()
     _registrar(codigos[2])

@@ -14,9 +14,12 @@ import re
 import stat
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
+from juscraper.core.exceptions import TRECHO_DO_CORPO
 from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo, ErroQueEncerra
+from juscraper.core.html import decodificar_html
+from juscraper.core.parse_utils import clean_html
 
 if TYPE_CHECKING:
     import requests
@@ -25,61 +28,55 @@ INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
 
 
-class PaginaNoLugarDoPdf(NamedTuple):
-    """Página conhecida que um portal serve no lugar do PDF, reconhecida pela ``marca`` no corpo."""
-
-    marca: bytes
-    diagnostico: str
-    """O que a página é e o que fazer, para a mensagem do erro."""
-
-
-PAGINAS_NO_LUGAR_DO_PDF: tuple[PaginaNoLugarDoPdf, ...] = (
-    # TJSP e TJMS, cjsg/getArquivo.do sem casChecked (#714, #1114).
-    PaginaNoLugarDoPdf(
-        b"sajcas/verificarLogin.js",
-        "o eSAJ desviou para a conferência de login do CAS (página com sajcas/verificarLogin.js), "
-        "que manda quem não está logado de volta à mesma URL com casChecked=true. O juscraper já pede "
-        "o cjsg/getArquivo.do com esse parâmetro: se ele deixou de valer, ou se esta rota passou a "
-        "pedir a conferência, pedir de novo traz a mesma página; atualize o juscraper ou abra uma "
-        "issue com o código do documento",
+PAGINAS_NO_LUGAR_DO_PDF: dict[bytes, str] = {
+    # TJSP e TJMS, cjsg/getArquivo.do sem casChecked (#714, #1114). A página carrega
+    # sajcas/verificarLogin.js, mas o cabeçalho de toda página do eSAJ também: a marca é o
+    # link de volta, que só ela traz.
+    b"casChecked=true": (
+        "o eSAJ desviou para a conferência de login do CAS (sajcas/verificarLogin.js), que manda "
+        "quem não está logado de volta à mesma URL com casChecked=true. Se o pedido já levava esse "
+        "parâmetro (o juscraper o manda no cjsg/getArquivo.do), ele deixou de valer; se não levava, "
+        "esta rota passou a pedir a conferência. Pedir de novo traz a mesma página: atualize o "
+        "juscraper ou abra uma issue com o código do documento"
     ),
     # TJAC, cjsg/getArquivo.do (tests/fixtures/capture/tjac.py).
-    PaginaNoLugarDoPdf(
-        b'class="g-recaptcha"',
+    b'class="g-recaptcha"': (
         "o portal pediu um reCAPTCHA (página com o widget g-recaptcha), que o juscraper não resolve; "
-        "tente mais tarde ou abra o documento no navegador",
+        "tente mais tarde ou abra o documento no navegador"
     ),
-)
-"""As páginas que :func:`mensagem_sem_pdf` reconhece; cada uma tem sample real em ``tests/core/test_download.py``."""
+}
+"""Marca no corpo e diagnóstico (o que a página é e o que fazer) das páginas que um portal serve no lugar do PDF.
+
+:func:`mensagem_sem_pdf` as reconhece; cada uma tem sample real em ``tests/core/test_download.py``.
+"""
 
 _TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _COMENTARIOS_INICIAIS = re.compile(r"^(?:\s*<!--.*?-->)+", re.DOTALL)
 
 
-def mensagem_sem_pdf(origem: str, resposta: requests.Response, limite: int = 60) -> str:
+def mensagem_sem_pdf(origem: str, resposta: requests.Response) -> str:
     """A mensagem do erro de resposta sem PDF, que diz o que veio no lugar dele.
 
     A página conhecida (:data:`PAGINAS_NO_LUGAR_DO_PDF`) sai com o diagnóstico
-    dela. As outras, com o ``<title>`` ou, sem título, os primeiros ``limite``
-    caracteres do corpo, sem os comentários HTML iniciais (o ``<!-- Nodo 5 -->``
-    do eSAJ) e com os espaços juntados.
+    dela. As outras, com o ``<title>`` ou, sem título, o começo do corpo, sem os
+    comentários HTML iniciais (o ``<!-- Nodo 5 -->`` do eSAJ), com os espaços
+    juntados e cortado em :data:`~juscraper.core.exceptions.TRECHO_DO_CORPO`
+    caracteres.
 
     Args:
         origem: Quem respondeu, no começo da mensagem (``"getArquivo.do"``, ``"o TSE"``).
         resposta: A resposta sem PDF.
-        limite: Quantos caracteres do corpo mostrar quando a página não tem título.
     """
     tipo = resposta.headers.get("Content-Type")
-    for pagina in PAGINAS_NO_LUGAR_DO_PDF:
-        if pagina.marca in resposta.content:
-            return f"{origem} respondeu {tipo!r} sem PDF: {pagina.diagnostico}; nada foi gravado."
-    inicio = resposta.content[:4096].decode("utf-8", "replace")
+    for marca, diagnostico in PAGINAS_NO_LUGAR_DO_PDF.items():
+        if marca in resposta.content:
+            return f"{origem} respondeu {tipo!r} sem PDF: {diagnostico}; nada foi gravado."
+    inicio = decodificar_html(resposta.content)[:4096]
     titulo = _TITULO.search(inicio)
-    if titulo:
-        descricao = " ".join(titulo.group(1).split())
-    else:
-        descricao = " ".join(_COMENTARIOS_INICIAIS.sub("", inicio).split())[:limite]
-    return f"{origem} respondeu {tipo!r} sem PDF ({descricao!r}); nada foi gravado."
+    descricao = clean_html(titulo.group(1)) if titulo else ""
+    if not descricao:  # sem título, ou com o título vazio
+        descricao = " ".join(_COMENTARIOS_INICIAIS.sub("", inicio).split())
+    return f"{origem} respondeu {tipo!r} sem PDF ({descricao[:TRECHO_DO_CORPO]!r}); nada foi gravado."
 
 
 def tem_cabecalho_pdf(conteudo: bytes, inicio: int = 0) -> bool:

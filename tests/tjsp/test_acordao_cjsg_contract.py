@@ -22,6 +22,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.download import PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
@@ -29,6 +30,7 @@ from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 GET_ARQUIVO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "20401626", "0"
 SEM_CASCHECKED = ("tjsp", "acordao/getarquivo_sem_caschecked.html")
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[b"casChecked=true"]
 
 
 def _cjsg():
@@ -79,8 +81,7 @@ def test_baixar_acordao_recusa_a_pagina_do_cas(tjsp, tmp_path):
         tjsp.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
-    assert "desviou para a conferência de login do CAS" in str(erro.value)
-    assert "casChecked=true" in str(erro.value)
+    assert DIAGNOSTICO_CAS in str(erro.value)
     assert "Nodo" not in str(erro.value)
     assert not list(tmp_path.rglob("*.pdf"))
 
@@ -96,7 +97,7 @@ def test_baixar_acordaos_le_cd_acordao_e_cd_foro_de_cada_linha(tjsp, tmp_path, c
     with pytest.warns(UserWarning, match=f"{segundo.processo}: nao_pdf"):
         resultado = tjsp.baixar_acordaos(cjsg)
 
-    assert "desviou para a conferência de login do CAS" in caplog.text  # o aviso traz só o motivo; o log, a mensagem
+    assert DIAGNOSTICO_CAS in caplog.text  # o aviso traz só o motivo; o log, a mensagem
 
     assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"), None]
     assert resultado["motivo_falha"].tolist() == [None, "nao_pdf"]

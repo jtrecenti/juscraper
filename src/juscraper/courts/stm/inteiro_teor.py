@@ -99,4 +99,4 @@ def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:
     """
     if tem_cabecalho_pdf(resposta.content):
         return resposta.content
-    raise InteiroTeorIndisponivelError(url, mensagem_sem_pdf("o STM", resposta, limite=200))
+    raise InteiroTeorIndisponivelError(url, mensagem_sem_pdf("o STM", resposta))

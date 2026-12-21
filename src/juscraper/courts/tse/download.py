@@ -177,4 +177,4 @@ def pdf_da_resposta(resposta: requests.Response, codigo_decisao: str) -> bytes:
             f"o TSE recusou o pedido por excesso de requisições ({inicio!r}). "
             f"Espere ao menos {INTERVALO_INTEIRO_TEOR:.0f} s e peça de novo.",
         )
-    raise InteiroTeorIndisponivelError(codigo_decisao, mensagem_sem_pdf("o TSE", resposta, limite=300))
+    raise InteiroTeorIndisponivelError(codigo_decisao, mensagem_sem_pdf("o TSE", resposta))
