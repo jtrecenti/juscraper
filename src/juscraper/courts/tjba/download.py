@@ -7,7 +7,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import DICA_DA_LISTA_GUARDADA, CatalogosLidos, Opcao, Opcoes
+from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -101,8 +101,7 @@ def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
         rotulo="TJBA cjsg",
         filtro="relatores",
         onde="na lista de relatores do portal",
-        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela. "
-        + DICA_DA_LISTA_GUARDADA,
+        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
     )
 
 
@@ -212,10 +211,6 @@ def cjsg_download(
 
     Returns:
         As respostas GraphQL, uma por página.
-
-    Com ``relatores``, a lista de relatores é lida antes do primeiro pedido da
-    busca (:func:`conferir_relatores`); com ``retomada`` numa pasta já
-    completa, que não pede página, ela não é lida.
 
     Raises:
         ValueError: Um nome de ``relatores`` fora da lista de relatores do

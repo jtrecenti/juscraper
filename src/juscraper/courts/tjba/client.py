@@ -1,5 +1,6 @@
 """Raspador do Tribunal de Justiça do Estado da Bahia (TJBA)."""
 
+import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
@@ -9,7 +10,6 @@ import pandas as pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
 from juscraper.utils.opcoes import CatalogosLidos
-from juscraper.utils.pagination import Retomada
 
 from .download import cjsg_download
 from .parse import cjsg_parse
@@ -41,16 +41,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
-        self._catalogos = CatalogosLidos()
-
-    def _baixar_cjsg(self, inp: InputCJSGTJBA, retomada: Retomada | None) -> list:
-        return self._cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-            catalogos=self._catalogos,
-        )
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.

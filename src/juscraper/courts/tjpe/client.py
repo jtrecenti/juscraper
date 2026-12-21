@@ -1,6 +1,7 @@
 """Raspador do Tribunal de Justiça de Pernambuco (TJPE)."""
 
 
+import functools
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
@@ -12,7 +13,7 @@ from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
 from juscraper.utils.opcoes import CatalogosLidos
-from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
@@ -73,16 +74,8 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
         )
         super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
-        self._catalogos = CatalogosLidos()
-
-    def _baixar_cjsg(self, inp: InputCJSGTJPE, retomada: Retomada | None) -> list:
-        return self._cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-            catalogos=self._catalogos,
-        )
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     # ``sleep_time`` e a pasta de download ficam só na consulta pública: mudados
     # depois da construção (``tjpe.sleep_time = 0``, ``set_download_path``),

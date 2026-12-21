@@ -17,7 +17,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import DICA_DA_LISTA_GUARDADA, CatalogosLidos, Opcao, Opcoes
+from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
 
@@ -242,8 +242,7 @@ def _ler_catalogo(request_fn: RequestFn, filtro: str, url: str, campo: str, nome
         filtro=filtro,
         onde=f"na lista de {nome} do formulário ({url})",
         dica=("O valor é o código CNJ, como na lista. " if campo == "codigo" else "")
-        + "A API responde zero decisões, sem erro, para valor fora dela. "
-        + DICA_DA_LISTA_GUARDADA,
+        + "A API responde zero decisões, sem erro, para valor fora dela.",
     )
 
 
@@ -293,10 +292,6 @@ def cjsg_download(
             pasta e o retorno é vazio.
         catalogos: As listas do formulário já lidas pela instância do
             raspador; com ``None``, as listas são lidas nesta busca.
-
-    Com ``relator``, ``classe`` ou ``assunto``, a lista do filtro é lida
-    antes do primeiro pedido da busca (:func:`conferir_filtros_no_catalogo`);
-    com ``retomada`` numa pasta já completa, que não pede página, ela não é lida.
 
     Returns:
         Uma página por requisição (:func:`pagina_da_resposta`).

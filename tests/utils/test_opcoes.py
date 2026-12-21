@@ -153,5 +153,7 @@ def test_catalogos_lidos_le_cada_lista_uma_vez_e_nao_guarda_a_falha():
     relatores = catalogos.ler("relator", lambda: ler("relator"))
 
     assert catalogos.ler("relator", lambda: ler("relator")) is relatores
+    with pytest.raises(ValueError, match="crie outro raspador"):  # a lista guardada pode estar velha
+        relatores.valor("Novo Relator")
     assert catalogos.ler("classe", lambda: ler("classe")).valor("classe") == "classe"
     assert lidas == ["relator", "relator", "classe"]
