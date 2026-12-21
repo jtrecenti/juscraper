@@ -82,8 +82,7 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
         Args:
             pesquisa: Termo livre, buscado na ementa.
             paginas: Páginas 1-based, de 10 resultados; ``None`` baixa todas. O
-                portal entrega só os 10.000 primeiros resultados: a página além
-                da 1000 levanta ``ValueError`` antes da requisição.
+                portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
         O backend aplica ``data_julgamento_*`` a uma data interna de
@@ -99,7 +98,7 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
                 perfil ``"cjsg"``, ou JSON que não é objeto.
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
-            ValueError: Página além da 1000.
+            ValueError: Página além da 1000, antes da requisição.
             ColetaParcialError: Falha depois de outra página baixada;
                 ``resultado`` traz o que foi baixado, com o mesmo refiltro por
                 data, e a mensagem, as páginas ou o intervalo que faltam.

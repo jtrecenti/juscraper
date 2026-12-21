@@ -12,12 +12,7 @@ IdOrigem = Literal["8", "2", "8,2"]
 
 
 class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPB.
-
-    O backend não filtra por data de publicação, e ``data_julgamento_*`` age
-    sobre uma data interna de disponibilização; :meth:`TJPBScraper.cjsg` refiltra
-    pela data de julgamento.
-    """
+    """Filtros do ``cjsg`` do TJPB."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

@@ -68,8 +68,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         Args:
             pesquisa: Termo de busca.
             paginas: Páginas 1-based; ``None`` baixa todas. O portal entrega só
-                os 10.000 primeiros resultados: a página além desse teto levanta
-                ``ValueError`` antes da requisição.
+                os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJBA) de :class:`InputCJSGTJBA`.
 
         Com ``paginas=None`` e ``auto_chunk``, a busca acima do teto é dividida
@@ -80,8 +79,9 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValidationError: Filtro inválido, inclusive o id em ``relatores``.
-            ValueError: Página além do teto, ou erro na resposta da API GraphQL.
+            ValidationError: Filtro inválido.
+            ValueError: Página além do teto de 10.000 resultados, antes da
+                requisição, ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
             PaginaInesperadaError: Primeira página sem ``itemCount``, ou página

@@ -53,20 +53,18 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
         ``relator`` e ``classe`` casam com o formulário sem diferença de
-        acento, caixa e espaços; o nome fora dele levanta ``ValueError`` com os
-        mais parecidos. O portal tem um intervalo de datas só:
-        ``data_julgamento_*`` e ``data_publicacao_*`` não vão juntos.
+        acento, caixa e espaços; o portal tem um intervalo de datas só.
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValueError: ``relator`` ou ``classe`` fora do formulário, ou
-                ``classe`` que casa com mais de uma opção.
+            ValueError: ``relator`` ou ``classe`` fora do formulário, com os mais
+                parecidos na mensagem, ou ``classe`` que casa com mais de uma opção.
             PaginaInesperadaError: O servidor não confirma os relatores, a busca
                 não volta a página de resultados, ou, além da página 1, a tabela
                 ou o paginador faltam, a sessão JSF expirou ou a página vem
                 vazia ou repetida.
-            ValidationError: Filtro inválido, ou datas de julgamento e de
-                publicação juntas.
+            ValidationError: Filtro inválido, ou ``data_julgamento_*`` e
+                ``data_publicacao_*`` juntas.
 
         Returns:
             Acórdãos e monocráticas juntos; ``tipo_decisao`` diz de que tabela

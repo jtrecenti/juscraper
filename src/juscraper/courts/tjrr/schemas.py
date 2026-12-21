@@ -23,16 +23,12 @@ _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 
 class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRR.
-
-    O portal tem um intervalo de datas só: ``data_julgamento_*`` e
-    ``data_publicacao_*`` juntos levantam ``ValidationError``.
-    """
+    """Filtros do ``cjsg`` do TJRR."""
 
     relator: NomeOuLista = Field(
         default=None,
-        description='Nome regimental, como na coluna ``relator`` (``"ALMIRO PADILHA"``), ou lista deles; vale '
-        "para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
+        description='Nome regimental, como na coluna ``relator`` (``"ALMIRO PADILHA"``); vale para as listas '
+        "de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
     )
     orgao_julgador: Annotated[list | None, SemItemVazio] = Field(
         default=None, description='Códigos do órgão, como ``["PRIMEIRA_TURMA_CIVEL"]``.'

@@ -48,9 +48,8 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None`` baixa todas. O portal só entrega
-                os 10.000 primeiros resultados (1.000 páginas): a página além da
-                1.000 levanta ``ValueError`` antes da requisição.
+            paginas: Páginas 1-based, de 10 decisões; ``None`` baixa todas. O
+                portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRO) de :class:`InputCJSGTJRO`.
 
         Com ``paginas=None`` e ``auto_chunk``, a busca com mais de 10.000
@@ -70,6 +69,7 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
+            ValueError: Página além da 1.000, antes da requisição.
             ColetaParcialError: Falha depois de outra página baixada, também na
                 divisão por data; ``.resultado`` traz o que foi baixado, e a
                 mensagem, o intervalo ou as páginas que faltam.

@@ -53,16 +53,13 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 qualquer uma delas; para exigir todas, ligue-as com ``E``
                 (``"furto E roubo"``).
             paginas: Páginas 1-based, de 25 decisões; ``None`` baixa todas. O
-                portal entrega só os 10.000 primeiros resultados: a página além
-                da 400 levanta ``ValueError`` antes da requisição.
+                portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPA) de :class:`InputCJSGTJPA`.
 
         O índice grava a data que falta como 01/01/1970: quase todas as decisões
         monocráticas julgadas desde 2022 estão assim no julgamento, e a maior
         parte das decisões, na publicação. O filtro de data as deixa de fora; a
         data delas está na coluna ``data_documento``, que o portal não filtra.
-        O índice também tem datas impossíveis, como o ano 8201, que
-        ``data_julgamento_fim`` exclui.
 
         Acima do teto, o portal informa 10.000 e não o total real. Com
         ``paginas=None`` e ``auto_chunk``, a busca que chega a ele é dividida
@@ -81,7 +78,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             ValidationError: Filtro inválido, ``tipo`` ou ``origem`` fora do
                 catálogo do portal, ou só monocráticas com
                 ``data_julgamento_inicio`` de 2023 em diante.
-            ValueError: Página além da 400.
+            ValueError: Página além da 400, antes da requisição.
             PaginaInesperadaError: Resposta sem a contagem ou a lista, ou teto
                 diferente de 10.000.
             ColetaParcialError: Falha depois de outra página baixada;

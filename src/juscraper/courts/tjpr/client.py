@@ -63,13 +63,6 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         Raises:
             TypeError: Com ``incluir_corte_idh``: as páginas sempre trazem a Corte
                 IDH; para mantê-la, passe a opção a :meth:`cjsg_parse`.
-            ValueError: A primeira página baixada não permite fixar o total de
-                páginas (:func:`juscraper.utils.pagination.resolve_total_pages`).
-            PaginaInesperadaError: Resposta que não é a página de resultados (a
-                da intranet, uma página de erro), ou página dentro do total vazia
-                ou repetida.
-            ColetaParcialError: Falha depois de outras páginas, como em
-                :meth:`cjsg`.
         """
         if "incluir_corte_idh" in kwargs:
             raise TypeError(
@@ -157,9 +150,10 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
             TypeError: Filtro desconhecido, ou ``incluir_corte_idh`` que não é ``bool``.
             ValidationError: Filtro inválido.
             ValueError: A primeira página baixada não permite fixar o total de
-                páginas; ver :meth:`cjsg_download`.
-            PaginaInesperadaError: Resposta que não é a página de resultados, ou
-                página dentro do total vazia ou repetida.
+                páginas (:func:`juscraper.utils.pagination.resolve_total_pages`).
+            PaginaInesperadaError: Resposta que não é a página de resultados (a
+                da intranet, uma página de erro), ou página dentro do total vazia
+                ou repetida.
             ColetaParcialError: Falha depois de outras páginas baixadas.
                 ``resultado`` traz as anteriores, com as ementas longas
                 truncadas em "Leia mais.." (com ``retomada``, completas), e a
@@ -175,9 +169,10 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
 
         Returns:
             Uma linha por decisão, mais ``fonte`` e ``caso`` com
-                ``incluir_corte_idh=True``. ``ementa`` é ``None`` na decisão
-                monocrática, que o portal publica sem ementa, e na que tem a
-                ementa pendente.
+                ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
+                ``orgao_julgador`` e ``relator`` vêm vazios. ``ementa`` é ``None``
+                na decisão monocrática, que o portal publica sem ementa, e na que
+                tem a ementa pendente.
 
         Examples: Exemplo
             >>> import juscraper as jus

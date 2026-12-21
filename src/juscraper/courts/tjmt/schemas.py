@@ -50,13 +50,7 @@ def _recusar_identificador(valor: str, nome: str) -> None:
 
 
 class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJMT.
-
-    A API filtra só por data de publicação, com o fim inclusivo; ``data_julgamento_*``
-    levanta ``TypeError``. ``relator``, ``orgao_julgador`` e ``classe`` recebem o nome,
-    que vai sem acento e em maiúsculas: nome só com dígitos, ou com vírgula (fora da
-    lista de classes), levanta ``ValidationError``.
-    """
+    """Filtros do ``cjsg`` do TJMT."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -79,9 +73,7 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         "ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.",
     )
     thesaurus: bool = Field(default=False, description="Amplia a busca com sinônimos.")
-    tamanho_pagina: Annotated[TamanhoPagina, Field(le=MAX_RESULTS)] = Field(
-        default=10, description="De 1 a 10.000."
-    )
+    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_RESULTS, description="De 1 a 10.000.")
 
     @field_validator("relator", "orgao_julgador")
     @classmethod

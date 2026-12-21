@@ -27,7 +27,7 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
     pesquisa: str
     base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
     classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
-        default=None, description="Sigla da classe, como ``Rcl``, ou lista de siglas."
+        default=None, description="Sigla da classe, como ``Rcl``."
     )
     buscar_em: BuscarEm = Field(
         default="ementa",

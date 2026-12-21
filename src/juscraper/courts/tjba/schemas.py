@@ -34,8 +34,8 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # O GraphQL compara ``relatores`` com o nome; o id devolve 0 resultados sem erro (17/12/2026).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome completo, em maiúsculas, como na coluna ``relator``, ou lista deles; o nome parcial "
-        "não filtra, e o id levanta ``ValidationError``.",
+        description="Nome completo, em maiúsculas, como na coluna ``relator``; o nome parcial não filtra, e o id "
+        "levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."

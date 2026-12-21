@@ -1,9 +1,9 @@
 """Schemas do ``cjsg`` do TJSC."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field
 from pydantic_core import PydanticUseDefault
 
 from ...schemas import (
@@ -18,6 +18,12 @@ from ...schemas import (
 )
 
 
+def _none_usa_o_padrao(valor: object) -> object:
+    if valor is None:
+        raise PydanticUseDefault
+    return valor
+
+
 class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros do ``cjsg`` do TJSC."""
 
@@ -25,17 +31,10 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
     # O portal recebe "E" (ementa) ou "I" (inteiro teor) em ``rdoCampo``.
-    buscar_em: BuscarEm = Field(
+    buscar_em: Annotated[BuscarEm, BeforeValidator(_none_usa_o_padrao, json_schema_input_type=BuscarEm | None)] = Field(
         default="ementa", description="``inteiro_teor`` inclui a ementa; ``None`` usa o padrão."
     )
     processo: str | None = None
-
-    @field_validator("buscar_em", mode="before", json_schema_input_type=BuscarEm | None)
-    @classmethod
-    def _none_usa_o_padrao(cls, valor: object) -> object:
-        if valor is None:
-            raise PydanticUseDefault
-        return valor
 
 
 class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field
 from pydantic_core import PydanticUseDefault
 
 from ...schemas import (
@@ -22,6 +22,12 @@ from ...schemas import (
 MAX_TAMANHO_PAGINA = 40
 
 
+def _none_usa_o_padrao(valor: object) -> object:
+    if valor is None:
+        raise PydanticUseDefault
+    return valor
+
+
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros do ``cjsg`` do TJDFT; as datas viram ``termosAcessorios`` no corpo enviado à API."""
 
@@ -30,33 +36,21 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
     sinonimos: bool = Field(default=True, description="Inclui sinônimos do termo na busca.")
     espelho: bool = Field(default=True, description="Busca no espelho do acórdão, que traz a ementa.")
     # O portal recebe ``inteiroTeor``: ``True`` soma o inteiro teor ao espelho.
-    buscar_em: BuscarEm = Field(
+    buscar_em: Annotated[BuscarEm, BeforeValidator(_none_usa_o_padrao, json_schema_input_type=BuscarEm | None)] = Field(
         default="ementa",
         description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado; ``None`` usa o padrão.",
     )
-    tamanho_pagina: TamanhoPagina = Field(
+    tamanho_pagina: Annotated[
+        TamanhoPagina,
+        BeforeValidator(
+            _none_usa_o_padrao,
+            json_schema_input_type=Annotated[int, Field(ge=1, le=MAX_TAMANHO_PAGINA)] | None,
+        ),
+    ] = Field(
         default=10,
         le=MAX_TAMANHO_PAGINA,
         description="De 1 a 40; acima, a API responde HTTP 400. ``None`` usa o padrão.",
     )
-
-    @field_validator("buscar_em", mode="before", json_schema_input_type=BuscarEm | None)
-    @classmethod
-    def _buscar_em_none_usa_o_padrao(cls, valor: object) -> object:
-        if valor is None:
-            raise PydanticUseDefault
-        return valor
-
-    @field_validator(
-        "tamanho_pagina",
-        mode="before",
-        json_schema_input_type=Annotated[int, Field(ge=1, le=MAX_TAMANHO_PAGINA)] | None,
-    )
-    @classmethod
-    def _tamanho_none_usa_o_padrao(cls, valor: object) -> object:
-        if valor is None:
-            raise PydanticUseDefault
-        return valor
 
 
 class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

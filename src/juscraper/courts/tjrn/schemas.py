@@ -37,20 +37,13 @@ _PALAVRAS_IGNORADAS = frozenset({
 
 
 class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRN.
-
-    Combinações a que o portal responde zero resultados sem erro levantam
-    ``ValidationError``: graus diferentes entre ``decisoes``, ``jurisdicoes`` e
-    ``grau``, e filtros de decisões sem ementa quando ``pesquisa`` busca nela.
-    """
+    """Filtros do ``cjsg`` do TJRN."""
 
     # O backend ignora datas com barras ou em ISO e devolve a busca sem filtro.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
 
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
-    classe: str | None = Field(
-        default=None, description="Nome como o portal o mostra, como ``APELAÇÃO CÍVEL``; o id levanta erro."
-    )
+    classe: str | None = Field(default=None, description="Nome como o portal o mostra, como ``APELAÇÃO CÍVEL``.")
     orgao_julgador: str | None = Field(
         default=None, description="Nome como o portal o mostra, como ``Gabinete 2 da 3ª Turma Recursal``."
     )

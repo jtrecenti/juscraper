@@ -264,14 +264,16 @@ class TSEScraper(HTTPScraper):
             PastaRecusadaError: Pasta de ``retomada`` com outra lista, antes
                 do pedido.
 
+        Avisos:
+            ``UserWarning``: Ao fim do lote, com as falhas.
+
         Returns:
             Uma linha por código, com ``caminho_inteiro_teor`` (``None`` na
                 falha) e ``motivo_falha``: ``nao_pdf`` (resposta sem PDF),
                 ``limite_de_requisicoes`` (basta pedir de novo),
                 ``entrada_invalida`` (código inválido ou célula vazia, sem
                 pedido), ``erro_de_gravacao`` ou um motivo de rede de
-                :data:`~juscraper.core.failures.MOTIVOS_FALHA`. As falhas saem
-                também num ``UserWarning`` ao fim.
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`.
 
         Examples: Exemplo
             >>> import juscraper as jus

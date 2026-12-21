@@ -70,13 +70,11 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
         Args:
             pesquisa: Termo livre buscado no documento.
             paginas: Páginas 1-based; ``None`` baixa todas. A API entrega só os
-                10.000 primeiros resultados: página além do teto levanta
-                ``ValueError`` antes da requisição.
+                10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMT) de :class:`InputCJSGTJMT`.
 
-        A API filtra só por data de publicação. Com só um lado do intervalo, o
-        outro vira 01/01/1990 ou hoje, com ``UserWarning``. Com
-        ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
+        Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
+        hoje. Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
         dividida por data de publicação, a partir de 01/01/1990 sem data; a
         ordem por relevância vale dentro de cada janela, e a decisão
         monocrática sem data de publicação fica de fora, contada num aviso ao
@@ -87,7 +85,8 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
             ValidationError: Filtro inválido; ``relator``, ``orgao_julgador`` ou
                 ``classe`` só com dígitos ou em texto com vírgula; ``tamanho_pagina``
                 fora de 1 a 10.000.
-            ValueError: Data inválida ou início depois do fim; página além do teto.
+            ValueError: Data inválida ou início depois do fim; página além do teto
+                de 10.000 resultados, antes da requisição.
             TJMTResponseError: Erro no envelope da API, ou resposta sem a lista ou a
                 contagem; a mensagem traz a URL, o status e o começo do corpo.
             TJMTJSONInvalidoError: Corpo que não é JSON, ou JSON que não é objeto

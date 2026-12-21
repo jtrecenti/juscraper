@@ -15,11 +15,7 @@ TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de 
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPI.
-
-    Sem ``pesquisa``, levanta ``ValidationError``: o portal não busca sem
-    termo, nem só com os filtros. Não há filtro de data de publicação.
-    """
+    """Filtros do ``cjsg`` do TJPI."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

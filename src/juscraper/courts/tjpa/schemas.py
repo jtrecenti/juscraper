@@ -60,13 +60,7 @@ _COMO_BUSCAR_MONOCRATICAS = (
 
 
 class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPA.
-
-    Com ``data_julgamento_*`` e decisões monocráticas no ``tipo``, ou com
-    ``data_publicacao_*``, emite ``FiltroDeDataIncompletoWarning``; só
-    monocráticas com ``data_julgamento_inicio`` de 2023 em diante levanta
-    ``ValidationError``, porque a busca volta vazia.
-    """
+    """Filtros do ``cjsg`` do TJPA."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -78,13 +72,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     origem: NomeOuLista = Field(
         default=None,
         description="``tribunal de justiça do estado do pará`` (sem valor, só ela) e ``turmas recursais dos "
-        "juizados especiais``, ou lista delas. Acento, caixa e espaços não importam; o valor fora da lista "
-        "levanta ``ValidationError``.",
+        "juizados especiais``. Acento, caixa e espaços não importam; outro valor levanta ``ValidationError``.",
     )
     tipo: NomeOuLista = Field(
         default=None,
-        description="``acórdão`` e ``decisão monocrática`` (sem valor, os dois), ou lista deles, com a regra "
-        "de ``origem``.",
+        description="``acórdão`` e ``decisão monocrática`` (sem valor, os dois), com a regra de ``origem``.",
     )
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = Field(

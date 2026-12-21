@@ -27,11 +27,7 @@ def _int_vira_texto(value: object) -> object:
 
 
 class InputCJSGTJRJ(SearchBase, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRJ.
-
-    Sem ``pesquisa``, levanta ``ValidationError``: o formulário exige o termo.
-    Não há filtro por data, só por ano.
-    """
+    """Filtros do ``cjsg`` do TJRJ."""
 
     ano_inicio: str | int | None = Field(
         default=None,
@@ -43,10 +39,7 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     )
     ano_fim: str | int | None = Field(
         default=None,
-        description=(
-            "Ano de julgamento; sem valor, o mais recente da origem. Antes de ``ano_inicio``, levanta "
-            "``ValidationError``."
-        ),
+        description="Ano de julgamento; sem valor, o mais recente da origem.",
     )
     # Opcoes de ``cmbCompetencia`` e ``cmbOrigem`` no formulario do ejuris. A
     # lista de competencias muda com a origem (``"3"`` Fazendaria so aparece na

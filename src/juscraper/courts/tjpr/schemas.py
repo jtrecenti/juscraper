@@ -34,9 +34,8 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
 
     incluir_corte_idh: StrictBool = Field(
         default=False,
-        description="Mantém os precedentes da Corte IDH que o portal mistura à tabela, com as colunas "
-        "``fonte`` e ``caso``; neles, ``processo``, ``orgao_julgador`` e ``relator`` vêm vazios, e os "
-        "filtros de data não valem. Só no ``cjsg``.",
+        description="Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data "
+        "não valem. Só no ``cjsg``.",
     )
 
     @field_validator("incluir_corte_idh", mode="before")

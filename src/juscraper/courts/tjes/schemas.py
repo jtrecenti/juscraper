@@ -108,18 +108,13 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class InputCJSGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjsg`` do TJES.
-
-    Cada core tem seus filtros e suas ordenações; o filtro ou a ordenação que
-    o core não tem levanta ``ValidationError``, porque o Solr o trataria como
-    busca no texto.
-    """
+    """Filtros do ``cjsg`` do TJES."""
 
     core: CoreCJSG = Field(
         default="pje2g",
         description="``pje2g`` traz os acórdãos e ``pje2g_mono``, as decisões monocráticas; ``legado`` e "
         "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal, filtram só ``relator`` e "
-        "``orgao_julgador`` (e ``classe``, na Turma Recursal). Para o 1º grau, ``cjpg``.",
+        "``orgao_julgador`` (e ``classe``, na Turma Recursal).",
     )
     # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
     # vira busca no texto (17/12/2026).
@@ -197,7 +192,7 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjpg`` do TJES, sempre no core ``pje1g``."""
+    """Filtros do ``cjpg`` do TJES."""
 
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
     comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")

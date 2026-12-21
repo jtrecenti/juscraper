@@ -65,14 +65,14 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJES) de :class:`InputCJSGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, e
-        não tem filtro de data de publicação: ``data_publicacao_*`` levanta
-        ``TypeError``. Para o 1º grau (core ``pje1g``), use :meth:`cjpg`.
+        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``. Para
+        o 1º grau, use :meth:`cjpg`.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
-                ``ordenacao`` de outro core ou filtro que o core não tem.
+                ``ordenacao`` de outro core ou filtro que o core não tem, que o
+                Solr trataria como busca no texto.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
@@ -171,8 +171,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             tamanho_pagina: Resultados por página.
             **kwargs: [Filtros](../filtros.qmd#InputCJPGTJES) de :class:`InputCJPGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, e
-        não tem filtro de data de publicação nem de jurisdição no 1º grau.
+        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,

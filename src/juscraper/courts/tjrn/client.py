@@ -49,8 +49,6 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRN) de :class:`InputCJSGTJRN`.
 
-        No portal, ``"Sentença"`` só existe no 1º grau, ``"Acórdão"`` e as
-        jurisdições ``"TJ"`` e ``"TR"`` só no 2º, e só os acórdãos têm ementa.
         As combinações a que o portal responderia zero resultados sem erro
         levantam ``ValidationError``: graus diferentes entre ``decisoes``,
         ``jurisdicoes`` e ``grau`` e, com termo na ementa,
