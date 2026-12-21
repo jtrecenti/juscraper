@@ -40,7 +40,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -538,12 +538,12 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor", "numero"]</code>, padrão <code>'ementa'</code>).</li>
-<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor", "numero"]</code>, padrão <code>'ementa'</code>). <code>inteiro_teor</code> inclui a ementa; <code>numero</code> busca o número do processo, completo ou parcial.</li>
+<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>APELAÇÃO</code>.</li>
+<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>CARLOS VUYK DE AQUINO</code>.</li>
 <li><code>relator_acordao</code> (<code>str | None</code>, padrão <code>None</code>).</li>
 <li><code>revisor</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>PECULATO</code>.</li>
 </ul>
 </section>
 <section id="InputListarProcessosSTM" class="level3">
@@ -552,12 +552,12 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>meio</code> (<code>Literal["ELETRÔNICO", "FÍSICO"] | None</code>, padrão <code>None</code>).</li>
-<li><code>cjm</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>orgao</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>conselho</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>cjm</code> (<code>str | None</code>, padrão <code>None</code>). Nome inteiro, como <code>4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG</code>.</li>
+<li><code>orgao</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>AUDITORIA DA 10ª CJM</code>, sem o <code>- UF</code> que a coluna <code>orgao</code> traz nas Auditorias.</li>
+<li><code>conselho</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO</code>.</li>
+<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>DESERÇÃO DE PRAÇA</code>.</li>
 <li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>situacao</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>situacao</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>ARQUIVADO</code>.</li>
 </ul>
 </section>
 <section id="InputListarSessoesSTM" class="level3">
@@ -674,13 +674,13 @@ ul.task-list li input[type="checkbox"] {
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>pesquisar_por</code> (<code>Literal["ementa", "acordao"]</code>, padrão <code>'ementa'</code>).</li>
-<li><code>order_by</code> (<code>Literal[0, 1, 2, "0", "1", "2"]</code>, padrão <code>2</code>).</li>
+<li><code>pesquisar_por</code> (<code>Literal["ementa", "acordao"]</code>, padrão <code>'ementa'</code>). <code>acordao</code> busca no inteiro teor.</li>
+<li><code>order_by</code> (<code>Literal[0, 1, 2, "0", "1", "2"]</code>, padrão <code>2</code>). <code>2</code> data de julgamento, <code>1</code> data de publicação, <code>0</code> precisão.</li>
 <li><code>tamanho_pagina</code> (<code>Literal[10, 20, 50]</code>, padrão <code>10</code>).</li>
-<li><code>orgao_julgador</code> (<code>str | list[str] | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>str | list[str] | None</code>, padrão <code>None</code>).</li>
-<li><code>classe</code> (<code>str | list[str] | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>str | list[str] | None</code>, padrão <code>None</code>).</li>
+<li><code>orgao_julgador</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Nome como no formulário, como <code>1ª CÂMARA CÍVEL</code>; a lista traz os de qualquer um.</li>
+<li><code>relator</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Nome como no formulário ou na coluna <code>relator</code>, com ou sem <code>Des.(a)</code>, como <code>Newton Teixeira Carvalho</code>; sem <code>(JD Convocado)</code>, traz também a opção com ele.</li>
+<li><code>classe</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Nome como no formulário e na coluna <code>tipo_ato</code>, como <code>Apelação Cível</code>.</li>
+<li><code>assunto</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Caminho como no formulário, como <code>CIVIL &gt; Responsabilidade Civil &gt; Indenização por Dano Moral</code>, ou só o último nível, se ele não se repete.</li>
 </ul>
 </section>
 <section id="InputCPOSGTJMG" class="level3">
@@ -763,10 +763,10 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>meio_tramitacao</code> (<code>Literal["FISICO", "ELETRONICO"] | None</code>, padrão <code>None</code>).</li>
+<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome inteiro, como na lista do formulário.</li>
+<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Código CNJ da classe, em texto, como na lista do formulário (<code>"198"</code> é apelação cível).</li>
+<li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>). Código CNJ do assunto, como na lista do formulário.</li>
+<li><code>meio_tramitacao</code> (<code>Literal["FISICO", "ELETRONICO"] | None</code>, padrão <code>None</code>). Sem valor, busca os dois meios.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordaos", "monocraticas", "todos"]</code>, padrão <code>'acordaos'</code>).</li>
 </ul>
 </section>
