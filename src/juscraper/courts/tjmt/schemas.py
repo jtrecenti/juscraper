@@ -1,9 +1,4 @@
-"""Schemas Pydantic dos endpoints do scraper do TJMT.
-
-Integrado em :mod:`juscraper.courts.tjmt.client` desde o lote L2 do #165 —
-:meth:`TJMTScraper.cjsg_download` valida kwargs via :class:`InputCJSGTJMT`
-com ``extra="forbid"`` herdado de :class:`SearchBase`.
-"""
+"""Schemas do ``cjsg`` do TJMT."""
 from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
@@ -55,41 +50,30 @@ def _recusar_identificador(valor: str, nome: str) -> None:
 
 
 class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Entradas aceitas por ``cjsg`` e ``cjsg_download`` do TJMT.
-
-    Endpoint REST JSON de produção.
-
-    A API filtra datas só por publicação (``periodoDataDe``/``periodoDataAte``),
-    e o fim do intervalo é inclusivo. Ela não filtra por data de julgamento,
-    então o modelo não declara ``data_julgamento_*``: passá-los levanta
-    ``TypeError`` por ``extra="forbid"``, antes de qualquer requisição.
-
-    ``relator``, ``orgao_julgador`` e ``classe`` recebem o nome, não o
-    identificador numérico; o downloader tira acentos, junta espaços e passa a
-    maiúsculas, e a API só casa o nome exato. ``classe`` vai como
-    ``fqTipoProcesso``, a faceta de classe do portal (#493), e aceita também
-    uma lista de nomes, que a API soma. O modelo recusa nome só com dígitos,
-    nome com vírgula (salvo o de dentro da lista de classes) e item vazio na
-    lista de classes. ``tipo_processo`` aceita ``"Criminal"``, ``"Civel"``
-    ou ``"Cível"``, e ``tamanho_pagina`` vai até :data:`MAX_RESULTS`.
-
-    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de publicação
-    a busca acima do teto de 10.000 resultados.
-
-    ``BACKEND_DATE_FORMAT="%Y-%m-%d"`` (ISO) — o Hellsgate aceita datas em
-    ``YYYY-MM-DD``, entao :func:`apply_input_pipeline_search` coage as
-    datas para esse formato antes de validar (refs #173).
-    """
+    """Filtros do ``cjsg`` do TJMT."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     tipo_consulta: TipoConsulta = "Acordao"
-    relator: str | None = None
-    orgao_julgador: str | None = None
-    tipo_processo: TipoProcesso | None = None
-    classe: Annotated[str | list[str] | None, SemItemVazio] = None
-    thesaurus: bool = False
-    tamanho_pagina: Annotated[TamanhoPagina, Field(le=MAX_RESULTS)] = 10
+    relator: str | None = Field(
+        default=None,
+        description="Nome exato; acento, caixa e espaços repetidos não importam. "
+        "Sem vírgula, que a API lê como separador.",
+    )
+    orgao_julgador: str | None = Field(
+        default=None,
+        description="Nome exato, como na coluna ``orgao_julgador`` (``PRIMEIRA CÂMARA DE DIREITO PRIVADO``), "
+        "normalizado como ``relator``. Sem vírgula.",
+    )
+    tipo_processo: TipoProcesso | None = Field(default=None, description="``Civel`` e ``Cível`` são o mesmo.")
+    classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
+        default=None,
+        description="Nome exato, como na coluna ``classe`` (``Apelação`` e ``Apelação Cível`` são "
+        "classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e "
+        "ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.",
+    )
+    thesaurus: bool = Field(default=False, description="Amplia a busca com sinônimos.")
+    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_RESULTS, description="De 1 a 10.000.")
 
     @field_validator("relator", "orgao_julgador")
     @classmethod
@@ -144,20 +128,12 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJMTScraper.cjsg`.
+    """Colunas de :meth:`TJMTScraper.cjsg`.
 
-    Reflete ``tjmt.parse.cjsg_parse``. ``numero_unico`` (formato antigo)
-    ja foi renomeado para ``processo`` no parser.
-
-    ``id`` é o ``idDocumento`` da API, que vem ``0`` em decisões
-    monocráticas antigas (``origem="Proteus"``): nelas, não serve de chave.
-    ``uuid`` é o campo ``id`` da API, distinto em cada documento; use-o
-    para deduplicar (#490).
-
-    ``data_julgamento`` e ``data_publicacao`` vêm vazias quando a API não
-    tem a data: ela a grava como 01/01/0001 (``tjmt.parse.DATA_AUSENTE``),
-    como na publicação das decisões monocráticas sem data, que sai como a
-    célula sem data.
+    ``id`` (o ``idDocumento`` da API) vem ``0`` nas decisões monocráticas antigas
+    (``origem="Proteus"``); para deduplicar, use ``uuid``, distinto em cada documento.
+    As datas vêm vazias quando a API as grava como 01/01/0001
+    (``tjmt.parse.DATA_AUSENTE``), no lugar da que falta.
     """
 
     id: int | str | None = None

@@ -1,4 +1,4 @@
-"""Scraper for the Tribunal de Justiça do Rio Grande do Sul (TJRS)."""
+"""Raspador do Tribunal de Justiça do Rio Grande do Sul (TJRS)."""
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
@@ -59,7 +59,7 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
+                primeira.
             politica: Ajustes por campo do perfil HTTP ``"cjsg"`` (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
@@ -72,70 +72,30 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJRS (download + parse).
+        """Pesquisa jurisprudência do TJRS.
 
         Args:
             pesquisa: Termo de busca livre; obrigatório.
-            paginas: Páginas 1-based; ``None``
-                busca todas. ``paginas=3`` baixa as páginas 1 a 3.
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
-
-                * ``classe`` (int | str | None): Código da classe processual (coluna
-                  ``cod_classe_cnj`` do resultado; ``460`` é Recurso Inominado).
-                * ``assunto`` (int | str | None): Código do assunto (coluna
-                  ``cod_assunto_cnj``).
-                * ``orgao_julgador`` (int | str | None): Código do órgão julgador
-                  (coluna ``cod_org_julg``).
-                * ``relator`` (int | str | None): Código do relator (coluna
-                  ``cod_relator``); casa com o relator ou com o redator do
-                  acórdão. Nestes quatro filtros, o portal aceita só o código:
-                  um nome levanta ``ValidationError``.
-                * ``data_julgamento_inicio`` (str | date | None): Início do intervalo
-                  de julgamento. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``data_julgamento_fim`` (str | date | None): Fim do intervalo de
-                  julgamento, nos mesmos formatos.
-                * ``data_publicacao_inicio`` (str | date | None): Início do intervalo
-                  de publicação, nos mesmos formatos.
-                * ``data_publicacao_fim`` (str | date | None): Fim do intervalo de
-                  publicação, nos mesmos formatos.
-                * ``tipo_processo`` (str | None): Tipo de processo.
-                * ``secao`` (str | None): ``"civel"``, ``"crime"`` ou ``None`` (as
-                  duas), sem distinção de caixa nem de acento (``"Cível"``
-                  vale). Outro valor levanta ``ValidationError``.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+            paginas: Páginas 1-based; ``None`` busca todas. ``paginas=3`` baixa
+                as páginas 1 a 3.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRS) de :class:`InputCJSGTJRS`.
 
         Raises:
-            TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
-                kwargs desconhecidos.
-            ValueError: Quando uma data é inválida ou o início é posterior ao
-                fim.
-            ValidationError: Para os demais erros de validação do schema.
-            TJRSBuscaError: Quando o portal responde com erro do Solr no lugar
-                dos resultados, como em ``pesquisa`` com aspas sem fechar
-                (:class:`juscraper.courts.tjrs.download.TJRSBuscaError`).
-            ColetaParcialError: Quando uma página falha depois da primeira
-                baixada (erro do Solr, rede depois das tentativas): a busca
-                para ali, ``.resultado`` traz as páginas anteriores,
-                ``.falhas`` e ``__cause__`` trazem a exceção da página, e a
-                mensagem diz as páginas que faltam
-                (:class:`juscraper.core.exceptions.ColetaParcialError`).
+            TypeError: ``pesquisa`` ausente, ou só filtros desconhecidos.
+            ValueError: Data inválida, ou início depois do fim.
+            ValidationError: Os demais erros de validação.
+            TJRSBuscaError: O portal responde com erro do Solr, como em
+                ``pesquisa`` com aspas sem fechar.
+            ColetaParcialError: Página que falha depois da primeira;
+                ``.resultado`` traz as anteriores, e a mensagem, as que faltam.
 
         Avisos:
-            ``UserWarning``: Quando um intervalo de datas vem só com o início
-                ou só com o fim. O fim que falta vira a data atual; o início
-                que falta vira 01/01/1990.
+            ``UserWarning``: Intervalo de datas só com o início ou só com o fim.
 
         Returns:
-            Uma linha por decisão, com ``processo``, ``relator``,
-                ``orgao_julgador``, ``data_julgamento``, ``data_publicacao``,
-                ``classe``, ``assunto`` e ``ementa``, entre outras colunas.
-                ``relator`` é o relator do processo; quando o redator do
-                acórdão é outra pessoa, o nome dela vem em ``nome_redator``.
+            Uma linha por decisão. ``relator`` é o relator do processo; quando o
+                redator do acórdão é outra pessoa, o nome dela vem em
+                ``nome_redator``.
 
         Examples: Exemplo
             >>> from datetime import date
@@ -147,8 +107,5 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             ...     data_julgamento_inicio=date(2024, 1, 1),
             ...     data_julgamento_fim="31/03/2024",
             ... )
-
-        See Also:
-            :class:`InputCJSGTJRS`: fonte dos filtros aceitos.
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

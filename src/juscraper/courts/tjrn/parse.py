@@ -1,4 +1,4 @@
-"""Parse raw results from the TJRN jurisprudence search (Elasticsearch)."""
+"""Lê as respostas da pesquisa de jurisprudência do TJRN."""
 from datetime import date
 
 import pandas as pd
@@ -27,14 +27,12 @@ def _data_julgamento(source: dict) -> object:
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Lê as respostas do Elasticsearch do TJRN.
+    """Uma linha por decisão das respostas JSON da API.
 
-    Devolve um DataFrame com as decisões. ``data_julgamento`` e
-    ``data_publicacao`` vêm vazias (``NaT``) quando o índice não tem a data,
-    gravada por ele como 30/12/1899 (:data:`DATA_AUSENTE`).
+    As datas vêm vazias quando o índice grava 30/12/1899 (:data:`DATA_AUSENTE`).
 
     Args:
-        resultados_brutos: As respostas JSON da API do TJRN, como vieram.
+        resultados_brutos: Respostas JSON, uma por página.
     """
     registros = []
     for response in resultados_brutos:

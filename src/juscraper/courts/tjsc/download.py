@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
+"""Baixa a pesquisa de jurisprudência do TJSC, no eproc."""
 import re
 
 from juscraper.core.http import RequestFn
@@ -25,15 +25,11 @@ RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 
 
 def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
-    """Build the form-encoded body for the TJSC CJSG eproc endpoint.
-
-    ``buscar_em`` (``"ementa"`` ou ``"inteiro_teor"``) vai em ``rdoCampo``
-    com os valores do portal, ``"E"`` ou ``"I"``. Filtro ausente vai vazio.
+    """Monta o corpo do formulário da busca; o filtro ausente vai vazio.
 
     Args:
-        inp: Entrada validada da busca; as datas já no ``BACKEND_DATE_FORMAT``
-            do schema (``DD/MM/AAAA``). A data de julgamento vai nos campos
-            ``dtDecisao*`` do portal.
+        inp: Entrada validada, com as datas já em ``DD/MM/AAAA``. A data de
+            julgamento vai nos campos ``dtDecisao*``.
         page: Página pedida (``hdnPaginaAtual``), 1-based.
     """
     return {
@@ -50,7 +46,7 @@ def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
 
 
 def cjsg_url_for_page(page: int) -> str:
-    """Return the TJSC CJSG endpoint URL for a given 1-based page number."""
+    """O endereço da busca para a página (1-based): a 1 abre a busca, as seguintes vão pelo AJAX."""
     return AJAX_URL if page > 1 else SEARCH_URL
 
 
@@ -97,26 +93,18 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw HTML results from the TJSC jurisprudence search.
-
-    Returns a list of raw HTML strings (one per page).
+    """Baixa as páginas pedidas, uma string HTML por página.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros e ``paginas`` (1-based).
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJSCScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Entrada validada da busca, com as páginas pedidas.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Raises:
-        PaginaInesperadaError: Quando a página lida não traz "N documentos
-            encontrados" (markup novo, página de erro), ou quando uma página
-            dentro do total vem sem documento ou com os documentos de outra.
-            Herda de ``ValueError``.
+        PaginaInesperadaError: Página sem "N documentos encontrados", ou, dentro
+            do total, vazia ou repetida.
     """
     def _get_page(pagina_1based: int) -> str:
         data = build_cjsg_form_body(inp, page=pagina_1based)

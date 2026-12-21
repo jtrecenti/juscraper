@@ -1,4 +1,4 @@
-"""Parse raw results from the TJRO jurisprudence search (Elasticsearch)."""
+"""Lê as respostas da pesquisa de jurisprudência do TJRO."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, html_para_texto
@@ -13,14 +13,10 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJRO Elasticsearch responses.
-
-    Returns a DataFrame with the decisions. ``id_documento`` e o ``_id`` do
-    documento no indice, a unica coluna que distingue as linhas de uma decisao
-    que o portal indexou duas vezes.
+    """Uma linha por documento das respostas JSON da API.
 
     Args:
-        resultados_brutos: List of raw JSON responses from the TJRO API.
+        resultados_brutos: Respostas JSON, uma por página.
     """
     registros = []
     for response in resultados_brutos:

@@ -1,10 +1,10 @@
-"""Pydantic schemas for TJRO scraper endpoints."""
+"""Schemas do ``cjsg`` do TJRO."""
 from __future__ import annotations
 
 import unicodedata
 from typing import Annotated, ClassVar
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -20,30 +20,36 @@ from ...utils.cnj import clean_cnj
 
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJRO ``cjsg`` / ``cjsg_download``.
-
-    Wired em :meth:`juscraper.courts.tjro.client.TJROScraper.cjsg_download`
-    desde o #183 — kwargs desconhecidos viram :class:`TypeError` em ambos
-    ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
-    (``download → parse``).
-
-    Endpoint Elasticsearch do JURIS (juris-back.tjro.jus.br) com paginacao
-    por offset. Os kwargs que sobram caem aqui e sao rejeitados por
-    ``extra="forbid"`` herdado de
-    :class:`SearchBase`. Filtro de data de julgamento herdado de
-    :class:`DataJulgamentoMixin`. Backend espera ``YYYY-MM-DD``.
-    """
+    """Filtros do ``cjsg`` do TJRO."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: Annotated[list | None, SemItemVazio] = None
-    numero_processo: str | None = None
-    relator: str | None = None
-    orgao_julgador: int | str | None = None
-    orgao_julgador_colegiado: int | str | None = None
-    classe: str | None = None
-    instancia: Annotated[list | None, SemItemVazio] = None
-    termo_exato: bool = False
+    tipo: Annotated[list | None, SemItemVazio] = Field(
+        default=None,
+        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA`` (sem valor), ``ACÓRDÃO``, "
+        "``DECISÃO``, ``SENTENÇA`` e ``VOTO``. ``ACORDAO`` ou ``ementa`` devolvem zero resultados.",
+    )
+    numero_processo: str | None = Field(default=None, description="Número CNJ, com ou sem a máscara.")
+    relator: str | None = Field(
+        default=None,
+        description="Nome inteiro, como na coluna ``relator``, como ``ROBERTO GIL DE OLIVEIRA``; caixa não "
+        "importa. O índice guarda os nomes medidos sem acento, como ``JOSE TORRES FERREIRA``.",
+    )
+    orgao_julgador: int | str | None = Field(default=None, description="ID do órgão julgador.")
+    orgao_julgador_colegiado: int | str | None = Field(default=None, description="ID do órgão colegiado.")
+    classe: str | None = Field(
+        default=None,
+        description="Nome inteiro e com acento, como na coluna ``classe``, como ``APELAÇÃO CÍVEL``; caixa não "
+        "importa.",
+    )
+    instancia: Annotated[list | None, SemItemVazio] = Field(
+        default=None,
+        description="Como ``[2]`` ou ``[1, 2]``. Com o ``tipo`` padrão, só de 2º grau, ``[1]`` devolve zero "
+        "resultados sem ``SENTENÇA``.",
+    )
+    termo_exato: bool = Field(
+        default=False, description="Põe ``pesquisa`` entre aspas; termo que já traz aspas vai como veio."
+    )
 
     @field_validator("numero_processo")
     @classmethod
@@ -65,11 +71,7 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJROScraper.cjsg`.
-
-    Reflete ``tjro.parse.cjsg_parse_manager`` apos renomeacao canonica
-    (``classe_judicial`` -> ``classe``).
-    """
+    """Colunas de :meth:`TJROScraper.cjsg`; ``id_documento`` é a chave do documento no índice."""
 
     tipo: str | None = None
     classe: str | None = None
