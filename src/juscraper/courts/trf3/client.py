@@ -172,7 +172,7 @@ class TRF3Scraper(PJeAPIScraper):
                     retomada=retomada,
                 )
 
-        return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar, concluir=True)
+        return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.

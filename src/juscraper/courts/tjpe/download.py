@@ -17,7 +17,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.utils.opcoes import DICA_DA_LISTA_GUARDADA, CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
 
@@ -218,7 +218,8 @@ def _ler_catalogo(request_fn: RequestFn, filtro: str, url: str, campo: str, nome
     """A lista de opções de ``filtro`` no formulário, com o valor de ``campo`` de cada opção.
 
     Raises:
-        PaginaInesperadaError: Uma lista que não é de objetos.
+        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
+            opção nenhuma.
     """
     opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
     if not all(isinstance(opcao, dict) for opcao in opcoes):
@@ -228,13 +229,21 @@ def _ler_catalogo(request_fn: RequestFn, filtro: str, url: str, campo: str, nome
             etapa=f"lista de {nome}",
         )
     rotulos = [str(opcao[campo]) for opcao in opcoes if opcao.get(campo) is not None]
+    # Sem opção nenhuma, a resposta é outra, e não vai para o cache da instância.
+    if not rotulos:
+        raise PaginaInesperadaError(
+            f"TJPE cjsg: a lista de {nome} do formulário ({url}) veio sem opções.",
+            tribunal="TJPE",
+            etapa=f"lista de {nome}",
+        )
     return Opcoes(
         [Opcao(rotulo, rotulo) for rotulo in rotulos],
         rotulo="TJPE cjsg",
         filtro=filtro,
         onde=f"na lista de {nome} do formulário ({url})",
         dica=("O valor é o código CNJ, como na lista. " if campo == "codigo" else "")
-        + "A API responde zero decisões, sem erro, para valor fora dela.",
+        + "A API responde zero decisões, sem erro, para valor fora dela. "
+        + DICA_DA_LISTA_GUARDADA,
     )
 
 
@@ -253,7 +262,8 @@ def conferir_filtros_no_catalogo(
         ValueError: Um valor fora da lista, com que a API responderia zero
             decisões sem erro (com os mais parecidos), ou que casa com mais de
             uma opção dela.
-        PaginaInesperadaError: Uma lista que não é de objetos.
+        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
+            opção nenhuma.
     """
     da_lista: dict[str, str] = {}
     for filtro, url, campo, nome in _CATALOGOS:
@@ -284,14 +294,19 @@ def cjsg_download(
         catalogos: As listas do formulário já lidas pela instância do
             raspador; com ``None``, as listas são lidas nesta busca.
 
+    Com ``relator``, ``classe`` ou ``assunto``, a lista do filtro é lida
+    antes do primeiro pedido da busca (:func:`conferir_filtros_no_catalogo`);
+    com ``retomada`` numa pasta já completa, que não pede página, ela não é lida.
+
     Returns:
         Uma página por requisição (:func:`pagina_da_resposta`).
     """
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPE")
-    inp = conferir_filtros_no_catalogo(inp, request_fn, catalogos or CatalogosLidos())
+    # As listas são lidas antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    conferido = functools.cache(lambda: conferir_filtros_no_catalogo(inp, request_fn, catalogos or CatalogosLidos()))
 
     def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
-        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        janela = conferido().model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
 
         def pedir(numero: int, tamanho: int) -> dict:
             params = build_cjsg_params(janela, pagina=numero, tamanho=tamanho)

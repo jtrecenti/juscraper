@@ -218,6 +218,10 @@ class Opcoes(Generic[_V]):
         )
 
 
+#: A ``dica`` da lista guardada em :class:`CatalogosLidos`: o nome que entrou no portal depois da leitura não está nela.
+DICA_DA_LISTA_GUARDADA = "A lista é a lida na primeira busca deste raspador; para ler a atual, crie outro raspador."
+
+
 class CatalogosLidos:
     """As listas de opções que um raspador lê do portal, guardadas na instância dele.
 
@@ -231,6 +235,7 @@ class CatalogosLidos:
     relatores do TJBA, as do formulário do TJPE). A que vem do formulário que
     abre a sessão da busca (TJMG, TJRR, TRF3) é lida de novo em cada busca, com
     o formulário (``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**).
+    A ``dica`` das opções guardadas leva :data:`DICA_DA_LISTA_GUARDADA`.
     """
 
     def __init__(self) -> None:

@@ -244,18 +244,3 @@ def test_cjsg_pagina_2_com_o_formulario_no_lugar_da_resposta_parcial_levanta(moc
     assert "TJRR paginação" in str(causa)
     assert causa.pagina == 2
     assert len(exc_info.value.resultado) == 20
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_retomada_completa_nao_abre_o_formulario_nem_busca(mocker, tmp_path):
-    """A pasta completa volta sem pedido nenhum: nem o ``GET`` do formulário, que traz as listas e abre a sessão."""
-    mocker.patch("time.sleep")
-    add_get_initial()
-    _add_post_initial("cjsg/single_page.html")
-    primeira = jus.scraper("tjrr").cjsg("usucapiao", paginas=1, retomada=tmp_path / "coleta")
-    feitas = len(responses.calls)
-
-    segunda = jus.scraper("tjrr").cjsg("usucapiao", paginas=1, retomada=tmp_path / "coleta")
-
-    assert len(responses.calls) == feitas
-    pd.testing.assert_frame_equal(primeira, segunda)

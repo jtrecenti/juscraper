@@ -1,12 +1,13 @@
 """Baixa a pesquisa de jurisprudência do TJBA na API GraphQL."""
 
+import functools
 from datetime import date
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.utils.opcoes import DICA_DA_LISTA_GUARDADA, CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -100,7 +101,8 @@ def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
         rotulo="TJBA cjsg",
         filtro="relatores",
         onde="na lista de relatores do portal",
-        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
+        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela. "
+        + DICA_DA_LISTA_GUARDADA,
     )
 
 
@@ -211,6 +213,10 @@ def cjsg_download(
     Returns:
         As respostas GraphQL, uma por página.
 
+    Com ``relatores``, a lista de relatores é lida antes do primeiro pedido da
+    busca (:func:`conferir_relatores`); com ``retomada`` numa pasta já
+    completa, que não pede página, ela não é lida.
+
     Raises:
         ValueError: Um nome de ``relatores`` fora da lista de relatores do
             portal, antes da busca (:func:`conferir_relatores`).
@@ -219,13 +225,14 @@ def cjsg_download(
             página dentro do total vem sem a lista de decisões, sem decisão ou
             com as decisões de outra.
     """
-    inp = conferir_relatores(inp, request_fn, catalogos or CatalogosLidos())
+    # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    conferido = functools.cache(lambda: conferir_relatores(inp, request_fn, catalogos or CatalogosLidos()))
 
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",
             "variables": {
-                "decisaoFilter": _build_filter(inp, inicio, fim),
+                "decisaoFilter": _build_filter(conferido(), inicio, fim),
                 "pageNumber": page_number,
                 "itemsPerPage": inp.tamanho_pagina,
             },

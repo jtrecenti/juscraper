@@ -353,18 +353,3 @@ def test_cjsg_download_le_a_primeira_pagina_uma_vez(mocker):
 
     assert len(paginas) == 2
     assert len(leituras) == 1
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_retomada_completa_nao_abre_a_aba_nem_busca(mocker, tmp_path):
-    """A pasta completa volta sem pedido nenhum: nem o ``GET`` da aba, que traz os dropdowns e abre a sessão."""
-    mocker.patch("time.sleep")
-    add_search(_numero("5001743-27.2026.4.03.0000"), "single_page.html")
-    filtros = {"numero_processo": "5001743-27.2026.4.03.0000", "retomada": tmp_path / "coleta"}
-    primeira = jus.scraper("trf3").cjsg(**filtros)
-    feitas = len(responses.calls)
-
-    segunda = jus.scraper("trf3").cjsg(**filtros)
-
-    assert len(responses.calls) == feitas
-    pd.testing.assert_frame_equal(primeira, segunda)

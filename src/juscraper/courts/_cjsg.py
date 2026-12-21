@@ -80,11 +80,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             conferir_pesquisa=True,
         )
         return baixar_com_retomada(
-            inp,
-            tribunal=self.tribunal_name,
-            metodo="cjsg",
-            baixar=lambda retomada: self._baixar_cjsg(inp, retomada),
-            concluir=True,
+            inp, tribunal=self.tribunal_name, metodo="cjsg", baixar=lambda retomada: self._baixar_cjsg(inp, retomada)
         )
 
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:

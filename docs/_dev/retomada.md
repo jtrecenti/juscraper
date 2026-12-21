@@ -9,7 +9,7 @@ Uma regra para todos: **todo método público que faz mais de uma requisição a
 - outra busca, banco corrompido, outro formato ou pasta com arquivos alheios: `PastaRecusadaError` (subclasse de `ValueError`) antes de requisitar, sem apagar nada;
 - `*_parse(pasta)` com a pasta de outro tribunal ou de outro método, ou com banco ilegível: `PastaRecusadaError`, sem apagar nada;
 - total diferente do da sessão anterior na parte incompleta (busca sem divisão, janela da divisão, lista do índice): as unidades gravadas dela são descartadas atomicamente no SQLite, sai `UserWarning`, e ela recomeça; a busca por cursor só avisa;
-- coleta já completa: volta da pasta sem requisições (no `cjsg`, também sem os pedidos que o download faz antes da primeira página: seção **Coleta concluída**);
+- coleta já completa: volta da pasta sem requisições;
 - em todos: a mesma trava (`.lock`), as mesmas mensagens, `ColetaParcialError.resultado` preguiçoso com o que está na pasta, `*_parse(pasta)` lendo a pasta e `*_download` devolvendo a pasta.
 
 A exceção (uma requisição só, login) fica registrada com o motivo em `SEM_RETOMADA`, em `tests/test_retomada_gates.py`, que confere os contratos públicos (campo `retomada` nos schemas, `*_parse` recusando pasta de outra coleta, e `baixar_com_retomada` usado nos raspadores).
@@ -21,18 +21,9 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 - o schema de entrada herda `RetomadaMixin`, e a docstring do método público traz o bullet `retomada`;
 - o `*_download` devolve `baixar_com_retomada(inp, tribunal=..., metodo=..., baixar=lambda retomada: ...)` (com `unidade="item"` ou `"cursor"` quando não é página, e `identidade=` para dados fora do schema), que abre a pasta e devolve as páginas de `baixar` ou, com `retomada`, o caminho da pasta;
 - campos de lista longa de ids (`id_cnj`, `id_processo`, `numero_processo`) levam `ImpressaoNaIdentidade` (`Annotated[str | list[str], ImpressaoNaIdentidade()]`): `identidade_da_busca` grava no banco o sha256 da lista em vez dos ids (`tests/schemas/test_retomada_identidade.py`);
-- a busca de páginas que só volta sem erro com todas as páginas pedidas gravadas (o `cjsg`) passa `concluir=True` a `baixar_com_retomada` (seção **Coleta concluída**);
 - o `*_parse` devolve `tabela_da_retomada(brutos, <parse>, tribunal=..., metodo=...)` (ou `tabelas_da_retomada` para unidades com várias tabelas nomeadas, como `cpopg` do TJSP);
 - coletas feitas de várias buscas ou janelas usam `retomada.parte(nome)`: cada parte tem seus próprios totais, filhas, conclusão e unidades, e a leitura junta todas na ordem de aparição.
 - a janela da divisão que vira listas (`BuscaComTeto.listas_da_janela`) registra as listas como filhas e anota (`Retomada.anotar`) o rótulo, a descrição de cada uma e o que ficou fora delas; a retomada repete os avisos pela anotação e devolve as descrições ao gancho, que remonta o dia subdividido sem contá-lo de novo (`paginacao.md` > **Subdivisão do dia em listas**).
-
-## Coleta concluída
-
-O laço de páginas sabe, pelos totais gravados, quando a pasta está completa e então não pede nada. Mas o download do tribunal faz pedidos antes de chegar ao laço: a lista de opções que confere os filtros pelo nome (TJBA, TJPE), o formulário que abre a sessão e traz as opções (TJMG, TJRR, TRF3), o captcha e a página 1 (TJMG). Na pasta completa, esses pedidos não servem a nada, e com o portal fora a chamada que só leria a pasta falhava.
-
-Por isso, com `concluir=True`, `baixar_com_retomada` marca a pasta como concluída (`Retomada.concluir()` na parte raiz) quando `baixar` volta sem erro, e a chamada seguinte com a mesma pasta volta dela sem chamar `baixar`. Usam-no o `cjsg` de `CjsgDownloadScraper` (`courts/_cjsg.py`, os 17 tribunais que herdam dele) e o do TRF3, que chama `baixar_com_retomada` direto. A falha (`ColetaParcialError`, interrupção) não marca, e a retomada segue pelo laço. A coleta de itens não o usa: ela volta sem erro com itens de falha passageira, que a sessão seguinte reconsulta.
-
-Limite conhecido: a pasta completa gravada antes da marca (21/12/2026) passa uma vez pelo download, com os pedidos dele antes da primeira página, e ganha a marca ao terminar. Confere: `test_concluir_marca_a_coleta_e_a_seguinte_volta_sem_chamar_o_download` e `test_concluir_nao_marca_a_coleta_que_falha` (`tests/utils/test_retomada.py`) e os contratos listados em `schemas.md` > **Filtros pelo nome da opção**, item 5.
 
 ## Garantias e modelo de dados
 
@@ -50,6 +41,7 @@ Limite conhecido: a pasta completa gravada antes da marca (21/12/2026) passa uma
 - **Fora da regra (`SEM_RETOMADA`):** endpoints de uma requisição (`contar_decisoes`, `cjsg_ementa`, `contar`), contagem agregada sem tabela (`contar_processos`) e login (`auth*`).
 - **Limites conhecidos:**
   - **Coleta completa e janelas completas:** uma pasta completa (ou janela/parte concluída) volta sem consultar o portal, mantendo o retrato da sessão que a concluiu; para uma foto nova, use outra pasta.
+  - **Download que abre a busca antes do laço:** o `cjsg` do TJMG (formulário, captcha e página 1), do TJRR e do TRF3 (formulário e `POST` da busca) faz esses pedidos também com a pasta completa, porque o laço de páginas, que sabe que ela está completa, vem depois deles; com o portal fora, a chamada que só leria a pasta falha. Por que não há uma marca de pasta concluída que pule o download: `schemas.md` > **Filtros pelo nome da opção** > **Limites conhecidos**. O TJBA e o TJPE leem a lista de opções só antes do primeiro pedido de página, e a pasta completa não pede nada.
   - **Busca viva sem divisão:** buscas sem data final ou com datas recentes que mudam de total entre sessões recomeçam a cada retomada; feche o intervalo ou use `auto_chunk=True`.
   - **STF:** a janela concluída não é recontada; a janela incompleta com mesmo total continua (e recomeça uma vez com `UserWarning` se os IDs não fecharem); IDs duplicados entre janelas levantam `ValueError` (ou `PastaRecusadaError` nas sessões seguintes).
   - **eSAJ com `retomada`:** páginas são gravadas como tabelas no SQLite em vez de HTMLs; o auto-chunk para na primeira janela que falha e deduplica entre janelas na leitura do `cjsg`/`cjpg` (`cjsg_parse` devolve todas as linhas); o `cjpg` não faz as novas passadas (`esaj.md` > **Limites conhecidos da busca `cjsg` e `cjpg`**). No TJSP com `fonte="ambos"`, o fim aberto é um só para as duas subpastas, o da `esaj` ou, sem ela, o da `eproc`.

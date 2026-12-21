@@ -44,7 +44,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         self._catalogos = CatalogosLidos()
 
     def _baixar_cjsg(self, inp: InputCJSGTJBA, retomada: Retomada | None) -> list:
-        return cjsg_download(
+        return self._cjsg_download(
             inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
