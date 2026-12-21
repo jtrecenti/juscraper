@@ -238,12 +238,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     def auth(self, token: str) -> bool:
         """Define o JWT usado em todas as chamadas autenticadas.
 
-        O token passa por :func:`juscraper.core.auth.validar_jwt`, que recusa
-        token malformado ou vencido antes do primeiro uso. O conteúdo do JWT
-        não é logado.
+        O token passa por :func:`juscraper.core.auth.validar_jwt`, que, sem
+        conferir a assinatura, recusa token malformado ou vencido antes do
+        primeiro uso. O conteúdo do JWT não é logado.
 
         Args:
-            token: JWT da PDPJ, sem o prefixo ``Bearer``.
+            token: JWT da PDPJ, sem o prefixo ``Bearer``, como o que
+                ``auth_govbr()`` obtém, o copiado do devtools do PDPJ logado ou o
+                de um fluxo OAuth próprio.
 
         Returns:
             Sempre ``True``; token recusado levanta ``ValueError``.
@@ -420,7 +422,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             DataFrame com uma linha por tramitação do processo. Colunas
-                principais: ``processo`` (CNJ pesquisado, dignos de dígito),
+                principais: ``processo`` (CNJ pesquisado, só os dígitos),
                 ``numero_processo`` (formatado pela API), ``sigla_tribunal``,
                 ``segmento_justica``, ``data_atualizacao``, ``detalhes``
                 (dict com a resposta completa) e ``motivo_falha``. A API que
@@ -486,8 +488,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo`` e os metadados do documento. Sem
-                documento, sai vazio com as mesmas colunas.
+                ``numero_processo``, os metadados do documento e ``_raw``, com o
+                item completo da resposta. Sem documento, sai vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -521,8 +524,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``sequencia``, ``data_hora``,
-                ``descricao`` e o tipo do movimento. Sem movimento, sai vazio
-                com as mesmas colunas.
+                ``descricao``, o tipo do movimento e ``_raw``, com o item
+                completo da resposta. Sem movimento, sai vazio com as mesmas
+                colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -555,9 +559,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
-                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
-                documento principal da parte. Sem parte, sai vazio com as
-                mesmas colunas.
+                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome``, o
+                documento principal da parte e ``_raw``, com o item completo da
+                resposta. Sem parte, sai vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -601,7 +605,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``ColetaParcialError.resultado`` incluem a pasta inteira.
 
         Returns:
-            Uma linha por processo. O 404 com "Não foram encontrados registros"
+            Uma linha por processo, com ``_raw`` guardando o item completo da
+                resposta. O 404 com "Não foram encontrados registros"
                 encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 
         Raises:
@@ -759,8 +764,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Returns:
-            DataFrame com uma linha por documento. Inclui colunas
-                ``texto`` e ``binario`` (quando solicitados), ``None`` nos
+            DataFrame com uma linha por documento. Inclui ``processo``, que
+                liga a linha à tabela de origem, ``texto`` e ``binario``
+                (quando solicitados), ``None`` nos
                 documentos cujo download falhou, e ``motivo_falha``. Sem
                 documento a baixar, sai vazio com as mesmas colunas.
 

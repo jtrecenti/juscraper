@@ -26,12 +26,9 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
 
 
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPR.
+    """Filtros de :meth:`TJPRScraper.cjsg`."""
 
-    ``incluir_corte_idh`` não entra na requisição: o ``cjsg`` o passa ao schema
-    para que entre na identidade da pasta de ``retomada``.
-    """
-
+    # Não vai na requisição: está no schema para entrar na identidade da pasta de ``retomada``.
     incluir_corte_idh: StrictBool = Field(
         default=False,
         description="Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data "
@@ -46,10 +43,7 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
 
 
 class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas de :meth:`TJPRScraper.cjsg`, sem ``data_publicacao``.
-
-    ``fonte`` e ``caso`` só aparecem com ``incluir_corte_idh=True``.
-    """
+    """Colunas de :meth:`TJPRScraper.cjsg`."""
 
     # Opcional só por causa das linhas da Corte IDH, que não têm processo.
     processo: str | None = None  # type: ignore[assignment]

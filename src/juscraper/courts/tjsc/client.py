@@ -61,8 +61,10 @@ class TJSCScraper(CjsgComDiretorioScraper[InputCJSGTJSC]):
             ``<numero>/TJSC``), que sai com ``processo`` vazio.
 
         Returns:
-            Uma linha por decisão. ``data_julgamento`` sai vazia quando o portal
-                grava 01/01/1900 no lugar da que falta.
+            Uma linha por decisão. O item só com a ``decisao`` a repete em
+                ``ementa``, e ``classe`` sai sem o código do portal (``ApCiv -
+                Apelação`` vira ``Apelação``). ``data_julgamento`` sai vazia
+                quando o portal grava 01/01/1900 no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

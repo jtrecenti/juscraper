@@ -93,13 +93,7 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
 
 
 class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Entrada aceita por :meth:`TRF3Scraper.cjsg` e ``cjsg_download``.
-
-    O formulário tem um só par de datas, de julgamento ou de publicação
-    (:class:`~juscraper.schemas.UmaDataSoMixin`), e cada base tem seus campos;
-    o ``model_validator`` recusa o filtro que a base não tem e a busca sem
-    nenhum critério.
-    """
+    """Filtros de :meth:`TRF3Scraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
@@ -201,13 +195,7 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
 
 
 class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observáveis em uma linha do DataFrame de :meth:`TRF3Scraper.cjsg`.
-
-    Reflete ``trf3.cjsg_parse.cjsg_parse_manager``. Nas bases de monocráticas,
-    ``ementa`` traz o texto da decisão (decisão monocrática não tem ementa) e
-    ``orgao_julgador`` vem vazio. ``url_inteiro_teor`` só existe em acórdãos
-    (TRF3 e Turmas Recursais).
-    """
+    """Colunas de :meth:`TRF3Scraper.cjsg`."""
 
     classe: str | None = None
     relator_acordao: str | None = None

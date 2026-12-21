@@ -42,7 +42,7 @@ class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     """Filtros de :meth:`STFScraper.listar_decisoes`; sem termo, o client manda ``pesquisa="*"``."""
 
     tamanho_pagina: TamanhoPagina = Field(
-        default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="De 1 a 250, o limite da API."
+        default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="O máximo é o limite da API."
     )
 
 
@@ -51,10 +51,7 @@ class InputContarDecisoesSTF(_InputFiltrosSTF):
 
 
 class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`STFScraper.listar_decisoes`, mais o resto do ``_source`` da API (``extra="allow"``).
-
-    ``ementa`` só vem nos acórdãos; o texto das monocráticas sai em ``decisao_texto``.
-    """
+    """Colunas de :meth:`STFScraper.listar_decisoes`, mais o resto do ``_source`` da API (``extra="allow"``)."""
 
     classe: str | None = None
     base: str | None = None
@@ -63,10 +60,7 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
 
 
 class OutputContarDecisoesSTF(BaseModel):
-    """Uma linha de :meth:`STFScraper.contar_decisoes`.
-
-    ``faceta="total"`` traz o total, com ``valor=None``; as demais, os baldes das agregações do portal.
-    """
+    """Colunas de :meth:`STFScraper.contar_decisoes`."""
 
     faceta: str
     valor: str | None = None

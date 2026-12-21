@@ -170,7 +170,9 @@ class STMScraper(HTTPScraper):
 
         Returns:
             Uma linha por documento, do julgamento mais recente ao mais antigo.
-                ``url_inteiro_teor`` vai para :meth:`baixar_inteiro_teor`, e
+                ``processo``, ``classe``, ``relator`` e ``data_julgamento`` vêm em
+                todo documento; as demais colunas ficam vazias quando o portal não
+                as publica. ``url_inteiro_teor`` vai para :meth:`baixar_inteiro_teor`, e
                 ``modais`` lista os modais do acórdão, que :meth:`baixar_modais`
                 baixa. Busca sem resultados devolve o DataFrame vazio com as
                 mesmas colunas.
@@ -366,8 +368,9 @@ class STMScraper(HTTPScraper):
                 chamada pede os modais que faltam.
 
         Returns:
-            Uma linha por acórdão e modal, na ordem da entrada, com ``texto``
-                (sem HTML, um item por linha), ``html``, ``vazio`` e
+            Uma linha por acórdão e modal (``tipo``), na ordem da entrada, com
+                ``id_documento`` como veio, ``texto`` (sem HTML, um item por linha),
+                ``html`` (o fragmento bruto), ``vazio`` (``None`` na falha) e
                 ``motivo_falha``: ``nao_encontrado``, ``entrada_invalida``,
                 ``resposta_inesperada``, ``bloqueio_anti_bot`` ou um motivo de rede
                 de :data:`~juscraper.core.failures.MOTIVOS_FALHA`. As falhas saem
@@ -431,7 +434,11 @@ class STMScraper(HTTPScraper):
             Uma linha por processo, da autuação mais recente à mais antiga, com a
                 capa, ``assunto``, ``partes``, ``representantes`` e
                 ``feitos_relacionados`` em listas, e o rótulo novo da capa em
-                ``outros_campos``. ``id_processo`` (processos em papel) vai para
+                ``outros_campos``. ``processo``, ``classe``, ``orgao``, ``meio`` e
+                ``situacao`` vêm em todo processo; o resto da capa, só quando o
+                portal o publica (``relator`` e ``revisor`` nos do STM, ``juiz`` e
+                ``conselho`` nos das Auditorias, ``data_autuacao`` nos eletrônicos e
+                em parte dos em papel). ``id_processo`` (processos em papel) vai para
                 :meth:`movimentacoes`. O mesmo número aparece em classes e
                 órgãos diferentes: a chave é ``processo``, ``classe`` e ``orgao``. Busca
                 sem resultados devolve o DataFrame vazio com as mesmas colunas.
@@ -520,9 +527,12 @@ class STMScraper(HTTPScraper):
                 chamada pede os processos que faltam.
 
         Returns:
-            Uma linha por movimentação; ``ordem`` 1 é a mais recente. O processo
-                sem movimentação sai numa linha com ``vazio=True``, e o que
-                falhou, com ``motivo_falha``, num ``UserWarning`` ao fim.
+            Uma linha por movimentação; ``ordem`` 1 é a mais recente,
+                ``complemento`` traz as quebras de linha do portal, e
+                ``url_documento``, o PDF anexado à movimentação, quando há. O
+                processo sem movimentação sai numa linha com ``vazio=True``, e o
+                que falhou, com ``motivo_falha``, num ``UserWarning`` ao fim; nessas
+                linhas, ``ordem`` e ``data`` saem nulos.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -590,7 +600,8 @@ class STMScraper(HTTPScraper):
         Args:
             paginas: Páginas 1-based, de 100 sessões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.qmd#InputListarSessoesSTM) de :class:`InputListarSessoesSTM`.
-                As datas recortam a data da sessão, e o lado que falta fica aberto.
+                As datas recortam a data da sessão, e o lado que falta fica aberto
+                (sem data, todas as sessões).
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -600,9 +611,10 @@ class STMScraper(HTTPScraper):
 
         Returns:
             Uma linha por sessão; ``id_sessao`` vai para :meth:`pautas`,
-                ``hora_inicio`` é nula na sessão que não começou, e as chaves do
-                eproc sem coluna própria vão para ``outros_campos``. Busca sem
-                resultados devolve o DataFrame vazio com as mesmas colunas.
+                ``hora_inicio`` é nula na sessão que não começou, ``url_pauta`` e
+                ``url_ata`` são os relatórios do eproc, nulos quando ele não os
+                publica, e as chaves do eproc sem coluna própria vão para
+                ``outros_campos``. Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -674,9 +686,11 @@ class STMScraper(HTTPScraper):
                 coleção (a tabela inteira, um dicionário, bytes).
 
         Returns:
-            Uma linha por processo pautado, na ordem da pauta; ``sigilo`` é o
-                nível de sigilo no eproc (0 sem sigilo). A sessão cuja consulta
-                falhou sai numa linha com ``motivo_falha``, num ``UserWarning``.
+            Uma linha por processo pautado, na ordem da pauta (``ordem`` é a
+                posição); ``processo`` sai no formato CNJ com máscara, e ``sigilo``
+                é o nível de sigilo no eproc (0 sem sigilo). A sessão cuja consulta
+                falhou sai numa linha com ``motivo_falha`` e os demais campos nulos,
+                num ``UserWarning``.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -32,13 +32,7 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
 
 
 class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJSCScraper.cjsg`.
-
-    O item só com a ``decisao`` a repete em ``ementa``. ``classe`` sai sem o
-    código do portal (``ApCiv - Apelação`` vira ``Apelação``). As datas vêm
-    vazias quando o portal grava 01/01/1900 (``tjsc.parse.DATA_AUSENTE``), no
-    lugar da que falta.
-    """
+    """Colunas de :meth:`TJSCScraper.cjsg`."""
 
     classe: str | None = None
     uf: str | None = None

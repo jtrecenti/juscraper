@@ -30,11 +30,7 @@ class SearchBase(PaginasMixin):
 
 
 class OutputCJSGBase(BaseModel):
-    """Minimum output columns shared by every cjsg DataFrame row.
-
-    ``ementa`` e Optional desde o raspador do TJGO (retirado no #436), que nao
-    entregava resumo, so o texto integral do ato em ``texto``.
-    """
+    """Colunas comuns a todo ``cjsg``."""
 
     processo: str
     ementa: str | None = None

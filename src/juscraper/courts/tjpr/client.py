@@ -168,8 +168,8 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
             ``UserWarning``, em ``juscraper.courts.tjpr.exceptions``.
 
         Returns:
-            Uma linha por decisão, mais ``fonte`` e ``caso`` com
-                ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
+            Uma linha por decisão, sem ``data_publicacao``, mais ``fonte`` e
+                ``caso`` com ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
                 ``orgao_julgador`` e ``relator`` vêm vazios. ``ementa`` é ``None``
                 na decisão monocrática, que o portal publica sem ementa, e na que
                 tem a ementa pendente.

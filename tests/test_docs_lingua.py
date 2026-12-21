@@ -67,8 +67,11 @@ INGLES = frozenset([
 ])
 """Palavras do inglês que não existem em português (``for`` fica de fora: "se for")."""
 
-# Código, papel Sphinx, URL, valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
-_EM_CODIGO = re.compile(r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL)
+# Código, papel Sphinx, URL, alvo de link Markdown (``](../api-conventions.qmd#filtros-pelo-nome-da-opcao)``),
+# valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
+_EM_CODIGO = re.compile(
+    r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\]\([^)\s]*\)|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL
+)
 _TITULO_DE_SECAO = re.compile(
     r"^\s*(?:Args|Returns|Raises|Examples|See Also|Note|Notes|Warning|Attributes|Aliases deprecados|Avisos):"
     r"(?:\s+\w+)?\s*$"

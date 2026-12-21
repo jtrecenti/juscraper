@@ -447,7 +447,8 @@ class PJeAPIScraper(HTTPScraper):
 
         Returns:
             As colunas de :meth:`cpopg`, com a turma em
-                ``orgao_julgador_colegiado``. O CNJ sem recurso no 2º grau sai
+                ``orgao_julgador_colegiado`` e o gabinete do relator em
+                ``orgao_julgador``. O CNJ sem recurso no 2º grau sai
                 como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
 
         Raises:

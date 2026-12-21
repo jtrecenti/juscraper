@@ -37,7 +37,7 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
     tamanho_pagina: NoneUsaOPadrao[TamanhoPagina] = Field(
         default=10,
         le=MAX_TAMANHO_PAGINA,
-        description="De 1 a 40; acima, a API responde HTTP 400. ``None`` usa o padrão.",
+        description="Acima do máximo, a API responde HTTP 400. ``None`` usa o padrão.",
     )
 
 

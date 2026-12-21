@@ -37,7 +37,7 @@ _PALAVRAS_IGNORADAS = frozenset({
 
 
 class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRN."""
+    """Filtros de :meth:`TJRNScraper.cjsg`."""
 
     # O backend ignora datas com barras ou em ISO e devolve a busca sem filtro.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
@@ -71,7 +71,7 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         "Vazio busca todas.",
     )
     # Valores dos radios ``radioGrau`` do portal. Outro valor da 0 resultados.
-    grau: Grau | None = Field(default=None, description="Sempre como texto; vazio busca os dois.")
+    grau: Grau | None = Field(default=None, description="Vazio busca os dois.")
     buscar_em: BuscarEm = Field(
         default="ementa",
         description="``inteiro_teor`` busca no texto integral, que acórdãos, monocráticas e sentenças têm; "
@@ -146,13 +146,7 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJRNScraper.cjsg`.
-
-    ``relator`` é o ``magistrado`` do portal (na sentença, o juiz de 1º grau), e
-    ``tipo_decisao`` é ``"Acórdão"``, ``"Decisão"`` (monocrática) ou ``"Sentença"``.
-    As datas vêm vazias quando o índice grava 30/12/1899
-    (``tjrn.parse.DATA_AUSENTE``), no lugar da que falta nas decisões do SAJ.
-    """
+    """Colunas de :meth:`TJRNScraper.cjsg`."""
 
     classe: str | None = None
     colegiado: str | None = None

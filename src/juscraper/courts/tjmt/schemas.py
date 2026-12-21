@@ -50,7 +50,7 @@ def _recusar_identificador(valor: str, nome: str) -> None:
 
 
 class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJMT."""
+    """Filtros de :meth:`TJMTScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -73,7 +73,7 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         "ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.",
     )
     thesaurus: bool = Field(default=False, description="Amplia a busca com sinônimos.")
-    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_RESULTS, description="De 1 a 10.000.")
+    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_RESULTS)
 
     @field_validator("relator", "orgao_julgador")
     @classmethod
@@ -128,15 +128,9 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJMTScraper.cjsg`.
+    """Colunas de :meth:`TJMTScraper.cjsg`."""
 
-    ``id`` (o ``idDocumento`` da API) vem ``0`` nas decisões monocráticas antigas
-    (``origem="Proteus"``); para deduplicar, use ``uuid``, distinto em cada documento.
-    As datas vêm vazias quando a API as grava como 01/01/0001
-    (``tjmt.parse.DATA_AUSENTE``), no lugar da que falta.
-    """
-
-    id: int | str | None = None
+    id: int | str | None = None  # o ``idDocumento`` da API
     tipo: str | None = None
     observacao: str | None = None
     classe: str | None = None
