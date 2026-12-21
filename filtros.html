@@ -40,7 +40,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -587,20 +587,20 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGEsajPuro</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
+<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_classes()</code>; com lista, as de qualquer uma.</li>
+<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_assuntos()</code>; com lista, os de qualquer um.</li>
+<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_relatores()</code>; com lista, as decisões de qualquer um.</li>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
-<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Termo exigido na ementa.</li>
 <li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>juiz_prolator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>origem</code> (<code>Literal["T", "R"]</code>, padrão <code>'T'</code>).</li>
+<li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_comarcas()</code>; com lista, as de qualquer uma.</li>
+<li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_orgaos()</code>; com lista, os de qualquer um.</li>
+<li><code>juiz_prolator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). Juiz de primeiro grau que deu a decisão recorrida: a coluna <code>id</code> de <code>listar_juizes_prolatores()</code>; com lista, as de qualquer um.</li>
+<li><code>origem</code> (<code>Literal["T", "R"]</code>, padrão <code>'T'</code>). <code>"T"</code>, segundo grau; <code>"R"</code>, colégio recursal.</li>
 </ul>
 </section>
 <section id="InputCJSGTJBA" class="level3">
@@ -694,17 +694,17 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="InputCJPGEsaj">TJMS: <code>cjpg</code></h3>
 <p>Filtros de <code>InputCJPGEsaj</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
+<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_classes(grau="1")</code>; com lista, as de qualquer uma.</li>
+<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_assuntos(grau="1")</code>; com lista, os de qualquer um.</li>
+<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). Magistrado que deu a sentença: a coluna <code>id</code> de <code>listar_relatores(grau="1")</code>; com lista, as decisões de qualquer um.</li>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>).</li>
-<li><code>tentativas_no_zero</code> (<code>int</code>, padrão <code>5</code>).</li>
+<li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_varas()</code> (ex.: <code>"1-1-1"</code>); com lista, as de qualquer uma.</li>
+<li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ, com ou sem máscara: as decisões de um processo.</li>
+<li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>). De 1 a 10. O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem <code>paginas</code>, <code>retomada</code> nem <code>count_only</code>), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até <code>max_passadas</code> vezes contando a primeira, ou até uma passada não trazer nada novo. <code>1</code> desliga.</li>
+<li><code>tentativas_no_zero</code> (<code>int</code>, padrão <code>5</code>). De 1 a 10. Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite <code>UserWarning</code>. <code>1</code> desliga a confirmação do zero.</li>
 </ul>
 </section>
 <section id="InputCJSGTJMT" class="level3">
@@ -891,39 +891,39 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="InputCJPGTJSP">TJSP: <code>cjpg</code></h3>
 <p>Filtros de <code>InputCJPGTJSP</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>fonte</code> (<code>Literal["esaj", "eproc", "ambos"]</code>, padrão <code>'esaj'</code>).</li>
-<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
+<li><code>fonte</code> (<code>Literal["esaj", "eproc", "ambos"]</code>, padrão <code>'esaj'</code>). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com <code>"eproc"</code> ou <code>"ambos"</code>, o filtro que só o eSAJ entende (os ids de <code>listar_*</code> e <code>ementa</code>) levanta <code>ValidationError</code> antes de qualquer pedido, e também a busca sem <code>pesquisa</code>, número nem data de julgamento.</li>
+<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_classes(grau="1")</code>; com lista, as de qualquer uma.</li>
+<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_assuntos(grau="1")</code>; com lista, os de qualquer um.</li>
+<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). Magistrado que deu a sentença: a coluna <code>id</code> de <code>listar_relatores(grau="1")</code>; com lista, as decisões de qualquer um.</li>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>).</li>
-<li><code>tentativas_no_zero</code> (<code>int</code>, padrão <code>5</code>).</li>
+<li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em <code>txtProcesso</code>.</li>
+<li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_varas()</code> (ex.: <code>"1-1-1"</code>); com lista, as de qualquer uma.</li>
+<li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>). De 1 a 10. O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem <code>paginas</code>, <code>retomada</code> nem <code>count_only</code>), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até <code>max_passadas</code> vezes contando a primeira, ou até uma passada não trazer nada novo. <code>1</code> desliga.</li>
+<li><code>tentativas_no_zero</code> (<code>int</code>, padrão <code>5</code>). De 1 a 10. Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite <code>UserWarning</code>. <code>1</code> desliga a confirmação do zero.</li>
 </ul>
 </section>
 <section id="InputCJSGTJSP" class="level3">
 <h3 class="anchored" data-anchor-id="InputCJSGTJSP">TJSP: <code>cjsg</code></h3>
 <p>Filtros de <code>InputCJSGTJSP</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>fonte</code> (<code>Literal["esaj", "eproc", "ambos"]</code>, padrão <code>'esaj'</code>).</li>
-<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
+<li><code>fonte</code> (<code>Literal["esaj", "eproc", "ambos"]</code>, padrão <code>'esaj'</code>). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com <code>"eproc"</code> ou <code>"ambos"</code>, o filtro que só o eSAJ entende (os ids de <code>listar_*</code> e <code>ementa</code>) levanta <code>ValidationError</code> antes de qualquer pedido, e também a busca sem <code>pesquisa</code>, número nem data de julgamento.</li>
+<li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_classes()</code>; com lista, as de qualquer uma.</li>
+<li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_assuntos()</code>; com lista, os de qualquer um.</li>
+<li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_relatores()</code>; com lista, as decisões de qualquer um.</li>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>baixar_sg</code> (<code>bool</code>, padrão <code>True</code>).</li>
+<li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>). Número do recurso (a coluna <code>processo</code>), com ou sem máscara. No eproc, vai em <code>txtProcesso</code>, em que o recurso guarda o número do processo de origem.</li>
+<li><code>baixar_sg</code> (<code>bool</code>, padrão <code>True</code>). <code>True</code> busca no segundo grau; <code>False</code>, no colégio recursal.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
-<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
-<li><code>juiz_prolator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>).</li>
+<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Termo exigido na ementa.</li>
+<li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_comarcas()</code>; com lista, as de qualquer uma.</li>
+<li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_orgaos()</code>; com lista, os de qualquer um.</li>
+<li><code>juiz_prolator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). Juiz de primeiro grau que deu a decisão recorrida: a coluna <code>id</code> de <code>listar_juizes_prolatores()</code>; com lista, as de qualquer um.</li>
 </ul>
 </section>
 <section id="InputCJPGTJTO" class="level3">
