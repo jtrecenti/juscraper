@@ -148,8 +148,8 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     [
         (
             lambda: _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_01.html")),
-            r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
-            r"porque a busca tem 13929 resultados\.$",
+            (r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
+            r"porque a busca tem 13929 resultados\.$"),
         ),
         (
             lambda: sem_input_de_total(

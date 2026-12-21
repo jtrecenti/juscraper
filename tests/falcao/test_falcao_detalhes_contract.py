@@ -140,8 +140,8 @@ def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, rai
     pasta, = raiz_temporaria.iterdir()
     assert pasta.name.startswith("falcao_")
     assert erro.value.__notes__ == [
-        f"Páginas recebidas preservadas em {pasta}. "
-        "Use listar_decisoes_parse nesse diretório para recuperar o resultado parcial."
+        (f"Páginas recebidas preservadas em {pasta}. "
+        "Use listar_decisoes_parse nesse diretório para recuperar o resultado parcial.")
     ]
 
 

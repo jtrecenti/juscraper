@@ -30,8 +30,8 @@ _BOOL = TypeAdapter(bool)
 _INSTANCIAS: dict[str, tuple[date, str]] = {
     "cjpg": (
         date(2025, 3, 31),
-        "no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 "
-        "e a Fazenda Pública de 24/08 a 16/11/2026",
+        ("no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 "
+        "e a Fazenda Pública de 24/08 a 16/11/2026"),
     ),
     "colegio_recursal": (
         date(2025, 3, 31),

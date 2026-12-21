@@ -167,6 +167,8 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     ``dt_juntada`` (juntada do documento) é distinta de ``data_julgamento``. O
     texto sai em ``ementa`` e ``acordao`` no ``pje2g`` e em ``inteiro_teor`` no
     ``pje1g`` e no ``pje2g_mono``.
+    As colunas de nome saem sem o espaço nas pontas que o índice guarda em
+    parte dos nomes.
     """
 
     classe: str | None = None
