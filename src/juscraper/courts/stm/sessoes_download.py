@@ -13,8 +13,6 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-import pandas as pd
-
 from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import avisar_falhas, consultar_processo, exemplos_do_aviso
@@ -146,11 +144,6 @@ def _consultar_pauta(request_fn: RequestFn, id_sessao: str, sleep_time: float) -
     return ConsultaDePauta(id_sessao, paginas, MOTIVO_RESPOSTA_VAZIA if paginas == [] else motivo)
 
 
-def _tabela_do_item(id_sessao: object, consulta: ConsultaDePauta) -> pd.DataFrame:
-    # O id recusado pelo laço sai da ``falha``, sem o id: a pasta o recebe com o da entrada.
-    return pautas_parse_manager([consulta._replace(id_sessao=id_sessao)])
-
-
 def pautas_download_manager(
     ids: Sequence[Any],
     *,
@@ -181,10 +174,10 @@ def pautas_download_manager(
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
         lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
-        lambda motivo: ConsultaDePauta(None, None, motivo),
+        lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
-        tabela_do_item=_tabela_do_item,
+        tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
         descricao="STM pautas",
         valido=id_sessao_valido,
     )
@@ -196,7 +189,4 @@ def pautas_download_manager(
             f"({', '.join(exemplos_do_aviso(vazias))}): {SEGUNDA_RODADA_JA_PEDIU}. Ele responde igual à sessão "
             "sem pauta e ao id que não conhece; confira os ids na coluna id_sessao de listar_sessoes()."
         )
-    if retomada is not None:
-        return consultas
-    # A sessão que o laço recusou ou que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
-    return [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]
+    return consultas

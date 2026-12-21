@@ -6,7 +6,7 @@ caber no limite de linhas do pylint.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -95,36 +95,28 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     return df[ordem]
 
 
-def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada).
+def falhas_de_documentos(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> list[str]:
+    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada) ou das linhas.
 
-    A tabela guarda um motivo por documento (o do texto, se ele falhou), e
-    não o de cada conteúdo: a entrada sai sem o conteúdo que falhou.
+    As linhas são as do processo sem pedido, que entram na lista montada
+    durante o laço. A tabela guarda um motivo por documento (o do texto, se
+    ele falhou), e não o de cada conteúdo: a entrada sai sem o conteúdo que falhou.
     """
-    if df.empty:
-        return []
-    # O processo lido como em ``_download_document``, para o aviso da pasta ser o da chamada sem ela.
-    numeros = df["numero_processo"] if "numero_processo" in df.columns else [None] * len(df)
-    processos = [texto_da_celula(numero) or processo for numero, processo in zip(numeros, df["processo"], strict=True)]
-    return [
-        f"processo {rotulo_da_celula(processo)}, documento {documento}: {motivo}"
-        for processo, documento, motivo in zip(
-            processos,
-            df["id_documento"] if "id_documento" in df.columns else [None] * len(df),
-            df[COLUNA_MOTIVO_FALHA],
-            strict=True,
+    if isinstance(linhas, pd.DataFrame):
+        if linhas.empty:
+            return []
+        vazia = [None] * len(linhas)
+        colunas = (linhas.get(coluna, vazia) for coluna in ("numero_processo", "processo", "id_documento"))
+        quadras: Iterable[tuple[object, ...]] = zip(*colunas, linhas[COLUNA_MOTIVO_FALHA], strict=True)
+    else:
+        quadras = (
+            tuple(linha.get(chave) for chave in ("numero_processo", "processo", "id_documento", COLUNA_MOTIVO_FALHA))
+            for linha in linhas
         )
-        if isinstance(motivo, str)
-    ]
-
-
-def falhas_de_processos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso das consultas por processo lidas da tabela, com ou sem a pasta da retomada."""
-    if df.empty:
-        return []
+    # O processo lido como em ``_download_document``, para o aviso da pasta ser o da chamada sem ela.
     return [
-        f"processo {rotulo_da_celula(processo)}: {motivo}"
-        for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
+        f"processo {rotulo_da_celula(texto_da_celula(numero) or processo)}, documento {documento}: {motivo}"
+        for numero, processo, documento, motivo in quadras
         if isinstance(motivo, str)
     ]
 

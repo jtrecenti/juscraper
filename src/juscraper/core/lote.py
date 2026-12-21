@@ -178,7 +178,7 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
     return tabela.assign(**colunas)  # type: ignore[arg-type]
 
 
-def _sem_pedido(motivo: str | None) -> _Download:
+def _sem_pedido(_linha: object, motivo: str | None) -> _Download:
     return _Download(None, motivo)
 
 
@@ -257,12 +257,11 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
 class LinhasDoItem(NamedTuple):
     """As linhas de um item (processo, grupo de documentos) e o motivo da falha dele.
 
-    ``linhas`` ``None`` é o item que o encerramento do lote deixou sem
-    consulta: :func:`coletar_linhas_por_item` pede as linhas dele a
-    ``sem_consulta``.
+    As do item sem consulta (o recusado e o que o encerramento do lote deixou
+    para trás) saem de ``sem_consulta`` em :func:`coletar_linhas_por_item`.
     """
 
-    linhas: list[dict[str, Any]] | None
+    linhas: list[dict[str, Any]]
     motivo: str | None
 
     @classmethod
@@ -288,6 +287,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     identidade: dict[str, Any] | None = None,
     ordenar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
     valido: Callable[[_Item], bool] | None = None,
+    anotar: Callable[[list[dict[str, Any]]], object] | None = None,
 ) -> pd.DataFrame:
     """A tabela das linhas de cada item, pelo laço de itens comum; com ``inp.retomada``, a da pasta.
 
@@ -304,23 +304,24 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     em que aparecem. ``valido`` é o de
     :func:`~juscraper.core.failures.consultar_em_lote`: o item que ele recusa
     não é consultado nem espera ``sleep_time``, e as linhas dele saem de
-    ``sem_consulta(item, "entrada_invalida")``.
+    ``sem_consulta(item, "entrada_invalida")``. ``anotar`` recebe as linhas
+    de cada item sem consulta (o recusado e o que o encerramento deixou), na
+    ordem da entrada e no lugar do item: é como quem monta a lista de falhas
+    durante o laço (a da nota do 401, a do aviso sem a pasta) a completa.
 
     Raises:
         ColetaParcialError: Com ``retomada``, a exceção que derruba o lote,
             ou o lote encerrado com itens sem consulta, com o que está na pasta.
     """
-    def falha(motivo: str | None) -> LinhasDoItem:
-        return LinhasDoItem(None, motivo)
-
-    def linhas(item: _Item, consulta: LinhasDoItem) -> list[dict[str, Any]]:
-        return consulta.linhas if consulta.linhas is not None else sem_consulta(item, consulta.motivo)
+    def falha(item: _Item, motivo: str | None) -> LinhasDoItem:
+        linhas = sem_consulta(item, motivo)
+        if anotar is not None:
+            anotar(linhas)
+        return LinhasDoItem(linhas, motivo)
 
     if inp is None or inp.retomada is None:
         consultas = consultar_em_lote(itens, consultar, falha, sleep_time=sleep_time, valido=valido)
-        return tabela([
-            linha for item, consulta in zip(itens, consultas, strict=True) for linha in linhas(item, consulta)
-        ])
+        return tabela([linha for consulta in consultas for linha in consulta.linhas])
     pasta = baixar_com_retomada(
         inp,
         tribunal=tribunal,
@@ -329,7 +330,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
         identidade=identidade,
         baixar=lambda retomada: consultar_em_lote(
             itens, consultar, falha, sleep_time=sleep_time, retomada=retomada, valido=valido,
-            tabela_do_item=lambda item, consulta: tabela(linhas(item, consulta)),
+            tabela_do_item=lambda _item, consulta: tabela(consulta.linhas),
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: tabela([]), tribunal=tribunal, metodo=metodo)

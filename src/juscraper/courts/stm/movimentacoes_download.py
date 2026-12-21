@@ -16,8 +16,6 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-import pandas as pd
-
 from ...core.avisos import avisar
 from ...core.failures import (
     avisar_falhas,
@@ -63,11 +61,6 @@ def _consultar(request_fn: RequestFn, id_processo: str) -> ConsultaDeMovimentaco
     return ConsultaDeMovimentacoes(id_processo, fragmento, motivo)
 
 
-def _tabela_do_item(id_processo: object, consulta: ConsultaDeMovimentacoes) -> pd.DataFrame:
-    # O id recusado pelo laço sai da ``falha``, sem o id: a pasta o recebe com o da entrada.
-    return movimentacoes_parse_manager([consulta._replace(id_processo=id_processo)])
-
-
 def movimentacoes_download_manager(
     ids: Sequence[Any],
     *,
@@ -104,18 +97,15 @@ def movimentacoes_download_manager(
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
         lambda id_processo, _anterior: _consultar(request_fn, id_processo),
-        lambda motivo: ConsultaDeMovimentacoes(None, None, motivo),
+        lambda id_processo, motivo: ConsultaDeMovimentacoes(id_processo, None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
-        tabela_do_item=_tabela_do_item,
+        tabela_do_item=lambda _id_processo, consulta: movimentacoes_parse_manager([consulta]),
         descricao="STM movimentações",
         valido=id_do_portal_valido,
     )
     _avisar(ids, motivos, metodo)
-    if retomada is not None:
-        return consultas
-    # O item que o laço recusou ou que o encerramento deixou sem pedido sai da ``falha`` sem o id.
-    return [c._replace(id_processo=i) for c, i in zip(consultas, ids, strict=True)]
+    return consultas
 
 
 def _avisar(ids: Sequence[Any], motivos: Sequence[str | None], metodo: str) -> None:
