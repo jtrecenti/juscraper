@@ -33,7 +33,7 @@ class OutputCJSGBase(BaseModel):
     """Colunas comuns a todo ``cjsg``."""
 
     processo: str
-    ementa: str | None = None  # há documento sem ementa, como o da monocrática
+    ementa: str | None = None
     data_julgamento: date | str | None = None
 
     model_config = ConfigDict(extra="allow")

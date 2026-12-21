@@ -71,7 +71,6 @@ class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
 class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
     """Colunas de :meth:`STMScraper.baixar_inteiros_teores`: as do :class:`OutputCJSGSTM`, o PDF e o motivo."""
 
-    # Com outra tabela na entrada, as colunas dela seguem (extra="allow") e as obrigatórias do cjsg podem faltar.
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None
 

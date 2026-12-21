@@ -136,12 +136,7 @@ class InputCJSGTJES(_InputFiltrosTJES):
     )
     # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
     # vira busca no texto (17/12/2026).
-    jurisdicao: str | None = Field(
-        default=None,
-        description="Só no "
-        + " e no ".join(f"``{c}``" for c in get_args(CoreCJSG) if "jurisdicao" in CAMPOS_POR_CORE[c])
-        + ".",
-    )
+    jurisdicao: str | None = None
     ordenacao: OrdenacaoCJSG | None = Field(
         default=None,
         description="Sem valor, por relevância. Por core, em ``asc`` ou ``desc``: "

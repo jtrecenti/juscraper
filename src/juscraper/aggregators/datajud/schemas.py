@@ -22,7 +22,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...utils.opcoes import Opcao, Opcoes
+from ...utils.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
@@ -85,14 +85,12 @@ class _InputFiltrosDataJud(BaseModel):
         str | list[str] | None, NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()
     ] = Field(
         default=None,
-        description="Um número CNJ ou uma lista deles. Sem ``tribunal``, o índice vem dos dígitos de justiça e "
-        "tribunal do número; o número inválido (sem 20 dígitos, com letras, em branco), solto ou na lista, e, "
-        "sem ``tribunal``, o número sem índice no DataJud são recusados, sem pedido.",
+        description="Um número CNJ ou uma lista deles; sem ``tribunal``, o índice vem dos dígitos de justiça e "
+        "tribunal do número.",
     )
     tribunal: str | None = Field(
         default=None,
-        description='Sigla, como ``"TJSP"``, ``"TRT2"`` ou ``"TRE-SP"``, que escolhe o índice; sem ela, o índice '
-        "vem de ``numero_processo``.",
+        description='Sigla que escolhe o índice, como ``"TJSP"``, ``"TRT2"`` ou ``"TRE-SP"``.',
     )
     ano_ajuizamento: int | None = Field(
         default=None, description="Não combina com ``data_ajuizamento_inicio`` nem ``data_ajuizamento_fim``."
@@ -108,7 +106,7 @@ class _InputFiltrosDataJud(BaseModel):
     data_ajuizamento_fim: DataConvertida = None
     tipos_movimentacao: NomeOuLista = Field(
         default=None,
-        description="Categorias de movimentação, [pelo nome da opção](api-conventions.qmd#filtros-pelo-nome-da-opcao): "
+        description=f"Categorias de movimentação, {PELO_NOME_DA_OPCAO}: "
         + ", ".join(f"``{nome}``" for nome in TIPOS_MOVIMENTACAO)
         + ". Cada uma vira os códigos TPU dela, somados aos de ``movimentos_codigo``; para códigos fora das "
         "categorias, use ``movimentos_codigo``.",
@@ -119,7 +117,7 @@ class _InputFiltrosDataJud(BaseModel):
         SemItemVazio,
     ] = Field(
         default=None,
-        description="Códigos TPU de movimentos, somados aos das categorias de ``tipos_movimentacao``.",
+        description="Códigos TPU de movimentos.",
     )
     orgao_julgador: str | None = Field(
         default=None,
@@ -262,9 +260,7 @@ class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMi
     # oficial documenta 10 a 10000 hits por requisicao. Default 5000 —
     # testes empiricos mostraram que 10000 estoura ``HTTP 504`` no
     # gateway intermitentemente; 5000 e ~2.5x mais rapido que 1000 com
-    # margem confortavel sob o timeout. Em caso de ``HTTP 504``/
-    # ``Timeout``, ``call_datajud_api`` faz fallback automatico para
-    # ``size // 4`` (minimo ``FALLBACK_MIN_SIZE``).
+    # margem confortavel sob o timeout.
     tamanho_pagina: TamanhoPagina = Field(
         default=5000,
         ge=10,

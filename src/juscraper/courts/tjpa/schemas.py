@@ -18,7 +18,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.opcoes import Opcao, Opcoes
+from ...utils.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...utils.params import ler_data_usuario
 from .exceptions import FiltroDeDataIncompletoWarning
 
@@ -46,7 +46,6 @@ def _catalogo(campo: str, valores: tuple[str, ...]) -> Opcoes[str]:
 #: ``tipo`` e ``origem`` pelo catálogo: o valor casa sem diferença de acento, caixa e espaços, e vai
 #: ao portal como o catálogo o escreve (o portal ignora maiúsculas, mas não acentos).
 CATALOGOS = {"origem": _catalogo("origem", ORIGENS), "tipo": _catalogo("tipo", TIPOS)}
-_PELO_NOME = "[pelo nome da opção](api-conventions.qmd#filtros-pelo-nome-da-opcao)"
 
 
 #: Desde quando nenhuma decisão monocrática tem data de julgamento no índice:
@@ -72,11 +71,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(
         default=None,
-        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {_PELO_NOME}.",
+        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {PELO_NOME_DA_OPCAO}.",
     )
     tipo: NomeOuLista = Field(
         default=None,
-        description=f"``{TIPOS[0]}`` ou ``{TIPOS[1]}`` (sem valor, os dois), {_PELO_NOME}.",
+        description=f"``{TIPOS[0]}`` ou ``{TIPOS[1]}`` (sem valor, os dois), {PELO_NOME_DA_OPCAO}.",
     )
     sort_order: Literal["asc", "desc"] = "desc"
     sort_by: SortBy = Field(

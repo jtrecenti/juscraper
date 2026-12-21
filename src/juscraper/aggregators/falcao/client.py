@@ -239,11 +239,8 @@ class FalcaoScraper(HTTPScraper):
                 :class:`InputListarDecisoesFalcao`. A ``retomada`` reconhece a
                 mesma busca pelo termo, coleção, filtros, ``tamanho_pagina``,
                 ``paginas`` e ``auto_chunk``, sem importar a ordem dos valores
-                de um filtro em lista. A pasta vazia ou ausente começa uma
-                coleta nova (um caminho errado não falha, começa do zero); a de
-                outra busca, corrompida, em uso por outra execução ou com outros
-                arquivos levanta ``PastaRecusadaError`` antes de requisitar e
-                nunca é sobrescrita. Com ``paginas=None`` e mais de 200
+                de um filtro em lista; a pasta segue as [regras da
+                retomada](../api-conventions.qmd#resumable-collection-retomada). Com ``paginas=None`` e mais de 200
                 documentos na contagem, ``auto_chunk`` divide a busca ao meio
                 por data de juntada até cada janela ter no máximo 200, e baixa
                 todas, da mais recente para a mais antiga; a busca sem data

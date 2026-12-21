@@ -17,6 +17,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...utils.opcoes import PELO_NOME_DA_OPCAO
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -35,9 +36,8 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome do relator, como na coluna ``relator``, [pelo nome da opção]"
-        "(api-conventions.qmd#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da "
-        "busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
+        description=f"Nome do relator, como na coluna ``relator``, {PELO_NOME_DA_OPCAO} na lista de relatores do "
+        "portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."

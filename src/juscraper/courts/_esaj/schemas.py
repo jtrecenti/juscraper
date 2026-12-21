@@ -259,8 +259,6 @@ class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
 class OutputBaixarAcordaosBase(BaseModel):
     """Colunas que ``baixar_acordaos`` e ``baixar_acordaos_por_processo`` acrescentam às do ``cjsg``."""
 
-    # Com outra tabela na entrada, as colunas dela seguem (``extra="allow"``), e as obrigatórias do cjsg podem faltar.
-
     caminho_acordao: str | None = None
     motivo_falha: str | None = None
 
@@ -280,7 +278,6 @@ class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
 class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
     """Colunas de :meth:`EsajSentencaScraper.baixar_sentencas`: as do ``cjpg``, o caminho do PDF e o motivo da falha."""
 
-    # Com outra tabela na entrada, as colunas dela seguem (``extra="allow"``), e as obrigatórias do cjpg podem faltar.
     caminho_sentenca: str | None = None
     motivo_falha: str | None = None
 
