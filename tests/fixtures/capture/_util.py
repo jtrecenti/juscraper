@@ -371,7 +371,7 @@ def capture_getarquivo_nao_pdf(
         return
     if r.status_code != 200 or pagina.marcador not in r.content:
         raise RuntimeError(
-            f"[{tribunal}] esperava em getArquivo.do a página de {pagina.nome} ({pagina.marcador!r}), "
+            f"[{tribunal}] esperava em getArquivo.do a página de {pagina.nome} ({pagina.marcador.decode()!r}), "
             f"veio HTTP {r.status_code} ({r.headers.get('Content-Type')!r}) sem ela; nada foi gravado"
         )
     dump(samples_dir_for(tribunal, "acordao") / pagina.nome, r.content)
