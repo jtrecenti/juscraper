@@ -44,6 +44,17 @@ As bases e os mixins em `src/juscraper/schemas/` definem os tipos compartilhados
 
 O Output reflete o shape real do parser e usa `extra="allow"` para campos auxiliares do backend. Renomear chaves brutas para os nomes canônicos antes de construir o DataFrame; não preencher lacunas com valores provisórios. Campos específicos, como texto integral ou datas próprias do tribunal, continuam no schema concreto quando não representam o mesmo conceito de um campo compartilhado.
 
+## Tipos comuns embrulhados
+
+`schemas/types.py` reúne os tipos que mais de um schema usa. Dois deles valem para qualquer campo:
+
+- `InteiroSemBool` recusa `bool` e `numpy.bool_`, que o pydantic converteria em 1. `TamanhoPagina` é um `InteiroSemBool` a partir de 1, e o limite próprio do endpoint vai no `Field(...)` do campo.
+- `NoneUsaOPadrao[T]` é para o filtro em que `None` quer dizer "use o padrão": o campo aceita `T` ou `None`, e o `None` vira o `default` do campo, que é obrigatório (sem ele, o `None` levanta `SchemaError`). A página de filtros (`docs/_filtros.py`) e o JSON schema de entrada mostram `T | None`, e o valor validado é sempre `T`. Não escreva à mão um validador que levante `PydanticUseDefault`.
+
+Os dois podem ser embrulhados: `NoneUsaOPadrao[TamanhoPagina]`, ou `Annotated[TamanhoPagina, BeforeValidator(...)]`, com `= Field(...)` no campo. Para isso, os validadores dos tipos de `schemas/types.py` (`_ValidadorComum`, uma subclasse de `BeforeValidator`) e a marca do `NoneUsaOPadrao` têm classe própria. O motivo está no pydantic do 2.9 (o piso do projeto) ao 2.11. Quando o campo tem um `Field()` dentro do `Annotated` (o `ge=1` do `TamanhoPagina`) e outro `= Field(...)` atribuído, a junção dos dois (`FieldInfo.merge_field_infos`) guarda um metadado só de cada classe. Um segundo `BeforeValidator` no campo apagava então a recusa de `bool`, e `True` passava como 1. Da 2.12 em diante, o pydantic guarda todos os metadados, e por isso a falha só aparece na perna do piso no CI. Foi o caso do `tamanho_pagina` do TJDFT no #1185 (run 50717944736).
+
+Validador novo de tipo comum usa `_ValidadorComum`, um por campo: dois deles no mesmo campo cairiam na mesma armadilha. `tests/schemas/test_tipos_embrulhados.py` reprova o `BeforeValidator` comum em `schemas/types.py` e o campo `NoneUsaOPadrao` sem `default` nos schemas registrados, e embrulha os tipos das formas acima, o que reprova no piso se a classe própria sumir. Para conferir no piso sem esperar o CI: `uv run --isolated --python 3.11 --extra dev --with 'pydantic==2.9.2' pytest -p no:asyncio tests/schemas`.
+
 ## Colunas entregues
 
 `extra="allow"` deixa passar qualquer coluna, inclusive um sinônimo que o parser gera sem declarar: assim escaparam `relatora` no `cjsg` do eSAJ (#717) e `magistrado` no `cjpg`. `tests/schemas/test_output_columns.py` roda o parser público de cada endpoint de `EXPECTED_*_OUTPUT_SCHEMAS` sobre os samples de `tests/<sigla>/samples/` e confere as colunas efetivamente entregues:

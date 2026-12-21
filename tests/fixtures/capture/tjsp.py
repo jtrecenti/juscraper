@@ -60,11 +60,12 @@ from tests.tjsp.test_arvore_contract import NO_ESPERADO
 from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
 from ._pseudonimizar import TEXTO_OMITIDO, lote_pseudonimizado, zerar_documentos
 from ._util import (
+    SEM_CASCHECKED,
     build_session,
     capture_acordao_samples,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
-    capture_getarquivo_sem_caschecked,
+    capture_getarquivo_nao_pdf,
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
@@ -582,8 +583,8 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked(
-        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED
+    capture_getarquivo_nao_pdf(
+        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED, SEM_CASCHECKED
     )
 
 
