@@ -165,8 +165,7 @@ _PARAMETRIZA_CAMPO_DE_TAMANHO = pytest.mark.parametrize(
 )
 
 
-#: A recusa de ``bool`` de ``InteiroSemBool`` e ``TamanhoPagina``, um ``_RecusaBool`` (``docs/_dev/schemas.md``
-#: > **Tipos comuns embrulhados**: um ``BeforeValidator`` comum some do pydantic 2.9 ao 2.11).
+#: A recusa de ``bool`` de ``InteiroSemBool`` e ``TamanhoPagina``.
 _VALIDADOR_SEM_BOOL = get_args(InteiroSemBool)[1]
 
 

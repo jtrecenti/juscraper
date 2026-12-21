@@ -1,7 +1,7 @@
 """Type aliases reutilizados pelos schemas pydantic (refs #232).
 
 Centraliza coercoes que aparecem em multiplos endpoints. Cada alias usa
-``Annotated[..., BeforeValidator(...)]`` para colar a coercao no field, em vez
+``Annotated[..., _ValidadorComum(...)]`` para colar a coercao no field, em vez
 de duplicar helpers ``coerce_*`` no caller (padrao novo no projeto, alinhado a
 pydantic v2).
 
@@ -45,7 +45,6 @@ da pagina de filtros e o teste de paridade, o das docstrings.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date
 from numbers import Integral
 from typing import Annotated, Literal, TypeVar
@@ -163,12 +162,20 @@ def _reject_bool(value: object) -> object:
     return value
 
 
+class _ValidadorComum(BeforeValidator):
+    """O ``BeforeValidator`` dos tipos deste módulo, com classe própria.
+
+    Um ``BeforeValidator`` comum sumiria ao lado de outro no mesmo campo, do pydantic
+    2.9 ao 2.11: ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
+    """
+
+
 # O tipo base e o de saida (o validador sempre devolve ``str | None``), para
 # quem le o campo validado nao precisar de ``cast``. ``json_schema_input_type``
 # mantem no JSON schema de entrada as formas aceitas.
 IdFiltro = Annotated[
     str | None,
-    BeforeValidator(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
+    _ValidadorComum(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
 ]
 SemItemVazio = WrapValidator(_sem_item_vazio)
 """Marca de ``Annotated`` do filtro de lista que não é id: ``Annotated[list[str] | None, SemItemVazio]``.
@@ -185,7 +192,7 @@ def _nome_vira_lista(valor: object) -> object:
 
 NomeOuLista = Annotated[
     list[str] | None,
-    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
+    _ValidadorComum(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
     SemItemVazio,
 ]
 """Um nome ou uma lista de nomes: ``relator="Fulano"`` e ``relator=["Fulano", "Beltrano"]``.
@@ -196,20 +203,10 @@ lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
 """
 
 
-class _RecusaBool(BeforeValidator):
-    """O ``BeforeValidator`` de :data:`InteiroSemBool`, com classe própria.
-
-    Do pydantic 2.9 ao 2.11, o campo com ``Field()`` no ``Annotated`` e ``= Field(...)``
-    atribuído guarda um metadado só de cada classe, e outro ``BeforeValidator``
-    apagaria este. Ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
-    """
-
-
-_RECUSA_BOOL = _RecusaBool(_reject_bool)
-InteiroSemBool = Annotated[int, _RECUSA_BOOL]
-# O ``ge=1`` antes da recusa de ``bool``, colado no ``int``: depois dela, o JSON
-# schema sairia com ``"ge": 1``, que não é chave de JSON schema, no lugar de ``"minimum": 1``.
-TamanhoPagina = Annotated[int, Field(ge=1), _RECUSA_BOOL]
+InteiroSemBool = Annotated[int, _ValidadorComum(_reject_bool)]
+# O ``ge=1`` depois da recusa de ``bool``: colado no ``int``, ele sobrescreveria o ``ge`` maior
+# do campo (``ge=5`` do ComunicaCNJ). O JSON schema sai com ``"ge": 1`` em vez de ``"minimum"``.
+TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
 
 
 def _none_usa_o_padrao(valor: object) -> object:
@@ -218,9 +215,8 @@ def _none_usa_o_padrao(valor: object) -> object:
     return valor
 
 
-@dataclass(frozen=True)
 class _MarcaNoneUsaOPadrao:
-    """Marca de :data:`NoneUsaOPadrao`, com classe própria pelo mesmo motivo de :class:`_RecusaBool`."""
+    """Marca de :data:`NoneUsaOPadrao`, com classe própria pelo mesmo motivo de :class:`_ValidadorComum`."""
 
     def __get_pydantic_core_schema__(self, origem: object, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
         return core_schema.no_info_before_validator_function(_none_usa_o_padrao, handler(origem))
@@ -234,12 +230,9 @@ class _MarcaNoneUsaOPadrao:
 
 _T = TypeVar("_T")
 NoneUsaOPadrao = Annotated[_T, _MarcaNoneUsaOPadrao()]
-"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo.
+"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo; o campo precisa de ``default``.
 
-Usam-no ``buscar_em`` do TJDFT e do TJSC e ``tamanho_pagina`` do TJDFT. O campo
-precisa de ``default``: sem ele, o ``None`` levanta ``SchemaError`` em vez de
-``ValidationError``. O valor validado é sempre ``T``; a página de filtros e o
-JSON schema de entrada mostram ``T | None``.
+Ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
 """
 
 BuscarEm = Literal["ementa", "inteiro_teor"]
@@ -254,7 +247,7 @@ def _ja_convertida(valor: object) -> object:
 
 DataConvertida = Annotated[
     str | None,
-    BeforeValidator(_ja_convertida, json_schema_input_type=str | date | None),
+    _ValidadorComum(_ja_convertida, json_schema_input_type=str | date | None),
     Field(
         description="Dia inclusive. Aceita "
         + ", ".join(f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", "))
