@@ -79,7 +79,10 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Returns:
             Uma linha por decisão. O texto sai em ``ementa`` e ``acordao`` no
                 ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``; nos cores
-                legados, a data vem em ``data_julgamento``, sem ``dt_juntada``.
+                legados, a data vem em ``data_julgamento``, sem ``dt_juntada``. No
+                ``turma_recursal_legado``, ``processo`` sai no formato CNJ,
+                completado com os zeros à esquerda que o portal tira, quando o
+                número completado é do TJES e o dígito verificador confere.
 
         Examples: Exemplo
             >>> import juscraper as jus
