@@ -7,7 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.celula import celula_vazia
 from ...core.parse_utils import FORMATO_DATA_BR
@@ -44,12 +44,15 @@ class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    buscar_em: Literal["ementa", "inteiro_teor", "numero"] = "ementa"
-    classe: str | None = None
-    relator: str | None = None
+    buscar_em: Literal["ementa", "inteiro_teor", "numero"] = Field(
+        default="ementa",
+        description="``inteiro_teor`` inclui a ementa; ``numero`` busca o número do processo, completo ou parcial.",
+    )
+    classe: str | None = Field(default=None, description="Como ``APELAÇÃO``.")
+    relator: str | None = Field(default=None, description="Como ``CARLOS VUYK DE AQUINO``.")
     relator_acordao: str | None = None
     revisor: str | None = None
-    assunto: str | None = None
+    assunto: str | None = Field(default=None, description="Como ``PECULATO``.")
 
 
 class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
@@ -226,12 +229,17 @@ class InputListarProcessosSTM(SearchBase, RetomadaMixin):
     """
 
     meio: Literal["ELETRÔNICO", "FÍSICO"] | None = None
-    cjm: str | None = None
-    orgao: str | None = None
-    conselho: str | None = None
-    classe: str | None = None
+    cjm: str | None = Field(
+        default=None, description="Nome inteiro, como ``4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG``."
+    )
+    orgao: str | None = Field(
+        default=None,
+        description="Como ``AUDITORIA DA 10ª CJM``, sem o `` - UF`` que a coluna ``orgao`` traz nas Auditorias.",
+    )
+    conselho: str | None = Field(default=None, description="Como ``CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO``.")
+    classe: str | None = Field(default=None, description="Como ``DESERÇÃO DE PRAÇA``.")
     assunto: str | None = None
-    situacao: str | None = None
+    situacao: str | None = Field(default=None, description="Como ``ARQUIVADO``.")
 
 
 class OutputListarProcessosSTM(BaseModel):

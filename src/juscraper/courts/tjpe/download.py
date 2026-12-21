@@ -1,16 +1,8 @@
-"""Baixa a pesquisa de jurisprudência do TJPE (+Jurisprudência, API JSON).
+"""Baixa a pesquisa de jurisprudência do TJPE na API JSON do +Jurisprudência.
 
-Em dezembro de 2026, o TJPE trocou a consulta JSF/RichFaces
-(``www.tjpe.jus.br/consultajurisprudenciaweb``) pelo +Jurisprudência
-(``consultajurisprudencia.app.tjpe.jus.br``), um app Angular sobre uma API
-REST. A consulta antiga continua no ar, mas responde "Nenhum documento
-encontrado" a toda busca (17 e 18/12/2026, também no navegador), e a página
-inicial do TJPE aponta para a nova.
-
-A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string
-(``pesquisaLivre.contains``, ``relator.equals``, ``dataJulgamento.greaterThanOrEqual``
-etc.) e a página em ``page`` (0-based) e ``size``. O corpo é a lista de
-decisões, e a contagem vem no cabeçalho ``X-Total-Count``.
+A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string e a
+página em ``page`` (0-based) e ``size``; a contagem vem no cabeçalho
+``X-Total-Count``. A troca do portal antigo está em ``docs/_dev/tjpe.md``.
 """
 from __future__ import annotations
 
@@ -94,18 +86,12 @@ _CATALOGOS = (
 
 
 def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int, tamanho: int = RESULTS_PER_PAGE) -> dict[str, str]:
-    """A query string do ``GET`` de :data:`SEARCH_URL`.
+    """A query string do ``GET`` de :data:`SEARCH_URL`, com ``page`` 0-based e as datas inclusivas.
 
     Args:
-        inp: Filtros validados da busca. As datas de julgamento chegam em
-            ``AAAA-MM-DD`` (a janela da divisão) e vão assim, com os dois
-            limites inclusivos: ``lessThanOrEqual=2025-03-31`` traz as decisões
-            das 20h56 do dia 31 (18/12/2026). O filtro ausente fica fora da query.
+        inp: Filtros validados da busca; o filtro ausente fica fora da query.
         pagina: Página pedida, a partir de 1.
         tamanho: Decisões por página; ``1`` pede a decisão da posição ``pagina``.
-
-    Returns:
-        Os parâmetros, com ``page`` 0-based.
     """
     params = {
         "page": str(pagina - 1),
@@ -152,16 +138,10 @@ def remontar_pagina(
 ) -> dict:
     """A página de :data:`RESULTS_PER_PAGE` que deu HTTP 500, pedida uma decisão por vez, sem a que a API não serve.
 
-    Há decisões que a API não serve: toda página que contém uma delas responde
-    HTTP 500 ("Erro ao processar a consulta."), sempre, também com ``size=1``.
-    Em 19/12/2026, a 189ª de "dano moral" (julgada em 10/12/2026) derrubava a
-    página 2 de 100, e só ela, entre as 100 dessa página. A página que falhou
-    depois das novas tentativas do perfil ``cjsg`` é pedida aqui decisão por
-    decisão (``size=1``, a ``sleep_time`` uma da outra), até a última posição
-    dela ou até a primeira posição além do total. A decisão que falha fica de
-    fora, com ``UserWarning`` que diz a posição dela na busca, e entra em
-    :data:`_PULADAS`; a conferência da página a conta como decisão da página
-    (:class:`_BuscaTJPE`).
+    Toda página com uma decisão assim responde HTTP 500, também com ``size=1``
+    (``docs/_dev/tjpe.md``). A decisão que falha fica de fora, com
+    ``UserWarning``, e entra em :data:`_PULADAS`, que :class:`_BuscaTJPE`
+    conta como decisão da página.
 
     Args:
         pedir_decisao: Pede a decisão da posição (1-based) na busca e devolve
@@ -234,16 +214,11 @@ class _BuscaTJPE(BuscaComTeto[dict]):
 
 
 def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> InputCJSGTJPE:
-    """Confere ``relator``, ``classe`` e ``assunto`` nas listas de opções do formulário.
+    """Troca ``relator``, ``classe`` e ``assunto`` pelo valor da lista de opções do formulário.
 
-    Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`).
-    O valor casa com a opção pela regra de :class:`~juscraper.utils.opcoes.Opcoes`
-    (sem diferença de caixa, de acento nem de espaços), e o que vai à busca é
-    o da lista (o nome do relator como o formulário o escreve, o código sem
-    espaços a mais). A API aceita um valor só por filtro.
-
-    Returns:
-        ``inp`` com cada filtro informado trocado pelo valor da lista.
+    Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`). O
+    valor casa com a opção pela regra de :class:`~juscraper.utils.opcoes.Opcoes`
+    e vai à busca como a lista o escreve; a API aceita um valor só por filtro.
 
     Raises:
         ValueError: Um valor fora da lista, com que a API responderia zero
@@ -278,14 +253,10 @@ def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> I
 def cjsg_download(
     inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list[dict]:
-    """Baixa as páginas da pesquisa de jurisprudência do TJPE.
+    """Baixa as páginas da pesquisa, divididas por data de julgamento quando a busca chega ao teto.
 
     Args:
-        inp: Filtros validados da busca (:func:`build_cjsg_params`).
-            ``inp.paginas_normalizadas`` diz as páginas (1-based). Com
-            ``inp.auto_chunk`` e ``paginas=None``, a busca cuja contagem chega
-            a :data:`MAX_RESULTS` é dividida por data de julgamento (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_com_teto`).
+        inp: Filtros validados da busca.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
@@ -293,12 +264,6 @@ def cjsg_download(
 
     Returns:
         Uma página por requisição (:func:`pagina_da_resposta`).
-
-    Raises:
-        ValueError: Uma página pedida passa do teto, ou ``relator``,
-            ``classe`` ou ``assunto`` fora da lista do formulário, antes da busca.
-        PaginaInesperadaError: Uma página sem ``X-Total-Count``, ou dentro do
-            total sem decisões, com decisões a menos ou repetindo outra.
     """
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPE")
     inp = conferir_filtros_no_catalogo(inp, request_fn)

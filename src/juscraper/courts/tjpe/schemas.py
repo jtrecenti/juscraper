@@ -1,15 +1,9 @@
-"""Pydantic schemas for TJPE scraper endpoints.
-
-Wired em :meth:`juscraper.courts.tjpe.client.TJPEScraper.cjsg_download`
-desde o #197 — kwargs desconhecidos viram :class:`TypeError` em ambos
-``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
-(``download → parse``) sobre a API do +Jurisprudência.
-"""
+"""Schemas do ``cjsg`` do TJPE, na API do +Jurisprudência."""
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -33,24 +27,21 @@ MAX_PESQUISA = 100
 
 
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJPE ``cjsg`` / ``cjsg_download``.
+    """Filtros do ``cjsg`` do TJPE.
 
-    API JSON do +Jurisprudência. Os kwargs que sobram caem aqui e
-    sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
-    Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
-    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
-    a busca que chega ao teto de 10.000 decisões.
-
-    Sem ``pesquisa`` nem filtro, levanta ``ValidationError`` antes da
-    requisição: a busca sem critério traz o acervo inteiro (a contagem para no
-    teto de 10.000), e a divisão por data baixaria tudo. A ``pesquisa`` com
-    mais de :data:`MAX_PESQUISA` caracteres também levanta.
+    Sem ``pesquisa``, ``relator``, ``classe``, ``assunto`` nem data, levanta
+    ``ValidationError``: a busca traria o acervo inteiro.
     """
 
-    relator: str | None = None
-    classe: str | None = None
-    assunto: str | None = None
-    meio_tramitacao: MeioTramitacao | None = None
+    relator: str | None = Field(
+        default=None,
+        description="Nome inteiro, como na lista do formulário; caixa e acento não importam.",
+    )
+    classe: str | None = Field(
+        default=None, description="Código CNJ da classe, como na lista do formulário (``198`` é apelação cível)."
+    )
+    assunto: str | None = Field(default=None, description="Código CNJ do assunto, como na lista do formulário.")
+    meio_tramitacao: MeioTramitacao | None = Field(default=None, description="Sem valor, busca os dois meios.")
     tipo_decisao: TipoDecisao = "acordaos"
 
     @field_validator("pesquisa")
@@ -89,14 +80,7 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJPE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJPEScraper.cjsg`.
-
-    Reflete ``tjpe.parse.cjsg_parse``: cada campo da API do +Jurisprudência
-    numa coluna (``textoEmenta`` em ``ementa``, ``textoAcordao`` em
-    ``acordao``, ``textoDecisao`` em ``decisao``, ``origem`` em
-    ``meio_tramitacao``, ``tipoSentenca`` em ``tipo_decisao`` e ``chave`` em
-    ``id_documento``).
-    """
+    """Colunas de :meth:`TJPEScraper.cjsg`, uma por campo da API (``chave`` vira ``id_documento``)."""
 
     numero_antigo: str | None = None
     classe: str | None = None
