@@ -1,16 +1,7 @@
-"""Instalações da consulta pública do PJe do TRF3 (API JSON).
+"""Instalações da consulta pública do PJe do TRF3 (API de :mod:`juscraper.courts._pje_api.download`).
 
-A consulta pública do TRF3 é uma aplicação Angular em
-``pje1g-consultapublica.trf3.jus.br`` (1º grau) e
-``pje2g-consultapublica.trf3.jus.br`` (2º grau), que consome a API JSON
-descrita em :mod:`juscraper.courts._pje_api.download`. O endereço antigo
-(``.../pje/ConsultaPublica/listView.seam``) redirecionava para ela; a situação
-do 1º grau em 15/11/2026 está na docstring de
-:meth:`juscraper.courts.trf3.client.TRF3Scraper.cpopg`. A aplicação manda o
-cabeçalho ``x-pagina-origem`` em toda chamada, e o Akamai na frente do portal
-segura sem resposta as requisições sem TLS de navegador, por isso as duas
-instalações declaram ``tls_navegador`` e a sessão usa o transporte de
-:mod:`juscraper.core.tls_navegador`.
+As duas declaram ``tls_navegador`` porque o Akamai do portal deixa sem resposta
+as requisições sem TLS de navegador.
 """
 from __future__ import annotations
 
