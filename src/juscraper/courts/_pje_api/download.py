@@ -16,7 +16,7 @@ from typing import Any, TypeGuard
 import requests
 
 from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
-from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
+from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
@@ -341,8 +341,5 @@ def baixar_documento(
         "GET", url, headers=headers, perfil="documento", on_response=lambda r: guarda_anti_bot(r, app.tribunal)
     )
     if not tem_cabecalho_pdf(resp.content):
-        raise PecaNaoPdfError(
-            f"{app.tribunal}: documento {id_documento} não veio em PDF "
-            f"(Content-Type {resp.headers.get('Content-Type')!r}, começa por {resp.content[:60]!r})"
-        )
+        raise PecaNaoPdfError(f"{app.tribunal}: documento {id_documento}: {mensagem_sem_pdf('a API', resp)}")
     return resp.content
