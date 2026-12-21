@@ -45,7 +45,8 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     orgaos: Annotated[list | None, SemItemVazio] = None
     # O GraphQL tipa ``relatores`` como ``[String]`` e compara com o nome do
     # relator, como a coluna ``relator`` o traz; o id do relator devolve 0
-    # resultados sem erro (17/12/2026).
+    # resultados sem erro (17/12/2026). O download leva cada nome ao da lista
+    # de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = None
     classe: Annotated[list | None, SemItemVazio] = None
     segundo_grau: bool = True

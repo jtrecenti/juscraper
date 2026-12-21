@@ -8,7 +8,7 @@ import logging
 
 import requests
 
-from juscraper.courts.tjba.download import FILTER_QUERY
+from juscraper.courts.tjba.download import FILTER_QUERY, RELATORES_QUERY
 
 from ._util import dump, samples_dir_for, sessao_de_captura
 
@@ -47,6 +47,14 @@ def _capture(session: requests.Session, dest, pesquisa: str, page_number: int, f
     logger.info("[tjba] wrote %s", filename)
 
 
+def capture_relatores(session: requests.Session, dest) -> None:
+    """A lista de relatores que ``relatores`` confere antes da busca (``findAllRelatores``): magistrados, que ficam."""
+    response = session.post(BASE_URL, json={"query": RELATORES_QUERY}, timeout=60)
+    response.raise_for_status()
+    dump(dest / "relatores.json", response.content)
+    logger.info("[tjba] wrote relatores.json")
+
+
 def main() -> None:
     """Capture cjsg GraphQL samples for TJBA."""
     dest = samples_dir_for("tjba", "cjsg")
@@ -59,6 +67,7 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 0, "no_results.json")
     # pageNumber 900 de uma busca com 65 páginas: além do total, dentro do teto de 10.000.
     _capture(session, dest, "enfiteuse laudêmio", 900, "alem_do_total.json")
+    capture_relatores(session, dest)
 
 
 if __name__ == "__main__":

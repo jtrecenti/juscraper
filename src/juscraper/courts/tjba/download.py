@@ -2,9 +2,11 @@
 
 from datetime import date
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -53,6 +55,52 @@ query filter(
   }
 }
 """.strip()
+
+
+#: A lista dos relatores, que a busca compara pelo nome exato. Em 20/12/2026, trazia 216 nomes, todos em
+#: maiúsculas e sem acento, e cobria os relatores das 3.888.202 decisões da faceta (``relatores`` da busca sem
+#: termo, acórdãos e monocráticas): as 265 ids da faceta estão em ``findAllRelatoresGroupByInstancia.todos``, que
+#: dá uma id por instância e os mesmos 216 nomes.
+RELATORES_QUERY = "query relatores { findAllRelatores { nome } }"
+
+
+def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJBA:
+    """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
+
+    O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
+    acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
+    casa com a lista pela regra de :class:`~juscraper.utils.opcoes.Opcoes` (sem
+    diferença de acento, de caixa e de espaços) e vai à busca como a lista o
+    escreve. Custa um pedido, só quando ``relatores`` vem.
+
+    Returns:
+        ``inp`` com ``relatores`` trocado pelos nomes da lista.
+
+    Raises:
+        ValueError: Um nome fora da lista, com os mais parecidos.
+        PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
+    """
+    if not inp.relatores:
+        return inp
+    resposta = exigir_json(request_fn("POST", GRAPHQL_URL, json={"query": RELATORES_QUERY}, perfil="cjsg"), dict)
+    relatores = (resposta.get("data") or {}).get("findAllRelatores")
+    relatores = relatores if isinstance(relatores, list) else []
+    lista = [r["nome"] for r in relatores if isinstance(r, dict) and isinstance(r.get("nome"), str)]
+    if not lista or len(lista) != len(relatores):
+        raise PaginaInesperadaError(
+            f"TJBA cjsg: a lista de relatores do portal ({GRAPHQL_URL}, findAllRelatores) não veio: "
+            f"{str(resposta)[:300]}",
+            tribunal="TJBA",
+            etapa="lista de relatores",
+        )
+    nomes = Opcoes(
+        [Opcao(nome, nome) for nome in dict.fromkeys(lista)],
+        rotulo="TJBA cjsg",
+        filtro="relatores",
+        onde="na lista de relatores do portal",
+        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
+    ).valores(inp.relatores)
+    return inp.model_copy(update={"relatores": nomes})
 
 
 def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
@@ -150,10 +198,15 @@ def cjsg_download(
         Lista dos dicionários brutos da resposta GraphQL, um por página.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz o
-            ``itemCount``, ou quando uma página dentro do total vem sem a
-            lista de decisões, sem decisão ou com as decisões de outra.
+        ValueError: Um nome de ``relatores`` fora da lista de relatores do
+            portal, antes da busca (:func:`conferir_relatores`).
+        PaginaInesperadaError: Quando a lista de relatores não vem, quando a
+            primeira página pedida não traz o ``itemCount``, ou quando uma
+            página dentro do total vem sem a lista de decisões, sem decisão ou
+            com as decisões de outra.
     """
+    inp = conferir_relatores(inp, request_fn)
+
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",

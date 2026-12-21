@@ -88,8 +88,12 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 * ``numero_recurso`` (str | None): Número do processo/recurso.
                 * ``orgaos`` (list | None): Lista de IDs de órgão julgador.
                 * ``relatores`` (str | list[str] | None): Nome do relator, ou lista deles, como a
-                  coluna ``relator`` os traz (completos e em maiúsculas). O portal compara o nome
-                  exato: o id do relator, o nome parcial ou em minúsculas não filtram.
+                  coluna ``relator`` os traz. O nome casa com a lista de relatores do portal sem
+                  diferença de acento, de caixa e de espaços, e vai à busca como a lista o escreve
+                  (completo e em maiúsculas, a forma que o portal compara). Nome fora da lista, que
+                  o portal responderia com 0 resultados, levanta ``ValueError`` com os mais
+                  parecidos, antes da busca; o id do relator é recusado no schema. Custa um pedido
+                  a mais, o da lista.
                 * ``classe`` (list | None): Lista de IDs de classe.
                 * ``data_publicacao_inicio`` (str | date | None): Data inicial de publicação: ``DD/MM/AAAA``,
                   ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
@@ -130,7 +134,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema.
             ValueError: Quando uma página pedida passa do teto de 10.000 resultados
-                do portal, ou quando a API GraphQL responde com erros.
+                do portal, quando um nome de ``relatores`` não está na lista de
+                relatores do portal, ou quando a API GraphQL responde com erros.
             ColetaParcialError: Quando uma requisição falha depois de outra
                 página baixada, com a busca dividida por data ou não;
                 ``.resultado`` traz o que foi baixado.
